@@ -345,6 +345,15 @@
       "nextInvoice": "Facturé sur la prochaine facture",
       "outsideLookback": "Hors de la période de rétroaction — non facturé"
     },
+    "inactiveLineWork": {
+      "title": "Non facturé : travail sur des lignes de contrat inactives",
+      "description": "Ce temps et cette utilisation approuvés n'ont jamais été facturés, et leur ligne de contrat a été supprimée ou désactivée. Aucune facture ne les inclura tant que la ligne est inactive.",
+      "columns": {
+        "contractLine": "Ligne de contrat",
+        "quantity": "Quantité"
+      },
+      "hours": "{{hours}} h"
+    },
     "billingProfile": {
       "label": "Profil de facturation — {{client}}, facture {{index}}",
       "automatic": "Utiliser le profil attribué aux prestations sélectionnées"
@@ -768,6 +777,8 @@
       "integrity_repair": "Réparé pour l'intégrité",
       "invoice_linkage_repair": "Réparé après correction du lien avec la facture",
       "admin_correction": "Corrigé administrativement",
+      "contract_line_inactive": "La ligne de contrat était inactive",
+      "contract_line_fee_discarded": "Frais abandonnés lors du retrait de la ligne de contrat",
       "initial_materialization": "Généré à partir de la cadence source",
       "backfill_materialization": "Généré lors du remplissage",
       "hourly_usage_arrears_repair": "Passé à la facturation à terme échu (les lignes horaires et à l’usage sont facturées à terme échu)",
@@ -2042,6 +2053,44 @@
           "running": "En cours",
           "success": "Succès",
           "error": "Erreur"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Services simples",
+            "description": "Petite facture de services avec des lignes simples de main-d’œuvre et de supervision."
+          },
+          "sample-mixed-recurring": {
+            "label": "Services récurrents et ponctuels",
+            "description": "Facture combinant des services récurrents et des frais ponctuels de projet."
+          },
+          "sample-discount-credit": {
+            "label": "Remise et crédit",
+            "description": "Facture avec une remise et des ajustements sous forme de crédits."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Détail du temps par ticket",
+            "description": "Temps facturé lié aux tickets, regroupé par ticket, avec un ticket à plusieurs tarifs et du temps consacré aux tâches de projet."
+          },
+          "sample-high-line-count": {
+            "label": "Nombre élevé de lignes",
+            "description": "Facture volumineuse pour valider l’affichage des tableaux denses et des totaux."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Forfaits de services gérés",
+            "description": "Forfaits fixes avec lignes de composants : nombre de postes utilisateur, variation +/- par rapport à la période précédente et forfait combinant postes utilisateur et montants alloués."
+          },
+          "sample-simple-quote": {
+            "label": "Devis simple",
+            "description": "Petit devis de services avec des lignes récurrentes simples."
+          },
+          "sample-phased-quote": {
+            "label": "Projet en plusieurs phases",
+            "description": "Devis de projet en plusieurs phases avec des compléments facultatifs et des remises."
+          },
+          "sample-large-quote": {
+            "label": "Grande entreprise",
+            "description": "Devis comportant de nombreuses lignes pour un déploiement dans une grande entreprise."
+          }
         }
       },
       "tabs": {

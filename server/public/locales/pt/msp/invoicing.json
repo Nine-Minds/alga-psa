@@ -345,6 +345,15 @@
       "nextInvoice": "Será faturado na próxima fatura",
       "outsideLookback": "Fora do período de retroação — não faturado"
     },
+    "inactiveLineWork": {
+      "title": "Não faturado: trabalho em linhas de contrato inativas",
+      "description": "Este tempo e uso aprovados nunca foram faturados, e a linha de contrato correspondente foi removida ou desativada. Nenhuma fatura os incluirá enquanto a linha estiver inativa.",
+      "columns": {
+        "contractLine": "Linha de contrato",
+        "quantity": "Quantidade"
+      },
+      "hours": "{{hours}} h"
+    },
     "billingProfile": {
       "label": "Perfil de faturamento — {{client}}, fatura {{index}}",
       "automatic": "Usar o perfil atribuído ao trabalho selecionado"
@@ -768,6 +777,8 @@
       "integrity_repair": "Reparado para integridade",
       "invoice_linkage_repair": "Reparado após correção de vinculação de fatura",
       "admin_correction": "Corrigido administrativamente",
+      "contract_line_inactive": "A linha de contrato estava inativa",
+      "contract_line_fee_discarded": "Taxa descartada quando a linha de contrato foi removida",
       "initial_materialization": "Gerado a partir da cadência de origem",
       "backfill_materialization": "Gerado durante o preenchimento",
       "hourly_usage_arrears_repair": "Movido para faturamento postecipado (linhas por hora e por uso são faturadas após o período)",
@@ -2042,6 +2053,44 @@
           "running": "Em andamento",
           "success": "Sucesso",
           "error": "Erro"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Serviços simples",
+            "description": "Fatura pequena de serviços com itens simples de mão de obra e monitoramento."
+          },
+          "sample-mixed-recurring": {
+            "label": "Recorrentes + avulsos",
+            "description": "Fatura com serviços recorrentes e cobranças avulsas de projeto."
+          },
+          "sample-discount-credit": {
+            "label": "Desconto + crédito",
+            "description": "Fatura com desconto e ajustes de crédito."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Detalhamento de horas por ticket",
+            "description": "Horas faturadas vinculadas a tickets, com agrupamento por ticket, um ticket com tarifas variadas e horas de tarefas de projeto."
+          },
+          "sample-high-line-count": {
+            "label": "Muitos itens",
+            "description": "Fatura extensa para validar a exibição de tabelas densas e totais."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Pacotes de serviços gerenciados",
+            "description": "Pacotes fixos com linhas de componentes: quantidades de usuários, variação +/- em relação ao período anterior e um pacote misto, com itens cobrados por usuário e itens de valor alocado."
+          },
+          "sample-simple-quote": {
+            "label": "Cotação simples",
+            "description": "Cotação pequena de serviços com itens recorrentes simples."
+          },
+          "sample-phased-quote": {
+            "label": "Projeto em fases",
+            "description": "Cotação de projeto em várias fases com complementos opcionais e descontos."
+          },
+          "sample-large-quote": {
+            "label": "Empresa de grande porte",
+            "description": "Cotação com muitos itens para implantação corporativa."
+          }
         }
       },
       "tabs": {

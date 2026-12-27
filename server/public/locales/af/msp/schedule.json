@@ -145,7 +145,8 @@
       "title": "Besig",
       "close": "Sluit",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Laai meer skedule-inskrywings"
   },
   "weeklyEvent": {
     "actions": {

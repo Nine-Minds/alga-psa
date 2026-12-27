@@ -2201,7 +2201,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
 
             <div
               aria-hidden="true"
-              className="h-8 w-px shrink-0 bg-[rgb(var(--color-border-200))]"
+              className="h-control w-px shrink-0 bg-[rgb(var(--color-border-200))]"
             />
 
             <div className="flex items-center gap-2.5 min-w-0">

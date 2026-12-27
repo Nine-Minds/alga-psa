@@ -43,6 +43,8 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
 
   const isAdHoc = activity.type === ActivityType.SCHEDULE
     && (activity as ScheduleActivity).workItemType === 'ad_hoc';
+  const isOccurrence = activity.type === ActivityType.SCHEDULE
+    && Boolean((activity as ScheduleActivity).originalEntryId && (activity as ScheduleActivity).occurrenceStart);
   const isDone = activity.status === 'closed';
 
   // Delete the ad-hoc item once it has been converted into a ticket/task.
@@ -258,7 +260,7 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-        {isAdHoc && (
+        {isAdHoc && !isOccurrence && (
           <DropdownMenuItem
             id={`toggle-done-ad-hoc-menu-item-${activity.id}`}
             onClick={handleToggleDone}
@@ -268,7 +270,7 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
               : t('table.adHoc.markDone', { defaultValue: 'Mark as done' })}
           </DropdownMenuItem>
         )}
-        {isAdHoc && crossFeature.renderConvertAdHocToTicket && (
+        {isAdHoc && !isOccurrence && crossFeature.renderConvertAdHocToTicket && (
           <DropdownMenuItem
             id={`convert-ad-hoc-to-ticket-menu-item-${activity.id}`}
             onClick={() => setConvertTarget('ticket')}
@@ -276,7 +278,7 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
             {t('table.adHoc.convertToTicket', { defaultValue: 'Convert to ticket' })}
           </DropdownMenuItem>
         )}
-        {isAdHoc && crossFeature.renderConvertAdHocToProjectTask && (
+        {isAdHoc && !isOccurrence && crossFeature.renderConvertAdHocToProjectTask && (
           <DropdownMenuItem
             id={`convert-ad-hoc-to-task-menu-item-${activity.id}`}
             onClick={() => setConvertTarget('task')}
@@ -284,12 +286,13 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
             {t('table.adHoc.convertToTask', { defaultValue: 'Convert to project task' })}
           </DropdownMenuItem>
         )}
-        <MoveToGroupSubmenu
+        {!isOccurrence && <MoveToGroupSubmenu
           activity={activity}
           onRequestNewGroup={() => setNewGroupOpen(true)}
           onActionComplete={onActionComplete}
-        />
+        />}
         {activity.actions
+          .filter(action => !isOccurrence || action.id === 'view')
           .filter(action => shouldShowAction(action.id))
           .map(action => (
             <DropdownMenuItem
@@ -306,12 +309,12 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
           ))}
       </DropdownMenuContent>
     </DropdownMenu>
-    <MoveToNewGroupDialog
+    {!isOccurrence && <MoveToNewGroupDialog
       activity={activity}
       isOpen={newGroupOpen}
       onClose={() => setNewGroupOpen(false)}
       onActionComplete={onActionComplete}
-    />
+    />}
     {convertTarget === 'ticket' && crossFeature.renderConvertAdHocToTicket?.(convertProps)}
     {convertTarget === 'task' && crossFeature.renderConvertAdHocToProjectTask?.(convertProps)}
     </>

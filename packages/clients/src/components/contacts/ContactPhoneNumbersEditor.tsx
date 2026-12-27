@@ -381,7 +381,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
 
   return (
     <Card
-      className="p-4"
+      className="p-tile"
       data-testid={`${id}-row-${index}`}
     >
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
@@ -469,7 +469,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
+      <div className="mt-head grid gap-field xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
         <div>
           <PhoneInput
             id={`${id}-phone-${index}`}
@@ -515,7 +515,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
             }}
             options={phoneTypeOptions}
             disabled={disabled}
-            className="h-[42px] rounded-md"
+            className="rounded-md"
           />
           {typeValue === 'custom' && (
             <div className="space-y-1">
@@ -550,7 +550,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
                   value,
                 })}
                 disabled={disabled}
-                className="h-[42px] rounded-md"
+                className="rounded-md"
                 dropdownMode="overlay"
                 data-automation-id={`${id}-custom-type-${index}`}
               />
@@ -780,7 +780,7 @@ const ContactPhoneNumbersEditor: React.FC<ContactPhoneNumbersEditorProps> = ({
   };
 
   return (
-    <div className="space-y-4" data-testid={id}>
+    <div className="space-y-head" data-testid={id}>
       <div className="flex items-center justify-between gap-3">
         <div>
           <Label className="text-sm font-medium text-gray-900">

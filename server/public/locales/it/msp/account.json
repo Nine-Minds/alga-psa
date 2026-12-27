@@ -99,6 +99,7 @@
   },
   "planTier": {
     "sectionTitle": "Piano e livello",
+    "sectionDescription": "Il livello che hai ora e le funzionalità che include.",
     "currentTier": "Livello attuale",
     "tierDescription": "Il tuo livello di abbonamento determina quali funzionalità sono disponibili",
     "soloNotice": "Il tuo piano Solo include le funzionalità PSA principali, il designer di workflow e l'accesso mobile. Passa a Pro per integrazioni avanzate e collaborazione di team.",
@@ -175,6 +176,7 @@
   },
   "licenseDetails": {
     "sectionTitle": "Dettagli licenza",
+    "sectionDescription": "Quante licenze hai, quante sono in uso e quanto costano al mese.",
     "currentPlan": "Piano attuale",
     "planLabel": "Piano {{plan}}",
     "totalLicenses": "Licenze totali",
@@ -188,6 +190,7 @@
   },
   "paymentInfo": {
     "sectionTitle": "Informazioni di pagamento",
+    "sectionDescription": "La carta con cui si paga l'abbonamento e l'indirizzo email usato per la fatturazione.",
     "currentPaymentMethod": "Metodo di pagamento attuale",
     "expires": "Scade {{month}}/{{year}}",
     "billingEmail": "Email di fatturazione",
@@ -195,6 +198,7 @@
   },
   "subscriptionDetails": {
     "sectionTitle": "Dettagli abbonamento",
+    "sectionDescription": "Il ciclo di fatturazione, il periodo corrente e il prossimo pagamento. Qui puoi passare dalla fatturazione mensile a quella annuale e viceversa.",
     "subscriptionStatus": "Stato abbonamento",
     "billingCycle": "Ciclo di fatturazione",
     "annual": "Annuale",
@@ -208,6 +212,7 @@
   },
   "invoices": {
     "sectionTitle": "Fatture recenti",
+    "sectionDescription": "Le fatture più recenti dell'abbonamento, con un PDF quando disponibile.",
     "paidOn": "Pagata il {{date}}",
     "statusLine": "Stato: {{status}}",
     "viewPdf": "Visualizza PDF",
@@ -222,6 +227,7 @@
   },
   "dangerZone": {
     "title": "Zona pericolosa",
+    "description": "Annulla l'abbonamento per tutta l'organizzazione.",
     "body": "L'annullamento dell'abbonamento disabiliterà l'accesso per tutti gli utenti alla fine del periodo di fatturazione corrente.",
     "cancelSubscription": "Annulla abbonamento",
     "scheduledBody": "L'abbonamento terminerà il {{date}}. Fino ad allora, tutti potranno continuare a usare AlgaPSA."

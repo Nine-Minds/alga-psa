@@ -494,8 +494,8 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
       </>) : null}
 
       {showBilling ? (
-        <div className="mt-3 pt-3 border-t border-[rgb(var(--color-border-100))]">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-1.5">
+        <div className={showTime ? 'mt-line pt-line border-t border-[rgb(var(--color-border-100))]' : ''}>
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-fact">
             {t('bento.tiles.billing', 'Billing')}
           </h4>
           <Suspense fallback={<div id={`${id}-billing-loading`} className="animate-pulse bg-[rgb(var(--color-border-100))] h-8 rounded-md" />}>
@@ -528,7 +528,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
       title={t('bento.tiles.team', 'Team')}
       icon={<Users className="h-4 w-4" />}
     >
-      <div className="space-y-2 mb-3">
+      <div className="space-y-2">
         {ticket.assigned_team_id && props.team ? (
           <div className="flex items-center gap-2 text-sm" {...withDataAutomationId({ id: `${id}-team-assigned` })}>
             <TeamAvatar
@@ -689,7 +689,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             </div>
           </div>
         ) : props.contactInfo || props.client ? (
-          <div className="space-y-1.5 text-sm">
+          <div className="space-y-fact text-sm">
             {props.contactInfo ? (
               <div className="flex items-center gap-2 min-w-0 font-medium">
                 <EntityChip
@@ -752,10 +752,10 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               </div>
             ) : null}
             {props.client ? (
-              <div className="pt-1 border-t border-[rgb(var(--color-border-100))]">
+              <div className="!mt-line pt-line border-t border-[rgb(var(--color-border-100))]">
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-[rgb(var(--color-text-400))]">{t('bento.tiles.client', 'Client')}</span>{' '}
-                  <span className="min-w-0 font-medium">
+                  <span className="flex min-w-0 font-medium">
                     <EntityChip
                       kind="client"
                       id={props.client.client_id}
@@ -833,7 +833,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 layout has always shown, and both decide where the work is done
                 and who is charged for it, so the grid layout shows them too. */}
             {props.client ? (
-              <div className="pt-1 border-t border-[rgb(var(--color-border-100))] space-y-1.5">
+              <div className="!mt-line pt-line border-t border-[rgb(var(--color-border-100))] space-y-fact">
                 <div className="flex items-start gap-2">
                   <span className="text-xs text-[rgb(var(--color-text-400))] shrink-0">
                     {t('properties.location', 'Location')}
@@ -1094,7 +1094,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
     // match the compact bento tiles.
     <ContentCardVariantProvider variant="bento">
     <div id={id} className="min-w-0">
-      <div className="mb-4">
+      <div className="mb-block">
         <BentoHero
           id={`${id}-hero`}
           titleRef={props.titleRef}

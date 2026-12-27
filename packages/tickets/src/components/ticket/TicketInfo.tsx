@@ -1324,13 +1324,13 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 </div>
               ) : (
                 <>
-                  <h1
+                  <h2
                     ref={titleRef}
                     className="text-2xl font-bold break-words max-w-full min-w-0 flex-1"
                     style={{ overflowWrap: 'break-word', wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}
                   >
                     {ticket.title}
-                  </h1>
+                  </h2>
                   <button
                     onClick={() => setIsEditingTitle(true)}
                     className="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors duration-200 flex-shrink-0"
@@ -2134,7 +2134,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   size="icon"
                   onClick={onOpenEmailNotificationLogs}
                   aria-label={t('info.openEmailNotificationLogs', 'View email notification logs')}
-                  className="h-9 w-9"
+                  className="h-control w-control"
                 >
                   <Mail className="w-4 h-4" />
                 </Button>
@@ -2149,7 +2149,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   size="icon"
                   onClick={onOpenActivityLog}
                   aria-label={t('info.openActivityLog', 'View activity log')}
-                  className="h-9 w-9"
+                  className="h-control w-control"
                 >
                   <History className="w-4 h-4" />
                 </Button>

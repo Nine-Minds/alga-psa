@@ -93,4 +93,41 @@ describe('identities inside billing documents', () => {
     expect(mapJsonReferences('effective_pricing', { revisionId: `unit_pricing_revisions:${id}` }, (entity, value) => value.replace(`${entity}:`, 'native '))).toEqual({ revisionId: `native ${id}` });
     expect(unknown).toBe(1);
   });
+
+  it('reads the default discounts of a contract template, and keeps what one was for when that is gone', () => {
+    const id = '8b7e2f0a-3c1d-4e5f-9a6b-7c8d9e0f1a2b', none = '00000000-0000-0000-0000-000000000000';
+    let unknown = 0;
+    const map = (document: unknown, found = true) => mapJsonReferences('guidance', document, (entity, value) => found ? `${entity}:${value}` : null, () => { unknown += 1; });
+    const discount = (more = {}) => ({ discount_name: 'Welcome', template_discount_key: id, contract_line_id: null, scope_service_id: null, ...more });
+    const guidance = { usage_notes: 'Ask for the device count', recommended_services: [{ service_id: id, quantity: 2 }],
+      default_discounts: [discount(), discount({ contract_line_id: id }), discount({ scope_service_id: id })] };
+    expect(map(guidance)).toEqual({ ...guidance, recommended_services: [{ service_id: `services:${id}`, quantity: 2 }],
+      default_discounts: [discount(), discount({ contract_line_id: `contract_template_lines:${id}` }), discount({ scope_service_id: `services:${id}` })] });
+    expect(map(guidance, false)).toMatchObject({ recommended_services: [{ service_id: null }],
+      default_discounts: [discount(), discount({ contract_line_id: none }), discount({ scope_service_id: none })] });
+    expect(unknown).toBe(0);
+  });
+});
+
+describe('identities inside settings', () => {
+  const id = '8b7e2f0a-3c1d-4e5f-9a6b-7c8d9e0f1a2b', gone = '00000000-0000-0000-0000-000000000000';
+  const map = (column: string, document: unknown) => mapJsonReferences(column, document, (entity, value) => entity === 'teams' ? null : `${entity}:${value}`);
+
+  it('names the records of a setting, and leaves its words alone', () => {
+    expect(map('ticket_display', { defaultFilters: { boardId: id, statusId: 'open', assignedToIds: ['me', id], assignedTeamIds: [id] }, dateTimeFormat: 'yyyy' }))
+      .toEqual({ defaultFilters: { boardId: `work_boards:${id}`, statusId: 'open', assignedToIds: ['me', `people:${id}`], assignedTeamIds: [] }, dateTimeFormat: 'yyyy' });
+    expect(map('settings', { branding: { logoUrl: `/api/documents/view/${id}?v=2` } })).toEqual({ branding: { logoUrl: `/api/documents/view/files:${id}?v=2` } });
+  });
+
+  it('never widens a condition whose record is gone', () => {
+    const condition = (path: string, value: unknown) => ({ join: 'and', clauses: [{ path, operator: 'in', value }] });
+    expect(map('applies_when', condition('board_id', [id]))).toEqual(condition('board_id', [`work_boards:${id}`]));
+    expect(map('applies_when', condition('assigned_team_id', [id]))).toEqual(condition('assigned_team_id', [gone]));
+    expect(map('applies_when', condition('title', id))).toEqual(condition('title', id));
+    expect(map('organizations', [id])).toEqual([`organizations:${id}`]);
+  });
+
+  it('keeps an identity nobody named in a custom field', () => {
+    expect(map('properties', { Region: 'North', serial: id, parent_client_id: id })).toEqual({ Region: 'North', serial: id, parent_client_id: `organizations:${id}` });
+  });
 });

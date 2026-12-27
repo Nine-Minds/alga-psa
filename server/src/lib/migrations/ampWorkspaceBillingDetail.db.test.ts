@@ -384,14 +384,13 @@ describe('billing details of a full transfer', () => {
     const source = randomUUID(), user = randomUUID(), document = randomUUID(), unknown = randomUUID();
     await db('tenants').insert({ tenant: source, client_name: 'Small', email: `owner-${source}@example.invalid`, product_code: 'psa' });
     await db('users').insert({ tenant: source, user_id: user, username: user, email: `${user}@example.invalid`, hashed_password: 'not-a-login', user_type: 'internal' });
-    await db('contract_templates').insert({ tenant: source, template_id: randomUUID(), template_name: 'Standard', currency_code: 'USD' });
     await db('documents').insert({ tenant: source, document_id: document, document_name: 'Datasheet', user_id: user, created_by: user });
     // A kind of record nobody files documents under any more, and one nothing is known about.
     await db('document_associations').insert({ tenant: source, association_id: randomUUID(), document_id: document, entity_type: 'billing_plan', entity_id: randomUUID() });
     await db('documents').insert({ tenant: source, document_id: unknown, document_name: 'Notes', user_id: user, created_by: user });
     await db('document_associations').insert({ tenant: source, association_id: randomUUID(), document_id: unknown, entity_type: 'shipment', entity_id: randomUUID() });
     const { notes } = await exportPackage(source, 'renumbered');
-    expect(blocking(notes).sort()).toEqual(['DOCUMENTS_COMMERCIAL:undefined', 'FINANCIAL_HISTORY_UNSUPPORTED:contract_templates', 'PARENT_UNAVAILABLE:document_links', 'PARENT_UNAVAILABLE:document_links']);
+    expect(blocking(notes).sort()).toEqual(['DOCUMENTS_COMMERCIAL:undefined', 'PARENT_UNAVAILABLE:document_links', 'PARENT_UNAVAILABLE:document_links']);
     expect(new Set(notes.map(note => note.packageRecordId)).size).toBe(notes.length);
   });
 
@@ -404,11 +403,12 @@ describe('billing details of a full transfer', () => {
     };
     const before = (await declared('before')).said;
     for (const absent of ['tags', 'opportunities', 'canned_responses']) expect(before).not.toContain(absent);
-    expect(before).toContain('tickets: opened_closed_by');
-    expect(before.some(line => line.startsWith('organizations'))).toBe(false);
+    expect(before.some(line => /^(tickets|organizations|contacts)/.test(line))).toBe(false);
 
     await db('tag_definitions').insert({ tenant: source, tag_id: randomUUID(), tag_text: 'vip', tagged_type: 'client' });
-    await db('tickets').where({ tenant: source }).update({ due_date: '2026-12-01T00:00:00Z', escalated: true });
+    await db('webhooks').insert({ tenant: source, webhook_id: randomUUID(), name: 'Tickets', url: 'https://hooks.example.invalid', signing_secret_vault_path: 'webhooks/one', created_by_user_id: id.user });
+    // Carried since 2.10, except for the bundle a ticket is in and automatic invoicing.
+    await db('tickets').where({ tenant: source }).update({ due_date: '2026-12-01T00:00:00Z', escalated: true, duplicated_from_ticket_id: randomUUID() });
     await db('clients').where({ tenant: source }).update({ notes: 'Call first', account_manager_id: id.user, auto_invoice: true, properties: { phone: '555', industry: 'Law' } });
     await db('contacts').where({ tenant: source }).update({ notes: 'Prefers email' });
     const opportunity = randomUUID();
@@ -416,11 +416,12 @@ describe('billing details of a full transfer', () => {
       owner_id: id.user, created_by: id.user, currency_code: 'USD', last_activity_at: '2026-09-01T00:00:00Z' });
     await db('quotes').where({ tenant: source }).update({ opportunity_id: opportunity });
     const { path, said } = await declared('after');
-    expect(said).toEqual(expect.arrayContaining(['tags', 'tickets: due_date,opened_closed_by,escalation', 'organizations: notes,account_manager,profile,automatic_invoicing', 'contacts: notes', 'opportunities', 'quotes: opportunity']));
+    expect(said).toEqual(expect.arrayContaining(['webhooks', 'tickets: bundle', 'organizations: automatic_invoicing', 'opportunities', 'quotes: opportunity']));
+    expect(said.some(line => line === 'tags' || line.startsWith('contacts'))).toBe(false);
 
     const preflight = await preflightWorkspaceTransfer(db, path, randomUUID());
     expect(preflight).toMatchObject({ state: 'ready', issues: [] });
-    expect(preflight.notCarried).toEqual(expect.arrayContaining(['Tags: these records are not part of this export.', expect.stringMatching(/^tickets: .*due date/),
+    expect(preflight.notCarried).toEqual(expect.arrayContaining(['Webhooks: these records are not part of this export. They hold signing secrets, which never leave a workspace.', 'tickets: the records travel without bundled and duplicated tickets.',
       'Opportunities: these records are not part of this export.', 'quotes: the records travel without linked opportunity.']));
     const unaccepted = randomUUID();
     await expect(new AmpWorkspaceImportService(db).importPackage({ packagePath: path, targetTenant: unaccepted, name: 'Waiting', email: 'admin@example.invalid', transfer: true, expectedDigest: preflight.package.sha256 }))
@@ -481,7 +482,6 @@ describe('billing details of a full transfer', () => {
     const add = (table: string, row: Record<string, unknown>) => db(table).insert({ ...row, tenant: source });
     // What is added, how it is removed, and the area the declaration names when it is a whole table.
     const unsupported: Array<[string, () => Promise<unknown>, () => Promise<unknown>, string?]> = [
-      ['contract_templates', () => add('contract_templates', { template_id: randomUUID(), template_name: 'Standard care', currency_code: 'USD' }), () => db('contract_templates').where({ tenant: source }).delete(), 'contract_templates'],
       // Prices of a price book import that nobody finished.
       ['price_list_drafts', async () => {
         const book = randomUUID(), job = randomUUID();
@@ -491,8 +491,6 @@ describe('billing details of a full transfer', () => {
       }, async () => {
         for (const table of ['catalog_price_book_staged_prices', 'catalog_price_books', 'migration_jobs']) await db(table).where({ tenant: source }).delete();
       }, 'price_list_drafts'],
-      // A column of a record whose other fields travel.
-      ['client_contracts', () => db('client_contracts').where({ tenant: source }).update({ template_contract_id: randomUUID() }), () => db('client_contracts').where({ tenant: source }).update({ template_contract_id: null })],
       // An identity this build cannot place inside a document.
       ['quote_activities', () => db('quote_activities').where({ tenant: source }).update({ metadata: { shipment: randomUUID() } }), () => db('quote_activities').where({ tenant: source }).update({ metadata: {} })],
     ];
@@ -506,7 +504,7 @@ describe('billing details of a full transfer', () => {
       expect(blocking(notes)).toEqual([`FINANCIAL_HISTORY_UNSUPPORTED:${named ?? entity}`]);
       // The records of a carried type arrive, so the declaration names what does not.
       const gap = exportRestoreVerdict({ formats: ['amp'], rowCounts: {}, exclusions: notes }).reasons.find(reason => reason.category === 'money');
-      expect(gap?.fields, entity).toBe(named ? undefined : { client_contracts: 'contract_template', quote_activities: 'record_links' }[entity]);
+      expect(gap?.fields, entity).toBe(named ? undefined : 'record_links');
       const target = randomUUID(), refused = await preflightWorkspaceTransfer(db, path, target);
       expect(refused.issues.map(issue => issue.code), entity).toEqual(['TRANSFER_EXCLUSIONS']);
       await expect(new AmpWorkspaceImportService(db).importPackage({ packagePath: path, targetTenant: target, name: 'Refused', email: 'admin@example.invalid', transfer: true, expectedDigest: refused.package.sha256 })).rejects.toThrow('TRANSFER_EXCLUSIONS');
@@ -544,7 +542,7 @@ describe('billing details of a full transfer', () => {
       uncarried.push(...uncarriedBillingColumns(entity, Object.keys(await db(table).columnInfo())).map(column => `${table}.${column}`));
     }
     expect(uncarried.sort()).toEqual([
-      'client_contracts.template_contract_id', 'credit_tracking.refund_origin_leg_id', 'invoices.refund_origin_leg_id', 'transactions.refund_origin_leg_id',
+      'credit_tracking.refund_origin_leg_id', 'invoices.refund_origin_leg_id', 'transactions.refund_origin_leg_id',
     ]);
     expect(uncarried.filter(column => !Object.hasOwn(BILLING_DETAIL_OF, column.split('.')[1])), 'details an admin cannot be told by name').toEqual([]);
   });

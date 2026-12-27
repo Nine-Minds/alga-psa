@@ -43,7 +43,8 @@ export async function queryClientPrepaidPeriod(
   db.tenantJoin(configuredQuery, 'contract_lines as cl', 'cc.contract_id', 'cl.contract_id');
   db.tenantJoin(configuredQuery, 'contract_line_buckets as b', 'cl.contract_line_id', 'b.contract_line_id');
   const configured = await configuredQuery.select('b.*', 'cl.contract_line_name', 'cc.start_date', 'cc.end_date',
-    'cc.client_contract_id', 'cc.is_active', 'cc.updated_at as assignment_updated_at');
+    'cc.client_contract_id', 'cc.is_active', 'cc.updated_at as assignment_updated_at',
+    'cl.is_active as line_is_active', 'cl.updated_at as line_updated_at');
   const shiftDay = (value: string, days: number): string => {
     const date = new Date(`${value}T00:00:00Z`);
     date.setUTCDate(date.getUTCDate() + days);
@@ -61,6 +62,8 @@ export async function queryClientPrepaidPeriod(
       if (allowance.assignment_updated_at) limits.push(day(allowance.assignment_updated_at));
       else if (!allowance.end_date) continue;
     }
+    // A removed line earns no allowance after its removal; its recorded periods stay above.
+    if (allowance.line_is_active === false && allowance.line_updated_at) limits.push(day(allowance.line_updated_at));
     const lastDay = limits.sort()[0];
     while (cursor <= lastDay) {
       const recorded = pools.find((pool) => pool.bucket_id === allowance.bucket_id

@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { resolveVoicemailComments, restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
@@ -21,7 +22,7 @@ import {
   buildTicketTeamAssignedPayload,
   buildTicketUpdatedPayload,
 } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
-import { persistCommentPublication } from '@shared/lib/ticketCommentAttachments';
+import { persistCommentPublication, scheduledCommentPublicationColumns } from '@shared/lib/ticketCommentAttachments';
 import { admitInternalReaderAudienceSql, nativeReplyAudience, nativeThreadAudience, resolveCommentWriteAuthor } from '@alga-psa/shared/lib/commentAudience';
 import { applyCommentResponseState, publishResponseStateChange, resolveCommentAuthor } from '@alga-psa/shared/lib/tickets/responseState';
 /**
@@ -2995,6 +2996,9 @@ export class TicketService extends BaseService<ITicket> {
       if (audience) commentsQuery.whereRaw('?', [audience.commentVisible('tc.comment_id')]);
     }
 
+    // Before pagination, like every other visibility filter here.
+    commentsQuery.whereRaw('?', [mainStreamCommentSql(knex, 'tc')]);
+
     const visibleComments = await commentsQuery
       .select(
         'tc.*',
@@ -3427,11 +3431,14 @@ export class TicketService extends BaseService<ITicket> {
           : {}),
       });
       if (scheduledPublication) {
-        if (apiThreadAudience.collaboration_audience) {
-          // Keep the audience with the durable intent so the scheduled dispatch cannot widen it.
+        // Keep the audience with the durable intent so the scheduled dispatch cannot widen it.
+        const publicationColumns = scheduledCommentPublicationColumns(apiThreadAudience.collaboration_audience
+          ? { ...eventPayload, commentId: comment.comment_id }
+          : undefined);
+        if (publicationColumns.comment_publication_payload) {
           await tenantScopedTable(trx, 'comments', context.tenant)
             .where({ comment_id: comment.comment_id })
-            .update({ comment_publication_payload: JSON.stringify({ ...eventPayload, commentId: comment.comment_id }) });
+            .update(publicationColumns);
         }
         // Never arm the worker before the row is committed; the boot
         // reconciler repairs a post-commit scheduling failure.

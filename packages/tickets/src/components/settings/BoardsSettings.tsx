@@ -74,6 +74,7 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
   DropdownMenu,
@@ -1870,6 +1871,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.name'),
       dataIndex: 'board_name',
+      minWidth: '240px',
       render: (_value: string, board: IBoard) => {
         const isItil = board.category_type === 'itil' && board.priority_type === 'itil';
         return (
@@ -1894,6 +1896,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.defaultAgent'),
       dataIndex: 'default_assigned_to',
+      minWidth: '150px',
       sortable: false,
       render: (_value: string, board: IBoard) => {
         const team = board.default_assigned_team_id ? teams.find((tm) => tm.team_id === board.default_assigned_team_id) : null;
@@ -1925,6 +1928,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.fields.slaPolicy.label', 'SLA policy'),
       dataIndex: 'sla_policy_id',
+      minWidth: '140px',
       sortable: false,
       render: (_value: string, board: IBoard) => {
         const sla = board.sla_policy_id ? slaPolicies.find((s) => s.sla_policy_id === board.sla_policy_id) : null;
@@ -1934,6 +1938,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.statuses', 'Statuses'),
       dataIndex: ['board_id', 'statusCount'],
+      minWidth: '100px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const stats = boardStats[board.board_id || ''];
@@ -1947,6 +1952,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.ticketLoad', 'Ticket load'),
       dataIndex: ['board_id', 'ticketLoad'],
+      minWidth: '150px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const stats = boardStats[board.board_id || ''];
@@ -1956,6 +1962,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.editor.sections.automation', 'Automation'),
       dataIndex: ['board_id', 'automation'],
+      minWidth: '170px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const stats = boardStats[board.board_id || ''];
@@ -2009,90 +2016,33 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
   ];
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
+    <>
       {!showAddEditDialog && (
-      <div>
-        {/* Header */}
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-800">{t('ticketing.boards.title')}</h3>
-            <p className="text-sm text-gray-500">{t('ticketing.boards.alert')}</p>
-          </div>
-          <div className="flex shrink-0 gap-2">
-            {boardPermissions.create && (
-            <Button
-              id="add-board-button"
-              onClick={() => {
-                setEditingBoard(null);
-                setDialogError(null);
-                setFormData(() => {
-                  const nextFormData = createEmptyFormData();
-                  if (boards.length === 0) {
-                    return {
-                      ...nextFormData,
-                      status_seed_mode: 'create_inline' as TicketStatusSeedMode,
-                      ticket_statuses: [createManagedTicketStatus(0)],
-                    };
-                  }
-                  return nextFormData;
-                });
-                setCollapsedSections(collapsedForCreate());
-                setNotificationRules([]);
-                setInvalidNotificationEmails({});
-                setDefaultWatcherUserIds([]);
-                setBoardCategories([]);
-                setChatChannelProviders([]);
-                setShowAddEditDialog(true);
-                setIsLoadingBoardStatuses(false);
-                setIsLoadingCloseRules(false);
-                void loadChatChannelProviders();
-              }}
-            >
-              <Plus className="h-4 w-4 mr-2" /> {t('ticketing.boards.actions.addBoard')}
-            </Button>
-            )}
-            {boardPermissions.create && (
-            <Button
-              id="import-boards-button"
-              variant="outline"
-              onClick={async () => {
-                try {
-                  const available = await getAvailableReferenceData('boards');
-                  setAvailableReferenceBoards(available || []);
-                  setSelectedImportBoards([]);
-                  setShowImportDialog(true);
-                } catch (importError) {
-                  handleError(importError, t('ticketing.boards.messages.error.fetchAvailableFailed'));
-                }
-              }}
-            >
-              {t('ticketing.boards.actions.importStandard')}
-            </Button>
-            )}
-          </div>
-        </div>
-
+      <SettingsSection
+        wide
+        title={t('ticketing.boards.title')}
+        description={t('ticketing.boards.alert')}
+      >
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
 
         {/* Toolbar: search + active/inactive counts */}
-        <div className="mb-3 flex items-center gap-3">
-          <div className="relative max-w-sm flex-1">
-            <SearchInput
-              id="boards-search"
-              value={listSearch}
-              onChange={(e) => { setListSearch(e.target.value); setBoardsPage(1); }}
-              onClear={() => { setListSearch(''); setBoardsPage(1); }}
-              placeholder={t('ticketing.boards.searchPlaceholder', 'Search boards…')}
-              className="w-full h-9 text-sm"
-            />
-          </div>
+        <SettingsRow className="items-center">
+          <SearchInput
+            id="boards-search"
+            value={listSearch}
+            onChange={(e) => { setListSearch(e.target.value); setBoardsPage(1); }}
+            onClear={() => { setListSearch(''); setBoardsPage(1); }}
+            placeholder={t('ticketing.boards.searchPlaceholder', 'Search boards…')}
+            containerClassName="p-0"
+            className="w-short-control"
+          />
           <ListPill tone="indigo">{boards.filter((b) => !b.is_inactive).length} {t('ticketing.boards.statusLabels.active')}</ListPill>
           <ListPill tone="gray">{boards.filter((b) => b.is_inactive).length} {t('ticketing.boards.statusLabels.inactive')}</ListPill>
-        </div>
+        </SettingsRow>
 
         {/* Rich board table — shared DataTable (consistent with the other settings tabs). */}
         <DataTable
@@ -2108,11 +2058,61 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           rowClassName={(board) => (board.is_inactive ? 'opacity-60' : '')}
         />
         {visibleBoards.length === 0 && (
-          <p className="mt-3 text-center text-sm text-gray-400">
+          <p className="text-center text-sm text-gray-400">
             {t('ticketing.boards.empty', 'No boards found.')}
           </p>
         )}
-      </div>
+        {boardPermissions.create && (
+        <SettingsRow>
+          <Button
+            id="add-board-button"
+            onClick={() => {
+              setEditingBoard(null);
+              setDialogError(null);
+              setFormData(() => {
+                const nextFormData = createEmptyFormData();
+                if (boards.length === 0) {
+                  return {
+                    ...nextFormData,
+                    status_seed_mode: 'create_inline' as TicketStatusSeedMode,
+                    ticket_statuses: [createManagedTicketStatus(0)],
+                  };
+                }
+                return nextFormData;
+              });
+              setCollapsedSections(collapsedForCreate());
+              setNotificationRules([]);
+              setInvalidNotificationEmails({});
+              setDefaultWatcherUserIds([]);
+              setBoardCategories([]);
+              setChatChannelProviders([]);
+              setShowAddEditDialog(true);
+              setIsLoadingBoardStatuses(false);
+              setIsLoadingCloseRules(false);
+              void loadChatChannelProviders();
+            }}
+          >
+            <Plus className="h-4 w-4 mr-2" /> {t('ticketing.boards.actions.addBoard')}
+          </Button>
+          <Button
+            id="import-boards-button"
+            variant="outline"
+            onClick={async () => {
+              try {
+                const available = await getAvailableReferenceData('boards');
+                setAvailableReferenceBoards(available || []);
+                setSelectedImportBoards([]);
+                setShowImportDialog(true);
+              } catch (importError) {
+                handleError(importError, t('ticketing.boards.messages.error.fetchAvailableFailed'));
+              }
+            }}
+          >
+            {t('ticketing.boards.actions.importStandard')}
+          </Button>
+        </SettingsRow>
+        )}
+      </SettingsSection>
       )}
 
       <DeleteEntityDialog
@@ -2222,7 +2222,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       {/* Dedicated board editor (in-view; replaces the boards list while open) */}
       {showAddEditDialog && (
       <div>
-        <div className="mb-4 flex items-center gap-3">
+        <div className="mb-page-head flex items-center gap-3">
           <BackNav id="board-editor-back" onBack={closeEditor} backTo="boards" />
           <h3 className="text-lg font-semibold text-gray-800">
             {editingBoard ? editingBoard.board_name : t('ticketing.boards.dialog.addBoard')}
@@ -3375,7 +3375,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         </div>
 
         {/* Sticky whole-board save bar */}
-        <div className="sticky bottom-0 -mx-6 border-t border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-6 py-3">
+        <div className="sticky bottom-0 -mx-page-edge border-t border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-page-edge py-3">
           <div className="flex items-center justify-between gap-3">
             <p className="flex items-center gap-1.5 text-xs text-gray-500">
               {anyDirty ? (
@@ -3809,7 +3809,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 };
 

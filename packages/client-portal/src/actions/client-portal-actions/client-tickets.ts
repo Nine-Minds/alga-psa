@@ -5,7 +5,7 @@ import { publishCommentEvent } from '@alga-psa/db/commentEventRegistry';
 import { buildTicketCommentAddedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { loadPortalTicketExternalLinks } from '../../lib/portalTicketExternalLinks';
-import { commentAudienceVisibleSql } from '@alga-psa/shared/lib/commentAudience';
+import { commentAudienceVisibleSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { applyCommentResponseState } from '@alga-psa/shared/lib/tickets/responseState';
@@ -473,6 +473,8 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
         .select('c.user_id')
         .where('c.ticket_id', ticketId)
         .where('c.is_internal', false)
+        // Named conversations are not part of the portal's stream, nor are their authors.
+        .whereRaw('?', [mainStreamThreadSql(trx, 'cut')])
         // Same audience predicate as the conversation read below: only requester-audience authors.
         .whereRaw('?', [commentAudienceVisibleSql(trx, { kind: 'requester', tenant }, { thread: 'cut', root: 'cur', comment: 'c', ownerTenant: 'c.tenant' })])
         // Do not enumerate authors of scheduled/canceled comments before
@@ -562,6 +564,7 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
           this.whereNull('ct.is_internal')
             .orWhere('ct.is_internal', false);
         })
+        .whereRaw('?', [mainStreamThreadSql(trx, 'ct')])
         // Audience is an additional restriction (never a grant): thread, root and comment flags must
         // agree on `requester`, so a damaged or relabelled row can only narrow what the portal sees.
         .whereRaw('?', [commentAudienceVisibleSql(trx, { kind: 'requester', tenant }, { thread: 'ct', root: 'rc', comment: 'comments', ownerTenant: 'comments.tenant' })])

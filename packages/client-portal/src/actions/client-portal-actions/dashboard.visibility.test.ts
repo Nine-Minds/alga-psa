@@ -349,7 +349,7 @@ function chain(initial: any[]) {
   let first = false;
   let count = false;
   const query: any = {};
-  for (const key of ['select', 'leftJoin', 'join', 'whereNull', 'whereNotNull', 'orWhere', 'orderBy', 'limit', 'groupBy', 'andWhere']) query[key] = vi.fn(() => query);
+  for (const key of ['select', 'leftJoin', 'join', 'whereNull', 'whereNotNull', 'whereRaw', 'orWhere', 'orderBy', 'limit', 'groupBy', 'andWhere']) query[key] = vi.fn(() => query);
   query.where = vi.fn((column: any, value: any) => {
     const conditions = typeof column === 'string' ? { [column]: value } : column;
     if (conditions && typeof conditions === 'object') rows = rows.filter((row) => Object.entries(conditions).every(([key, val]) => row[key.split('.').pop()!] === val));

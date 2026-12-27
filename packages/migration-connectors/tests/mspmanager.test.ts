@@ -519,6 +519,33 @@ describe('mspmanager-odata', () => {
     expect(result.rowCounts).toEqual({ organizations: 2, contacts: 2, locations: 2, tickets: 2 });
   });
 
+  it('reads times and rates with the decimal mark of their file, and reports one with two meanings once, on its row', async () => {
+    const inputDir = join(workDir, 'decimal-commas');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    const TicketId = 'e1111111-1111-4111-8111-111111111111';
+    await writeFile(join(inputDir, 'TicketTimeEntriesView.csv'), [
+      'TicketTimeEntryId;TicketId;UserId;StartTime;EndTime;TimeActualHrs;TimeActual',
+      `1;${TicketId};u;2026-03-02T15:00:00Z;2026-03-02T17:00:00Z;1,25;75`, '',
+      `2;${TicketId};u;2026-03-02T15:00:00Z;2026-03-02T17:00:00Z;1.234;75`,
+      `3;${TicketId};u;2026-03-02T15:00:00Z;2026-03-02T17:00:00Z;;90,0`,
+      `4;${TicketId};u;2026-03-02T15:00:00Z;2026-03-02T17:00:00Z;;`,
+    ].join('\n'));
+    await writeFile(join(inputDir, 'ServiceItems.csv'), [
+      'ServiceItemId;ServiceItemName;CustomerId;IsActive;HourlyRate;Currency',
+      'a;Support;11111111-1111-4111-8111-111111111111;true;15,25;EUR',
+      'b;Backup;11111111-1111-4111-8111-111111111111;true;1.234;EUR',
+    ].join('\n'));
+    const result = await produce(inputDir, 'decimal-commas');
+    const reader = new AmpSqliteReader(result.outputPath);
+    try {
+      expect(reader.allRows('time_entries').map((row) => row.duration_minutes)).toEqual([75, null, 90, 120]);
+      expect(reader.allRows('contracts').map((row) => JSON.parse(String(row.extension_json)).rate_minor)).toEqual(['1525', undefined]);
+    } finally { reader.close(); }
+    expect(result.diagnostics?.filter(({ code }) => code === 'CSV_AMBIGUOUS_VALUE').map(({ sourceRow, params }: any) => [params?.feed, params?.column, sourceRow]).sort()).toEqual([
+      ['ServiceItems.csv', 'HourlyRate', 3], ['TicketTimeEntriesView.csv', 'TimeActualHrs', 4],
+    ]);
+  });
+
   it('counts cleared links per column so they cannot hide a skipped row', async () => {
     const inputDir = join(workDir, 'many-links');
     await writeWorkbook(inputDir, { omit: ['TicketsView', 'AssetsView', 'TicketsNotes', 'TicketsResponses'] });
