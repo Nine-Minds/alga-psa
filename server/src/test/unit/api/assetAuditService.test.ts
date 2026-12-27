@@ -1,7 +1,7 @@
 /**
  * Site audit service (mobile 2.0 FR16): the expected set is snapshotted at
- * start, marks are idempotent, an out-of-scope asset is always recorded as
- * unexpected, and completing turns the remainder into `missing` while writing
+ * start, marks are idempotent, explicit additions may extend the snapshot,
+ * and completing turns the remainder into `missing` while writing
  * one asset_history row per touched asset.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -324,13 +324,13 @@ describe('AssetAuditService.markItem', () => {
   it('T126 marks an asset that joined the scope after the snapshot as present', async () => {
     const audit = await service.start({ client_id: CLIENT, location_id: LOCATION, statuses: ['active'] }, context);
     // The device a technician registers mid-walk: same client, same location.
-    h.state.assets.push(asset('a-new'));
+    h.state.asset_audits[0].started_at = '2026-01-01T00:00:00Z';
+    h.state.assets.push(asset('a-new', { created_at: '2026-01-01T00:01:00Z' }));
 
     const marked = await service.markItem(
       audit.audit_id,
       { asset_id: 'a-new', result: 'present', method: 'register' },
       context,
-      { allowNewItem: true },
     );
 
     expect(items(audit.audit_id).find((item) => item.asset_id === 'a-new')?.result).toBe('present');

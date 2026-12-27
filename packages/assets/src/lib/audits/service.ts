@@ -82,6 +82,9 @@ export interface AssetAuditListRestriction {
   narrow?: (query: Knex.QueryBuilder<any, any>, clientColumn: string) => void;
 }
 
+const AUDIT_LIST_BATCH = 100;
+const AUDIT_ITEM_BATCH = 500;
+
 function scoped(conn: Knex | Knex.Transaction, tenant: string, table: string): Knex.QueryBuilder<any, any> {
   return tenantDb(conn, tenant).table(table) as Knex.QueryBuilder<any, any>;
 }
@@ -172,16 +175,24 @@ export class AssetAuditService extends BaseService<any> {
       const existing = await scoped(trx, context.tenant, 'asset_audit_items')
         .where({ audit_id: auditId, asset_id: data.asset_id })
         .first('result', 'marked_at');
-      if (!existing && !options.allowNewItem) throw new AssetAuditError('not_found', 'Audit item not found');
+      const registration = data.method === 'register';
+      if (!existing && !options.allowNewItem && !registration) {
+        throw new AssetAuditError('not_found', 'Audit item not found');
+      }
       await this.requireItemUpdate(trx, context.tenant, authorization, data.asset_id);
 
-
-      // An `unexpected` row proves the asset was never in scope, so re-scanning
-      // it must not promote it. An asset with no row at all can still be
-      // present: a device registered (or moved in) during the walk joins the
-      // scope after the snapshot was taken, and the audit then expects it.
+      // Mobile registration can extend the snapshot only with an in-scope asset
+      // created during this audit. The explicit web add command also accepts existing assets.
       const inSnapshot = Boolean(existing) && existing.result !== 'unexpected';
-      const joinedScope = !existing && (await this.isInScope(trx, context.tenant, audit, data.asset_id));
+      let joinedScope = false;
+      if (!existing) {
+        const candidate = this.scopeQuery(trx, context.tenant, audit).where({ asset_id: data.asset_id });
+        if (registration && !options.allowNewItem) candidate.where('created_at', '>=', audit.started_at);
+        joinedScope = Boolean(await candidate.first('asset_id'));
+        if (registration && !options.allowNewItem && !joinedScope) {
+          throw new AssetAuditError('not_found', 'Audit item not found');
+        }
+      }
       const result: AssetAuditItemResult = inSnapshot || joinedScope ? 'present' : 'unexpected';
       const method = data.method ?? 'manual';
 
@@ -399,9 +410,8 @@ export class AssetAuditService extends BaseService<any> {
 
   /**
    * Audits newest first, narrowed by client, location, status and a started_at
-   * range. Mobile sends client only; the web list sends the rest. The same
-   * predicates are applied to the count query, so the pager agrees with the
-   * rows it pages over.
+   * range. Walk bounded batches and count only fully visible audits. Retain
+   * just the requested page.
    */
   async list(
     options: AssetAuditListFilters,
@@ -414,30 +424,42 @@ export class AssetAuditService extends BaseService<any> {
 
     return withTransaction(knex, async (trx) => {
       const { tenant } = context;
-      const query = this.applyListFilters(this.namedAuditQuery(trx, tenant), options, 'asset_audits.');
-      restriction.narrow?.(query, 'asset_audits.client_id');
-      const rows: AssetAuditRecord[] = await query.orderBy([
-        { column: 'asset_audits.started_at', order: 'desc' },
-        { column: 'asset_audits.audit_id', order: 'desc' },
-      ]);
-      if (!rows.length) return { data: [], total: 0 };
       const authorization = await this.authorization(trx, context);
-      const visibleClients = new Set<string>();
-      for (const clientId of new Set(rows.map((row) => row.client_id))) {
-        if (await isAssetClientActionAllowed(trx, tenant, authorization, clientId, 'read')) {
-          visibleClients.add(clientId);
-        }
-      }
-      const candidates = rows.filter((row) => visibleClients.has(row.client_id));
-      if (!candidates.length) return { data: [], total: 0 };
+      const pageStart = (page - 1) * limit;
+      const data: AssetAuditRecord[] = [];
+      let total = 0;
+      let cursor: { started_at_cursor: string; audit_id: string } | undefined;
 
-      const assetLinks = await this.auditAssets(trx, tenant, candidates.map((row) => row.audit_id));
-      const assets = assetLinks.filter((row) => row.asset_id);
-      const allowed = await filterAssetsAllowedForAction(trx, tenant, authorization, assets, 'read');
-      const allowedIds = new Set(allowed.map((row) => row.asset_id));
-      const hiddenAudits = new Set(assetLinks.filter((row) => !allowedIds.has(row.asset_id)).map((row) => row.audit_id));
-      const visible = candidates.filter((row) => !hiddenAudits.has(row.audit_id));
-      return { data: visible.slice((page - 1) * limit, page * limit), total: visible.length };
+      for (;;) {
+        const batch = this.applyListFilters(this.namedAuditQuery(trx, tenant), options, 'asset_audits.');
+        restriction.narrow?.(batch, 'asset_audits.client_id');
+        if (cursor) {
+          batch.whereRaw('(asset_audits.started_at, asset_audits.audit_id) < (?, ?)', [
+            cursor.started_at_cursor, cursor.audit_id,
+          ]);
+        }
+        const rows: Array<AssetAuditRecord & { started_at_cursor: string }> = await batch
+          .select(trx.raw('asset_audits.started_at::text as started_at_cursor'))
+          .orderBy([{ column: 'asset_audits.started_at', order: 'desc' }, { column: 'asset_audits.audit_id', order: 'desc' }])
+          .limit(AUDIT_LIST_BATCH);
+        if (!rows.length) break;
+
+        const visibleClients = new Set<string>();
+        for (const clientId of new Set(rows.map((row) => row.client_id))) {
+          if (await isAssetClientActionAllowed(trx, tenant, authorization, clientId, 'read')) visibleClients.add(clientId);
+        }
+        const candidates = rows.filter((row) => visibleClients.has(row.client_id));
+        const hidden = await this.hiddenAudits(trx, tenant, authorization, candidates.map((row) => row.audit_id));
+        for (const { started_at_cursor, ...row } of candidates) {
+          if (hidden.has(row.audit_id)) continue;
+          if (total >= pageStart && data.length < limit) data.push(row);
+          total++;
+        }
+
+        if (rows.length < AUDIT_LIST_BATCH) break;
+        cursor = rows[rows.length - 1];
+      }
+      return { data, total };
     });
   }
 
@@ -513,17 +535,6 @@ export class AssetAuditService extends BaseService<any> {
     return query;
   }
 
-  /** Is this one asset inside the audit's scope right now? */
-  private async isInScope(
-    conn: Knex | Knex.Transaction,
-    tenant: string,
-    audit: AssetAuditRecord,
-    assetId: string,
-  ): Promise<boolean> {
-    const asset = await this.scopeQuery(conn, tenant, audit).where({ asset_id: assetId }).first('asset_id');
-    return Boolean(asset);
-  }
-
   /**
    * The audit row with the client, location and starter names the lists show.
    * The web list has a "Started by" column; resolving the name here keeps it
@@ -582,11 +593,41 @@ export class AssetAuditService extends BaseService<any> {
     return filterAssetsAllowedForAction(trx, tenant, authorization, assets, 'update');
   }
 
-  private async auditAssets(trx: Knex.Transaction, tenant: string, auditIds: string[]) {
+  private auditAssets(trx: Knex.Transaction, tenant: string, auditIds: string[]) {
     const db = tenantDb(trx, tenant);
     const rows = db.table('asset_audit_items as i').whereIn('i.audit_id', auditIds);
     db.tenantJoin(rows, 'assets as a', 'i.asset_id', 'a.asset_id', { type: 'left' });
     return rows.select<Array<AssetAuthorizationInput & { audit_id: string }>>('i.audit_id', 'a.asset_id', 'a.client_id');
+  }
+
+  private async hiddenAudits(
+    trx: Knex.Transaction,
+    tenant: string,
+    authorization: AssetReadAuthorizationContext,
+    auditIds: string[],
+  ): Promise<Set<string>> {
+    const hidden = new Set<string>();
+    let cursor: { audit_id: string; item_asset_id: string } | undefined;
+    while (auditIds.length) {
+      const query = this.auditAssets(trx, tenant, auditIds);
+      if (cursor) query.whereRaw('(i.audit_id, i.asset_id) > (?, ?)', [cursor.audit_id, cursor.item_asset_id]);
+      const links: Array<{ audit_id: string; item_asset_id: string; asset_id: string | null; client_id: string | null }> =
+        await query.select('i.asset_id as item_asset_id').orderBy(['i.audit_id', 'i.asset_id']).limit(AUDIT_ITEM_BATCH);
+
+      const assets = new Map<string, AssetAuthorizationInput>();
+      for (const { audit_id, asset_id, client_id } of links) {
+        if (asset_id && !hidden.has(audit_id)) assets.set(asset_id, { asset_id, client_id });
+      }
+      const allowed = await filterAssetsAllowedForAction(trx, tenant, authorization, [...assets.values()], 'read');
+      const allowedIds = new Set(allowed.map((asset) => asset.asset_id));
+      for (const link of links) {
+        if (!link.asset_id || !allowedIds.has(link.asset_id)) hidden.add(link.audit_id);
+      }
+
+      if (links.length < AUDIT_ITEM_BATCH || hidden.size === auditIds.length) break;
+      cursor = links[links.length - 1];
+    }
+    return hidden;
   }
 
   private async authorizeAudit(

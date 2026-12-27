@@ -30,7 +30,9 @@ export function intersectAuthorizationScopes(...scopes: AuthorizationScope[]): A
   };
 }
 
-const ASSET_SCOPE_FIELDS = new Map<string, keyof AuthorizationRecord>([
+export type AssetScopeAttribute = keyof Pick<AuthorizationRecord, 'id' | 'clientId' | 'ownerUserId' | 'assignedUserIds' | 'teamIds'>;
+
+const ASSET_SCOPE_FIELDS = new Map<string, AssetScopeAttribute>([
   ['asset_id', 'id'],
   ['id', 'id'],
   ['client_id', 'clientId'],
@@ -50,22 +52,25 @@ function sameScopeValue(actual: string | string[], expected: unknown): boolean {
     actual.every((id) => expected.includes(id));
 }
 
-export function assetScopeAttribute(field: string): keyof AuthorizationRecord | undefined {
+export function assetScopeAttribute(field: string): AssetScopeAttribute | undefined {
   return ASSET_SCOPE_FIELDS.get(field);
+}
+
+export function assetScopeCandidates(constraint: AuthorizationScope['constraints'][number]): unknown[] {
+  if (constraint.operator === 'eq') return [constraint.value];
+  return constraint.operator === 'in' && Array.isArray(constraint.value) ? constraint.value : [];
 }
 
 /** A constrained asset decision grants access only when every predicate is evaluable and matches. */
 export function assetScopeAllows(scope: AuthorizationScope, record?: AuthorizationRecord): boolean {
   return !scope.denied && scope.constraints.every((constraint) => {
     if (!constraint || typeof constraint !== 'object') return false;
-    const { field, operator, value } = constraint;
+    const { field } = constraint;
     const attribute = assetScopeAttribute(field);
     const actual = attribute && record ? record[attribute] : undefined;
     if (typeof actual !== 'string' && !(Array.isArray(actual) && actual.every((id) => typeof id === 'string'))) {
       return false;
     }
-    if (operator === 'eq') return sameScopeValue(actual, value);
-    if (operator === 'in') return Array.isArray(value) && value.some((candidate) => sameScopeValue(actual, candidate));
-    return false;
+    return assetScopeCandidates(constraint).some((candidate) => sameScopeValue(actual, candidate));
   });
 }

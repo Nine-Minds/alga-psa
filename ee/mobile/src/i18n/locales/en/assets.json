@@ -176,6 +176,7 @@
     "notAnAsset": "That code is not a device.",
     "alreadyPresent": "Already marked present",
     "alreadyUnexpected": "Already recorded as unexpected",
+    "outsideSnapshot": "This device is outside the audit snapshot.",
     "markPresent": "Mark present",
     "markedPresent": "Marked present",
     "markedUnexpected": "Recorded as unexpected",

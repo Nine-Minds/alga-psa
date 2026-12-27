@@ -273,6 +273,145 @@ describe('asset API-key authorization through public routes and migrated Postgre
     }
   });
 
+  it('F009 keeps relationship constraints in parity across list, detail and counts', async () => {
+    const { a } = await clients();
+    const allowed = await createAsset(a, 'In scope');
+    const partial = await createAsset(a, 'Partial relationship');
+    const absent = await createAsset(a, 'No relationship');
+    const caller = await createCaller(['read']);
+    const first = randomUUID();
+    const second = randomUUID();
+    const team = randomUUID();
+    for (const [asset_id, entity_type, entity_id, created_at] of [
+      [allowed, 'user', second, '2026-01-02'],
+      [allowed, 'user', first, '2026-01-01'],
+      [allowed, 'team', team, '2026-01-01'],
+      [partial, 'user', second, '2026-01-01'],
+      [partial, 'team', team, '2026-01-01'],
+    ]) {
+      await table('asset_associations').insert({ tenant, asset_id, entity_type, entity_id, created_at, created_by: caller.userId });
+    }
+    const { createEnterpriseAuthorizationKernel } = await import('../../../../ee/server/src/lib/authorization/kernel');
+    const previous = globalThis.__algaAuthorizationKernelSingleton;
+    globalThis.__algaAuthorizationKernelSingleton = await createEnterpriseAuthorizationKernel();
+    try {
+      const cases: Array<[ScopeConstraint, string[]]> = [
+        [{ field: 'owner_user_id', operator: 'eq', value: first }, [allowed]],
+        [{ field: 'ownerUserId', operator: 'in', value: [second] }, [partial]],
+        [{ field: 'assigned_user_ids', operator: 'eq', value: [second, first] }, [allowed]],
+        [{ field: 'assignedUserIds', operator: 'in', value: [first, [second], []] }, [partial, absent]],
+        [{ field: 'assigned_user_ids', operator: 'eq', value: [first, first] }, []],
+        [{ field: 'team_ids', operator: 'eq', value: [team] }, [allowed, partial]],
+        [{ field: 'teamIds', operator: 'in', value: [[], [randomUUID()]] }, [absent]],
+      ];
+      for (const [constraint, expected] of cases) {
+        const key = await createTestApiKey(connection.db!, caller.userId, tenant);
+        const scoped = { ...caller, apiKey: key.api_key, apiKeyId: key.api_key_id };
+        await grantBundle(scoped, [a], ['read'], [], [constraint]);
+        const list = await invoke(assetGet, request(scoped, '/api/v1/assets'));
+        expect(list.status).toBe(200);
+        const body = await list.json();
+        expect(body.data.map((row: { asset_id: string }) => row.asset_id).sort()).toEqual(expected.slice().sort());
+        expect(body.pagination.total).toBe(expected.length);
+        for (const id of [allowed, partial, absent]) {
+          expect((await invoke(assetItemGet, request(scoped, `/api/v1/assets/${id}`), { id })).status)
+            .toBe(expected.includes(id) ? 200 : 404);
+        }
+      }
+    } finally {
+      globalThis.__algaAuthorizationKernelSingleton = previous;
+    }
+  }, 30_000);
+
+  it('T014 paginates across batches of audits with repeated assets and mixed visibility', async () => {
+    const { a } = await clients();
+    const visible = await createAsset(a, 'Visible');
+    const hidden = await createAsset(a, 'Hidden');
+    const caller = await createCaller(['read']);
+    await assignTeam(caller.userId, [visible]);
+    await grantBundle(caller, [a], ['read'], [], [], true);
+    const audits = await import('../../app/api/v1/asset-audits/route');
+    const fixture = Array.from({ length: 405 }, () => randomUUID()).sort().reverse();
+    await table('asset_audits').insert(fixture.map((audit_id) => ({
+      tenant, audit_id, client_id: a, started_by: caller.userId, started_at: '2026-01-01T01:01:01.123456Z',
+      expected_count: 3,
+    })));
+    await table('asset_audit_items').insert(fixture.flatMap((audit_id, index) => [
+      { tenant, audit_id, asset_id: visible, result: 'expected' },
+      ...index % 3 === 0 ? [{ tenant, audit_id, asset_id: hidden, result: 'expected' }] : [],
+    ]));
+    // One visible audit spans several item batches, with a hidden item ordered
+    // last. That audit must still disappear from its page and the total.
+    const extraAudit = fixture[1];
+    const extraAssets = Array.from({ length: 510 }, () => randomUUID()).sort();
+    await insertTestAssets(connection.db!, extraAssets.map((asset_id) => ({
+      tenant, asset_id, client_id: a, asset_tag: `TAG-${asset_id}`, name: 'Batch asset', asset_type: 'workstation', status: 'active',
+    })));
+    const { team_id } = await table('team_members').where({ user_id: caller.userId }).first('team_id');
+    await table('asset_associations').insert(extraAssets.slice(0, -1).map((asset_id) => ({
+      tenant, asset_id, entity_id: team_id, entity_type: 'team', created_by: caller.userId,
+    })));
+    await table('asset_audit_items').insert(extraAssets.map((asset_id) => ({
+      tenant, audit_id: extraAudit, asset_id, result: 'expected',
+    })));
+    const expected = fixture.filter((id, index) => index % 3 !== 0 && id !== extraAudit);
+    const queries: Array<{ sql: string; bindings: unknown[] }> = [];
+    const capture = (query: { sql: string; bindings: unknown[] }) => queries.push(query);
+    connection.db!.on('query', capture);
+    try {
+      const res = await invoke(audits.GET, request(caller, '/api/v1/asset-audits?page=2&limit=99'));
+      expect(res.status).toBe(200);
+      const { data, pagination } = await res.json();
+      expect(pagination.total).toBe(expected.length);
+      expect(data.map((row: { audit_id: string }) => row.audit_id)).toEqual(expected.slice(99, 198));
+      const associations = queries.filter(({ sql }) => /from "asset_associations".*where .*"asset_id" in/i.test(sql));
+      expect(associations.length).toBeGreaterThan(1);
+      for (const { bindings } of associations) {
+        expect(bindings.length).toBeLessThanOrEqual(501);
+        expect(new Set(bindings).size).toBe(bindings.length);
+      }
+    } finally {
+      connection.db!.removeListener('query', capture);
+    }
+  }, 30_000);
+
+  it('T014 admits explicit new in-scope registrations while refusing ordinary out-of-snapshot marks', async () => {
+    const { a, b } = await clients();
+    const existing = await createAsset(a, 'Existing device');
+    const full = await createCaller(['read', 'update']);
+    const audits = await import('../../app/api/v1/asset-audits/route');
+    const items = await import('../../app/api/v1/asset-audits/[id]/items/route');
+    const base = '/api/v1/asset-audits';
+    const started = await invoke(audits.POST, request(full, base, 'POST', { client_id: a }));
+    expect(started.status).toBe(201);
+    const { data: audit } = await started.json();
+    const id = audit.audit_id;
+    // Make this pre-existing asset absent from the snapshot, as when an
+    // operator's scope changed or a device was moved into the site.
+    await table('asset_audit_items').where({ audit_id: id, asset_id: existing }).delete();
+    await table('asset_audits').where({ audit_id: id }).update({ expected_count: 0 });
+    await table('assets').where({ asset_id: existing }).update({ created_at: '2026-01-01' });
+    const registered = await createAsset(a, 'Registered device');
+    const outside = await createAsset(b, 'Other client device');
+    const mark = (asset_id: string, method: string, caller = full) =>
+      invoke(items.POST, request(caller, `${base}/${id}/items`, 'POST', {
+        asset_id, method, result: method === 'scan' ? 'unexpected' : 'present',
+      }), { id });
+    for (const method of ['scan', 'manual']) expect((await mark(registered, method)).status).toBe(404);
+    expect((await mark(existing, 'register')).status).toBe(404);
+    expect((await mark(outside, 'register')).status).toBe(404);
+    const key = await createTestApiKey(connection.db!, full.userId, tenant);
+    const restricted = { ...full, apiKey: key.api_key, apiKeyId: key.api_key_id };
+    await grantBundle(restricted, [a], ['update'], [], [], true);
+    expect((await mark(registered, 'register', restricted)).status).toBe(404);
+    expect(await table('asset_audit_items').where({ audit_id: id })).toHaveLength(0);
+    const result = await mark(registered, 'register');
+    expect(result.status).toBe(200);
+    expect((await result.json()).data).toMatchObject({
+      expected_count: 1, present_count: 1, items: [{ asset_id: registered, method: 'register', result: 'present' }],
+    });
+  });
+
   it('T004/T011 requires the key’s update decision for custody while preserving read access', async () => {
     const { a, b } = await clients();
     const allowed = await createAsset(a, 'Custody allowed');

@@ -150,3 +150,17 @@ node server/scripts/asset-group-rest-smoke.mjs
 ```
 
 The smoke creates a run-marked tenant and two keys for one owner, exercises real REST authentication and all group mutation routes, and verifies that every fixture table has zero rows for the run tenant after cleanup. Review the scope evaluator and SQL predicates first, then key and delegation composition, the group transaction and event boundaries, and audit completion's locked authorization pass.
+
+## Review repair
+
+- **F009 relationship constraints.** Asset SQL reads the owner from the earliest user association, with entity ID as the tie-breaker. Assignee and team constraints compare exact sets, including an empty set. Scalar and set `eq` and `in` use the same candidate semantics as the record evaluator. The PostgreSQL route regression compares list IDs, pagination totals and detail status for all three relationship fields.
+- **T014 audit pagination.** List scans at most 100 audits or 500 item links per query, keeps the full timestamp precision in its audit cursor, and deduplicates asset IDs within each item batch. Only the requested visible page is retained. The total counts every visible audit, including when a restricted asset appears in a later item batch. The PostgreSQL regression uses 405 audits with repeated assets and checks the page, total and authorization query bindings.
+- **T014 mobile registration.** Ordinary scan and manual requests require a snapshot row. An explicit `register` request can add an asset created during the audit if it falls within the audit's current client, location and status scope and passes the update authorization check. It counts as present. Mobile shows an informational message for a known device outside the snapshot. Adding an existing unexpected device uses the explicit web add action. Historical unexpected items still appear in the mobile audit. Route tests cover the accepted registration, missing snapshot row, older and cross-client assets, and key-scoped update denial.
+
+T021 remains pending for a server-enabled review. The workspace was serving the original production build when checked. The review repair stopped the server service through the workspace wrapper and verified that it exited.
+
+### Review verification
+
+- All three new PostgreSQL route regressions reproduced against the earlier draft. Its owner-scoped list was empty, its audit list sent one unbounded association query, and its registration returned 404. The repaired integration run passed 44 tests, including the existing owner and relationship-template parity cases.
+- The focused server suites passed 73 tests. The authorization package passed 379 tests, and the affected assets package suites passed 191. The authorization and assets package builds and server typecheck passed.
+- Mobile typecheck, lint and all 2,467 mobile tests passed. The audit screen tests cover both the outside-snapshot message and the explicit registration request.

@@ -1984,6 +1984,12 @@ export class AssetService extends BaseService<any> {
     const adapter: RelationshipSqlAdapter = {
       idColumn: 'assets.asset_id',
       clientColumn: 'assets.client_id',
+      assetRelationshipValue: (field) => field === 'ownerUserId'
+        ? knex.raw('(?)::text', [this.assetOwnerQuery(knex)])
+        : knex.raw('ARRAY(?)', [
+          this.assetAssociationQuery(knex, field === 'teamIds' ? 'team' : 'user')
+            .select(knex.raw('auth_aa.entity_id::text')).orderBy('auth_aa.entity_id'),
+        ]),
       applyAssignedUsers: (query, ids) => this.applyAssetAssociationScope(query, ids, 'user'),
       applyOwnerUsers: (query, ids) => this.applyAssetOwnerScope(query, ids),
       applyTeams: (query, ids) => this.applyAssetAssociationScope(query, ids, 'team'),
@@ -2020,32 +2026,29 @@ export class AssetService extends BaseService<any> {
       query.whereRaw('1 = 0');
       return;
     }
-    query.whereExists(function assetAssociationScope(this: Knex.QueryBuilder) {
-      this.select('auth_aa.asset_id')
-        .from('asset_associations as auth_aa')
-        .whereRaw('auth_aa.tenant = assets.tenant AND auth_aa.asset_id = assets.asset_id')
-        .where('auth_aa.entity_type', entityType)
-        .whereIn('auth_aa.entity_id', normalized);
-    });
+    query.whereExists(this.assetAssociationQuery(query.client, entityType)
+      .select('auth_aa.asset_id').whereIn('auth_aa.entity_id', normalized));
+  }
+
+  private assetAssociationQuery(connection: Pick<Knex, 'queryBuilder'>, entityType: 'user' | 'team') {
+    return connection.queryBuilder().from('asset_associations as auth_aa')
+      .whereRaw('auth_aa.tenant = assets.tenant AND auth_aa.asset_id = assets.asset_id')
+      .where('auth_aa.entity_type', entityType);
+  }
+
+  private assetOwnerQuery(connection: Pick<Knex, 'queryBuilder'>) {
+    return this.assetAssociationQuery(connection, 'user').select('auth_aa.entity_id')
+      .orderByRaw('auth_aa.created_at ASC NULLS LAST, auth_aa.entity_id ASC').limit(1);
   }
 
   private applyAssetOwnerScope(query: Knex.QueryBuilder, ids: string[]): void {
     const normalized = [...new Set(ids.filter(Boolean))];
-    if (normalized.length === 0) {
+    if (!normalized.length) {
       query.whereRaw('1 = 0');
       return;
     }
     const placeholders = normalized.map(() => '?').join(', ');
-    query.whereRaw(
-      `(SELECT owner_aa.entity_id
-          FROM asset_associations AS owner_aa
-         WHERE owner_aa.tenant = assets.tenant
-           AND owner_aa.asset_id = assets.asset_id
-           AND owner_aa.entity_type = 'user'
-         ORDER BY owner_aa.created_at ASC NULLS LAST, owner_aa.entity_id ASC
-         LIMIT 1) IN (${placeholders})`,
-      normalized,
-    );
+    query.whereRaw(`(?) IN (${placeholders})`, [this.assetOwnerQuery(query.client), ...normalized]);
   }
 
   private applyAssetScopeFromContext(query: Knex.QueryBuilder, context: ServiceContext): void {

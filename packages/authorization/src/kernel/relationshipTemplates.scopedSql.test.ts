@@ -50,6 +50,22 @@ describe('tenant-scoped relationship SQL compiler', () => {
     expect(query.builder.toString()).toContain('"t"."entered_by" = \'user-1\'');
   });
 
+  it('reports an unmapped asset relationship as unsupported', () => {
+    const query = tenantDb(db, subject.tenant).scoped('assets');
+    expect(compileTenantScopedResourceReadAuthorizationSql(query, {
+      resourceType: 'asset',
+      action: 'read',
+      builtinRules: [],
+      bundleRules: [{
+        id: 'owner-scope',
+        resource: 'asset',
+        action: 'read',
+        constraints: [{ field: 'owner_user_id', operator: 'eq', value: 'user-1' }],
+      }],
+      ctx: { subject, adapter: { idColumn: 'assets.asset_id' } },
+    })).toMatchObject({ supported: false });
+  });
+
   it('throws before mutating when query and subject tenants disagree', () => {
     const query = tenantDb(db, 'tenant-2').scoped('tickets as t');
 

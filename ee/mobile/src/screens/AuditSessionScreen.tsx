@@ -129,7 +129,6 @@ export function AuditSessionScreen({ navigation, route }: Props) {
     async (
       assetId: string,
       method: "scan" | "manual" | "register",
-      result: "present" | "unexpected" = "present",
     ) => {
       if (!client || !apiKey || busy) return;
       if (offline) {
@@ -137,7 +136,7 @@ export function AuditSessionScreen({ navigation, route }: Props) {
         return;
       }
       setBusy(true);
-      const response = await markAssetAuditItem(client, { apiKey, auditId, assetId, method, result });
+      const response = await markAssetAuditItem(client, { apiKey, auditId, assetId, method, result: "present" });
       setBusy(false);
       if (!response.ok) {
         logger.warn("Audit mark failed", { error: response.error });
@@ -146,10 +145,8 @@ export function AuditSessionScreen({ navigation, route }: Props) {
       }
       const updated = response.data.data;
       setAudit(updated);
-      // The server decides: a device that joined the scope after the snapshot
-      // is stored present even when the scan asked for unexpected, so the
-      // confirmation has to read the stored row, not the request.
-      const recorded = updated.items?.find((item) => item.asset_id === assetId)?.result ?? result;
+      // Read the recorded result from the server's updated audit.
+      const recorded = updated.items?.find((item) => item.asset_id === assetId)?.result ?? "present";
       // Same short buzz the Inventory scanner gives on a successful resolve.
       Vibration.vibrate(30);
       showToast({
@@ -227,7 +224,14 @@ export function AuditSessionScreen({ navigation, route }: Props) {
         return;
       }
       const inScope = segments.remaining.some((item) => item.asset_id === assetId);
-      await mark(assetId, "scan", inScope ? "present" : "unexpected");
+      if (!inScope) {
+        showToast({
+          message: t("audit.outsideSnapshot", "This device is outside the audit snapshot."),
+          tone: "info",
+        });
+        return;
+      }
+      await mark(assetId, "scan");
     },
     [apiKey, client, mark, offline, segments.present, segments.remaining, segments.unexpected, showToast, t],
   );
