@@ -144,7 +144,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/billing/src/components/billing-dashboard/contracts/AddContractLinesDialog.tsx', 1],
   ['packages/billing/src/components/billing-dashboard/contracts/BillingTermsSection.tsx', 2],
   ['packages/billing/src/components/billing-dashboard/contracts/BucketPoolEditor.tsx', 2],
-  ['packages/billing/src/components/billing-dashboard/contracts/ClientContractsTab.tsx', 10],
+  ['packages/billing/src/components/billing-dashboard/contracts/ClientContractsTab.tsx', 8],
   ['packages/billing/src/components/billing-dashboard/contracts/ContractDetail.tsx', 17],
   ['packages/billing/src/components/billing-dashboard/contracts/ContractDialog.tsx', 2],
   ['packages/billing/src/components/billing-dashboard/contracts/ContractLines.tsx', 1],

@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   DropdownMenu,
@@ -15,6 +14,8 @@ import {
 import type { ColumnDefinition, IQuoteDocumentTemplate } from '@alga-psa/types';
 import { isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListPage } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import { FileTextIcon, Settings, MoreVertical, CheckCircle2 } from 'lucide-react';
 import {
   getQuoteDocumentTemplates,
@@ -279,49 +280,34 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold text-foreground">
-            {t('templatesPage.title', { defaultValue: 'Quote layouts' })}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {t('templatesPage.description', { defaultValue: 'Design the layouts used to render quote PDFs and previews.' })}
-          </p>
-        </div>
+    <ListPage edge="shell">
+      <PageHeaderActions>
         <Button id="quote-document-templates-new" onClick={() => handleNavigateToEditor('new')}>
           {t('common.actions.newLayout', { defaultValue: 'New layout' })}
         </Button>
-      </div>
+      </PageHeaderActions>
 
       {error ? (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="mb-block">
           <AlertTitle>{t('templatesPage.title', { defaultValue: 'Quote layouts' })}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('templatesPage.cards.availableLayouts', { defaultValue: 'Available layouts' })}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DataTable id="quotebilling-document-templates-table"
-            data={templates}
-            columns={columns}
-            pagination
-            onRowClick={(record) => {
-              if (record.isStandard) {
-                handleNavigateToEditor('new', record.standard_quote_document_template_code || 'standard-quote-default');
-              } else {
-                handleNavigateToEditor(record.template_id);
-              }
-            }}
-            rowClassName={() => 'cursor-pointer'}
-          />
-        </CardContent>
-      </Card>
-    </div>
+      <DataTable id="quotebilling-document-templates-table"
+        data={templates}
+        columns={columns}
+        pagination
+        onRowClick={(record) => {
+          if (record.isStandard) {
+            handleNavigateToEditor('new', record.standard_quote_document_template_code || 'standard-quote-default');
+          } else {
+            handleNavigateToEditor(record.template_id);
+          }
+        }}
+        rowClassName={() => 'cursor-pointer'}
+      />
+    </ListPage>
   );
 };
 
