@@ -1848,6 +1848,7 @@
       "message": "{{name}} sarà contrassegnato come disinstallato su questo dispositivo. La cronologia di installazione viene conservata."
     },
     "success": {
+      "alreadyInstalled": "Questa installazione è già presente nell’elenco",
       "added": "Software aggiunto",
       "updated": "Software aggiornato",
       "removed": "Software contrassegnato come disinstallato"

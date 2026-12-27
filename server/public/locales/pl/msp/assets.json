@@ -1850,6 +1850,7 @@
       "message": "{{name}} zostanie oznaczone jako odinstalowane na tym urządzeniu. Historia instalacji zostanie zachowana."
     },
     "success": {
+      "alreadyInstalled": "Ta instalacja jest już na liście",
       "added": "Oprogramowanie dodane",
       "updated": "Oprogramowanie zaktualizowane",
       "removed": "Oprogramowanie oznaczone jako odinstalowane"

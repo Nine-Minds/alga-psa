@@ -1848,6 +1848,7 @@
       "message": "{{name}} wordt op dit apparaat als verwijderd gemarkeerd. De installatiegeschiedenis blijft bewaard."
     },
     "success": {
+      "alreadyInstalled": "Deze installatie staat al in de lijst",
       "added": "Software toegevoegd",
       "updated": "Software bijgewerkt",
       "removed": "Software als verwijderd gemarkeerd"

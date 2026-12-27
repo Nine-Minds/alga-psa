@@ -34,6 +34,7 @@ interface SyncAssetSoftwareOptions {
   explicitNulls?: boolean;
   complete?: boolean;
   replace?: boolean;
+  preserveCurrent?: boolean;
   normalizeName?: (name: string) => string;
   normalizePublisher?: (publisher: string | null | undefined) => string | null;
   catalogAttributes?: (name: string) => CatalogAttributes;
@@ -230,11 +231,25 @@ interface Candidate {
   fields: Observation;
 }
 
+function matchesSuppliedIdentity(candidate: Candidate, row: StoredInstall) {
+  return identityColumns.every(column =>
+    candidate.fields[column] === undefined || candidate.fields[column] === row[column]);
+}
+
 /** Resolve a PUT against its pre-image before any installation is changed. */
 function matchReplacement(candidates: Candidate[], stored: StoredInstall[]): Map<Candidate, StoredInstall> {
   const matched = new Map<Candidate, StoredInstall>();
   const claimed = new Set<string>();
   const pending = new Map<Candidate, StoredInstall[]>();
+  const retained = new Map<StoredInstall, Candidate[]>();
+  for (const candidate of candidates) {
+    const exact = candidate.target ? [candidate.target] : stored.filter(row => matchesSuppliedIdentity(candidate, row));
+    if (exact.length !== 1) continue;
+    const [row] = exact;
+    const siblings = retained.get(row) ?? [];
+    siblings.push(candidate);
+    retained.set(row, siblings);
+  }
 
   for (const candidate of candidates) {
     if (candidate.target) {
@@ -242,8 +257,8 @@ function matchReplacement(candidates: Candidate[], stored: StoredInstall[]): Map
       claimed.add(candidate.target.install_id);
       continue;
     }
-    // Omitted identity fields retain their values. Explicit nulls clear them
-    // after matching. Only supplied non-null identity fields select a row.
+    // A null can clear a field on a matched row. When another entry
+    // explicitly retains the stored value, the null describes a sibling.
     let compatible = stored.filter(row => identityColumns.every(column =>
       candidate.fields[column] == null || candidate.fields[column] === row[column]));
     if (!compatible.length) {
@@ -251,6 +266,13 @@ function matchReplacement(candidates: Candidate[], stored: StoredInstall[]): Map
       // known values agree with a single observation in this snapshot.
       compatible = stored.filter(row => isUnboundInstallation(row) && compatibleUnbound(row, candidate.fields)
         && candidates.filter(other => compatibleUnbound(row, other.fields)).length === 1);
+    }
+    const cleared = identityColumns.filter(column => candidate.fields[column] === null);
+    if (cleared.length) {
+      compatible = compatible.filter(row => !retained.get(row)?.some(other =>
+        cleared.some(column => row[column] !== null && (
+          other.fields[column] === row[column] || (other.target && other.fields[column] === undefined)
+        ))));
     }
     if (compatible.length) pending.set(candidate, compatible);
   }
@@ -278,8 +300,7 @@ function matchReplacement(candidates: Candidate[], stored: StoredInstall[]): Map
         }
         return proposed.filter(({ rows: [row] }) => counts.get(row.install_id) === 1);
       };
-      forced = uniquePreferences((candidate, row) => identityColumns.every(column =>
-        candidate.fields[column] === undefined || candidate.fields[column] === row[column]));
+      forced = uniquePreferences(matchesSuppliedIdentity);
       if (!forced.length) forced = uniquePreferences((_candidate, row) => row.is_current);
     }
 
@@ -452,6 +473,8 @@ export async function syncAssetSoftwareList(
         throw new SoftwareInventoryInputError('Multiple entries address the same installation');
       }
       keys.set(scopedKey, tuple);
+
+      if (options.replace === false && options.preserveCurrent && existing?.is_current) continue;
 
       const patch = {
         ...identity,

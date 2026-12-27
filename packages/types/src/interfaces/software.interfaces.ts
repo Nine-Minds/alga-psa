@@ -211,8 +211,9 @@ export interface AssetSoftwareEntryFields {
   size_bytes?: number | null;
 }
 
-/** A title added by title: `name` + `publisher` resolve (or create) its catalog row. */
+/** Resolve the catalog title by name and publisher. Omit intent for legacy upsert. */
 export interface AddAssetSoftwareEntryParams extends AssetSoftwareEntryFields {
+  intent?: 'add';
   name: string;
   publisher?: string | null;
   software_id?: never;
@@ -221,6 +222,7 @@ export interface AddAssetSoftwareEntryParams extends AssetSoftwareEntryFields {
 
 /** Target a catalog title and, if several installations match, the installation to edit. */
 export interface EditAssetSoftwareEntryParams extends AssetSoftwareEntryFields {
+  intent?: never;
   software_id: string;
   install_id?: string;
   name?: never;

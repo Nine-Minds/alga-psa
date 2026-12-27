@@ -1848,6 +1848,7 @@
       "message": "{{name}} will be marked uninstalled on this device. Its install history is kept."
     },
     "success": {
+      "alreadyInstalled": "This installation is already listed",
       "added": "Software added",
       "updated": "Software updated",
       "removed": "Software marked uninstalled"

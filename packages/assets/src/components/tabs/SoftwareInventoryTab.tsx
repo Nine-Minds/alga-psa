@@ -142,17 +142,11 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
     const saved = unwrapAssetActionResult(await upsertAssetSoftwareEntry(
       asset.asset_id,
       target
-        // An existing install is edited by its catalog id. Re-deriving the
-        // identity from the title on screen would miss rows another writer
-        // normalized differently (the NinjaOne sync only lowercases) and
-        // install a duplicate beside the one being edited.
         ? { software_id: target.software_id, install_id: target.install_id, version: values.version, install_date: values.install_date }
         : {
+          intent: 'add',
           name: values.name,
           publisher: values.publisher,
-          // An add has nothing to clear, so an empty field is omitted instead
-          // of sent as null: adding a title this device already has keeps what
-          // is stored for it rather than wiping the version silently.
           ...(values.version !== null ? { version: values.version } : {}),
           ...(values.install_date !== null ? { install_date: values.install_date } : {}),
         },
@@ -160,11 +154,13 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
     if (target && values.category !== undefined && values.category !== target.category) {
       unwrapAssetActionResult(await updateSoftwareCatalogEntry(target.software_id, { category: values.category }));
     }
-    // An add that landed on a title the device already had edited that install:
-    // say so rather than claim an addition that never happened.
-    toast.success(target || !saved.installed
-      ? t('softwareInventoryTab.success.updated', { defaultValue: 'Software updated' })
-      : t('softwareInventoryTab.success.added', { defaultValue: 'Software added' }));
+    if (target) {
+      toast.success(t('softwareInventoryTab.success.updated', { defaultValue: 'Software updated' }));
+    } else if (saved.installed) {
+      toast.success(t('softwareInventoryTab.success.added', { defaultValue: 'Software added' }));
+    } else {
+      toast.success(t('softwareInventoryTab.success.alreadyInstalled', { defaultValue: 'This installation is already listed' }));
+    }
     setDialogMode(null);
     setEditing(null);
     await afterMutation();

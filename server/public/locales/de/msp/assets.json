@@ -1848,6 +1848,7 @@
       "message": "{{name}} wird auf diesem Gerät als deinstalliert markiert. Der Installationsverlauf bleibt erhalten."
     },
     "success": {
+      "alreadyInstalled": "Diese Installation ist bereits aufgeführt",
       "added": "Software hinzugefügt",
       "updated": "Software aktualisiert",
       "removed": "Software als deinstalliert markiert"

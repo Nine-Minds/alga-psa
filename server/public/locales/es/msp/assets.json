@@ -1848,6 +1848,7 @@
       "message": "{{name}} se marcará como desinstalado en este dispositivo. Se conserva su historial de instalación."
     },
     "success": {
+      "alreadyInstalled": "Esta instalación ya está en la lista",
       "added": "Software agregado",
       "updated": "Software actualizado",
       "removed": "Software marcado como desinstalado"

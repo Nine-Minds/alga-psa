@@ -393,23 +393,23 @@ describe('SoftwareInventoryTab write controls', () => {
     expect(updateSoftwareCatalogEntry).not.toHaveBeenCalled();
   });
 
-  it('adds a title with the name and version the form collected', async () => {
+  it('submits all three versions as independent Adds for the same title', async () => {
+    upsertAssetSoftwareEntry.mockResolvedValue({ software_id: 's9', installed: true });
     render(<SoftwareInventoryTab asset={asset} />);
     await screen.findByText('Google Chrome');
-    fireEvent.click(await screen.findByText('Add software'));
-    await waitFor(() => expect(document.getElementById('asset-software-dialog-name')).toBeTruthy());
 
-    fireEvent.change(document.getElementById('asset-software-dialog-name')!, { target: { value: ' Slack ' } });
-    fireEvent.change(document.getElementById('asset-software-dialog-publisher')!, { target: { value: 'Slack Technologies' } });
-    fireEvent.change(document.getElementById('asset-software-dialog-version')!, { target: { value: '4.2' } });
-    await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
+    for (const version of ['1', '2', '3']) {
+      fireEvent.click(await screen.findByText('Add software'));
+      await waitFor(() => expect(document.getElementById('asset-software-dialog-name')).toBeTruthy());
+      fireEvent.change(document.getElementById('asset-software-dialog-name')!, { target: { value: ' Compiler ' } });
+      fireEvent.change(document.getElementById('asset-software-dialog-publisher')!, { target: { value: 'Example Org' } });
+      fireEvent.change(document.getElementById('asset-software-dialog-version')!, { target: { value: version } });
+      await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
+    }
 
-    // The install date was left empty, so it is omitted rather than sent as a
-    // clear: an add has nothing to clear.
-    expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', {
-      name: 'Slack', publisher: 'Slack Technologies', version: '4.2',
-    });
-    // The catalog category is tenant-wide and is not offered while adding.
+    expect(upsertAssetSoftwareEntry.mock.calls).toEqual(['1', '2', '3'].map(version => [
+      'a1', { intent: 'add', name: 'Compiler', publisher: 'Example Org', version },
+    ]));
     expect(updateSoftwareCatalogEntry).not.toHaveBeenCalled();
   });
 
@@ -494,12 +494,7 @@ describe('SoftwareInventoryTab write controls', () => {
     expect(updateSoftwareCatalogEntry).toHaveBeenCalledWith('s1', { category: null });
   });
 
-  /**
-   * Adding a title the device already has edits that install. An empty version
-   * field must not be read as "clear it": an add has nothing to clear, and the
-   * confirmation has to say what actually happened.
-   */
-  it('keeps the stored fields when an add lands on a title the device already has', async () => {
+  it('submits explicit Add for a title already on the asset', async () => {
     upsertAssetSoftwareEntry.mockResolvedValue({ software_id: 's1', installed: false });
     render(<SoftwareInventoryTab asset={asset} />);
     await screen.findByText('Google Chrome');
@@ -509,8 +504,8 @@ describe('SoftwareInventoryTab write controls', () => {
     fireEvent.change(document.getElementById('asset-software-dialog-name')!, { target: { value: 'Google Chrome' } });
     await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
 
-    expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', { name: 'Google Chrome', publisher: null });
-    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Software updated');
+    expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', { intent: 'add', name: 'Google Chrome', publisher: null });
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('This installation is already listed');
   });
 
   it('reports a newly added title as added', async () => {

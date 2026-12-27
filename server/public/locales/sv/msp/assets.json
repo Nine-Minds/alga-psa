@@ -1848,6 +1848,7 @@
       "message": "{{name}} markeras som avinstallerad på den här enheten. Installationshistoriken sparas."
     },
     "success": {
+      "alreadyInstalled": "Den här installationen finns redan i listan",
       "added": "Programvara tillagd",
       "updated": "Programvara uppdaterad",
       "removed": "Programvara markerad som avinstallerad"

@@ -1848,6 +1848,7 @@
       "message": "{{name}} sal op hierdie toestel as gedeïnstalleer gemerk word. Die installasiegeskiedenis word behou."
     },
     "success": {
+      "alreadyInstalled": "Hierdie installasie is reeds gelys",
       "added": "Sagteware bygevoeg",
       "updated": "Sagteware bygewerk",
       "removed": "Sagteware as gedeïnstalleer gemerk"

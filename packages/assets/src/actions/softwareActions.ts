@@ -786,7 +786,7 @@ async function findInstallForMutation(
   return rows[0];
 }
 
-/** Add one installation by title or edit an installation of an existing catalog entry. */
+/** Add a distinct installation, or update a targeted or unambiguously matched installation. */
 export const upsertAssetSoftwareEntry = withAuth(async (
   user,
   { tenant },
@@ -810,14 +810,17 @@ export const upsertAssetSoftwareEntry = withAuth(async (
           publisher: emptyToNull(input.publisher),
         });
 
-      const existing = await findInstallForMutation(trx, tenant, assetId, softwareId, input.install_id);
+      const adding = input.intent === 'add';
+      const existing = adding ? undefined : await findInstallForMutation(trx, tenant, assetId, softwareId, input.install_id);
       if (input.install_id && !existing) throw softwareInputError('Installation not found on this asset');
 
       const stats = await syncAssetSoftwareList(trx, tenant, assetId, [{
         ...toSyncItem({ ...input, name: input.name ?? '' }),
         installId: existing?.install_id,
         softwareId,
-      }], manualSoftwareWriteTime(lockedAsset.software_inventory_observed_at), { explicitNulls: true, replace: false });
+      }], manualSoftwareWriteTime(lockedAsset.software_inventory_observed_at), {
+        explicitNulls: true, replace: false, preserveCurrent: adding,
+      });
       return { software_id: softwareId, installed: stats.installed > 0 };
     });
   } catch (error) {

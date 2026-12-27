@@ -185,6 +185,11 @@ export function parseUpsertAssetSoftwareEntry(
     return { error: 'software entry must be an object' };
   }
   const raw = entry as Record<string, unknown>;
+  if (raw.intent !== undefined && raw.intent !== 'add') return { error: 'intent must be add when supplied' };
+  if (raw.intent === 'add' && (raw.software_id !== undefined || raw.install_id !== undefined)) {
+    return { error: 'Add requires a title without software_id or install_id' };
+  }
+
   const fields = parseEntryFields(raw, '');
   if ('error' in fields) return { error: fields.error };
 
@@ -214,6 +219,7 @@ export function parseUpsertAssetSoftwareEntry(
   return {
     entry: {
       name: raw.name,
+      ...(raw.intent === 'add' ? { intent: raw.intent } : {}),
       ...(publisher.value !== undefined ? { publisher: publisher.value } : {}),
       ...fields.value,
     },
