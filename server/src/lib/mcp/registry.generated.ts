@@ -59230,6 +59230,557 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "listTicketConversations",
+    "method": "get",
+    "path": "/api/v1/tickets/{id}/conversations",
+    "displayName": "List named ticket conversations",
+    "summary": "List named ticket conversations",
+    "description": "Returns the named conversations visible to the key owner, oldest first. Requires ticket:read to see any conversations. An admitted tenant can list before its first creation. A participating tenant can list after the rollout flag is disabled. The kill switch closes the endpoint.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Ticket UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Ticket UUID."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "conversationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "tenant": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "ownerType": {
+                "type": "string",
+                "enum": [
+                  "ticket"
+                ]
+              },
+              "ownerId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "audience": {
+                "type": "string",
+                "enum": [
+                  "organization_private",
+                  "shared_it"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "done"
+                ]
+              },
+              "revision": {
+                "type": "integer"
+              },
+              "attentionVersion": {
+                "type": "integer"
+              },
+              "createdBy": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "kindRegistered": {
+                "type": "boolean"
+              },
+              "canPost": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "conversationId",
+              "tenant",
+              "ownerType",
+              "ownerId",
+              "name",
+              "kind",
+              "audience",
+              "status",
+              "revision",
+              "attentionVersion",
+              "createdBy",
+              "createdAt",
+              "updatedAt",
+              "kindRegistered",
+              "canPost"
+            ]
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "createTicketConversation",
+    "method": "post",
+    "path": "/api/v1/tickets/{id}/conversations",
+    "displayName": "Create an internal ticket conversation",
+    "summary": "Create an internal ticket conversation",
+    "description": "Creates a named internal conversation when the ticket-conversations capability admits creation. Requires ticket:read and ticket:update. Retrying the same request with the same creationOperationId returns the original conversation. The kill switch closes the endpoint.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Ticket UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Ticket UUID."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Conversation name, up to 160 characters after trimming."
+        },
+        "creationOperationId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Caller-supplied creation operation ID. Reuse it to retry the same request."
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "organization_private",
+            "shared_it"
+          ],
+          "default": "organization_private",
+          "description": "Shared IT requires a live seat arrangement for the ticket client."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "internal"
+          ],
+          "default": "internal"
+        }
+      },
+      "required": [
+        "name",
+        "creationOperationId"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "conversationId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "tenant": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "ownerType": {
+              "type": "string",
+              "enum": [
+                "ticket"
+              ]
+            },
+            "ownerId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "audience": {
+              "type": "string",
+              "enum": [
+                "organization_private",
+                "shared_it"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "open",
+                "done"
+              ]
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "attentionVersion": {
+              "type": "integer"
+            },
+            "createdBy": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "kindRegistered": {
+              "type": "boolean"
+            },
+            "canPost": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "conversationId",
+            "tenant",
+            "ownerType",
+            "ownerId",
+            "name",
+            "kind",
+            "audience",
+            "status",
+            "revision",
+            "attentionVersion",
+            "createdBy",
+            "createdAt",
+            "updatedAt",
+            "kindRegistered",
+            "canPost"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "getTicketConversation",
+    "method": "get",
+    "path": "/api/v1/tickets/{id}/conversations/{conversationId}",
+    "displayName": "Read a named ticket conversation",
+    "summary": "Read a named ticket conversation",
+    "description": "Returns conversation metadata and published internal messages in chronological order. Requires ticket:read and access to the conversation audience. A participating tenant retains access after the rollout flag is disabled. The kill switch closes the endpoint.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Ticket UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Ticket UUID."
+        }
+      },
+      {
+        "name": "conversationId",
+        "in": "path",
+        "required": true,
+        "description": "Named conversation UUID on this ticket.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Named conversation UUID on this ticket."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "conversation": {
+              "type": "object",
+              "properties": {
+                "conversationId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "tenant": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "ownerType": {
+                  "type": "string",
+                  "enum": [
+                    "ticket"
+                  ]
+                },
+                "ownerId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "audience": {
+                  "type": "string",
+                  "enum": [
+                    "organization_private",
+                    "shared_it"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "done"
+                  ]
+                },
+                "revision": {
+                  "type": "integer"
+                },
+                "attentionVersion": {
+                  "type": "integer"
+                },
+                "createdBy": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "kindRegistered": {
+                  "type": "boolean"
+                },
+                "canPost": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "conversationId",
+                "tenant",
+                "ownerType",
+                "ownerId",
+                "name",
+                "kind",
+                "audience",
+                "status",
+                "revision",
+                "attentionVersion",
+                "createdBy",
+                "createdAt",
+                "updatedAt",
+                "kindRegistered",
+                "canPost"
+              ]
+            },
+            "messages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "comment_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "thread_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "parent_comment_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "markdown_content": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "comment_id",
+                  "thread_id",
+                  "parent_comment_id",
+                  "user_id",
+                  "note",
+                  "markdown_content",
+                  "created_at"
+                ]
+              }
+            }
+          },
+          "required": [
+            "conversation",
+            "messages"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "postTicketConversationMessage",
+    "method": "post",
+    "path": "/api/v1/tickets/{id}/conversations/{conversationId}/messages",
+    "displayName": "Post a message or reply to an internal ticket conversation",
+    "summary": "Post a message or reply to an internal ticket conversation",
+    "description": "Publishes an internal message or replies to a published message in the same conversation. Requires ticket:read, ticket:update, and access to the conversation audience. Retrying the same request with the same operationId returns the original publication. A participating tenant can post after the rollout flag is disabled. The kill switch closes the endpoint.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Ticket UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Ticket UUID."
+        }
+      },
+      {
+        "name": "conversationId",
+        "in": "path",
+        "required": true,
+        "description": "Named conversation UUID on this ticket.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Named conversation UUID on this ticket."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Plain text or a serialized ticket rich-text document."
+        },
+        "operationId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Caller-supplied publication operation ID. Reuse it to retry the same request."
+        },
+        "parentCommentId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "ID of a published message in this conversation to reply to."
+        }
+      },
+      "required": [
+        "content",
+        "operationId"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "commentId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "threadId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "commentId",
+            "threadId"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
     "id": "get-_api_v1_tickets_priorities",
     "method": "get",
     "path": "/api/v1/tickets/priorities",

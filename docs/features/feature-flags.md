@@ -346,14 +346,23 @@ the first tenant; until then the capability stays closed.
 **Affected Areas:**
 - **Capability `ticket-conversations`:** flag term of the admission decision. Every tenant is
   eligible, so the flag alone admits it. It is served to a tenant with at least one `conversations`
-  row, whatever the flag says. No conversation UI, action or route exists yet.
+  row, whatever the flag says.
+- **Ticket REST API:** API-key callers can list, create and read named conversations under
+  `/api/v1/tickets/{id}/conversations` and post internal messages or replies under
+  `/api/v1/tickets/{id}/conversations/{conversationId}/messages`. The key must belong to an internal
+  user with ticket and audience access. Seat technicians can use a mobile session key for eligible
+  Shared IT conversations on their own client’s tickets.
 
 **Behavior:**
-- When disabled (default): `ticket-conversations` is not admitted and the probe answers the 404.
+- When disabled (default), creation is closed. The capability probe returns HTTP 404 for a tenant
+  with no stored conversations.
 - When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true`, and
   `served: true` once it has a conversation).
-- Turning the flag off again stops new conversations; stored ones stay readable.
-- `FORCE_CAPABILITIES=ticket-conversations:off` closes it everywhere regardless of the flag.
+- Before the first conversation is created, an admitted tenant can list conversations and gets an empty list.
+- Turning the flag off stops creation. A tenant with stored conversations can still list, read and post.
+  With the flag off and no stored conversations, all four REST operations return HTTP 404.
+- `FORCE_CAPABILITIES=ticket-conversations:off` makes all four operations return HTTP 404 regardless
+  of the flag or stored conversations. Stored data is retained.
 - Pro parts (email conversations, held-reply release, AI) are also closed by edition and tier:
   `isTicketConversationsProAvailable(tenantId)` from `@alga-psa/licensing` is `false` on Community
   and below Pro. It does not read the flag, and the flag does not open it.
