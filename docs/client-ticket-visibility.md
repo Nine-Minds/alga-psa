@@ -77,14 +77,15 @@ Members are also emailed about the ticket. Every active member with an email add
 
 - the ticket is created, updated or closed;
 - a team or the first technician is assigned;
-- your team posts a public reply, including the files attached to it.
+- your team posts a public reply, including the files attached to it;
+- the ticket is about to close automatically, on boards whose auto-close rule sends a warning.
 
 The rest follows the requester's emails too:
 
 - **Don't notify the customer** silences members as well. So does switching off a client email in the notification settings.
 - Internal notes and replies written by the client side are not sent to members. Neither is a change of the contact group itself.
 - Someone who is also the requester, a watcher or copied on the reply gets one email, not two.
-- A member who answers by email adds a comment to the ticket as themselves.
+- A member who answers by email adds a comment to the ticket as themselves. The auto-close warning is the exception: it has no reply address of its own, for the requester either. To keep the ticket open, add a comment in the portal or answer an earlier email about the ticket.
 - On bundled tickets, each bundled ticket's own group is emailed about that ticket.
 - A member who cannot open the ticket in the portal, for example because of a board limit, is still emailed.
 

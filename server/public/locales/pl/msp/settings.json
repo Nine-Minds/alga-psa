@@ -940,7 +940,7 @@
         "requiredFieldsLabel": "Wymagane pola przy zamknięciu",
         "requiredFieldsHelp": "Te pola zgłoszenia muszą być wypełnione, zanim zgłoszenie będzie mogło zostać zamknięte.",
         "autoCloseLabel": "Reguły automatycznego zamknięcia",
-        "autoCloseHelp": "Automatycznie zamykaj zgłoszenia, które pozostają w danym statusie bez aktywności. Opcjonalny e-mail ostrzegawczy jest wysyłany do kontaktu przed zamknięciem.",
+        "autoCloseHelp": "Automatycznie zamykaj zgłoszenia, które pozostają w danym statusie bez aktywności. Opcjonalny e-mail ostrzegawczy jest wysyłany do kontaktu i grupy kontaktów zgłoszenia przed zamknięciem.",
         "addAutoCloseRule": "Dodaj regułę",
         "triggerStatusLabel": "Gdy zgłoszenie ma status",
         "triggerStatusPlaceholder": "Wybierz status",

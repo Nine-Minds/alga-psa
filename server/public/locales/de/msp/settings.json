@@ -934,7 +934,7 @@
         "requiredFieldsLabel": "Pflichtfelder beim Schließen",
         "requiredFieldsHelp": "Diese Ticket-Felder müssen ausgefüllt sein, bevor das Ticket geschlossen werden kann.",
         "autoCloseLabel": "Automatische Abschlussregeln",
-        "autoCloseHelp": "Tickets, die sich ohne Aktivität in einem Status befinden, werden automatisch geschlossen. Optional wird vor dem Schließen eine Warn-E-Mail an den Kontakt gesendet.",
+        "autoCloseHelp": "Tickets, die sich ohne Aktivität in einem Status befinden, werden automatisch geschlossen. Optional wird vor dem Schließen eine Warn-E-Mail an den Kontakt und die Kontaktgruppe des Tickets gesendet.",
         "addAutoCloseRule": "Regel hinzufügen",
         "triggerStatusLabel": "Wenn Ticket sich in Status befindet",
         "triggerStatusPlaceholder": "Status auswählen",

@@ -934,7 +934,7 @@
         "requiredFieldsLabel": "Required fields at close",
         "requiredFieldsHelp": "These ticket fields must be filled in before the ticket can close.",
         "autoCloseLabel": "Auto-close rules",
-        "autoCloseHelp": "Automatically close tickets that sit in a status with no activity. An optional warning email goes to the contact before closing.",
+        "autoCloseHelp": "Automatically close tickets that sit in a status with no activity. An optional warning email goes to the contact and the ticket's contact group before closing.",
         "addAutoCloseRule": "Add rule",
         "triggerStatusLabel": "When ticket is in status",
         "triggerStatusPlaceholder": "Select status",

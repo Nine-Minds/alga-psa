@@ -934,7 +934,7 @@
         "requiredFieldsLabel": "Campos obrigatórios no fechamento",
         "requiredFieldsHelp": "Esses campos do ticket devem ser preenchidos antes que o ticket possa ser fechado.",
         "autoCloseLabel": "Regras de fechamento automático",
-        "autoCloseHelp": "Fecha automaticamente tickets que estão em status sem atividade. Um e-mail de aviso opcional vai para o contato antes de fechar.",
+        "autoCloseHelp": "Fecha automaticamente tickets que estão em status sem atividade. Um e-mail de aviso opcional vai para o contato e o grupo de contatos do ticket antes de fechar.",
         "addAutoCloseRule": "Adicionar regra",
         "triggerStatusLabel": "Quando o ticket está em status",
         "triggerStatusPlaceholder": "Selecione o status",

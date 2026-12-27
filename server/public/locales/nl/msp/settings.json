@@ -934,7 +934,7 @@
         "requiredFieldsLabel": "Verplichte velden bij sluiting",
         "requiredFieldsHelp": "Deze ticketvelden moeten zijn ingevuld voordat het ticket gesloten kan worden.",
         "autoCloseLabel": "Automatisch-sluitenregels",
-        "autoCloseHelp": "Sluit tickets automatisch die zonder activiteit in een status staan. Optioneel wordt er een waarschuwingsmail naar de contactpersoon gestuurd vóór sluiting.",
+        "autoCloseHelp": "Sluit tickets automatisch die zonder activiteit in een status staan. Optioneel wordt er een waarschuwingsmail naar de contactpersoon en de contactgroep van het ticket gestuurd vóór sluiting.",
         "addAutoCloseRule": "Regel toevoegen",
         "triggerStatusLabel": "Wanneer ticket de status heeft",
         "triggerStatusPlaceholder": "Status selecteren",

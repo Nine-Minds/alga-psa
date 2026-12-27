@@ -934,7 +934,7 @@
         "requiredFieldsLabel": "Champs obligatoires à la clôture",
         "requiredFieldsHelp": "Ces champs de ticket doivent être renseignés avant que le ticket puisse être clôturé.",
         "autoCloseLabel": "Règles de clôture automatique",
-        "autoCloseHelp": "Clôture automatiquement les tickets restant dans un statut sans activité. Un courriel d'avertissement facultatif est envoyé au contact avant la clôture.",
+        "autoCloseHelp": "Clôture automatiquement les tickets restant dans un statut sans activité. Un courriel d'avertissement facultatif est envoyé au contact et au groupe de contacts du ticket avant la clôture.",
         "addAutoCloseRule": "Ajouter une règle",
         "triggerStatusLabel": "Lorsque le ticket est dans le statut",
         "triggerStatusPlaceholder": "Sélectionner un statut",

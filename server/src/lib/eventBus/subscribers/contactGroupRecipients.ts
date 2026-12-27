@@ -18,7 +18,7 @@ import { normalizeRecipientEmail } from './watcherRecipients';
 /** A ticket row carrying `ticket_id` and `contact_group_id`. */
 type GroupedTicket = Record<string, any>;
 
-export type ContactGroupNotification = 'created' | 'updated' | 'assigned' | 'comment' | 'closed';
+export type ContactGroupNotification = 'created' | 'updated' | 'assigned' | 'comment' | 'closed' | 'auto_close_warning';
 
 interface ContactGroupRound {
   db: Knex;
@@ -42,7 +42,7 @@ export async function loadContactGroupRecipients(
   try {
     return await listTicketContactGroupRecipients(db, tenantId, ticketIds);
   } catch (error) {
-    logger.error('[TicketEmailSubscriber] Could not read contact group members', { tenantId, ticketIds, error });
+    logger.error('[ContactGroupRecipients] Could not read contact group members', { tenantId, ticketIds, error });
     return new Map();
   }
 }
@@ -70,7 +70,7 @@ export async function recordContactGroupNotified(
       },
     });
   } catch (error) {
-    logger.error('[TicketEmailSubscriber] Could not record the contact group notification', {
+    logger.error('[ContactGroupRecipients] Could not record the contact group notification', {
       tenantId, ticketId: ticket.ticket_id, notification, error,
     });
   }
@@ -100,7 +100,7 @@ export async function sendContactGroupCopies(
     try {
       group = await getTicketContactGroupRecipients(db, tenantId, ticket.ticket_id);
     } catch (error) {
-      logger.error('[TicketEmailSubscriber] Could not read contact group members', { tenantId, ticketId: ticket.ticket_id, error });
+      logger.error('[ContactGroupRecipients] Could not read contact group members', { tenantId, ticketId: ticket.ticket_id, error });
     }
   }
   if (!group) return;
@@ -109,7 +109,7 @@ export async function sendContactGroupCopies(
     try {
       await send(member);
     } catch (error) {
-      logger.error('[TicketEmailSubscriber] Contact group member email failed', {
+      logger.error('[ContactGroupRecipients] Contact group member email failed', {
         tenantId, ticketId: ticket.ticket_id, notification, contactId: member.contactId, error,
       });
     }

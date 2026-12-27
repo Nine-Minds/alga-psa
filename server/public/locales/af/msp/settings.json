@@ -934,7 +934,7 @@
         "requiredFieldsLabel": "Verpligte velde by sluiting",
         "requiredFieldsHelp": "Hierdie velde moet ingevul wees voordat die ondersteuningskaartjie gesluit kan word.",
         "autoCloseLabel": "Reëls vir outomatiese sluiting",
-        "autoCloseHelp": "Sluit ondersteuningskaartjies outomaties as hulle sonder aktiwiteit in dieselfde status bly. U kan vooraf ’n waarskuwing per e-pos aan die kontakpersoon stuur.",
+        "autoCloseHelp": "Sluit ondersteuningskaartjies outomaties as hulle sonder aktiwiteit in dieselfde status bly. U kan vooraf ’n waarskuwing per e-pos aan die kontakpersoon en die kaartjie se kontakgroep stuur.",
         "addAutoCloseRule": "Voeg reël by",
         "triggerStatusLabel": "Wanneer die ondersteuningskaartjie hierdie status het",
         "triggerStatusPlaceholder": "Kies status",

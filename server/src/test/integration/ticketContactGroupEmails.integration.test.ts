@@ -2,13 +2,16 @@
  * Every active member of a ticket's contact group is mailed what the requester is mailed. The real
  * handlers run over the migrated schema; only the mail transport is replaced.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { TenantEmailOutboundAdapter } from '@alga-psa/email';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { ticketStatusAgeSource } from '@alga-psa/jobs/lib/dateTriggers/sources/ticketStatusAge';
 import { setContactGroups } from '../../../test-utils/contactGroups';
+import { getEventBus } from '../../lib/eventBus';
+import { registerTicketAutoCloseWarningSubscriber } from '../../lib/eventBus/subscribers/ticketAutoCloseWarningSubscriber';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 
@@ -259,6 +262,119 @@ describe('ticket emails to the contact group (migrated database)', () => {
     const failed = await insertTicket();
     await updatedEvent(failed);
     expect(await rounds(failed)).toMatchObject([{ member_count: 2, notified_count: 0 }]);
+  });
+
+  describe('auto-close warning', () => {
+    let warn: (event: unknown) => Promise<void>;
+    let transport: MockInstance<TenantEmailOutboundAdapter['send']>;
+
+    beforeAll(async () => {
+      const subscribe = vi.spyOn(getEventBus(), 'subscribe').mockImplementation(async (_type: any, handler: any) => { warn = handler; });
+      await registerTicketAutoCloseWarningSubscriber();
+      subscribe.mockRestore();
+    });
+    beforeEach(() => {
+      transport = vi.spyOn(TenantEmailOutboundAdapter.prototype, 'send').mockImplementation(async (message) => {
+        if (failFor.has(message.to)) return { status: 'failed', reason: 'mailbox unavailable', retryable: false };
+        sent.push(message);
+        return { status: 'sent' };
+      });
+    });
+    afterEach(() => transport.mockRestore());
+
+    /** Publishes what the auto-close engine publishes for the stored ticket. */
+    const warningEvent = async (ticketId: string) => {
+      const ticket = await table('tickets').where({ ticket_id: ticketId }).first();
+      await warn({
+        id: uuidv4(), eventType: 'TICKET_AUTO_CLOSE_WARNING', timestamp: new Date().toISOString(),
+        payload: {
+          tenantId: tenant, occurredAt: new Date().toISOString(), ticketId, ticketNumber: ticket.ticket_number, title: ticket.title,
+          scheduledCloseAt: '2027-03-05T12:00:00.000Z', contactNameId: ticket.contact_name_id, assignedTo: ticket.assigned_to, enteredBy: ticket.entered_by,
+        },
+      });
+    };
+
+    it('members get the requester’s warning, and the round is recorded', async () => {
+      const ticketId = await insertTicket();
+      await warningEvent(ticketId);
+      expect(recipients()).toEqual([ANN, BOB, REQUESTER]);
+      const { subject, html, mailClass, boardId } = mailTo(REQUESTER);
+      expect(html).toContain('March 5, 2027');
+      expect(html).toContain(`/client-portal/tickets/${ticketId}`);
+      for (const email of [ANN, BOB]) expect(mailTo(email)).toMatchObject({ subject, html, mailClass, boardId });
+      expect(await rounds(ticketId)).toEqual([{
+        entity: 'ticket', entityId: ticketId, actor: 'system', source: 'system',
+        group_id: fx.group, group_name: 'Approvers', notification: 'auto_close_warning', member_count: 2, notified_count: 2,
+      }]);
+    });
+
+    it('writes once to a member who is the requester', async () => {
+      const ticketId = await insertTicket({ contact_name_id: contacts[ANN] });
+      await warningEvent(ticketId);
+      expect(recipients()).toEqual([ANN, BOB]);
+      expect(await rounds(ticketId)).toMatchObject([{ member_count: 2, notified_count: 2 }]);
+    });
+
+    it('warns the members of a ticket without a requester, even when it names no user at all', async () => {
+      const ticketId = await insertTicket({ contact_name_id: null, assigned_to: null, entered_by: null });
+      await warningEvent(ticketId);
+      expect(recipients()).toEqual([ANN, BOB]);
+      expect(await rounds(ticketId)).toMatchObject([{ member_count: 2, notified_count: 2 }]);
+    });
+
+    it('a ticket that names no user is warned about once, not failed after the send', async () => {
+      const ticketId = await insertTicket({ assigned_to: null, entered_by: null });
+      await expect(warningEvent(ticketId)).resolves.toBeUndefined();
+      expect(recipients()).toEqual([ANN, BOB, REQUESTER]);
+    });
+
+    it('each member reads their own language and keeps their own opt-out', async () => {
+      const subtype = await table('notification_subtypes').where({ name: 'Ticket Auto-Close Warning' }).first('id');
+      const ticketId = await insertTicket();
+      await warningEvent(ticketId);
+      const english = mailTo(BOB);
+      try {
+        // The technician stands in for a contact without a portal account, but not for their language.
+        await table('user_preferences').insert([
+          { tenant, user_id: fx.tech, setting_name: 'locale', setting_value: JSON.stringify('de') },
+          { tenant, user_id: fx.portalUser, setting_name: 'locale', setting_value: JSON.stringify('fr') },
+        ]);
+        sent.length = 0;
+        await warningEvent(ticketId);
+        expect(mailTo(ANN).html).toContain('5 mars 2027');
+        expect(mailTo(ANN).subject).not.toBe(english.subject);
+        expect(mailTo(BOB)).toEqual(english);
+
+        sent.length = 0;
+        await table('user_notification_preferences').insert({ tenant, user_id: fx.portalUser, subtype_id: subtype.id, is_enabled: false });
+        const optedOut = await insertTicket();
+        await warningEvent(optedOut);
+        expect(recipients()).toEqual([BOB, REQUESTER]);
+        expect(await rounds(optedOut)).toMatchObject([{ member_count: 2, notified_count: 1 }]);
+      } finally {
+        await table('user_preferences').whereIn('user_id', [fx.tech, fx.portalUser]).del();
+        await table('user_notification_preferences').where({ user_id: fx.portalUser }).del();
+      }
+    });
+
+    it('a member’s failed warning is not retried at the requester’s expense', async () => {
+      failFor.add(ANN);
+      const ticketId = await insertTicket();
+      await expect(warningEvent(ticketId)).resolves.toBeUndefined();
+      expect(recipients()).toEqual([BOB, REQUESTER]);
+      expect(await rounds(ticketId)).toMatchObject([{ member_count: 2, notified_count: 1 }]);
+    });
+
+    it('without a group only the requester is warned', async () => {
+      const ticketId = await insertTicket({ contact_group_id: null });
+      await warningEvent(ticketId);
+      expect(recipients()).toEqual([REQUESTER]);
+      expect(await rounds(ticketId)).toEqual([]);
+
+      sent.length = 0;
+      await warningEvent(await insertTicket({ contact_group_id: null, contact_name_id: null }));
+      expect(recipients()).toEqual([]);
+    });
   });
 
   it('a ticket without a group is mailed as before, without reading any group', async () => {

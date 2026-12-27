@@ -16,6 +16,7 @@ What the requester receives does not change. Members are written to last, and an
 | Team assigned, or first technician assigned outside the creation window | Yes |
 | Reassignment between technicians | No |
 | Public reply by the MSP side | Yes, with its files |
+| Warning before an auto-close | Yes |
 | Internal note | No |
 | Reply by the client side | No, it goes to staff only |
 | Co-managed ticket, `requester` audience | Yes, unless the client side wrote it |
@@ -33,6 +34,7 @@ One-off Cc and Bcc stay on the requester's message only. The seat technician bou
 - `contactGroupMembershipQuery` (`packages/authorization/src/portal/contactGroupMembers.server.ts`) says who is a member: a membership row counts only while the contact is at the group's client. Portal access and email both use it.
 - `shared/lib/tickets/ticketContactGroupRecipients.ts` resolves the recipients of any number of tickets in one statement. A ticket without a group costs no statement.
 - `server/src/lib/eventBus/subscribers/contactGroupRecipients.ts` sends the copies and records the round. One member's failure is logged and never rethrown, because a redelivered event would mail the requester again.
+- `ticketAutoCloseWarningSubscriber.ts` sends the auto-close warning through `EmailNotificationService`, not the ticket email path. Members go through the same switches there. A ticket that names no user (no portal account, assignee or author) used to fail after the warning was sent, because the notification log needs a user; it is now sent without a log row.
 - `ticketCommentEmailAudience.ts` admits current members to a public comment's files. A former member loses them, including links in emails already sent.
 
 ## What staff see
@@ -49,7 +51,7 @@ A bundled ticket's copy quotes the master's reply. If the member may not receive
 2. Each email round is a line in the activity history.
 3. Members of a bundled ticket's group get that ticket's copy.
 4. On co-managed tickets members get `requester` replies only.
-5. No contact opt-out exists today: notification preferences are stored per user, and the client emails are sent to contacts without checking any. None was added.
+5. No contact opt-out exists today: notification preferences are stored per user, and the client emails are sent to contacts without checking any. The auto-close warning is the exception. It checks the preference of the contact's portal user, or of the assignee or author when there is no portal account, and members are checked the same way. None was added.
 
 ## Not part of this step
 
@@ -57,4 +59,4 @@ A bundled ticket's copy quotes the master's reply. If the member may not receive
 - An email when a group is first put on a ticket.
 - Carrying the group onto a ticket created from a late reply.
 - A contact opt-out.
-- The auto-close warning (`ticketAutoCloseWarningSubscriber.ts`). It goes to the requester through a separate subscriber and was not in the approved list, so members do not get it.
+- A reply token on the auto-close warning. Its text invites a reply, but the email carries neither a reply token nor the ticket's thread headers, so a reply is not matched to the ticket. This was already so for the requester and is the same for members.
