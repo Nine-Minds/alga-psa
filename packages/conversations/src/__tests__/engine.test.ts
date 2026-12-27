@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as root from '../index';
+import { registerEmailConversationKind } from '../../../ee/src/lib/conversations/registerEmailConversationKind';
 import {
   getConversationKind, registerConversationKind, requireConversationKind, resolveConversationAccess,
   registerConversationAccessProvider, unregisterConversationAccessProvider,
@@ -11,7 +12,8 @@ const actor = { tenant: id, userId: id };
 const db = {} as never;
 
 describe('conversation kinds', () => {
-  it('registers internal and leaves email to its edition', () => {
+  it('registers internal and leaves email absent after Community composition', () => {
+    registerEmailConversationKind();
     expect(requireConversationKind('internal')).toMatchObject({ publish: 'post', audiences: ['organization_private', 'shared_it'] });
     expect(getConversationKind('email')).toBeUndefined();
     expect(() => requireConversationKind('email')).toThrow(expect.objectContaining({ code: 'CONVERSATION_KIND_UNAVAILABLE' }));
