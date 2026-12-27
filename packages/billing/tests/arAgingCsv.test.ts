@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { toCsv } from '@alga-psa/ui/lib/csv';
 import { buildArAgingCsv, type ArAgingCsvLabels } from '../src/components/reports/arAgingCsv';
 import type { ArAgingCurrencySection } from '@alga-psa/shared/billingClients/arAgingReport';
@@ -42,6 +43,15 @@ const linesOf = (sections: ArAgingCurrencySection[], labels: ArAgingCsvLabels = 
   toCsv(buildArAgingCsv(sections, asOf, labels)).split('\n');
 
 describe('buildArAgingCsv', () => {
+  it.each(['=', '+', '-', '@', '\t', '\r'])('exports client text starting with %j and preserves signed amounts', prefix => {
+    const clientName = `${prefix}Service, "desk"`;
+    const fixture = section();
+    fixture.clients[0] = { ...fixture.clients[0], clientName, total: -500 };
+    const [, , row] = parseCSV(toCsv(buildArAgingCsv([fixture], '2026-12-15', LABELS))) as string[][];
+    expect(row[0]).toBe(`'${clientName}`);
+    expect(row[7]).toBe('-5.00');
+  });
+
   it.each([['JPY', 10000, '10000'], ['KWD', 1500, '1.500']] as const)(
     'uses the %s exponent for both clients and totals', (currencyCode, total, text) => {
       const buckets = { current: total, d1To30: 0, d31To60: 0, d61To90: 0, d90Plus: 0 };

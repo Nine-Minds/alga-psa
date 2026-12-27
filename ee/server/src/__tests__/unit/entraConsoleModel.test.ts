@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseCSV } from '@alga-psa/core/csvParser';
 import {
   buildCippConnectionView,
   buildEntraAttentionItems,
@@ -341,6 +342,15 @@ describe('filterEntraRuns', () => {
 });
 
 describe('buildEntraRunHistoryCsv', () => {
+  it.each(['=', '+', '-', '@', '\t', '\r'])('exports a client name starting with %j as text', prefix => {
+    const clientName = `${prefix}Contoso, Inc.`;
+    const csv = buildEntraRunHistoryCsv(
+      [run({ scopeManagedTenantId: 'managed-1' })],
+      new Map([['managed-1', clientName]]),
+    );
+    expect(parseCSV(csv, { header: true })).toEqual([expect.objectContaining({ scope: `'${clientName}` })]);
+  });
+
   it('names the client instead of exporting a tenant GUID (F12)', () => {
     const csv = buildEntraRunHistoryCsv(
       [

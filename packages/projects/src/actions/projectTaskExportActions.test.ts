@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { parseCSV } from '@alga-psa/core/csvParser';
 
 const fixture = vi.hoisted(() => ({ tasks: [] as any[] }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user' }, { tenant: 'tenant' }, ...args) }));
@@ -26,6 +27,14 @@ vi.mock('@alga-psa/db', () => ({
 import { exportProjectTasksToCSV } from './projectTaskExportActions';
 
 describe('task description CSV export', () => {
+  it.each(['=', '+', '-', '@', '\t', '\r'])('exports a task name starting with %j as text', async prefix => {
+    const taskName = `${prefix}Service, "desk"`;
+    fixture.tasks = [{ task_id: 'task', phase_id: 'phase', task_name: taskName }];
+    const result = await exportProjectTasksToCSV('project', ['phase'], ['task_name']);
+    expect(result).toHaveProperty('count', 1);
+    expect('csv' in result && parseCSV(result.csv)).toEqual([['Task Name'], [`'${taskName}`]]);
+  });
+
   it.each([true, false])('retains image-only captions and URLs from rich/legacy blocks (rich=%s)', async rich => {
     const blocks = JSON.stringify([{ type: 'image', props: { url: '/api/documents/view/image', caption: 'A "screenshot", annotated' } }]);
     fixture.tasks = [{ task_id: 'task', phase_id: 'phase', description: rich ? 'Stale projection' : blocks, description_rich_text: rich ? blocks : null }];

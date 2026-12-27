@@ -5,6 +5,7 @@ import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { canReadPrices, sourceContainsPrices, visibleConversionNotes } from './migrationPriceAccess';
 import { featureFlags } from '@alga-psa/core/server';
+import { serializeCsvRow } from '@alga-psa/core/csvParser';
 import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
 import { AMP_ASSUMED_CURRENCY_EXTENSION_KEY, AMP_PRICE_TEXT_EXTENSION_KEY } from '@alga-psa/migration-spec';
 import { unparseCSV } from '../utils/csvParser';
@@ -965,14 +966,19 @@ export async function getMigrationReportCsv(
       .whereNull('planned_match_key')
       .whereRaw("conflict_resolution->>'action' IS DISTINCT FROM ?", ['skip'])
       .orderBy('package_record_id').select('payload');
-    return unparseCSV(prices.map(row => {
+    const header = serializeCsvRow(['item_kind', 'sku', 'name', 'price', 'currency']);
+    const lines = prices.map(row => {
       const item = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
       const extension = JSON.parse(item.extension_json || '{}');
       const currency = item.currency || extension[AMP_ASSUMED_CURRENCY_EXTENSION_KEY];
-      const price = item.rate_minor != null && currency
+      const hasParsedPrice = item.rate_minor != null && Boolean(currency);
+      const price = hasParsedPrice
         ? minorUnitsToDecimalText(item.rate_minor, currency) : extension[AMP_PRICE_TEXT_EXTENSION_KEY];
-      return { ...item, price, currency };
-    }), ['item_kind', 'sku', 'name', 'price', 'currency']);
+      return serializeCsvRow([item.item_kind, item.sku, item.name, price, currency], {
+        numericColumns: hasParsedPrice ? [3] : [],
+      });
+    });
+    return [header, ...lines].join('\n');
   }
 
   if (reportType === 'preflight') {

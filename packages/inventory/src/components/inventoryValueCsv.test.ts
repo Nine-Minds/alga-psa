@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { toCsv } from '@alga-psa/ui/lib/csv';
 import { buildInventoryValueCsv, type InventoryValueCsvLabels } from './inventoryValueCsv';
 import type { InventoryValueDetailReport } from '../actions/inventoryReportingActions';
@@ -54,6 +55,14 @@ const report = (overrides: Partial<InventoryValueDetailReport> = {}): InventoryV
 });
 
 describe('buildInventoryValueCsv', () => {
+  it.each(['=', '+', '-', '@', '\t', '\r'])('exports product text starting with %j and preserves signed values', prefix => {
+    const service_name = `${prefix}Service, "desk"`;
+    const fixture = report({ rows: [{ ...report().rows[0], service_name, value_cents: -500 }] });
+    const [, row] = parseCSV(toCsv(buildInventoryValueCsv(fixture, LABELS))) as string[][];
+    expect(row[0]).toBe(`'${service_name}`);
+    expect(row[6]).toBe('-5.00');
+  });
+
   it.each([['JPY', 10000, '10000'], ['KWD', 1500, '1.500']] as const)(
     'uses the %s exponent for unit cost, value and totals', (currency_code, value_cents, text) => {
       const total = { currency_code, value_cents, quantity: 1 };

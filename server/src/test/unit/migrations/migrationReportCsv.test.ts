@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { createInstance } from 'i18next';
 import { describe, expect, it, vi } from 'vitest';
+import { parseCSV } from '@alga-psa/core/csvParser';
+import { AMP_PRICE_TEXT_EXTENSION_KEY } from '@alga-psa/migration-spec';
 import { getMigrationJobDetails, getMigrationReportCsv } from '@/lib/migrations/migrationActions';
 import { WHOLE_TENANT_ENTITY } from '@/lib/migrations/types';
 import { GET } from '@/app/api/migrations/[jobId]/report/route';
@@ -13,6 +15,8 @@ const fixture = vi.hoisted(() => ({
     { file_id: 'rates', original_name: 'products.csv.part0001', file_size: 120 },
   ],
   source: { source_system: 'connectwise-psa', source_type: 'connectwise-psa-csv' },
+  stagedRows: [{ entity_type: 'tickets', package_record_id: 't1', source_record_id: '42',
+    validation_state: 'valid', validation_errors: [] }] as unknown[],
   reports: new Map<string, unknown>(),
   translate: vi.fn((_key: string, options: { defaultValue: string }) => options.defaultValue),
 }));
@@ -42,8 +46,7 @@ vi.mock('@alga-psa/db', async importOriginal => ({
       whereRaw() { return this; },
       orderBy() { return this; },
       distinct: async () => [],
-      select: async () => name === 'external_files' ? fixture.sourceFiles : [{ entity_type: 'tickets', package_record_id: 't1', source_record_id: '42',
-        validation_state: 'valid', validation_errors: [] }],
+      select: async () => name === 'external_files' ? fixture.sourceFiles : fixture.stagedRows,
       async first() {
         if (name !== 'migration_reports') return {
           migration_job_id: 'job', price_book_id: null, ...fixture.source,
@@ -102,6 +105,41 @@ it('protects stored monetary values with the download grants while retaining war
 });
 
 describe('preflight CSV', () => {
+  it('guards imported record IDs and report messages with formula prefixes', async () => {
+    const values = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}Service, "desk"`);
+    const { stagedRows } = fixture;
+    fixture.stagedRows = values.map(source_record_id => ({ entity_type: 'tickets', source_record_id }));
+    fixture.reports.set('preflight', { issues: values.map(message => ({ code: 'IMPORT_NOTE', message })) });
+    try {
+      const response = await GET(new Request('https://example.org/report?format=csv'), { params: Promise.resolve({ jobId: 'job' }) });
+      const records = parseCSV(await response.text(), { header: true }) as Record<string, string>[];
+      const notes = parseCSV(await getMigrationReportCsv('job', 'preflight'), { header: true }) as Record<string, string>[];
+      expect(records.map(row => row.source_record_id)).toEqual(values.map(value => `'${value}`));
+      expect(notes.map(row => row.message)).toEqual(values.map(value => `'${value}`));
+    } finally {
+      fixture.stagedRows = stagedRows;
+      fixture.reports.delete('preflight');
+    }
+  });
+
+  it('retains parsed catalog prices and treats unparsed imported prices as text', async () => {
+    const { stagedRows } = fixture;
+    fixture.stagedRows = [
+      { payload: { name: 'Service', rate_minor: 500, currency: 'USD' } },
+      { payload: { name: 'Unparsed', extension_json: JSON.stringify({ [AMP_PRICE_TEXT_EXTENSION_KEY]: '=unparsed' }) } },
+    ];
+    fixture.reports.set('preflight', { issues: [{ code: 'CATALOG_PRICES_DEFERRED' }] });
+    try {
+      expect(parseCSV(await getMigrationReportCsv('job', 'prices'), { header: true })).toEqual([
+        expect.objectContaining({ name: 'Service', price: '5.00' }),
+        expect.objectContaining({ name: 'Unparsed', price: "'=unparsed" }),
+      ]);
+    } finally {
+      fixture.stagedRows = stagedRows;
+      fixture.reports.delete('preflight');
+    }
+  });
+
   it('lists exclusions even with no issues and keeps unknown counts distinct from zero', async () => {
     expect((await getMigrationReportCsv('job', 'preflight')).split('\n')).toEqual([
       'severity,code,entity_type,record_count,message',

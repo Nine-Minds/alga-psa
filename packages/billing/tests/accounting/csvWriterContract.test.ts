@@ -34,6 +34,7 @@ describe('formula-safe CSV at export boundaries', () => {
       if (!/\.tsx?$/.test(path) || /\.(?:test|spec)\./.test(path)) continue;
       const source = readFileSync(`${root}${path}`, 'utf8');
       if (!/(?:csv|export|report)/i.test(path) && !/[Tt]ext\/csv|\bcsvData\b|\bcsvContent\b/.test(source)) continue;
+      expect(source, path).not.toMatch(/\b(?:function|const|let)\s+toCsv\b/);
       expect(source, path).not.toMatch(/\.replace(?:All)?\(\s*(?:\/"\/g|['"]"['"])\s*,\s*['"]""['"]\s*\)/);
     }
 
@@ -53,6 +54,7 @@ describe('formula-safe CSV at export boundaries', () => {
     ['packages/jobs/src/lib/migrations/MigrationReportService.ts', 'unparseCSV'],
     ['packages/ui/src/lib/csv.ts', 'serializeCsvRow'],
     ['server/src/lib/utils/csvParser.ts', 'unparseCSV'],
+    ['server/src/lib/migrations/migrationActions.ts', 'serializeCsvRow'],
     ['server/src/lib/migrations/priceBookImportActions.ts', 'serializeCsvRow'],
     ['server/src/app/api/migrations/[jobId]/report/route.ts', 'serializeCsvRow'],
     ['server/src/lib/api/controllers/ApiAssetController.ts', 'unparseCSV'],
