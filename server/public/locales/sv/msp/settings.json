@@ -4394,7 +4394,7 @@
         "policies": "Prispolicyer: {{active}} aktiva, {{archived}} arkiverade.",
         "assignments": "Prisregler för produkter och avtal: {{on}} aktiva, {{held}} väntar på en leverantör.",
         "quantityLinks": "Kvantitetskopplingar i avtal: {{on}} aktiva, {{held}} väntar på en leverantör.",
-        "waitsFor": "Regler som väntar på en leverantör kom hit avstängda, eftersom de anger leverantörens erbjudanden eller prenumerationer: {{names}}. När du har anslutit leverantören här anger du erbjudandet eller prenumerationen på nytt på produkten eller avtalsposten.",
+        "waitsFor": "Regler som väntar på en leverantör kom hit avstängda, eftersom de behöver leverantörens erbjudanden eller prenumerationer: {{names}}. När du har anslutit leverantören här anger du erbjudandet eller prenumerationen på nytt på produkten eller avtalsposten.",
         "history": "Prisberäkningar: {{calculations}}. Publicerade priser: {{publications}}. Fakturor med kostnader och marginaler: {{invoices}}.",
         "disagreements": "Poster för marketplace som motsade varandra i den exporterade arbetsytan: {{number}}. De kopierades som de var."
       },
@@ -4409,7 +4409,9 @@
         "folders": "Dokumentmappar vars post inte finns i paketet utelämnades ({{number}}): {{names}}.",
         "workflowVersions": "Versioner av arbetsflöden som redan finns här utelämnades, eftersom arbetsflödena här behåller sina egna: {{number}}.",
         "costRates": "Arbetskostnadssatser för personer som redan har egna här utelämnades: {{number}}.",
-        "timeSheets": "Tidrapporter som redan fanns här behåller sin egen status, som skiljer sig från den i paketet: {{names}}."
+        "timeSheets": "Tidrapporter som redan fanns här behåller sin egen status, som skiljer sig från den i paketet: {{names}}.",
+        "productPricing": "Produkter som redan fanns här tar över paketets marketplace-priser. Deras egna prisregler stängdes av och deras egna leverantörserbjudanden kopplades bort: {{names}}.",
+        "offerCosts": "Leverantörserbjudanden som redan fanns här tar över paketets kostnader. Andra kostnader som har angetts här räknas inte längre: {{names}}."
       },
       "next": {
         "title": "Vad du gör härnäst",

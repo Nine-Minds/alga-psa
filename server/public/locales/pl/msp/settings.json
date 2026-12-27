@@ -4412,7 +4412,7 @@
         "policies": "Zasady cenowe: aktywne: {{active}}, zarchiwizowane: {{archived}}.",
         "assignments": "Reguły cenowe produktów i umów: aktywne: {{on}}, oczekujące na dostawcę: {{held}}.",
         "quantityLinks": "Powiązania ilości w umowach: aktywne: {{on}}, oczekujące na dostawcę: {{held}}.",
-        "waitsFor": "Reguły oczekujące na dostawcę zostały zaimportowane jako wyłączone, ponieważ wskazują jego oferty lub subskrypcje: {{names}}. Po połączeniu dostawcy tutaj ustaw ponownie ofertę lub subskrypcję w produkcie lub pozycji umowy.",
+        "waitsFor": "Reguły oczekujące na dostawcę zostały zaimportowane jako wyłączone, ponieważ wymagają jego ofert lub subskrypcji: {{names}}. Po połączeniu dostawcy tutaj ustaw ponownie ofertę lub subskrypcję w produkcie lub pozycji umowy.",
         "history": "Obliczenia cen: {{calculations}}. Opublikowane ceny: {{publications}}. Faktury z kosztami i marżami: {{invoices}}.",
         "disagreements": "Rekordy marketplace, które były ze sobą sprzeczne w wyeksportowanym obszarze roboczym: {{number}}. Skopiowano je bez zmian."
       },
@@ -4427,7 +4427,9 @@
         "folders": "Pominięto foldery dokumentów, których rekordu nie ma w pakiecie ({{number}}): {{names}}.",
         "workflowVersions": "Pominięto wersje workflowów, które już tu istnieją, ponieważ tutejsze workflowy zachowują własne: {{number}}.",
         "costRates": "Pominięto stawki kosztów pracy osób, które mają już tu własne: {{number}}.",
-        "timeSheets": "Arkusze czasu pracy, które już tu były, zachowują własny status, inny niż w pakiecie: {{names}}."
+        "timeSheets": "Arkusze czasu pracy, które już tu były, zachowują własny status, inny niż w pakiecie: {{names}}.",
+        "productPricing": "Produkty, które już tu były, przejmują ceny marketplace z pakietu. Ich własne reguły cenowe zostały wyłączone, a ich własne oferty dostawców odłączone: {{names}}.",
+        "offerCosts": "Oferty dostawców, które już tu były, przejmują koszty z pakietu. Inne koszty wprowadzone tutaj nie są już uwzględniane: {{names}}."
       },
       "next": {
         "title": "Co dalej",

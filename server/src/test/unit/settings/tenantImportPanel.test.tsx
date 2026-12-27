@@ -269,7 +269,7 @@ describe('the screens of a full tenant import', () => {
       calculations: 1200, publications: 7, invoices: 5, disagreements: 2 };
     await show('confirm', { review: review(), report: { ...report, marketplacePricing }, held: true }, { state: 'completed' });
     for (const text of ['Marketplace pricing', 'Pricing policies: 2 active, 1 archived.', 'Pricing rules of products and contracts: 3 active, 1 waiting for a provider.', 'Quantity links of contracts: 0 active, 4 waiting for a provider.',
-      'they name its offers or subscriptions: Backup, yearly (example_provider), Seats (example_provider), …. After you connect the provider here, set the offer or subscription again',
+      'they need its offers or subscriptions: Backup, yearly (example_provider), Seats (example_provider), …. After you connect the provider here, set the offer or subscription again',
       'Price calculations: 1,200. Published prices: 7. Invoices with their costs and margins: 5.', 'contradicted each other in the exported workspace: 2.']) expect(said()).toContain(text);
     cleanup();
     const none = { on: 0, held: 0 };
@@ -279,6 +279,16 @@ describe('the screens of a full tenant import', () => {
     cleanup();
     await show('confirm', { review: review(), report, held: true }, { state: 'completed' });
     expect(said()).not.toContain('Marketplace pricing');
+  });
+
+  it('names a product and a supplier offer whose own pricing gave way, each once', async () => {
+    const adjustments = { PRODUCT_PRICING_REPLACED: ['Backup', 'Backup'], OFFER_COSTS_REPLACED: ['Mail archive'] };
+    await show('partial', { review: review(), report: { ...report, adjustments } });
+    expect(said()).toContain('own supplier offers unlinked: Backup.');
+    expect(said()).toContain('Other costs entered here no longer count: Mail archive.');
+    cleanup();
+    await show('partial', { review: review(), report });
+    expect(said()).not.toMatch(/offers unlinked|no longer count/);
   });
 
   it('shows hours, usage and discounts of contracts, and says when bucket periods were off at the source', async () => {

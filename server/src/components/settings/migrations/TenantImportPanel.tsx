@@ -653,7 +653,7 @@ const MarketplacePricing = ({ report }: { report: TenantImportReport }): React.J
     (assignments.on || assignments.held) && t('importExport.tenantImport.marketplacePricing.assignments', { defaultValue: 'Pricing rules of products and contracts: {{on}} active, {{held}} waiting for a provider.', on: count(assignments.on), held: count(assignments.held) }),
     (quantityLinks.on || quantityLinks.held) && t('importExport.tenantImport.marketplacePricing.quantityLinks', { defaultValue: 'Quantity links of contracts: {{on}} active, {{held}} waiting for a provider.', on: count(quantityLinks.on), held: count(quantityLinks.held) }),
     waitsFor.count && t('importExport.tenantImport.marketplacePricing.waitsFor', {
-      defaultValue: 'Rules that wait for a provider arrived switched off, because they name its offers or subscriptions: {{names}}. After you connect the provider here, set the offer or subscription again on the product or contract item.',
+      defaultValue: 'Rules that wait for a provider arrived switched off, because they need its offers or subscriptions: {{names}}. After you connect the provider here, set the offer or subscription again on the product or contract item.',
       names: `${waitsFor.names.join(', ')}${waitsFor.names.length < waitsFor.count ? ', …' : ''}` }),
     (calculations || publications || invoices) && t('importExport.tenantImport.marketplacePricing.history', { defaultValue: 'Price calculations: {{calculations}}. Published prices: {{publications}}. Invoices with their costs and margins: {{invoices}}.',
       calculations: count(calculations), publications: count(publications), invoices: count(invoices) }),
@@ -670,8 +670,8 @@ const MarketplacePricing = ({ report }: { report: TenantImportReport }): React.J
 /** What the import had to change to fit beside what was here. */
 const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
   const { t } = useTranslation('msp/settings');
-  const { CLIENT_RENAMED = [], CONTACT_EMAIL_TAKEN = [], TICKET_RENUMBERED = [], PROJECT_RENUMBERED = [], ASSET_PREFIX_TAKEN = [], FOLDER_LEFT_OUT = [], TIME_SHEET_KEPT = [], SET_ASIDE = [] } = report.adjustments;
-  if (![CLIENT_RENAMED, CONTACT_EMAIL_TAKEN, TICKET_RENUMBERED, PROJECT_RENUMBERED, ASSET_PREFIX_TAKEN, FOLDER_LEFT_OUT, TIME_SHEET_KEPT, SET_ASIDE].some(list => list.length)) return null;
+  const { CLIENT_RENAMED = [], CONTACT_EMAIL_TAKEN = [], TICKET_RENUMBERED = [], PROJECT_RENUMBERED = [], ASSET_PREFIX_TAKEN = [], FOLDER_LEFT_OUT = [], TIME_SHEET_KEPT = [], PRODUCT_PRICING_REPLACED = [], OFFER_COSTS_REPLACED = [], SET_ASIDE = [] } = report.adjustments;
+  if (![CLIENT_RENAMED, CONTACT_EMAIL_TAKEN, TICKET_RENUMBERED, PROJECT_RENUMBERED, ASSET_PREFIX_TAKEN, FOLDER_LEFT_OUT, TIME_SHEET_KEPT, PRODUCT_PRICING_REPLACED, OFFER_COSTS_REPLACED, SET_ASIDE].some(list => list.length)) return null;
   const versions = SET_ASIDE.filter(subject => subject === 'workflow_versions').length, rates = SET_ASIDE.filter(subject => subject === 'labor_cost_rates').length;
   const access = SET_ASIDE.length - versions - rates;
   return (
@@ -697,6 +697,12 @@ const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Elem
         )}
         {TIME_SHEET_KEPT.length > 0 && (
           <li>{t('importExport.tenantImport.adjustments.timeSheets', { defaultValue: 'Time sheets that were here already keep their own status, which differs from the one in the package: {{names}}.', names: TIME_SHEET_KEPT.join(', ') })}</li>
+        )}
+        {PRODUCT_PRICING_REPLACED.length > 0 && (
+          <li>{t('importExport.tenantImport.adjustments.productPricing', { defaultValue: 'Products that were here already take the marketplace pricing of the package. Their own pricing rules were switched off and their own supplier offers unlinked: {{names}}.', names: [...new Set(PRODUCT_PRICING_REPLACED)].join(', ') })}</li>
+        )}
+        {OFFER_COSTS_REPLACED.length > 0 && (
+          <li>{t('importExport.tenantImport.adjustments.offerCosts', { defaultValue: 'Supplier offers that were here already take the costs of the package. Other costs entered here no longer count: {{names}}.', names: [...new Set(OFFER_COSTS_REPLACED)].join(', ') })}</li>
         )}
         {access > 0 && (
           <li>{t('importExport.tenantImport.adjustments.access', { defaultValue: 'Permissions and role assignments that do not apply here, or would have changed an existing account, were not taken over: {{number}}.', number: access })}</li>

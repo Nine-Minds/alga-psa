@@ -4394,7 +4394,7 @@
         "policies": "Preisrichtlinien: {{active}} aktiv, {{archived}} archiviert.",
         "assignments": "Preisregeln von Produkten und Verträgen: {{on}} aktiv, {{held}} warten auf einen Anbieter.",
         "quantityLinks": "Mengenverknüpfungen von Verträgen: {{on}} aktiv, {{held}} warten auf einen Anbieter.",
-        "waitsFor": "Regeln, die auf einen Anbieter warten, sind ausgeschaltet angekommen, weil sie dessen Angebote oder Abonnements nennen: {{names}}. Nachdem Sie den Anbieter hier verbunden haben, legen Sie das Angebot oder Abonnement am Produkt oder an der Vertragsposition erneut fest.",
+        "waitsFor": "Regeln, die auf einen Anbieter warten, sind ausgeschaltet angekommen, weil sie dessen Angebote oder Abonnements benötigen: {{names}}. Nachdem Sie den Anbieter hier verbunden haben, legen Sie das Angebot oder Abonnement am Produkt oder an der Vertragsposition erneut fest.",
         "history": "Preisberechnungen: {{calculations}}. Veröffentlichte Preise: {{publications}}. Rechnungen mit ihren Kosten und Margen: {{invoices}}.",
         "disagreements": "Marketplace-Datensätze, die sich im exportierten Arbeitsbereich widersprachen: {{number}}. Sie wurden unverändert kopiert."
       },
@@ -4409,7 +4409,9 @@
         "folders": "Dokumentordner, deren Datensatz nicht im Paket enthalten ist, wurden ausgelassen ({{number}}): {{names}}.",
         "workflowVersions": "Versionen von Workflows, die hier bereits vorhanden sind, wurden ausgelassen, weil die Workflows hier ihre eigenen behalten: {{number}}.",
         "costRates": "Arbeitskostensätze von Personen, die hier bereits eigene haben, wurden ausgelassen: {{number}}.",
-        "timeSheets": "Stundenzettel, die hier bereits vorhanden waren, behalten ihren eigenen Status, der von dem im Paket abweicht: {{names}}."
+        "timeSheets": "Stundenzettel, die hier bereits vorhanden waren, behalten ihren eigenen Status, der von dem im Paket abweicht: {{names}}.",
+        "productPricing": "Produkte, die hier bereits vorhanden waren, übernehmen die Marketplace-Preisgestaltung des Pakets. Ihre eigenen Preisregeln wurden ausgeschaltet und die Zuordnung ihrer eigenen Lieferantenangebote wurde aufgehoben: {{names}}.",
+        "offerCosts": "Lieferantenangebote, die hier bereits vorhanden waren, übernehmen die Kosten des Pakets. Andere hier erfasste Kosten zählen nicht mehr: {{names}}."
       },
       "next": {
         "title": "Nächste Schritte",

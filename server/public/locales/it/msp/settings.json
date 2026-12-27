@@ -4394,7 +4394,7 @@
         "policies": "Criteri di prezzo: attivi: {{active}}; archiviati: {{archived}}.",
         "assignments": "Regole di prezzo di prodotti e contratti: attive: {{on}}; in attesa di un fornitore: {{held}}.",
         "quantityLinks": "Collegamenti alle quantità dei contratti: attivi: {{on}}; in attesa di un fornitore: {{held}}.",
-        "waitsFor": "Le regole in attesa di un fornitore sono arrivate disattivate, perché indicano le sue offerte o i suoi abbonamenti: {{names}}. Dopo aver connesso il fornitore qui, imposti di nuovo l’offerta o l’abbonamento sul prodotto o sulla voce di contratto.",
+        "waitsFor": "Le regole in attesa di un fornitore sono arrivate disattivate, perché hanno bisogno delle sue offerte o dei suoi abbonamenti: {{names}}. Dopo aver connesso il fornitore qui, imposti di nuovo l’offerta o l’abbonamento sul prodotto o sulla voce di contratto.",
         "history": "Calcoli dei prezzi: {{calculations}}. Prezzi pubblicati: {{publications}}. Fatture con costi e margini: {{invoices}}.",
         "disagreements": "Record del marketplace che si contraddicevano nell’area di lavoro esportata: {{number}}. Sono stati copiati così com’erano."
       },
@@ -4409,7 +4409,9 @@
         "folders": "Le cartelle di documenti il cui record non è nel pacchetto sono state escluse ({{number}}): {{names}}.",
         "workflowVersions": "Le versioni di workflow già presenti qui sono state escluse, perché i workflow di qui mantengono le proprie: {{number}}.",
         "costRates": "Le tariffe del costo del lavoro delle persone che qui ne hanno già di proprie sono state escluse: {{number}}.",
-        "timeSheets": "I fogli ore già presenti qui mantengono il proprio stato, diverso da quello nel pacchetto: {{names}}."
+        "timeSheets": "I fogli ore già presenti qui mantengono il proprio stato, diverso da quello nel pacchetto: {{names}}.",
+        "productPricing": "I prodotti già presenti qui assumono i prezzi del marketplace del pacchetto. Le loro regole di prezzo sono state disattivate e le loro offerte fornitori scollegate: {{names}}.",
+        "offerCosts": "Le offerte fornitori già presenti qui assumono i costi del pacchetto. Gli altri costi inseriti qui non contano più: {{names}}."
       },
       "next": {
         "title": "Che cosa fare ora",

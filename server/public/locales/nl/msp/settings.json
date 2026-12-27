@@ -4394,7 +4394,7 @@
         "policies": "Prijsbeleid: {{active}} actief, {{archived}} gearchiveerd.",
         "assignments": "Prijsregels van producten en contracten: {{on}} actief, {{held}} wachten op een provider.",
         "quantityLinks": "Hoeveelheidskoppelingen van contracten: {{on}} actief, {{held}} wachten op een provider.",
-        "waitsFor": "Regels die op een provider wachten, zijn uitgeschakeld aangekomen, omdat ze de aanbiedingen of abonnementen ervan noemen: {{names}}. Stel, nadat u de provider hier hebt verbonden, de aanbieding of het abonnement opnieuw in op het product of contractitem.",
+        "waitsFor": "Regels die op een provider wachten, zijn uitgeschakeld aangekomen, omdat ze de aanbiedingen of abonnementen ervan nodig hebben: {{names}}. Stel, nadat u de provider hier hebt verbonden, de aanbieding of het abonnement opnieuw in op het product of contractitem.",
         "history": "Prijsberekeningen: {{calculations}}. Gepubliceerde prijzen: {{publications}}. Facturen met hun kosten en marges: {{invoices}}.",
         "disagreements": "Marketplace-records die elkaar in de geëxporteerde werkruimte tegenspraken: {{number}}. Ze zijn ongewijzigd gekopieerd."
       },
@@ -4409,7 +4409,9 @@
         "folders": "Documentmappen waarvan het record niet in het pakket zit, zijn weggelaten ({{number}}): {{names}}.",
         "workflowVersions": "Versies van workflows die hier al bestaan, zijn weggelaten, omdat de workflows hier hun eigen versies houden: {{number}}.",
         "costRates": "Tarieven voor arbeidskosten van mensen die hier al eigen tarieven hebben, zijn weggelaten: {{number}}.",
-        "timeSheets": "Urenstaten die hier al waren, houden hun eigen status, die afwijkt van die in het pakket: {{names}}."
+        "timeSheets": "Urenstaten die hier al waren, houden hun eigen status, die afwijkt van die in het pakket: {{names}}.",
+        "productPricing": "Producten die hier al waren, nemen de marketplace-prijzen van het pakket over. Hun eigen prijsregels zijn uitgeschakeld en hun eigen leveranciersaanbiedingen ontkoppeld: {{names}}.",
+        "offerCosts": "Leveranciersaanbiedingen die hier al waren, nemen de kosten van het pakket over. Andere kosten die hier zijn ingevoerd, tellen niet meer mee: {{names}}."
       },
       "next": {
         "title": "Volgende stappen",

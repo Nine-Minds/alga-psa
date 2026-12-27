@@ -4394,7 +4394,7 @@
         "policies": "Pricing policies: {{active}} active, {{archived}} archived.",
         "assignments": "Pricing rules of products and contracts: {{on}} active, {{held}} waiting for a provider.",
         "quantityLinks": "Quantity links of contracts: {{on}} active, {{held}} waiting for a provider.",
-        "waitsFor": "Rules that wait for a provider arrived switched off, because they name its offers or subscriptions: {{names}}. After you connect the provider here, set the offer or subscription again on the product or contract item.",
+        "waitsFor": "Rules that wait for a provider arrived switched off, because they need its offers or subscriptions: {{names}}. After you connect the provider here, set the offer or subscription again on the product or contract item.",
         "history": "Price calculations: {{calculations}}. Published prices: {{publications}}. Invoices with their costs and margins: {{invoices}}.",
         "disagreements": "Marketplace records that contradicted each other in the exported workspace: {{number}}. They were copied as they were."
       },
@@ -4409,7 +4409,9 @@
         "folders": "Document folders whose record is not in the package were left out ({{number}}): {{names}}.",
         "workflowVersions": "Versions of workflows that are already here were left out, because the workflows here keep their own: {{number}}.",
         "costRates": "Labor cost rates of people who already have their own here were left out: {{number}}.",
-        "timeSheets": "Time sheets that were here already keep their own status, which differs from the one in the package: {{names}}."
+        "timeSheets": "Time sheets that were here already keep their own status, which differs from the one in the package: {{names}}.",
+        "productPricing": "Products that were here already take the marketplace pricing of the package. Their own pricing rules were switched off and their own supplier offers unlinked: {{names}}.",
+        "offerCosts": "Supplier offers that were here already take the costs of the package. Other costs entered here no longer count: {{names}}."
       },
       "next": {
         "title": "What to do next",

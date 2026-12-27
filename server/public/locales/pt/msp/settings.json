@@ -4394,7 +4394,7 @@
         "policies": "Políticas de preços: ativas: {{active}}; arquivadas: {{archived}}.",
         "assignments": "Regras de preços de produtos e contratos: ativas: {{on}}; à espera de um provedor: {{held}}.",
         "quantityLinks": "Vínculos de quantidades de contratos: ativos: {{on}}; à espera de um provedor: {{held}}.",
-        "waitsFor": "As regras à espera de um provedor chegaram desativadas, porque indicam ofertas ou assinaturas dele: {{names}}. Depois de conectar o provedor aqui, defina novamente a oferta ou a assinatura no produto ou no item do contrato.",
+        "waitsFor": "As regras à espera de um provedor chegaram desativadas, porque precisam das ofertas ou assinaturas dele: {{names}}. Depois de conectar o provedor aqui, defina novamente a oferta ou a assinatura no produto ou no item do contrato.",
         "history": "Cálculos de preços: {{calculations}}. Preços publicados: {{publications}}. Faturas com seus custos e margens: {{invoices}}.",
         "disagreements": "Registros do marketplace que se contradiziam no espaço de trabalho exportado: {{number}}. Foram copiados como estavam."
       },
@@ -4409,7 +4409,9 @@
         "folders": "Pastas de documentos cujo registro não está no pacote foram omitidas ({{number}}): {{names}}.",
         "workflowVersions": "Versões de fluxos de trabalho que já existem aqui foram omitidas, porque os fluxos de trabalho daqui mantêm as suas: {{number}}.",
         "costRates": "Taxas de custo de mão de obra de pessoas que já têm as suas aqui foram omitidas: {{number}}.",
-        "timeSheets": "As planilhas de horas que já estavam aqui mantêm o próprio status, diferente do que consta no pacote: {{names}}."
+        "timeSheets": "As planilhas de horas que já estavam aqui mantêm o próprio status, diferente do que consta no pacote: {{names}}.",
+        "productPricing": "Os produtos que já estavam aqui adotam os preços de marketplace do pacote. As regras de preços próprias deles foram desativadas e as ofertas de fornecedores próprias foram desvinculadas: {{names}}.",
+        "offerCosts": "As ofertas de fornecedores que já estavam aqui adotam os custos do pacote. Os outros custos inseridos aqui não contam mais: {{names}}."
       },
       "next": {
         "title": "O que fazer a seguir",

@@ -183,6 +183,12 @@ describe('the sentence an admin reads', () => {
       )
     ).toBe(`${EXPORT_EXCLUSION_COPY.FILE_UNREADABLE} (12)`);
   });
+
+  it('says how many records a missing record type leaves in the package, and nothing when an export states it', () => {
+    const say = (count?: number) => exportExclusionDetailMessage({ reason: 'deferred', detail: 'server prose', code: 'DOMAIN_NOT_PROVISIONED', entity: 'marketplace_pricing_policies', count }, translate);
+    expect(say(1)).toBe(`${say()} (1)`);
+    expect(say()).toMatch(/this installation does not have this record type\.$/);
+  });
 });
 
 /**

@@ -4394,7 +4394,7 @@
         "policies": "Prysbeleide: {{active}} aktief, {{archived}} geargiveer.",
         "assignments": "Prysreëls van produkte en kontrakte: {{on}} aktief, {{held}} wag vir ’n verskaffer.",
         "quantityLinks": "Hoeveelheidskoppelings van kontrakte: {{on}} aktief, {{held}} wag vir ’n verskaffer.",
-        "waitsFor": "Reëls wat vir ’n verskaffer wag, het afgeskakel aangekom omdat hulle sy aanbiedinge of intekeninge noem: {{names}}. Nadat die verskaffer hier gekoppel is, stel die aanbieding of intekening weer op die produk of kontrakitem.",
+        "waitsFor": "Reëls wat vir ’n verskaffer wag, het afgeskakel aangekom omdat hulle sy aanbiedinge of intekeninge nodig het: {{names}}. Nadat die verskaffer hier gekoppel is, stel die aanbieding of intekening weer op die produk of kontrakitem.",
         "history": "Prysberekeninge: {{calculations}}. Gepubliseerde pryse: {{publications}}. Fakture met hul koste en marges: {{invoices}}.",
         "disagreements": "Marketplace-rekords wat mekaar in die uitgevoerde werkruimte weerspreek het: {{number}}. Hulle is gekopieer soos hulle was."
       },
@@ -4409,7 +4409,9 @@
         "folders": "Dokumentvouers waarvan die rekord nie in die pakket is nie, is weggelaat ({{number}}): {{names}}.",
         "workflowVersions": "Weergawes van werkvloeie wat reeds hier is, is weggelaat, omdat die werkvloeie hier hul eie behou: {{number}}.",
         "costRates": "Arbeidskostetariewe van mense wat reeds hul eie hier het, is weggelaat: {{number}}.",
-        "timeSheets": "Tydstate wat reeds hier was, behou hul eie status, wat verskil van dié in die pakket: {{names}}."
+        "timeSheets": "Tydstate wat reeds hier was, behou hul eie status, wat verskil van dié in die pakket: {{names}}.",
+        "productPricing": "Produkte wat reeds hier was, neem die marketplace-pryse van die pakket oor. Hul eie prysreëls is afgeskakel en hul eie verskafferaanbiedinge ontkoppel: {{names}}.",
+        "offerCosts": "Verskafferaanbiedinge wat reeds hier was, neem die koste van die pakket oor. Ander koste wat hier ingevoer is, tel nie meer nie: {{names}}."
       },
       "next": {
         "title": "Wat om volgende te doen",

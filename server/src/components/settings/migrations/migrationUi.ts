@@ -2125,8 +2125,10 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
   });
   const stays = code === 'RECORDS_NOT_CARRIED' && Object.hasOwn(STAY_BEHIND_REASONS, exclusion.entity!) ? exclusion.entity as keyof typeof STAY_BEHIND_REASONS : undefined;
   if (stays) return `${message} ${translate(`importExport.export.stayBehindReasons.${stays}`, { defaultValue: STAY_BEHIND_REASONS[stays] })}`;
-  // A bare count needs no copy of its own: the statement already reads as one line.
-  return (exclusion.occurrences ?? 1) > 1 ? `${message} (${exclusion.occurrences})` : message;
+  // A bare count needs no copy of its own: the statement already reads as one line. Only an import knows how many
+  // records a missing record type leaves in the package.
+  const number = code === 'DOMAIN_NOT_PROVISIONED' ? exclusion.count : (exclusion.occurrences ?? 1) > 1 ? exclusion.occurrences : undefined;
+  return number ? `${message} (${number})` : message;
 }
 
 /** Whether a finished export can be imported into another workspace, stated before anyone relies on it. */
