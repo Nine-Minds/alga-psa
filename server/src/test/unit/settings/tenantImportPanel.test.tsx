@@ -122,6 +122,25 @@ describe('the screens of a full tenant import', () => {
     await waitFor(() => expect(actions.startTenantImport).toHaveBeenCalledWith('job', { fingerprint: 'print', acceptGaps: true, acceptReplacements: true }));
   });
 
+  it('says which products and supplier offers here lose their marketplace pricing, and asks for consent to it', async () => {
+    const offer = { entity: 'marketplace_supplier_offers' as const, id: 'o', name: 'Seat here', packageRecordId: 'q', incoming: 'Seat, monthly' };
+    const product = { entity: 'services' as const, id: 'a', name: 'Seat', packageRecordId: 'p', incoming: 'Business seat', code: 'sku' as const, value: 'SEAT-1' };
+    await show('review', { review: review({ gaps: [], replaces: { records: [{ ...product, pricing: true }, { ...product, id: 'b', name: 'Cable' }, offer], codes: [] } }) });
+    expect(said()).toContain('Products: 2.');
+    expect(said()).toMatch(/marketplace pricing of the package: 1\. Their own pricing rules are switched off and their own supplier offers unlinked\.Seat(?!”)/);
+    expect(said()).toContain('To keep a record as it is');
+    cleanup();
+
+    // An offer can be here without its product.
+    await show('review', { review: review({ gaps: [], replaces: { records: [offer], codes: [] } }) });
+    expect(said()).toContain('Marketplace supplier offers: 1. The package has the same ones, so these take over its values, product and costs. Other costs entered here no longer count.');
+    expect(said()).toContain('“Seat here” becomes “Seat, monthly”');
+    expect(said()).not.toMatch(/marketplace pricing of the package|To keep a record as it is/);
+    expect(button('tenant-import-start-button')!.disabled).toBe(true);
+    fireEvent.click(document.getElementById('tenant-import-replace-checkbox')!);
+    expect(button('tenant-import-start-button')!.disabled).toBe(false);
+  });
+
   it('asks again when the list changed after it was agreed to', async () => {
     const replaces = { records: [{ entity: 'suppliers' as const, id: 'v', name: 'acme', packageRecordId: 'p', incoming: 'Acme' }], codes: [] };
     const view = { started: null, held: false, stop: null, canManage: true, report: null, confirmed: null };

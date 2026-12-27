@@ -317,6 +317,11 @@ describe('marketplace pricing of a full transfer', () => {
     expect(review.gaps.filter(gap => gap.entity?.startsWith('marketplace_')).map(gap => [gap.entity, gap.category])).toEqual(expect.arrayContaining([
       ['marketplace_quantity_updates', 'money'], ['marketplace_quantity_links', 'money'], ['marketplace_invoice_evidence', 'money'], ['marketplace_renewal_rules', 'money']]));
 
+    // What gives way here was on the list that was agreed to: the product with its own rule, and the offer.
+    expect(review.replaces).toEqual({ codes: [], records: [
+      expect.objectContaining({ entity: 'services', id: product, incoming: 'Business seat', code: 'sku', pricing: true }),
+      expect.objectContaining({ entity: 'marketplace_supplier_offers', id: here.offer, name: 'Seat from a list', incoming: 'Seat, monthly' })] });
+
     // Both policies are here, neither changed by the other. The product is priced as at the source.
     const mine = own('marketplace_pricing_policies').where({ policy_id: here.policy }), replaced = own('marketplace_pricing_policy_assignments').where({ assignment_id: here.rule });
     expect(await mine).toEqual([expect.objectContaining({ policy_key: 'standard-margin', policy_name: 'Mine', status: 'active' })]);
@@ -361,7 +366,8 @@ describe('marketplace pricing of a full transfer', () => {
     const policy_id = randomUUID();
     await put('marketplace_pricing_policies', { policy_id, policy_key: 'mine', policy_name: 'Mine' });
     await put('marketplace_pricing_policy_assignments', { assignment_id: randomUUID(), scope_kind: 'product', service_id: product, policy_id, supplier_offer_id: other.supplierOfferId, effective_start: '2026-09-12T00:00:00Z' });
-    const { own, report } = await importInto(workspace, (await exportPackage(source, `own-list-${scope_kind}`)).path);
+    const { own, report, review } = await importInto(workspace, (await exportPackage(source, `own-list-${scope_kind}`)).path);
+    expect(review.replaces!.records.map(({ entity, id: replaced, pricing }) => [entity, replaced, pricing])).toEqual([['services', product, true], ['marketplace_supplier_offers', same.supplier_offer_id, undefined]]);
 
     expect(await holds(source)).toEqual([['seats', false, '9.123456', []]]);
     expect(await holds(workspace.tenant)).toEqual(await holds(source));
@@ -372,6 +378,52 @@ describe('marketplace pricing of a full transfer', () => {
     expect({ ...report.adjustments, PRODUCT_PRICING_REPLACED: [...new Set(report.adjustments.PRODUCT_PRICING_REPLACED)] }).toEqual({ PRODUCT_PRICING_REPLACED: ['Business seat'], OFFER_COSTS_REPLACED: ['Seat, monthly'] });
     expect(publishEvent).not.toHaveBeenCalled();
     expect(publishWorkflowEvent).not.toHaveBeenCalled();
+  }, 300_000);
+
+  it('lists a matched offer without its product, and starts nothing that was not agreed to', async () => {
+    const { tenant: source, id } = await priced();
+    await db('service_catalog').where({ tenant: source, service_id: id.seat }).update({ sku: 'SEAT-1' });
+    const vendor = (await db('marketplace_supplier_offers').where({ tenant: source, supplier_offer_id: id.unmapped }).first('vendor_id')).vendor_id;
+    const { vendor_name } = await db('vendors').where({ tenant: source, vendor_id: vendor }).first('vendor_name');
+    const { path } = await exportPackage(source, 'offer-only');
+    // The seat has another SKU here, so it is another product; the price list and the typed offer are the same.
+    const { workspace, product, put } = await workspaceSelling('Reseller MSP, other SKU', 'OTHER-1'), mine = randomUUID();
+    await put('vendors', { vendor_id: mine, vendor_name });
+    const listed = await upsertSupplierOffer(db, workspace.tenant, { offerKey: 'wholesale:seat', offerName: 'Seat here', serviceId: product });
+    const typed = await upsertSupplierOffer(db, workspace.tenant, { offerKey: `manual:${mine}:mail-archive:standard`, offerName: 'Archive here', vendorId: mine });
+    await upsertSupplierOffer(db, workspace.tenant, { offerKey: `manual:${mine}:other:standard`, offerName: 'Only here', vendorId: mine });
+
+    const migrationJobId = await uploadPackage(workspace, await readFile(path)), reviewed = async () => (await getTenantImport(migrationJobId))!.review!;
+    const listing = async () => (await reviewed()).replaces!.records.map(({ entity, id: replaced, pricing }) => [entity, replaced, pricing]);
+    const both = [['suppliers', mine, undefined], ['marketplace_supplier_offers', typed.supplier_offer_id, undefined], ['marketplace_supplier_offers', listed.supplier_offer_id, undefined]];
+    expect(await listing()).toEqual(both);
+    const start = async (acceptReplacements: boolean) => startTenantImport(migrationJobId, { fingerprint: (await reviewed()).fingerprint, acceptGaps: true, acceptReplacements });
+    expect(await start(false)).toEqual({ ok: false, code: 'NOT_ACCEPTED' });
+
+    // The product gets the SKU after the start: it and its rule are not on the list, so nothing is imported.
+    const policy_id = randomUUID();
+    expect(await start(true)).toEqual({ ok: true });
+    await db('service_catalog').where({ tenant: workspace.tenant, service_id: product }).update({ sku: 'SEAT-1' });
+    await work();
+    expect(await reviewed()).toMatchObject({ replacesChanged: true });
+    expect(await listing()).toEqual([['services', product, undefined], ...both]);
+    expect(await start(true)).toEqual({ ok: true });
+    await put('marketplace_pricing_policies', { policy_id, policy_key: 'mine', policy_name: 'Mine' });
+    await put('marketplace_pricing_policy_assignments', { assignment_id: randomUUID(), scope_kind: 'product', service_id: product, policy_id, effective_start: '2026-09-12T00:00:00Z' });
+    await work();
+    expect(await listing()).toEqual([['services', product, true], ...both]);
+    const own = (table: string): any => db(table).where({ tenant: workspace.tenant });
+    expect(await own('marketplace_pricing_policy_assignments')).toEqual([expect.objectContaining({ policy_id, status: 'active' })]);
+    expect((await own('marketplace_supplier_offers').orderBy('offer_name')).map((row: any) => row.offer_name)).toEqual(['Archive here', 'Only here', 'Seat here']);
+
+    // Agreed to as it is now, the import writes over the listed records and leaves the other offer alone.
+    expect(await start(true)).toEqual({ ok: true });
+    await work();
+    expect((await own('migration_record_outcomes').where({ action: 'failed' })).map((row: any) => row.errors)).toEqual([]);
+    const names = Object.fromEntries((await own('marketplace_supplier_offers')).map((row: any) => [row.supplier_offer_id, row.offer_name]));
+    expect(names).toMatchObject({ [typed.supplier_offer_id]: 'Mail archive', [listed.supplier_offer_id]: 'Seat, monthly' });
+    expect(Object.values(names).filter(name => name === 'Only here')).toHaveLength(1);
+    expect(await own('marketplace_pricing_policy_assignments').where({ policy_id })).toEqual([expect.objectContaining({ status: 'inactive' })]);
   }, 300_000);
 
   // The rule of the backup, and whether it and the quantity link need the offer the provider reported.
