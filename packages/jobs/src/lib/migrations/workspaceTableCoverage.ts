@@ -93,6 +93,14 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
   prepaid_block_issuances: ['alert_id'],
   // The emailed link that was used; its token is never exported.
   quote_decisions: ['link_id'],
+  // What a provider's feed is known by here. What depends on it is declared by count; a rule names it in words (`marketplaceRecords`).
+  marketplace_supplier_offers: ['connection_id', 'external_identity_id'],
+  marketplace_offer_costs: ['connection_id', 'observation_id'],
+  marketplace_quantity_links: ['subject_mapping_id'],
+  // Only an acknowledged issue says who acknowledged it, and that one is still open.
+  marketplace_reconciliation_issues: ['subject_mapping_id', 'connection_id', 'source_id', 'acknowledged_at', 'acknowledged_by', 'acknowledged_reason'],
+  marketplace_invoice_evidence_segments: ['subject_mapping_id', 'observation_ids', 'share_ids'],
+  marketplace_renewal_rules: ['connection_id', 'subject_mapping_id', 'external_identity_id'],
 };
 
 /** The name an admin knows an uncarried billing column by. The database suite fails when a column has none. */

@@ -32,13 +32,28 @@ const DOCUMENTS: Readonly<Record<string, readonly string[]>> = {
   availability: ['configuration'],
   contract_templates: ['guidance'],
   contract_template_service_defaults: ['details'],
+  marketplace_supplier_offers: ['metadata'],
+  marketplace_offer_costs: ['metadata'],
+  marketplace_pricing_policies: ['metadata'],
+  marketplace_pricing_policy_versions: ['metadata'],
+  marketplace_pricing_assignments: ['metadata'],
+  marketplace_pricing_decisions: ['payload'],
+  marketplace_pricing_publications: ['impact', 'metadata'],
+  marketplace_pricing_review_issues: ['details'],
+  marketplace_quantity_links: ['metadata'],
+  marketplace_reconciliation_issues: ['details', 'provenance', 'last_good_evidence'],
+  marketplace_reconciliation_issue_events: ['details'],
+  marketplace_invoice_evidence: ['quantity_links'],
+  marketplace_renewal_rules: ['metadata'],
 };
 
 /**
  * Rows the database refuses to change after they are written, and usage prices, of which one
- * configuration has several. Their documents are resolved while they are written.
+ * configuration has several. Their documents are resolved while they are written. So are those of the
+ * marketplace rules an import switches off, which it adds a note to.
  */
-export const IMMUTABLE_ENTITIES: ReadonlySet<string> = new Set(['inventory_movements', 'return_events', 'usage_measurement_revisions']);
+export const IMMUTABLE_ENTITIES: ReadonlySet<string> = new Set(['inventory_movements', 'return_events', 'usage_measurement_revisions',
+  'marketplace_pricing_assignments', 'marketplace_quantity_links', 'marketplace_renewal_rules']);
 
 /**
  * Records of one of several types. The document does not say which, so the exporter looks the
@@ -47,6 +62,10 @@ export const IMMUTABLE_ENTITIES: ReadonlySet<string> = new Set(['inventory_movem
 export const LOOKED_UP_TARGETS = {
   revisionId: ['unit_pricing_revisions', 'assignment_unit_pricing_revisions'],
   adjustmentId: ['unit_adjustment_segments', 'unit_adjustments'],
+  contractedRevisionId: ['unit_pricing_revisions', 'assignment_unit_pricing_revisions'],
+  settledAdjustmentId: ['unit_adjustment_segments', 'unit_adjustments'],
+  settledAdjustmentIds: ['unit_adjustment_segments', 'unit_adjustments'],
+  adjustmentSourceId: ['unit_adjustment_segments', 'unit_adjustments', 'unit_pricing_revisions', 'assignment_unit_pricing_revisions', 'discounts'],
 } as const satisfies Readonly<Record<string, readonly AmpEntityType[]>>;
 
 /**
@@ -100,6 +119,31 @@ const KEYS: Readonly<Record<string, AmpEntityType | null | 'text' | readonly Amp
   catalogPriceId: 'service_prices',
   config_id: 'contract_line_service_configs',
   rolledBackBy: 'people',
+  // Marketplace pricing: calculations, what a publication changed, and what a review found.
+  clientId: 'organizations', activeClientIds: 'organizations', candidateClientIds: 'organizations',
+  clientContractId: 'client_contracts', targetClientContractId: 'client_contracts', activeClientContractIds: 'client_contracts',
+  contractLineId: 'contract_lines',
+  configId: 'contract_line_service_configs',
+  contractId: 'billing_contracts',
+  bindingId: 'marketplace_quantity_links', bindingIds: 'marketplace_quantity_links', overlappingBindingIds: 'marketplace_quantity_links',
+  supplierOfferId: 'marketplace_supplier_offers',
+  costEntryId: 'marketplace_offer_costs',
+  policyId: 'marketplace_pricing_policies', pricingPolicyId: 'marketplace_pricing_policies',
+  policyVersionId: 'marketplace_pricing_policy_versions', pricingPolicyVersionId: 'marketplace_pricing_policy_versions', priorPolicyVersionId: 'marketplace_pricing_policy_versions', actualPolicyVersionId: 'marketplace_pricing_policy_versions', expectedPolicyVersionId: 'marketplace_pricing_policy_versions',
+  assignmentId: 'marketplace_pricing_assignments', pricingAssignmentId: 'marketplace_pricing_assignments', actualAssignmentId: 'marketplace_pricing_assignments', expectedAssignmentId: 'marketplace_pricing_assignments',
+  decisionId: 'marketplace_pricing_decisions', pricingDecisionId: 'marketplace_pricing_decisions', priorDecisionId: 'marketplace_pricing_decisions',
+  publicationId: 'marketplace_pricing_publications', priorPublicationId: 'marketplace_pricing_publications',
+  invoiceId: 'invoices', invoiceIds: 'invoices', originalInvoiceId: 'invoices',
+  chargeItemId: 'invoice_charges', actualChargeItemId: 'invoice_charges', originalChargeItemIds: 'invoice_charges',
+  item_detail_id: 'invoice_charge_details', invoiceItemDetailIds: 'invoice_charge_details',
+  existingServicePriceId: 'service_prices',
+  existingPriceBookId: 'price_books', priceBookId: 'price_books',
+  existingCreatedBy: 'people', existingUpdatedBy: 'people',
+  // What a provider reported and how a pool of it was shared stays with the connection.
+  observationId: null, observationIds: null, shareIds: null, subjectMappingId: null, connectionId: null, sourceId: null,
+  // References to a provider's statement or file, and names of its subjects.
+  evidenceRef: 'text', evidenceRefs: 'text', sourceEvidenceRef: 'text',
+  clientHeldConflictSubjectKeys: 'text', poolConflictingSubjectKeys: 'text', conflictingSubjectKeys: 'text',
   // Emailed links, delivery claims, webhook deliveries and the custody of an asset are not carried.
   link_id: null,
   claim_id: null,
@@ -134,7 +178,7 @@ const TYPED_KEYS: Readonly<Record<string, { type: string; targets: Readonly<Reco
   material_ids: { type: 'parent_type', targets: { ticket: 'ticket_materials', project: 'project_materials' } },
 };
 /** Documents that are a bare list of identities. */
-const LISTS: Readonly<Record<string, AmpEntityType>> = { credit_eligible_service_type_ids: 'service_types', documents: 'documents' };
+const LISTS: Readonly<Record<string, AmpEntityType>> = { credit_eligible_service_type_ids: 'service_types', documents: 'documents', quantity_links: 'marketplace_quantity_links' };
 export const jsonReferenceKeys: ReadonlySet<string> = new Set([...Object.keys(KEYS), ...Object.keys(TYPED_KEYS), ...Object.values(DOCUMENT_KEYS).flatMap(Object.keys)]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

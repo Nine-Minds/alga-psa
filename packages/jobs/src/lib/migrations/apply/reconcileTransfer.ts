@@ -7,7 +7,7 @@ import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly'
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_CONTENT_COLUMNS, AMP_ENTITY_REFERENCES, workspaceFields, type AmpCoreDetailEntity, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_CONTENT_COLUMNS, AMP_ENTITY_REFERENCES, AMP_OPTIONAL_DOMAIN_TABLES, workspaceFields, type AmpCoreDetailEntity, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { readPricing } from '../workspacePricing';
 import { LAYOUT_CHOICES, builtInLayoutId, clientInvoiceLayout } from '../layoutChoices';
@@ -18,7 +18,8 @@ import { nativeContent } from './contentReferences';
 import { reconcileCommerce } from './reconcileCommerce';
 import { reconcileContractUsage } from './reconcileContractUsage';
 import { reconcileContractTemplates } from './reconcileContractTemplates';
-import { NAMES_A_REVISION, restoredSlotKey, unnamedPurchase } from './workspaceAppliers';
+import { arrivingRule } from './marketplaceRules';
+import { NAMES_ITSELF, restoredSlotKey, unnamedPurchase } from './workspaceAppliers';
 import { ownRows } from '../ownRows';
 import { CORE_DETAIL_MAPPING, WORKSPACE_MAPPING } from './workspaceMapping';
 import { TAG_REFERRER_TYPES, TAG_TARGET_TYPES, nativeTagOwner } from './documentTargetTypes';
@@ -88,7 +89,8 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
     const financial = (AMP_BILLING_TABLES as readonly string[]).includes(entity);
     // A tenant that was already in use by its admin has billing rows of its own; what the
     // package brought is compared row by row below, and anything made meanwhile is listed.
-    if (financial && !tenantImport && Number((await ownRows(own, WORKSPACE_MAPPING[entity as AmpWorkspaceEntity].table).count('* as count').first())?.count) !== expected) {
+    const provisioned = !(AMP_OPTIONAL_DOMAIN_TABLES as readonly string[]).includes(entity) || await trx.schema.hasTable(WORKSPACE_MAPPING[entity as AmpWorkspaceEntity].table);
+    if (financial && provisioned && !tenantImport && Number((await ownRows(own, WORKSPACE_MAPPING[entity as AmpWorkspaceEntity].table).count('* as count').first())?.count) !== expected) {
       throw new Error(`Unexpected native billing count for ${entity}`);
     }
     if (!count) continue;
@@ -279,6 +281,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
         }
         if (!financial && entity !== 'time_records' && entity !== 'services') continue;
         const layouts = LAYOUT_CHOICES[entity as AmpWorkspaceEntity];
+        const rule = arrivingRule(entity, payload);
         // Typed as columns by name: only some entities have a layout, and ee/server compiles without strict.
         const columns: Readonly<Record<string, string>> = projection.columns;
         const chosen = columns.layout_package_record_id;
@@ -295,18 +298,22 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           if (target === 'metadata' && kind === 'reference') continue;
           if (payload[column] == null) {
             // What `workspaceAppliers` fills in because the database takes no such row without it.
-            const filledIn = (NAMES_A_REVISION.has(entity) && native[target] === id) || (column === 'issuance_package_record_id' && unnamedPurchase({ ...native, issuance_id: null }));
+            const filledIn = (NAMES_ITSELF[entity]?.includes(target) && native[target] === id) || (column === 'issuance_package_record_id' && unnamedPurchase({ ...native, issuance_id: null }));
             const later = AMP_210_COLUMNS[entity]?.includes(column); // an older package does not have it, and the database has a default
             if (financial && !later && native[target] != null && !carried.has(target) && !filledIn) throw new Error(`Unexpected value for ${entity}.${column}`);
             continue;
           }
           if (kind === 'reference') continue;
+          // A rule switched off here says so itself; the rest of it is as it was.
+          if (rule && column === 'state') { if (native.status !== rule.status) throw new Error(`Rule mismatch for ${entity}`); continue; }
+          // Another policy has its key here.
+          if (tenantImport && entity === 'marketplace_pricing_policies' && column === 'key' && native.policy_key.startsWith(`${payload.key}-`)) continue;
           // Compared above against the payment row it now offsets.
           if (entity === 'invoice_payments' && column === 'reference_number' && payload.reversed_payment_package_record_id) continue;
           const expectedValue = entity === 'client_contracts' && column === 'active' ? 0 : payload[column];
           if (kind === 'json') {
             const expectedDocument = jsonReferenceDocuments(entity).includes(column)
-              ? await nativeJsonDocument(trx, context, column, expectedValue)
+              ? column === 'metadata' && rule ? { ...await nativeJsonDocument(trx, context, column, expectedValue) as object, ...rule.note } : await nativeJsonDocument(trx, context, column, expectedValue)
               : JSON.parse(String(AMP_CONTENT_COLUMNS[entity]?.includes(column) ? await nativeContent(trx, context, expectedValue) : expectedValue));
             if (!isDeepStrictEqual(expectedDocument, native[target])) throw new Error(`Transfer JSON mismatch for ${entity}.${column}`);
             continue;

@@ -203,7 +203,7 @@ const CHANGED_ON_ARRIVAL = {
   calendar_entries: 'ARRIVES_UNSCHEDULED',
   appointments: 'ARRIVES_CANCELLED',
   meetings: 'ARRIVES_ENDED',
-  checklist_rules: 'ARRIVES_OFF', asset_maintenance_rules: 'ARRIVES_OFF', time_rules: 'ARRIVES_OFF',
+  checklist_rules: 'ARRIVES_OFF', asset_maintenance_rules: 'ARRIVES_OFF', time_rules: 'ARRIVES_OFF', marketplace_renewal_rules: 'ARRIVES_OFF',
   workflow_tasks: 'ARRIVES_AS_HISTORY', workflow_history: 'ARRIVES_AS_HISTORY',
 } as const satisfies Partial<Record<AmpEntityType, string>>;
 

@@ -4,13 +4,13 @@ import { migrationTargetPolicies } from './types';
 import { stat } from 'node:fs/promises';
 import type { Knex } from 'knex';
 import { registeredManagedRoleIdentities, tenantDb } from '@alga-psa/db';
-import { AMP_COMPATIBILITY, columnsRequiringAmp210, columnsRequiringAmp211, columnsRequiringAmp28, columnsRequiringAmp29, tablesRequiringAmp210, tablesRequiringAmp211, tablesRequiringAmp28, tablesRequiringAmp29, AMP_BILLING_TABLES, AMP_TENANT_OWNER_TABLES, AMP_ENTITY_TABLES, AMP_TABLE_COLUMNS, AMP_LIMITS, AMP_WORKSPACE_TABLES, type AmpManifest } from '@alga-psa/migration-spec';
+import { AMP_COMPATIBILITY, columnsRequiringAmp210, columnsRequiringAmp211, columnsRequiringAmp212, columnsRequiringAmp28, columnsRequiringAmp29, tablesRequiringAmp210, tablesRequiringAmp211, tablesRequiringAmp212, tablesRequiringAmp28, tablesRequiringAmp29, AMP_BILLING_TABLES, AMP_TENANT_OWNER_TABLES, AMP_ENTITY_TABLES, AMP_TABLE_COLUMNS, AMP_LIMITS, AMP_OPTIONAL_DOMAIN_TABLES, AMP_WORKSPACE_TABLES, type AmpManifest } from '@alga-psa/migration-spec';
 import { AmpSqliteReader, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { CORE_DETAIL_MAPPING, WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { isParentScoped } from './ownRows';
 import { pricingRows, pricingTables } from './workspacePricing';
 import { ACCEPTABLE_EXCLUSIONS } from './workspaceTableCoverage';
-import { TransferGaps, hasUnfinishedClock } from './transferBlockers';
+import { TransferGaps, hasUnfinishedClock, statedId } from './transferBlockers';
 import { LAYOUT_CHOICES, builtInLayoutCodes, clientInvoiceLayout } from './layoutChoices';
 import { assertWorkspacePackageBinding, workspacePackageDigest } from './workspaceProvenance';
 import type { TransferGap } from './types';
@@ -135,13 +135,13 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     const workspace = validation.rowCounts.workspaces === 1 ? reader.allRows('workspaces')[0] : undefined;
     const profile = JSON.parse(String(workspace?.extension_json ?? 'null'));
     // A package is whole by the minor it was written in; what a later one added was not there to carry.
-    const later = new Set<string>([...tablesRequiringAmp28(manifest.format_version), ...tablesRequiringAmp29(manifest.format_version), ...tablesRequiringAmp210(manifest.format_version), ...tablesRequiringAmp211(manifest.format_version)]);
+    const later = new Set<string>([...tablesRequiringAmp28(manifest.format_version), ...tablesRequiringAmp29(manifest.format_version), ...tablesRequiringAmp210(manifest.format_version), ...tablesRequiringAmp211(manifest.format_version), ...tablesRequiringAmp212(manifest.format_version)]);
     const complete = supportsFullTransfer(manifest.format_version) && manifest.producer_name === 'alga-export'
       && manifest.producer_version === '1.0.0' && manifest.source_instance_id && workspace?.source_record_id === manifest.source_instance_id
       && profile?.profile === 'tenant_owner' && (profile.files === true || options.existingTarget) && [...[...AMP_BILLING_TABLES, ...AMP_TENANT_OWNER_TABLES].filter(entity => !later.has(entity)), 'people', 'locations', 'contacts', 'organizations', 'services', 'time_records']
         .every(entity => {
           if (!tables.has(entity)) return false;
-          const columns = new Set([...reader.columnNames(entity), ...columnsRequiringAmp28(manifest.format_version, entity), ...columnsRequiringAmp29(manifest.format_version, entity), ...columnsRequiringAmp210(manifest.format_version, entity), ...columnsRequiringAmp211(manifest.format_version, entity)]);
+          const columns = new Set([...reader.columnNames(entity), ...columnsRequiringAmp28(manifest.format_version, entity), ...columnsRequiringAmp29(manifest.format_version, entity), ...columnsRequiringAmp210(manifest.format_version, entity), ...columnsRequiringAmp211(manifest.format_version, entity), ...columnsRequiringAmp212(manifest.format_version, entity)]);
           return AMP_TABLE_COLUMNS[entity as keyof typeof AMP_TABLE_COLUMNS].every(column => columns.has(column));
         });
     if (complete) {
@@ -289,9 +289,18 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
       }
     }
     for (const entity of AMP_WORKSPACE_TABLES) {
-      if (!validation.rowCounts[entity] && !(complete && AMP_BILLING_TABLES.includes(entity))) continue;
+      const count = validation.rowCounts[entity], optional = AMP_OPTIONAL_DOMAIN_TABLES.includes(entity);
+      if (!count && (optional || !(complete && AMP_BILLING_TABLES.includes(entity)))) continue;
       const mapping = WORKSPACE_MAPPING[entity];
       if (!await knex.schema.hasTable(mapping.table)) {
+        if (optional) {
+          // Everything else comes across. `MigrationStager` leaves these records in the package.
+          const detail = `${entity}: ${count} record(s) stay in the package; this installation does not have the record type.`;
+          gaps.add({ package_record_id: statedId({ code: 'DOMAIN_NOT_PROVISIONED', entity, count }, 'destination'), reason: 'deferred', detail });
+          report.notCarried.push(detail);
+          report.stagedCounts[entity] = 0;
+          continue;
+        }
         issue('TRANSFER_DOMAIN_MISSING', `The destination does not provision ${entity}.`, 'Install the required domain and migrations before retrying; product edition alone does not establish deployment or restore capability.', { entity });
         continue;
       }

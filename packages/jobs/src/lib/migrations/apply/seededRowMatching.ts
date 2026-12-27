@@ -118,6 +118,9 @@ const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
     && existing.audience === packaged.audience },
   invoice_custom_fields: { ...byName('name'), aligned: true },
   attribute_definitions: { aligned: true, same: (existing, packaged) => existing.attribute_name === packaged.attribute_name },
+  marketplace_supplier_offers: { aligned: true, same: (existing, packaged) => existing.offer_key === packaged.offer_key },
+  marketplace_offer_costs: { same: (existing, packaged) => existing.supplier_offer_id === packaged.supplier_offer_id && existing.source_kind === packaged.source_kind
+    && existing.content_fingerprint === packaged.content_fingerprint },
 };
 const MISCELLANEOUS_SERVICE = 'Miscellaneous / One-time charge';
 
@@ -232,6 +235,19 @@ export async function matchSeededRow(
       await row().update({ sequence: native.sequence });
       return matched(native.composite_tax_id);
     }
+    case 'marketplace_pricing_policies': {
+      // Another policy, whatever its key: contracts are priced by the one they came with.
+      const packaged = native.policy_key;
+      for (let next = 2; await own.table(table).where({ policy_key: native.policy_key }).first(key); next++) native.policy_key = `${packaged}-${next}`;
+      return null;
+    }
+    case 'marketplace_pricing_assignments':
+      // A product that was here takes the source's pricing whole, as it takes its prices.
+      if (native.scope_kind === 'product' && native.status === 'active') {
+        await own.table(table).where({ scope_kind: 'product', status: 'active', service_id: native.service_id })
+          .whereNotIn(key, mappedTargets(trx, context, entity)).update({ status: 'inactive' });
+      }
+      return null;
     case 'service_policies':
     case 'business_calendars':
       // Kept apart from the destination's own; only one of them can be the default.

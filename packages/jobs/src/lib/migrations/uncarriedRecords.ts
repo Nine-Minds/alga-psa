@@ -19,13 +19,9 @@ export const BLOCKING_AREAS = {
   // The file they came from, the match somebody reviewed and who may publish them belong to an import that is still open at the source.
   price_list_drafts: { label: 'Prices waiting in unfinished price book imports', reason: 'stays behind; apply or discard the price book at the source, or import its file again here', tables: [
     'catalog_price_book_staged_prices'] },
-  // The feeds behind these are reconnected at the destination; the prices, quantities and billing holds decided from them are not.
-  marketplace_pricing: { label: 'Marketplace pricing rules and contract quantity links', reason: 'planned for a later minor; needs a way to bind the connections made at the destination', tables: [
-    'marketplace_pricing_policies', 'marketplace_pricing_policy_versions', 'marketplace_pricing_policy_assignments',
-    'marketplace_pricing_decisions', 'marketplace_pricing_publications', 'marketplace_pricing_review_issues',
-    'marketplace_contract_item_bindings', 'marketplace_quantity_applications',
-    'marketplace_reconciliation_issues', 'marketplace_reconciliation_issue_history',
-    'marketplace_invoice_evidence_snapshots', 'marketplace_invoice_evidence_snapshot_segments'] },
+  // The quantity a provider reported and the adjustment it caused. The adjustment itself, and what was billed, travel.
+  marketplace_quantity_updates: { label: 'Log of quantity changes taken from marketplace subscriptions', reason: 'follows a provider subscription, which is connected again at the destination', tables: [
+    'marketplace_quantity_applications'] },
 } as const satisfies Record<string, BlockingArea>;
 
 /** Business records outside billing. Each is declared, and a transfer goes ahead only once the operator accepts doing without it. */
@@ -91,7 +87,6 @@ export const ACCEPTABLE_AREAS = {
   extensions: { label: 'Installed extensions and their data', tables: [
     'tenant_extension_install', 'tenant_extension_schedule', 'extension_storage', 'ext_storage_records', 'storage_records'] },
   monitoring_alerts: { label: 'Monitoring alerts and alert rules', tables: ['rmm_alerts', 'rmm_alert_rules', 'rmm_maintenance_windows'] },
-  marketplace_renewals: { label: 'Marketplace renewal window rules', tables: ['marketplace_renewal_window_rules'] },
   webhooks: { label: 'Webhooks', tables: ['webhooks', 'inbound_webhooks'] },
 } as const satisfies Record<string, UncarriedArea>;
 
@@ -135,6 +130,13 @@ export const RETIRED_AREAS = {
     'contract_template_services', 'contract_template_pricing_schedules', 'contract_template_price_sets',
     'contract_template_prices', 'contract_template_discount_copies',
     'contract_line_presets', 'contract_line_preset_services', 'contract_line_preset_fixed_config', 'contract_line_preset_prepaid_blocks'] },
+  marketplace_pricing: { label: 'Marketplace pricing rules and contract quantity links', money: true, carriedSince: '2.12', tables: [
+    'marketplace_pricing_policies', 'marketplace_pricing_policy_versions', 'marketplace_pricing_policy_assignments',
+    'marketplace_pricing_decisions', 'marketplace_pricing_publications', 'marketplace_pricing_review_issues',
+    'marketplace_contract_item_bindings',
+    'marketplace_reconciliation_issues', 'marketplace_reconciliation_issue_history',
+    'marketplace_invoice_evidence_snapshots', 'marketplace_invoice_evidence_snapshot_segments'] },
+  marketplace_renewals: { label: 'Marketplace renewal window rules', money: false, carriedSince: '2.12', tables: ['marketplace_renewal_window_rules'] },
   suppliers: { label: 'Vendors and stock locations', money: false, carriedSince: '2.8', tables: ['vendors', 'stock_locations', 'product_inventory_settings'] },
   tags: { label: 'Tags', money: false, carriedSince: '2.10', tables: ['tag_definitions', 'tag_mappings', 'tag_references', 'tag_display_rules'] },
   custom_fields: { label: 'Custom field definitions', money: false, carriedSince: '2.10', tables: ['custom_fields', 'attribute_definitions'] },
@@ -154,6 +156,16 @@ export function uncarriedArea(name: string): { key: string; label: string } | un
   return key ? { key, label: UNCARRIED_AREAS[key].label } : undefined;
 }
 
+/** Records of a carried type that stay behind whole. A statement names them with their number. */
+export const LEFT_OUT_RECORD_LABELS = {
+  provider_offer_costs: 'costs entered by hand or from a file for the offers of a connected provider',
+  provider_cost_calculations: 'prices calculated from the costs of a connected provider',
+  subscription_quantity_links: 'links that take their quantity from a provider subscription, and their issues',
+  open_marketplace_issues: 'issues that are still open',
+  draft_invoice_evidence: 'details of invoices that are not finalized',
+  provider_renewal_rules: 'rules for one connection, subscription or offer of a provider',
+} as const;
+
 /** The same for billing records, whose missing details an admin reads among the money. */
 const BILLING_DETAIL_LABELS = {
   billing_layout: 'chosen layout',
@@ -168,6 +180,7 @@ const BILLING_DETAIL_LABELS = {
   catalog_information: 'manufacturer, vendor, barcode and license information',
   record_links: 'some links to other records',
   unmatched_prices: 'amounts that match nothing in their template',
+  ...LEFT_OUT_RECORD_LABELS,
 } as const;
 export type BillingDetail = keyof typeof BILLING_DETAIL_LABELS;
 

@@ -6,6 +6,7 @@ import { LOOKED_UP_TARGETS, jsonReferenceDocuments, mapJsonReferences } from './
 import { RecordTypes, lookedUpColumns } from './lookedUpLinks';
 import { ownRows } from './ownRows';
 import { creditProvenance } from './workspaceCredit';
+import { MARKETPLACE_SOURCE_COLUMNS, MarketplaceRecords } from './marketplaceRecords';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { templateAmountSlotKey } from '@alga-psa/shared/billingClients/templateAmounts';
 import { readPricing } from './workspacePricing';
@@ -20,7 +21,7 @@ export {
 import { REVERSAL_REFERENCE_PREFIX } from '@alga-psa/billing/lib/payments/paymentSources';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_211_COLUMNS, AMP_211_TABLES, AMP_28_COLUMNS, AMP_28_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_LIMITS, AMP_SOURCE_REFERENCES, AMP_TENANT_OWNER_TABLES, AMP_WORKSPACE_TABLES, ampContentFields, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows, type WorkspaceField } from '@alga-psa/migration-spec';
+import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_211_COLUMNS, AMP_211_TABLES, AMP_212_COLUMNS, AMP_212_TABLES, AMP_28_COLUMNS, AMP_28_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_LIMITS, AMP_OPTIONAL_DOMAIN_TABLES, AMP_SOURCE_REFERENCES, AMP_TENANT_OWNER_TABLES, AMP_WORKSPACE_TABLES, ampContentFields, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows, type WorkspaceField } from '@alga-psa/migration-spec';
 // Export materializes each entity on the web process, so it writes under its
 // own per-entity budget rather than the (larger) limit a package may be read
 // at. Shared with the estimate, which has to refuse what the runner refuses.
@@ -301,6 +302,8 @@ export function exactMinorUnits(value: unknown, entity: string, column: string):
   return Number(integer);
 }
 
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 function jsonDepth(value: unknown): number {
   if (Array.isArray(value)) return 1 + value.reduce<number>((deepest, item) => Math.max(deepest, jsonDepth(item)), 0);
   if (value !== null && typeof value === 'object') {
@@ -372,6 +375,7 @@ export async function exportWorkspaceRecords(
   }
   const recordTypes = new RecordTypes(own);
   const unmatchedPrices = new Set<string>();
+  const marketplace = new MarketplaceRecords(own, exclude);
   for (const [position, entity] of AMP_WORKSPACE_TABLES.entries()) {
     await signals?.assertNotCancelled?.();
     await signals?.onProgress?.({ entity, entitiesDone: position, entitiesTotal: AMP_WORKSPACE_TABLES.length, rows: countRows() });
@@ -381,7 +385,7 @@ export async function exportWorkspaceRecords(
     if (!profile.includeBilling && [...AMP_BILLING_TABLES, ...AMP_TENANT_OWNER_TABLES].includes(entity)) continue;
     const mapping = WORKSPACE_MAPPING[entity];
     if (!await trx.schema.hasTable(mapping.table)) {
-      if (profile.includeBilling && entity === 'handoff_activity') continue; // optional EE source domain
+      if (profile.includeBilling && (entity === 'handoff_activity' || AMP_OPTIONAL_DOMAIN_TABLES.includes(entity))) continue; // optional EE source domain
       exclude('deferred', `${entity}: this installation does not provision the domain.`, { code: 'DOMAIN_NOT_PROVISIONED', entity });
       continue;
     }
@@ -393,6 +397,7 @@ export async function exportWorkspaceRecords(
     if (entity === 'contract_template_prices') columns.add('slot_key');
     if (entity === 'financial_transactions' || entity === 'invoice_payments') columns.add('metadata');
     if (entity === 'project_states') columns.add('standard_status_id');
+    for (const column of MARKETPLACE_SOURCE_COLUMNS[entity] ?? []) columns.add(column);
     if (entity === 'work_categories' && profile.includeBilling) columns.add('standard_category_id');
     // Only declared columns are admitted; created/updated timestamps are optional on native catalogs.
     const info = await trx(mapping.table).columnInfo();
@@ -419,6 +424,7 @@ export async function exportWorkspaceRecords(
       }
       native = supported;
     }
+    if (AMP_212_TABLES.includes(entity)) native = await marketplace.keep(entity, native);
     if (entity === 'contract_template_prices') {
       for (const row of native) if (!namesItsAmount(row)) unmatchedPrices.add(workspaceId(entity, row.price_id));
     }
@@ -490,7 +496,8 @@ export async function exportWorkspaceRecords(
         if (link && value != null) {
           const type = recordTypes.of(link.targets, String(value));
           // A manual adjustment gives a reference of its own; any other names one of our records, which may have been deleted.
-          const named = !type && link.name && (entity !== 'invoice_charges' || !['discount', 'contract_change'].includes(source.adjustment_source_kind));
+          const named = !type && link.name && (entity !== 'invoice_charges' || !['discount', 'contract_change'].includes(source.adjustment_source_kind))
+            && (entity !== 'marketplace_pricing_review_issues' || !UUID.test(String(value)));
           if (!type && !named && column === link.first) linksToNothing.set(nativeColumn, (linksToNothing.get(nativeColumn) ?? 0) + 1);
           if (field.kind === 'reference' ? field.target !== type : !named) value = null;
         }
@@ -498,6 +505,7 @@ export async function exportWorkspaceRecords(
           row[column] = JSON.stringify(mapJsonReferences(column, typeof value === 'string' ? JSON.parse(value) : value, workspaceId, () => { unplacedReferences += 1; }, recordTypes.of));
         } else row[column] = exportedValue(field, value, info[nativeColumn]?.type, `${entity}.${column}`);
       }
+      if (AMP_212_TABLES.includes(entity)) Object.assign(row, marketplace.linksOf(entity, source));
       // An authored value the format cannot carry is dropped from its record,
       // which otherwise travels whole; the count is declared below. A required
       // one is kept: a record whose only body cannot travel is not a record
@@ -768,8 +776,8 @@ function dropLinksToDeletedRecords(output: Record<string, Record<string, unknown
     if (bucket.calendar_package_record_id != null && !calendars.has(String(bucket.calendar_package_record_id))) bucket.after_hours_multiplier = null;
   }
   const introduced: Array<[AmpEntityType, (column: string) => boolean]> = [
-    ...[...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_210_TABLES, ...AMP_211_TABLES].map((entity): [AmpEntityType, () => boolean] => [entity, () => true]),
-    ...[...Object.entries(AMP_28_COLUMNS), ...Object.entries(AMP_29_COLUMNS), ...Object.entries(AMP_210_COLUMNS), ...Object.entries(AMP_211_COLUMNS)].map(([entity, columns]): [AmpEntityType, (column: string) => boolean] => [entity as AmpEntityType, column => columns.includes(column)]),
+    ...[...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_210_TABLES, ...AMP_211_TABLES, ...AMP_212_TABLES].map((entity): [AmpEntityType, () => boolean] => [entity, () => true]),
+    ...[...Object.entries(AMP_28_COLUMNS), ...Object.entries(AMP_29_COLUMNS), ...Object.entries(AMP_210_COLUMNS), ...Object.entries(AMP_211_COLUMNS), ...Object.entries(AMP_212_COLUMNS)].map(([entity, columns]): [AmpEntityType, (column: string) => boolean] => [entity as AmpEntityType, column => columns.includes(column)]),
   ];
   const ids = new Map<string, Set<string>>();
   const known = (entity: string) => {

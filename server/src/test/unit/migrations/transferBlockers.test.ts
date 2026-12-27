@@ -48,7 +48,7 @@ describe('what a package says it left out', () => {
 
   // Exports and packages of 2.7 are still read, listed and imported.
   it('reads what an older export left out as money, although this build carries it', () => {
-    for (const area of ['materials', 'sales_orders', 'purchasing', 'stock', 'billing_layouts', 'contract_templates']) {
+    for (const area of ['materials', 'sales_orders', 'purchasing', 'stock', 'billing_layouts', 'contract_templates', 'marketplace_pricing']) {
       expect(BLOCKING_AREAS).not.toHaveProperty(area);
       expect(gapsOf(row(statedId({ code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: area }, 1)))).toMatchObject([{ category: 'money', entity: area }]);
     }
@@ -104,7 +104,7 @@ describe('what a package says it left out', () => {
   });
 
   it('still reads what an older export left out of the records and areas this build carries', () => {
-    for (const area of ['tags', 'custom_fields']) expect(readStatement(row(`not-carried:records:${area}`))).toEqual({ code: 'RECORDS_NOT_CARRIED', entity: area });
+    for (const area of ['tags', 'custom_fields', 'marketplace_renewals']) expect(readStatement(row(`not-carried:records:${area}`))).toEqual({ code: 'RECORDS_NOT_CARRIED', entity: area });
     for (const entity of ['people', 'work_boards', 'projects', 'locations']) expect(ACCEPTABLE_EXCLUSIONS.has(`not-carried:details:${entity}`), entity).toBe(true);
     expect(readStatement(row('not-carried:details:tickets', `tickets: the records travel without ${UNCARRIED_DETAIL_LABELS.due_date}.`))).toEqual({ code: 'DETAILS_NOT_CARRIED', entity: 'tickets', fields: 'due_date' });
   });
