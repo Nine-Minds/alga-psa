@@ -1,5 +1,7 @@
 'use strict';
 
+const { tenantDb } = require('./utils/tenantDb.cjs');
+
 // Match the optional fields from the original backfill, including whitespace
 // that PostgreSQL's default TRIM leaves behind.
 const BATCH_SIZE = 500;
@@ -14,12 +16,15 @@ const OPTIONAL_COLUMNS = [
 ];
 
 exports.up = async function up(knex) {
-  const tenants = await knex('client_locations').distinct('tenant').pluck('tenant');
+  const tenants = await tenantDb(knex, '__migration__')
+    .unscoped('client_locations', 'enumerate tenants for client location whitespace cleanup')
+    .distinct('tenant')
+    .pluck('tenant');
   for (const tenant of tenants) {
+    const db = tenantDb(knex, tenant);
     for (const column of OPTIONAL_COLUMNS) {
       while (true) {
-        const locationIds = await knex('client_locations')
-          .where({ tenant })
+        const locationIds = await db.table('client_locations')
           .whereRaw('?? ~ ?', [column, '^\\s*$'])
           .orderBy('location_id')
           .limit(BATCH_SIZE)
@@ -27,8 +32,7 @@ exports.up = async function up(knex) {
           .pluck('location_id');
         if (locationIds.length === 0) break;
 
-        await knex('client_locations')
-          .where({ tenant })
+        await db.table('client_locations')
           .whereIn('location_id', locationIds)
           .update({ [column]: null });
         if (locationIds.length < BATCH_SIZE) break;
