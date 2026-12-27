@@ -69,9 +69,9 @@
   <section>
     <h2>Automated results</h2>
     <ul>
-      <li>259 billing UI and unit tests, 180 simulator unit tests, and 20 migrated-schema simulator integration tests passed.</li>
+      <li>259 billing UI and unit tests, 58 server billing engine tests, 180 simulator unit tests, and 20 migrated-schema simulator integration tests passed.</li>
       <li>61 wizard and template integration tests, nine Lines save tests, and 74 clone and live REST regression tests passed.</li>
-      <li>The shared and billing builds and typechecks passed. The scoped simulator typecheck, Next server-action transform, and localization checks passed. The full server typecheck exhausted its 10 GB Node heap.</li>
+      <li>The shared and billing builds and typechecks passed. The scoped simulator typecheck, Next server-action transform, and localization checks passed. The full server typecheck passed with a 13.5 GB heap after the 10 GB run exhausted its heap. The standalone enterprise webpack compile exhausted its 10 GB heap and exited during compilation.</li>
     </ul>
   </section>
 
@@ -129,7 +129,7 @@ npm -w server exec -- vitest run -c vitest.workspace-db.config.ts contractLineSa
 
 npm -w @alga-psa/shared run typecheck
 npm -w @alga-psa/billing run typecheck
-NODE_OPTIONS=--max-old-space-size=10240 npm -w server run typecheck
+NODE_OPTIONS=--max-old-space-size=13824 npm -w server run typecheck
 node scripts/validate-translations.cjs
 node scripts/find-missing-i18n-keys.cjs packages/billing
 
