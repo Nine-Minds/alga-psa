@@ -765,6 +765,7 @@
     "emptyBroadenQuery": "Prova en bredare sökning.",
     "emptyRemoveFilter": "Prova att ta bort typfiltret.",
     "error": "Sökningen misslyckades. Försök igen.",
+    "unnamedRequest": "Namnlös förfrågan",
     "filters": {
       "all": "Alla",
       "client": "Kunder",

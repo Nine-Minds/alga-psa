@@ -1,21 +1,24 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Mail, Plus, X } from 'lucide-react';
+import { Mail, Plus, Users, X } from 'lucide-react';
 import { isValidEmail } from '@alga-psa/core';
 import {
   INVOICE_COPY_RECIPIENT_LIMIT,
   normalizeCopyAddress,
+  planInvoiceCopyGroupFill,
   type InvoiceCopyRecipientInput,
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipientRules';
 import type { InvoiceCopyRecipientRow } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import type { IContact } from '@alga-psa/types';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { InvoiceCopyRecipientCandidate } from '../../actions/invoiceCopyRecipientActions';
+import type { InvoiceCopyGroup } from './loadInvoiceCopyGroups';
 
 /** Select value for the contact's primary email, which is what a contact row uses unless told otherwise. */
 const PRIMARY = '__primary__';
@@ -31,9 +34,13 @@ interface InvoiceCopyRecipientsFieldProps {
   clientId: string;
   recipients: InvoiceCopyRecipientRow[];
   candidates: InvoiceCopyRecipientCandidate[];
+  /** Contact groups whose members can be copied into the list; without any, the option is not shown. */
+  groups?: InvoiceCopyGroup[];
   onChange: (recipients: InvoiceCopyRecipientRow[]) => void;
   /** Shown while the list is empty. */
   emptyHint?: string;
+  /** Nobody to address the invoice to, so these copies would not go out either; a warning says so. */
+  noMainRecipient?: boolean;
 }
 
 /**
@@ -45,24 +52,34 @@ export function InvoiceCopyRecipientsField({
   clientId,
   recipients,
   candidates,
+  groups = [],
   onChange,
   emptyHint,
+  noMainRecipient = false,
 }: InvoiceCopyRecipientsFieldProps) {
   const { t } = useTranslation('msp/clients');
   const { t: tContacts } = useTranslation('msp/contacts');
-  const [adding, setAdding] = useState<'contact' | 'address' | null>(null);
+  const [adding, setAdding] = useState<'contact' | 'address' | 'group' | null>(null);
   const [contactId, setContactId] = useState('');
   const [contactAddress, setContactAddress] = useState(PRIMARY);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [groupId, setGroupId] = useState('');
+  const [groupResult, setGroupResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const isFull = recipients.length >= INVOICE_COPY_RECIPIENT_LIMIT;
   const contact = candidates.find((candidate) => candidate.contact_name_id === contactId);
   const additional = contact?.additional_email_addresses ?? [];
 
+  const open = (panel: 'contact' | 'address' | 'group') => {
+    setGroupResult(null);
+    setAdding(panel);
+  };
+
   const close = () => {
     setAdding(null);
+    setGroupId('');
     setContactId('');
     setContactAddress(PRIMARY);
     setName('');
@@ -129,6 +146,51 @@ export function InvoiceCopyRecipientsField({
     });
   };
 
+  // A one-time copy: the rows are ordinary contact rows and nothing about the group is kept.
+  const addGroup = () => {
+    const group = groups.find((candidate) => candidate.group_id === groupId);
+    if (!group) {
+      setError(t('invoiceCopyRecipients.chooseGroup', { defaultValue: 'Choose a group.' }));
+      return;
+    }
+    const fill = planInvoiceCopyGroupFill(recipients, group.members);
+    if (fill.fits === false) {
+      setError(t('invoiceCopyRecipients.groupDoesNotFit', {
+        count: fill.wouldAdd,
+        free: fill.free,
+        limit: INVOICE_COPY_RECIPIENT_LIMIT,
+        defaultValue: 'This group would add {{count}} people, but there is room for only {{free}} more. The list can hold {{limit}} people. Nobody was added.',
+      }));
+      return;
+    }
+    if (fill.add.length > 0) {
+      const stamp = Date.now();
+      onChange([...recipients, ...fill.add.map((member, index): InvoiceCopyRecipientRow => ({
+        recipientId: `new-${stamp}-${recipients.length + index}`,
+        kind: 'contact',
+        contactNameId: member.contact_name_id,
+        contactEmailAddress: null,
+        name: member.full_name,
+        email: member.email,
+        status: 'send',
+      }))]);
+    }
+    close();
+    setGroupResult(group.members.length === 0
+      ? t('invoiceCopyRecipients.groupEmpty', { defaultValue: 'This group has no members.' })
+      : [
+          t('invoiceCopyRecipients.groupAdded', { count: fill.add.length, defaultValue: '{{count}} added' }),
+          fill.alreadyListed > 0 && t('invoiceCopyRecipients.groupAlreadyListed', {
+            count: fill.alreadyListed, defaultValue: '{{count}} already in the list',
+          }),
+          fill.leftOut > 0 && t('invoiceCopyRecipients.groupLeftOut', {
+            count: fill.leftOut, defaultValue: '{{count}} left out (inactive or no valid email)',
+          }),
+        ].filter(Boolean).join(', '));
+  };
+
+  const confirmAdd = { contact: addContact, address: addAddress, group: addGroup };
+
   // The billing form around this field submits on Enter; here Enter adds the address instead.
   const addOnEnter = (event: React.KeyboardEvent) => {
     if (event.key !== 'Enter') return;
@@ -184,6 +246,16 @@ export function InvoiceCopyRecipientsField({
       ) : emptyHint ? (
         <p className="text-sm text-[rgb(var(--color-text-500))]">{emptyHint}</p>
       ) : null}
+
+      {noMainRecipient && recipients.length > 0 && (
+        <Alert id={`${id}-no-main-recipient`} variant="warning">
+          <AlertDescription>
+            {t('invoiceCopyRecipients.noMainRecipient', {
+              defaultValue: 'These people only get copies. Choose a billing contact or enter a billing email, otherwise invoices cannot be emailed.',
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
 
       {adding === 'contact' && (
         <div className="grid gap-3 md:grid-cols-2">
@@ -248,6 +320,39 @@ export function InvoiceCopyRecipientsField({
         </div>
       )}
 
+      {adding === 'group' && (
+        <div>
+          <CustomSelect
+            id={`${id}-group`}
+            containerClassName="mb-0"
+            label={t('invoiceCopyRecipients.group', { defaultValue: 'Contact group' })}
+            placeholder={t('invoiceCopyRecipients.selectGroup', { defaultValue: 'Select a contact group' })}
+            value={groupId}
+            onValueChange={(value) => {
+              setGroupId(value);
+              setError(null);
+            }}
+            options={groups.map((group) => ({
+              value: group.group_id,
+              label: t('invoiceCopyRecipients.groupOption', {
+                name: group.name,
+                count: group.members.length,
+                defaultValue: '{{name}} ({{count}} members)',
+              }),
+            }))}
+          />
+          <p id={`${id}-group-help`} className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+            {t('invoiceCopyRecipients.groupHelp', {
+              defaultValue: "The group's current members are copied into the list once. People who join the group later are not added by themselves.",
+            })}
+          </p>
+        </div>
+      )}
+
+      {groupResult && (
+        <p id={`${id}-group-result`} role="status" className="text-sm text-[rgb(var(--color-text-700))]">{groupResult}</p>
+      )}
+
       {error && <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
 
       {adding ? (
@@ -256,7 +361,7 @@ export function InvoiceCopyRecipientsField({
             id={`${id}-confirm-add`}
             size="sm"
             variant="secondary"
-            onClick={adding === 'contact' ? addContact : addAddress}
+            onClick={confirmAdd[adding]}
           >
             {t('invoiceCopyRecipients.add', { defaultValue: 'Add to list' })}
           </Button>
@@ -273,14 +378,20 @@ export function InvoiceCopyRecipientsField({
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Button id={`${id}-add-contact`} size="sm" variant="outline" onClick={() => setAdding('contact')}>
+          <Button id={`${id}-add-contact`} size="sm" variant="outline" onClick={() => open('contact')}>
             <Plus className="mr-1 h-4 w-4" />
             {t('invoiceCopyRecipients.addContact', { defaultValue: 'Add contact' })}
           </Button>
-          <Button id={`${id}-add-address`} size="sm" variant="outline" onClick={() => setAdding('address')}>
+          <Button id={`${id}-add-address`} size="sm" variant="outline" onClick={() => open('address')}>
             <Mail className="mr-1 h-4 w-4" />
             {t('invoiceCopyRecipients.addAddress', { defaultValue: 'Add address' })}
           </Button>
+          {groups.length > 0 && (
+            <Button id={`${id}-add-group`} size="sm" variant="outline" onClick={() => open('group')}>
+              <Users className="mr-1 h-4 w-4" />
+              {t('invoiceCopyRecipients.addGroup', { defaultValue: 'Add group' })}
+            </Button>
+          )}
         </div>
       )}
     </div>

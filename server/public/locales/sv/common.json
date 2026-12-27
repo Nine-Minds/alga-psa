@@ -1791,7 +1791,8 @@
       "returnLink": "Tillbaka till AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Granska utgående e-postaktivitet och felsök leveransen av aviseringar."
+      "emailLogs": "Granska utgående e-postaktivitet och felsök leveransen av aviseringar.",
+      "accountManagement": "Hantera din plan, dina licenser, tillägg och betalningsuppgifter."
     }
   },
   "feedback": {

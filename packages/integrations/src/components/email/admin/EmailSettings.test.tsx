@@ -65,11 +65,17 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   }),
 }));
 
-vi.mock('@alga-psa/ui/components/Tabs', () => ({
-  Tabs: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  TabsList: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  TabsTrigger: ({ children }: { children: React.ReactNode }) => <button>{children}</button>,
-  TabsContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+vi.mock('@alga-psa/ui/components/CustomTabs', () => ({
+  CustomTabs: ({ tabs }: { tabs: Array<{ id: string; label: string; content: React.ReactNode }> }) => (
+    <div>
+      {tabs.map((tab) => (
+        <div key={tab.id}>
+          <button>{tab.label}</button>
+          {tab.content}
+        </div>
+      ))}
+    </div>
+  ),
 }));
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({

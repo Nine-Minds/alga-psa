@@ -345,6 +345,15 @@
       "nextInvoice": "Bills on next invoice",
       "outsideLookback": "Outside lookback — not billed"
     },
+    "inactiveLineWork": {
+      "title": "Not billed: work on inactive contract lines",
+      "description": "This approved time and usage was never invoiced, and its contract line was removed or deactivated. No invoice will include it while the line is inactive.",
+      "columns": {
+        "contractLine": "Contract line",
+        "quantity": "Quantity"
+      },
+      "hours": "{{hours}} h"
+    },
     "billingProfile": {
       "label": "Billing profile — {{client}}, invoice {{index}}",
       "automatic": "Use the profile assigned to the selected work"
@@ -768,6 +777,8 @@
       "integrity_repair": "Repaired for integrity",
       "invoice_linkage_repair": "Repaired after invoice-linkage correction",
       "admin_correction": "Corrected administratively",
+      "contract_line_inactive": "Contract line was inactive",
+      "contract_line_fee_discarded": "Fee discarded when the contract line was removed",
       "initial_materialization": "Generated from source cadence",
       "backfill_materialization": "Generated during backfill",
       "hourly_usage_arrears_repair": "Moved to arrears billing (hourly and usage lines bill in arrears)",
@@ -1316,7 +1327,9 @@
       "notConfigured": "No email address is configured for this client.",
       "billingProfile": "Billing profile",
       "billingProfileNamed": "Billing profile: {{name}}",
-      "billingProfileDefault": "the client's default profile"
+      "billingProfileDefault": "the client's default profile",
+      "onlyCopies_one": "No main recipient. {{count}} person is set to get a copy, but the invoice needs a billing contact or billing email first.",
+      "onlyCopies_other": "No main recipient. {{count}} people are set to get copies, but the invoice needs a billing contact or billing email first."
     },
     "fields": {
       "due": "Due",

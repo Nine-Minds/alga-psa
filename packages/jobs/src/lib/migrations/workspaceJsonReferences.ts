@@ -30,6 +30,8 @@ const DOCUMENTS: Readonly<Record<string, readonly string[]>> = {
   workspaces: ['settings', 'ticket_display'],
   checklist_rules: ['organizations', 'applies_when'],
   availability: ['configuration'],
+  contract_templates: ['guidance'],
+  contract_template_service_defaults: ['details'],
 };
 
 /**
@@ -118,6 +120,13 @@ const KEYS: Readonly<Record<string, AmpEntityType | null | 'text' | readonly Amp
   dead_unit_serial_number: 'text',
   replacement_serial_number: 'text',
 };
+/**
+ * Keys that name something else in one document. What a default discount of a template is for may be deleted. Making
+ * a contract stops at a discount that names nothing, so it keeps naming a record that is not there, as at the source.
+ */
+const DOCUMENT_KEYS: Readonly<Record<string, Readonly<Record<string, AmpEntityType | 'text'>>>> = {
+  guidance: { contract_line_id: 'contract_template_lines', scope_service_id: 'services', template_discount_key: 'text' },
+};
 /** Keys whose record type is named by a sibling key. */
 const TYPED_KEYS: Readonly<Record<string, { type: string; targets: Readonly<Record<string, AmpEntityType>> }>> = {
   workItemId: { type: 'workItemType', targets: { ticket: 'tickets', project_task: 'work_items', ad_hoc: 'calendar_entries' } },
@@ -126,7 +135,7 @@ const TYPED_KEYS: Readonly<Record<string, { type: string; targets: Readonly<Reco
 };
 /** Documents that are a bare list of identities. */
 const LISTS: Readonly<Record<string, AmpEntityType>> = { credit_eligible_service_type_ids: 'service_types', documents: 'documents' };
-export const jsonReferenceKeys: ReadonlySet<string> = new Set([...Object.keys(KEYS), ...Object.keys(TYPED_KEYS)]);
+export const jsonReferenceKeys: ReadonlySet<string> = new Set([...Object.keys(KEYS), ...Object.keys(TYPED_KEYS), ...Object.values(DOCUMENT_KEYS).flatMap(Object.keys)]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const jsonReferenceDocuments = (entity: string): readonly string[] => DOCUMENTS[entity] ?? [];
@@ -154,7 +163,7 @@ const CONDITION_PATHS: Readonly<Record<string, AmpEntityType | null>> = {
 };
 export const conditionPaths: ReadonlySet<string> = new Set(Object.keys(CONDITION_PATHS));
 const SETTINGS: ReadonlySet<string> = new Set(['list_view', 'ticket_display', 'settings', 'configuration', 'organizations', 'applies_when', 'properties']);
-/** What a condition compares with once the record it named is gone: like at the source, no ticket has it. */
+/** Named in place of a record that is gone: like at the source, nothing has this identity. */
 const NO_RECORD = '00000000-0000-0000-0000-000000000000';
 const FILE_ADDRESS = /^(\/api\/documents\/(?:view|download)\/)((?:files:)?[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(.*)$/i;
 
@@ -197,11 +206,13 @@ export function mapJsonReferences(column: string, document: unknown, map: MapRef
     const type = target && typeof target !== 'string' ? locate(target, value) : target;
     return type ? map(type as AmpEntityType, value) : null;
   };
+  const ownKeys = DOCUMENT_KEYS[column] ?? {};
   const walk = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(walk);
     if (value !== null && typeof value === 'object') {
       const record = value as Record<string, unknown>;
       return Object.fromEntries(Object.entries(record).map(([key, item]) => {
+        if (Object.hasOwn(ownKeys, key)) return [key, ownKeys[key] === 'text' || !item ? item : reference(ownKeys[key] as AmpEntityType, item) ?? NO_RECORD];
         if (Object.hasOwn(TYPED_KEYS, key)) {
           const { type, targets } = TYPED_KEYS[key];
           const target = targets[String(record[type])];

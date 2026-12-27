@@ -13,7 +13,7 @@ import { ISlaPolicy } from '@alga-psa/sla/types';
 import { getAllBoards } from '@alga-psa/reference-data/actions/boardActions';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -222,18 +222,16 @@ export default function SlaSettingsPage() {
   useTabCrumb(tabs.find((tab) => tab.id === currentTab)?.label);
 
   return (
-    <div className="container mx-auto p-6">
-      <PageHeader
-        className="mb-6"
-        title={t('pages.titles.slaSettings')}
-        subtitle={tSettings('sla.subtitle', { defaultValue: 'Configure service level agreement policies, business hours, and pause rules' })}
-      />
+    <SettingsPageFrame
+      title={t('pages.titles.slaSettings')}
+      subtitle={tSettings('sla.subtitle', { defaultValue: 'Configure service level agreement policies, business hours, and pause rules' })}
+    >
       <CustomTabs
         tabs={tabs}
         value={currentTab}
         onTabChange={handleTabChange}
         idPrefix="sla-settings"
       />
-    </div>
+    </SettingsPageFrame>
   );
 }
