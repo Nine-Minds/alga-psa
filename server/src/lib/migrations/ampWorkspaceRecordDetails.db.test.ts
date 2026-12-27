@@ -343,7 +343,7 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
       }
       expect(reader.allRows('assets')[0]).not.toHaveProperty('software_inventory_observed_at');
       if (format === 'earlier 2.10') {
-        const builder = new AmpPackageBuilder(olderPath).begin(reader.manifestRows()[0]);
+        const builder = new AmpPackageBuilder(olderPath).begin({ ...reader.manifestRows()[0], format_version: '2.10.0' });
         try {
           for (const table of reader.tableNames()) {
             if (table !== 'amp_manifest') builder.appendRows(table as AmpTable, reader.allRows(table as AmpTable));

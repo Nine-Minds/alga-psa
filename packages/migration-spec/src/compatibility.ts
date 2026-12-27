@@ -109,10 +109,7 @@ export const AMP_210_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   asset_maintenance_occurrences: ['closer_package_record_id'],
   billing_profiles: ['no_invoice_copies'],
 };
-// Early 2.10 producers already wrote this table without these optional details.
-const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, {
-  software_installations: ['architecture', 'last_installed_at'],
-}];
+const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS];
 
 /**
  * Columns added after a table was introduced.
@@ -120,10 +117,14 @@ const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUM
  * validator's exact column-set check treats them as optional and readers
  * select only the columns a file actually has.
  */
-export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  [...new Set(ADDITIVE_COLUMNS.flatMap(columns => Object.keys(columns)))]
-    .map(table => [table, ADDITIVE_COLUMNS.flatMap(columns => columns[table] ?? [])])
-);
+export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  ...Object.fromEntries(
+    [...new Set(ADDITIVE_COLUMNS.flatMap(columns => Object.keys(columns)))]
+      .map(table => [table, ADDITIVE_COLUMNS.flatMap(columns => columns[table] ?? [])])
+  ),
+  // Early 2.10 producers already wrote this table without these optional details.
+  software_installations: ['architecture', 'last_installed_at'],
+};
 
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
 
