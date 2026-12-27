@@ -963,7 +963,7 @@
         "empty": "Confirmez d'abord une association locataire-client ; il n'y a rien à piloter pour l'instant.",
         "errors": {
           "loadMappings": "Impossible de charger les clients associés.",
-          "preflightFailed": "La prévisualisation n'a pas pu être effectuée.",
+          "preflightFailed": "La prévisualisation n'a pas pu être effectuée. Exécutez le diagnostic pour vérifier votre connexion à Entra.",
           "syncFailed": "La synchronisation n'a pas pu démarrer."
         },
         "gateNote": "Synchronisez d'abord un client. Les autres se débloquent une fois son exécution terminée.",

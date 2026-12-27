@@ -23,6 +23,7 @@ import { normalizeEntraSyncUser } from '../../sync/types';
 import {
   EntraOperatorError,
   isTimeoutError,
+  isProviderNetworkError,
 } from '../../entraOperatorError';
 import {
   classifyDirectoryGroup,
@@ -473,10 +474,12 @@ export class CippProviderAdapter implements EntraProviderAdapter {
               `CIPP did not answer within ${Math.round(CIPP_REQUEST_TIMEOUT_MS / 1000)} seconds. It may still be gathering the directory — try again in a moment.`
             );
           }
-          throw new EntraOperatorError(
-            'unreachable',
-            `CIPP could not be reached${status ? ` (HTTP ${status})` : ''}. The sync will retry on its next run.`
-          );
+          if (isProviderNetworkError(error)) {
+            throw new EntraOperatorError(
+              'unreachable',
+              'CIPP could not be reached. Check the configured API URL and outbound connectivity, then retry.'
+            );
+          }
         }
 
         throw error;
@@ -495,7 +498,7 @@ export class CippProviderAdapter implements EntraProviderAdapter {
   ): Promise<EntraManagedTenantRecord[]> {
     const credentials = await getEntraCippCredentials(input.tenant);
     if (!credentials) {
-      throw new Error('CIPP credentials are not configured.');
+      throw new EntraOperatorError('credential-missing', 'CIPP credentials are not configured. Connect CIPP and retry.');
     }
 
     // CIPP-API exposes Azure Functions by name: ListTenants is the endpoint.
@@ -515,7 +518,7 @@ export class CippProviderAdapter implements EntraProviderAdapter {
   public async probeTenantList(tenant: string): Promise<CippTenantProbe> {
     const credentials = await getEntraCippCredentials(tenant);
     if (!credentials) {
-      throw new Error('CIPP credentials are not configured.');
+      throw new EntraOperatorError('credential-missing', 'CIPP credentials are not configured. Connect CIPP and retry.');
     }
 
     const base = credentials.baseUrl.replace(/\/+$/, '');
@@ -639,7 +642,7 @@ export class CippProviderAdapter implements EntraProviderAdapter {
   ): Promise<EntraManagedUserRecord[]> {
     const credentials = await getEntraCippCredentials(input.tenant);
     if (!credentials) {
-      throw new Error('CIPP credentials are not configured.');
+      throw new EntraOperatorError('credential-missing', 'CIPP credentials are not configured. Connect CIPP and retry.');
     }
 
     // Per CIPP-API source (Invoke-ListUsers.ps1): the tenant scope parameter
@@ -709,7 +712,7 @@ export class CippProviderAdapter implements EntraProviderAdapter {
   ): Promise<Array<{ id: string; displayName: string | null }>> {
     const credentials = await getEntraCippCredentials(input.tenant);
     if (!credentials) {
-      throw new Error('CIPP credentials are not configured.');
+      throw new EntraOperatorError('credential-missing', 'CIPP credentials are not configured. Connect CIPP and retry.');
     }
 
     // Per CIPP-API source (Invoke-ListGroups.ps1): `tenantFilter` scopes the
@@ -744,7 +747,7 @@ export class CippProviderAdapter implements EntraProviderAdapter {
   ): Promise<EntraDirectoryGroupMetadata[]> {
     const credentials = await getEntraCippCredentials(input.tenant);
     if (!credentials) {
-      throw new Error('CIPP credentials are not configured.');
+      throw new EntraOperatorError('credential-missing', 'CIPP credentials are not configured. Connect CIPP and retry.');
     }
 
     const tenantId = encodeURIComponent(input.managedTenantId);
@@ -797,7 +800,7 @@ export class CippProviderAdapter implements EntraProviderAdapter {
   }): Promise<boolean> {
     const credentials = await getEntraCippCredentials(input.tenant);
     if (!credentials) {
-      throw new Error('CIPP credentials are not configured.');
+      throw new EntraOperatorError('credential-missing', 'CIPP credentials are not configured. Connect CIPP and retry.');
     }
 
     // Per CIPP-API source (Invoke-ListUserGroups.ps1): `tenantFilter` +
@@ -1065,7 +1068,7 @@ export class CippProviderAdapter implements EntraProviderAdapter {
 
     const credentials = await getEntraCippCredentials(input.tenant);
     if (!credentials) {
-      throw new Error('CIPP credentials are not configured.');
+      throw new EntraOperatorError('credential-missing', 'CIPP credentials are not configured. Connect CIPP and retry.');
     }
 
     const tenantFilter = encodeURIComponent(entraTenantId);
@@ -1102,6 +1105,7 @@ export class CippProviderAdapter implements EntraProviderAdapter {
         }
       }
     } catch (error) {
+      if (input.throwOnUserReadFailure) throw error;
       const sanitized = sanitizeCippSnapshotError(error);
       usersStatus = 'incomplete';
       usersReasons.push(sanitized.reason);

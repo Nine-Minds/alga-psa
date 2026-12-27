@@ -202,6 +202,41 @@ describe('refreshEntraDirectToken', () => {
       expect(error.aadstsCode).toBe('AADSTS7000222');
     });
 
+    it('does not echo arbitrary OAuth error fields to the operator', async () => {
+      axiosPostMock.mockRejectedValue(axiosRejection(401, {
+        error: 'provider-secret',
+        suberror: 'other-provider-secret',
+        error_description: 'Response containing a secret',
+      }));
+      const { refreshEntraDirectToken } = await import('@ee/lib/integrations/entra/auth/refreshDirectToken');
+      await expect(refreshEntraDirectToken('tenant-x')).rejects.toMatchObject({
+        code: 'credential-rejected',
+        message: 'Microsoft rejected the stored credentials for this connection. Reconnect Microsoft Entra to resume syncing.',
+      });
+    });
+
+    it.each([
+      [{ access_token: 123, expires_in: 3600 }],
+      [{ access_token: 'token', expires_in: 'invalid' }],
+    ])('reports a malformed refresh without storing tokens', async (data) => {
+      axiosPostMock.mockResolvedValue({ data });
+      const { refreshEntraDirectToken } = await import('@ee/lib/integrations/entra/auth/refreshDirectToken');
+      await expect(refreshEntraDirectToken('tenant-x')).rejects.toMatchObject({ code: 'token-refresh-failed' });
+      expect(saveEntraDirectTokenSetMock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['ETIMEDOUT', 'timeout'],
+      ['ENOTFOUND', 'unreachable'],
+    ])('classifies %s as %s', async (networkCode, operatorCode) => {
+      axiosPostMock.mockRejectedValue(Object.assign(new Error('Network error'), {
+        isAxiosError: true,
+        code: networkCode,
+      }));
+      const { refreshEntraDirectToken } = await import('@ee/lib/integrations/entra/auth/refreshDirectToken');
+      await expect(refreshEntraDirectToken('tenant-x')).rejects.toMatchObject({ code: operatorCode });
+    });
+
     it('keeps the existing message for an unmapped 401 (AADSTS70008)', async () => {
       axiosPostMock.mockRejectedValue(axiosRejection(401, {
         error: 'invalid_grant',

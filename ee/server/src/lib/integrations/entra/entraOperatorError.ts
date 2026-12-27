@@ -14,6 +14,10 @@
 export type EntraOperatorErrorCode =
   /** The provider did not answer inside the adapter's timeout. */
   | 'timeout'
+  | 'connection-missing'
+  | 'credential-missing'
+  | 'token-refresh-failed'
+  | 'mapping-missing'
   /** The provider answered, and refused the stored credential. */
   | 'credential-rejected'
   /** The provider could not be reached at all. */
@@ -58,4 +62,22 @@ export function isEntraOperatorError(error: unknown): error is EntraOperatorErro
 export function isTimeoutError(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;
   return code === 'ECONNABORTED' || code === 'ETIMEDOUT';
+}
+
+/** Network failures that occur before an HTTP response arrives. */
+export function isProviderNetworkError(error: { code?: string; response?: unknown }): boolean {
+  return !error.response && [
+    'ERR_NETWORK', 'ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET',
+    'ENETUNREACH', 'EHOSTUNREACH', 'EPIPE',
+  ].includes(error.code ?? '');
+}
+
+/** Only known OAuth codes may be copied into operator messages. */
+export function safeOAuthErrorCode(value: unknown): string | undefined {
+  return typeof value === 'string' && [
+    'invalid_client', 'invalid_grant', 'invalid_request', 'invalid_scope',
+    'unauthorized_client', 'unsupported_grant_type', 'consent_required',
+    'interaction_required', 'login_required', 'temporarily_unavailable',
+    'server_error', 'access_denied', 'bad_token', 'basic_action', 'additional_action',
+  ].includes(value) ? value : undefined;
 }

@@ -963,7 +963,7 @@
         "empty": "Confirm a tenant-to-client mapping first; there is nothing to pilot yet.",
         "errors": {
           "loadMappings": "Could not load the mapped clients.",
-          "preflightFailed": "The preview could not be completed.",
+          "preflightFailed": "The preview could not be completed. Run diagnostics to check your Entra connection.",
           "syncFailed": "The sync could not be started."
         },
         "gateNote": "Sync one client first. The rest unlock once its run finishes.",

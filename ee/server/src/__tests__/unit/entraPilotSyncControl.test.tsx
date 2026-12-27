@@ -88,6 +88,20 @@ describe('PilotSyncControl', () => {
     startEntraSyncMock.mockResolvedValue({ success: true, data: { accepted: true, runId: 'run-1' } });
   });
 
+  it('keeps sync errors separate from the preview diagnostics action', async () => {
+    getEntraConfirmedMappingsMock.mockResolvedValue({
+      success: true,
+      data: { mappings: [mapping()] },
+    });
+    startEntraSyncMock.mockResolvedValue({ success: false, error: 'Sync is unavailable.' });
+
+    render(<PilotSyncControl onRunDiagnostics={vi.fn()} />);
+    await screen.findByText('Contoso');
+    fireEvent.click(document.getElementById('entra-pilot-sync')!);
+    await screen.findByText('Sync is unavailable.');
+    expect(document.getElementById('entra-pilot-preflight-run-diagnostics')).toBeNull();
+  });
+
   it('keeps "sync the remaining" locked until a pilot run has completed', async () => {
     getEntraConfirmedMappingsMock.mockResolvedValue({
       success: true,

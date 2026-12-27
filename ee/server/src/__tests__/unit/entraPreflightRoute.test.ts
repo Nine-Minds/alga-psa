@@ -1,6 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import axios, { AxiosError, type AxiosResponse } from 'axios';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EntraDirectorySnapshot } from '@ee/lib/integrations/entra/snapshot/types';
 import { withTenantScope } from '../utils/tenantScopedBuilderDouble';
+
+vi.mock('@ee/lib/integrations/entra/auth/refreshDirectToken', () => ({
+  refreshEntraDirectToken: vi.fn(async () => ({
+    accessToken: 'test-token',
+    expiresAt: '2099-01-01T00:00:00.000Z',
+  })),
+  refreshEntraDirectAccessTokenForTenant: vi.fn(async () => ({
+    accessToken: 'test-token',
+    expiresAt: '2099-01-01T00:00:00.000Z',
+  })),
+}));
 
 const requireEntraAccessMock = vi.fn();
 const createTenantKnexMock = vi.fn();
@@ -186,6 +198,56 @@ describe('POST /api/integrations/entra/sync/preflight (S15 preview contract)', (
     const dbDouble = buildKnexDouble();
     insertMock = dbDouble.insertMock;
     createTenantKnexMock.mockResolvedValue({ knex: dbDouble.knexMock });
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('T005 surfaces a Graph 403 through the real adapter, service and route', async () => {
+    const { DirectProviderAdapter } = await import('@ee/lib/integrations/entra/providers/direct/directProviderAdapter');
+    getEntraProviderAdapterMock.mockReturnValue(new DirectProviderAdapter());
+    const graph = vi.spyOn(axios, 'get').mockRejectedValue(new AxiosError(
+      'Graph refused the request', 'ERR_BAD_REQUEST', undefined, undefined,
+      { status: 403, data: { error: { message: 'provider-only detail' } } } as AxiosResponse
+    ));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { POST } = await import('@ee/app/api/integrations/entra/sync/preflight/route');
+    const response = await POST(new Request('http://localhost/api/integrations/entra/sync/preflight', {
+      method: 'POST',
+      body: JSON.stringify({ managedTenantId: 'managed-1' }),
+    }));
+    expect(graph).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: 'Microsoft Graph denied access (HTTP 403). Verify the app permissions and grant admin consent in the managed tenant, then retry.',
+    });
+    expect(log).not.toHaveBeenCalled();
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+
+  it('T004 logs an unexpected Graph failure without returning its details', async () => {
+    const { DirectProviderAdapter } = await import('@ee/lib/integrations/entra/providers/direct/directProviderAdapter');
+    getEntraProviderAdapterMock.mockReturnValue(new DirectProviderAdapter());
+    vi.spyOn(axios, 'get').mockRejectedValue(new AxiosError(
+      'Graph failed with Bearer hidden-token', 'ERR_BAD_RESPONSE', undefined, undefined,
+      { status: 500, data: { error: { message: 'provider-only detail' } } } as AxiosResponse
+    ));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { POST } = await import('@ee/app/api/integrations/entra/sync/preflight/route');
+    const response = await POST(new Request('http://localhost/api/integrations/entra/sync/preflight', {
+      method: 'POST',
+      body: JSON.stringify({ managedTenantId: 'managed-1' }),
+    }));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ success: false, error: 'Entra preflight failed.' });
+    expect(log).toHaveBeenCalledExactlyOnceWith('[integrations/entra] Route failed', expect.objectContaining({
+      tenantId: 'tenant-1',
+      route: '/api/integrations/entra/sync/preflight',
+      name: 'AxiosError',
+      message: 'Graph failed with Bearer <redacted>',
+    }));
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/hidden-token|provider-only detail/);
+    expect(insertMock).not.toHaveBeenCalled();
   });
 
   it('forwards legacyCoManagedSeatReviews and grouped directoryPreview with readable client names and zero domain writes', async () => {

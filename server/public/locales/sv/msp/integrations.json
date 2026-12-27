@@ -963,7 +963,7 @@
         "empty": "Bekräfta först en mappning mellan klientorganisation och kund. Det finns inget att pilotköra ännu.",
         "errors": {
           "loadMappings": "Det gick inte att läsa in de mappade kunderna.",
-          "preflightFailed": "Det gick inte att slutföra förhandsgranskningen.",
+          "preflightFailed": "Det gick inte att slutföra förhandsgranskningen. Kör diagnostik för att kontrollera din Entra-anslutning.",
           "syncFailed": "Det gick inte att starta synkroniseringen."
         },
         "gateNote": "Synkronisera en kund först. Resten blir tillgängliga när körningen är klar.",
