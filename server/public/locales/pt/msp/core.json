@@ -765,6 +765,7 @@
     "emptyBroadenQuery": "Tente uma consulta mais ampla.",
     "emptyRemoveFilter": "Tente remover o filtro de tipo.",
     "error": "A pesquisa falhou. Tente novamente.",
+    "unnamedRequest": "Solicitação sem nome",
     "filters": {
       "all": "Todos",
       "client": "Clientes",

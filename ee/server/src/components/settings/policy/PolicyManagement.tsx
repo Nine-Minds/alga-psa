@@ -88,6 +88,7 @@ const TEMPLATE_SUMMARY_KEYS: Record<string, string> = {
   selected_clients: 'policyManagement.templateSummaries.selectedClients',
   same_team: 'policyManagement.templateSummaries.sameTeam',
   selected_boards: 'policyManagement.templateSummaries.selectedBoards',
+  same_visibility_group: 'policyManagement.templateSummaries.sameVisibilityGroup',
 };
 
 const CONSTRAINT_SUMMARY_KEYS: Record<string, string> = {
@@ -842,7 +843,8 @@ export default function PolicyManagement() {
       return;
     }
 
-    if (!useSyntheticRecord && !simulatorRecordId) {
+    // Service requests have no record to pick and cannot be simulated; the action says so.
+    if (!useSyntheticRecord && !simulatorRecordId && simulatorResourceType !== 'service_request_submission') {
       setError(t('policyManagement.errors.selectRecord'));
       return;
     }
@@ -875,6 +877,8 @@ export default function PolicyManagement() {
           synthetic_record_required: 'policyManagement.errors.simulator.syntheticRecordRequired',
           unsupported_ticket_client_principal_simulation:
             'policyManagement.errors.simulator.clientTicketNotSupported',
+          unsupported_service_request_simulation:
+            'policyManagement.errors.simulator.serviceRequestNotSupported',
         };
         const translationKey = simulatorErrorKey[result.error.code];
         setError(translationKey ? t(translationKey) : result.error.message);

@@ -1667,6 +1667,7 @@ export const getAvailableServicesAndTickets = withAuth(async (
         await applyTicketVisibilityFilter(scopedDb.table('tickets'), visibility, {
           boardColumn: 'tickets.board_id', contactColumn: 'tickets.contact_name_id',
           billingProfileColumn: 'tickets.billing_profile_id', watchListColumn: 'tickets.attributes',
+          contactGroupColumn: 'tickets.contact_group_id',
           sharedWorkspaceTickets: { ticketIdColumn: 'tickets.ticket_id', closedColumn: 'tickets.is_closed' },
         })
           .where({

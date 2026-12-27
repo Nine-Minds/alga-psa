@@ -1327,7 +1327,9 @@
       "notConfigured": "Er is geen e-mailadres geconfigureerd voor deze client.",
       "billingProfile": "Factureringsprofiel",
       "billingProfileNamed": "Factureringsprofiel: {{name}}",
-      "billingProfileDefault": "het standaardprofiel van de klant"
+      "billingProfileDefault": "het standaardprofiel van de klant",
+      "onlyCopies_one": "Geen hoofdontvanger. {{count}} persoon is ingesteld om een kopie te krijgen, maar voor de factuur is eerst een contactpersoon voor facturering of een facturerings-e-mailadres nodig.",
+      "onlyCopies_other": "Geen hoofdontvanger. {{count}} personen zijn ingesteld om een kopie te krijgen, maar voor de factuur is eerst een contactpersoon voor facturering of een facturerings-e-mailadres nodig."
     },
     "fields": {
       "due": "Vervaldatum",

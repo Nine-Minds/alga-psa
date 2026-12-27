@@ -1327,7 +1327,9 @@
       "notConfigured": "Aucune adresse e-mail n'est configurée pour ce client.",
       "billingProfile": "Profil de facturation",
       "billingProfileNamed": "Profil de facturation : {{name}}",
-      "billingProfileDefault": "le profil par défaut du client"
+      "billingProfileDefault": "le profil par défaut du client",
+      "onlyCopies_one": "Aucun destinataire principal. {{count}} personne doit recevoir une copie, mais la facture nécessite d’abord un contact ou un e-mail de facturation.",
+      "onlyCopies_other": "Aucun destinataire principal. {{count}} personnes doivent recevoir une copie, mais la facture nécessite d’abord un contact ou un e-mail de facturation."
     },
     "fields": {
       "due": "Échéance",

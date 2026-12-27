@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { resolveVoicemailComments, restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
@@ -69,6 +70,12 @@ import {
   isBoardFieldRuleError,
   prepareTicketFieldPatch,
 } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { diffTicketFields } from '@alga-psa/tickets/lib/liveUpdates';
+import {
+  isContactGroupOnlyChange,
+  isTicketContactGroupError,
+  prepareTicketContactGroupPatch,
+} from '@alga-psa/shared/lib/tickets/ticketContactGroup';
 import { BundlePropagationConfirmationRequiredError } from '@alga-psa/tickets/lib/ticketBundlePropagation';
 import {
   BundleConcurrentModificationError,
@@ -297,6 +304,12 @@ function mapTicketTeamAssignmentError(error: unknown): unknown {
   }
 }
 
+/** A contact group the ticket cannot carry is a 400 on its field, whichever check refused it. */
+function throwTicketContactGroupApiError(error: unknown): never {
+  if (!isTicketContactGroupError(error)) throw error;
+  throw new ValidationError('Validation failed', [{ path: [error.field], message: error.message }]);
+}
+
 /** Exported for the writers-create tests: the model's refusals must answer 400, not 500. */
 export function throwTicketModelCreateApiError(error: unknown): never {
   // The team rule runs inside the create funnel, so a create refuses for it too.
@@ -311,7 +324,7 @@ export function throwTicketModelCreateApiError(error: unknown): never {
 
   // R6: the create funnel refuses a priority or category that does not fit the board, naming the
   // field it refused, so the API answers 400 against that field.
-  if (isBoardFieldRuleError(error)) {
+  if (isBoardFieldRuleError(error) || isTicketContactGroupError(error)) {
     throw new ValidationError('Validation failed', [{ path: [error.field], message: error.message }]);
   }
 
@@ -499,7 +512,7 @@ function isBareServicePrincipal(context: ServiceContext): boolean {
 
 const TICKET_FILTER_RESPONSE_FIELD: Readonly<Record<string, string>> = {
   title: 'title', ticket_number: 'ticket_number', board_id: 'board_id', client_id: 'client_id', location_id: 'location_id',
-  contact_name_id: 'contact_name_id', status_id: 'status_id', status_ids: 'status_id', category_id: 'category_id',
+  contact_name_id: 'contact_name_id', contact_group_id: 'contact_group_id', status_id: 'status_id', status_ids: 'status_id', category_id: 'category_id',
   subcategory_id: 'subcategory_id', entered_by: 'entered_by', assigned_to: 'assigned_to', priority_id: 'priority_id',
   is_open: 'status_is_closed', is_closed: 'status_is_closed', response_state: 'response_state',
   has_assignment: 'assigned_to', client_name: 'client_name', contact_name: 'contact_name', board_name: 'board_name',
@@ -508,6 +521,12 @@ const TICKET_FILTER_RESPONSE_FIELD: Readonly<Record<string, string>> = {
   closed_from: 'closed_at', closed_to: 'closed_at', updated_from: 'updated_at', updated_to: 'updated_at',
   master_ticket_id: 'master_ticket_id', bundle_view: 'master_ticket_id',
 };
+
+/** The ticket's contact group is staff information: a client portal caller never receives it. */
+function hideContactGroup(ticket: Record<string, any>): void {
+  delete ticket.contact_group_id;
+  delete ticket.contact_group_name;
+}
 
 /**
  * The reader a comment-audience check is made for: the verified user row when the transport
@@ -604,6 +623,7 @@ export class TicketService extends BaseService<ITicket> {
       contactColumn: 't.contact_name_id',
       billingProfileColumn: 't.billing_profile_id',
       watchListColumn: 't.attributes',
+      contactGroupColumn: 't.contact_group_id',
     });
   }
 
@@ -807,6 +827,7 @@ export class TicketService extends BaseService<ITicket> {
       dataQuery = scopedDb.tenantJoin(dataQuery, 'categories as cat', 't.category_id', 'cat.category_id', { type: 'left' });
       dataQuery = scopedDb.tenantJoin(dataQuery, 'categories as subcat', 't.subcategory_id', 'subcat.category_id', { type: 'left' });
       dataQuery = scopedDb.tenantJoin(dataQuery, 'boards as board', 't.board_id', 'board.board_id', { type: 'left' });
+      dataQuery = scopedDb.tenantJoin(dataQuery, 'client_portal_visibility_groups as tcg', 't.contact_group_id', 'tcg.group_id', { type: 'left' });
       dataQuery = scopedDb.tenantJoin(dataQuery, 'users as entered_user', 't.entered_by', 'entered_user.user_id', { type: 'left' });
       dataQuery = dataQuery
         .select(
@@ -814,6 +835,7 @@ export class TicketService extends BaseService<ITicket> {
           'pri.itil_priority_level as itil_priority_level',
           'comp.client_name',
           'cont.full_name as contact_name',
+          'tcg.name as contact_group_name',
           'stat.name as status_name',
           'stat.is_closed as status_is_closed',
           'pri.priority_name',
@@ -893,6 +915,7 @@ export class TicketService extends BaseService<ITicket> {
       if (ticket.latest_activity_at instanceof Date) {
         ticket.latest_activity_at = ticket.latest_activity_at.toISOString();
       }
+      if (clientVisibility) hideContactGroup(ticket);
     }
 
     if (wants('tags')) {
@@ -1039,6 +1062,7 @@ export class TicketService extends BaseService<ITicket> {
     scopedDb.tenantJoin(ticketQuery, 'priorities as pri', 't.priority_id', 'pri.priority_id', { type: 'left' });
     scopedDb.tenantJoin(ticketQuery, 'categories as cat', 't.category_id', 'cat.category_id', { type: 'left' });
     scopedDb.tenantJoin(ticketQuery, 'categories as subcat', 't.subcategory_id', 'subcat.category_id', { type: 'left' });
+    scopedDb.tenantJoin(ticketQuery, 'client_portal_visibility_groups as tcg', 't.contact_group_id', 'tcg.group_id', { type: 'left' });
     scopedDb.tenantJoin(ticketQuery, 'users as assigned_user', 't.assigned_to', 'assigned_user.user_id', { type: 'left' });
     scopedDb.tenantJoin(ticketQuery, 'tickets as mt', 't.master_ticket_id', 'mt.ticket_id', { type: 'left' });
     const ticket = await ticketQuery
@@ -1057,6 +1081,7 @@ export class TicketService extends BaseService<ITicket> {
         'cl.phone as client_phone',
         'cont.full_name as contact_name',
         'cont.email as contact_email',
+        'tcg.name as contact_group_name',
         'cpn_default.phone_number as contact_phone',
         'stat.name as status_name',
         'stat.is_closed as status_is_closed',
@@ -1075,6 +1100,7 @@ export class TicketService extends BaseService<ITicket> {
     if (!ticket) {
       return null;
     }
+    if (clientVisibility) hideContactGroup(ticket);
 
     const [documents, contactAvatarUrl, clientLogoUrl] = await Promise.all([
       this.getTicketDocuments(id, context),
@@ -2026,7 +2052,8 @@ export class TicketService extends BaseService<ITicket> {
 
       const { fullTicket, externalLinks } = await withTransaction(knex, async (trx) => {
         // Same create gate as the MSP ticket actions: the candidate ticket must be one the caller's scope includes.
-        await assertTicketCreateAllowed(trx, context.tenant, subjectFromServiceContext(context), data);
+        await assertTicketCreateAllowed(trx, context.tenant, subjectFromServiceContext(context), data)
+          .catch(throwTicketContactGroupApiError);
 
         // Validate status belongs to the specified board before proceeding
         const statusBelongsToBoard = await TicketModel.validateStatusBelongsToBoard(
@@ -2070,6 +2097,7 @@ export class TicketService extends BaseService<ITicket> {
           location_id: data.location_id,
           billing_profile_id: inheritedBillingProfileId ?? undefined,
           contact_id: data.contact_name_id, // Maps to contact_name_id in database
+          contact_group_id: data.contact_group_id,
           status_id: data.status_id,
           category_id: data.category_id,
           subcategory_id: data.subcategory_id,
@@ -2253,6 +2281,7 @@ export class TicketService extends BaseService<ITicket> {
         await publishExternalLinkEvent('TICKET_EXTERNAL_LINK_ADDED', context.tenant, link, context.userId ?? null);
       }
 
+      if (isClientUserType(context.user?.user_type)) hideContactGroup(fullTicket);
       return fullTicket;
     }
 
@@ -2292,7 +2321,11 @@ export class TicketService extends BaseService<ITicket> {
       }
       // A subject scoped to a client and boards (a co-managed seat technician) must also be allowed where this
       // write would leave the ticket; the hook above judges the stored row only.
-      await assertTicketUpdateAllowed(trx, context.tenant, subjectFromServiceContext(context), currentTicket as any, data as any);
+      try {
+        await assertTicketUpdateAllowed(trx, context.tenant, subjectFromServiceContext(context), currentTicket as any, data as any);
+      } catch (error) {
+        throwTicketContactGroupApiError(error);
+      }
 
       if (enteredAt !== undefined) {
         // Preserve the chronology enforced when historical comments and closes are created.
@@ -2399,6 +2432,8 @@ export class TicketService extends BaseService<ITicket> {
           fieldProblems.map((problem) => ({ path: [problem.field], message: problem.message })),
         );
       }
+      await prepareTicketContactGroupPatch(trx, context.tenant, currentTicket, cleanedData)
+        .catch(throwTicketContactGroupApiError);
 
       if (cleanedData.status_id && cleanedData.status_id !== currentTicket.status_id) {
         const effectiveBoardId = cleanedData.board_id ?? currentTicket.board_id;
@@ -2754,6 +2789,7 @@ export class TicketService extends BaseService<ITicket> {
         'category_id',
         'subcategory_id',
         'due_date',
+        'contact_group_id',
       ];
       for (const field of trackedChangeFields) {
         const nextValue = (cleanedData as Record<string, unknown>)[field as string];
@@ -2774,6 +2810,9 @@ export class TicketService extends BaseService<ITicket> {
           changes: structuredChanges,
           suppressContactNotifications,
           suppressInternalNotifications,
+          contactGroupOnly: isContactGroupOnlyChange(
+            diffTicketFields(currentTicket, cleanedData as Record<string, unknown>)
+          ),
         });
         // Notification subscribers read routing/resources on another connection.
         // They must see the committed row before assignment delivery is deduplicated.
@@ -2821,6 +2860,7 @@ export class TicketService extends BaseService<ITicket> {
         });
       }
 
+      if (isClientUserType(context.user?.user_type)) hideContactGroup(ticket);
       return this.withDescriptionHtml(ticket as ITicket);
     });
   }
@@ -2954,6 +2994,7 @@ export class TicketService extends BaseService<ITicket> {
       suppressInternalNotifications,
     }));
 
+    if (isClientUserType(context.user?.user_type)) hideContactGroup(fullTicket);
     return fullTicket;
   }
 
@@ -2994,6 +3035,9 @@ export class TicketService extends BaseService<ITicket> {
       const audience = admitInternalReaderAudienceSql(knex, context.tenant, audienceReader(context));
       if (audience) commentsQuery.whereRaw('?', [audience.commentVisible('tc.comment_id')]);
     }
+
+    // Before pagination, like every other visibility filter here.
+    commentsQuery.whereRaw('?', [mainStreamCommentSql(knex, 'tc')]);
 
     const visibleComments = await commentsQuery
       .select(
@@ -3715,6 +3759,7 @@ export class TicketService extends BaseService<ITicket> {
     //   }
     // );
 
+    if (clientVisibility) tickets.forEach(hideContactGroup);
     return tickets as ITicket[];
   }
 
@@ -3866,6 +3911,11 @@ export class TicketService extends BaseService<ITicket> {
           query.whereRaw(category.sql, category.bindings);
           break;
         }
+        case 'contact_group_id':
+          // Not part of what client portal callers may read.
+          if (publicOnly) query.whereRaw('1 = 0');
+          else query.where('t.contact_group_id', value);
+          break;
         case 'board_id':
         case 'client_id':
         case 'location_id':
