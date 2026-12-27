@@ -65,6 +65,7 @@ const isReturnedActionError = (value: unknown) =>
 interface ClientBillingProfileSettingsProps {
   clientId: string;
   billingProfileId: string;
+  onSaved?: () => void;
 }
 
 type Draft = Record<string, string | boolean | null>;
@@ -75,6 +76,7 @@ const INHERIT_VALUE = '__inherit__';
 export function ClientBillingProfileSettings({
   clientId,
   billingProfileId,
+  onSaved,
 }: ClientBillingProfileSettingsProps) {
   const { t } = useTranslation('msp/clients');
   // Option labels live in `features/billing`, shared with tenant billing settings.
@@ -192,6 +194,7 @@ export function ClientBillingProfileSettings({
       toast.success(
         t('clientBillingProfileSettings.saved', { defaultValue: 'Billing profile settings saved' }),
       );
+      onSaved?.();
       await load();
     } catch (error) {
       toast.error(getErrorMessage(error));

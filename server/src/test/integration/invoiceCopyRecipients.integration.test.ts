@@ -48,6 +48,7 @@ import {
   resolveInvoiceCopyRecipients,
   type InvoiceCopyRecipientInput,
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
 import { resolveInvoiceBillingRecipient } from '../../../../packages/billing/src/services/invoiceBillingRecipientService';
 import { resolveExportCopyEmails } from '../../../../packages/billing/src/adapters/accounting/exportRecipientEmails';
 import { executeClientMerge } from '../../../../packages/clients/src/lib/clientMergeEngine';
@@ -303,6 +304,7 @@ describe('the settings actions', () => {
   });
 
   it('knows whether an invoice has a main recipient besides what the form edits, as the send does', async () => {
+    const defaultProfile = await ensureClientDefaultBillingProfile(db, state.tenant, clientId);
     const profile = await insertProfile(clientId, 'North');
     const active = await insertContact(clientId, 'Active');
     const gone = await insertContact(clientId, 'Gone');
@@ -357,6 +359,25 @@ describe('the settings actions', () => {
     expect(await other(profile)).toEqual({ form: true, send: 'billing_email' });
     // The client form adds its own billing contact and email, which may not be saved yet.
     expect(await other()).toEqual({ form: false, send: 'billing_email' });
+    await setClient({ billing_email: null });
+
+    // A generated invoice bills the default profile unless something else applies, so the client form counts it.
+    const onDefaultProfile = async (change: object) => {
+      await table('client_billing_profiles').where({ billing_profile_id: defaultProfile })
+        .update({ billing_email: null, billing_contact_id: null, bill_to_location_id: null, ...change });
+      const sent = await resolveInvoiceBillingRecipient({
+        knexOrTrx: db, tenantId: state.tenant, clientId, billingProfileId: defaultProfile,
+      });
+      return { form: (await other()).form, send: sent.recipientSource };
+    };
+    expect(await onDefaultProfile({})).toEqual({ form: false, send: 'none' });
+    expect(await onDefaultProfile({ billing_email: 'not an address' })).toEqual({ form: false, send: 'none' });
+    expect(await onDefaultProfile({ billing_contact_id: gone.id })).toEqual({ form: false, send: 'none' });
+    expect(await onDefaultProfile({ billing_contact_id: active.id })).toEqual({ form: true, send: 'profile_billing_contact' });
+    expect(await onDefaultProfile({ bill_to_location_id: locationId })).toEqual({ form: true, send: 'profile_location' });
+    expect(await onDefaultProfile({ billing_email: 'ap@example.com' })).toEqual({ form: true, send: 'profile_billing_email' });
+    // The default profile says nothing about another profile's invoices.
+    expect(await other(profile)).toEqual({ form: false, send: 'none' });
   });
 
   it('needs client and billing read to see the list, and client update to change it', async () => {

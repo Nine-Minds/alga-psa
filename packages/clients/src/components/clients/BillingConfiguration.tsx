@@ -191,6 +191,19 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [client.client_id, bundleState, bundle]);
 
+    // The default billing profile can hold the main recipient, and it is edited further down this screen.
+    // Only that answer is taken over: the list itself may have unsaved changes.
+    const refreshMainRecipient = async () => {
+        if (!copyRecipients) return;
+        try {
+            const latest = await getInvoiceCopyRecipients({ clientId: client.client_id });
+            if (isReturnedActionError(latest)) return;
+            setCopyRecipients((current) => current && { ...current, hasOtherMainRecipient: latest.hasOtherMainRecipient });
+        } catch (error) {
+            console.error('Failed to refresh the main invoice recipient:', error);
+        }
+    };
+
     const handleSelectChange = (name: string) => async (value: string) => {
         setBillingConfig(prev => ({ ...prev, [name]: value }));
     };
@@ -391,6 +404,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                             clientId={client.client_id}
                             initialProfiles={part(bundle?.billingProfiles)}
                             initialAutopayByProfileId={part(bundle?.billingProfiles) ? bundle?.autopayByProfileId : undefined}
+                            onChanged={() => void refreshMainRecipient()}
                         />
 
                         <ClientZeroDollarInvoiceSettings
