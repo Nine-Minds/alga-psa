@@ -1396,6 +1396,44 @@ describe('T012: private revisioned drafts', () => {
     expect(await getConversationDraft(appDb, tech, owner, sharedId)).toEqual(empty);
   });
 
+  it('rejects a reply draft with selected files and preserves the full draft for retry', async () => {
+    const { owner, tech, tenant } = await world();
+    const conversationId = await storeRow(owner);
+    const root = await publishConversationMessage(appDb, tech, owner, conversationId, messageInput(), null);
+    registerConversationDraftExtensionField('testSelection', (value) => typeof value === 'boolean');
+    const draft = draftInput(0, 'Reply with a selected file', root.commentId);
+    draft.payload.selectedFileIds = [randomUUID()];
+    draft.payload.extensionFields = { testSelection: true };
+    const ticket = owner.ownerId;
+    const scope = { tenant, owner_id: ticket, author_id: tech.userId, conversation_id: conversationId };
+    const request = { revision: 1, operationId: randomUUID() };
+    signIn(tech);
+    expect(await saveTicketConversationDraft(ticket, conversationId, draft)).toEqual({ ok: true, result: 1 });
+    const beforeDraft = await db('conversation_drafts').where(scope).first();
+    const beforePublication = await publicationState(tenant);
+
+    expect(await publishTicketConversationDraft(ticket, conversationId, request))
+      .toEqual({ ok: false, code: 'CONVERSATION_DRAFT_FILES_UNSUPPORTED' });
+    expect(await db('conversation_drafts').where(scope).first()).toEqual(beforeDraft);
+    expect(await getTicketConversationDraft(ticket, conversationId))
+      .toEqual({ ok: true, result: { revision: 1, payload: draft.payload } });
+    expect(await publicationState(tenant)).toEqual(beforePublication);
+
+    const textOnly = { ...draft.payload, selectedFileIds: [] };
+    expect(await saveTicketConversationDraft(ticket, conversationId, { expectedRevision: 1, payload: textOnly }))
+      .toEqual({ ok: true, result: 2 });
+    const retry = { ...request, revision: 2 };
+    const publishedReply = await publishTicketConversationDraft(ticket, conversationId, retry);
+    expect(publishedReply).toEqual({
+      ok: true, result: { commentId: expect.any(String), threadId: root.threadId },
+    });
+    expect(await saveTicketConversationDraft(ticket, conversationId, { ...draft, expectedRevision: 3 }))
+      .toEqual({ ok: true, result: 4 });
+    expect(await publishTicketConversationDraft(ticket, conversationId, retry)).toEqual(publishedReply);
+    expect(await getTicketConversationDraft(ticket, conversationId))
+      .toEqual({ ok: true, result: { revision: 4, payload: draft.payload } });
+  });
+
   it('publishes the stored root and reply once and replays after later saves without changing the draft', async () => {
     const { owner, tech, tenant } = await world();
     const conversationId = await storeRow(owner);
@@ -1430,7 +1468,6 @@ describe('T012: private revisioned drafts', () => {
       { operationId: request.operationId, content: 'Stored root' }, null)).rejects.toMatchObject(operationConflict);
 
     const replyDraft = draftInput(3, 'Stored reply', root.commentId);
-    replyDraft.payload.selectedFileIds = [randomUUID()];
     await saveConversationDraft(appDb, tech, owner, conversationId, replyDraft);
     const replyRequest = { revision: 4, operationId: randomUUID() };
     const replies = await Promise.all(Array.from({ length: 3 }, () =>
@@ -1439,6 +1476,9 @@ describe('T012: private revisioned drafts', () => {
     expect(replies[0].threadId).toBe(root.threadId);
     const state = await publicationState(tenant);
     expect(state.map((records) => records.length)).toEqual([2, 1, 2]);
+    expect(state[0].filter((receipt) => receipt.operation_id === replyRequest.operationId)).toEqual([
+      expect.objectContaining({ comment_id: replies[0].commentId, thread_id: root.threadId, draft_revision: 4 }),
+    ]);
     expect(state[1][0]).toMatchObject({ conversation_id: conversationId, reply_count: 1 });
     expect(state[2]).toEqual(expect.arrayContaining([
       expect.objectContaining({ comment_id: root.commentId, parent_comment_id: null, note: 'Stored root' }),

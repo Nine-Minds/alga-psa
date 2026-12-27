@@ -186,6 +186,9 @@ export async function publishConversationDraft(
     }
 
     const draft = requireActive(row, input.revision);
+    if (draft.selected_files?.length) {
+      throw new ConversationError('CONVERSATION_DRAFT_FILES_UNSUPPORTED');
+    }
     const publication = await publishConversationMessage(trx, actor, owner, conversationId, {
       operationId: input.operationId, content: draft.content,
     }, draft.parent_comment_id, draft.revision);
