@@ -69,6 +69,13 @@ export function registerRmmIntegrationRoutes(registry: ApiOpenApiRegistry) {
   );
 
   const StatusEnvelope = zOpenApi.object({ data: RmmIntegrationStatus });
+  const syncErrorEnvelope = (codeDescription: string) => zOpenApi.object({
+    error: zOpenApi.object({
+      code: zOpenApi.string().describe(codeDescription),
+      message: zOpenApi.string(),
+      details: zOpenApi.unknown().optional(),
+    }),
+  });
 
   const errors = {
     400: { description: 'Invalid request body, provider without a device sync, or an inactive integration.' },
@@ -132,11 +139,17 @@ export function registerRmmIntegrationRoutes(registry: ApiOpenApiRegistry) {
     responses: {
       200: { description: 'Sync completed.', schema: zOpenApi.object({ data: SyncTriggerResponse }) },
       ...errors,
+      401: {
+        description: 'The PSA API key is missing or invalid, or UniFi rejected the credentials configured for the integration.',
+        schema: syncErrorEnvelope('UNAUTHORIZED for PSA API key authentication. UNKNOWN_ERROR when UniFi rejects its configured credentials.'),
+      },
+      403: {
+        description: 'The PSA caller is forbidden from triggering sync, or the UniFi Cloud Connector denied access to every mapped site.',
+        schema: syncErrorEnvelope('FORBIDDEN for missing PSA permissions. UNKNOWN_ERROR when the UniFi Cloud Connector denies every mapped site. Other PSA access policies may supply their own codes.'),
+      },
       500: {
-        description: 'The provider sync failed, including an incomplete UniFi device scan.',
-        schema: zOpenApi.object({
-          error: zOpenApi.object({ code: zOpenApi.string(), message: zOpenApi.string() }),
-        }),
+        description: 'An unexpected error or an incomplete device scan. A partial UniFi scan can reconcile accessible sites and still return an error. The shared sync cursor advances only after a successful scan.',
+        schema: syncErrorEnvelope('INTERNAL_ERROR when the sync strategy reports a partial scan as a failure.'),
       },
     },
     extensions: { 'x-permission': 'system_settings:update' },

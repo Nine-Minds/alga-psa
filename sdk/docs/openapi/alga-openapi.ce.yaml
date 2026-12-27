@@ -40968,13 +40968,8 @@ paths:
           description: Invalid request body, provider without a device sync, or an
             inactive integration.
         "401":
-          description: Missing or invalid API key.
-        "403":
-          description: API key lacks the system_settings permission.
-        "404":
-          description: No integration configured for this provider.
-        "500":
-          description: The provider sync failed, including an incomplete UniFi device scan.
+          description: The PSA API key is missing or invalid, or UniFi rejected the
+            credentials configured for the integration.
           content:
             application/json:
               schema:
@@ -40985,8 +40980,61 @@ paths:
                     properties:
                       code:
                         type: string
+                        description: UNAUTHORIZED for PSA API key authentication. UNKNOWN_ERROR when
+                          UniFi rejects its configured credentials.
                       message:
                         type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+        "403":
+          description: The PSA caller is forbidden from triggering sync, or the UniFi
+            Cloud Connector denied access to every mapped site.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                        description: FORBIDDEN for missing PSA permissions. UNKNOWN_ERROR when the UniFi
+                          Cloud Connector denies every mapped site. Other PSA
+                          access policies may supply their own codes.
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+        "404":
+          description: No integration configured for this provider.
+        "500":
+          description: An unexpected error or an incomplete device scan. A partial UniFi
+            scan can reconcile accessible sites and still return an error. The
+            shared sync cursor advances only after a successful scan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                        description: INTERNAL_ERROR when the sync strategy reports a partial scan as a
+                          failure.
+                      message:
+                        type: string
+                      details: {}
                     required:
                       - code
                       - message
