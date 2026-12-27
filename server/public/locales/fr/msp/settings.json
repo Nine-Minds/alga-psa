@@ -2812,6 +2812,7 @@
         "REFERENCE_CLEARED": "{{entity}} : le lien vers « {{target}} » a été effacé car sa cible ne figure pas dans cet export. Les enregistrements eux-mêmes voyagent.",
         "RECORDS_NOT_CARRIED": "{{entity}} : ne fait pas partie de cet export. Ces enregistrements restent dans l’espace de travail exporté.",
         "DETAILS_NOT_CARRIED": "{{entity}} : les enregistrements sont exportés sans ces informations : {{fields}}.",
+        "PART_NOT_CARRIED": "{{entity}} ({{count}}) : restent dans l’espace de travail exporté : {{fields}}.",
         "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}) : état « annulé » à l’arrivée, et plus aucune répétition.",
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}) : état « annulé » à l’arrivée.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}) : état « terminé » à l’arrivée ; il n’est plus possible d’y participer.",
@@ -2825,6 +2826,7 @@
       "uncarriedAreas": {
         "contract_pricing": "Forfaits de contrat, échéanciers de blocs et tarifs unitaires",
         "marketplace_pricing": "Règles de tarification du marketplace et liens de quantités des contrats",
+        "marketplace_quantity_updates": "Journal des changements de quantité issus des abonnements du marketplace",
         "discounts": "Remises",
         "contract_templates": "Modèles et préréglages de contrat",
         "materials": "Matériel des tickets et des projets",
@@ -2925,7 +2927,13 @@
         "inbound_defaults": "valeurs par défaut des tickets entrants",
         "calendar": "calendrier où ils se trouvent",
         "document_template": "modèle de document dont ils sont issus",
-        "service_request": "condition de demande de service"
+        "service_request": "condition de demande de service",
+        "provider_offer_costs": "coûts saisis à la main ou depuis un fichier pour les offres d’un fournisseur connecté",
+        "provider_cost_calculations": "prix calculés à partir des coûts d’un fournisseur connecté",
+        "subscription_quantity_links": "liens dont la quantité provient d’un abonnement du fournisseur, et leurs anomalies",
+        "open_marketplace_issues": "anomalies encore ouvertes",
+        "draft_invoice_evidence": "informations sur des factures non finalisées",
+        "provider_renewal_rules": "règles propres à une connexion, à un abonnement ou à une offre d’un fournisseur"
       },
       "limits": {
         "packageBytes": "Les fichiers de ce locataire totalisent {{actual}} octets, plus que les {{value}} octets qu’un paquet peut contenir.",
@@ -3869,7 +3877,21 @@
         "contract_line_presets": "Préréglages de ligne de contrat",
         "contract_line_preset_services": "Services des préréglages de ligne de contrat",
         "contract_line_preset_fixed_configs": "Paramètres de forfait des préréglages de ligne de contrat",
-        "contract_line_preset_prepaid_blocks": "Blocs prépayés des préréglages de ligne de contrat"
+        "contract_line_preset_prepaid_blocks": "Blocs prépayés des préréglages de ligne de contrat",
+        "marketplace_supplier_offers": "Offres fournisseurs du marketplace",
+        "marketplace_offer_costs": "Coûts des offres fournisseurs du marketplace",
+        "marketplace_pricing_policies": "Politiques de tarification du marketplace",
+        "marketplace_pricing_policy_versions": "Versions des politiques de tarification du marketplace",
+        "marketplace_pricing_assignments": "Règles de tarification du marketplace des produits et contrats",
+        "marketplace_pricing_decisions": "Calculs de prix du marketplace",
+        "marketplace_pricing_publications": "Prix publiés du marketplace",
+        "marketplace_quantity_links": "Liens de quantités du marketplace des contrats",
+        "marketplace_pricing_review_issues": "Anomalies de tarification du marketplace",
+        "marketplace_reconciliation_issues": "Anomalies de facturation du marketplace",
+        "marketplace_reconciliation_issue_events": "Historique des anomalies de facturation du marketplace",
+        "marketplace_invoice_evidence": "Coûts et marges du marketplace des factures",
+        "marketplace_invoice_evidence_segments": "Lignes de coûts et marges du marketplace des factures",
+        "marketplace_renewal_rules": "Règles de délai de renouvellement du marketplace"
       },
       "states": {
         "uploaded": "Téléversée",
@@ -3934,6 +3956,7 @@
         "AMP_29_REQUIRED": "Cette table nécessite AMP 2.9.0 ou une version ultérieure.",
         "AMP_210_REQUIRED": "Cette table nécessite AMP 2.10.0 ou une version ultérieure.",
         "AMP_211_REQUIRED": "Cette table nécessite AMP 2.11.0 ou une version ultérieure.",
+        "AMP_212_REQUIRED": "Cette table nécessite AMP 2.12.0 ou une version ultérieure.",
         "CONTRACT_DATE_INVALID": "Utilisez des dates de contrat valides au format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Le contrat se termine avant sa date de début.",
         "TIME_ENTRY_DURATION_INVALID": "La durée de l’entrée de temps doit être un nombre entier de minutes compris entre 0 et 2147483647.",
@@ -4365,6 +4388,15 @@
         "contracts": "Contrats client liés au modèle à partir duquel ils ont été créés : {{number}}.",
         "currencies": "Autres devises de modèles auxquelles il manque un montant nécessaire à un nouveau contrat, comme dans l’espace de travail exporté : {{number}}. Complétez les prix dans le modèle avant d’utiliser cette devise.",
         "discounts": "Remises par défaut pour une ligne ou un service supprimé dans l’espace de travail exporté : {{number}}. Corrigez-les dans le modèle avant de créer un contrat à partir de celui-ci."
+      },
+      "marketplacePricing": {
+        "title": "Tarification du marketplace",
+        "policies": "Politiques de tarification : actives : {{active}} ; archivées : {{archived}}.",
+        "assignments": "Règles de tarification des produits et contrats : actives : {{on}} ; en attente d’un fournisseur : {{held}}.",
+        "quantityLinks": "Liens de quantités des contrats : actifs : {{on}} ; en attente d’un fournisseur : {{held}}.",
+        "waitsFor": "Les règles en attente d’un fournisseur sont arrivées désactivées, car elles désignent ses offres ou abonnements : {{names}}. Après avoir connecté le fournisseur ici, définissez à nouveau l’offre ou l’abonnement sur le produit ou l’élément de contrat.",
+        "history": "Calculs de prix : {{calculations}}. Prix publiés : {{publications}}. Factures avec leurs coûts et marges : {{invoices}}.",
+        "disagreements": "Enregistrements du marketplace qui se contredisaient dans l’espace de travail exporté : {{number}}. Ils ont été copiés tels quels."
       },
       "adjustments": {
         "title": "Modifié pour s’adapter à cet espace de travail",

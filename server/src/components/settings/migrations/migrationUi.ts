@@ -35,7 +35,7 @@ import { FULL_TRANSFER_MINIMUM_MINOR } from '@/lib/migrations/types';
 import type { ExportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import type { TenantImportErrorCode } from '@/lib/migrations/tenantImportActions';
 import type { TenantImportDifference } from '@alga-psa/jobs/lib/migrations/tenantImportAdmission';
-import { STAY_BEHIND_REASONS, UNCARRIED_DETAIL_LABELS, uncarriedArea } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
+import { LEFT_OUT_RECORD_LABELS, STAY_BEHIND_REASONS, UNCARRIED_DETAIL_LABELS, uncarriedArea } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
 
 /** AMP minor version a full tenant transfer reads, for product copy. */
 export const AMP_TRANSFER_VERSION = `2.${FULL_TRANSFER_MINIMUM_MINOR}`;
@@ -466,6 +466,20 @@ export const MIGRATION_ENTITY_LABELS = {
   contract_line_preset_services: 'Contract line preset services',
   contract_line_preset_fixed_configs: 'Fixed-fee settings of contract line presets',
   contract_line_preset_prepaid_blocks: 'Prepaid blocks of contract line presets',
+  marketplace_supplier_offers: 'Marketplace supplier offers',
+  marketplace_offer_costs: 'Costs of marketplace supplier offers',
+  marketplace_pricing_policies: 'Marketplace pricing policies',
+  marketplace_pricing_policy_versions: 'Versions of marketplace pricing policies',
+  marketplace_pricing_assignments: 'Marketplace pricing rules of products and contracts',
+  marketplace_pricing_decisions: 'Marketplace price calculations',
+  marketplace_pricing_publications: 'Published marketplace prices',
+  marketplace_quantity_links: 'Marketplace quantity links of contracts',
+  marketplace_pricing_review_issues: 'Marketplace pricing issues',
+  marketplace_reconciliation_issues: 'Marketplace billing issues',
+  marketplace_reconciliation_issue_events: 'History of marketplace billing issues',
+  marketplace_invoice_evidence: 'Marketplace costs and margins of invoices',
+  marketplace_invoice_evidence_segments: 'Marketplace cost and margin lines of invoices',
+  marketplace_renewal_rules: 'Marketplace renewal window rules',
 } satisfies Record<AmpEntityType, string>;
 
 /**
@@ -1567,6 +1581,20 @@ export const MIGRATION_TARGET_ENTITIES = {
   contract_line_preset_services: 'contract_line_preset_services',
   contract_line_preset_fixed_config: 'contract_line_preset_fixed_configs',
   contract_line_preset_prepaid_blocks: 'contract_line_preset_prepaid_blocks',
+  marketplace_supplier_offers: 'marketplace_supplier_offers',
+  marketplace_offer_costs: 'marketplace_offer_costs',
+  marketplace_pricing_policies: 'marketplace_pricing_policies',
+  marketplace_pricing_policy_versions: 'marketplace_pricing_policy_versions',
+  marketplace_pricing_policy_assignments: 'marketplace_pricing_assignments',
+  marketplace_pricing_decisions: 'marketplace_pricing_decisions',
+  marketplace_pricing_publications: 'marketplace_pricing_publications',
+  marketplace_contract_item_bindings: 'marketplace_quantity_links',
+  marketplace_pricing_review_issues: 'marketplace_pricing_review_issues',
+  marketplace_reconciliation_issues: 'marketplace_reconciliation_issues',
+  marketplace_reconciliation_issue_history: 'marketplace_reconciliation_issue_events',
+  marketplace_invoice_evidence_snapshots: 'marketplace_invoice_evidence',
+  marketplace_invoice_evidence_snapshot_segments: 'marketplace_invoice_evidence_segments',
+  marketplace_renewal_window_rules: 'marketplace_renewal_rules',
   clients: 'organizations',
   client_locations: 'locations',
   contacts: 'contacts',
@@ -1630,6 +1658,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   AMP_29_REQUIRED: 'This table requires AMP 2.9.0 or later.',
   AMP_210_REQUIRED: 'This table requires AMP 2.10.0 or later.',
   AMP_211_REQUIRED: 'This table requires AMP 2.11.0 or later.',
+  AMP_212_REQUIRED: 'This table requires AMP 2.12.0 or later.',
   CONTRACT_DATE_INVALID: 'Use valid contract dates in YYYY-MM-DD format.',
   CONTRACT_DATE_ORDER: 'The contract ends before it starts.',
   TIME_ENTRY_DURATION_INVALID: 'The time entry duration must be a whole number of minutes from 0 to 2147483647.',
@@ -1918,6 +1947,7 @@ export const EXPORT_EXCLUSION_COPY = {
   USAGE_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry this usage or recurring billing history. It stays in the exported workspace.',
   RECORDS_NOT_CARRIED: '{{entity}}: not part of this export. These records stay in the exported workspace.',
   DETAILS_NOT_CARRIED: '{{entity}}: the records travel without these details: {{fields}}.',
+  PART_NOT_CARRIED: '{{entity}} ({{count}}): these stay in the exported workspace: {{fields}}.',
   ARRIVES_UNSCHEDULED: '{{entity}} ({{count}}): they arrive cancelled, and repeating ones no longer repeat.',
   ARRIVES_CANCELLED: '{{entity}} ({{count}}): they arrive cancelled.',
   ARRIVES_ENDED: '{{entity}} ({{count}}): they arrive as ended and cannot be joined.',
@@ -1936,8 +1966,8 @@ export const EXPORT_EXCLUSION_COPY = {
 };
 
 const ARRIVAL_CODES = ['ARRIVES_UNSCHEDULED', 'ARRIVES_CANCELLED', 'ARRIVES_ENDED', 'ARRIVES_OFF', 'ARRIVES_PAUSED', 'ARRIVES_AS_HISTORY'];
-const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', ...ARRIVAL_CODES]);
-const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'BILLING_DETAILS_NOT_CARRIED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', ...ARRIVAL_CODES]);
+const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', 'PART_NOT_CARRIED', ...ARRIVAL_CODES]);
+const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'BILLING_DETAILS_NOT_CARRIED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'PART_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', ...ARRIVAL_CODES]);
 
 /** The statements that name a business area. An older export names some by a word that is a record type today. */
 const AREA_STATEMENTS: ReadonlySet<string> = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED']);
@@ -2058,12 +2088,12 @@ function clearedLinkTarget(exclusion: TenantExportExclusion): AmpEntityType | un
 }
 
 /**
- * A billing record type that the format carries arrives; only details of it stay behind.
+ * A billing record type that the format carries arrives; only details of it, or some of its records, stay behind.
  * Exports made before the details were named can only say that much.
  */
 function exclusionCopyCode({ code, entity, fields }: TenantExportExclusion): string | undefined {
   if (code !== 'FINANCIAL_HISTORY_UNSUPPORTED' || !entity || !Object.hasOwn(AMP_ENTITY_REFERENCES, entity)) return code;
-  if (fields) return 'DETAILS_NOT_CARRIED';
+  if (fields) return Object.hasOwn(LEFT_OUT_RECORD_LABELS, fields) ? 'PART_NOT_CARRIED' : 'DETAILS_NOT_CARRIED';
   return uncarriedArea(entity) ? code : 'BILLING_DETAILS_NOT_CARRIED';
 }
 
@@ -2090,7 +2120,7 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
     defaultValue: EXPORT_EXCLUSION_COPY[code as keyof typeof EXPORT_EXCLUSION_COPY],
     count: exclusion.count,
     entity: exclusion.entity ? exclusionSubject(exclusion.entity, translate, code) : undefined,
-    fields: code === 'DETAILS_NOT_CARRIED' ? detailNames(exclusion.fields!, translate) : undefined,
+    fields: code === 'DETAILS_NOT_CARRIED' || code === 'PART_NOT_CARRIED' ? detailNames(exclusion.fields!, translate) : undefined,
     target: target ? migrationEntityLabel(target, translate) : undefined,
   });
   const stays = code === 'RECORDS_NOT_CARRIED' && Object.hasOwn(STAY_BEHIND_REASONS, exclusion.entity!) ? exclusion.entity as keyof typeof STAY_BEHIND_REASONS : undefined;

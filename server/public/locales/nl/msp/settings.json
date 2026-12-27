@@ -2812,6 +2812,7 @@
         "REFERENCE_CLEARED": "{{entity}}: de koppeling met ‘{{target}}’ is gewist omdat het doel niet in deze export zit. De records zelf reizen mee.",
         "RECORDS_NOT_CARRIED": "{{entity}}: geen onderdeel van deze export. Deze records blijven in de geëxporteerde werkruimte.",
         "DETAILS_NOT_CARRIED": "{{entity}}: de records gaan mee zonder deze gegevens: {{fields}}.",
+        "PART_NOT_CARRIED": "{{entity}} ({{count}}): dit blijft in de geëxporteerde werkruimte: {{fields}}.",
         "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): komen geannuleerd aan, en terugkerende items herhalen zich niet meer.",
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): komen geannuleerd aan.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): komen als beëindigd aan; deelnemen is niet meer mogelijk.",
@@ -2825,6 +2826,7 @@
       "uncarriedAreas": {
         "contract_pricing": "Contractbundels, blokschema’s en eenheidsprijzen",
         "marketplace_pricing": "Marketplace-prijsregels en hoeveelheidskoppelingen van contracten",
+        "marketplace_quantity_updates": "Logboek van hoeveelheidswijzigingen uit marketplace-abonnementen",
         "discounts": "Kortingen",
         "contract_templates": "Contractsjablonen en voorinstellingen",
         "materials": "Ticket- en projectmaterialen",
@@ -2925,7 +2927,13 @@
         "inbound_defaults": "standaardwaarden voor inkomende tickets",
         "calendar": "agenda waarin ze staan",
         "document_template": "documentsjabloon waarmee ze zijn gemaakt",
-        "service_request": "serviceaanvraagvoorwaarde"
+        "service_request": "serviceaanvraagvoorwaarde",
+        "provider_offer_costs": "kosten die handmatig of uit een bestand zijn ingevoerd voor aanbiedingen van een verbonden provider",
+        "provider_cost_calculations": "prijzen die zijn berekend met de kosten van een verbonden provider",
+        "subscription_quantity_links": "koppelingen die hun hoeveelheid uit een abonnement van de provider halen, en hun problemen",
+        "open_marketplace_issues": "problemen die nog openstaan",
+        "draft_invoice_evidence": "gegevens van facturen die niet definitief zijn",
+        "provider_renewal_rules": "regels voor één verbinding, abonnement of aanbieding van een provider"
       },
       "limits": {
         "packageBytes": "De bestanden van deze tenant zijn samen {{actual}} bytes, meer dan de {{value}} bytes die één pakket mag bevatten.",
@@ -3869,7 +3877,21 @@
         "contract_line_presets": "Voorinstellingen voor contractregels",
         "contract_line_preset_services": "Diensten van voorinstellingen voor contractregels",
         "contract_line_preset_fixed_configs": "Instellingen voor vaste bedragen van voorinstellingen voor contractregels",
-        "contract_line_preset_prepaid_blocks": "Prepaid blokken van voorinstellingen voor contractregels"
+        "contract_line_preset_prepaid_blocks": "Prepaid blokken van voorinstellingen voor contractregels",
+        "marketplace_supplier_offers": "Marketplace-leveranciersaanbiedingen",
+        "marketplace_offer_costs": "Kosten van marketplace-leveranciersaanbiedingen",
+        "marketplace_pricing_policies": "Marketplace-prijsbeleid",
+        "marketplace_pricing_policy_versions": "Versies van marketplace-prijsbeleid",
+        "marketplace_pricing_assignments": "Marketplace-prijsregels van producten en contracten",
+        "marketplace_pricing_decisions": "Marketplace-prijsberekeningen",
+        "marketplace_pricing_publications": "Gepubliceerde marketplace-prijzen",
+        "marketplace_quantity_links": "Marketplace-hoeveelheidskoppelingen van contracten",
+        "marketplace_pricing_review_issues": "Problemen met marketplace-prijzen",
+        "marketplace_reconciliation_issues": "Problemen met marketplace-facturering",
+        "marketplace_reconciliation_issue_events": "Geschiedenis van problemen met marketplace-facturering",
+        "marketplace_invoice_evidence": "Marketplace-kosten en -marges van facturen",
+        "marketplace_invoice_evidence_segments": "Marketplace-kosten- en margeregels van facturen",
+        "marketplace_renewal_rules": "Regels voor marketplace-verlengingstermijnen"
       },
       "states": {
         "uploaded": "Geüpload",
@@ -3934,6 +3956,7 @@
         "AMP_29_REQUIRED": "Voor deze tabel is AMP 2.9.0 of hoger vereist.",
         "AMP_210_REQUIRED": "Voor deze tabel is AMP 2.10.0 of hoger vereist.",
         "AMP_211_REQUIRED": "Voor deze tabel is AMP 2.11.0 of hoger vereist.",
+        "AMP_212_REQUIRED": "Voor deze tabel is AMP 2.12.0 of hoger vereist.",
         "CONTRACT_DATE_INVALID": "Gebruik geldige contractdatums in de indeling YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "De einddatum van het contract ligt vóór de begindatum.",
         "TIME_ENTRY_DURATION_INVALID": "De duur van de tijdsvermelding moet een geheel aantal minuten tussen 0 en 2147483647 zijn.",
@@ -4365,6 +4388,15 @@
         "contracts": "Klantcontracten die zijn gekoppeld aan het sjabloon waarvan ze zijn gemaakt: {{number}}.",
         "currencies": "Andere valuta's van sjablonen waarin, net als in de geëxporteerde werkruimte, een bedrag ontbreekt dat een nieuw contract nodig heeft: {{number}}. Vul de prijzen in het sjabloon aan voordat u die valuta gebruikt.",
         "discounts": "Standaardkortingen voor een regel of dienst die in de geëxporteerde werkruimte is verwijderd: {{number}}. Corrigeer ze in het sjabloon voordat u er een contract van maakt."
+      },
+      "marketplacePricing": {
+        "title": "Marketplace-prijzen",
+        "policies": "Prijsbeleid: {{active}} actief, {{archived}} gearchiveerd.",
+        "assignments": "Prijsregels van producten en contracten: {{on}} actief, {{held}} wachten op een provider.",
+        "quantityLinks": "Hoeveelheidskoppelingen van contracten: {{on}} actief, {{held}} wachten op een provider.",
+        "waitsFor": "Regels die op een provider wachten, zijn uitgeschakeld aangekomen, omdat ze de aanbiedingen of abonnementen ervan noemen: {{names}}. Stel, nadat u de provider hier hebt verbonden, de aanbieding of het abonnement opnieuw in op het product of contractitem.",
+        "history": "Prijsberekeningen: {{calculations}}. Gepubliceerde prijzen: {{publications}}. Facturen met hun kosten en marges: {{invoices}}.",
+        "disagreements": "Marketplace-records die elkaar in de geëxporteerde werkruimte tegenspraken: {{number}}. Ze zijn ongewijzigd gekopieerd."
       },
       "adjustments": {
         "title": "Aangepast aan deze werkruimte",

@@ -2812,6 +2812,7 @@
         "REFERENCE_CLEARED": "{{entity}}: Die Verknüpfung mit „{{target}}“ wurde entfernt, weil ihr Ziel nicht in diesem Export enthalten ist. Die Datensätze selbst wandern mit.",
         "RECORDS_NOT_CARRIED": "{{entity}}: nicht Teil dieses Exports. Diese Datensätze bleiben im exportierten Arbeitsbereich.",
         "DETAILS_NOT_CARRIED": "{{entity}}: Die Datensätze werden ohne diese Angaben übertragen: {{fields}}.",
+        "PART_NOT_CARRIED": "{{entity}} ({{count}}): Im exportierten Arbeitsbereich bleiben: {{fields}}.",
         "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): kommen abgesagt an, und wiederkehrende wiederholen sich nicht mehr.",
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): kommen abgesagt an.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): kommen als beendet an; eine Teilnahme ist nicht mehr möglich.",
@@ -2825,6 +2826,7 @@
       "uncarriedAreas": {
         "contract_pricing": "Vertragskontingente, Blockpläne und Stückpreise",
         "marketplace_pricing": "Marketplace-Preisregeln und Mengenverknüpfungen von Verträgen",
+        "marketplace_quantity_updates": "Protokoll der Mengenänderungen aus Marketplace-Abonnements",
         "discounts": "Rabatte",
         "contract_templates": "Vertragsvorlagen und Voreinstellungen",
         "materials": "Ticket- und Projektmaterial",
@@ -2925,7 +2927,13 @@
         "inbound_defaults": "Standardwerte für eingehende Tickets",
         "calendar": "Kalender, in dem sie stehen",
         "document_template": "Dokumentvorlage, aus der sie erstellt wurden",
-        "service_request": "Bedingung zur Serviceanfrage"
+        "service_request": "Bedingung zur Serviceanfrage",
+        "provider_offer_costs": "von Hand oder aus einer Datei erfasste Kosten für Angebote eines verbundenen Anbieters",
+        "provider_cost_calculations": "Preise, die aus den Kosten eines verbundenen Anbieters berechnet wurden",
+        "subscription_quantity_links": "Verknüpfungen, die ihre Menge aus einem Abonnement des Anbieters übernehmen, und deren Probleme",
+        "open_marketplace_issues": "noch offene Probleme",
+        "draft_invoice_evidence": "Angaben zu Rechnungen, die nicht abgeschlossen sind",
+        "provider_renewal_rules": "Regeln für eine einzelne Verbindung, ein Abonnement oder ein Angebot eines Anbieters"
       },
       "limits": {
         "packageBytes": "Die Dateien dieses Mandanten umfassen {{actual}} Bytes, mehr als die {{value}} Bytes, die ein Paket aufnehmen kann.",
@@ -3869,7 +3877,21 @@
         "contract_line_presets": "Voreinstellungen für Vertragspositionen",
         "contract_line_preset_services": "Dienste der Voreinstellungen für Vertragspositionen",
         "contract_line_preset_fixed_configs": "Pauschaleinstellungen der Voreinstellungen für Vertragspositionen",
-        "contract_line_preset_prepaid_blocks": "Prepaid-Blöcke der Voreinstellungen für Vertragspositionen"
+        "contract_line_preset_prepaid_blocks": "Prepaid-Blöcke der Voreinstellungen für Vertragspositionen",
+        "marketplace_supplier_offers": "Marketplace-Lieferantenangebote",
+        "marketplace_offer_costs": "Kosten von Marketplace-Lieferantenangeboten",
+        "marketplace_pricing_policies": "Marketplace-Preisrichtlinien",
+        "marketplace_pricing_policy_versions": "Versionen von Marketplace-Preisrichtlinien",
+        "marketplace_pricing_assignments": "Marketplace-Preisregeln von Produkten und Verträgen",
+        "marketplace_pricing_decisions": "Marketplace-Preisberechnungen",
+        "marketplace_pricing_publications": "Veröffentlichte Marketplace-Preise",
+        "marketplace_quantity_links": "Marketplace-Mengenverknüpfungen von Verträgen",
+        "marketplace_pricing_review_issues": "Probleme bei Marketplace-Preisen",
+        "marketplace_reconciliation_issues": "Probleme bei der Marketplace-Abrechnung",
+        "marketplace_reconciliation_issue_events": "Verlauf der Probleme bei der Marketplace-Abrechnung",
+        "marketplace_invoice_evidence": "Marketplace-Kosten und -Margen von Rechnungen",
+        "marketplace_invoice_evidence_segments": "Marketplace-Kosten- und Margenzeilen von Rechnungen",
+        "marketplace_renewal_rules": "Regeln für Marketplace-Verlängerungsfristen"
       },
       "states": {
         "uploaded": "Hochgeladen",
@@ -3934,6 +3956,7 @@
         "AMP_29_REQUIRED": "Diese Tabelle erfordert AMP 2.9.0 oder höher.",
         "AMP_210_REQUIRED": "Diese Tabelle erfordert AMP 2.10.0 oder höher.",
         "AMP_211_REQUIRED": "Diese Tabelle erfordert AMP 2.11.0 oder höher.",
+        "AMP_212_REQUIRED": "Diese Tabelle erfordert AMP 2.12.0 oder höher.",
         "CONTRACT_DATE_INVALID": "Verwenden Sie gültige Vertragsdaten im Format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Der Vertrag endet vor seinem Beginn.",
         "TIME_ENTRY_DURATION_INVALID": "Die Dauer des Zeiteintrags muss eine ganze Zahl zwischen 0 und 2147483647 Minuten sein.",
@@ -4365,6 +4388,15 @@
         "contracts": "Kundenverträge, die mit ihrer Vorlage verknüpft sind: {{number}}.",
         "currencies": "Weitere Währungen von Vorlagen, denen wie im exportierten Arbeitsbereich ein für neue Verträge nötiger Betrag fehlt: {{number}}. Ergänzen Sie die Preise in der Vorlage, bevor Sie diese Währung verwenden.",
         "discounts": "Standardrabatte für eine Position oder einen Dienst, die im exportierten Arbeitsbereich gelöscht wurden: {{number}}. Korrigieren Sie sie in der Vorlage, bevor Sie daraus einen Vertrag erstellen."
+      },
+      "marketplacePricing": {
+        "title": "Marketplace-Preise",
+        "policies": "Preisrichtlinien: {{active}} aktiv, {{archived}} archiviert.",
+        "assignments": "Preisregeln von Produkten und Verträgen: {{on}} aktiv, {{held}} warten auf einen Anbieter.",
+        "quantityLinks": "Mengenverknüpfungen von Verträgen: {{on}} aktiv, {{held}} warten auf einen Anbieter.",
+        "waitsFor": "Regeln, die auf einen Anbieter warten, sind ausgeschaltet angekommen, weil sie dessen Angebote oder Abonnements nennen: {{names}}. Nachdem Sie den Anbieter hier verbunden haben, legen Sie das Angebot oder Abonnement am Produkt oder an der Vertragsposition erneut fest.",
+        "history": "Preisberechnungen: {{calculations}}. Veröffentlichte Preise: {{publications}}. Rechnungen mit ihren Kosten und Margen: {{invoices}}.",
+        "disagreements": "Marketplace-Datensätze, die sich im exportierten Arbeitsbereich widersprachen: {{number}}. Sie wurden unverändert kopiert."
       },
       "adjustments": {
         "title": "An diesen Arbeitsbereich angepasst",

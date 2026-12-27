@@ -2812,6 +2812,7 @@
         "REFERENCE_CLEARED": "{{entity}}: se borró el vínculo con «{{target}}» porque su destino no está en esta exportación. Los registros en sí viajan.",
         "RECORDS_NOT_CARRIED": "{{entity}}: no forma parte de esta exportación. Estos registros permanecen en el espacio de trabajo exportado.",
         "DETAILS_NOT_CARRIED": "{{entity}}: los registros viajan sin estos datos: {{fields}}.",
+        "PART_NOT_CARRIED": "{{entity}} ({{count}}): permanecen en el espacio de trabajo exportado: {{fields}}.",
         "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): llegan con el estado «cancelado» y ya no se repiten.",
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): llegan con el estado «cancelado».",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): llegan con el estado «finalizado» y ya no es posible unirse.",
@@ -2825,6 +2826,7 @@
       "uncarriedAreas": {
         "contract_pricing": "Bolsas de contrato, calendarios de bloques y precios por unidad",
         "marketplace_pricing": "Reglas de precios del marketplace y vínculos de cantidades de contratos",
+        "marketplace_quantity_updates": "Registro de cambios de cantidad tomados de suscripciones del marketplace",
         "discounts": "Descuentos",
         "contract_templates": "Plantillas y preajustes de contrato",
         "materials": "Materiales de tickets y proyectos",
@@ -2925,7 +2927,13 @@
         "inbound_defaults": "valores predeterminados de tickets entrantes",
         "calendar": "calendario en el que están",
         "document_template": "plantilla de documento de la que se crearon",
-        "service_request": "condición de solicitud de servicio"
+        "service_request": "condición de solicitud de servicio",
+        "provider_offer_costs": "costos introducidos a mano o desde un archivo para las ofertas de un proveedor conectado",
+        "provider_cost_calculations": "precios calculados con los costos de un proveedor conectado",
+        "subscription_quantity_links": "vínculos que toman su cantidad de una suscripción del proveedor, y sus incidencias",
+        "open_marketplace_issues": "incidencias que siguen abiertas",
+        "draft_invoice_evidence": "datos de facturas que no están finalizadas",
+        "provider_renewal_rules": "reglas para una conexión, suscripción u oferta de un proveedor"
       },
       "limits": {
         "packageBytes": "Los archivos de este inquilino suman {{actual}} bytes, más de los {{value}} bytes que puede contener un paquete.",
@@ -3869,7 +3877,21 @@
         "contract_line_presets": "Líneas de contrato preestablecidas",
         "contract_line_preset_services": "Servicios de las líneas de contrato preestablecidas",
         "contract_line_preset_fixed_configs": "Ajustes de tarifa fija de las líneas de contrato preestablecidas",
-        "contract_line_preset_prepaid_blocks": "Bloques prepagados de las líneas de contrato preestablecidas"
+        "contract_line_preset_prepaid_blocks": "Bloques prepagados de las líneas de contrato preestablecidas",
+        "marketplace_supplier_offers": "Ofertas de proveedores del marketplace",
+        "marketplace_offer_costs": "Costos de ofertas de proveedores del marketplace",
+        "marketplace_pricing_policies": "Políticas de precios del marketplace",
+        "marketplace_pricing_policy_versions": "Versiones de políticas de precios del marketplace",
+        "marketplace_pricing_assignments": "Reglas de precios del marketplace de productos y contratos",
+        "marketplace_pricing_decisions": "Cálculos de precios del marketplace",
+        "marketplace_pricing_publications": "Precios publicados del marketplace",
+        "marketplace_quantity_links": "Vínculos de cantidades del marketplace en contratos",
+        "marketplace_pricing_review_issues": "Incidencias de precios del marketplace",
+        "marketplace_reconciliation_issues": "Incidencias de facturación del marketplace",
+        "marketplace_reconciliation_issue_events": "Historial de incidencias de facturación del marketplace",
+        "marketplace_invoice_evidence": "Costos y márgenes del marketplace en facturas",
+        "marketplace_invoice_evidence_segments": "Líneas de costos y márgenes del marketplace en facturas",
+        "marketplace_renewal_rules": "Reglas de plazos de renovación del marketplace"
       },
       "states": {
         "uploaded": "Cargado",
@@ -3934,6 +3956,7 @@
         "AMP_29_REQUIRED": "Esta tabla requiere AMP 2.9.0 o una versión posterior.",
         "AMP_210_REQUIRED": "Esta tabla requiere AMP 2.10.0 o una versión posterior.",
         "AMP_211_REQUIRED": "Esta tabla requiere AMP 2.11.0 o una versión posterior.",
+        "AMP_212_REQUIRED": "Esta tabla requiere AMP 2.12.0 o una versión posterior.",
         "CONTRACT_DATE_INVALID": "Utilice fechas de contrato válidas con el formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "El contrato finaliza antes de su fecha de inicio.",
         "TIME_ENTRY_DURATION_INVALID": "La duración de la entrada de tiempo debe ser un número entero de minutos entre 0 y 2147483647.",
@@ -4365,6 +4388,15 @@
         "contracts": "Contratos de cliente vinculados a la plantilla con la que se crearon: {{number}}.",
         "currencies": "Otras monedas de plantillas a las que les falta un importe necesario para un contrato nuevo, igual que en el espacio de trabajo exportado: {{number}}. Complete los precios en la plantilla antes de usar esa moneda.",
         "discounts": "Descuentos predeterminados para una línea o un servicio que se eliminó en el espacio de trabajo exportado: {{number}}. Corríjalos en la plantilla antes de crear un contrato con ella."
+      },
+      "marketplacePricing": {
+        "title": "Precios del marketplace",
+        "policies": "Políticas de precios: {{active}} activas, {{archived}} archivadas.",
+        "assignments": "Reglas de precios de productos y contratos: {{on}} activas, {{held}} a la espera de un proveedor.",
+        "quantityLinks": "Vínculos de cantidades de contratos: {{on}} activos, {{held}} a la espera de un proveedor.",
+        "waitsFor": "Las reglas que esperan a un proveedor llegaron desactivadas, porque nombran sus ofertas o suscripciones: {{names}}. Después de conectar el proveedor aquí, vuelva a establecer la oferta o la suscripción en el producto o en el elemento del contrato.",
+        "history": "Cálculos de precios: {{calculations}}. Precios publicados: {{publications}}. Facturas con sus costos y márgenes: {{invoices}}.",
+        "disagreements": "Registros del marketplace que se contradecían en el espacio de trabajo exportado: {{number}}. Se copiaron tal como estaban."
       },
       "adjustments": {
         "title": "Cambiado para encajar en este espacio de trabajo",

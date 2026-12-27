@@ -18,6 +18,7 @@ import { nativeContent } from './contentReferences';
 import { reconcileCommerce } from './reconcileCommerce';
 import { reconcileContractUsage } from './reconcileContractUsage';
 import { reconcileContractTemplates } from './reconcileContractTemplates';
+import { reconcileMarketplacePricing } from './reconcileMarketplacePricing';
 import { arrivingRule } from './marketplaceRules';
 import { NAMES_ITSELF, restoredSlotKey, unnamedPurchase } from './workspaceAppliers';
 import { ownRows } from '../ownRows';
@@ -69,7 +70,7 @@ export interface ComparedRecord { entity?: string; payload?: Record<string, unkn
 /** Compare native rows with the immutable package projection, including on
  * resume. A skip is only acceptable when this job already owns the identity. */
 export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierContext, compared: ComparedRecord = {})
-  : Promise<Pick<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'commerce' | 'contractUsage' | 'contractTemplates' | 'adjustments'> & { notCarried?: string[] }> {
+  : Promise<Pick<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'commerce' | 'contractUsage' | 'contractTemplates' | 'marketplacePricing' | 'adjustments'> & { notCarried?: string[] }> {
   const transfer = context.targetPolicies?.transfer;
   if (!transfer) throw new Error('Transfer admission required');
   const tenantImport = tenantImportScope(context.targetPolicies);
@@ -351,7 +352,8 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
   const commerce = await reconcileCommerce(trx, context, counts, compared);
   const contractUsage = await reconcileContractUsage(trx, context, counts, compared);
   const contractTemplates = await reconcileContractTemplates(trx, context, counts);
-  const summary = { sha256: transfer.digest, packageId: transfer.packageId, counts, currencies, ...(commerce ? { commerce } : {}), ...(contractUsage ? { contractUsage } : {}), ...(contractTemplates ? { contractTemplates } : {}), adjustments: await importAdjustments(trx, context),
+  const marketplacePricing = await reconcileMarketplacePricing(trx, context, counts);
+  const summary = { sha256: transfer.digest, packageId: transfer.packageId, counts, currencies, ...(commerce ? { commerce } : {}), ...(contractUsage ? { contractUsage } : {}), ...(contractTemplates ? { contractTemplates } : {}), ...(marketplacePricing ? { marketplacePricing } : {}), adjustments: await importAdjustments(trx, context),
     ...(tenantImport ? await tenantImportSummary(trx, context, tenantImport) : { notCarried: ('notCarried' in transfer && transfer.notCarried) || [] }) };
   await own.table('migration_reports').where({ ...job, report_type: 'transfer' }).delete();
   await own.table('migration_reports').insert({ ...job, tenant: context.tenant, report_type: 'transfer', summary: JSON.stringify(summary) });
@@ -405,7 +407,7 @@ async function importAdjustments(trx: Knex.Transaction, { tenant, migrationJobId
 
 /** What an admin reads beside the reconciled totals: what did not come across, and what is theirs. */
 async function tenantImportSummary(trx: Knex.Transaction, context: ApplierContext, scope: TenantImportScope)
-  : Promise<Omit<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'commerce' | 'contractUsage' | 'contractTemplates' | 'adjustments'>> {
+  : Promise<Omit<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'commerce' | 'contractUsage' | 'contractTemplates' | 'marketplacePricing' | 'adjustments'>> {
   const { tenant, migrationJobId } = context;
   const baseline = await loadBaseline(trx, tenant, migrationJobId);
   return {

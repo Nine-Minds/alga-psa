@@ -88,7 +88,7 @@ describe('the sentence an admin reads', () => {
   it('translates every code the exporter can emit', () => {
     for (const code of Object.keys(EXPORT_EXCLUSION_COPY)) {
       const message = exportExclusionDetailMessage(
-        { reason: 'deferred', detail: 'server prose', code, entity: 'invoice_charges', count: 4, fields: ['DETAILS_NOT_CARRIED', 'FINANCIAL_HISTORY_UNSUPPORTED'].includes(code) ? 'due_date' : 'service_package_record_id' },
+        { reason: 'deferred', detail: 'server prose', code, entity: 'invoice_charges', count: 4, fields: ['DETAILS_NOT_CARRIED', 'PART_NOT_CARRIED', 'FINANCIAL_HISTORY_UNSUPPORTED'].includes(code) ? 'due_date' : 'service_package_record_id' },
         translate
       );
       expect(message, code).not.toContain('server prose');
@@ -117,6 +117,10 @@ describe('the sentence an admin reads', () => {
     expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'contract_templates')).toMatch(/^Contract templates and presets: the format does not carry/);
     expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'contract_template_prices', 'unmatched_prices'))
       .toBe('Contract template prices in further currencies: the records travel without these details: amounts that match nothing in their template.');
+    // Whole records that stay are named with their number.
+    expect(exportExclusionDetailMessage({ reason: 'deferred', detail: 'server prose', code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'marketplace_quantity_links', count: 3, fields: 'subscription_quantity_links' }, translate))
+      .toBe('Marketplace quantity links of contracts (3): these stay in the exported workspace: links that take their quantity from a provider subscription, and their issues.');
+    expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'marketplace_quantity_updates')).toMatch(/^Log of quantity changes taken from marketplace subscriptions: /);
     // An export made before areas existed stored the table.
     expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'sales_order_lines')).toMatch(/^Sales orders: /);
     // An area of an older export can have the name of a record type of this one.

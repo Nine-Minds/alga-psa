@@ -549,6 +549,23 @@ export interface ContractTemplateTotals {
   brokenDiscounts: number;
 }
 
+/** Marketplace pricing rules, as restored. */
+export interface MarketplacePricingTotals {
+  /** By state: active or archived. */
+  policies: Record<string, number>;
+  /** `held` wait for a provider that is not connected here; `on` work. The rest was off at the source. */
+  assignments: { on: number; held: number };
+  quantityLinks: { on: number; held: number };
+  /** The offers and subscriptions the held ones name, with their provider. */
+  waitsFor: { count: number; names: string[] };
+  calculations: number;
+  publications: number;
+  /** Finalized invoices with the costs and margins they were billed with. */
+  invoices: number;
+  /** Records that contradicted each other at the source. They are copied, not repaired. */
+  disagreements: number;
+}
+
 /** `transfer` on a tenant admin's import: what was restored, and everything that was not. */
 export interface TenantImportReport {
   sha256: string;
@@ -561,6 +578,8 @@ export interface TenantImportReport {
   contractUsage?: ContractUsageTotals;
   /** Absent when the package has neither templates nor presets. */
   contractTemplates?: ContractTemplateTotals;
+  /** Absent when the package has none of these records, or this installation has no marketplace. */
+  marketplacePricing?: MarketplacePricingTotals;
   /** Something was left out. The import is never called complete. */
   partial: boolean;
   gaps: TransferGap[];

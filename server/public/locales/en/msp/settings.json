@@ -2812,6 +2812,7 @@
         "REFERENCE_CLEARED": "{{entity}}: the link to “{{target}}” was cleared because its target is not in this export. The records themselves travel.",
         "RECORDS_NOT_CARRIED": "{{entity}}: not part of this export. These records stay in the exported workspace.",
         "DETAILS_NOT_CARRIED": "{{entity}}: the records travel without these details: {{fields}}.",
+        "PART_NOT_CARRIED": "{{entity}} ({{count}}): these stay in the exported workspace: {{fields}}.",
         "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): they arrive cancelled, and repeating ones no longer repeat.",
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): they arrive cancelled.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): they arrive as ended and cannot be joined.",
@@ -2825,6 +2826,7 @@
       "uncarriedAreas": {
         "contract_pricing": "Contract buckets, block schedules and unit pricing",
         "marketplace_pricing": "Marketplace pricing rules and contract quantity links",
+        "marketplace_quantity_updates": "Log of quantity changes taken from marketplace subscriptions",
         "discounts": "Discounts",
         "contract_templates": "Contract templates and presets",
         "materials": "Ticket and project materials",
@@ -2925,7 +2927,13 @@
         "inbound_defaults": "inbound ticket defaults",
         "calendar": "calendar they are on",
         "document_template": "document template they were made from",
-        "service_request": "service request condition"
+        "service_request": "service request condition",
+        "provider_offer_costs": "costs entered by hand or from a file for the offers of a connected provider",
+        "provider_cost_calculations": "prices calculated from the costs of a connected provider",
+        "subscription_quantity_links": "links that take their quantity from a provider subscription, and their issues",
+        "open_marketplace_issues": "issues that are still open",
+        "draft_invoice_evidence": "details of invoices that are not finalized",
+        "provider_renewal_rules": "rules for one connection, subscription or offer of a provider"
       },
       "limits": {
         "packageBytes": "The files in this tenant total {{actual}} bytes, more than the {{value}} bytes one package may hold.",
@@ -3869,7 +3877,21 @@
         "contract_line_presets": "Contract line presets",
         "contract_line_preset_services": "Contract line preset services",
         "contract_line_preset_fixed_configs": "Fixed-fee settings of contract line presets",
-        "contract_line_preset_prepaid_blocks": "Prepaid blocks of contract line presets"
+        "contract_line_preset_prepaid_blocks": "Prepaid blocks of contract line presets",
+        "marketplace_supplier_offers": "Marketplace supplier offers",
+        "marketplace_offer_costs": "Costs of marketplace supplier offers",
+        "marketplace_pricing_policies": "Marketplace pricing policies",
+        "marketplace_pricing_policy_versions": "Versions of marketplace pricing policies",
+        "marketplace_pricing_assignments": "Marketplace pricing rules of products and contracts",
+        "marketplace_pricing_decisions": "Marketplace price calculations",
+        "marketplace_pricing_publications": "Published marketplace prices",
+        "marketplace_quantity_links": "Marketplace quantity links of contracts",
+        "marketplace_pricing_review_issues": "Marketplace pricing issues",
+        "marketplace_reconciliation_issues": "Marketplace billing issues",
+        "marketplace_reconciliation_issue_events": "History of marketplace billing issues",
+        "marketplace_invoice_evidence": "Marketplace costs and margins of invoices",
+        "marketplace_invoice_evidence_segments": "Marketplace cost and margin lines of invoices",
+        "marketplace_renewal_rules": "Marketplace renewal window rules"
       },
       "states": {
         "uploaded": "Uploaded",
@@ -3934,6 +3956,7 @@
         "AMP_29_REQUIRED": "This table requires AMP 2.9.0 or later.",
         "AMP_210_REQUIRED": "This table requires AMP 2.10.0 or later.",
         "AMP_211_REQUIRED": "This table requires AMP 2.11.0 or later.",
+        "AMP_212_REQUIRED": "This table requires AMP 2.12.0 or later.",
         "CONTRACT_DATE_INVALID": "Use valid contract dates in YYYY-MM-DD format.",
         "CONTRACT_DATE_ORDER": "The contract ends before it starts.",
         "TIME_ENTRY_DURATION_INVALID": "The time entry duration must be a whole number of minutes from 0 to 2147483647.",
@@ -4365,6 +4388,15 @@
         "contracts": "Client contracts linked to the template they were made from: {{number}}.",
         "currencies": "Further currencies of templates that lack an amount a new contract needs, as in the exported workspace: {{number}}. Complete the prices in the template before you use that currency.",
         "discounts": "Default discounts for a line or service that was deleted in the exported workspace: {{number}}. Correct them in the template before you make a contract from it."
+      },
+      "marketplacePricing": {
+        "title": "Marketplace pricing",
+        "policies": "Pricing policies: {{active}} active, {{archived}} archived.",
+        "assignments": "Pricing rules of products and contracts: {{on}} active, {{held}} waiting for a provider.",
+        "quantityLinks": "Quantity links of contracts: {{on}} active, {{held}} waiting for a provider.",
+        "waitsFor": "Rules that wait for a provider arrived switched off, because they name its offers or subscriptions: {{names}}. After you connect the provider here, set the offer or subscription again on the product or contract item.",
+        "history": "Price calculations: {{calculations}}. Published prices: {{publications}}. Invoices with their costs and margins: {{invoices}}.",
+        "disagreements": "Marketplace records that contradicted each other in the exported workspace: {{number}}. They were copied as they were."
       },
       "adjustments": {
         "title": "Changed to fit this workspace",

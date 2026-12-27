@@ -264,6 +264,23 @@ describe('the screens of a full tenant import', () => {
     expect(said()).not.toContain('Contract templates and presets');
   });
 
+  it('counts marketplace pricing rules, and names what the switched-off ones wait for', async () => {
+    const marketplacePricing = { policies: { active: 2, archived: 1 }, assignments: { on: 3, held: 1 }, quantityLinks: { on: 0, held: 4 }, waitsFor: { count: 3, names: ['Backup, yearly (example_provider)', 'Seats (example_provider)'] },
+      calculations: 1200, publications: 7, invoices: 5, disagreements: 2 };
+    await show('confirm', { review: review(), report: { ...report, marketplacePricing }, held: true }, { state: 'completed' });
+    for (const text of ['Marketplace pricing', 'Pricing policies: 2 active, 1 archived.', 'Pricing rules of products and contracts: 3 active, 1 waiting for a provider.', 'Quantity links of contracts: 0 active, 4 waiting for a provider.',
+      'they name its offers or subscriptions: Backup, yearly (example_provider), Seats (example_provider), …. After you connect the provider here, set the offer or subscription again',
+      'Price calculations: 1,200. Published prices: 7. Invoices with their costs and margins: 5.', 'contradicted each other in the exported workspace: 2.']) expect(said()).toContain(text);
+    cleanup();
+    const none = { on: 0, held: 0 };
+    await show('confirm', { review: review(), report: { ...report, marketplacePricing: { ...marketplacePricing, assignments: none, quantityLinks: none, waitsFor: { count: 0, names: [] }, calculations: 0, publications: 0, invoices: 0, disagreements: 0 } }, held: true }, { state: 'completed' });
+    expect(said()).toContain('Pricing policies: 2 active, 1 archived.');
+    expect(said()).not.toMatch(/waiting for a provider|Rules that wait|Price calculations|contradicted each other/);
+    cleanup();
+    await show('confirm', { review: review(), report, held: true }, { state: 'completed' });
+    expect(said()).not.toContain('Marketplace pricing');
+  });
+
   it('shows hours, usage and discounts of contracts, and says when bucket periods were off at the source', async () => {
     const contractUsage = { buckets: { used: '236.25', overage: '40.75', rolledOver: '30', periodsOffHistory: 2 }, prepaid: { purchased: '72000', remaining: '340', scheduled: 1 }, usage: { recorded: '1140', billed: '100' }, discounts: 4 };
     await show('confirm', { review: review(), report: { ...report, contractUsage }, held: true }, { state: 'completed' });

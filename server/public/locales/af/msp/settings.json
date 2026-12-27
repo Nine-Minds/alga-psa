@@ -2812,6 +2812,7 @@
         "REFERENCE_CLEARED": "{{entity}}: die skakel na “{{target}}” is uitgevee omdat die teiken nie in hierdie uitvoer is nie. Die rekords self reis saam.",
         "RECORDS_NOT_CARRIED": "{{entity}}: nie deel van hierdie uitvoer nie. Hierdie rekords bly in die uitgevoerde werkruimte.",
         "DETAILS_NOT_CARRIED": "{{entity}}: die rekords reis sonder hierdie besonderhede: {{fields}}.",
+        "PART_NOT_CARRIED": "{{entity}} ({{count}}): dit bly in die uitgevoerde werkruimte: {{fields}}.",
         "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): kom gekanselleer aan, en herhalendes herhaal nie meer nie.",
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): kom gekanselleer aan.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): kom as beëindig aan en niemand kan meer daarby aansluit nie.",
@@ -2825,6 +2826,7 @@
       "uncarriedAreas": {
         "contract_pricing": "Kontrakbondels, blokskedules en eenheidspryse",
         "marketplace_pricing": "Marketplace-prysreëls en hoeveelheidskoppelings vir kontrakte",
+        "marketplace_quantity_updates": "Logboek van hoeveelheidsveranderinge uit marketplace-intekeninge",
         "discounts": "Afslag",
         "contract_templates": "Kontraksjablone en voorafinstellings",
         "materials": "Kaartjie- en projekmateriaal",
@@ -2925,7 +2927,13 @@
         "inbound_defaults": "verstekwaardes vir inkomende kaartjies",
         "calendar": "kalender waarop dit is",
         "document_template": "dokumentsjabloon waarmee dit gemaak is",
-        "service_request": "diensversoekvoorwaarde"
+        "service_request": "diensversoekvoorwaarde",
+        "provider_offer_costs": "koste wat met die hand of uit ’n lêer ingevoer is vir die aanbiedinge van ’n gekoppelde verskaffer",
+        "provider_cost_calculations": "pryse wat uit die koste van ’n gekoppelde verskaffer bereken is",
+        "subscription_quantity_links": "koppelings wat hul hoeveelheid uit ’n intekening van die verskaffer kry, en hul probleme",
+        "open_marketplace_issues": "probleme wat nog oop is",
+        "draft_invoice_evidence": "besonderhede van fakture wat nie gefinaliseer is nie",
+        "provider_renewal_rules": "reëls vir een verbinding, intekening of aanbieding van ’n verskaffer"
       },
       "limits": {
         "packageBytes": "Die lêers in hierdie huurder kom op {{actual}} grepe te staan, meer as die {{value}} grepe wat een pakket mag hou.",
@@ -3869,7 +3877,21 @@
         "contract_line_presets": "Voorafinstellings vir kontrakreëls",
         "contract_line_preset_services": "Dienste van voorafinstellings vir kontrakreëls",
         "contract_line_preset_fixed_configs": "Vastefooi-instellings van voorafinstellings vir kontrakreëls",
-        "contract_line_preset_prepaid_blocks": "Voorafbetaalde blokke van voorafinstellings vir kontrakreëls"
+        "contract_line_preset_prepaid_blocks": "Voorafbetaalde blokke van voorafinstellings vir kontrakreëls",
+        "marketplace_supplier_offers": "Marketplace-verskafferaanbiedinge",
+        "marketplace_offer_costs": "Koste van marketplace-verskafferaanbiedinge",
+        "marketplace_pricing_policies": "Marketplace-prysbeleide",
+        "marketplace_pricing_policy_versions": "Weergawes van marketplace-prysbeleide",
+        "marketplace_pricing_assignments": "Marketplace-prysreëls van produkte en kontrakte",
+        "marketplace_pricing_decisions": "Marketplace-prysberekeninge",
+        "marketplace_pricing_publications": "Gepubliseerde marketplace-pryse",
+        "marketplace_quantity_links": "Marketplace-hoeveelheidskoppelings van kontrakte",
+        "marketplace_pricing_review_issues": "Probleme met marketplace-pryse",
+        "marketplace_reconciliation_issues": "Probleme met marketplace-fakturering",
+        "marketplace_reconciliation_issue_events": "Geskiedenis van probleme met marketplace-fakturering",
+        "marketplace_invoice_evidence": "Marketplace-koste en -marges van fakture",
+        "marketplace_invoice_evidence_segments": "Marketplace-koste- en -margereëls van fakture",
+        "marketplace_renewal_rules": "Reëls vir marketplace-hernuwingstydperke"
       },
       "states": {
         "uploaded": "Opgelaai",
@@ -3934,6 +3956,7 @@
         "AMP_29_REQUIRED": "Hierdie tabel vereis AMP 2.9.0 of later.",
         "AMP_210_REQUIRED": "Hierdie tabel vereis AMP 2.10.0 of later.",
         "AMP_211_REQUIRED": "Hierdie tabel vereis AMP 2.11.0 of later.",
+        "AMP_212_REQUIRED": "Hierdie tabel vereis AMP 2.12.0 of later.",
         "CONTRACT_DATE_INVALID": "Gebruik geldige kontrakdatums in die formaat YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Die kontrak eindig voordat dit begin.",
         "TIME_ENTRY_DURATION_INVALID": "Die tydsduur moet ’n heelgetal tussen 0 en 2147483647 minute wees.",
@@ -4365,6 +4388,15 @@
         "contracts": "Kliëntkontrakte wat gekoppel is aan die sjabloon waaruit hulle geskep is: {{number}}.",
         "currencies": "Ander geldeenhede van sjablone waarin, soos in die uitgevoerde werkruimte, ’n bedrag ontbreek wat ’n nuwe kontrak nodig het: {{number}}. Voltooi die pryse in die sjabloon voordat daardie geldeenheid gebruik word.",
         "discounts": "Verstekafslag vir ’n reël of diens wat in die uitgevoerde werkruimte geskrap is: {{number}}. Stel dit in die sjabloon reg voordat ’n kontrak daaruit geskep word."
+      },
+      "marketplacePricing": {
+        "title": "Marketplace-pryse",
+        "policies": "Prysbeleide: {{active}} aktief, {{archived}} geargiveer.",
+        "assignments": "Prysreëls van produkte en kontrakte: {{on}} aktief, {{held}} wag vir ’n verskaffer.",
+        "quantityLinks": "Hoeveelheidskoppelings van kontrakte: {{on}} aktief, {{held}} wag vir ’n verskaffer.",
+        "waitsFor": "Reëls wat vir ’n verskaffer wag, het afgeskakel aangekom omdat hulle sy aanbiedinge of intekeninge noem: {{names}}. Nadat die verskaffer hier gekoppel is, stel die aanbieding of intekening weer op die produk of kontrakitem.",
+        "history": "Prysberekeninge: {{calculations}}. Gepubliseerde pryse: {{publications}}. Fakture met hul koste en marges: {{invoices}}.",
+        "disagreements": "Marketplace-rekords wat mekaar in die uitgevoerde werkruimte weerspreek het: {{number}}. Hulle is gekopieer soos hulle was."
       },
       "adjustments": {
         "title": "Verander om by hierdie werkruimte te pas",

@@ -262,6 +262,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
           <Commerce report={report} />
           <ContractUsage report={report} />
           <ContractTemplates report={report} />
+          <MarketplacePricing report={report} />
           <GapList gaps={report.gaps} title={t('importExport.tenantImport.confirm.gaps', { defaultValue: 'What did not come across as it was' })}
             text={view.started ? t('importExport.tenantImport.confirm.acceptedBy', { defaultValue: 'Accepted by {{name}} on {{date}}.', name: view.started.by, date: when(view.started.at) }) : undefined} />
           <Adjustments report={report} />
@@ -637,6 +638,31 @@ const ContractTemplates = ({ report }: { report: TenantImportReport }): React.JS
           defaultValue: 'Default discounts for a line or service that was deleted in the exported workspace: {{number}}. Correct them in the template before you make a contract from it.',
           number: count(brokenDiscounts) })}</p>
       )}
+    </Section>
+  );
+};
+
+/** Pricing rules of the marketplace. The ones that need a provider wait for it, and are named so that an admin can set them again. */
+const MarketplacePricing = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
+  const { t, i18n } = useTranslation('msp/settings');
+  if (!report.marketplacePricing) return null;
+  const { policies, assignments, quantityLinks, waitsFor, calculations, publications, invoices, disagreements } = report.marketplacePricing;
+  const count = (value = 0) => formatMigrationCount(value, i18n.language);
+  const lines = [
+    (policies.active || policies.archived) && t('importExport.tenantImport.marketplacePricing.policies', { defaultValue: 'Pricing policies: {{active}} active, {{archived}} archived.', active: count(policies.active), archived: count(policies.archived) }),
+    (assignments.on || assignments.held) && t('importExport.tenantImport.marketplacePricing.assignments', { defaultValue: 'Pricing rules of products and contracts: {{on}} active, {{held}} waiting for a provider.', on: count(assignments.on), held: count(assignments.held) }),
+    (quantityLinks.on || quantityLinks.held) && t('importExport.tenantImport.marketplacePricing.quantityLinks', { defaultValue: 'Quantity links of contracts: {{on}} active, {{held}} waiting for a provider.', on: count(quantityLinks.on), held: count(quantityLinks.held) }),
+    waitsFor.count && t('importExport.tenantImport.marketplacePricing.waitsFor', {
+      defaultValue: 'Rules that wait for a provider arrived switched off, because they name its offers or subscriptions: {{names}}. After you connect the provider here, set the offer or subscription again on the product or contract item.',
+      names: `${waitsFor.names.join(', ')}${waitsFor.names.length < waitsFor.count ? ', …' : ''}` }),
+    (calculations || publications || invoices) && t('importExport.tenantImport.marketplacePricing.history', { defaultValue: 'Price calculations: {{calculations}}. Published prices: {{publications}}. Invoices with their costs and margins: {{invoices}}.',
+      calculations: count(calculations), publications: count(publications), invoices: count(invoices) }),
+    disagreements && t('importExport.tenantImport.marketplacePricing.disagreements', { defaultValue: 'Marketplace records that contradicted each other in the exported workspace: {{number}}. They were copied as they were.', number: count(disagreements) }),
+  ].filter((line): line is string => typeof line === 'string');
+  if (!lines.length) return null;
+  return (
+    <Section title={t('importExport.tenantImport.marketplacePricing.title', { defaultValue: 'Marketplace pricing' })}>
+      {lines.map(line => <p key={line} className="text-sm">{line}</p>)}
     </Section>
   );
 };

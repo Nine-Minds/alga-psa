@@ -2812,6 +2812,7 @@
         "REFERENCE_CLEARED": "{{entity}}: länken till ”{{target}}” rensades eftersom målet inte finns i den här exporten. Själva posterna följer med.",
         "RECORDS_NOT_CARRIED": "{{entity}}: ingår inte i den här exporten. Posterna finns kvar i den exporterade arbetsytan.",
         "DETAILS_NOT_CARRIED": "{{entity}}: posterna följer med utan dessa uppgifter: {{fields}}.",
+        "PART_NOT_CARRIED": "{{entity}} ({{count}}): det här stannar i den exporterade arbetsytan: {{fields}}.",
         "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): kommer in som avbokade, och återkommande upprepas inte längre.",
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): kommer in som avbokade.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): kommer in som avslutade och det går inte att delta.",
@@ -2825,6 +2826,7 @@
       "uncarriedAreas": {
         "contract_pricing": "Avtalspotter, blockscheman och styckpriser",
         "marketplace_pricing": "Prisregler för marketplace och kvantitetskopplingar för avtal",
+        "marketplace_quantity_updates": "Logg över kvantitetsändringar från prenumerationer i marketplace",
         "discounts": "Rabatter",
         "contract_templates": "Avtalsmallar och förinställningar",
         "materials": "Material för ärenden och projekt",
@@ -2925,7 +2927,13 @@
         "inbound_defaults": "standardvärden för inkommande ärenden",
         "calendar": "kalender de finns i",
         "document_template": "dokumentmall de skapades från",
-        "service_request": "villkor för tjänstebegäran"
+        "service_request": "villkor för tjänstebegäran",
+        "provider_offer_costs": "kostnader som har angetts för hand eller från en fil för en ansluten leverantörs erbjudanden",
+        "provider_cost_calculations": "priser som har beräknats från en ansluten leverantörs kostnader",
+        "subscription_quantity_links": "kopplingar som hämtar kvantiteten från en prenumeration hos leverantören, och deras ärenden",
+        "open_marketplace_issues": "ärenden som fortfarande är öppna",
+        "draft_invoice_evidence": "uppgifter om fakturor som inte är slutförda",
+        "provider_renewal_rules": "regler för en enskild anslutning, prenumeration eller ett erbjudande hos en leverantör"
       },
       "limits": {
         "packageBytes": "Filerna i organisationen uppgår till {{actual}} byte, mer än de {{value}} byte ett paket får innehålla.",
@@ -3869,7 +3877,21 @@
         "contract_line_presets": "Förinställningar för avtalsrader",
         "contract_line_preset_services": "Tjänster i förinställningar för avtalsrader",
         "contract_line_preset_fixed_configs": "Inställningar för fasta avgifter i förinställningar för avtalsrader",
-        "contract_line_preset_prepaid_blocks": "Förbetalda block i förinställningar för avtalsrader"
+        "contract_line_preset_prepaid_blocks": "Förbetalda block i förinställningar för avtalsrader",
+        "marketplace_supplier_offers": "Leverantörserbjudanden i marketplace",
+        "marketplace_offer_costs": "Kostnader för leverantörserbjudanden i marketplace",
+        "marketplace_pricing_policies": "Prispolicyer för marketplace",
+        "marketplace_pricing_policy_versions": "Versioner av prispolicyer för marketplace",
+        "marketplace_pricing_assignments": "Prisregler för marketplace på produkter och avtal",
+        "marketplace_pricing_decisions": "Prisberäkningar för marketplace",
+        "marketplace_pricing_publications": "Publicerade priser för marketplace",
+        "marketplace_quantity_links": "Kvantitetskopplingar för marketplace i avtal",
+        "marketplace_pricing_review_issues": "Prisärenden för marketplace",
+        "marketplace_reconciliation_issues": "Faktureringsärenden för marketplace",
+        "marketplace_reconciliation_issue_events": "Historik för faktureringsärenden för marketplace",
+        "marketplace_invoice_evidence": "Kostnader och marginaler för marketplace på fakturor",
+        "marketplace_invoice_evidence_segments": "Kostnads- och marginalrader för marketplace på fakturor",
+        "marketplace_renewal_rules": "Regler för förnyelsefrister i marketplace"
       },
       "states": {
         "uploaded": "Uppladdad",
@@ -3934,6 +3956,7 @@
         "AMP_29_REQUIRED": "Den här tabellen kräver AMP 2.9.0 eller senare.",
         "AMP_210_REQUIRED": "Den här tabellen kräver AMP 2.10.0 eller senare.",
         "AMP_211_REQUIRED": "Den här tabellen kräver AMP 2.11.0 eller senare.",
+        "AMP_212_REQUIRED": "Den här tabellen kräver AMP 2.12.0 eller senare.",
         "CONTRACT_DATE_INVALID": "Använd giltiga avtalsdatum i formatet YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Avtalet löper ut innan det börjar gälla.",
         "TIME_ENTRY_DURATION_INVALID": "Tidpostens längd måste vara ett helt antal minuter mellan 0 och 2147483647.",
@@ -4365,6 +4388,15 @@
         "contracts": "Kundavtal som är länkade till mallen de skapades från: {{number}}.",
         "currencies": "Andra valutor i mallar som, precis som i den exporterade arbetsytan, saknar ett belopp som ett nytt avtal behöver: {{number}}. Komplettera priserna i mallen innan du använder den valutan.",
         "discounts": "Standardrabatter för en rad eller tjänst som har tagits bort i den exporterade arbetsytan: {{number}}. Rätta dem i mallen innan du skapar ett avtal från den."
+      },
+      "marketplacePricing": {
+        "title": "Priser för marketplace",
+        "policies": "Prispolicyer: {{active}} aktiva, {{archived}} arkiverade.",
+        "assignments": "Prisregler för produkter och avtal: {{on}} aktiva, {{held}} väntar på en leverantör.",
+        "quantityLinks": "Kvantitetskopplingar i avtal: {{on}} aktiva, {{held}} väntar på en leverantör.",
+        "waitsFor": "Regler som väntar på en leverantör kom hit avstängda, eftersom de anger leverantörens erbjudanden eller prenumerationer: {{names}}. När du har anslutit leverantören här anger du erbjudandet eller prenumerationen på nytt på produkten eller avtalsposten.",
+        "history": "Prisberäkningar: {{calculations}}. Publicerade priser: {{publications}}. Fakturor med kostnader och marginaler: {{invoices}}.",
+        "disagreements": "Poster för marketplace som motsade varandra i den exporterade arbetsytan: {{number}}. De kopierades som de var."
       },
       "adjustments": {
         "title": "Ändrat för att passa den här arbetsytan",
