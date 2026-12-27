@@ -6,6 +6,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createTestApiKey } from '../e2e/utils/apiTestHelpers';
+import type { ScopeConstraint } from '@alga-psa/authorization/kernel';
 import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
 
 const connection = vi.hoisted(() => ({ db: undefined as Knex | undefined, tenant: '' }));
@@ -83,13 +84,13 @@ async function createCaller(actions: string[]) {
   return { userId, apiKey: key.api_key, apiKeyId: key.api_key_id };
 }
 
-async function grantBundle(caller: { userId: string; apiKeyId: string }, clientIds: string[], actions = ['read'], redactedFields: string[] = []) {
+async function grantBundle(caller: { userId: string; apiKeyId: string }, clientIds: string[], actions = ['read'], redactedFields: string[] = [], constraints: ScopeConstraint[] = [], sameTeam = false) {
   const bundle = await createAuthorizationBundle(connection.db!, { tenant, name: `Asset scope ${randomUUID()}`, actorUserId: caller.userId });
   for (const action of actions) {
     await upsertBundleRule(connection.db!, {
       tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
-      resourceType: 'asset', action, templateKey: 'selected_clients',
-      config: { selectedClientIds: clientIds, redactedFields }, actorUserId: caller.userId,
+      resourceType: 'asset', action, templateKey: sameTeam ? 'same_team' : 'selected_clients',
+      config: sameTeam ? {} : { selectedClientIds: clientIds, redactedFields, constraints }, actorUserId: caller.userId,
     });
   }
   await publishBundleRevision(connection.db! as any, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: caller.userId });
@@ -114,6 +115,15 @@ async function createAsset(clientId: string, name: string) {
   const assetId = randomUUID();
   await insertTestAssets(connection.db!, { tenant, asset_id: assetId, asset_tag: `TAG-${assetId}`, serial_number: `SER-${assetId}`, name, status: 'active', asset_type: 'workstation', client_id: clientId, created_at: db.fn.now(), updated_at: db.fn.now() });
   return assetId;
+}
+
+async function assignTeam(userId: string, assetIds: string[]) {
+  const teamId = randomUUID();
+  await table('teams').insert({ tenant, team_id: teamId, team_name: 'Authorization fixtures', manager_id: userId });
+  await table('team_members').insert({ tenant, team_id: teamId, user_id: userId });
+  await table('asset_associations').insert(assetIds.map((asset_id) => ({
+    tenant, asset_id, entity_type: 'team', entity_id: teamId, created_by: userId,
+  })));
 }
 
 beforeAll(async () => {
@@ -238,6 +248,266 @@ describe('asset API-key authorization through public routes and migrated Postgre
       expect((await stats.json()).data.total_assets).toBe(1);
     } finally { globalThis.__algaAuthorizationKernelSingleton = previousKernel; }
   }, 180_000);
+
+  it('T002 uses explicit client constraints for asset list counts and by-id visibility', async () => {
+    const { a, b } = await clients();
+    const allowed = await createAsset(a, 'Visible asset');
+    const hidden = await createAsset(b, 'Hidden asset');
+    const caller = await createCaller(['read']);
+    await grantBundle(caller, [a, b], ['read'], [], [{ field: 'client_id', operator: 'eq', value: a }]);
+    const previousKernel = globalThis.__algaAuthorizationKernelSingleton;
+    const { createEnterpriseAuthorizationKernel } = await import('../../../../ee/server/src/lib/authorization/kernel');
+    globalThis.__algaAuthorizationKernelSingleton = await createEnterpriseAuthorizationKernel();
+    try {
+      const list = await invoke(assetGet, request(caller, '/api/v1/assets'));
+      expect(list.status).toBe(200);
+      const body = await list.json();
+      expect(body.data.map((row: { asset_id: string }) => row.asset_id)).toEqual([allowed]);
+      expect(body.pagination.total).toBe(1);
+      expect(JSON.stringify(body)).not.toContain('Hidden asset');
+      for (const [id, status] of [[allowed, 200], [hidden, 404], [randomUUID(), 404]] as const) {
+        expect((await invoke(assetItemGet, request(caller, `/api/v1/assets/${id}`), { id })).status).toBe(status);
+      }
+    } finally {
+      globalThis.__algaAuthorizationKernelSingleton = previousKernel;
+    }
+  });
+
+  it('T004/T011 requires the key’s update decision for custody while preserving read access', async () => {
+    const { a, b } = await clients();
+    const allowed = await createAsset(a, 'Custody allowed');
+    const hidden = await createAsset(b, 'Custody read-only');
+    const full = await createCaller(['read', 'update']);
+    const key = await createTestApiKey(connection.db!, full.userId, tenant);
+    const narrow = { ...full, apiKey: key.api_key, apiKeyId: key.api_key_id };
+    await grantBundle(narrow, [a], ['update']);
+    const routes = await import('../../app/api/v1/assets/[id]/custody/route');
+    const events = await import('../../app/api/v1/assets/[id]/custody/events/route');
+    const locationId = randomUUID();
+    await table('stock_locations').insert({ tenant, location_id: locationId, name: 'Test bench', location_type: 'office', is_active: true });
+    const open = (id: string, caller = narrow) => invoke(routes.POST, request(caller,
+      `/api/v1/assets/${id}/custody`, 'POST', { purpose: 'repair', location_id: locationId }), { id });
+    const snapshot = async () => Promise.all([
+      table('assets').whereIn('asset_id', [allowed, hidden]).orderBy('asset_id'),
+      table('asset_custody').orderBy('custody_id'),
+      table('asset_custody_events').orderBy('event_id'),
+      table('document_associations').orderBy('association_id'),
+    ]);
+    const record = (id: string) => invoke(events.POST, request(narrow, `/api/v1/assets/${id}/custody/events`, 'POST',
+      { event_type: 'returned' }), { id });
+    const before = await snapshot();
+    expect((await open(hidden)).status).toBe(404);
+    expect((await open(randomUUID())).status).toBe(404);
+    // A read-only key cannot use the event endpoint to distinguish an absent episode.
+    expect((await record(hidden)).status).toBe(404);
+    expect(await snapshot()).toEqual(before);
+    const reader = await createCaller(['read']);
+    expect((await open(hidden, reader)).status).toBe(403);
+    expect((await open(allowed)).status).toBe(201);
+    expect((await open(hidden, full)).status).toBe(201);
+    expect((await invoke(routes.GET, request(narrow, `/api/v1/assets/${hidden}/custody`), { id: hidden })).status).toBe(200);
+    const beforeEvent = await snapshot();
+    expect((await record(hidden)).status).toBe(404);
+    expect(await snapshot()).toEqual(beforeEvent);
+    expect((await record(allowed)).status).toBe(201);
+  }, 30_000);
+
+  it('T014 filters audit snapshots and rejects a narrowed completion without touching history or assets', async () => {
+    const { a } = await clients();
+    const allowed = await createAsset(a, 'Visible audit device');
+    const denied = await createAsset(a, 'Hidden audit device');
+    const full = await createCaller(['read', 'update']);
+    await assignTeam(full.userId, [allowed]);
+    const key = await createTestApiKey(connection.db!, full.userId, tenant);
+    const narrow = { ...full, apiKey: key.api_key, apiKeyId: key.api_key_id };
+    await grantBundle(narrow, [a], ['update'], [], [], true);
+    const audits = await import('../../app/api/v1/asset-audits/route');
+    const details = await import('../../app/api/v1/asset-audits/[id]/route');
+    const items = await import('../../app/api/v1/asset-audits/[id]/items/route');
+    const completion = await import('../../app/api/v1/asset-audits/[id]/complete/route');
+    const base = '/api/v1/asset-audits';
+    const start = (caller: typeof full) => invoke(audits.POST, request(caller, base, 'POST', { client_id: a }));
+    const mark = (id: string, asset_id: string, caller = narrow) =>
+      invoke(items.POST, request(caller, `${base}/${id}/items`, 'POST', { asset_id }), { id });
+    const complete = (id: string, caller = narrow) =>
+      invoke(completion.POST, request(caller, `${base}/${id}/complete`, 'POST'), { id });
+    const reader = await createCaller(['read']);
+    const writer = await createCaller(['update']);
+    expect((await start(reader)).status).toBe(403);
+    expect((await start(writer)).status).toBe(403);
+    expect((await invoke(audits.GET, request(writer, base))).status).toBe(403);
+    const old = await start(full);
+    expect(old.status).toBe(201);
+    const oldId = (await old.json()).data.audit_id;
+    const filtered = await start(narrow);
+    expect(filtered.status).toBe(201);
+    const { data } = await filtered.json();
+    expect(data.expected_count).toBe(1);
+    expect(data.items.map((row: { asset_id: string }) => row.asset_id)).toEqual([allowed]);
+
+    const snapshot = async () => Promise.all([
+      table('asset_audits').orderBy('audit_id'),
+      table('asset_audit_items').orderBy(['audit_id', 'asset_id']),
+      table('assets').orderBy('asset_id'),
+      table('asset_history').orderBy('history_id'),
+    ]);
+    const before = await snapshot();
+    expect((await mark(oldId, denied)).status).toBe(404);
+    expect((await mark(data.audit_id, denied)).status).toBe(404);
+    expect((await mark(oldId, allowed, reader)).status).toBe(403);
+    expect((await complete(oldId, reader)).status).toBe(403);
+    expect((await complete(oldId)).status).toBe(404);
+    expect(await snapshot()).toEqual(before);
+    expect((await invoke(details.GET, request(reader, `${base}/${oldId}`), { id: oldId })).status).toBe(200);
+    expect((await mark(data.audit_id, allowed)).status).toBe(200);
+    expect((await complete(data.audit_id)).status).toBe(200);
+
+    const readKey = await createTestApiKey(connection.db!, full.userId, tenant);
+    const scopedReader = { ...full, apiKey: readKey.api_key, apiKeyId: readKey.api_key_id };
+    await grantBundle(scopedReader, [a], ['read'], [], [], true);
+    const listed = await invoke(audits.GET, request(scopedReader, base));
+    const listBody = await listed.json();
+    expect(listBody.data.map((row: { audit_id: string }) => row.audit_id)).toEqual([data.audit_id]);
+    expect(listBody.pagination.total).toBe(1);
+    expect((await invoke(details.GET, request(scopedReader, `${base}/${oldId}`), { id: oldId })).status).toBe(404);
+    expect((await mark(oldId, denied, scopedReader)).status).toBe(404);
+    expect((await complete(oldId, full)).status).toBe(200);
+  }, 30_000);
+
+  it('T005/T007/T008/T015–T020 enforce full-group REST authorization and conceal every record denial', async () => {
+    const { a, b } = await clients();
+    const allowed = await createAsset(a, 'Allowed member');
+    const denied = await createAsset(a, 'Hidden member');
+    const spare = await createAsset(a, 'Spare member');
+    const full = await createCaller(['create', 'read', 'update', 'delete']);
+    await assignTeam(full.userId, [allowed, spare]);
+    const scopedKey = await createTestApiKey(connection.db!, full.userId, tenant);
+    const scoped = { ...full, apiKey: scopedKey.api_key, apiKeyId: scopedKey.api_key_id };
+    await grantBundle(scoped, [a], ['read', 'update']);
+    await grantBundle(scoped, [], ['read'], [], [], true);
+    const updateKey = await createTestApiKey(connection.db!, full.userId, tenant);
+    const readOnlyMember = { ...full, apiKey: updateKey.api_key, apiKeyId: updateKey.api_key_id };
+    await grantBundle(readOnlyMember, [], ['update'], [], [], true);
+    const emptyKey = await createTestApiKey(connection.db!, full.userId, tenant);
+    const readOnlyClient = { ...full, apiKey: emptyKey.api_key, apiKeyId: emptyKey.api_key_id };
+    await grantBundle(readOnlyClient, [a], ['update']);
+
+    const groupRoot = await import('../../app/api/v1/asset-groups/route');
+    const groupDetail = await import('../../app/api/v1/asset-groups/[id]/route');
+    const contacts = await import('../../app/api/v1/asset-groups/[id]/contacts/route');
+    const members = await import('../../app/api/v1/asset-groups/[id]/members/route');
+    const root = '/api/v1/asset-groups';
+    const contact = randomUUID();
+    await table('contacts').insert({ tenant, contact_name_id: contact, client_id: a, full_name: 'Fixture contact', email: 'fixture@example.test' });
+    const create = (name: string, client_id: string, asset_ids: string[] = [], caller = full, kind = 'bundle') =>
+      invoke(groupRoot.POST, request(caller, root, 'POST', { name, client_id, asset_ids, kind }));
+    const visibleResponse = await create('Visible group', a);
+    const mixedResponse = await create('Hidden mixed group', a, [allowed, denied]);
+    const emptyResponse = await create('Hidden empty group', b);
+    const workspaceResponse = await create('Hidden workspace', b, [], full, 'shared_workspace');
+    for (const response of [visibleResponse, mixedResponse, emptyResponse, workspaceResponse]) expect(response.status).toBe(200);
+    const visible = (await visibleResponse.json()).data.group_id;
+    const mixed = (await mixedResponse.json()).data.group_id;
+    const hidden = (await emptyResponse.json()).data.group_id;
+    const workspace = (await workspaceResponse.json()).data.group_id;
+    const foreignTenant = randomUUID();
+    const foreignClient = randomUUID();
+    const foreignGroup = randomUUID();
+    const trx = connection.db!;
+    const tenantRow = { tenant: foreignTenant, email: `${foreignTenant}@example.test`, product_code: 'psa' };
+    const tenantName = 'company_name' in await schema('tenants').columnInfo() ? 'company_name' : 'client_name';
+    await trx('tenants').insert({ ...tenantRow, [tenantName]: 'Foreign fixture tenant' });
+    await tenantDb(trx, foreignTenant).table('clients').insert({ tenant: foreignTenant, client_id: foreignClient, client_name: 'Foreign fixture client' });
+    await tenantDb(trx, foreignTenant).table('asset_groups').insert({
+      tenant: foreignTenant, group_id: foreignGroup, client_id: foreignClient, name: 'Foreign fixture group', kind: 'bundle',
+    });
+    const missing = randomUUID();
+
+    const call = (
+      handler: Function, method: string, id: string, caller: typeof full, suffix = '', body?: Record<string, unknown>,
+    ) => invoke(handler, request(caller, `${root}/${id}${suffix}`, method, body), { id });
+    const baseline = await call(groupDetail.GET, 'GET', missing, full);
+    expect(baseline.status).toBe(404);
+    const absentBody = await baseline.text();
+    const expectHidden = async (reply: Promise<Response>) => {
+      const res = await reply;
+      expect(res.status).toBe(404);
+      expect(await res.text()).toBe(absentBody);
+    };
+    const list = (caller: typeof full, client: string) => invoke(groupRoot.GET, request(caller, `${root}?client_id=${client}`));
+    const scopedList = await (await list(scoped, a)).json();
+    expect(scopedList.data.map((row: { group_id: string }) => row.group_id)).toEqual([visible]);
+    expect(JSON.stringify(scopedList)).not.toContain('Hidden mixed group');
+    expect((await (await list(scoped, b)).json()).data).toEqual([]);
+    expect((await call(groupDetail.GET, 'GET', visible, scoped)).status).toBe(200);
+    expect((await call(groupDetail.GET, 'GET', mixed, full)).status).toBe(200);
+    await expectHidden(call(groupDetail.GET, 'GET', mixed, scoped));
+    await expectHidden(call(groupDetail.GET, 'GET', hidden, scoped));
+    const noRead = await createCaller(['update']);
+    expect((await list(noRead, a)).status).toBe(403);
+    expect((await call(groupDetail.GET, 'GET', visible, noRead)).status).toBe(403);
+
+    const snapshot = async () => Promise.all([
+      table('asset_groups').orderBy('group_id'),
+      table('asset_group_members').orderBy(['group_id', 'asset_id']),
+      table('asset_group_contacts').orderBy(['group_id', 'contact_name_id']),
+      table('asset_history').orderBy('history_id'),
+      table('assets').orderBy('asset_id'),
+    ]);
+    expect((await call(contacts.POST, 'POST', mixed, full, '/contacts', { role: 'owner', contact_name_id: contact })).status).toBe(200);
+    await expectHidden(call(groupDetail.GET, 'GET', foreignGroup, full));
+    await expectHidden(call(groupDetail.DELETE, 'DELETE', foreignGroup, full));
+    expect((await (await list(full, foreignClient)).json()).data).toEqual([]);
+    const before = await snapshot();
+    const sql: string[] = [];
+    const recordQuery = (event: { sql: string }) => sql.push(event.sql);
+    const mismatch = randomUUID();
+    trx.on('query', recordQuery);
+    try {
+      await expectHidden(call(contacts.DELETE, 'DELETE', mixed, scoped, `/contacts?contact_name_id=${mismatch}`));
+    } finally {
+      trx.removeListener('query', recordQuery);
+    }
+    expect(sql.some((query) => /select "kind" from "asset_groups"|from "asset_group_contacts"/i.test(query))).toBe(false);
+    expect((await call(contacts.DELETE, 'DELETE', mixed, full, `/contacts?contact_name_id=${mismatch}`)).status).toBe(400);
+
+    const assertMutationsHidden = async (id: string, caller: typeof full, role: 'owner' | 'user') => {
+      await expectHidden(call(groupDetail.PUT, 'PUT', id, caller, '', { name: 'Denied update', kind: 'shared_workspace' }));
+      await expectHidden(call(groupDetail.DELETE, 'DELETE', id, caller));
+      await expectHidden(call(members.POST, 'POST', id, caller, '/members', { asset_ids: [spare] }));
+      await expectHidden(call(members.POST, 'POST', id, caller, '/members', { asset_ids: [denied, randomUUID()] }));
+      await expectHidden(call(members.DELETE, 'DELETE', id, caller, `/members?asset_id=${randomUUID()}`));
+      await expectHidden(call(members.DELETE, 'DELETE', id, caller, `/members?asset_id=${allowed}`));
+      await expectHidden(call(contacts.POST, 'POST', id, caller, '/contacts', { role, contact_name_id: contact }));
+      await expectHidden(call(contacts.DELETE, 'DELETE', id, caller, `/contacts?contact_name_id=${contact}`));
+    };
+    await assertMutationsHidden(mixed, scoped, 'owner');
+    await assertMutationsHidden(mixed, readOnlyMember, 'owner');
+    await assertMutationsHidden(hidden, readOnlyClient, 'owner');
+    await assertMutationsHidden(workspace, readOnlyClient, 'user');
+    await expectHidden(create('Denied client', b, [], scoped));
+    await expectHidden(create('Denied empty write', b, [], readOnlyClient));
+    await expectHidden(create('Denied mixed create', a, [spare, denied], scoped));
+    await expectHidden(create('Denied mixed update', a, [spare, denied], readOnlyMember));
+    await expectHidden(create('Missing supplied member', a, [spare, randomUUID()], scoped));
+    await expectHidden(call(groupDetail.PUT, 'PUT', visible, readOnlyMember, '', {
+      name: 'Denied edit with members', asset_ids: [spare, denied],
+    }));
+    await expectHidden(call(members.DELETE, 'DELETE', visible, full, `/members?asset_id=${spare}`));
+    const noUpdate = await createCaller(['read', 'create', 'delete']);
+    expect((await call(groupDetail.PUT, 'PUT', mixed, noUpdate, '', { name: 'No update' })).status).toBe(403);
+    expect(await snapshot()).toEqual(before);
+
+    expect((await call(contacts.POST, 'POST', mixed, full, '/contacts', { role: 'owner', contact_name_id: contact })).status).toBe(200);
+    expect((await call(contacts.DELETE, 'DELETE', mixed, full, `/contacts?contact_name_id=${contact}`)).status).toBe(200);
+    const updated = await call(groupDetail.PUT, 'PUT', visible, scoped, '', { name: 'Authorized edit with members', asset_ids: [spare] });
+    expect(updated.status).toBe(200);
+    expect((await updated.json()).data).toMatchObject({
+      name: 'Authorized edit with members', members: [{ asset_id: spare }],
+    });
+    expect((await call(members.DELETE, 'DELETE', visible, full, `/members?asset_id=${spare}`)).status).toBe(200);
+    expect((await create('Allowed create with members', a, [spare], scoped)).status).toBe(200);
+  }, 30_000);
 
   it('uses the schema composite relationship identity, filters denied relationship rows, and authorizes delete as target-update plus related-read', async () => {
     const { a, b } = await clients();

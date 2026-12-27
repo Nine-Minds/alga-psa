@@ -562,6 +562,65 @@ describe('equipment custody (integration)', () => {
     expect(await table(fx.tenantId, 'assets').where({ asset_id: assetId }).first()).toMatchObject({ status: 'active' });
   });
 
+  it('T010 denies each custody mutation inside its transaction when the actor can only read the asset', async () => {
+    const { openCustodyService, recordCustodyEventService, updateCustodyService, getAssetCustodyService } =
+      await import('@alga-psa/assets/lib/custody/service');
+    const { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } =
+      await import('@alga-psa/authorization/bundles/service');
+    const fx = await seedFixture();
+    const tenant = fx.tenantId;
+    const user = { user_id: fx.userId, user_type: 'internal' as const };
+    const assetId = await newAsset(fx);
+    const unopenedId = await newAsset(fx);
+    const openInput = {
+      asset_id: assetId, ticket_id: null, purpose: 'repair' as const, location_id: fx.mainOffice, bin: null,
+      next_action_party: 'msp' as const, next_action_note: null, follow_up_on: null,
+      condition_note: null, accessories: [], document_ids: [], note: null,
+    };
+    const { custody: episode } = await openCustodyService(db, tenant, user, openInput);
+    const bundle = await createAuthorizationBundle(db, { tenant, name: randomUUID(), actorUserId: fx.userId });
+    await upsertBundleRule(db, {
+      tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
+      resourceType: 'asset', action: 'update', templateKey: 'selected_clients',
+      config: { selectedClientIds: [fx.otherClientId] }, actorUserId: fx.userId,
+    });
+    await publishBundleRevision(db, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: fx.userId });
+    await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetId: fx.userId, targetType: 'user', actorUserId: fx.userId });
+    const snapshot = async () => Promise.all([
+      table(tenant, 'assets').orderBy('asset_id'),
+      table(tenant, 'asset_custody').orderBy('custody_id'),
+      table(tenant, 'asset_custody_events').orderBy('event_id'),
+      table(tenant, 'document_associations').orderBy('association_id'),
+    ]);
+    try {
+      const before = await snapshot();
+      const eventCount = published.events.length;
+      expect((await getAssetCustodyService(db, tenant, user, assetId)).open?.custody_id).toBe(episode.custody_id);
+      const eventArgs = { note: null, document_ids: [] };
+      const operations = [
+        () => openCustodyService(db, tenant, user, { ...openInput, asset_id: unopenedId }),
+        () => db.transaction(trx => receiveInTransaction(trx, fx, intake(fx, { new_asset: undefined, asset_id: unopenedId }))),
+        () => recordCustodyEventService(db, tenant, user, episode.custody_id, { ...eventArgs, event_type: 'moved', location_id: fx.annex }),
+        () => recordCustodyEventService(db, tenant, user, episode.custody_id, { ...eventArgs, event_type: 'handed_off', to_holder_user_id: fx.userId }),
+        () => recordCustodyEventService(db, tenant, user, episode.custody_id, { ...eventArgs, event_type: 'shipped', counterparty: 'Vendor' }),
+        () => recordCustodyEventService(db, tenant, user, episode.custody_id, { ...eventArgs, event_type: 'received', location_id: fx.annex, bin: null }),
+        () => recordCustodyEventService(db, tenant, user, episode.custody_id, { ...eventArgs, event_type: 'returned', counterparty: null }),
+        () => updateCustodyService(db, tenant, user, episode.custody_id, { next_action_party: 'client' }),
+      ];
+      for (const operation of operations) {
+        await expect(operation()).rejects.toMatchObject({ code: 'not_found' });
+        expect(await snapshot()).toEqual(before);
+        expect(published.events).toHaveLength(eventCount);
+      }
+    } finally {
+      await table(tenant, 'authorization_bundle_assignments').where({ bundle_id: bundle.bundleId }).delete();
+      await table(tenant, 'authorization_bundles').where({ bundle_id: bundle.bundleId }).update({ published_revision_id: null });
+      for (const name of ['authorization_bundle_rules', 'authorization_bundle_revisions', 'authorization_bundles']) {
+        await table(tenant, name).where({ bundle_id: bundle.bundleId }).delete();
+      }
+    }
+  });
+
   it('rolls back a new asset when record-level update authorization denies its custody intake', async () => {
     const fx = await seedFixture();
     const before = await custodyMutationSnapshot(fx.tenantId);

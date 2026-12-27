@@ -555,7 +555,8 @@ export { clearGroupContactLinksForContact as clearGroupContactLinks } from '@alg
 export async function listGroupsForClient(
   trx: Knex | Knex.Transaction,
   tenant: string,
-  clientId: string
+  clientId: string,
+  allowedGroupIds?: readonly string[],
 ): Promise<AssetGroup[]> {
   const db = tenantDb(trx, tenant);
   const query = table(trx, tenant, 'asset_groups as g')
@@ -563,6 +564,7 @@ export async function listGroupsForClient(
     .select('g.*', 'client_locations.location_name as location_name');
   db.tenantJoin(query, 'client_locations', 'client_locations.location_id', 'g.location_id', { type: 'left' });
 
+  if (allowedGroupIds) query.whereIn('g.group_id', allowedGroupIds);
   const groups = await query.orderBy('g.name', 'asc');
   if (groups.length === 0) return [];
 
@@ -651,6 +653,7 @@ export async function listContactSharedWorkspaces(
   db.tenantJoin(query, 'asset_groups as g', 'g.group_id', 'gc.group_id');
   db.tenantJoin(query, 'client_locations', 'client_locations.location_id', 'g.location_id', { type: 'left' });
 
+  if (trx.isTransaction) query.forShare('g');
   const groups = await query.where({ 'g.kind': 'shared_workspace' }).orderBy('g.name', 'asc');
   if (groups.length === 0) return [];
 

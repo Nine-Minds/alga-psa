@@ -29,7 +29,8 @@ import { AssetService } from '../services/AssetService';
 import { createApiResponse, createErrorResponse } from '../utils/response';
 import { requireRequestContext } from '../utils/requestContext';
 import type { ApiContext } from '../middleware/apiMiddleware';
-import { hasPermission } from '../../auth/rbac';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
+import { toAssetAuthUser } from '../middleware/assetAuthUser';
 import { getConnection } from '../../db/db';
 import { readAssetGateProjection } from './assetReadGuard';
 import { reprojectUnderDecision, type AuthorizedProjection } from './authorizationKernel';
@@ -76,19 +77,6 @@ export class ApiAssetCustodyController {
     return context;
   }
 
-  // LEVERAGE: pattern api-user-to-asset-auth-user — the ApiContext user -> AssetAuthUser mapping is re-written per
-  // asset-aware controller/route; a shared helper beside assetReadGuard would remove it.
-  private authUser(context: ApiContext) {
-    const user = context.user as any;
-    return {
-      user_id: user.user_id,
-      user_type: user.user_type as 'internal' | 'client',
-      clientId: user.clientId ?? null,
-      roles: user.roles,
-      apiKeyId: context.apiKeyId,
-    };
-  }
-
   /** 401 unless a user, 403 without asset:<action>. Runs BEFORE any record load. */
   private async requirePermission(context: ApiContext, action: 'read' | 'update'): Promise<NextResponse | null> {
     if (!(ASSET_CUSTODY_PERMISSION_ACTIONS as readonly string[]).includes(action)) {
@@ -96,7 +84,7 @@ export class ApiAssetCustodyController {
     }
     if (!context.user) return createErrorResponse('User context required', 401, 'UNAUTHORIZED');
     const knex = await getConnection(context.tenant);
-    if (!(await hasPermission(context.user, 'asset', action, knex))) {
+    if (!(await hasApiContextPermission(context, 'asset', action, knex))) {
       return createErrorResponse(`Permission denied: Cannot ${action} asset`, 403, 'FORBIDDEN');
     }
     return null;
@@ -118,9 +106,7 @@ export class ApiAssetCustodyController {
     action: 'read' | 'update'
   ): Promise<{ context: ApiContext; projection: AuthorizedProjection<Record<string, any>> } | { denied: NextResponse }> {
     const context = await this.requireAllowedContext(req);
-    const noPermission = await this.requirePermission(context, action);
-    if (noPermission) return { denied: noPermission };
-    const gate = await readAssetGateProjection(context, assetId, this.assetService);
+    const gate = await readAssetGateProjection(context, assetId, this.assetService, [], action);
     return gate.denied ? { denied: gate.denied } : { context, projection: gate.projection };
   }
 
@@ -131,8 +117,8 @@ export class ApiAssetCustodyController {
     try {
       const knex = await getConnection(g.context.tenant);
       const [state, events] = await Promise.all([
-        getAssetCustodyService(knex, g.context.tenant, this.authUser(g.context), params.id),
-        listCustodyEventsService(knex, g.context.tenant, this.authUser(g.context), params.id),
+        getAssetCustodyService(knex, g.context.tenant, toAssetAuthUser(g.context)!, params.id),
+        listCustodyEventsService(knex, g.context.tenant, toAssetAuthUser(g.context)!, params.id),
       ]);
       const data = reprojectUnderDecision(
         g.projection,
@@ -151,7 +137,7 @@ export class ApiAssetCustodyController {
     if ('denied' in g) return g.denied;
     try {
       const knex = await getConnection(g.context.tenant);
-      const history = await getCustodyHistoryService(knex, g.context.tenant, this.authUser(g.context), params.id);
+      const history = await getCustodyHistoryService(knex, g.context.tenant, toAssetAuthUser(g.context)!, params.id);
       const data = reprojectUnderDecision(g.projection, history, ASSET_CUSTODY_HISTORY_RESPONSE_SOURCE);
       return data === null ? createErrorResponse('Asset not found', 404, 'NOT_FOUND') : createApiResponse(data);
     } catch (error) {
@@ -167,7 +153,7 @@ export class ApiAssetCustodyController {
       const body = await req.json().catch(() => ({}));
       const input = openCustodyInputSchema.parse({ ...body, asset_id: params.id });
       const knex = await getConnection(g.context.tenant);
-      const result = await openCustodyService(knex, g.context.tenant, this.authUser(g.context), input);
+      const result = await openCustodyService(knex, g.context.tenant, toAssetAuthUser(g.context)!, input);
       const data = reprojectUnderDecision(
         g.projection,
         { custody: result.custody, event: result.event },
@@ -186,7 +172,7 @@ export class ApiAssetCustodyController {
     try {
       const input = custodyEventInputSchema.parse(await req.json().catch(() => ({})));
       const knex = await getConnection(g.context.tenant);
-      const user = this.authUser(g.context);
+      const user = toAssetAuthUser(g.context)!;
       const { open } = await getAssetCustodyService(knex, g.context.tenant, user, params.id);
       if (!open) {
         return createErrorResponse('This asset is not in custody.', 409, 'NOT_IN_CUSTODY');
@@ -223,7 +209,7 @@ export class ApiAssetCustodyController {
         pageSize: num('pageSize'),
       });
       const knex = await getConnection(context.tenant);
-      const authUser = this.authUser(context);
+      const authUser = toAssetAuthUser(context)!;
       const today = await resolveCustodyToday(knex, context.tenant, authUser.user_id);
       const page = await listCustodyQueueService(knex, context.tenant, authUser, filters, { today });
       return createApiResponse(page);

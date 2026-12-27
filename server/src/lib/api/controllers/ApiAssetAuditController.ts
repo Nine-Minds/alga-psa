@@ -1,3 +1,4 @@
+import { toAssetAuthUser } from '../middleware/assetAuthUser';
 /**
  * Site audit API controller (mobile 2.0 FR17).
  *
@@ -56,21 +57,22 @@ export class ApiAssetAuditController {
       return createErrorResponse('User context required', 401, 'UNAUTHORIZED');
     }
     const knex = await getConnection(context.tenant);
-    const allowed = await hasApiContextPermission(context, 'asset', action, knex);
-    if (!allowed) {
-      return createErrorResponse(`Permission denied: Cannot ${action} asset`, 403, 'FORBIDDEN');
+    for (const required of action === 'read' ? ['read'] : ['update', 'read']) {
+      if (!await hasApiContextPermission(context, 'asset', required, knex)) {
+        return createErrorResponse(`Permission denied: Cannot ${required} asset`, 403, 'FORBIDDEN');
+      }
     }
     return null;
   }
 
-  private serviceContext(context: ApiContext) {
+  private async serviceContext(context: ApiContext) {
     return {
       tenant: context.tenant,
+      db: await getConnection(context.tenant),
       userId: context.userId,
-      user: context.user ?? undefined,
-      apiKeyId: context.apiKeyId,
+      user: toAssetAuthUser(context),
       viaPrincipalUserId: context.viaPrincipalUserId ?? null,
-    } as never;
+    };
   }
 
   /** POST /api/v1/asset-audits */
@@ -84,7 +86,7 @@ export class ApiAssetAuditController {
       return createErrorResponse('Invalid request body', 400, 'VALIDATION_ERROR', validation.error.issues);
     }
 
-    const audit = await this.auditService.start(validation.data, this.serviceContext(context));
+    const audit = await this.auditService.start(validation.data, await this.serviceContext(context));
     return createApiResponse(audit, 201);
   }
 
@@ -104,7 +106,7 @@ export class ApiAssetAuditController {
       validation.data;
     const result = await this.auditService.list(
       { page, limit, client_id, location_id, no_location, status, started_from, started_to },
-      this.serviceContext(context),
+      await this.serviceContext(context),
     );
     return createPaginatedResponse(result.data, { page, limit, total: result.total });
   }
@@ -115,7 +117,7 @@ export class ApiAssetAuditController {
     const denied = await this.requireAssetPermission(context, 'read');
     if (denied) return denied;
 
-    const audit = await this.auditService.get(params.id, this.serviceContext(context));
+    const audit = await this.auditService.get(params.id, await this.serviceContext(context));
     return createApiResponse(audit);
   }
 
@@ -130,7 +132,7 @@ export class ApiAssetAuditController {
       return createErrorResponse('Invalid request body', 400, 'VALIDATION_ERROR', validation.error.issues);
     }
 
-    const audit = await this.auditService.markItem(params.id, validation.data, this.serviceContext(context));
+    const audit = await this.auditService.markItem(params.id, validation.data, await this.serviceContext(context));
     return createApiResponse(audit);
   }
 
@@ -140,7 +142,7 @@ export class ApiAssetAuditController {
     const denied = await this.requireAssetPermission(context, 'update');
     if (denied) return denied;
 
-    const audit = await this.auditService.unmarkItem(params.id, params.assetId, this.serviceContext(context));
+    const audit = await this.auditService.unmarkItem(params.id, params.assetId, await this.serviceContext(context));
     return createApiResponse(audit);
   }
 
@@ -150,7 +152,7 @@ export class ApiAssetAuditController {
     const denied = await this.requireAssetPermission(context, 'update');
     if (denied) return denied;
 
-    const audit = await this.auditService.complete(params.id, this.serviceContext(context));
+    const audit = await this.auditService.complete(params.id, await this.serviceContext(context));
     return createApiResponse(audit);
   }
 
@@ -160,7 +162,7 @@ export class ApiAssetAuditController {
     const denied = await this.requireAssetPermission(context, 'update');
     if (denied) return denied;
 
-    const audit = await this.auditService.cancel(params.id, this.serviceContext(context));
+    const audit = await this.auditService.cancel(params.id, await this.serviceContext(context));
     return createApiResponse(audit);
   }
 }

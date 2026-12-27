@@ -1,0 +1,152 @@
+# Scratchpad — Security: asset groups, custody, RMA and site-audit authorization
+
+- Plan slug: `2026-11-12-security-asset-groups-custody-and-audit-authz`
+- Created: `2026-11-12`
+- Source: `source-findings.md` (verbatim copy of 16 cards / 17 findings; do not edit)
+
+## What This Is
+
+Working memory for the consolidated PR. Findings were written against earlier merge commits; main has moved
+(read against main at `88c634d5b5`). Per-finding status below is a reading of the code, not a proof. NEVER close a
+finding on this table alone: every feature marked `verifyFirst: true` must be re-confirmed by the implementer with a
+test (green with the fix, red without it) or a pinned code-evidence refutation.
+
+## Status of each finding on main (read-only review, 2026-11-12)
+
+Legend: PRESENT = defect visible as described; MOVED = code relocated, defect shape changed; LIKELY FIXED = the
+cited path now looks guarded, kept with `verifyFirst`.
+
+| Feature | Finding | Status on main | Notes |
+|---|---|---|---|
+| F001 | assertAssetGroupAssetsUpdatable (442d790d) | PRESENT for REST; fixed for actions | `assetGroupAuthorization.ts:45-61` still checks only `isAssetClientReadAllowed` and returns for an empty list. Server actions no longer call it: they use `withAuthorizedAssetGroup`/`isAssetGroupOperationAllowed` (`:124-199`), which does check `isAssetClientActionAllowed(..., 'update')` at `:183`. The weak helpers (`lockAndAuthorizeAssetGroupClient`, `lockAndAuthorizeAssetGroupMembers`, `assertAssetGroupMemberUpdatableIfPresent`, `assertAssetGroupAssetsUpdatable`) are now only reached from `ApiAssetGroupController.ts`. Empty group create/update/delete/contact via REST still gates on read scope only. |
+| F002 | getAssetTicketContactOptions (ba0d6f41) | PRESENT | `assetGroupActions.ts:448-460` unchanged: coarse `asset:read`, then `resolveAssetTicketContactOptions(knex, tenant, assetId)` with no record authorization and no transaction. Other callers of the resolver (`TicketService.ts:2687`, `shared/rmm/alerts/resolveContact.ts:76`) are server-side/workflow paths that already hold an authorized asset or system context; confirm, do not change their behavior without need. |
+| F003 | setAssetGroupOwner (d69a3401) | LIKELY FIXED (action) | `assetGroupActions.ts:369-391` now wraps `setGroupOwner` in `withAuthorizedAssetGroup({action:'update', groupId})`, which authorizes group client + every current member for read and update before the write. REST owner path (`ApiAssetGroupController.addContact` role owner) uses `lockAndAuthorizeAssetGroupMembers` with a user lacking `apiKeyId` -> see F012/F014. |
+| F004 | updateAssetGroup (8d2eacbf) | LIKELY FIXED (action) | `assetGroupActions.ts:273-295` same pattern. REST `update` uses `authorizeGroupForUpdate` -> `lockAndAuthorizeAssetGroupMembers` (member update check but no key narrowing, empty group falls to F001). The source fix and T015 require authorizing BOTH current and proposed members (a patch that adds or retargets assets) before any write, so the current member set alone does not suffice; confirm in `assetGroups.ts` `updateGroupRow` and the action/REST update paths that proposed members are authorized atomically with current ones. |
+| F005 | addAssetsToGroup (7fe06db5) | LIKELY FIXED (action); PRESENT (REST) | Action now authorizes `groupId` + supplied `assetIds` via `isAssetGroupOperationAllowed` (members + supplied must be same client, readable and updatable; unknown ids denied). REST `addMembers` (`ApiAssetGroupController.ts:225-242`) authorizes only the supplied ids. Also check an asset already in another group: `addAssetsToGroupRows` throws `already_grouped`, so no cross-group move; confirm. |
+| F006 | authorizeCustodyEpisode (fb8a4a0b) | LIKELY FIXED | `custody/writeAuthorization.ts` `authorizeCustodyEpisode(..., action = 'read')`; every write path in `custody/service.ts` passes `'update'` (`open` `:98`, `receive` `:131`, `recordEvent` `:172`, `update` `:212`, plus RMA wrappers in `writeAuthorization.ts`). Residual: the check runs on `user` that, for REST, lacks `apiKeyId` (F010). Add the read-allowed/update-denied test that proves custody tables + asset status unchanged. |
+| F007 | deployReplacement (b6f3a377) | PRESENT | `rmaActions.ts:632-706` still only `requireInvPerm(user,'update')`; `loadRma` (`:108`) is tenant+id only; the writes to `assets` (`:650-661`) and `stock_units` (`:662-666`) have no `asset:update` coarse check and no record decision. Other stock-RMA writers that touch the linked asset: grep `rma.asset_id` and `unitPatch.asset_id` in this file (`resolveRepair` clears `asset_id` on the unit, `recordDeadUnitReturned`, `closeRma`) and route all through the same actor-aware loader. |
+| F008 | openWarrantyClaimCore (564aa7b8) | LIKELY FIXED | `warrantySchemas.ts:40-61` `openWarrantyClaimSchema` has no `ticket_id`; `rmaWarrantyActions.ts:58` passes `ticketRecordAuthorizer`; core requires `options.authorizeTicket` and runs it inside the insert transaction (`warrantyTransitions.ts:210-218`), concealing denial as `ticket_not_found`. Ticket-aware variant is `openWarrantyClaimFromTicket` in `msp-composition` (`rmaTicketActions.ts:27-38`). NOT found on main: a cross-client asset/ticket rejection (the source fix asks for it unless explicitly supported). `NewWarrantyClaimDialog.tsx` still calls the generic action; confirm what it sends. |
+| F009 | isAssetActionAllowed (6666bd9f) | PRESENT | `assetReadAuthorization.ts:210-233` and `:239-271` return `decision.allowed` only. `bundleProvider.ts:103-108` returns `scope.constraints` with `denied` false unless a template/client-visible guard fails. `ScopeConstraint` is `{field, operator, value}` (`kernel/contracts.ts:42`). No evaluator exists in `kernel/` (`grep constraints` shows only construction/intersection). Also `isAssetClientActionAllowed`/`isAssetClientReadAllowed` read `decision.allowed` only. Overlaps the sibling plan on read-policy projection; coordinate, the evaluator should live in `packages/authorization` and be consumed here. |
+| F010 | authUser in ApiAssetCustodyController (a8748590) | PRESENT | `ApiAssetCustodyController.ts:65-75` still builds `{user_id,user_type,clientId,roles}` with no `apiKeyId`. `AssetService.ts:371-384` has its own inline mapper that does carry `apiKeyId: context.apiKeyId`, i.e. a third copy of the pattern (existing `// LEVERAGE: pattern api-user-to-asset-auth-user` marker). |
+| F011 | guardedAsset (fe6a7dee) | PRESENT (guard) / PARTLY MITIGATED (service) | `ApiAssetCustodyController.ts:97-107` still calls `guardAssetRead` for `update` (`assetReadGuard.ts:64-71` -> `authorizeApiResourceRead`, read-only). The service now performs the update decision (F006), but with the key-less principal (F010), so a key-specific `asset:update` bundle is still missed. Fix the guard so the controller denies at the boundary with the action it performs. |
+| F012 | authorizeExistingAssetsForUpdate (ab362762 #1) | PRESENT | `ApiAssetGroupController.ts:106-127` passes `context.user!` only; `context.apiKeyId` (set in `apiMiddleware.ts:262-270`) never reaches `resolveAuthorizationSubjectForUser`. `ApiAssetController.ts:103-116` is the correct pattern (`apiKeyId: context.apiKeyId`). Note `createAssetReadContext` (`assetReadAuthorization.ts:151-161`) takes the key only from `user.apiKeyId`. |
+| F013 | addMembers (ab362762 #2) | PRESENT | `ApiAssetGroupController.ts:225-261` authorizes supplied ids only; `removeMember` uses `assertAssetGroupMemberUpdatableIfPresent` whose `if (!membership) return` (`assetGroupAuthorization.ts:98-99`) skips member authorization for an absent target but the response still returns `getGroupWithDetails`. Contact add/remove for a shared workspace (`:263-325`) check client only. All return full group details. |
+| F014 | requireContext (ffcb952f) | PRESENT | `ApiAssetGroupController.requireContext` (`:72-85`) is coarse RBAC only; list/get (`:130-187`) call `listGroupsForClient`/`getGroupWithDetails` directly. Server actions already use `withAuthorizedAssetGroup`. |
+| F015 | ApiAssetGroupController (c135bd86) | PRESENT | Same file; additionally `removeContact` pre-reads group kind and owner with the bare `knex` before authorization (`:300-313`): it can distinguish groups/owners without authz and returns a 400 for owner mismatch. List accepts any tenant-local `client_id` with no client-scope check. |
+| F016 | requireAssetPermission in ApiAssetAuditController (ad318563) | PRESENT | `ApiAssetAuditController.ts:44-56` coarse RBAC only, and mutations check `update` but not `read`. `AssetAuditService.start` (`:79-116`) snapshots every asset matching client/location/status; `markItem` (`:126-200`) only checks the asset exists; `complete` (`:239-300`) writes `asset_history` + `last_audited_at` for every snapshot asset; `loadItems` (`:430-454`) returns name, tag, serial, location. Controller `serviceContext` passes no `apiKeyId`. |
+| F020 | REST asset-group list/detail (8e0df237) | PRESENT | Free-form card moved here from the RMM/documentation plan. `ApiAssetGroupController.ts:98-110` (`list` -> `listGroupsForClient`) and `:141-155` (`getById` -> `getGroupWithDetails`) run after coarse `asset:read` only; list takes any tenant-local `client_id`. Expected RED in T019. Same change as F014/F015. |
+| F021 | REST asset-group mutation variants (8e0df237) | LIKELY FIXED (most variants), `verifyFirst` | Mutations call `authorizeExistingAssetsForUpdate` / `authorizeGroupForUpdate` / `lockAndAuthorize*` (commits 5ea7965485, 460e670090, b3a68dda45). Still expected RED: empty-group update decision (F001), create-with-supplied-assets (F015), `removeContact` preliminary kind/owner reads before authorization (`~:300-313`), key narrowing (F022). T020 labels green-on-main vs red-on-main sub-cases. |
+| F022 | REST asset-group API-key identity (8e0df237) | PRESENT | `context.user!` passed everywhere; `context.apiKeyId` (`apiMiddleware.ts:262-270`) never forwarded; `ApiAssetController.ts:112` and `AssetService.ts:371-381` do forward it. Verify `SafeApiUser` has no `apiKeyId`. Expected RED in T019(g), T020(1), T021. Implement through the shared mapper (F017), not a fourth copy. |
+
+## Decisions
+
+- (2026-11-12) Card 8e0df237 (REST asset-group record scope) was moved into this plan from the RMM/documentation integration plan because this plan already rewrites `ApiAssetGroupController.ts` and `assetGroupAuthorization.ts`; two plans must not edit the same controller. It stays one coherent PR: F020-F022 are satisfied by the same boundary change as F001, F012-F015, F019, and tests T019-T021 share fixtures with T005-T008, T016-T018. Live smoke (T021) is the only addition that needs a running server.
+
+- (2026-11-12) One mechanism, not ten patches: (a) a fail-closed scope evaluator in `packages/authorization`
+  that every asset decision helper must use (F009); (b) one `ApiContext -> AssetAuthUser` mapper that keeps
+  `apiKeyId`/`clientId`/roles/user type (F017); (c) an action-aware REST asset guard that generalizes
+  `assetReadGuard` (F018); (d) every group mutation and read, in actions and REST, goes through
+  `withAuthorizedAssetGroup`/`isAssetGroupOperationAllowed` and the weak `lockAndAuthorize*` helpers are removed (F001, F012-F015).
+- (2026-11-12) Card 8e0df237 says to reconfirm on current main before implementation, so F020, F021 and F022 are all `verifyFirst: true`; T019/T020/T021 are the reconfirmation step.
+- (2026-11-12) Keep a feature for every finding including the ones that look fixed on main (marked `verifyFirst`).
+  The implementer closes them with a regression test or recorded evidence; never by deletion.
+- (2026-11-12) Denials on ID-based endpoints answer exactly like a missing record (404 / `not_found`) so the
+  authorization check is not an existence oracle. Group operations deny a mixed-scope group as a whole.
+
+## Discoveries / Constraints
+
+- `isAssetClientActionAllowed` builds its own kernel restricted to client-scope templates (`same_client`,
+  `client_portfolio`, `selected_clients`): relationship rules such as `same_team`/`assigned` are evaluated only against
+  real asset records. An empty group therefore can only be checked at client level; that is correct once the update
+  action is also evaluated (F001).
+- `createAssetReadKernel` swallows bundle-rule resolution errors and returns `[]` rules (`assetReadAuthorization.ts:139-146`),
+  i.e. fail-OPEN when the rules query throws. Mention to the implementer for F009: the evaluator work should decide
+  whether that catch stays (log + deny) because it undermines the fail-closed goal.
+- `withAuthorizedAssetGroup` denies by returning a `SCOPE_DENIED` sentinel, REST controllers throw
+  `AssetGroupError('permission_denied')` -> 403. DECIDED: the REST surface maps every ID-addressed denial (read and mutation,
+  mixed-scope or excluded group) to the same 404 as a missing group, consistent with the asset read guard; 403 only for missing
+  coarse permission. Never include member ids in the message (current message lists denied
+  asset ids in `assertAssetGroupAssetsUpdatable:79`).
+- `assetGroupAuthorization.ts:79` leaks denied asset ids in the error message; fold into F001/F013 when removing
+  the helpers.
+- Sibling consolidated plans in this folder tree cover the REST asset API record authorization, API-key principal
+  propagation and the asset-read policy projection. This plan owns the group/custody/audit/RMA surfaces and the shared
+  mapper+guard; if a sibling lands the mapper or guard first, consume it rather than adding a second one.
+- Likely test homes (existing): `server/src/test/integration/assetGroups.integration.test.ts`,
+  `equipmentCustody.integration.test.ts`, `assetApiAuthorization.integration.test.ts`,
+  `packages/assets/src/actions/__tests__/assetGroupActions.*.test.ts`,
+  `packages/assets/src/lib/assetGroupAuthorization.realKernel.test.ts` (real kernel, good template),
+  `packages/assets/src/lib/custody/service.authorization.test.ts`,
+  `packages/authorization/src/kernel/providers/bundleProvider.assetAction.test.ts`.
+
+## Commands / Runbooks
+
+- Real-kernel read-vs-update bundle fixture: start from the shipped "Restricted Asset Operator" starter bundle
+  (`packages/authorization/src/bundles/starterBundles.ts`, `selected_clients` for read, `same_team` for update).
+- Find every remaining call site of the weak helpers: `grep -rnE "assertAssetGroupAssetsUpdatable|lockAndAuthorizeAssetGroup(Client|Members)|assertAssetGroupMemberUpdatableIfPresent" packages server`.
+- Find API controllers that rebuild the principal by hand: `grep -rn "user_type: user.user_type" server/src/lib/api/controllers`.
+
+## Links / References
+
+- Standards: `docs/AI_coding_standards.md`
+- Source PRs: 4011, 4023, 4063, 4098, 4172, 4173, 4182, 4185, 4200, 4207 (see PRD source-cards table)
+- Key files: `packages/assets/src/lib/assetGroupAuthorization.ts`, `packages/assets/src/actions/assetGroupActions.ts`,
+  `packages/assets/src/lib/assetGroups.ts`, `packages/assets/src/lib/custody/{service,writeAuthorization}.ts`,
+  `packages/inventory/src/actions/rmaActions.ts`, `packages/inventory/src/lib/rma/warrantyTransitions.ts`,
+  `packages/authorization/src/assetReadAuthorization.ts`, `server/src/lib/api/controllers/{ApiAssetGroupController,ApiAssetCustodyController,ApiAssetAuditController,assetReadGuard}.ts`,
+  `server/src/lib/api/services/AssetAuditService.ts`, `shared/models/assetTicketContactModel.ts`.
+
+## Open Questions
+
+- RESOLVED: REST group surface answers 404 (identical to not-found) for every ID-addressed denial, reads and mutations, including a mixed-scope group the caller can partly see; 403 only for missing coarse permission.
+- Is a cross-client warranty-claim ticket association ever a supported product flow? The source finding says reject unless explicitly supported; default is reject.
+- Do site audits need per-audit ownership (only the starter sees/edits it) in addition to per-asset authorization? Out of scope unless product asks.
+
+## Review fixes (coverage round)
+- Added delegated-principal clause to T007 (F012); dual read+update cases to T014 (F016); new tests for proposed-member authorization (F004, batch asset-action guard) and REST owner/addMembers residual paths (F003, F005).
+- Added T017 (REST create with supplied denied/unreadable/absent assets, F015/F012/F001) and T018 (denied asset ids absent from error messages and bodies on non-empty groups, F019/F013/F001); F019 removed from T005/T007 since those use empty groups or do not assert message content.
+- Added F020-F022 and T019-T021 for card 8e0df237 (moved in); F019 now also supports F020-F022. Tests label sub-cases expected red on current main (list/detail scope, apiKeyId forwarding, removeContact preliminary kind/owner reads, empty-group update-denied, create with forbidden members) versus expected green (already-guarded mutations, coarse denial, tenant boundary).
+
+## Draft implementation baseline
+
+Reconfirmed at `ecd1fe7b1aa18183c29be6270870e53da6ee5051`.
+
+- F003–F005 already use the whole-group update boundary in `packages/assets/src/actions/assetGroupActions.ts:289,337,385`. `packages/assets/src/lib/assetGroups.ts:448–458` accepts no membership or client retargeting on update. Creation and member addition are the supported paths for proposed members.
+- F006 already applies update inside custody writes in `packages/assets/src/lib/custody/service.ts:113,126,159,200,309`. F011 is confirmed. The REST boundary did a read projection at `ApiAssetCustodyController.ts:123`. F010's missing-key claim is refuted at `:88`, where the key is already forwarded. The duplicate mapper and record-level delegation gap remain.
+- F008 already strips generic browser ticket IDs and injects a transactional ticket authorizer in `rmaWarrantyActions.ts:69–83` and `warrantyTransitions.ts:236–245`. An explicit ticket overridden by custody was unchecked, and neither source was checked for client consistency.
+- F009's rule-load concern is already addressed in `packages/authorization/src/bundles/narrowingProvider.ts:34–53` for the main asset kernel. Decision scopes are still ignored when evaluating asset records.
+- F020 and F022 are confirmed in `ApiAssetGroupController.ts:148–150,185–187` and `:123,134,291,328`. For F021, create already authorizes supplied assets at `:163`. Update and delete already check existing members at `:208,226`. Client write scope, complete member scope, key/delegation, and the preliminary reads at `:309–320` still need repair.
+
+## Draft implementation evidence
+
+| Features | Implementation and coverage |
+| --- | --- |
+| F009, F017, F018 | The kernel evaluates asset constraints before an allow decision, including its read prerequisite for mutations. The SQL list path applies client and asset ID predicates before counting. The client-level helper uses the existing fail-closed bundle loader. The transport mapper retains verified role, client, portfolio and key data. Delegated requests evaluate each party independently, with key-specific rules evaluated for the key owner. T001–T004 cover these paths. |
+| F001, F003–F005, F012–F015, F019–F022 | Actions and REST share the client and all-member boundary. The group row lock covers membership resolution, authorization, writes and action event snapshots. REST reads hold a shared group lock until the response data is loaded, so a concurrent membership writer cannot change the response set. All missing and record-denied group operations return identical 404 bodies. A PUT or action update can add supplied members alongside metadata changes, and authorizes both sets before changing either. Client retargeting remains outside the update payload. T005–T008 and T015–T020 cover rights, whole-group visibility, concurrent membership, concealment and state preservation. |
+| F002 | The browser action loads and authorizes the asset in its transaction before resolving contacts. A shared workspace requires whole-group read scope and a pinned membership. T009 compares denied and missing results, with a positive control for the trusted model caller. |
+| F006, F010, F011 | REST writes use the update projection gate and pass the mapped principal to the existing transactional checks. T010 verifies custody rows, events, document associations, asset state and published events across denied actions. T011 verifies that a read-only key receives 404 even when no custody episode exists. |
+| F007 | Stock replacement deployment checks coarse update before loading the RMA and checks the linked asset inside the transaction. Repair, dead-unit return and close reuse the actor-aware loader. T012 compares the asset row, both stock units, movement ledger and RMA before and after each denial. |
+| F008 | Both explicit and custody-derived tickets must belong to the asset's client and pass ticket read authorization in the insertion transaction. The response reload uses that same transaction. T013 covers concealed denials, the generic action's ticket schema, the custody-derived link and a successful authorized readback. |
+| F016 | Audit mutations require both coarse permissions. The service scopes snapshots, validates marked items, locks and reauthorizes affected assets before completion, and filters whole audit results before pagination and counts. The explicit web add-asset action may add an authorized asset, while ordinary marking requires a snapshot row. T014 covers restricted starting counts, read-only and update-only permissions, older snapshot completion, visible reads and rollback. |
+
+### Verification
+
+- The T001 real-kernel suite rejected six deliberately restored baseline kernel cases with the expected allow-versus-deny assertion. Its current-source counterpart passed.
+- With baseline custody, audit and group controllers and services substituted only in the test runner, T004/T011 returned 409 for the hidden custody event, T014 admitted a write-only auditor, and T005/T007/T008/T015–T020 exposed a mixed-scope group in the list. All three cases passed with the draft code.
+- The main server integration and unit run passed 214 tests across 13 suites, including equipment custody, asset authorization and asset group schema, record projection, the action-aware guard and audit controller and service behavior. Follow-up REST and projection checks passed 55 tests across six suites after the proposed-member update change.
+- The PostgreSQL workspace DB run passed 59 tests across six suites, including group authorization and lock contention, stock deployment, warranty transitions and permissions, RMA reads and API-key read guards. The package suites passed 147 asset tests, 378 authorization tests, 25 inventory tests and two ticket composition tests.
+- Authorization, assets and inventory package builds passed. The server no-emit typecheck passed with a 12 GiB Node heap. The application server stayed in its existing state. A Next.js server build and the live HTTP smoke were deferred to the server-enabled review.
+- All five board files are in the repository copy. `source-findings.md` matches the board copy byte for byte.
+
+### Live smoke handoff
+
+T021 is implemented in `server/scripts/asset-group-rest-smoke.mjs`. The script passed `node --check`. A fixture-only rehearsal ran the seed and teardown SQL against the disposable database and verified zero residual rows. Live execution is pending because the draft step keeps the application server stopped. Use the Seattle DEV server once it is ready.
+
+```sh
+ASSET_GROUP_SMOKE_URL="http://$(tailscale ip -4):3000" \
+DB_NAME_SERVER=server DB_USER_ADMIN=postgres \
+DB_PASSWORD_ADMIN="$(cat secrets/postgres_password)" \
+node server/scripts/asset-group-rest-smoke.mjs
+```
+
+The smoke creates a run-marked tenant and two keys for one owner, exercises real REST authentication and all group mutation routes, and verifies that every fixture table has zero rows for the run tenant after cleanup. Review the scope evaluator and SQL predicates first, then key and delegation composition, the group transaction and event boundaries, and audit completion's locked authorization pass.

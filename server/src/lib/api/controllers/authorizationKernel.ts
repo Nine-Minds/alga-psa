@@ -1,3 +1,4 @@
+import { createAssetReadContext, type AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
 import { Knex } from 'knex';
 import { getAuthorizationKernel } from 'server/src/lib/authorization/kernel';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
@@ -276,6 +277,7 @@ export interface ApiResourceReadInput<T extends Record<string, any>> {
   /** Direct service callers identify the principal by id only (see `resolveReadSubject`). */
   userId?: string;
   apiKeyId?: string;
+  assetAccess?: { user: AssetAuthUser; action: 'read' | 'update' };
   kind: ApiReadKind;
   /** The row to project (and serialize). */
   record: T;
@@ -300,17 +302,26 @@ export async function projectApiResourceRead<T extends Record<string, any>>(
   }
 
   const requestCache = input.requestCache ?? new RequestLocalAuthorizationCache();
-  const subject = await resolveReadSubject(input, requestCache);
+  const assetContext = input.assetAccess
+    ? await createAssetReadContext(input.knex, input.tenant, input.assetAccess.user)
+    : undefined;
+  const subject = assetContext?.subject ?? await resolveReadSubject(input, requestCache);
   let redactedFields: readonly string[] = [];
   if (subject) {
-    const kernel = await getAuthorizationKernel();
-    const decision = await kernel.authorizeResource({
-      knex: input.knex as any,
+    const kernel = assetContext?.authorizationKernel ?? await getAuthorizationKernel();
+    const evaluation = {
+      knex: input.knex,
       subject,
-      requestCache,
+      jointSubject: assetContext?.jointSubject,
+      requestCache: assetContext?.requestCache ?? requestCache,
       resource: { type: kind.resource, action: 'read' },
       record: recordContext,
-    });
+    };
+    if (input.assetAccess?.action === 'update' && !(await kernel.authorizeMutation({
+      ...evaluation,
+      resource: { ...evaluation.resource, action: 'update' },
+    })).allowed) return null;
+    const decision = await kernel.authorizeResource(evaluation);
     if (!decision.allowed) {
       return null;
     }

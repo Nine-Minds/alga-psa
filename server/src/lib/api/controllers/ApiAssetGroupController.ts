@@ -1,13 +1,4 @@
-/**
- * Asset group API controller (FR-E9).
- *
- * The group model lives in `@alga-psa/assets/lib/assetGroups`, which is also
- * what the server actions call — so the REST surface and the UI enforce the
- * same invariants. A violation (client mismatch, already grouped, owner on a
- * workspace…) is a 400 with the model's own message, because each one is the
- * caller asking for something the two kinds do not mean.
- */
-
+import { toAssetAuthUser } from '../middleware/assetAuthUser';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -21,19 +12,18 @@ import {
   AssetGroupError,
   getGroupOwnerId,
   getGroupWithDetails,
-  isAssetGroupError,
   listGroupsForClient,
-  lockAssetGroupForMutation,
+  isAssetGroupError,
   removeAssetFromGroupRow,
   removeGroupUser,
   setGroupOwner,
   updateGroupRow,
 } from '@alga-psa/assets/lib/assetGroups';
 import {
-  assertAssetGroupAssetsUpdatable,
-  assertAssetGroupMemberUpdatableIfPresent,
-  lockAndAuthorizeAssetGroupClient,
-  lockAndAuthorizeAssetGroupMembers,
+  withAuthorizedAssetGroup,
+  isAssetGroupScopeDenied,
+  listAuthorizedAssetGroupIds,
+  type AssetGroupOperation,
 } from '@alga-psa/assets/lib/assetGroupAuthorization';
 import { createApiResponse, createErrorResponse } from '../utils/response';
 import { requireRequestContext } from '../utils/requestContext';
@@ -58,6 +48,7 @@ export const updateAssetGroupSchema = z.object({
   kind: groupKindSchema.optional(),
   location_id: uuidSchema.nullable().optional(),
   description: z.string().nullable().optional(),
+  asset_ids: z.array(uuidSchema).optional(),
 });
 
 export const assetGroupMembersSchema = z.object({
@@ -89,6 +80,9 @@ export class ApiAssetGroupController {
     if (!(await hasApiContextPermission(context, 'asset', action, knex))) {
       return createErrorResponse(`Permission denied: Cannot ${action} asset`, 403, 'FORBIDDEN');
     }
+    if ((action === 'create' || action === 'delete') && !(await hasApiContextPermission(context, 'asset', 'update', knex))) {
+      return createErrorResponse('Permission denied: Cannot update assets', 403, 'FORBIDDEN');
+    }
     return context;
   }
 
@@ -96,13 +90,17 @@ export class ApiAssetGroupController {
     const knex = await getConnection(context.tenant);
     try {
       const result = await withTransaction(knex, (trx: Knex.Transaction) => work(trx));
-      return createApiResponse(result);
+      return result instanceof NextResponse ? result : createApiResponse(result);
     } catch (error) {
       if (isAssetGroupError(error)) {
-        // A group that is not there is a 404 wherever it is asked for, not
-        // only on GET.
-        const status = error.code === 'not_found' ? 404 : error.code === 'permission_denied' ? 403 : 400;
-        return createErrorResponse(error.message, status, error.code.toUpperCase());
+        if (error.code === 'not_found') {
+          // An identical body for every missing or record-denied group, including across requests.
+          return NextResponse.json({
+            success: false,
+            error: { message: 'Asset group not found', code: 'NOT_FOUND' },
+          }, { status: 404 });
+        }
+        return createErrorResponse(error.message, 400, error.code.toUpperCase());
       }
       if (error instanceof Error && error.name === 'AssetAssigneeError') {
         return createErrorResponse(error.message, 400, 'ASSIGNEE_NOT_ALLOWED');
@@ -111,27 +109,16 @@ export class ApiAssetGroupController {
     }
   }
 
-  private async authorizeExistingAssetsForUpdate(
+  private async runAuthorized<T>(
     context: ApiContext,
-    trx: Knex.Transaction,
-    clientId: string,
-    assetIds: readonly string[]
-  ): Promise<void> {
-    if (!await hasApiContextPermission(context, 'asset', 'update', trx)) {
-      throw new AssetGroupError('permission_denied', 'Permission denied: Cannot update assets');
-    }
-    await assertAssetGroupAssetsUpdatable(trx, context.tenant, context.user!, clientId, assetIds);
-  }
-
-  private async authorizeGroupForUpdate(
-    context: ApiContext,
-    trx: Knex.Transaction,
-    groupId: string
-  ): Promise<void> {
-    if (!await hasApiContextPermission(context, 'asset', 'update', trx)) {
-      throw new AssetGroupError('permission_denied', 'Permission denied: Cannot update assets');
-    }
-    await lockAndAuthorizeAssetGroupMembers(trx, context.tenant, context.user!, groupId);
+    scope: AssetGroupOperation,
+    work: (trx: Knex.Transaction) => Promise<T>,
+  ): Promise<NextResponse> {
+    return this.run(context, async (trx) => {
+      const result = await withAuthorizedAssetGroup(trx, context.tenant, toAssetAuthUser(context)!, scope, work);
+      if (isAssetGroupScopeDenied(result)) throw new AssetGroupError('not_found', 'Asset group not found');
+      return result;
+    });
   }
 
   /** GET /api/v1/asset-groups?client_id=… */
@@ -145,8 +132,11 @@ export class ApiAssetGroupController {
       return createErrorResponse('client_id is required', 400, 'VALIDATION_ERROR');
     }
 
-    const knex = await getConnection(context.tenant);
-    return createApiResponse(await listGroupsForClient(knex, context.tenant, parsed.data));
+    return this.run(context, async (trx) => {
+      const ids = await listAuthorizedAssetGroupIds(trx, context.tenant, toAssetAuthUser(context)!, parsed.data);
+      if (isAssetGroupScopeDenied(ids) || !ids.length) return [];
+      return listGroupsForClient(trx, context.tenant, parsed.data, ids);
+    });
   }
 
   /** POST /api/v1/asset-groups */
@@ -159,8 +149,9 @@ export class ApiAssetGroupController {
       return createErrorResponse('Validation failed', 400, 'VALIDATION_ERROR', parsed.error.issues);
     }
 
-    return this.run(context, async (trx) => {
-      await this.authorizeExistingAssetsForUpdate(context, trx, parsed.data.client_id, parsed.data.asset_ids ?? []);
+    return this.runAuthorized(context, {
+      action: 'update', clientId: parsed.data.client_id, assetIds: parsed.data.asset_ids,
+    }, async (trx) => {
       const group = await createGroup(trx, context.tenant, {
         clientId: parsed.data.client_id,
         name: parsed.data.name,
@@ -183,15 +174,9 @@ export class ApiAssetGroupController {
     const context = await this.requireContext(req, 'read');
     if (context instanceof NextResponse) return context;
 
-    const knex = await getConnection(context.tenant);
-    try {
-      return createApiResponse(await getGroupWithDetails(knex, context.tenant, params.id));
-    } catch (error) {
-      if (isAssetGroupError(error) && error.code === 'not_found') {
-        return createErrorResponse('Asset group not found', 404, 'NOT_FOUND');
-      }
-      throw error;
-    }
+    return this.runAuthorized(context, { action: 'read', groupId: params.id }, (trx) =>
+      getGroupWithDetails(trx, context.tenant, params.id)
+    );
   }
 
   /** PUT /api/v1/asset-groups/{id} */
@@ -204,8 +189,9 @@ export class ApiAssetGroupController {
       return createErrorResponse('Validation failed', 400, 'VALIDATION_ERROR', parsed.error.issues);
     }
 
-    return this.run(context, async (trx) => {
-      await this.authorizeGroupForUpdate(context, trx, params.id);
+    return this.runAuthorized(context, {
+      action: 'update', groupId: params.id, assetIds: parsed.data.asset_ids,
+    }, async (trx) => {
       await updateGroupRow(trx, context.tenant, params.id, {
         name: parsed.data.name,
         kind: parsed.data.kind,
@@ -213,6 +199,11 @@ export class ApiAssetGroupController {
         description: parsed.data.description,
         actorUserId: context.userId ?? null,
       });
+      if (parsed.data.asset_ids?.length) {
+        await addAssetsToGroupRows(trx, context.tenant, params.id, parsed.data.asset_ids, {
+          actorUserId: context.userId ?? null,
+        });
+      }
       return getGroupWithDetails(trx, context.tenant, params.id);
     });
   }
@@ -222,8 +213,7 @@ export class ApiAssetGroupController {
     const context = await this.requireContext(req, 'delete');
     if (context instanceof NextResponse) return context;
 
-    return this.run(context, async (trx) => {
-      await this.authorizeGroupForUpdate(context, trx, params.id);
+    return this.runAuthorized(context, { action: 'update', groupId: params.id }, async (trx) => {
       await deleteGroupRow(trx, context.tenant, params.id, { actorUserId: context.userId ?? null });
       return { success: true };
     });
@@ -239,9 +229,9 @@ export class ApiAssetGroupController {
       return createErrorResponse('Validation failed', 400, 'VALIDATION_ERROR', parsed.error.issues);
     }
 
-    return this.run(context, async (trx) => {
-      const group = await lockAssetGroupForMutation(trx, context.tenant, params.id);
-      await this.authorizeExistingAssetsForUpdate(context, trx, group.client_id, parsed.data.asset_ids);
+    return this.runAuthorized(context, {
+      action: 'update', groupId: params.id, assetIds: parsed.data.asset_ids,
+    }, async (trx) => {
       await addAssetsToGroupRows(trx, context.tenant, params.id, parsed.data.asset_ids, {
         actorUserId: context.userId ?? null,
       });
@@ -259,8 +249,9 @@ export class ApiAssetGroupController {
       return createErrorResponse('asset_id is required', 400, 'VALIDATION_ERROR');
     }
 
-    return this.run(context, async (trx) => {
-      await assertAssetGroupMemberUpdatableIfPresent(trx, context.tenant, context.user!, params.id, assetId.data);
+    return this.runAuthorized(context, {
+      action: 'update', groupId: params.id, assetIds: [assetId.data], requireExistingMembers: true,
+    }, async (trx) => {
       await removeAssetFromGroupRow(trx, context.tenant, params.id, assetId.data, {
         actorUserId: context.userId ?? null,
       });
@@ -278,9 +269,8 @@ export class ApiAssetGroupController {
       return createErrorResponse('Validation failed', 400, 'VALIDATION_ERROR', parsed.error.issues);
     }
 
-    return this.run(context, async (trx) => {
+    return this.runAuthorized(context, { action: 'update', groupId: params.id }, async (trx) => {
       if (parsed.data.role === 'owner') {
-        await this.authorizeGroupForUpdate(context, trx, params.id);
         await setGroupOwner(trx, context.tenant, params.id, parsed.data.contact_name_id, {
           actorUserId: context.userId ?? null,
         });
@@ -288,7 +278,6 @@ export class ApiAssetGroupController {
         if (!parsed.data.contact_name_id) {
           throw Object.assign(new Error('contact_name_id is required for a user'), { name: 'AssetAssigneeError' });
         }
-        await lockAndAuthorizeAssetGroupClient(trx, context.tenant, context.user!, params.id);
         await addGroupUser(trx, context.tenant, params.id, parsed.data.contact_name_id);
       }
       return getGroupWithDetails(trx, context.tenant, params.id);
@@ -305,27 +294,17 @@ export class ApiAssetGroupController {
       return createErrorResponse('contact_name_id is required', 400, 'VALIDATION_ERROR');
     }
 
-    const knex = await getConnection(context.tenant);
-    const group = await tenantDb(knex, context.tenant).table('asset_groups')
-      .where({ group_id: params.id })
-      .first('kind');
-    const isBundle = group?.kind === 'bundle';
-    if (isBundle) {
-      // A bundle has one owner, but the caller still has to name the right
-      // one: silently clearing whoever happens to be there is not what
-      // "remove this contact" asked for.
-      const owner = await getGroupOwnerId(knex, context.tenant, params.id);
-      if (owner && owner !== contactId.data) {
-        return createErrorResponse('contact_name_id is not the owner of this bundle', 400, 'VALIDATION_ERROR');
-      }
-    }
-
-    return this.run(context, async (trx) => {
-      if (isBundle) {
-        await this.authorizeGroupForUpdate(context, trx, params.id);
+    return this.runAuthorized(context, { action: 'update', groupId: params.id }, async (trx) => {
+      const group = await tenantDb(trx, context.tenant).table('asset_groups')
+        .where({ group_id: params.id })
+        .first('kind');
+      if (group.kind === 'bundle') {
+        const owner = await getGroupOwnerId(trx, context.tenant, params.id);
+        if (owner && owner !== contactId.data) {
+          return createErrorResponse('contact_name_id is not the owner of this bundle', 400, 'VALIDATION_ERROR');
+        }
         await setGroupOwner(trx, context.tenant, params.id, null, { actorUserId: context.userId ?? null });
       } else {
-        await lockAndAuthorizeAssetGroupClient(trx, context.tenant, context.user!, params.id);
         await removeGroupUser(trx, context.tenant, params.id, contactId.data);
       }
       return getGroupWithDetails(trx, context.tenant, params.id);

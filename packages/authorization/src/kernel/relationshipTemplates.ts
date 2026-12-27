@@ -1,3 +1,4 @@
+import { assetScopeAttribute } from './scope';
 import type { Knex } from 'knex';
 import type { TenantScopedQuery } from '@alga-psa/db';
 import type {
@@ -402,6 +403,23 @@ function compileBundleRuleSql(
   rule: BundleNarrowingRule,
   ctx: RelationshipSqlContext
 ): RelationshipSqlCompileResult {
+  if (rule.resource === 'asset') {
+    for (const constraint of rule.constraints ?? []) {
+      const attribute = constraint && assetScopeAttribute(constraint.field);
+      const column = attribute === 'clientId' ? ctx.adapter.clientColumn
+        : attribute === 'id' ? ctx.adapter.idColumn : undefined;
+      if (!column) {
+        deny(builder);
+      } else if (constraint.operator === 'eq' && typeof constraint.value === 'string') {
+        builder.whereRaw('??::text = ?', [column, constraint.value]);
+      } else if (constraint.operator === 'in' && Array.isArray(constraint.value)) {
+        builder.whereIn(builder.client.raw('??::text', [column]), constraint.value.filter((value) => typeof value === 'string'));
+      } else {
+        deny(builder);
+      }
+    }
+  }
+
   if (rule.constraintKey === 'client_visible_only') {
     if (ctx.adapter.clientVisibleColumn) {
       builder.where(ctx.adapter.clientVisibleColumn, true);

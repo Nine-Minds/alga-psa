@@ -9,6 +9,7 @@ import type { Knex } from 'knex';
 const fake = vi.hoisted(() => ({
   asset: null as any,
   custody: null as any,
+  ticketClient: 'client-1',
   inserts: [] as Array<{ table: string; row: any }>,
   tables: [] as string[],
 }));
@@ -18,10 +19,11 @@ vi.mock('@alga-psa/db', () => ({
     table: (name: string) => {
       fake.tables.push(name);
       const chain: any = {
+        forShare: () => chain,
         where: () => chain,
         whereNull: () => chain,
         select: () => chain,
-        first: async () => (name === 'assets' ? fake.asset : name === 'asset_custody' ? fake.custody : undefined),
+        first: async () => (name === 'assets' ? fake.asset : name === 'asset_custody' ? fake.custody : name === 'tickets' ? { client_id: fake.ticketClient } : undefined),
         insert: (row: any) => {
           fake.inserts.push({ table: name, row });
           return { returning: async () => [{ ...row, rma_id: 'rma-new' }] };
@@ -51,6 +53,7 @@ const rmaInserts = () => fake.inserts.filter((i) => i.table === 'rma_cases');
 beforeEach(() => {
   fake.asset = { asset_id: ASSET, client_id: 'client-1', ownership: 'client', stock_unit_id: null, serial_number: 'SN1' };
   fake.custody = undefined;
+  fake.ticketClient = 'client-1';
   fake.inserts = [];
   fake.tables = [];
 });
@@ -80,13 +83,20 @@ describe('openWarrantyClaimCore authorizes the final resolved ticket', () => {
     expect(fake.inserts).toEqual([]);
   });
 
-  it('authorizes only the ticket it will store: custody wins over a supplied id, so the supplied one is never linked', async () => {
+  it('authorizes both ticket sources when custody takes precedence', async () => {
     fake.custody = { custody_id: 'cust-1', ticket_id: CUSTODY_TICKET };
     const authorizeTicket = vi.fn(async () => undefined);
     await open(SUPPLIED_TICKET, authorizeTicket);
-    expect(authorizeTicket).toHaveBeenCalledTimes(1);
+    expect(authorizeTicket).toHaveBeenCalledTimes(2);
+    expect(authorizeTicket).toHaveBeenCalledWith(trx, SUPPLIED_TICKET, 'read');
     expect(authorizeTicket).toHaveBeenCalledWith(trx, CUSTODY_TICKET, 'read');
     expect(rmaInserts()[0].row.ticket_id).toBe(CUSTODY_TICKET);
+  });
+
+  it('conceals a ticket attached to a different client even if the ticket is readable', async () => {
+    fake.ticketClient = 'other-client';
+    expect(await open(SUPPLIED_TICKET, async () => undefined)).toEqual(NOT_FOUND);
+    expect(fake.inserts).toEqual([]);
   });
 
   it('a missing ticket (the authorizer says "Ticket not found") and a denied one are indistinguishable', async () => {

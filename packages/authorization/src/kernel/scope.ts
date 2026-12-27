@@ -1,4 +1,4 @@
-import type { AuthorizationScope } from './contracts';
+import type { AuthorizationRecord, AuthorizationScope } from './contracts';
 
 export const ALLOW_ALL_SCOPE: AuthorizationScope = {
   allowAll: true,
@@ -28,4 +28,44 @@ export function intersectAuthorizationScopes(...scopes: AuthorizationScope[]): A
     denied: false,
     constraints,
   };
+}
+
+const ASSET_SCOPE_FIELDS = new Map<string, keyof AuthorizationRecord>([
+  ['asset_id', 'id'],
+  ['id', 'id'],
+  ['client_id', 'clientId'],
+  ['clientId', 'clientId'],
+  ['owner_user_id', 'ownerUserId'],
+  ['ownerUserId', 'ownerUserId'],
+  ['assigned_user_ids', 'assignedUserIds'],
+  ['assignedUserIds', 'assignedUserIds'],
+  ['team_ids', 'teamIds'],
+  ['teamIds', 'teamIds'],
+]);
+
+function sameScopeValue(actual: string | string[], expected: unknown): boolean {
+  if (typeof actual === 'string') return actual === expected;
+  return Array.isArray(expected) && expected.length === actual.length &&
+    expected.every((id) => typeof id === 'string' && actual.includes(id)) &&
+    actual.every((id) => expected.includes(id));
+}
+
+export function assetScopeAttribute(field: string): keyof AuthorizationRecord | undefined {
+  return ASSET_SCOPE_FIELDS.get(field);
+}
+
+/** A constrained asset decision grants access only when every predicate is evaluable and matches. */
+export function assetScopeAllows(scope: AuthorizationScope, record?: AuthorizationRecord): boolean {
+  return !scope.denied && scope.constraints.every((constraint) => {
+    if (!constraint || typeof constraint !== 'object') return false;
+    const { field, operator, value } = constraint;
+    const attribute = assetScopeAttribute(field);
+    const actual = attribute && record ? record[attribute] : undefined;
+    if (typeof actual !== 'string' && !(Array.isArray(actual) && actual.every((id) => typeof id === 'string'))) {
+      return false;
+    }
+    if (operator === 'eq') return sameScopeValue(actual, value);
+    if (operator === 'in') return Array.isArray(value) && value.some((candidate) => sameScopeValue(actual, candidate));
+    return false;
+  });
 }

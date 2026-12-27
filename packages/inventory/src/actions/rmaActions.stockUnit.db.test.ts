@@ -6,15 +6,22 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
+import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
+import { openWarrantyClaim } from './rmaWarrantyActions';
+import { openWarrantyClaimFlow, ticketRecordAuthorizer } from '../lib/rma/openWarrantyClaimRunner';
+import { openWarrantyClaimForTicketSchema } from '../lib/rma/warrantySchemas';
+import { openCustodyService } from '@alga-psa/assets/lib/custody/service';
 import knexLib, { type Knex } from 'knex';
 
+const missingPermissions = vi.hoisted(() => new Set<string>());
 const holder: { knex: Knex; tenant: string; userId: string } = { knex: undefined as never, tenant: '', userId: '' };
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: (...a: any[]) => unknown) => (...args: unknown[]) =>
-    fn({ user_id: holder.userId, tenant: holder.tenant }, { tenant: holder.tenant }, ...args),
+    fn({ user_id: holder.userId, tenant: holder.tenant, user_type: 'internal' }, { tenant: holder.tenant }, ...args),
 }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, resource: string, action: string) => !missingPermissions.has(`${resource}:${action}`) }));
 vi.mock('@alga-psa/db', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   createTenantKnex: async () => ({ knex: holder.knex, tenant: holder.tenant }),
@@ -54,7 +61,29 @@ const ok = <T,>(r: T): Exclude<T, { type: string }> => {
   return r as never;
 };
 
-async function deliveredUnit(withAsset = false) {
+async function constrain(resourceType: 'ticket' | 'asset', action: 'read' | 'update', clientId: string) {
+  const { tenant, userId } = holder;
+  const bundle = await createAuthorizationBundle(knex, { tenant, name: randomUUID(), actorUserId: userId });
+  await upsertBundleRule(knex, {
+    tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, resourceType, action, templateKey: 'selected_clients',
+    config: { selectedClientIds: [clientId] }, actorUserId: userId,
+  });
+  await publishBundleRevision(knex, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: userId });
+  await createBundleAssignment(knex, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: userId, actorUserId: userId });
+  return () => knex('authorization_bundle_assignments').where({ tenant, bundle_id: bundle.bundleId }).del();
+}
+
+async function fixtureAsset(clientId: string, stockUnitId?: string) {
+  const assetId = randomUUID();
+  await insertTestAssets(knex, {
+    tenant: holder.tenant, asset_id: assetId, name: 'Warranty regression device', asset_type: 'unknown', ownership: 'client',
+    client_id: clientId, asset_tag: `TAG-${assetId}`, serial_number: `SN-${assetId}`, status: 'active',
+    stock_unit_id: stockUnitId ?? null,
+  });
+  return assetId;
+}
+
+async function deliveredUnit() {
   const clientId = (await knex('clients').where({ tenant: holder.tenant }).first()).client_id;
   const [u] = await knex('stock_units')
     .insert({ tenant: holder.tenant, service_id: SERVICE, serial_number: `SN-${randomUUID()}`, status: 'delivered', client_id: clientId, unit_cost: 1000 })
@@ -132,6 +161,81 @@ describe('stock-unit RMA regression (C5 must not change these)', () => {
     expect(fin.status).toBe('closed');
     expect(fin.dead_unit_returned_at).toBeTruthy();
     expect((await unitRow(unit.unit_id)).status).toBe('in_rma');
+  });
+
+  it('T012 denies replacement deployment before changing linked stock or the asset', async () => {
+    const { tenant } = holder;
+    const unit = await deliveredUnit();
+    const assetId = await fixtureAsset(unit.client_id, unit.unit_id);
+    await knex('stock_units').where({ tenant, unit_id: unit.unit_id }).update({ asset_id: assetId });
+    const rma = ok(await openAdvanceRma({ returned_unit_id: unit.unit_id }));
+    const replacement = ok(await recordReplacementReceived(rma.rma_id, {
+      serial_number: `NEW-${randomUUID()}`, mac_address: '02:00:00:00:00:01', location_id: LOCATION,
+    }));
+    const snapshot = () => Promise.all([
+      knex('assets').where({ tenant, asset_id: assetId }).first(),
+      knex('rma_cases').where({ tenant, rma_id: rma.rma_id }).first(),
+      knex('stock_units').where({ tenant }).whereIn('unit_id', [unit.unit_id, replacement.replacement_unit_id!]).orderBy('unit_id'),
+      knex('stock_movements').where({ tenant, source_doc_id: rma.rma_id }).orderBy('created_at'),
+    ]);
+    const before = await snapshot();
+    missingPermissions.add('asset:update');
+    try {
+      expect(await deployReplacement(rma.rma_id)).toHaveProperty('permissionError');
+      expect(await snapshot()).toEqual(before);
+    } finally {
+      missingPermissions.clear();
+    }
+    const cleanup = await constrain('asset', 'update', randomUUID());
+    try {
+      expect(await deployReplacement(rma.rma_id)).toHaveProperty('actionError', expect.stringContaining('RMA case not found'));
+      expect(await snapshot()).toEqual(before);
+    } finally {
+      await cleanup();
+    }
+    expect(ok(await deployReplacement(rma.rma_id)).status).toBe('replacement_deployed');
+    expect(await knex('assets').where({ tenant, asset_id: assetId }).first()).toMatchObject({
+      stock_unit_id: replacement.replacement_unit_id,
+      serial_number: (await unitRow(replacement.replacement_unit_id!)).serial_number,
+    });
+  });
+
+  it('T013 conceals missing, denied and cross-client tickets in warranty insertion', async () => {
+    const { tenant, userId } = holder;
+    const clientId = (await knex('clients').where({ tenant }).first('client_id')).client_id;
+    const otherClient = randomUUID();
+    await knex('clients').insert({ tenant, client_id: otherClient, client_name: 'Other fixture client' });
+    const ticket = await knex('tickets').where({ tenant }).first();
+    await knex('tickets').where({ tenant, ticket_id: ticket.ticket_id }).update({ client_id: clientId });
+    const assetId = await fixtureAsset(clientId);
+    const otherAsset = await fixtureAsset(otherClient);
+    const user = { user_id: userId, user_type: 'internal' as const, tenant };
+    const explicit = (asset_id: string, ticket_id: string) => openWarrantyClaimFlow(user, tenant,
+      { asset_id, ticket_id, reason: 'Return for service' }, openWarrantyClaimForTicketSchema, ticketRecordAuthorizer(user, tenant));
+    const browser = ok(await openWarrantyClaim({ asset_id: assetId, reason: 'Warranty review', ticket_id: ticket.ticket_id }));
+    expect(browser.ticket_id).toBeNull();
+    expect(browser.ticket_number).toBeNull();
+    const cases = () => knex('rma_cases').where({ tenant }).orderBy('rma_id');
+    const before = await cases();
+    const absent = await explicit(assetId, randomUUID());
+    expect(absent).toHaveProperty('actionError', 'Ticket not found.');
+    expect(await explicit(otherAsset, ticket.ticket_id)).toEqual(absent);
+    const open = await openCustodyService(knex, tenant, user, {
+      asset_id: assetId, ticket_id: ticket.ticket_id, purpose: 'repair', location_id: LOCATION,
+      bin: null, next_action_party: 'msp', next_action_note: null, follow_up_on: null,
+      condition_note: null, accessories: [], document_ids: [], note: null,
+    });
+    expect(open.custody.ticket_id).toBe(ticket.ticket_id);
+    const restore = await constrain('ticket', 'read', otherClient);
+    try {
+      expect(await explicit(assetId, ticket.ticket_id)).toEqual(absent);
+      expect(await openWarrantyClaim({ asset_id: assetId, reason: 'Warranty review' })).toEqual(absent);
+      expect(await cases()).toEqual(before);
+    } finally {
+      await restore();
+    }
+    const authorized = ok(await explicit(assetId, ticket.ticket_id));
+    expect(authorized.ticket_number).toBe(ticket.ticket_number);
   });
 
   it('allocates a distinct, sequential rma_number per case', async () => {

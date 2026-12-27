@@ -15,6 +15,7 @@ export interface SubjectUserInput {
   client_id?: string | null;
   apiKeyId?: string | null;
   api_key_id?: string | null;
+  portfolioClientIds?: readonly string[];
   /** Role objects (`{ role_id }`) or ids as loaded with the user. */
   roles?: unknown;
   role_ids?: unknown;
@@ -105,7 +106,7 @@ export function assembleAuthorizationSubject(input: {
     teamIds: uniqueStrings(facts.teamIds),
     managedUserIds: uniqueStrings(facts.managedUserIds),
     clientId,
-    portfolioClientIds: portfolioForUser(facts.storedPortfolioClientIds, clientId),
+    portfolioClientIds: portfolioForUser(user.portfolioClientIds ?? facts.storedPortfolioClientIds, clientId),
     ...(apiKeyId ? { apiKeyId } : {}),
     ...(facts.resolverFacts ? { resolverFacts: facts.resolverFacts } : {}),
   };

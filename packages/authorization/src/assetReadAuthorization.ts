@@ -15,7 +15,6 @@ import {
 } from './kernel';
 import { resolveAuthorizationSubject } from './subject/resolver';
 import type { BundleNarrowingRule } from './kernel/providers/bundleProvider';
-import { resolveBundleNarrowingRulesForEvaluation } from './bundles/service';
 import { createBundleNarrowingProvider } from './bundles/narrowingProvider';
 import { projectReadableRecord } from './recordProjection';
 import { hasBuiltinRuleResolversWithoutFactSource, hasRegisteredBuiltinRuleResolvers } from './kernel/builtinRuleResolvers';
@@ -38,6 +37,8 @@ export type AssetAuthUser = {
   /** Verified API-key principal used by bundle target narrowing. */
   apiKeyId?: string | null;
   client_id?: string | null;
+  portfolioClientIds?: string[];
+  viaPrincipalUserId?: string | null;
   role_ids?: string[];
   roles?: Array<{ role_id?: string } | string>;
 };
@@ -46,6 +47,7 @@ export type AssetAuthorizationInput = { asset_id: string; client_id?: string | n
 
 export type AssetReadAuthorizationContext = {
   subject: AuthorizationSubject;
+  jointSubject?: AuthorizationSubject;
   authorizationKernel: ReturnType<typeof createAuthorizationKernel>;
   requestCache: RequestLocalAuthorizationCache;
 };
@@ -115,8 +117,23 @@ export async function createAssetReadContext(
   user: AssetAuthUser
 ): Promise<AssetReadAuthorizationContext> {
   const requestCache = new RequestLocalAuthorizationCache();
+  const { viaPrincipalUserId, apiKeyId, ...effectiveUser } = user;
+  // A delegated key belongs to the principal that authenticated the request. Evaluate its
+  // relationship rules against that principal while also enforcing the effective user's scope.
+  const subject = await resolveAuthorizationSubjectForUser(
+    trx, tenant, effectiveUser, viaPrincipalUserId ? undefined : apiKeyId ?? undefined, requestCache,
+  );
+  let jointSubject: AuthorizationSubject | undefined;
+  if (viaPrincipalUserId) {
+    const principal = await tenantDb(trx, tenant).table('users')
+      .where({ user_id: viaPrincipalUserId, is_inactive: false })
+      .first('user_id', 'user_type');
+    if (!principal) throw new Error('Authorization principal is unavailable');
+    jointSubject = await resolveAuthorizationSubject(trx, { tenant, user: principal, apiKeyId, requestCache });
+  }
   return {
-    subject: await resolveAuthorizationSubjectForUser(trx, tenant, user, undefined, requestCache),
+    subject,
+    jointSubject,
     authorizationKernel: createAssetReadKernel(trx),
     requestCache,
   };
@@ -156,6 +173,7 @@ export async function isAssetClientReadAllowed(
 ): Promise<boolean> {
   const decision = await context.authorizationKernel.authorizeResource({
     subject: context.subject,
+    jointSubject: context.jointSubject,
     resource: { type: 'asset', action: 'read' },
     record: { clientId },
     requestCache: context.requestCache,
@@ -204,6 +222,7 @@ export async function isAssetActionAllowed(
   const records = await resolveAssetAuthorizationRecords(trx, tenant, [asset]);
   return isAssetRequestAllowed(context.authorizationKernel, {
     subject: context.subject,
+    jointSubject: context.jointSubject,
     resource: { type: 'asset', id: asset.asset_id },
     record: records.get(asset.asset_id),
     requestCache: context.requestCache,
@@ -249,6 +268,7 @@ export async function authorizeAssetsForAction<T extends AssetAuthorizationInput
     }
     return isAssetRequestDecision(context.authorizationKernel, {
       subject: context.subject,
+    jointSubject: context.jointSubject,
       resource: { type: 'asset', id: asset.asset_id },
       record,
       requestCache: context.requestCache,
@@ -286,23 +306,17 @@ export async function isAssetClientActionAllowed(
 ): Promise<boolean> {
   const clientKernel = createAuthorizationKernel({
     builtinProvider: new BuiltinAuthorizationKernelProvider(),
-    bundleProvider: new BundleAuthorizationKernelProvider({
-      resolveRules: async (evaluation) => {
-        const rules = await resolveBundleNarrowingRulesForEvaluation(trx as Knex.Transaction, evaluation);
-        // Keep every rule: the provider derives closed bundles from the full assigned rule set, so dropping a
-        // rule can make a closed bundle look like it does not name the resource (or hide it entirely).
-        // Rules whose template is not a client-scope template are neutralised instead: they still name the
-        // resource and action, but do not narrow at client level.
-        return rules.map((rule) =>
-          rule.templateKey && CLIENT_SCOPE_TEMPLATES.has(rule.templateKey) ? rule : { ...rule, templateKey: null }
-        );
-      },
-    }),
+    // Keep every rule so the provider can enforce closed bundles. Only relationship templates
+    // that cannot describe a client record are neutralized. Explicit constraints still apply.
+    bundleProvider: createBundleNarrowingProvider(trx, (rules) => rules.map((rule) =>
+      rule.templateKey && CLIENT_SCOPE_TEMPLATES.has(rule.templateKey) ? rule : { ...rule, templateKey: null }
+    )),
     // Coarse asset RBAC is checked by the action boundary before this function.
     rbacEvaluator: async () => true,
   });
   return isAssetRequestAllowed(clientKernel, {
     subject: context.subject,
+    jointSubject: context.jointSubject,
     resource: { type: 'asset' },
     record: { clientId },
     requestCache: context.requestCache,

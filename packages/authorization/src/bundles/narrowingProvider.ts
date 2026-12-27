@@ -5,7 +5,7 @@ import type {
   BundleAuthorizationProvider,
   BundleAuthorizationResult,
 } from '../kernel/contracts';
-import { BundleAuthorizationKernelProvider } from '../kernel/providers/bundleProvider';
+import { BundleAuthorizationKernelProvider, type BundleNarrowingRule } from '../kernel/providers/bundleProvider';
 import { DENY_ALL_SCOPE } from '../kernel/scope';
 import { resolveBundleNarrowingRulesForEvaluation } from './service';
 
@@ -31,7 +31,10 @@ function rulesUnavailableReason(input: AuthorizationEvaluationInput): Authorizat
  * therefore never treated as an empty rule set: the evaluation is denied, with a reason that names the
  * fault. The fault is logged once per provider (one provider serves one request's decisions).
  */
-export function createBundleNarrowingProvider(conn: Knex | Knex.Transaction): BundleAuthorizationProvider {
+export function createBundleNarrowingProvider(
+  conn: Knex | Knex.Transaction,
+  mapRules: (rules: BundleNarrowingRule[]) => BundleNarrowingRule[] = (rules) => rules,
+): BundleAuthorizationProvider {
   let faultLogged = false;
 
   return {
@@ -55,7 +58,7 @@ export function createBundleNarrowingProvider(conn: Knex | Knex.Transaction): Bu
         };
       }
 
-      return new BundleAuthorizationKernelProvider({ resolveRules: async () => rules }).evaluateNarrowing(input);
+      return new BundleAuthorizationKernelProvider({ resolveRules: async () => mapRules(rules) }).evaluateNarrowing(input);
     },
   };
 }

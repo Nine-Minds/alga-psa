@@ -1,116 +1,20 @@
 import type { Knex } from 'knex';
-import type { AssetGroup } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import {
   createAssetReadContext,
   filterAssetsAllowedForAction,
-  isAssetClientReadAllowed,
   isAssetClientActionAllowed,
-  isAssetActionAllowed,
-  isAssetReadAllowed,
   type AssetAuthUser,
 } from './assetReadAuthorization';
-import {
-  AssetGroupError,
-  listGroupMemberIds,
-  lockAssetGroupForMutation,
-} from './assetGroups';
-
-/** Authorize the group's client even when no member assets will be changed. */
-export async function lockAndAuthorizeAssetGroupClient(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: AssetAuthUser,
-  groupId: string
-): Promise<AssetGroup> {
-  const group = await lockAssetGroupForMutation(trx, tenant, groupId);
-  await assertAssetGroupAssetsUpdatable(trx, tenant, user, group.client_id, []);
-  return group;
-}
-
-/** Authorize the stable member set while holding the group's mutation lock. */
-export async function lockAndAuthorizeAssetGroupMembers(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: AssetAuthUser,
-  groupId: string
-): Promise<string[]> {
-  const group = await lockAssetGroupForMutation(trx, tenant, groupId);
-  const memberIds = await listGroupMemberIds(trx, tenant, groupId);
-  await assertAssetGroupAssetsUpdatable(trx, tenant, user, group.client_id, memberIds);
-  return memberIds;
-}
-
-/** Authorize every asset a group mutation may change before the mutation writes anything. */
-export async function assertAssetGroupAssetsUpdatable(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: AssetAuthUser,
-  clientId: string,
-  assetIds: readonly string[]
-): Promise<void> {
-  const context = await createAssetReadContext(trx, tenant, user);
-  if (!await isAssetClientReadAllowed(trx, context, clientId)) {
-    throw new AssetGroupError(
-      'permission_denied',
-      `Permission denied: Cannot update asset group for client ${clientId}`,
-      { clientId }
-    );
-  }
-  const ids = [...new Set(assetIds)];
-  if (ids.length === 0) return;
-
-  const assets = await tenantDb(trx, tenant)
-    .table('assets')
-    .whereIn('asset_id', ids)
-    .select<Array<{ asset_id: string; client_id: string }>>('asset_id', 'client_id');
-  const foundIds = new Set(assets.map((asset) => asset.asset_id));
-  const missingIds = ids.filter((assetId) => !foundIds.has(assetId));
-  if (missingIds.length) {
-    throw new AssetGroupError('not_found', 'Asset not found', { assetIds: missingIds });
-  }
-
-  const allowed = await filterAssetsAllowedForAction(trx, tenant, context, assets, 'update');
-  const allowedIds = new Set(allowed.map((asset) => asset.asset_id));
-  const deniedIds = ids.filter((assetId) => !allowedIds.has(assetId));
-  if (deniedIds.length) {
-    throw new AssetGroupError(
-      'permission_denied',
-      `Permission denied: Cannot update assets ${deniedIds.join(', ')}`,
-      { assetIds: deniedIds }
-    );
-  }
-}
-
-/**
- * Removing a missing or stale member is an existing no-op/cleanup behavior. Authorize only when the
- * requested group membership points at a real asset whose record is part of the mutation boundary.
- */
-export async function assertAssetGroupMemberUpdatableIfPresent(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: AssetAuthUser,
-  groupId: string,
-  assetId: string
-): Promise<void> {
-  const group = await lockAndAuthorizeAssetGroupClient(trx, tenant, user, groupId);
-  const db = tenantDb(trx, tenant);
-  const membership = await db.table('asset_group_members').where({ group_id: groupId, asset_id: assetId }).first('asset_id');
-  if (!membership) return;
-
-  const asset = await db.table('assets').where({ asset_id: assetId }).first('asset_id');
-  if (!asset) return;
-
-  await assertAssetGroupAssetsUpdatable(trx, tenant, user, group.client_id, [assetId]);
-}
 
 type GroupScope = { client_id: string; group_id: string };
 type AssetScope = { asset_id: string; client_id: string | null };
-type AssetGroupOperation = {
+export type AssetGroupOperation = {
   action: 'read' | 'update';
   groupId?: string;
   clientId?: string;
   assetIds?: readonly string[];
+  requireExistingMembers?: boolean;
   /** Additional caller policy composed with normal asset authorization for every member. */
   additionalReadCheck?: (trx: Knex | Knex.Transaction, assetId: string) => Promise<boolean>;
 };
@@ -128,10 +32,7 @@ export async function withAuthorizedAssetGroup<T>(
   input: AssetGroupOperation,
   work: (trx: Knex.Transaction) => Promise<T>
 ): Promise<T | typeof SCOPE_DENIED> {
-  if (input.action === 'update' && input.groupId) {
-    await lockAssetGroupForMutation(trx, tenant, input.groupId);
-  }
-  if (!await isAssetGroupOperationAllowed(trx, tenant, user, input)) return SCOPE_DENIED;
+  if (!await isAssetGroupOperationAllowed(trx, tenant, user, input, true)) return SCOPE_DENIED;
   return work(trx);
 }
 
@@ -144,17 +45,21 @@ export async function isAssetGroupOperationAllowed(
   trx: Knex | Knex.Transaction,
   tenant: string,
   user: AssetAuthUser,
-  input: AssetGroupOperation
+  input: AssetGroupOperation,
+  lockGroup = false,
 ): Promise<boolean> {
   const db = tenantDb(trx, tenant);
   let group: GroupScope | undefined;
   let clientId = input.clientId;
 
   if (input.groupId) {
-    group = await db.table('asset_groups')
-      .where({ group_id: input.groupId })
-      .first<GroupScope>('group_id', 'client_id');
-    if (!group) return false;
+    const query = db.table('asset_groups').where({ group_id: input.groupId });
+    if (lockGroup) {
+      if (input.action === 'update') query.forUpdate();
+      else query.forShare();
+    }
+    group = await query.first<GroupScope>('group_id', 'client_id');
+    if (!group || (clientId && group.client_id !== clientId)) return false;
     clientId = group.client_id;
   }
   if (!clientId) return false;
@@ -167,6 +72,7 @@ export async function isAssetGroupOperationAllowed(
   const memberIds = group
     ? await db.table('asset_group_members').where({ group_id: group.group_id }).pluck('asset_id') as string[]
     : [];
+  if (input.requireExistingMembers && input.assetIds?.some((id) => !memberIds.includes(id))) return false;
   const allAssetIds = Array.from(new Set([...memberIds, ...(input.assetIds ?? [])]));
   let assets: AssetScope[] = [];
   if (allAssetIds.length > 0) {
@@ -178,22 +84,32 @@ export async function isAssetGroupOperationAllowed(
   }
 
   const context = await createAssetReadContext(trx, tenant, user);
-  const clientCanRead = await isAssetClientActionAllowed(trx, tenant, context, clientId, 'read');
-  if (!clientCanRead) return false;
-  if (input.action !== 'read' && !(await isAssetClientActionAllowed(trx, tenant, context, clientId, input.action))) return false;
+  if (!await isAssetClientActionAllowed(trx, tenant, context, clientId, input.action)) return false;
+  const allowed = await filterAssetsAllowedForAction(trx, tenant, context, assets, input.action);
+  if (allowed.length !== assets.length) return false;
 
-  const can = (asset: { asset_id: string; client_id: string | null }) =>
-    isAssetActionAllowed(trx, tenant, context, asset, input.action);
-  const canRead = (asset: { asset_id: string; client_id: string | null }) =>
-    isAssetReadAllowed(trx, tenant, context, asset);
-
-  for (const asset of assets) {
-    if (!(await canRead(asset)) || (input.action !== 'read' && !(await can(asset)))) return false;
-    if (
-      input.action === 'read' &&
-      input.additionalReadCheck &&
-      !(await input.additionalReadCheck(trx, asset.asset_id))
-    ) return false;
+  if (input.action === 'read' && input.additionalReadCheck) {
+    for (const asset of assets) {
+      if (!await input.additionalReadCheck(trx, asset.asset_id)) return false;
+    }
   }
   return true;
+}
+
+/** Resolve the stable set of groups whose entire membership is visible. */
+export async function listAuthorizedAssetGroupIds(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: AssetAuthUser,
+  clientId: string,
+): Promise<string[] | typeof SCOPE_DENIED> {
+  if (!await isAssetGroupOperationAllowed(trx, tenant, user, { action: 'read', clientId })) return SCOPE_DENIED;
+  const candidates: string[] = await tenantDb(trx, tenant).table('asset_groups')
+    .where({ client_id: clientId }).orderBy('group_id').pluck('group_id');
+  const allowed: string[] = [];
+  for (const groupId of candidates) {
+    const result = await withAuthorizedAssetGroup(trx, tenant, user, { action: 'read', groupId }, async () => groupId);
+    if (!isAssetGroupScopeDenied(result)) allowed.push(result);
+  }
+  return allowed;
 }

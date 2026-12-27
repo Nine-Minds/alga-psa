@@ -20,12 +20,14 @@ export interface AssetTicketContactOption {
 export async function resolveAssetTicketContactOptions(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  assetId: string
+  assetId: string,
+  /** An authorized caller pins which workspace contacts may be resolved. */
+  scope?: { workspaceId: string | null },
 ): Promise<AssetTicketContactOption[]> {
   const db = tenantDb(conn, tenant);
 
   try {
-    const workspaceUsers = await (db.table('asset_group_members as m') as Knex.QueryBuilder<any, any>)
+    const query = (db.table('asset_group_members as m') as Knex.QueryBuilder<any, any>)
       .join('asset_groups as g', function joinGroups(this: Knex.JoinClause) {
         this.on('g.tenant', '=', 'm.tenant').andOn('g.group_id', '=', 'm.group_id');
       })
@@ -38,9 +40,12 @@ export async function resolveAssetTicketContactOptions(
       .where({ 'm.asset_id': assetId, 'g.kind': 'shared_workspace', 'gc.role': 'user' })
       .select<AssetTicketContactOption[]>('gc.contact_name_id as contact_name_id', 'contacts.full_name as contact_name')
       .orderBy('contacts.full_name', 'asc');
+    if (scope?.workspaceId) query.where('g.group_id', scope.workspaceId);
+    const workspaceUsers = scope?.workspaceId === null ? [] : await query;
 
     if (workspaceUsers.length > 0) return workspaceUsers;
-  } catch {
+  } catch (error) {
+    if (scope) throw error;
     // The group tables arrive in a later migration; fall through to the assignee.
   }
 

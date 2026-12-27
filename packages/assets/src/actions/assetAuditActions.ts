@@ -38,9 +38,13 @@ async function denyUnless(
   user: Parameters<typeof hasPermission>[0],
   action: 'read' | 'update',
 ): Promise<Denied | null> {
-  return (await hasPermission(user, 'asset', action))
-    ? null
-    : (permissionError(`Permission denied: Cannot ${action} asset audits`) as Denied);
+  if (!await hasPermission(user, 'asset', action)) {
+    return permissionError(`Permission denied: Cannot ${action} asset audits`);
+  }
+  if (action === 'update' && !await hasPermission(user, 'asset', 'read')) {
+    return permissionError('Permission denied: Cannot read asset audits');
+  }
+  return null;
 }
 
 /**
@@ -212,6 +216,7 @@ export const addUnexpectedAuditAsset = withAuth(
         auditIdSchema.parse(auditId),
         parsed,
         await serviceContext(tenant, user as { user_id: string }),
+        { allowNewItem: true },
       );
     });
   },
