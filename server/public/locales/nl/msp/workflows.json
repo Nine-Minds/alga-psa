@@ -1756,6 +1756,9 @@
       "contact": {
         "client_id": "Kies eerst een vaste klant om contactopties te laden."
       },
+      "contact-group": {
+        "client_id": "Kies eerst een vaste klant om contactgroepopties te laden."
+      },
       "client-location": {
         "client_id": "Kies eerst een vaste klant om locatieopties te laden."
       },

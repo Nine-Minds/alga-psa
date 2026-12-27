@@ -383,7 +383,8 @@
       "clientPortfolio": "registros del portafolio de clientes del principal",
       "selectedClients": "registros en los ámbitos de cliente seleccionados",
       "sameTeam": "registros propiedad del mismo equipo",
-      "selectedBoards": "registros en los tableros seleccionados"
+      "selectedBoards": "registros en los tableros seleccionados",
+      "sameVisibilityGroup": "registros de contactos que comparten un grupo de contactos con quien consulta"
     },
     "constraintSummaries": {
       "notSelfApprover": "bloquea la autoaprobación",
@@ -645,6 +646,7 @@
         "unsupportedAction": "El simulador admite comprobaciones de Leer, Crear, Actualizar, Eliminar y Aprobar. Elija una de esas acciones e inténtelo de nuevo.",
         "unsupportedResource": "Este tipo de registro aún no está disponible en el simulador. Elija un tipo de registro compatible y vuelva a intentarlo.",
         "clientTicketNotSupported": "Las comprobaciones de tickets para usuarios cliente aún no están disponibles en el simulador porque la visibilidad del tablero de tickets no está incluida. Pruebe con un usuario interno o verifique el acceso de tickets de cliente en la aplicación.",
+        "serviceRequestNotSupported": "Las comprobaciones de solicitudes de servicio aún no están disponibles en el simulador porque no se tienen en cuenta los grupos de contactos ni las líneas jerárquicas. Verifique el acceso en el portal del cliente.",
         "syntheticRecordRequired": "Este tipo de registro no tiene registros almacenados para elegir. Use un escenario de registro sintético e inténtelo de nuevo."
       },
       "saveBaseline": "No se pudo cambiar si el paquete es cerrado."
@@ -660,7 +662,8 @@
       "client": "Clientes",
       "contact": "Contactos",
       "interaction": "Interacciones",
-      "schedule_entry": "Entradas de agenda"
+      "schedule_entry": "Entradas de agenda",
+      "service_request_submission": "Solicitudes de servicio"
     },
     "actions": {
       "read": "Leer",

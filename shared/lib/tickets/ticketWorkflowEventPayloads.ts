@@ -188,6 +188,8 @@ export function buildTicketUpdatedPayload(
      * emails switched off still hears about the change.
      */
     contactNotificationCarriedByComment?: boolean;
+    /** The write changed nothing but the ticket's contact group (isContactGroupOnlyChange). */
+    contactGroupOnly?: boolean;
   }
 ) {
   return builtWorkflowPayload('TICKET_UPDATED', {
@@ -195,7 +197,10 @@ export function buildTicketUpdatedPayload(
     ...withDefined({ userId: input.userId, updatedByUserId: input.updatedByUserId }),
     changes: input.changes,
     ...suppressionFields(input),
-    ...withDefined({ contactNotificationCarriedByComment: input.contactNotificationCarriedByComment }),
+    ...withDefined({
+      contactNotificationCarriedByComment: input.contactNotificationCarriedByComment,
+      contactGroupOnly: input.contactGroupOnly || undefined,
+    }),
   });
 }
 
