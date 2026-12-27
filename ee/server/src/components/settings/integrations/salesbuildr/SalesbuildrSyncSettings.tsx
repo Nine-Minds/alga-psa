@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Save } from 'lucide-react';
-import { SALESBUILDR_INTERVAL_CHOICES, type SalesbuildrSettings } from '@alga-psa/ee-salesbuildr/lib/contracts';
+import { SALESBUILDR_INTERVAL_CHOICES, SALESBUILDR_OPEN_STAGES, type SalesbuildrSettings } from '@alga-psa/ee-salesbuildr/lib/contracts';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -18,9 +18,12 @@ import {
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   listSalesbuildrCategories,
+  listSalesbuildrStages,
   saveSalesbuildrSettingsAction,
   type SalesbuildrStatus,
 } from '../../../../lib/actions/integrations/salesbuildrActions';
+import { SalesbuildrFeatureUserNote } from './SalesbuildrFeatureUserNote';
+import { SalesbuildrIntakeSettings } from './SalesbuildrIntakeSettings';
 
 interface Props {
   status: SalesbuildrStatus;
@@ -30,8 +33,10 @@ interface Props {
 
 export function SalesbuildrSyncSettings({ status, describeError, onSaved }: Props): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
+  const { t: tOpportunity } = useTranslation('msp/opportunities');
   const [draft, setDraft] = useState<SalesbuildrSettings>(status.settings!);
   const [categories, setCategories] = useState<Array<{ id: string; name: string }> | null>(null);
+  const [loadedStages, setLoadedStages] = useState<Array<{ id: string; name: string }> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -40,6 +45,15 @@ export function SalesbuildrSyncSettings({ status, describeError, onSaved }: Prop
   const changeStock = (patch: Partial<SalesbuildrSettings['stock']>) => {
     setSaved(false);
     setDraft((current) => ({ ...current, stock: { ...current.stock, ...patch } }));
+  };
+
+  const changeIntake = (patch: Partial<SalesbuildrSettings['intake']>) => {
+    setSaved(false);
+    setDraft((current) => ({ ...current, intake: { ...current.intake, ...patch } }));
+  };
+  const changeOpportunities = (patch: Partial<SalesbuildrSettings['opportunities']>) => {
+    setSaved(false);
+    setDraft((current) => ({ ...current, opportunities: { ...current.opportunities, ...patch } }));
   };
 
   async function perform(work: () => Promise<{ error: string; detail?: string } | null>) {
@@ -62,6 +76,13 @@ export function SalesbuildrSyncSettings({ status, describeError, onSaved }: Prop
     return null;
   });
 
+  const loadStages = () => perform(async () => {
+    const result = await listSalesbuildrStages();
+    if (result.success === false) return result;
+    setLoadedStages(result.data.stages);
+    return null;
+  });
+
   const save = () => perform(async () => {
     const result = await saveSalesbuildrSettingsAction(draft);
     if (result.success === false) return result;
@@ -74,7 +95,12 @@ export function SalesbuildrSyncSettings({ status, describeError, onSaved }: Prop
   const chosen = [draft.defaultCategoryId, ...Object.values(draft.categoryMap)].filter((id): id is string => Boolean(id));
   const categoryOptions = categories?.map((category) => ({ value: category.id, label: category.name }))
     ?? [...new Set(chosen)].map((id) => ({ value: id, label: id }));
-  const { stock } = draft;
+  const { stock, intake, opportunities } = draft;
+  const stages = new Map([
+    ...Object.values(opportunities.stageMap).map((id) => [id, id] as const),
+    ...(loadedStages ?? status.choices.stages).map(({ id, name }) => [id, name] as const),
+  ]);
+  const stageOptions = [...stages].map(([value, label]) => ({ value, label }));
   const allLocations = status.choices.locations;
   const isSelected = (id: string) => stock.locationIds === null || stock.locationIds.includes(id);
   const toggleLocation = (id: string, selected: boolean) => {
@@ -192,6 +218,63 @@ export function SalesbuildrSyncSettings({ status, describeError, onSaved }: Prop
                   />
                 </div>
               )))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <SalesbuildrIntakeSettings intake={intake} status={status} opportunitiesSynced={opportunities.enabled} onChange={changeIntake} />
+
+      {status.canSeeOpportunities && (
+        <div className="space-y-field">
+          <SettingsSwitchField
+            id="salesbuildr-opportunities-enabled"
+            checked={opportunities.enabled}
+            onCheckedChange={(enabled) => changeOpportunities({ enabled })}
+            label={t('integrations.salesbuildr.settings.opportunities.enabled')}
+            help={(
+              <>
+                {t('integrations.salesbuildr.settings.opportunities.enabledHelp')}
+                <span id="salesbuildr-opportunities-conflict-hint" className="block">{t('integrations.salesbuildr.settings.opportunities.conflictHint')}</span>
+              </>
+            )}
+          />
+          {opportunities.enabled && (
+            <div className="space-y-field pl-12">
+              <SalesbuildrFeatureUserNote id="salesbuildr-opportunities-user" user={status.users.opportunities} />
+              <Checkbox
+                id="salesbuildr-opportunities-create"
+                label={t('integrations.salesbuildr.settings.opportunities.create')}
+                checked={opportunities.createInAlgaPsa}
+                onChange={(event) => changeOpportunities({ createInAlgaPsa: event.target.checked })}
+              />
+              <SettingsField help={t('integrations.salesbuildr.settings.opportunities.stagesHelp')}>
+                <SettingsRow className="items-center">
+                  <p className="text-sm font-medium">{t('integrations.salesbuildr.settings.opportunities.stages')}</p>
+                  <Button id="salesbuildr-load-stages" variant="outline" size="sm" disabled={busy} onClick={() => void loadStages()}>
+                    {t('integrations.salesbuildr.settings.opportunities.loadStages')}
+                  </Button>
+                </SettingsRow>
+              </SettingsField>
+              {loadedStages?.length === 0 && (
+                <p id="salesbuildr-no-stages" className="text-sm text-muted-foreground">{t('integrations.salesbuildr.settings.opportunities.noStages')}</p>
+              )}
+              {SALESBUILDR_OPEN_STAGES.map((stage) => (
+                <div key={stage} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-2">
+                  <Label htmlFor={`salesbuildr-stage-${stage}`}>{tOpportunity(`opportunities.stage.${stage}`)}</Label>
+                  <CustomSelect
+                    id={`salesbuildr-stage-${stage}`}
+                    value={opportunities.stageMap[stage] ?? ''}
+                    onValueChange={(value) => {
+                      const { [stage]: _previous, ...rest } = opportunities.stageMap;
+                      changeOpportunities({ stageMap: value ? { ...rest, [stage]: value } : rest });
+                    }}
+                    options={stageOptions}
+                    placeholder={t('integrations.salesbuildr.settings.opportunities.stageNotSynced')}
+                    allowClear
+                  />
+                </div>
+              ))}
             </div>
           )}
         </div>

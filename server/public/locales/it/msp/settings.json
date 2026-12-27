@@ -2928,6 +2928,7 @@
         "line_images": "immagini",
         "catalog_information": "informazioni su produttore, fornitore, codice a barre e licenza",
         "record_links": "alcuni collegamenti ad altri record",
+        "unmatched_prices": "importi che non corrispondono a nulla nel loro modello",
         "work_link": "collegamento all’interazione, alla richiesta di appuntamento o al passaggio dell’opportunità a cui appartengono",
         "check_out": "collegamento al prestito o alla custodia dell’asset",
         "asset_holder": "chi li ha in uso",
@@ -3889,7 +3890,30 @@
         "tag_display_rules": "Regole di visualizzazione dei tag",
         "tag_references": "Impostazioni che usano un tag",
         "invoice_custom_fields": "Campi personalizzati delle fatture",
-        "attribute_definitions": "Definizioni degli attributi"
+        "attribute_definitions": "Definizioni degli attributi",
+        "contract_templates": "Modelli di contratto",
+        "contract_template_lines": "Righe dei modelli di contratto",
+        "contract_template_line_terms": "Condizioni di fatturazione delle righe dei modelli",
+        "contract_template_line_services": "Servizi della riga del modello di contratto",
+        "contract_template_service_configs": "Configurazione dei servizi del modello di contratto",
+        "contract_template_service_fixed_configs": "Impostazioni a tariffa fissa dei servizi del modello",
+        "contract_template_service_hourly_configs": "Impostazioni orarie dei servizi del modello",
+        "contract_template_service_usage_configs": "Impostazioni di utilizzo dei servizi del modello",
+        "contract_template_service_bucket_configs": "Ore incluse dei servizi del modello",
+        "contract_template_line_fixed_configs": "Impostazioni a tariffa fissa delle righe dei modelli",
+        "contract_template_buckets": "Pacchetti ore dei modelli di contratto",
+        "contract_template_bucket_services": "Servizi che attingono ai pacchetti ore dei modelli",
+        "contract_template_prepaid_blocks": "Blocchi prepagati dei modelli di contratto",
+        "contract_template_service_defaults": "Valori predefiniti dei servizi del modello di contratto",
+        "contract_template_legacy_services": "Servizi dei modelli di contratto meno recenti",
+        "contract_template_price_schedules": "Piani dei prezzi dei modelli di contratto",
+        "contract_template_price_sets": "Altre valute dei modelli di contratto",
+        "contract_template_prices": "Prezzi dei modelli di contratto in altre valute",
+        "contract_template_discount_copies": "Sconti predefiniti già aggiunti ai contratti",
+        "contract_line_presets": "Preimpostazioni della riga di contratto",
+        "contract_line_preset_services": "Servizi delle preimpostazioni della riga di contratto",
+        "contract_line_preset_fixed_configs": "Impostazioni a tariffa fissa delle preimpostazioni della riga di contratto",
+        "contract_line_preset_prepaid_blocks": "Blocchi prepagati delle preimpostazioni della riga di contratto"
       },
       "states": {
         "uploaded": "Caricato",
@@ -3953,6 +3977,7 @@
         "AMP_28_REQUIRED": "Questa tabella richiede AMP 2.8.0 o una versione successiva.",
         "AMP_29_REQUIRED": "Questa tabella richiede AMP 2.9.0 o una versione successiva.",
         "AMP_210_REQUIRED": "Questa tabella richiede AMP 2.10.0 o una versione successiva.",
+        "AMP_211_REQUIRED": "Questa tabella richiede AMP 2.11.0 o una versione successiva.",
         "CONTRACT_DATE_INVALID": "Usa date valide per il contratto nel formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Il contratto termina prima della data di inizio.",
         "TIME_ENTRY_DURATION_INVALID": "La durata dell’inserimento ore deve essere un numero intero di minuti compreso tra 0 e 2147483647.",
@@ -4376,6 +4401,14 @@
         "prepaid": "Ore prepagate: {{purchased}} acquistate, {{remaining}} rimanenti. Blocchi in attesa di acquisto: {{scheduled}}.",
         "usage": "Totali dei consumi: {{recorded}} non ancora fatturati, {{billed}} fatturati.",
         "discounts": "Sconti: {{number}}."
+      },
+      "contractTemplates": {
+        "title": "Modelli e preimpostazioni di contratto",
+        "templates": "Modelli di contratto: {{total}} (pubblicati: {{published}}; bozze: {{draft}}; archiviati: {{archived}}).",
+        "presets": "Preimpostazioni della riga di contratto: {{number}}.",
+        "contracts": "Contratti cliente collegati al modello da cui sono stati creati: {{number}}.",
+        "currencies": "Altre valute dei modelli a cui manca un importo necessario per un nuovo contratto, come nell’area di lavoro esportata: {{number}}. Completi i prezzi nel modello prima di usare quella valuta.",
+        "discounts": "Sconti predefiniti per una riga o un servizio eliminati nell’area di lavoro esportata: {{number}}. Li corregga nel modello prima di creare un contratto da esso."
       },
       "adjustments": {
         "title": "Modificato per adattarsi a questo spazio di lavoro",
@@ -4963,7 +4996,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Mantieni aggiornati in Salesbuildr aziende, contatti, prodotti e giacenze da AlgaPSA."
+        "description": "Invia aziende, contatti, prodotti e giacenze a Salesbuildr, importa i suoi ordini e mantieni uguali le opportunità su entrambi i lati."
       },
       "marketplace": {
         "name": "Integrazioni marketplace",

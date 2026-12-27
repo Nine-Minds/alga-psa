@@ -2934,6 +2934,7 @@
         "line_images": "obrazy",
         "catalog_information": "informacje o producencie, dostawcy, kodzie kreskowym i licencji",
         "record_links": "niektóre powiązania z innymi rekordami",
+        "unmatched_prices": "kwoty, które nie odpowiadają niczemu w swoim szablonie",
         "work_link": "powiązanie z interakcją, prośbą o spotkanie lub krokiem szansy sprzedaży, do których należą",
         "check_out": "powiązanie z wydaniem lub przechowaniem zasobu",
         "asset_holder": "kto je ma",
@@ -3903,7 +3904,30 @@
         "tag_display_rules": "Reguły wyświetlania tagów",
         "tag_references": "Ustawienia używające tagu",
         "invoice_custom_fields": "Pola niestandardowe faktur",
-        "attribute_definitions": "Definicje atrybutów"
+        "attribute_definitions": "Definicje atrybutów",
+        "contract_templates": "Szablony umów",
+        "contract_template_lines": "Pozycje szablonów umów",
+        "contract_template_line_terms": "Warunki rozliczeń pozycji szablonów",
+        "contract_template_line_services": "Usługi pozycji szablonu umowy",
+        "contract_template_service_configs": "Konfiguracja usług szablonu umowy",
+        "contract_template_service_fixed_configs": "Ustawienia opłat stałych usług szablonu",
+        "contract_template_service_hourly_configs": "Ustawienia godzinowe usług szablonu",
+        "contract_template_service_usage_configs": "Ustawienia zużycia usług szablonu",
+        "contract_template_service_bucket_configs": "Godziny wliczone w usługi szablonu",
+        "contract_template_line_fixed_configs": "Ustawienia opłat stałych pozycji szablonów",
+        "contract_template_buckets": "Pakiety godzin w szablonach umów",
+        "contract_template_bucket_services": "Usługi korzystające z pakietów godzin w szablonach",
+        "contract_template_prepaid_blocks": "Bloki przedpłacone w szablonach umów",
+        "contract_template_service_defaults": "Domyślne ustawienia usług szablonu umowy",
+        "contract_template_legacy_services": "Usługi starszych szablonów umów",
+        "contract_template_price_schedules": "Harmonogramy cenowe szablonów umów",
+        "contract_template_price_sets": "Inne waluty szablonów umów",
+        "contract_template_prices": "Ceny szablonów umów w innych walutach",
+        "contract_template_discount_copies": "Domyślne rabaty dodane już do umów",
+        "contract_line_presets": "Ustawienia wstępne pozycji umowy",
+        "contract_line_preset_services": "Usługi ustawień wstępnych pozycji umowy",
+        "contract_line_preset_fixed_configs": "Ustawienia opłat stałych w ustawieniach wstępnych pozycji umowy",
+        "contract_line_preset_prepaid_blocks": "Bloki przedpłacone w ustawieniach wstępnych pozycji umowy"
       },
       "states": {
         "uploaded": "Przesłano",
@@ -3967,6 +3991,7 @@
         "AMP_28_REQUIRED": "Ta tabela wymaga AMP w wersji 2.8.0 lub nowszej.",
         "AMP_29_REQUIRED": "Ta tabela wymaga AMP w wersji 2.9.0 lub nowszej.",
         "AMP_210_REQUIRED": "Ta tabela wymaga AMP w wersji 2.10.0 lub nowszej.",
+        "AMP_211_REQUIRED": "Ta tabela wymaga AMP w wersji 2.11.0 lub nowszej.",
         "CONTRACT_DATE_INVALID": "Użyj prawidłowych dat umowy w formacie YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Data zakończenia umowy jest wcześniejsza niż data jej rozpoczęcia.",
         "TIME_ENTRY_DURATION_INVALID": "Czas trwania wpisu musi być całkowitą liczbą minut od 0 do 2147483647.",
@@ -4390,6 +4415,14 @@
         "prepaid": "Godziny przedpłacone: zakupione {{purchased}}, pozostałe {{remaining}}. Bloki oczekujące na zakup: {{scheduled}}.",
         "usage": "Sumy zużycia: niezafakturowane {{recorded}}, zafakturowane {{billed}}.",
         "discounts": "Rabaty: {{number}}."
+      },
+      "contractTemplates": {
+        "title": "Szablony umów i ustawienia wstępne",
+        "templates": "Szablony umów: {{total}} (opublikowane: {{published}}, wersje robocze: {{draft}}, zarchiwizowane: {{archived}}).",
+        "presets": "Ustawienia wstępne pozycji umowy: {{number}}.",
+        "contracts": "Umowy klientów powiązane z szablonem, z którego je utworzono: {{number}}.",
+        "currencies": "Inne waluty szablonów, w których tak jak w wyeksportowanym obszarze roboczym brakuje kwoty potrzebnej do nowej umowy: {{number}}. Uzupełnij ceny w szablonie, zanim użyjesz tej waluty.",
+        "discounts": "Domyślne rabaty na pozycję lub usługę usuniętą w wyeksportowanym obszarze roboczym: {{number}}. Popraw je w szablonie, zanim utworzysz z niego umowę."
       },
       "adjustments": {
         "title": "Zmienione, aby pasowało do tego obszaru roboczego",
@@ -4977,7 +5010,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Aktualizuj w Salesbuildr firmy, kontakty, produkty i zapasy na podstawie danych z AlgaPSA."
+        "description": "Wysyłaj do Salesbuildr firmy, kontakty, produkty i zapasy, importuj zamówienia i utrzymuj zgodność szans sprzedaży po obu stronach."
       },
       "marketplace": {
         "name": "Integracje marketplace",
