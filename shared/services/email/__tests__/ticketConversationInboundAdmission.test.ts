@@ -30,6 +30,10 @@ const input: Parameters<typeof admitTicketConversationInbound>[0] = {
 const held = { outcome: 'quarantined', reason: 'conversation_reply_unserved' };
 const notOurs = { outcome: 'not_ours' } as const;
 
+function multipartReply(html: string) {
+  return { ...input, emailData: { ...input.emailData, body: { text: 'Ordinary reply', html } } };
+}
+
 describe('conversation inbound admission', () => {
   const restoreCapability = snapshotCapabilityRegistry();
   let unregister: (() => void) | undefined;
@@ -50,10 +54,30 @@ describe('conversation inbound admission', () => {
     registerCapabilityParticipation('ticket-conversations', participate);
     unregister = registerTicketConversationInboundMatcher({ isTenantEligible: eligible, match });
 
-    expect(await admitTicketConversationInbound(input)).toEqual(notOurs);
+    expect(await admitTicketConversationInbound(multipartReply('<p>An <em>ordinary</em> reply.</p>'))).toEqual(notOurs);
     expect(participate).not.toHaveBeenCalled();
     expect(eligible).not.toHaveBeenCalled();
     expect(match).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['inline formatting', '[ALGA-REPLY-TOKEN <span>tc1</span>:abcdefgh1234]'],
+    ['named colon', '[ALGA-REPLY-TOKEN tc1&colon;abcdefgh1234]'],
+    ['standalone inline token', '<p><strong>tc</strong><em>1</em>&colon;abcdefgh1234</p>'],
+    ['hidden comment', '<!-- alga:reply-token: tc1:abcdefgh1234 -->'],
+    ['encoded unquoted attribute', '<div data-alga-reply-token=tc1&colon;abcdefgh1234></div>'],
+  ])('holds multipart mail with %s', async (_name, html) => {
+    expect(await admitTicketConversationInbound(multipartReply(html))).toEqual(held);
+  });
+
+  it.each([
+    '[ALGA-REPLY-TOKEN <span>tc1</span> : example]',
+    '<div>[ALGA-REPLY-TOKEN tc1</div><div>:example]</div>',
+    '<div>[ALGA-REPLY-TOKEN tc1<br>:example]</div>',
+    '<table><tr><td>[ALGA-REPLY-TOKEN tc1</td><td>:example]</td></tr></table>',
+    '<p>tc1&amp;colon;example</p>',
+  ])('keeps ordinary HTML whitespace and boundaries (%s)', async (html) => {
+    expect(await admitTicketConversationInbound(multipartReply(html))).toEqual(notOurs);
   });
 
   it.each([

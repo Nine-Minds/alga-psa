@@ -459,12 +459,20 @@ describeDb('Inbound email durable inbox (integration)', () => {
     if (db) await db.destroy();
   });
 
-  it.each(['unified', 'durable'] as const)('holds conversation evidence through the %s inbound path', async (path) => {
+  const renderedMarkers = [
+    { marker: 'inline formatting', html: '[ALGA-REPLY-TOKEN <span>tc1</span>:abcdefgh1234]' },
+    { marker: 'named colon', html: '[ALGA-REPLY-TOKEN tc1&colon;abcdefgh1234]' },
+  ];
+  const inboundPaths = ['unified', 'durable'] as const;
+  const conversationCases = inboundPaths.flatMap((path) => renderedMarkers.map((marker) => ({ path, ...marker })));
+
+  it.each(conversationCases)('holds conversation evidence through the $path inbound path ($marker)', async ({ path, marker, html }) => {
     const { parseStagedMimeIntoEmailDetails } = await import('@alga-psa/shared/services/email/inboundEmailSourceStager');
     const { processUnifiedInboundEmailQueueJob } = await vi.importActual<
       typeof import('@alga-psa/shared/services/email/unifiedInboundEmailQueueJobProcessor')
     >('@alga-psa/shared/services/email/unifiedInboundEmailQueueJobProcessor');
     const { processUnifiedInboundEmailDurableJob } = await import('@alga-psa/shared/services/email/unifiedInboundEmailQueueJobProcessorV2');
+    const { hashQuarantineMessageId } = await import('@alga-psa/shared/services/email/inboundQuarantine');
     const { registerTicketConversationInboundMatcher } = await import('@alga-psa/shared/services/email/ticketConversationInboundAdmission');
     const { snapshotCapabilityRegistry } = await import('@alga-psa/core/capability/testing');
     const restoreCapability = snapshotCapabilityRegistry();
@@ -474,7 +482,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
       resetInboundEmailMetricsSinkForTests,
       NOOP_INBOUND_EMAIL_METRICS_SINK,
     } = await import('@alga-psa/shared/services/email/inboundEmailMetrics');
-    const mailbox = `held-${path}@example.com`;
+    const mailbox = `held-${path}-${randomUUID()}@example.com`;
     const { providerId } = await setupProvider({ mailbox });
     cleanup.push(async () => {
       await tenantTable('inbound_email_quarantine').where({ provider_id: providerId }).delete();
@@ -510,11 +518,12 @@ describeDb('Inbound email durable inbox (integration)', () => {
       });
       gmailAdapterMock.getMessageDetails.mockResolvedValueOnce(emailData);
       const jobId = randomUUID();
-      await processUnifiedInboundEmailQueueJob({
+      const result = await processUnifiedInboundEmailQueueJob({
         jobId, schemaVersion: 1, tenantId, providerId, provider: 'google',
         enqueuedAt: new Date().toISOString(), attempt: 0, maxAttempts: 5,
         pointer: { historyId: '1', discoveredMessageIds: [providerMessageId] },
       });
+      expect(result).toEqual({ outcome: 'processed', processedCount: 1, dedupedCount: 0, skippedCount: 0 });
       const row = await tenantTable('email_processed_messages').where({ provider_id: providerId })
         .whereRaw("metadata->>'queueJobId' = ?", [jobId]).first();
       expect(row?.metadata.outcome.kind).toBe(expected);
@@ -562,6 +571,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
       const newMail = await deliver();
       createdTicketIds.push(newMail.ticketId);
       expect((await deliver({ inReplyTo: nativeId }, 'replied')).ticketId).toBe(ticketId);
+      expect((await deliver({ inReplyTo: nativeId, html: '<p>An <em>ordinary</em> reply.</p>' }, 'replied')).ticketId).toBe(ticketId);
       expect((await deliver({ inReplyTo: nativeId, html: '<div>&#1114112;</div>' }, 'replied')).ticketId).toBe(ticketId);
       // Old tickets have no source digest, so changed MIME with the same ID
       // can still hit native ticket dedupe. Check its query and admission paths.
@@ -595,14 +605,16 @@ describeDb('Inbound email durable inbox (integration)', () => {
       const nativeState = async () => Promise.all([
         countRows('tickets'), countRows('comments'), countRows('comment_threads'),
         countRows('inbound_email_effects'), countRows('inbound_email_artifacts'), countRows('inbound_email_outbox'),
-        tenantTable('tickets').where({ ticket_id: ticketId }).first('status_id', 'is_closed', 'attributes', 'response_state'),
+        tenantTable('tickets').where({ ticket_id: ticketId }).first(),
+        tenantTable('comments').where({ ticket_id: ticketId }).orderBy('comment_id').select('*'),
         tenantTable('comment_threads').where({ ticket_id: ticketId }).orderBy('thread_id').select('thread_id', 'reply_count'),
       ]);
       const before = await nativeState();
       message.mockClear();
       const sourceWrites = storageProviderMock.upload.mock.calls.length;
-      const hold = async (params: Parameters<typeof deliver>[0], reason = 'conversation_reply_unserved') => {
-        const outcome = await deliver(params, 'quarantined');
+      const hold = async (params: NonNullable<Parameters<typeof deliver>[0]>, reason = 'conversation_reply_unserved') => {
+        const messageId = params.messageId ?? `s24-${randomUUID()}@example.com`;
+        const outcome = await deliver({ ...params, messageId }, 'quarantined');
         expect(outcome.reason).toBe(reason);
         if (path === 'durable') {
           const row = await tenantTable('inbound_email_inbox').where({ inbox_id: outcome.inboxId }).first();
@@ -613,13 +625,24 @@ describeDb('Inbound email durable inbox (integration)', () => {
           const reads = storageProviderMock.download.mock.calls.length;
           expect(await dispatchInbox(outcome.inboxId)).toEqual({ disposition: 'ack', outcome: 'quarantined', reason });
           expect(storageProviderMock.download.mock.calls).toHaveLength(reads);
+          expect(await tenantTable('inbound_email_inbox').where({ inbox_id: outcome.inboxId }).first()).toEqual(row);
         }
+        const rows = await tenantTable('inbound_email_quarantine')
+          .where({ provider_id: providerId, message_id_hash: hashQuarantineMessageId(messageId) });
+        expect(rows).toHaveLength(1);
+        expect(rows[0].reason).toBe(reason);
       };
 
+      expect(await tenantTable('email_providers').where({ id: providerId }).first('conversation_reply_accepted_at'))
+        .toEqual({ conversation_reply_accepted_at: null });
+      const quarantineBefore = await countRows('inbound_email_quarantine', { provider_id: providerId });
+      expect(quarantineBefore).toBe(0);
+      await hold({ html, inReplyTo: nativeId });
       await hold({ text: `[ALGA-REPLY-TOKEN ${token}]` });
       for (const html of [
         '[ALGA-REPLY-TOKEN&nbsp;tc1:abcdefgh1234]',
         '[ALGA-REPLY-TOKEN <span>tc1:abcdefgh1234</span>]',
+        '<!-- alga:reply-token: tc1:abcdefgh1234 -->',
         '<div data-alga-reply-token=tc1:abcdefgh1234>Quoted message</div>',
         '<div data-alga-reply-token="tc1&#58;abcdefgh1234"></div>',
         '<div>&#1114112;</div>[ALGA-REPLY-TOKEN&nbsp;tc1:abcdefgh1234]',
@@ -642,11 +665,11 @@ describeDb('Inbound email durable inbox (integration)', () => {
       const match = vi.fn(async () => ({ outcome: 'not_ours' } as const));
       const unregister = registerTicketConversationInboundMatcher({ isTenantEligible, match });
       cleanup.push(async () => unregister());
-      await hold({ inReplyTo: 'alga-tc1.downgraded@example.com' });
+      await hold({ html, inReplyTo: nativeId });
       expect(isTenantEligible).toHaveBeenCalledOnce();
       isTenantEligible.mockResolvedValue(true);
       vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
-      await hold({ inReplyTo: 'alga-tc1.killed@example.com' });
+      await hold({ html, inReplyTo: nativeId });
       expect(isTenantEligible).toHaveBeenCalledOnce();
       expect(match).not.toHaveBeenCalled();
       unregister();
@@ -656,12 +679,19 @@ describeDb('Inbound email durable inbox (integration)', () => {
       await tenantTable('email_providers').where({ id: providerId }).update({ conversation_reply_accepted_at: new Date() });
       await hold({ references: ['external-reference@example.com'], messageId: ordinaryMessageId });
 
-      expect(await nativeState()).toEqual(before);
+      const after = await nativeState();
+      expect(after).toEqual(before);
       const rows = await tenantTable('inbound_email_quarantine').where({ provider_id: providerId });
-      expect(rows).toHaveLength(12);
-      expect(rows.filter((row) => row.ticket_id === null && row.matched_by === null)).toHaveLength(11);
-      expect(message.mock.calls.map(([entry]) => entry.outcome)).toEqual(Array(13).fill('quarantined'));
-      expect(storageProviderMock.upload.mock.calls.length - sourceWrites).toBe(path === 'durable' ? 13 : 0);
+      expect(rows).toHaveLength(14);
+      expect(rows.filter((row) => row.ticket_id === null && row.matched_by === null)).toHaveLength(13);
+      expect(message.mock.calls.map(([entry]) => entry.outcome)).toEqual(Array(15).fill('quarantined'));
+      expect(storageProviderMock.upload.mock.calls.length - sourceWrites).toBe(path === 'durable' ? 15 : 0);
+      console.info('S24 quarantine counts', {
+        path, marker,
+        tickets: [before[0], after[0]],
+        comments: [before[1], after[1]],
+        quarantine: [quarantineBefore, rows.length],
+      });
     } finally {
       resetInboundEmailMetricsSinkForTests();
       restoreCapability();

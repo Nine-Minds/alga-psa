@@ -92,6 +92,10 @@ describe('inbound quarantine notifier deployment topology', () => {
       },
     };
     expect(() => schema.parse(event)).not.toThrow();
+    expect(() => schema.parse({
+      ...event,
+      payload: { ...event.payload, reason: 'conversation_reply_unserved', matchedBy: null, ticketId: null, ticketNumber: null },
+    })).not.toThrow();
     expect(() => schema.parse({ ...event, payload: { ...event.payload, matchedBy: 'carrier_pigeon' } })).toThrow();
   });
 });
@@ -116,14 +120,17 @@ describe('conversation admission resolves from Community source', () => {
       .toBe(path.join(repoRoot, sharedEmail, 'processInboundEmailInApp.ts'));
     expect(resolve('./ticketConversationInboundAdmission', `${sharedEmail}/processInboundEmailInApp.ts`))
       .toBe(path.join(repoRoot, sharedEmail, 'ticketConversationInboundAdmission.ts'));
+    expect(resolve('jsdom', `${sharedEmail}/ticketConversationInboundAdmission.ts`)).toBeDefined();
 
+    const entry = read(entrypoint);
     if (entrypoint.startsWith('ee/')) {
-      // Temporal's worker has a quarantine notifier but no inbound queue subscription.
-      expect(read(entrypoint)).toContain('registerInboundQuarantineEventPublisher()');
-      expect(read(entrypoint)).not.toContain('UnifiedInboundEmailQueueConsumer');
+      expect(entry).toContain('registerInboundQuarantineEventPublisher()');
+      expect(entry).not.toMatch(/unifiedInboundEmailQueue|processInboundInbox/i);
     } else {
-      expect(read(entrypoint)).toContain('processUnifiedInboundEmailQueueJob(job)');
-      expect(read(entrypoint)).toContain('processUnifiedInboundEmailDurableJob(job, ctx)');
+      expect(entry).toContain('new UnifiedInboundEmailQueueConsumer(');
+      expect(entry).toContain('new UnifiedInboundEmailQueueConsumerV2(');
+      expect(entry).toContain('processUnifiedInboundEmailQueueJob(job)');
+      expect(entry).toContain('processUnifiedInboundEmailDurableJob(job, ctx)');
       expect(read(`${sharedEmail}/unifiedInboundEmailQueueJobProcessor.ts`)).toContain('await processInboundEmailInApp(');
       expect(read(`${sharedEmail}/unifiedInboundEmailQueueJobProcessorV2.ts`)).toContain('return processInboundInbox(');
       expect(read(`${sharedEmail}/inboundEmailCoreProcessor.ts`)).toContain('await processInboundEmailInApp(');

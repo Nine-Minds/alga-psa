@@ -975,7 +975,10 @@ const STEPS: Record<StepName, StepFn> = {
           inReplyTo: fixture.inboundFirstMessageId,
           references: [fixture.inboundFirstMessageId],
           subject: 'Re: Scanner on fire',
-          body: { text: 'Update: the copier is smoking too.' },
+          body: {
+            text: 'Update: the copier is smoking too.',
+            html: '<p><strong>Update:</strong> the copier is smoking too.</p>',
+          },
         } as never,
       }),
     );

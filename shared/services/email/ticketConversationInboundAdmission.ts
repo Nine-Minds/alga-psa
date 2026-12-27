@@ -1,5 +1,4 @@
 import { isCapabilityServed } from '@alga-psa/core/capability';
-import { htmlToVisibleText } from '../../lib/email/replyParser';
 import type {
   ProcessInboundEmailInAppInput,
   ProcessInboundEmailInAppOptions,
@@ -55,25 +54,35 @@ function hasConversationReference(value?: string): boolean {
 const conversationTokenMarker = /(?:\[ALGA-REPLY-TOKEN[\s>]+|ALGA-REPLY-TOKEN:\s*|data-alga-reply-token\s*=\s*(?:["']\s*)?|<!--\s*alga:reply-token:\s*)tc1:/i;
 const standaloneConversationToken = /^[\t ]*(?:>[\t ]*)*tc1:\S*[\t ]*$/im;
 
-const htmlTokenAttribute = /\bdata-alga-reply-token\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi;
-const numericHtmlReference = /&#(x?)([0-9a-f]+);/gi;
+const htmlTextBoundaries = [
+  'address', 'article', 'aside', 'blockquote', 'br', 'caption', 'dd', 'details', 'div', 'dl', 'dt',
+  'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'header', 'hr', 'li', 'main', 'nav', 'ol', 'p', 'pre', 'section', 'summary', 'table',
+  'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
+].join(', ');
 
 async function hasHtmlConversationToken(html: string | undefined): Promise<boolean> {
   if (!html) return false;
-  // Hidden attributes and comments disappear from visible text. Check both forms
-  // so multipart messages cannot mask HTML evidence with an ordinary text part.
+  // Preserve raw evidence, including hidden token comments.
   if (conversationTokenMarker.test(html)) return true;
-  for (const [attribute] of html.matchAll(htmlTokenAttribute)) {
-    if (!attribute.includes('&')) continue;
-    const { JSDOM } = await import('jsdom');
-    const element = JSDOM.fragment(`<div ${attribute}></div>`).firstElementChild;
-    if (isTicketConversationReplyToken(element?.getAttribute('data-alga-reply-token') ?? undefined)) return true;
+
+  // The HTML parser decodes named and numeric references in text and attributes.
+  const { JSDOM } = await import('jsdom');
+  const fragment = JSDOM.fragment(html);
+  for (const element of fragment.querySelectorAll('[data-alga-reply-token]')) {
+    if (isTicketConversationReplyToken(element.getAttribute('data-alga-reply-token') ?? undefined)) return true;
   }
 
-  // The legacy projection uses String.fromCodePoint. Replace out-of-range
-  // references in the admission copy so later markers remain discoverable.
-  const visibleText = htmlToVisibleText(html.replace(numericHtmlReference, (reference, hex, digits) =>
-    parseInt(digits, hex ? 16 : 10) > 0x10FFFF ? '\uFFFD' : reference));
+  // Leave inline formatting contiguous, while separating blocks, table cells,
+  // line breaks and non-text elements that would otherwise join unrelated text.
+  for (const element of fragment.querySelectorAll('script, style, template, img, input, iframe, audio, video')) {
+    element.replaceWith(' ');
+  }
+  for (const element of fragment.querySelectorAll(htmlTextBoundaries)) {
+    element.before('\n');
+    element.after('\n');
+  }
+  const visibleText = (fragment.textContent ?? '').replace(/\u00a0/g, ' ');
   return conversationTokenMarker.test(visibleText) || standaloneConversationToken.test(visibleText);
 }
 
