@@ -39,6 +39,7 @@ import { TicketCredentialsSection } from "./TicketCredentialsSection";
 import { TicketExternalLinksSection } from "./TicketExternalLinksSection";
 import TicketEmailNotifications from "./TicketEmailNotifications";
 import TicketConversation from "./TicketConversation";
+import { TicketConversationNavigator } from './TicketConversationNavigator';
 import type { CommentEmailRecipientsPayload } from "./CommentEmailRecipientsControl";
 import type { ComposerAudience, NativeComposerAudience } from "./CommentAudienceControl";
 import { TicketActivityTimeline } from "./TicketActivityTimeline";
@@ -5185,6 +5186,7 @@ const handleClose = () => {
                         </Suspense>
                         <Suspense fallback={<div id="ticket-conversation-skeleton" className="animate-pulse skeleton-fill h-96 rounded-lg mb-6"></div>}>
                             <div className="mb-6">
+                                <TicketConversationNavigator id={`${id}-conversation-navigator`} ticketId={ticket.ticket_id ?? ''} native={dataSource.kind === "native"} readOnly={dataSource.screen.readOnly}>
                                 <TicketConversation
                                     id={`${id}-conversation`}
                                     ticket={ticket}
@@ -5231,6 +5233,7 @@ const handleClose = () => {
                                     externalLinksByCommentId={externalLinksByCommentId}
                                     allowEmailRecipients
                                 />
+                                </TicketConversationNavigator>
                             </div>
                         </Suspense>
                         

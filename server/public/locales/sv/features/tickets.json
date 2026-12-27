@@ -3580,5 +3580,33 @@
     "mobileDevice": "Mobil enhet",
     "printer": "Skrivare",
     "unknown": "Annat"
+  },
+  "navigator": {
+    "label": "Konversationer",
+    "ticket": "Ärende",
+    "newConversation": "Ny konversation",
+    "name": "Namn",
+    "audience": "Målgrupp",
+    "privateAudience": "Din organisation",
+    "sharedAudience": "Din organisation och kundens IT-team",
+    "kind": {
+      "internal": "Intern",
+      "email": "E-post",
+      "other": "Annan typ"
+    },
+    "cancel": "Avbryt",
+    "create": "Skapa",
+    "creating": "Skapar…",
+    "invalidName": "Ange ett namn med 1 till {{max}} tecken.",
+    "createFailed": "Konversationen kunde inte skapas. Försök igen.",
+    "loading": "Läser in konversationer…",
+    "listFailed": "Konversationerna kunde inte läsas in.",
+    "retry": "Försök igen",
+    "audiencesFailed": "Tillgängliga målgrupper kunde inte läsas in.",
+    "loadingMessages": "Läser in meddelanden…",
+    "noMessages": "Inga meddelanden än.",
+    "readFailed": "Den här konversationen är inte tillgänglig.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}"
   }
 }

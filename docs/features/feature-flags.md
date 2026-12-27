@@ -343,17 +343,22 @@ has the same name. It replaces the 2.0 release flag `release-v2-0-feature`, whic
 more, so tenants targeted by that flag are not admitted. Create the flag in PostHog before enabling
 the first tenant; until then the capability stays closed.
 
-**Affected Areas:**
-- **Capability `ticket-conversations`:** flag term of the admission decision. Every tenant is
-  eligible, so the flag alone admits it. It is served to a tenant with at least one `conversations`
-  row, whatever the flag says. No conversation UI, action or route exists yet.
+**Affected areas**
 
-**Behavior:**
-- When disabled (default): `ticket-conversations` is not admitted and the probe answers the 404.
-- When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true`, and
-  `served: true` once it has a conversation).
-- Turning the flag off again stops new conversations; stored ones stay readable.
-- `FORCE_CAPABILITIES=ticket-conversations:off` closes it everywhere regardless of the flag.
+Ticket Entry, embedded drawers and Grid use the server's capability decision. The navigator lists
+only named conversations the technician can read. Selecting Ticket opens that layout's existing
+stream and composer.
+
+**Behavior**
+
+- The flag is off by default. Tenants without named conversations see the native ticket screen
+  and the browser does not request the named list.
+- The flag admits eligible tenants to start conversations. New conversation appears on tickets
+  where the server returns a permitted audience for the technician.
+- Tenants with stored conversations remain served after the flag goes off. Technicians can still
+  read conversations within their permitted audiences. Creation is hidden.
+- `FORCE_CAPABILITIES=ticket-conversations:off` closes admission and continued service. It hides
+  the conversation controls and stops named-list requests.
 - Pro parts (email conversations, held-reply release, AI) are also closed by edition and tier:
   `isTicketConversationsProAvailable(tenantId)` from `@alga-psa/licensing` is `false` on Community
   and below Pro. It does not read the flag, and the flag does not open it.

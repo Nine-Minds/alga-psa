@@ -327,7 +327,7 @@
     "id": "F037",
     "area": "Navigator",
     "description": "A ticket with no readable named conversation shows only a New conversation action",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -336,7 +336,7 @@
     "id": "F038",
     "area": "Navigator",
     "description": "The navigator lists the main stream first, then readable conversations with audience in words",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -345,7 +345,7 @@
     "id": "F039",
     "area": "Navigator",
     "description": "Selecting the main stream shows today's stream and composer unchanged in Entry and Grid",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -390,7 +390,7 @@
     "id": "F044",
     "area": "Navigator",
     "description": "Narrow layouts and embedded drawers offer the same navigation without changing the host page URL",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]

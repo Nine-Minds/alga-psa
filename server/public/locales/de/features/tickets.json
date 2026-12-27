@@ -3580,5 +3580,33 @@
     "mobileDevice": "Mobilgerät",
     "printer": "Drucker",
     "unknown": "Sonstiges"
+  },
+  "navigator": {
+    "label": "Unterhaltungen",
+    "ticket": "Ticket",
+    "newConversation": "Neue Unterhaltung",
+    "name": "Name",
+    "audience": "Zielgruppe",
+    "privateAudience": "Ihre Organisation",
+    "sharedAudience": "Ihre Organisation und die Kunden-IT",
+    "kind": {
+      "internal": "Intern",
+      "email": "E-Mail",
+      "other": "Anderer Typ"
+    },
+    "cancel": "Abbrechen",
+    "create": "Erstellen",
+    "creating": "Wird erstellt…",
+    "invalidName": "Geben Sie einen Namen mit 1 bis {{max}} Zeichen ein.",
+    "createFailed": "Die Unterhaltung konnte nicht erstellt werden. Versuchen Sie es erneut.",
+    "loading": "Unterhaltungen werden geladen…",
+    "listFailed": "Unterhaltungen konnten nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "audiencesFailed": "Verfügbare Zielgruppen konnten nicht geladen werden.",
+    "loadingMessages": "Nachrichten werden geladen…",
+    "noMessages": "Noch keine Nachrichten.",
+    "readFailed": "Diese Unterhaltung ist nicht verfügbar.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}"
   }
 }

@@ -1,0 +1,278 @@
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Conversation } from '@alga-psa/conversations';
+import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
+import en from '../../../../../server/public/locales/en/features/tickets.json';
+import {
+  createTicketConversation,
+  getTicketConversation,
+  getTicketConversationCreationAudiences,
+  listTicketConversations,
+  type TicketConversationDetail,
+} from '../../actions/ticketConversationActions';
+import { TicketConversationNavigator } from './TicketConversationNavigator';
+
+vi.mock('../../actions/ticketConversationActions', () => ({
+  createTicketConversation: vi.fn(),
+  getTicketConversation: vi.fn(),
+  getTicketConversationCreationAudiences: vi.fn(),
+  listTicketConversations: vi.fn(),
+}));
+
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, unknown>) => {
+      const translated = key.split('.').reduce<unknown>(
+        (data, part) => (data as Record<string, unknown>)?.[part], en,
+      );
+      return typeof translated === 'string'
+        ? translated.replace(/{{(\w+)}}/g, (match, variable: string) => String(options?.[variable] ?? match))
+        : key;
+    },
+  }),
+  useFormatters: () => ({ formatDate: (date: string) => date }),
+}));
+
+const closed = { 'capability:ticket-conversations': false, 'capability:ticket-conversations:admit': false };
+const admitted = { ...closed, 'capability:ticket-conversations:admit': true };
+const serving = { ...closed, 'capability:ticket-conversations': true };
+const list = vi.mocked(listTicketConversations);
+const read = vi.mocked(getTicketConversation);
+const audiences = vi.mocked(getTicketConversationCreationAudiences);
+const create = vi.mocked(createTicketConversation);
+
+function row(conversationId: string, name: string, audience: Conversation['audience'] = 'organization_private'): Conversation {
+  return {
+    conversationId, name, audience, ownerId: 'ticket-a', ownerType: 'ticket', tenant: 'tenant-a',
+    kind: 'internal', kindRegistered: true, status: 'open', revision: 1, attentionVersion: 0,
+    createdBy: 'technician-a', createdAt: '2026-12-24T12:00:00.000Z', updatedAt: '2026-12-24T12:00:00.000Z',
+    canPost: true,
+  };
+}
+
+function detail(conversation: Conversation, note?: string): TicketConversationDetail {
+  return {
+    conversation,
+    messages: note ? [{
+      comment_id: 'message-a', thread_id: 'thread-a', parent_comment_id: null, user_id: 'technician-a',
+      note, markdown_content: null, created_at: conversation.createdAt,
+    }] : [],
+  };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+const privateRow = row('conversation-a', 'Escalation');
+const sharedRow = row('conversation-b', 'Triage', 'shared_it');
+
+function view(flags: Record<string, boolean>, ticketId = 'ticket-a', native = true) {
+  return (
+    <FeatureFlagBootstrapProvider initialFeatureFlags={flags}>
+      <TicketConversationNavigator id="ticket-navigator" ticketId={ticketId} native={native}>
+        <textarea aria-label="Native ticket composer" defaultValue="Unsent draft" />
+      </TicketConversationNavigator>
+    </FeatureFlagBootstrapProvider>
+  );
+}
+
+// Radix focuses and scrolls the selected item when it opens the options.
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+beforeAll(() => {
+  Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: () => {} });
+});
+afterAll(() => {
+  if (originalScrollIntoView) Object.defineProperty(Element.prototype, 'scrollIntoView', originalScrollIntoView);
+  else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+});
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 720 } as DOMRect);
+  list.mockResolvedValue([]);
+  audiences.mockResolvedValue([]);
+  read.mockResolvedValue(null);
+});
+
+describe('S15 ticket conversation navigator', () => {
+  it.each([
+    ['unresolved', {}],
+    ['closed or killed', closed],
+  ])('preserves the native composer while %s without fetching named data', (_label, flags) => {
+    render(view(flags));
+    expect(screen.getByRole('textbox', { name: 'Native ticket composer' })).toHaveValue('Unsent draft');
+    expect(screen.queryByRole('navigation', { name: 'Conversations' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New conversation' })).toBeNull();
+    expect(list).not.toHaveBeenCalled();
+    expect(audiences).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['alternate data source', 'ticket-a', false],
+    ['ticket without an ID', '', true],
+  ])('does not fetch named data for %s', (_label, ticketId, native) => {
+    render(view(admitted, ticketId, native));
+    expect(list).not.toHaveBeenCalled();
+    expect(audiences).not.toHaveBeenCalled();
+  });
+
+  it('shows only permitted creation on an admitted plain ticket', async () => {
+    audiences.mockResolvedValue(['organization_private']);
+    render(view(admitted));
+    expect(await screen.findByRole('button', { name: 'New conversation' })).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: 'Conversations' })).toBeNull();
+    expect(list).toHaveBeenCalledExactlyOnceWith('ticket-a');
+    fireEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+    const audience = screen.getByRole('combobox', { name: 'Audience' });
+    expect(audience).toHaveTextContent('Your organization');
+    fireEvent.keyDown(audience, { key: 'ArrowDown' });
+    expect(await screen.findByRole('option', { name: 'Your organization' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Your organization and client IT' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Native ticket composer' })).toHaveValue('Unsent draft');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('keeps unreadable conversations out of the navigator and shows only server-readable rows', async () => {
+    // The list action is the authorization boundary. The private row is absent from its response.
+    list.mockResolvedValue([sharedRow]);
+    render(view(serving));
+    const nav = await screen.findByRole('navigation', { name: 'Conversations' });
+    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Ticket', 'Triage · Internal · Your organization and client IT',
+    ]);
+    expect(screen.queryByText(privateRow.name)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New conversation' })).toBeNull();
+    expect(audiences).not.toHaveBeenCalled();
+  });
+
+  it('keeps the native experience when serving a ticket with no readable rows', async () => {
+    render(view(serving));
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByRole('textbox')).toBeVisible();
+  });
+
+  it('validates, submits once, retries the same operation, refreshes and selects', async () => {
+    audiences.mockResolvedValue(['shared_it', 'organization_private']);
+    const first = deferred<Awaited<ReturnType<typeof createTicketConversation>>>();
+    const created = { ...privateRow, audience: sharedRow.audience };
+    create.mockReturnValueOnce(first.promise).mockResolvedValueOnce({ ok: true, conversation: created });
+    read.mockResolvedValue(detail(created));
+    list.mockResolvedValueOnce([]).mockResolvedValueOnce([created]);
+    render(view(admitted));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New conversation' }));
+    const audience = screen.getByRole('combobox', { name: 'Audience' });
+    expect(audience).toHaveTextContent('Your organization');
+    fireEvent.keyDown(audience, { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Your organization and client IT' }));
+    expect(audience).toHaveTextContent('Your organization and client IT');
+
+    const form = screen.getByRole('textbox', { name: 'Name' }).closest('form')!;
+    fireEvent.submit(form);
+    expect(screen.getByRole('alert')).toHaveTextContent('1 to 160');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'é'.repeat(161) } });
+    fireEvent.submit(form);
+    expect(create).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: '  Escalation  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.submit(form);
+    expect(create).toHaveBeenCalledExactlyOnceWith('ticket-a', {
+      name: 'Escalation', audience: 'shared_it', creationOperationId: expect.stringMatching(/^[a-f0-9-]{36}$/),
+    });
+    await act(async () => first.resolve({ ok: false, code: 'CONVERSATION_UNAVAILABLE' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not create the conversation');
+    fireEvent.submit(form);
+    const operation = create.mock.calls[0][1];
+    expect(create.mock.calls[1]).toEqual(['ticket-a', operation]);
+    expect(await screen.findByRole('heading', { name: 'Escalation' })).toBeVisible();
+    expect(screen.getByText('No messages yet.')).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses a labelled selector in a narrow container', async () => {
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockReturnValue({ width: 340 } as DOMRect);
+    list.mockResolvedValue([sharedRow]);
+    read.mockResolvedValue(detail(sharedRow));
+    render(view(serving));
+    const selector = await screen.findByRole('combobox', { name: 'Conversations' });
+    expect(selector).toHaveTextContent('Ticket');
+    expect(screen.queryByRole('navigation')).toBeNull();
+    fireEvent.keyDown(selector, { key: 'ArrowDown' });
+    const option = await screen.findByRole('option', { name: 'Triage · Internal · Your organization and client IT' });
+    fireEvent.click(option);
+    expect(await screen.findByRole('heading', { name: 'Triage' })).toBeVisible();
+  });
+
+  it('drops late results after switching conversations, tickets or capability state', async () => {
+    const slowRead = deferred<TicketConversationDetail>();
+    const slowList = deferred<Conversation[]>();
+    list.mockResolvedValueOnce([privateRow, sharedRow]).mockReturnValueOnce(slowList.promise).mockResolvedValueOnce([]);
+    read.mockReturnValueOnce(slowRead.promise).mockResolvedValueOnce(detail(sharedRow, JSON.stringify([
+      { type: 'paragraph', content: [{ type: 'text', text: 'Shared message' }] },
+    ])));
+    const page = render(view(serving));
+    const nativeComposer = screen.getByRole('textbox');
+    fireEvent.click(await screen.findByRole('button', { name: /Escalation/ }));
+    expect(screen.getByText('Loading messages…')).toBeVisible();
+    expect(nativeComposer).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Triage/ }));
+    expect(await screen.findByText('Shared message')).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await act(async () => slowRead.resolve(detail(privateRow, 'Late private message')));
+    expect(screen.queryByText('Late private message')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
+    expect(screen.getByRole('textbox')).toBe(nativeComposer);
+    page.rerender(view(serving, 'ticket-b'));
+    expect(screen.queryByText(/Triage/)).toBeNull();
+    page.rerender(view(serving, 'ticket-c'));
+    await act(async () => slowList.resolve([privateRow]));
+    expect(screen.queryByText(/Escalation/)).toBeNull();
+    page.rerender(view(closed, 'ticket-c'));
+    expect(nativeComposer).toBeVisible();
+    expect(list).toHaveBeenCalledTimes(3);
+  });
+
+  it('removes a selected conversation when the capability closes', async () => {
+    list.mockResolvedValue([privateRow]);
+    read.mockResolvedValue(detail(privateRow, 'Internal message'));
+    const page = render(view(serving));
+    fireEvent.click(await screen.findByRole('button', { name: /Escalation/ }));
+    expect(await screen.findByText('Internal message')).toBeVisible();
+
+    page.rerender(view(closed));
+    expect(screen.queryByText('Internal message')).toBeNull();
+    expect(screen.queryByText(/Escalation/)).toBeNull();
+    expect(screen.getByRole('textbox')).toBeVisible();
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes a row when the detail action no longer grants access', async () => {
+    list.mockResolvedValue([privateRow]);
+    render(view(serving));
+    fireEvent.click(await screen.findByRole('button', { name: /Escalation/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This conversation is unavailable');
+    expect(screen.queryByText(/Escalation/)).toBeNull();
+    expect(screen.getByRole('textbox')).toBeVisible();
+  });
+
+  it('keeps the ticket stream available after a list failure and supports retry', async () => {
+    list.mockRejectedValueOnce(new Error('raw-id-or-internal-error')).mockResolvedValueOnce([sharedRow]);
+    render(view(serving));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load conversations');
+    expect(screen.queryByText('raw-id-or-internal-error')).toBeNull();
+    expect(screen.getByRole('textbox')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('button', { name: /Triage/ })).toBeVisible();
+  });
+});
