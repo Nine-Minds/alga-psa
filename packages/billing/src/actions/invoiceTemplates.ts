@@ -2,6 +2,8 @@
 // TODO: Argument count issues with model methods
 'use server'
 
+import { templateValidationMessage, validateTemplateAst, type TemplateAstValidationError } from '../lib/invoice-template-ast/schema';
+
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { buildTemplateHtmlDocument, renderTemplateWithAssets } from '../lib/invoice-template-ast/server-render';
@@ -45,7 +47,7 @@ import {
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 
 const GLOBAL_TEMPLATE_LOOKUP = 'global-template-lookup';
-type InvoiceTemplateActionError = ActionMessageError | ActionPermissionError;
+type InvoiceTemplateActionError = (ActionMessageError | ActionPermissionError) & { fieldErrors?: TemplateAstValidationError[] };
 
 function invoiceTemplateActionErrorFrom(error: unknown): InvoiceTemplateActionError | null {
     // Missing/invalid template bindings are an authored-template state, not a
@@ -280,7 +282,7 @@ export const saveInvoiceTemplate = withAuth(async (
     user,
     { tenant },
     template: Omit<IInvoiceTemplate, 'tenant'> & { isClone?: boolean }
-): Promise<{ success: boolean; template?: IInvoiceTemplate; error?: string }> => {
+): Promise<{ success: boolean; template?: IInvoiceTemplate; error?: string; fieldErrors?: TemplateAstValidationError[] }> => {
     if (!await hasPermission(user, 'billing', 'update')) {
         return { success: false, error: 'Permission denied: billing update required' };
     }
@@ -289,6 +291,11 @@ export const saveInvoiceTemplate = withAuth(async (
 
     if (!(template as any)?.templateAst) {
         return { success: false, error: 'Template AST is required.' };
+    }
+
+    const validation = validateTemplateAst(template.templateAst);
+    if (!validation.success) {
+        return { success: false, error: templateValidationMessage(validation.errors), fieldErrors: validation.errors };
     }
 
     console.log('saveInvoiceTemplate called with template:', {
@@ -478,6 +485,11 @@ export const renderTemplateOnServer = withAuth(async (
 
         if (!templateAst) {
           throw new Error(`Template ${templateId ?? '<inline>'} does not have a canonical templateAst payload.`);
+        }
+
+        const validation = validateTemplateAst(templateAst);
+        if (!validation.success) {
+          return { ...actionError(templateValidationMessage(validation.errors)), fieldErrors: validation.errors };
         }
 
         // Same seam the PDF path uses, so the on-screen preview is authoritative.

@@ -1,3 +1,4 @@
+import { escapeStyleElementText, isTemplateStyleToken, isTemplateStyleValue, TEMPLATE_CSS_IDENTIFIER, toCssProperty } from './templateCss';
 import { resolveEvaluatedCollection } from './collectionResolution';
 import { TemplateEvaluationError } from './evaluator';
 import { localizeTimePresentation } from './timePresentationLocalization';
@@ -123,10 +124,7 @@ const joinClassNames = (...values: Array<string | null | undefined | false>): st
 
 const sanitizeCssIdentifier = (value: string): string => value.replace(/[^a-zA-Z0-9_-]/g, '-');
 
-const toSafeCssIdentifier = (value: string): string | null => {
-  const sanitized = sanitizeCssIdentifier(value);
-  return sanitized.length > 0 ? sanitized : null;
-};
+const toSafeCssIdentifier = (value: string): string | null => TEMPLATE_CSS_IDENTIFIER.test(value) ? value : null;
 
 export const normalizeImageSrc = (value: unknown): string | null => {
   if (typeof value !== 'string') return null;
@@ -154,24 +152,16 @@ const getPathValue = (target: unknown, path: string): unknown => {
   }, target);
 };
 
-const toCssValue = (value: string | number): string => (typeof value === 'number' ? String(value) : value);
+const styleEntries = (declaration: TemplateStyleDeclaration) =>
+  Object.entries(declaration).filter(([key, value]) => isTemplateStyleValue(key, value));
 
-const styleDeclarationToCss = (declaration: TemplateStyleDeclaration): string =>
-  Object.entries(declaration)
-    .map(([key, value]) => {
-      const cssKey = key.replace(/[A-Z]/g, (match) => `-${match.toLowerCase()}`);
-      return `${cssKey}: ${toCssValue(value as string | number)};`;
-    })
-    .join(' ');
+export const styleDeclarationToCss = (declaration: TemplateStyleDeclaration): string =>
+  escapeStyleElementText(styleEntries(declaration)
+    .map(([key, value]) => `${toCssProperty(key)}: ${value};`)
+    .join(' '));
 
-const styleDeclarationToReactStyle = (
-  declaration?: TemplateStyleDeclaration
-): React.CSSProperties | undefined => {
-  if (!declaration) {
-    return undefined;
-  }
-  return declaration as React.CSSProperties;
-};
+const styleDeclarationToReactStyle = (declaration?: TemplateStyleDeclaration): React.CSSProperties | undefined =>
+  declaration ? Object.fromEntries(styleEntries(declaration)) : undefined;
 
 const resolveStyleRef = (
   styleRef?: TemplateNodeStyleRef
@@ -302,7 +292,7 @@ const resolveSyntheticRootDocumentStyle = (ast: TemplateAst): React.CSSPropertie
     return undefined;
   }
 
-  const documentInlineStyle = isRecord(ast.layout.style?.inline) ? ast.layout.style.inline : undefined;
+  const documentInlineStyle = styleDeclarationToReactStyle(ast.layout.style?.inline);
   const documentPaddingPx = parsePxLength(documentInlineStyle?.padding);
   if (documentPaddingPx !== undefined && documentPaddingPx > 0) {
     return undefined;
@@ -312,7 +302,7 @@ const resolveSyntheticRootDocumentStyle = (ast: TemplateAst): React.CSSPropertie
     ast.layout.children.length === 1 && ast.layout.children[0]?.type === 'section'
       ? ast.layout.children[0]
       : null;
-  const pageInlineStyle = isRecord(pageSectionCandidate?.style?.inline) ? pageSectionCandidate.style.inline : undefined;
+  const pageInlineStyle = styleDeclarationToReactStyle(pageSectionCandidate?.style?.inline);
   const pagePaddingPx = parsePxLength(pageInlineStyle?.padding);
   if (pagePaddingPx !== undefined && pagePaddingPx > 0) {
     return undefined;
@@ -711,7 +701,8 @@ const buildAstCss = (ast: TemplateAst): string => {
     .map(([className, declaration]) => {
       const safeClassName = toSafeCssIdentifier(className);
       if (!safeClassName) return '';
-      return `.ast-${safeClassName} { ${styleDeclarationToCss(declaration)} }`;
+      const css = styleDeclarationToCss(declaration);
+      return css ? `.ast-${safeClassName} { ${css} }` : '';
     })
     .filter(Boolean)
     .join('\n');
@@ -719,8 +710,8 @@ const buildAstCss = (ast: TemplateAst): string => {
   const tokenRules = Object.values(ast.styles?.tokens ?? {})
     .map((token) => {
       const safeTokenId = toSafeCssIdentifier(token.id);
-      if (!safeTokenId) return '';
-      return `--${safeTokenId}: ${toCssValue(token.value)};`;
+      if (!safeTokenId || !isTemplateStyleToken(token.value)) return '';
+      return `--${safeTokenId}: ${token.value};`;
     })
     .filter(Boolean)
     .join(' ');

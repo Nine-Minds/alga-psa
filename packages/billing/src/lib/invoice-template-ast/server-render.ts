@@ -5,10 +5,12 @@ import type { TemplateEvaluationResult } from './evaluator';
 import { renderEvaluatedTemplateAst } from './react-renderer';
 import { localizeTemplateAstForLocale } from './i18nLabels';
 import { tenantDb, withTransaction } from '@alga-psa/db';
+import { escapeStyleElementText } from './templateCss';
 import { addAbortSignal } from 'node:stream';
 import {
   fetchPublicRenderImage,
   MAX_RENDER_IMAGE_BYTES,
+  RENDER_DOCUMENT_CSP,
   withRenderAssetResolver,
   type RenderAssetFetch,
 } from '@alga-psa/core/rendering/isolatedRendering';
@@ -271,22 +273,17 @@ export const buildTemplateHtmlDocument = (
   const bodyHtml = options.previewSheet ? wrapInPreviewSheet(html, options.previewSheet) : html;
   const bodyClassName = options.bodyClassName ? ` class="${escapeHtml(options.bodyClassName)}"` : '';
 
-  // When Puppeteer renders HTML via page.setContent(), the page origin is about:blank.
-  // Relative URLs (e.g. /api/documents/view/...) cannot resolve without a base href.
-  // Use NEXTAUTH_URL so that tenant logo and other API-served images load correctly.
-  const baseUrl = process.env.NEXTAUTH_URL || process.env.APP_URL || '';
-  const baseTag = baseUrl ? `\n    <base href="${escapeHtml(baseUrl)}" />` : '';
-
   return `<!doctype html>
 <html lang="${escapeHtml(locale ?? 'en')}">
   <head>
-    <meta charset="utf-8" />${baseTag}
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="${RENDER_DOCUMENT_CSP}" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${title}</title>
     <style>
 ${PDF_FONT_FACE_CSS}
-${css}
-${additionalCss}
+${escapeStyleElementText(css)}
+${escapeStyleElementText(additionalCss)}
     </style>
   </head>
   <body${bodyClassName}>

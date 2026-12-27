@@ -422,20 +422,29 @@ export const evaluateTemplateAst = (
 ): TemplateEvaluationResult => {
   const astValidation = validateTemplateAst(ast);
   if (!astValidation.success) {
-    const validationErrors = 'errors' in astValidation ? astValidation.errors : [];
-    const issues: TemplateEvaluationIssue[] = validationErrors.map((error) => ({
-      code: 'SCHEMA_VALIDATION_FAILED',
-      message: error.message,
-      path: error.path,
-    }));
-    const details = issues.map((i) => `${i.path ?? '<root>'}: ${i.message}`).join('; ');
-    console.error('[evaluateTemplateAst] Schema validation failed:', details);
-    throw new TemplateEvaluationError(
-      'SCHEMA_VALIDATION_FAILED',
-      `Invoice template AST schema validation failed: ${details}`,
-      undefined,
-      issues
-    );
+    // Old stored templates can still evaluate. The renderer independently
+    // validates every declaration and image before it can emit markup.
+    const validationErrors = astValidation.errors.filter(({ path }) => {
+      const parts = path.split('.');
+      return parts[0] !== 'styles' &&
+        !parts.some((part) => /^(?:style|labelStyle|headingStyle|rowStyle|headerStyle|cellStyle)$/.test(part)) &&
+        parts.at(-1) !== 'src';
+    });
+    if (validationErrors.length) {
+      const issues: TemplateEvaluationIssue[] = validationErrors.map((error) => ({
+        code: 'SCHEMA_VALIDATION_FAILED',
+        message: error.message,
+        path: error.path,
+      }));
+      const details = issues.map((i) => `${i.path ?? '<root>'}: ${i.message}`).join('; ');
+      console.error('[evaluateTemplateAst] Schema validation failed:', details);
+      throw new TemplateEvaluationError(
+        'SCHEMA_VALIDATION_FAILED',
+        `Invoice template AST schema validation failed: ${details}`,
+        undefined,
+        issues
+      );
+    }
   }
 
   const invoiceData = isRecord(invoiceDataInput) ? neutralizeTimePresentation(invoiceDataInput) : {};
