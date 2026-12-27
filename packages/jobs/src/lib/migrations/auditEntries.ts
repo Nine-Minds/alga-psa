@@ -124,7 +124,7 @@ export async function streamAuditEntries(input: {
           const entry = entryOf(row);
           const decision = entry && decideAuditEntry({ table: entry.recordType, operation: entry.operation, changes: entry.changes, details: entry.details });
           if (!entry || !decision) { hold('other'); continue; }
-          if (!decision.carried) { hold(decision.group); continue; }
+          if ('group' in decision) { hold(decision.group); continue; }
           if (decision.partial) partial += 1;
           const document = (value: Json): string | null => {
             const json = JSON.stringify(value);
