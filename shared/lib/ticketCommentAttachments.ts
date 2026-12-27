@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import type { IUser } from '@alga-psa/types';
 import { tenantDb, getConnection, registerAfterCommit } from '@alga-psa/db';
+import { withCurrentWriteOrigin } from '@alga-psa/db/writeOrigin';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import { createProjectActionDecider } from '@alga-psa/authorization/projectRecordAuthorization';
 import { randomUUID } from 'node:crypto';
@@ -66,11 +67,20 @@ export async function persistCommentPublication(trx: Knex.Transaction, event: an
   const eventId = comment.scheduled_publish_event_id || randomUUID();
   await db.table('comments').where({ comment_id: commentId }).update({
     scheduled_publish_event_id: eventId,
-    comment_publication_payload: comment.comment_publication_payload || JSON.stringify({ ...event.payload, commentId }),
+    comment_publication_payload: comment.comment_publication_payload || JSON.stringify(withCurrentWriteOrigin({ ...event.payload, commentId })),
   });
   if (publish) registerAfterCommit(trx, async () => {
     await dispatchCommentPublication(await getConnection(tenantId), tenantId, commentId, publish);
   }, `comment-publication:${commentId}`);
+}
+
+/**
+ * What a scheduled comment stores for the job that publishes it: the whole event where the thread
+ * is labelled, otherwise only the origin of this write. The rest is then built at publish time.
+ */
+export function scheduledCommentPublicationColumns(payload: object = {}): { comment_publication_payload?: string } {
+  const stored = withCurrentWriteOrigin(payload);
+  return Object.keys(stored).length > 0 ? { comment_publication_payload: JSON.stringify(stored) } : {};
 }
 
 export async function dispatchCommentPublication(conn: Connection, tenant: string, commentId: string, publish: CommentPublisher): Promise<void> {
