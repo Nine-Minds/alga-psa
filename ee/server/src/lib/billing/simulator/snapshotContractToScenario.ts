@@ -522,7 +522,8 @@ export async function snapshotContractToScenario(
   const meteredMemberIds = [...new Set([
     ...contractLineServiceRows.filter((row) => meteredLineIds.has(row.contract_line_id)).map((row) => row.service_id),
     ...Array.from(configsByLine.values()).flat()
-      .filter(({ baseConfig }) => baseConfig.configuration_type === "Usage").map(({ serviceId }) => serviceId),
+      .filter(({ baseConfig }) => ["Hourly", "Usage"].includes(baseConfig.configuration_type))
+      .map(({ serviceId }) => serviceId),
   ])];
   const meteredPrices = isTemplate || meteredMemberIds.length === 0 ? [] : await publishedServicePriceRows(knex, tenant)
     .where("currency_code", currencyCode)

@@ -485,6 +485,130 @@ describe("Contract simulator – migrated-schema integration", () => {
     }
   });
 
+  it("inherits dated hourly prices on a legacy Fixed line before and after membership repair", async () => {
+    const { db, tenantId: tenant, clientId } = context;
+    const fixture = await seedSimulatorFixture(context, false);
+    await repairMemberships(db, tenant);
+
+    const lineId = fixture.lines.fixed;
+    const serviceId = fixture.services.hourly;
+    const config = { tenant, config_id: fixture.configs.hourly };
+    await db("contract_line_services")
+      .where({ tenant, contract_line_id: fixture.lines.hourly, service_id: serviceId })
+      .update({ contract_line_id: lineId });
+    await db("contract_line_service_configuration").where(config)
+      .update({ contract_line_id: lineId, custom_rate: 7500 });
+    await db("contract_line_service_hourly_configs").where(config).update({ hourly_rate: 10000 });
+    await db("contract_lines").where({ tenant, contract_line_id: lineId }).update({ cadence_owner: "contract" });
+    await db("service_prices").insert([
+      { tenant, service_id: serviceId, currency_code: "USD", effective_date: "2025-01-15", rate: 12500 },
+      { tenant, service_id: serviceId, currency_code: "USD", effective_date: "2025-02-15", rate: 15000 },
+    ]);
+    await seedHistoricalActivity(context, fixture);
+    for (const workDate of ["2025-01-20", "2025-02-20"]) {
+      await db("time_entries").where({ tenant, contract_line_id: fixture.lines.hourly, work_date: workDate })
+        .update({ contract_line_id: lineId, billable_duration: 180, end_time: `${workDate}T12:00:00Z` });
+    }
+
+    // Make the membership repair do real work outside the line being priced.
+    await db("contract_line_services").insert({
+      tenant, contract_line_id: fixture.lines.usage, service_id: fixture.services.fixed,
+    });
+
+    const loadSnapshot = () => snapshotContractToScenario(db, tenant, {
+      contractId: fixture.contractId, clientContractId: fixture.clientContractId,
+    });
+    const assertParity = async () => {
+      const original = await loadSnapshot();
+      const scenario = structuredClone(original);
+      const line = scenario.lines.find((entry) => entry.key === lineId)!;
+      const service = line.services.find((entry) => entry.service_id === serviceId)!;
+      expect(line.contract_line_type).toBe("Fixed");
+      expect(service).toMatchObject({ custom_rate: 7500, configuration: { hourly_rate: 10000 } });
+      scenario.lines = [line];
+      // The January 15 invoice has no eligible service period yet. The next two are in arrears.
+      scenario.horizon = { start_date: "2025-01-15", period_count: 3 };
+      scenario.assumptions[assumptionKey(lineId, serviceId)] = { flat: 3 };
+
+      const dates = ["2025-01-15", "2025-02-15", "2025-03-15"];
+      const clientLine = {
+        client_contract_line_id: lineId, contract_line_id: lineId, client_contract_id: fixture.clientContractId,
+        client_id: clientId, contract_line_name: line.contract_line_name, contract_line_type: "Fixed",
+        currency_code: "USD", billing_timing: "arrears" as const, is_active: true, start_date: dates[0], end_date: null,
+      };
+
+      for (const [edit, rates] of [
+        ["saved", [10000, 10000]],
+        ["clear", [12500, 15000]],
+        ["zero", [0, 0]],
+      ] as const) {
+        if (edit !== "saved") setHourlyCustomRate(service, edit === "clear" ? null : 0);
+        if (edit === "clear") {
+          expect(service).toMatchObject({
+            custom_rate: null, configuration_custom_rate: null, configuration: { hourly_rate: null },
+          });
+        }
+
+        const simulated = await simulateContractScenario(db, tenant, scenario);
+        expect(simulated.periods).toHaveLength(3);
+        expect(simulated.periods[0].lines).toEqual([]);
+        for (const [index, rate] of rates.entries()) {
+          const period = simulated.periods[index + 1];
+          expect(period.lines.filter((charge) => charge.charge_type === "time"), edit).toEqual([
+            expect.objectContaining({ service_id: serviceId, quantity: 3, unit_price: rate, net_amount: rate * 3 }),
+          ]);
+          expect(period.lines.filter((charge) => charge.charge_type === "fixed")).toEqual([
+            expect.objectContaining({ service_id: fixture.services.fixed, net_amount: 10000 }),
+          ]);
+          expect(period.subtotal).toBe(10000 + rate * 3);
+          expect(period.total).toBe(period.subtotal + period.tax);
+        }
+
+        // Use a savepoint for the equivalent persisted input and roll it back after pricing.
+        const trx = await (db as Knex.Transaction).transaction();
+        try {
+          if (edit !== "saved") {
+            await trx("contract_line_service_configuration").where(config).update({ custom_rate: null });
+            await trx("contract_line_service_hourly_configs").where(config).update({
+              hourly_rate: edit === "zero" ? 0 : null, hourly_rate_explicit_zero: edit === "zero",
+            });
+          }
+          const engine = BillingEngine.forTransaction(trx, tenant);
+          for (const [index, rate] of rates.entries()) {
+            const [startDate, endDate] = dates.slice(index, index + 2);
+            const timing = {
+              duePosition: "arrears" as const, servicePeriodStart: startDate, servicePeriodEnd: endDate,
+              servicePeriodStartExclusive: startDate, servicePeriodEndExclusive: endDate, coverageRatio: 1,
+              servicePeriodRecordId: null,
+            };
+            const billingPeriod = { tenant, startDate, endDate };
+            const hourly = await engine["calculateTimeBasedCharges"](clientId, billingPeriod, clientLine, "monthly", timing);
+            const fixed = await engine["calculateFixedPriceCharges"](clientId, billingPeriod, clientLine, "monthly", timing);
+            expect(hourly).toEqual([expect.objectContaining({ serviceId, duration: 3, rate, total: rate * 3 })]);
+            expect(fixed).toEqual([expect.objectContaining({ serviceId: fixture.services.fixed, total: 10000 })]);
+            const period = simulated.periods[index + 1];
+            const subtotal = hourly[0].total + fixed[0].total;
+            expect(subtotal).toBe(period.subtotal);
+            expect(subtotal + hourly[0].tax_amount + fixed[0].tax_amount).toBe(period.total);
+          }
+        } finally {
+          await trx.rollback();
+        }
+      }
+
+      expect(Number((await db("contract_line_service_configuration").where(config).first()).custom_rate)).toBe(7500);
+      const savedHourly = await db("contract_line_service_hourly_configs").where(config).first();
+      expect(Number(savedHourly.hourly_rate)).toBe(10000);
+      expect(savedHourly.hourly_rate_explicit_zero).toBe(false);
+      expect(await loadSnapshot()).toEqual({ ...original, scenario_id: expect.any(String) });
+    };
+
+    await assertParity();
+    expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 1, hourlyWithoutCurrentPrice: 0 });
+    await assertParity();
+    expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 0 });
+  });
+
   it("compares production and simulation for Fixed and Usage repair", async () => {
     const db = context.db;
     const tenant = context.tenantId;
