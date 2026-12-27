@@ -2717,6 +2717,9 @@ function OutboundWebhooksSetup() {
                   ]}
                 />
               </SettingsRow>
+              {loading ? (
+                <p className="text-sm text-muted-foreground">{t('security.webhooks.list.loading')}</p>
+              ) : null}
               {webhookList}
             </>
           ) : (
