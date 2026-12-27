@@ -38,7 +38,16 @@ import { IContact } from '@alga-psa/types';
 import { IUser } from '@shared/interfaces/user.interfaces';
 import { getAllUsersBasic, getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import Drawer from '@alga-psa/ui/components/Drawer';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarEnd,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { ApplyTemplateDialog } from './project-templates/ApplyTemplateDialog';
 import { useClientIntegration } from '../context/ClientIntegrationContext';
 import { useTranslation } from 'react-i18next';
@@ -1093,36 +1102,38 @@ export default function Projects({ initialProjects, initialFilters, initialProje
   }, [projects, projectListT]);
 
   return (
-    <div>
-      <PageHeader
-        className="mb-6"
+    <ListPage>
+      <ListPageHeading
         title={t('title', 'Projects')}
         actions={canCreateProjects && (
-          <>
-            <Button
-              id='create-from-template-button'
-              onClick={() => setShowApplyTemplate(true)}
-              variant="outline"
-            >
-              <FileText className="h-4 w-4 mr-2" />
-              {projectListT('createFromTemplate', 'Create from template')}
-            </Button>
-            <Button id='add-project-button' onClick={openProjectQuickAdd}>
-              {projectListT('addProject', 'Add project')}
-            </Button>
-          </>
+          <ListPageActions
+            id="projects-page"
+            secondary={[{
+              id: 'create-from-template-button',
+              icon: FileText,
+              label: projectListT('createFromTemplate', 'Create from template'),
+              onSelect: () => setShowApplyTemplate(true),
+            }]}
+            primary={
+              <Button id='add-project-button' onClick={openProjectQuickAdd}>
+                {projectListT('addProject', 'Add project')}
+              </Button>
+            }
+          />
         )}
       />
 
+      <ListCard>
       {/* Filter section */}
-      <div className="mb-6 flex flex-wrap items-center gap-2">
+      <ListToolbarSurface>
+      <ListToolbarRow>
           {/* Search bar */}
-          <div className="relative p-0.5 shrink-0">
+          <div className="shrink-0">
             <SearchInput
               placeholder={smartSearchAvailable
                 ? projectListT('searchSmart', 'Search projects, tasks, and comments… Enter for smart search')
                 : projectListT('searchPlaceholder', 'Search projects, tasks, and comments')}
-              className="py-2 w-64 h-9 text-sm"
+              className="w-64 text-sm"
               value={activeFilters.searchQuery || ''}
               onChange={(e) => handleFilterChange({ searchQuery: e.target.value || undefined })}
               onClear={() => handleFilterChange({ searchQuery: undefined })}
@@ -1294,12 +1305,13 @@ export default function Projects({ initialProjects, initialFilters, initialProje
             <XCircle className="h-4 w-4" />
             {t('resetFilters', 'Reset')}
           </Button>
-          <div className="ml-auto shrink-0">
+          <ListToolbarEnd>
             <ListViewPicker id="projects-view-picker" controller={listViews} />
-          </div>
-      </div>
+          </ListToolbarEnd>
+      </ListToolbarRow>
+      </ListToolbarSurface>
 
-      <div className="bg-white shadow rounded-lg p-4">
+      <ListCardBody>
         <ShortcutActiveRegion id="projects-shortcut-region" className="outline-none">
           {smartSearch.active ? (
             <SmartSearchResults<ProjectSmartSearchScope, IProject, ProjectSmartSearchRowMetadata>
@@ -1336,7 +1348,8 @@ export default function Projects({ initialProjects, initialFilters, initialProje
             />
           )}
         </ShortcutActiveRegion>
-      </div>
+      </ListCardBody>
+      </ListCard>
 
       {canCreateProjects && showQuickAdd && (
         <ProjectQuickAdd
@@ -1382,6 +1395,6 @@ export default function Projects({ initialProjects, initialFilters, initialProje
             quickView: true,
           })}
       </Drawer>
-    </div>
+    </ListPage>
   );
 }

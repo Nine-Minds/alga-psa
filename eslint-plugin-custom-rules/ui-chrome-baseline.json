@@ -612,6 +612,9 @@
   "packages/clients/src/components/clients/ClientLocations.tsx": {
     "ui-raw-button": 2
   },
+  "packages/clients/src/components/clients/Clients.tsx": {
+    "ui-list-spacing": 15
+  },
   "packages/clients/src/components/clients/MergeClientsDialog.tsx": {
     "ui-raw-button": 1
   },
@@ -638,6 +641,9 @@
   },
   "packages/clients/src/components/contacts/ContactDetailsView.tsx": {
     "ui-raw-button": 2
+  },
+  "packages/clients/src/components/contacts/Contacts.tsx": {
+    "ui-list-spacing": 18
   },
   "packages/clients/src/components/contacts/QuickAddContact.tsx": {
     "ui-raw-button": 1
@@ -954,6 +960,7 @@
     "ui-raw-button": 4
   },
   "packages/projects/src/components/Projects.tsx": {
+    "ui-list-spacing": 7,
     "ui-raw-button": 1
   },
   "packages/projects/src/components/TaskCommentThread.tsx": {
@@ -1048,6 +1055,7 @@
     "ui-raw-button": 2
   },
   "packages/tickets/src/components/TicketingDashboard.tsx": {
+    "ui-list-spacing": 44,
     "ui-raw-button": 4
   },
   "packages/tickets/src/components/settings/BoardNotificationRuleCard.tsx": {
@@ -1224,6 +1232,9 @@
   },
   "server/src/components/co-managed/CoManagedShapeChooser.tsx": {
     "ui-raw-button": 1
+  },
+  "server/src/components/co-managed/QualifiedTicketList.tsx": {
+    "ui-list-spacing": 1
   },
   "server/src/components/forms/builder/FormBuilder.tsx": {
     "ui-back-nav": 1,
