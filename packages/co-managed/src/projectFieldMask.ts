@@ -87,6 +87,7 @@ const task = (field: string, sources: readonly string[] = [], options?: Pick<CoM
   coManagedColumn('project_tasks', field, [...coManagedTaskFieldAliases(field), ...sources], options);
 const mappingId = coManagedColumn('project_tasks', 'project_status_mapping_id', [
   'tasks.project_status_mapping_id', 'project_status_mappings.project_status_mapping_id',
+  'project_status_mappings.status_id', 'project_status_mappings.standard_status_id',
   'status', 'selectedStatus', 'status_id', 'statuses.status_id', 'standard_statuses.standard_status_id',
 ]);
 const taskStatusName = task('status_name', ['statuses.name', 'standard_statuses.name', 'custom_name', 'project_status_mappings.custom_name'], { dependsOn: [mappingId] });
@@ -128,6 +129,11 @@ export const CO_MANAGED_STATUS_MAPPING_COLUMNS: CoManagedColumnSpec = {
   color: coManagedColumn('project_status_mappings', 'color', ['statuses.color']),
   icon: coManagedColumn('project_status_mappings', 'icon', ['statuses.icon']),
 };
+
+export function canExposeCoManagedPhaseStatusMappings(redactedFields: readonly string[]): boolean {
+  return !coManagedProjectFamilyMask(redactedFields, 'project_phase').dropRow
+    && !isCoManagedReadFieldHidden(redactedFields, coManagedFieldAliases(CO_MANAGED_STATUS_MAPPING_COLUMNS.phase_id));
+}
 
 /** The same descriptors drive SQL selection and in-memory response projection. */
 export function coManagedHiddenColumns(redactedFields: readonly string[], spec: CoManagedColumnSpec): Set<string> {

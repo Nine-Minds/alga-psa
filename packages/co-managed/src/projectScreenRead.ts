@@ -7,7 +7,7 @@ import { isCoManagedTaskResourceHidden, coManagedTaskFieldAliases, CO_MANAGED_PR
   CO_MANAGED_TASK_FIELD_SOURCE, projectCoManagedRow } from './sharedWorkProjection';
 import { CO_MANAGED_PROJECT_COLUMNS as projectColumns, CO_MANAGED_PHASE_COLUMNS as phaseColumns,
   CO_MANAGED_TASK_COLUMNS as taskColumns, CO_MANAGED_STATUS_MAPPING_COLUMNS as statusColumns,
-  projectCoManagedProjectCollaboration, coManagedHiddenColumns, coManagedProjectFamilyMask } from './projectFieldMask';
+  canExposeCoManagedPhaseStatusMappings, projectCoManagedProjectCollaboration, coManagedHiddenColumns, coManagedProjectFamilyMask } from './projectFieldMask';
 import { projectCoManagedProjectTaskReferenceSummary, readCoManagedProjectTaskReferences, type CoManagedProjectTaskReferenceSummary } from './projectTaskReference';
 import { readCoManagedCustomerOrganizationName } from './projectTaskQueue';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
@@ -134,10 +134,10 @@ export async function getCoManagedSharedProjectScreen(db: Knex, inputActor: CoMa
       const mappings = await mappingQuery.orderBy(mappingOrder).select('psm.project_status_mapping_id', 'psm.phase_id', 'psm.custom_name', 'psm.display_order', 'psm.is_visible',
         context.trx.raw('COALESCE(s.name, ss.name) as name'), context.trx.raw('COALESCE(s.is_closed, ss.is_closed) as is_closed'), 's.color as color', 's.icon as icon') as Array<Record<string, any>>;
       const visiblePhaseIds = new Set(phases.map(phase => phase.phaseId));
-      const hideMappingPhase = coManagedHiddenColumns(redacted, statusColumns).has('phase_id');
+      const exposePhaseMappings = canExposeCoManagedPhaseStatusMappings(redacted);
       const all: CoManagedSharedProjectScreenStatus[] = mappings.flatMap(row => {
         // A hidden phase-local mapping must not become a project default or a task label.
-        if (row.phase_id && (hideMappingPhase || !visiblePhaseIds.has(row.phase_id))) {
+        if (row.phase_id && (!exposePhaseMappings || !visiblePhaseIds.has(row.phase_id))) {
           hiddenPhaseMappings.add(row.project_status_mapping_id);
           return [];
         }

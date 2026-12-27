@@ -78,6 +78,51 @@ describe('CM L3c task editing and assignment', () => {
   const changeRedactions = (fields: string[]) => db('co_management_relationships')
     .where({ tenant: world.customer, relationship_id: world.relationshipId }).update({ redacted_fields: fields });
 
+  it('pages admitted assigned tasks and masks each reference under the current read policy', async () => {
+    const fixture = otherWorld;
+    const technician = sessionActor(fixture.sponsor, fixture.technician);
+    const projectsByTask = new Map<string, string>();
+    for (let index = 1; index <= 4; index++) {
+      const project = await seedL3cProject(db, fixture, `Queue page ${index}`, [`Assigned task ${index}`]);
+      await shareProject(db, fixture, project.projectId, true);
+      const [id] = project.taskIds;
+      projectsByTask.set(id, project.projectId);
+      await assignCoManagedProjectTask(db, technician, { kind: 'project_task', tenant: fixture.customer, relationshipId: fixture.relationshipId, id },
+        { assignee: { kind: 'user', id: technician.userId }, expectedRevision: null });
+    }
+    const references = await db('co_managed_project_task_references')
+      .where({ tenant: fixture.sponsor, relationship_id: fixture.relationshipId }).orderBy('reference_id');
+    const [first, second, third, fourth] = references;
+    const page = (after?: { referenceId: string }) => listCoManagedAssignedTasks(db, technician, { assigned: 'me', limit: 1, after });
+    const setPolicy = (redacted_fields: string[]) => db('co_management_relationships')
+      .where({ tenant: fixture.customer, relationship_id: fixture.relationshipId }).update({ redacted_fields });
+
+    const control = await page();
+    expect(control.rows).toMatchObject([{ taskId: first.task_id, revision: 1, isAssigned: true, assignedToMe: true }]);
+    expect(control.next).toEqual({ referenceId: first.reference_id });
+    expect((await page(control.next!)).rows[0].taskId).toBe(second.task_id);
+    try {
+      for (const field of ['project_tasks', 'project_tasks.task_id', 'co_managed_project_task_references.reference_id', 'co_managed_project_task_references']) {
+        await setPolicy([field]);
+        expect(await page()).toEqual({ rows: [], next: null });
+        expect(await page(control.next!)).toEqual({ rows: [], next: null });
+      }
+
+      await setPolicy(['co_managed_project_task_references.revision', 'hasAssignment']);
+      const masked = await page();
+      expect(masked.rows).toMatchObject([{ taskId: first.task_id, revision: null, isAssigned: null }]);
+      expect(masked.next).toEqual(control.next);
+      expect((await page(masked.next!)).rows).toMatchObject([{ taskId: second.task_id, revision: null, isAssigned: null }]);
+
+      await db('co_management_project_scopes').where({ tenant: fixture.customer, relationship_id: fixture.relationshipId })
+        .whereIn('project_id', [projectsByTask.get(second.task_id)!, projectsByTask.get(fourth.task_id)!]).delete();
+      expect(await page()).toEqual(masked);
+      expect(await page(masked.next!)).toMatchObject({ rows: [{ taskId: third.task_id, revision: null, isAssigned: null }], next: null });
+    } finally {
+      await setPolicy([]);
+    }
+  });
+
   it('T004 projects structural fields and drops rows with hidden resources or identifiers', async () => {
     const project = await seedL3cProject(db, world, 'Structure projection', ['Structure task']);
     const [taskId] = project.taskIds;
@@ -225,6 +270,55 @@ describe('CM L3c task editing and assignment', () => {
       expect(write).not.toHaveBeenCalled();
       expect(await taskRow(task.id)).toMatchObject({ task_name: 'After edit' });
       expect(await referenceRow(task.id)).toMatchObject({ revision: 2 });
+    } finally {
+      await changeRedactions([]);
+    }
+  });
+
+  it('serves only project-wide editor statuses and rejects hidden phase-local selections', async () => {
+    const project = await seedL3cProject(db, world, 'Editor status projection', ['Scoped task', 'Default task']);
+    await shareProject(db, world, project.projectId, true);
+    const [scopedTask, defaultTask] = project.taskIds.map(resource);
+    const global = uuidv4(), scoped = uuidv4();
+    await db('project_status_mappings').insert([
+      { tenant: world.customer, project_status_mapping_id: global, project_id: project.projectId, status_id: world.statusId, custom_name: 'Editor default', is_standard: false, display_order: 1, is_visible: true },
+      { tenant: world.customer, project_status_mapping_id: scoped, project_id: project.projectId, phase_id: project.phaseId, status_id: world.statusId, custom_name: 'Editor phase status', is_standard: false, display_order: 2, is_visible: true },
+    ]);
+    await db('project_tasks').where({ tenant: world.customer, task_id: scopedTask.id }).update({ project_status_mapping_id: scoped });
+    await db('project_tasks').where({ tenant: world.customer, task_id: defaultTask.id }).update({ project_status_mapping_id: global });
+
+    const control = await openTask(scopedTask.id);
+    const defaults = await openTask(defaultTask.id);
+    const options = () => listCoManagedProjectTaskStatusOptions(db, actor(), scopedTask);
+    expect(control.values.project_status_mapping_id).toBe(scoped);
+    expect(await options()).toEqual([{ statusMappingId: global, name: 'Editor default' }, { statusMappingId: scoped, name: 'Editor phase status' }]);
+    const write = vi.fn(writeCoManagedSharedTask);
+    const edit = (patch: { task_name: string } | { project_status_mapping_id: string }, revision = control.revision, at = control.taskUpdatedAt) =>
+      editCoManagedProjectTask(db, actor(), scopedTask, { expectedRevision: revision, expectedTaskUpdatedAt: at, patch }, write);
+    const staleDate = '2025-01-01T00:00:00.000Z';
+    expect((await conflictOf(edit({ task_name: 'Stale' }, control.revision + 1))).snapshot).toEqual(control);
+    try {
+      for (const field of ['project_tasks.phase_id', 'project_status_mappings.phase_id']) {
+        await changeRedactions([field]);
+        const projected = await getCoManagedProjectTaskSnapshot(db, actor(), scopedTask);
+        expect(projected.values).toEqual({ task_name: 'Scoped task', project_status_mapping_id: null, due_date: null });
+        expect(await getCoManagedProjectTaskSnapshot(db, actor(), defaultTask)).toEqual(defaults);
+        expect(await options()).toEqual([{ statusMappingId: global, name: 'Editor default' }]);
+        await expect(edit({ task_name: 'Stale' }, control.revision + 1))
+          .rejects.toMatchObject({ code: 'TASK_EDIT_CONFLICT', reason: 'revision', snapshot: projected });
+        await expect(edit({ task_name: 'Drift' }, control.revision, staleDate))
+          .rejects.toMatchObject({ code: 'TASK_EDIT_CONFLICT', reason: 'customer_drift', snapshot: projected });
+        await expect(edit({ project_status_mapping_id: scoped })).rejects.toMatchObject({ code: 'INVALID_TASK_EDIT' });
+      }
+      expect(write).not.toHaveBeenCalled();
+      expect(await taskRow(scopedTask.id)).toMatchObject({ project_status_mapping_id: scoped });
+      const receipt = await edit({ project_status_mapping_id: global });
+      expect(receipt.revision).toBe(control.revision + 1);
+      expect((await getCoManagedProjectTaskSnapshot(db, actor(), scopedTask)).values.project_status_mapping_id).toBe(global);
+
+      await changeRedactions([]);
+      await edit({ project_status_mapping_id: scoped }, receipt.revision, receipt.taskUpdatedAt);
+      expect((await getCoManagedProjectTaskSnapshot(db, actor(), scopedTask)).values.project_status_mapping_id).toBe(scoped);
     } finally {
       await changeRedactions([]);
     }
@@ -379,7 +473,7 @@ describe('CM L3c task editing and assignment', () => {
     db('co_management_relationships').where({ tenant: world.customer, relationship_id: world.relationshipId }).update({ redacted_fields: fields });
 
   describe.each([['tasks', 5], ['project_tasks', 6]] as const)('whole-task redaction (%s)', (resourceAlias, index) => {
-    it('denies snapshot, history, status options and edit before any read, writes nothing, and keeps the queue row', async () => {
+    it('denies snapshot, history, status options and edit, and removes the queue row', async () => {
       const id = collab.taskIds[index];
       const snapshot = await openTask(id);
       const taskBefore = await taskRow(id), referenceBefore = await referenceRow(id);
@@ -398,10 +492,8 @@ describe('CM L3c task editing and assignment', () => {
         for (const column of ['task_name', 'due_date', 'project_status_mapping_id', 'updated_at']) expect(taskAfter[column]).toEqual(taskBefore[column]);
         expect((await referenceRow(id)).revision).toBe(referenceBefore.revision);
 
-        // Deliberate asymmetry: the assignment is still shown, only the name is nulled.
         const row = (await listCoManagedAssignedTasks(db, actor(), { assigned: 'any', limit: 100 })).rows.find(r => r.taskId === id);
-        expect(row).toBeDefined();
-        expect(row?.taskName).toBeNull();
+        expect(row).toBeUndefined();
       } finally { await setRedactions([]); }
     });
   });

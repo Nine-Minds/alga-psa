@@ -34,12 +34,16 @@ export const CO_MANAGED_TASK_REFERENCE_FIELDS = {
   assignedToMe: { field: 'assigned_to_me', sources: ['assigned_to', 'assigned_team_id', ...coManagedTaskFieldAliases('assignee_name')] },
 };
 
-export function projectCoManagedProjectTaskReferenceSummary(redactions: readonly string[], row: CoManagedProjectTaskReference | undefined): CoManagedProjectTaskReferenceSummary | null {
+export function projectCoManagedProjectTaskReference(redactions: readonly string[], row: CoManagedProjectTaskReference | undefined) {
   if (!row) return null;
-  const projected = projectCoManagedRow(redactions, CO_MANAGED_TASK_REFERENCE_FIELDS, {
+  return projectCoManagedRow(redactions, CO_MANAGED_TASK_REFERENCE_FIELDS, {
     referenceId: row.referenceId,
     revision: row.revision, isAssigned: row.hasAssignment, assigneeName: row.assigneeName, assignedToMe: row.assignedToMe,
   }, [REFERENCE_RESOURCE]);
+}
+
+export function projectCoManagedProjectTaskReferenceSummary(redactions: readonly string[], row: CoManagedProjectTaskReference | undefined): CoManagedProjectTaskReferenceSummary | null {
+  const projected = projectCoManagedProjectTaskReference(redactions, row);
   if (!projected) return null;
   const { referenceId: _referenceId, ...summary } = projected;
   return summary;

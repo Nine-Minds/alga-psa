@@ -166,3 +166,14 @@ The full Enterprise webpack build also failed in this guest. Its compile worker 
 - Task editor and conflict snapshots use the current reference projection. A hidden reference identifier or revision removes the usable revision token. The command rejects either hidden concurrency token before invoking the writer or returning a stored receipt. Authorized fresh and replayed receipts pass through the same token projection.
 
 The review rerun passed 162 tests across seven server suites, including the PostgreSQL reader and command regressions, model masking, and the native screen and editor tests. The co-managed package passed 818 tests with four configured skips. Co-managed and server typechecks passed. The application server stayed stopped.
+
+## Assigned queue and editor status review
+
+- The assigned queue applies the task-family admission mask and the shared participation projection before returning rows. Hidden task or reference identifiers suppress rows. Hidden revision and assignment-presence fields return null. The cursor comes from the last visible reference and is emitted only when another visible row exists.
+- The editor and screen share the phase-status policy. Editor snapshots and conflict snapshots show a null status for a hidden phase-local mapping. Choices and write validation retain project-wide mappings and use the same phase scope. This lets a technician select an allowed default even when the current mapping is hidden.
+- PostgreSQL coverage includes policy changes between pages, skipped and trailing denied references, both conflict reasons, rejected phase-local writes, and authorized writes to project-wide and phase-local mappings.
+- A read-only PSA check confirmed the existing card link and one internal Development started comment. The ticket's primary assignee still matches the Dev Team lead.
+
+Review the separate task history reader next. `packages/co-managed/src/projectTaskAudit.ts:60-65` can return a stored status-change ID without checking the mapping phase under `project_tasks.phase_id`. The history component resolves names from the filtered status choices, but the history action still serializes the stored values.
+
+Verification passed for 170 server tests across eight suites and 818 co-managed package tests with four configured skips. Server and co-managed typechecks passed. The Compose server remained stopped and PostgreSQL stayed available.

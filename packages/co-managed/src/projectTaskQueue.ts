@@ -6,7 +6,7 @@ import { snapshotCoManagedSessionActor, lockCoManagedSessionIdentity, isCoManage
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 import { isCoManagedProjectOrganizationNameHidden, projectCoManagedRow } from './sharedWorkProjection';
 import { CO_MANAGED_TASK_COLUMNS, coManagedProjectFamilyMask, projectCoManagedProjectCollaboration } from './projectFieldMask';
-import { projectCoManagedProjectTaskReferenceSummary, readCoManagedProjectTaskReferences, type CoManagedProjectTaskReferenceSummary } from './projectTaskReference';
+import { projectCoManagedProjectTaskReference, projectCoManagedProjectTaskReferenceSummary, readCoManagedProjectTaskReferences, type CoManagedProjectTaskReferenceSummary } from './projectTaskReference';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
 
 /** The customer organization's display name, or '' when redacted. Single source for the project list and the reference snapshot. */
@@ -129,9 +129,8 @@ export async function listCoManagedSharedProjectTasks(db: Knex, inputActor: CoMa
   });
 }
 
-export interface CoManagedAssignedTaskRow {
-  customerTenant: string; relationshipId: string; taskId: string; taskName: string | null; projectName: string | null; organizationName: string | null; assigneeName: string | null;
-  assignedToMe: boolean | null; isAssigned: boolean; revision: number;
+export interface CoManagedAssignedTaskRow extends CoManagedProjectTaskReferenceSummary {
+  customerTenant: string; relationshipId: string; taskId: string; taskName: string | null; projectName: string | null; organizationName: string | null;
 }
 export interface CoManagedAssignedTaskPage { rows: CoManagedAssignedTaskRow[]; next: { referenceId: string } | null }
 
@@ -139,7 +138,7 @@ export interface CoManagedAssignedTaskPage { rows: CoManagedAssignedTaskRow[]; n
  * The MSP's Shared Tasks queue: participation references this technician (or their teams) holds. The reference
  * nominates; every row is re-admitted through L2 (grant, staff role, home RBAC, lifecycle), so a revoked grant or an
  * ended relationship drops the row. Names come from the reference's own snapshots (no customer-tenant read per row), but every
- * row is built inside the admission callback and masked by the reader's CURRENT redactions: hidden names are null, the row stays.
+ * row is projected inside the admission callback. A hidden resource or required identifier drops the row.
  * Not yet built: the working/oversight `view` split and status/due filters (see the L3c plan, step 2).
  */
 export async function listCoManagedAssignedTasks(db: Knex, inputActor: CoManagedSessionActor,
@@ -148,7 +147,8 @@ export async function listCoManagedAssignedTasks(db: Knex, inputActor: CoManaged
   if (!['me', 'my_teams', 'any'].includes(assigned) || (options.after && !isCoManagedUuid(options.after.referenceId))) throw new CoManagedSharedWorkError();
   await assertCoManagedProjectWorkServed(actor.tenant);
   const rows: CoManagedAssignedTaskRow[] = [];
-  let cursor = options.after?.referenceId.toLowerCase() ?? null, lastReturned: string | null = null;
+  let cursor = options.after?.referenceId.toLowerCase() ?? null;
+  let next: CoManagedAssignedTaskPage['next'] = null;
   for (;;) {
     const batch = await withTransaction(db, async trx => {
       const subject = await lockCoManagedSessionIdentity(trx, actor), teams = [...(subject.teamIds ?? [])];
@@ -161,23 +161,28 @@ export async function listCoManagedAssignedTasks(db: Knex, inputActor: CoManaged
       return query.select('reference_id', 'customer_tenant', 'relationship_id', 'task_id');
     });
     for (const reference of batch) {
-      if (rows.length >= limit) return { rows, next: { referenceId: lastReturned! } };
       cursor = reference.reference_id;
-      let row: CoManagedAssignedTaskRow;
       try {
-        row = await withCoManagedSharedWork(db, actor, { kind: 'project_task', tenant: reference.customer_tenant, relationshipId: reference.relationship_id, id: reference.task_id }, 'read', async context => {
-          const projected = (await readCoManagedProjectTaskReferences(context, [reference.task_id])).get(reference.task_id);
-          if (!projected) throw new CoManagedSharedWorkError();
-          return { customerTenant: reference.customer_tenant, relationshipId: reference.relationship_id, taskId: reference.task_id,
-            taskName: projected.taskName, projectName: projected.projectName, organizationName: projected.organizationName, assigneeName: projected.assigneeName,
-            assignedToMe: projected.assignedToMe, isAssigned: projected.hasAssignment, revision: projected.revision };
+        const admitted = await withCoManagedSharedWork(db, actor, { kind: 'project_task', tenant: reference.customer_tenant, relationshipId: reference.relationship_id, id: reference.task_id }, 'read', async context => {
+          if (coManagedProjectFamilyMask(context.redactedFields, 'project_task').dropRow) return null;
+          const snapshot = (await readCoManagedProjectTaskReferences(context, [reference.task_id])).get(reference.task_id);
+          const projected = projectCoManagedProjectTaskReference(context.redactedFields, snapshot);
+          if (!snapshot || !projected?.referenceId || projected.referenceId !== reference.reference_id) return null;
+          const { referenceId, ...participation } = projected;
+          const row: CoManagedAssignedTaskRow = {
+            customerTenant: reference.customer_tenant, relationshipId: reference.relationship_id, taskId: reference.task_id,
+            taskName: snapshot.taskName, projectName: snapshot.projectName, organizationName: snapshot.organizationName, ...participation,
+          };
+          return { row, referenceId };
         });
+        if (!admitted) continue;
+        if (rows.length >= limit) return { rows, next };
+        rows.push(admitted.row);
+        next = { referenceId: admitted.referenceId };
       } catch (error) {
         if (isCoManagedSharedWorkError(error)) continue;
         throw error;
       }
-      rows.push(row);
-      lastReturned = reference.reference_id;
     }
     if (batch.length < limit) return { rows, next: null };
   }
