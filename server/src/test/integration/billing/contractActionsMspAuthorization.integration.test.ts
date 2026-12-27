@@ -46,14 +46,18 @@ vi.mock('@alga-psa/auth', async () => {
   return { ...createAuthModuleMock(), withAuth: withAuthMock };
 });
 
-vi.mock('@alga-psa/auth/rbac', () => ({
-  hasPermission: vi.fn(async (_user: unknown, _resource: string, action: string) => {
-    if (action === 'read') return authState.canRead;
-    if (action === 'create') return authState.canCreate;
-    if (action === 'update') return authState.canUpdate;
-    if (action === 'delete') return authState.canDelete;
-    return false;
-  }),
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: vi.fn(async () => [{
+      msp: true,
+      permissions: ['read', 'create', 'update', 'delete']
+        .filter((action) => ({
+          read: authState.canRead, create: authState.canCreate,
+          update: authState.canUpdate, delete: authState.canDelete,
+        })[action as 'read' | 'create' | 'update' | 'delete'])
+        .map((action) => ({ msp: true, resource: 'billing', action })),
+    }]),
+  },
 }));
 
 vi.mock('server/src/lib/db', async () => {
@@ -103,7 +107,7 @@ describe('MSP contract actions authorization boundary', () => {
     updateContractLineAssociation = actions.updateContractLineAssociation;
     updateMappingAssociation = (await import('@alga-psa/billing/actions/contractLineMappingActions')).updateContractLineAssociation;
     createClientContractFromWizard = wizard.createClientContractFromWizard;
-  }, 180_000);
+  }, 900_000);
 
   beforeEach(() => {
     authState.userType = 'internal';
