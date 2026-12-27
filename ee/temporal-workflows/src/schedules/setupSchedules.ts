@@ -3,7 +3,6 @@ import { createLogger, format, transports } from 'winston';
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin.js';
 import {
-  LEGACY_PER_TENANT_SCHEDULE_PREFIXES,
   listMaintenanceFanoutSchedules,
   registerMaintenanceSchedule,
   SCHEDULE_REMINDER_SCAN_SCHEDULE,
@@ -28,6 +27,11 @@ import {
   type MarketingJobName,
 } from '@alga-psa/marketing/lib/marketingJobContract';
 import * as dotenv from 'dotenv';
+import {
+  deleteLegacyMaintenanceSchedules,
+  LEGACY_TRACKER_RETIREMENT_ENABLED,
+  reconcileLegacyMaintenanceTrackers,
+} from './retireLegacyMaintenanceTrackers.js';
 
 dotenv.config();
 
@@ -345,6 +349,33 @@ async function loadEntraScheduleConfigs(): Promise<EntraScheduleConfigRow[]> {
   return configs.filter((config): config is EntraScheduleConfigRow => config !== null);
 }
 
+async function retireLegacyMaintenanceSchedules(client: Client): Promise<void> {
+  const apply = process.env[LEGACY_TRACKER_RETIREMENT_ENABLED] === 'true';
+  const warn = (scheduleId: string, error: unknown) => {
+    logger.warn('Legacy maintenance schedule retirement deferred', { scheduleId, error });
+  };
+
+  try {
+    const failedDeletions = await deleteLegacyMaintenanceSchedules(client, warn);
+    if (!apply) return;
+
+    const counts = await reconcileLegacyMaintenanceTrackers(await getAdminConnection(), client, {
+      apply,
+      failedDeletions,
+      warn,
+    });
+    logger.info('Legacy maintenance tracker reconciliation completed', counts);
+    if (!failedDeletions.size && !counts.failed && !counts.undrained && !counts.present && !counts.changed) return;
+  } catch (error) {
+    if (!apply) throw error;
+    logger.warn('Legacy maintenance schedule retirement will retry', { error });
+  }
+
+  // A workflow can outlive its schedule. Retry on the running worker so the
+  // next deploy is not required to close a tracker once work has drained.
+  setTimeout(() => void retireLegacyMaintenanceSchedules(client), 60 * 60 * 1000).unref();
+}
+
 export async function setupSchedules() {
   const temporalAddress = process.env.TEMPORAL_ADDRESS || 'temporal-frontend.temporal.svc.cluster.local:7233';
   const temporalNamespace = process.env.TEMPORAL_NAMESPACE || 'default';
@@ -546,7 +577,7 @@ export async function setupSchedules() {
     // legacy prefixes cannot match the new marketing-fanout:* or
     // maintenance-fanout:* IDs.
     await deleteSchedulesWithPrefixes(client, 'Legacy marketing', LEGACY_MARKETING_SCHEDULE_PREFIXES);
-    await deleteSchedulesWithPrefixes(client, 'Legacy per-tenant maintenance', LEGACY_PER_TENANT_SCHEDULE_PREFIXES);
+    await retireLegacyMaintenanceSchedules(client);
 
   } catch (error) {
     logger.error('Failed to connect to Temporal for schedule setup', error);

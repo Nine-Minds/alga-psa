@@ -1,0 +1,292 @@
+import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { Client, Connection, ScheduleNotFoundError, WorkflowNotFoundError, type WorkflowHandle } from '@temporalio/client';
+import knexFactory, { type Knex } from 'knex';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  deleteLegacyMaintenanceSchedules,
+  isLegacyMaintenanceSchedule,
+  reconcileLegacyMaintenanceTrackers,
+} from '../retireLegacyMaintenanceTrackers';
+
+const jobName = 'opportunity-discipline';
+const tenant = randomUUID();
+const otherTenant = randomUUID();
+const scheduleId = `${jobName}:${tenant}`;
+const notFound = () => new ScheduleNotFoundError('schedule not found', scheduleId);
+const oldScheduler = () => ({ status: { name: 'TERMINATED' }, closeTime: new Date(Date.now() - 4 * 60 * 60 * 1000) });
+const activeRun = 'active-execution';
+
+function temporalFixture() {
+  const present = new Set<string>();
+  const running = new Set<string>();
+  const describeSchedule = vi.fn(async (id: string) => {
+    if (!present.has(id)) throw notFound();
+  });
+  const deleteSchedule = vi.fn(async (id: string) => {
+    if (!present.delete(id)) throw notFound();
+  });
+  const describeWorkflow = vi.fn(async (_id: string) => oldScheduler());
+  const describeNamespace = vi.fn(async () => ({
+    config: { workflowExecutionRetentionTtl: { seconds: 86400 } },
+  }));
+  const client = {
+    options: { namespace: 'test' },
+    connection: { workflowService: { describeNamespace } },
+    withDeadline: (_deadline: number, call: () => unknown) => call(),
+    schedule: {
+      getHandle: (id: string) => ({ describe: () => describeSchedule(id), delete: () => deleteSchedule(id) }),
+      async *list() {
+        for (const id of present) yield { scheduleId: id };
+      },
+    },
+    workflow: {
+      getHandle: (id: string) => ({ describe: () => describeWorkflow(id) }),
+      async *list({ query }: { query: string }) {
+        for (const id of running) {
+          if (query.includes(`'${id}'`)) yield { workflowId: activeRun };
+        }
+      },
+    },
+  } as unknown as Client;
+  return { client, present, running, describeSchedule, deleteSchedule, describeWorkflow, describeNamespace };
+}
+
+it('recognizes only an allowlisted legacy job with one canonical tenant UUID', () => {
+  expect(isLegacyMaintenanceSchedule(scheduleId)).toBe(true);
+  for (const id of [`${jobName}:some-tenant`, `${scheduleId}:extra`, `other:${tenant}`, `maintenance-fanout:${jobName}`]) {
+    expect(isLegacyMaintenanceSchedule(id)).toBe(false);
+  }
+});
+
+const temporalAddress = process.env.LEGACY_TRACKER_TEST_TEMPORAL_ADDRESS;
+it.skipIf(!temporalAddress)('observes an active scheduled execution after deletion on local Temporal', async () => {
+  const connection = await Connection.connect({ address: temporalAddress });
+  const client = new Client({ connection, namespace: 'default' });
+  const id = `retirement-test-${randomUUID()}`;
+  let created = false;
+  let execution: WorkflowHandle | undefined;
+  try {
+    const description = await connection.workflowService.describeNamespace({ namespace: client.options.namespace });
+    expect(Number(description.config?.workflowExecutionRetentionTtl?.seconds)).toBeGreaterThan(3 * 3600);
+    const handle = await client.schedule.create({
+      scheduleId: id,
+      spec: { intervals: [{ every: '1d' }] },
+      state: { paused: true },
+      action: { type: 'startWorkflow', workflowType: 'retirementProbe', taskQueue: id, workflowExecutionTimeout: '30s' },
+    });
+    created = true;
+    await handle.trigger();
+    await vi.waitFor(async () => {
+      const query = `TemporalScheduledById = '${id}' AND ExecutionStatus = 'Running'`;
+      for await (const entry of client.workflow.list({ query })) {
+        execution = client.workflow.getHandle(entry.workflowId, entry.runId);
+      }
+      expect(execution).toBeDefined();
+    }, { timeout: 10_000, interval: 250 });
+    await handle.delete();
+    await expect(handle.describe()).rejects.toThrow(ScheduleNotFoundError);
+    const scheduler = await client.workflow.getHandle(`temporal-sys-scheduler:${id}`).describe();
+    expect(scheduler.status.name).toBe('TERMINATED');
+    expect(scheduler.closeTime).toBeInstanceOf(Date);
+    expect((await execution?.describe())?.status.name).toBe('RUNNING');
+  } finally {
+    await Promise.allSettled([
+      created && client.schedule.getHandle(id).delete(),
+      execution?.terminate('Disposable retirement test fixture'),
+    ]);
+    await connection.close();
+  }
+});
+
+const connectionString = process.env.LEGACY_TRACKER_TEST_DATABASE_URL;
+describe.skipIf(!connectionString)('legacy tracker data migration on PostgreSQL', () => {
+  const schema = `retire_tracker_${randomUUID().replaceAll('-', '')}`;
+  const jobMigrations = [
+    '20250122213222_create_generic_job_tables.cjs',
+    '20250124225833_add_job_status_values.cjs',
+    '20251130000000_add_job_runner_metadata.cjs',
+  ];
+  let admin: Knex;
+  let db: Knex;
+  let temporal: ReturnType<typeof temporalFixture>;
+  const warn = vi.fn();
+
+  beforeAll(async () => {
+    admin = knexFactory({ client: 'pg', connection: connectionString });
+    await admin.raw('CREATE SCHEMA ??', [schema]);
+    db = knexFactory({ client: 'pg', connection: connectionString, searchPath: [schema] });
+    await db.raw('CREATE TABLE users (tenant uuid, user_id uuid, PRIMARY KEY (tenant, user_id))');
+    const require = createRequire(import.meta.url);
+    for (const migration of jobMigrations) {
+      await require(`../../../../../server/migrations/${migration}`).up(db);
+    }
+  });
+
+  afterAll(async () => {
+    await db?.destroy();
+    if (admin) {
+      await admin.raw('DROP SCHEMA IF EXISTS ?? CASCADE', [schema]);
+      await admin.destroy();
+    }
+  });
+
+  beforeEach(async () => {
+    await db('job_details').delete();
+    await db('jobs').delete();
+    temporal = temporalFixture();
+    warn.mockClear();
+  });
+
+  async function insert(overrides: Record<string, unknown> = {}) {
+    const rowTenant = (overrides.tenant ?? tenant) as string;
+    const userId = randomUUID();
+    const jobId = randomUUID();
+    await db('users').insert({ tenant: rowTenant, user_id: userId });
+    await db('jobs').insert({
+      tenant: rowTenant,
+      user_id: userId,
+      job_id: jobId,
+      status: 'queued',
+      type: jobName,
+      external_id: `${jobName}:${rowTenant}`,
+      runner_type: 'temporal',
+      metadata: { recurring: true, singletonKey: `${jobName}:${rowTenant}`, interval: '0 7 * * *' },
+      ...overrides,
+    });
+    return jobId;
+  }
+
+  const read = (id: string) => db('jobs').where('job_id', id).first();
+  const reconcile = (apply = true, failedDeletions?: ReadonlySet<string>) =>
+    reconcileLegacyMaintenanceTrackers(db, temporal.client, { apply, failedDeletions, warn });
+
+  it('previews, retires across tenants, preserves metadata and details, and replays without changes', async () => {
+    const queued = await insert();
+    const pending = await insert({ tenant: otherTenant, status: 'pending', external_id: null });
+    await db('job_details').insert({
+      tenant, job_id: queued, step_name: 'execution_completed', status: 'completed',
+    });
+    expect(await reconcile(false)).toMatchObject({ eligible: 2, retired: 0 });
+    expect((await read(queued)).status).toBe('queued');
+
+    expect(await reconcile()).toMatchObject({ retired: 2 });
+    const completed = await read(queued);
+    expect(completed).toMatchObject({
+      status: 'completed',
+      external_id: null,
+      metadata: {
+        recurring: true,
+        singletonKey: scheduleId,
+        interval: '0 7 * * *',
+        retiredLegacyMaintenanceTracker: {
+          reason: 'legacy-temporal-maintenance-schedule-retired',
+          retiredAt: expect.any(String),
+        },
+      },
+    });
+    expect((await read(pending)).status).toBe('completed');
+    expect(await db('job_details').where({ tenant, job_id: queued })).toHaveLength(1);
+    expect(await reconcile()).toMatchObject({ eligible: 0, retired: 0 });
+    expect(await read(queued)).toEqual(completed);
+  });
+
+  it('preserves a present schedule and finalizes after its deletion and drainage', async () => {
+    const id = await insert();
+    temporal.present.add(scheduleId);
+    temporal.present.add(`maintenance-fanout:${jobName}`);
+    expect(await reconcile()).toMatchObject({ present: 1, retired: 0 });
+    const failures = await deleteLegacyMaintenanceSchedules(temporal.client, warn);
+    expect(temporal.present).toEqual(new Set([`maintenance-fanout:${jobName}`]));
+    temporal.describeWorkflow.mockResolvedValueOnce({ ...oldScheduler(), closeTime: new Date() });
+    expect(await reconcile(true, failures)).toMatchObject({ undrained: 1, retired: 0 });
+    expect((await read(id)).status).toBe('queued');
+    expect(await reconcile()).toMatchObject({ retired: 1 });
+  });
+
+  it('preserves trackers after an ambiguous delete and retries even when the schedule is already absent', async () => {
+    const id = await insert();
+    temporal.present.add(scheduleId);
+    temporal.deleteSchedule.mockImplementationOnce(async () => {
+      temporal.present.delete(scheduleId);
+      throw new Error('deadline exceeded');
+    });
+    const failures = await deleteLegacyMaintenanceSchedules(temporal.client, warn);
+    expect(await reconcile(true, failures)).toMatchObject({ retired: 0, failed: 1 });
+    expect((await read(id)).status).toBe('queued');
+    temporal.describeSchedule.mockRejectedValueOnce(new Error('permission denied'));
+    expect(await reconcile()).toMatchObject({ retired: 0, failed: 1 });
+    expect(await reconcile()).toMatchObject({ retired: 1 });
+  });
+
+  it('preserves indexed running work, known workflow IDs and forwarded work', async () => {
+    const id = await insert({ metadata: { recurring: true, singletonKey: scheduleId, workflowId: activeRun } });
+    const forwarded = await insert({
+      metadata: { recurring: true, singletonKey: scheduleId, serverExecution: { status: 'queued' } },
+    });
+    temporal.running.add(scheduleId);
+    expect(await reconcile()).toMatchObject({ undrained: 2, retired: 0 });
+    temporal.running.clear();
+    temporal.describeWorkflow.mockImplementation(async (workflowId) => workflowId === activeRun
+      ? { ...oldScheduler(), status: { name: 'RUNNING' } }
+      : oldScheduler());
+    expect(await reconcile()).toMatchObject({ undrained: 2, retired: 0 });
+    expect((await read(id)).status).toBe('queued');
+    expect((await read(forwarded)).status).toBe('queued');
+  });
+
+  it('requires adequate retention to interpret a scheduler history that was not found', async () => {
+    await insert();
+    temporal.describeWorkflow.mockRejectedValue(new WorkflowNotFoundError('not found', scheduleId, undefined));
+    temporal.describeNamespace.mockResolvedValueOnce({
+      config: { workflowExecutionRetentionTtl: { seconds: 60 } },
+    });
+    expect(await reconcile()).toMatchObject({ undrained: 1, retired: 0 });
+    expect(await reconcile()).toMatchObject({ retired: 1 });
+  });
+
+  it('leaves different job identities, one-offs, non-Temporal and terminal trackers unchanged', async () => {
+    const ids = await Promise.all([
+      insert({ tenant: otherTenant, external_id: scheduleId, metadata: { recurring: true, singletonKey: scheduleId } }),
+      insert({ metadata: { recurring: true, singletonKey: `${scheduleId}:suffix` } }),
+      insert({ type: 'unrelated', external_id: `unrelated:${tenant}`, metadata: { recurring: true, singletonKey: `unrelated:${tenant}` } }),
+      insert({ external_id: `maintenance-fanout:${jobName}` }),
+      insert({ metadata: { recurring: 'true', singletonKey: scheduleId } }),
+      insert({ metadata: { singletonKey: scheduleId } }),
+      insert({ runner_type: 'pgboss' }),
+      insert({ external_run_id: randomUUID() }),
+      insert({ status: 'completed' }),
+      insert({ status: 'active' }),
+      insert({ status: 'processing' }),
+      insert({ external_id: null }),
+    ]);
+    const before = await Promise.all(ids.map(read));
+    expect(await reconcile()).toMatchObject({ eligible: 0, retired: 0 });
+    expect(await Promise.all(ids.map(read))).toEqual(before);
+  });
+
+  it('retries safely after a database failure following schedule removal', async () => {
+    const id = await insert();
+    temporal.present.add(scheduleId);
+    expect(await deleteLegacyMaintenanceSchedules(temporal.client, warn)).toHaveProperty('size', 0);
+    // Reject this transaction without changing the row or the schedule state.
+    const transaction = vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('connection lost'));
+    try {
+      expect(await reconcile()).toMatchObject({ retired: 0, failed: 1 });
+    } finally {
+      transaction.mockRestore();
+    }
+    expect((await read(id)).status).toBe('queued');
+    expect(await reconcile()).toMatchObject({ retired: 1 });
+  });
+
+  it('leaves a row changed by bookkeeping during Temporal verification', async () => {
+    const id = await insert();
+    temporal.describeSchedule.mockImplementationOnce(async () => {
+      await db('jobs').where({ tenant, job_id: id }).update({ status: 'processing' });
+      throw notFound();
+    });
+    expect(await reconcile()).toMatchObject({ retired: 0, changed: 1 });
+    expect((await read(id)).status).toBe('processing');
+  });
+});

@@ -20,9 +20,9 @@ const listedScheduleIds = [
   `${MARKETING_SEND_SEQUENCE_STEPS_JOB}:tenant-missing`,
   'marketing-fanout:flip-due-posts',
   'unrelated:schedule',
-  'opportunity-discipline:tenant-1',
-  'accounting-sync-cycle:tenant-2',
-  'recover-comment-publications:tenant-1',
+  'opportunity-discipline:00000000-0000-4000-8000-000000000001',
+  'accounting-sync-cycle:00000000-0000-4000-8000-000000000002',
+  'recover-comment-publications:00000000-0000-4000-8000-000000000001',
   'maintenance-fanout:opportunity-discipline',
   'maintenance-fanout:accounting-sync-cycle',
 ];
@@ -32,6 +32,7 @@ vi.mock('@temporalio/client', () => ({
     connect: connectMock,
   },
   Client: vi.fn(function () { return ({
+    withDeadline: (_deadline: number, fn: () => unknown) => fn(),
     schedule: {
       create: scheduleCreateMock,
       getHandle: vi.fn((scheduleId: string) => ({
@@ -48,6 +49,16 @@ vi.mock('@temporalio/client', () => ({
   ScheduleOverlapPolicy: {
     SKIP: 'SKIP',
   },
+}));
+
+const reconcileMock = vi.fn(async () => {
+  events.push('reconcile-trackers');
+  return { eligible: 0, retired: 0, present: 0, undrained: 0, failed: 0, changed: 0 };
+});
+
+vi.mock('../retireLegacyMaintenanceTrackers.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../retireLegacyMaintenanceTrackers.js')>(),
+  reconcileLegacyMaintenanceTrackers: reconcileMock,
 }));
 
 vi.mock('@ee/lib/integrations/ninjaone/proactiveRefresh', () => ({
@@ -211,20 +222,38 @@ describe('setupSchedules marketing fan-out cutover', () => {
 
     const deleted = scheduleDeleteMock.mock.calls.map(([scheduleId]) => scheduleId as string);
     expect(deleted).toEqual(expect.arrayContaining([
-      'opportunity-discipline:tenant-1',
-      'accounting-sync-cycle:tenant-2',
-      'recover-comment-publications:tenant-1',
+      'opportunity-discipline:00000000-0000-4000-8000-000000000001',
+      'accounting-sync-cycle:00000000-0000-4000-8000-000000000002',
+      'recover-comment-publications:00000000-0000-4000-8000-000000000001',
     ]));
     expect(deleted.filter((scheduleId) => scheduleId.startsWith('maintenance-fanout:'))).toEqual([
       'maintenance-fanout:portable-restore-upload-cleanup',
     ]);
     expect(deleted).not.toContain('unrelated:schedule');
 
-    const firstLegacyDelete = events.indexOf('delete:opportunity-discipline:tenant-1');
+    const firstLegacyDelete = events.indexOf('delete:opportunity-discipline:00000000-0000-4000-8000-000000000001');
     for (const jobName of ['opportunity-discipline', 'accounting-sync-cycle', 'recover-comment-publications']) {
       const upsert = events.indexOf(`upsert:maintenance-fanout:${jobName}`);
       expect(upsert).toBeGreaterThan(-1);
       expect(upsert).toBeLessThan(firstLegacyDelete);
+    }
+  });
+
+  it('reconciles trackers after the maintenance deletion path when enabled', async () => {
+    const { setupSchedules } = await import('../setupSchedules');
+    vi.stubEnv('ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS', 'true');
+    try {
+      await setupSchedules();
+      expect(reconcileMock).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+        apply: true,
+        failedDeletions: new Set(),
+        warn: expect.any(Function),
+      });
+      const deleteEvent = events.indexOf('delete:opportunity-discipline:00000000-0000-4000-8000-000000000001');
+      expect(deleteEvent).toBeGreaterThan(-1);
+      expect(events.indexOf('reconcile-trackers')).toBeGreaterThan(deleteEvent);
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 });

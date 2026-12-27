@@ -1,0 +1,90 @@
+import { randomUUID } from 'node:crypto';
+import knexFactory, { type Knex } from 'knex';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { getJobDetailsWithHistory, getQueueMetricsAction } from './job-actions';
+
+const { tenant, database } = vi.hoisted(() => ({
+  tenant: '17a1e844-0caf-4023-a27c-e035c0bd42e7',
+  database: { knex: undefined as Knex | undefined },
+}));
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (action: (...args: unknown[]) => unknown) =>
+    (...args: unknown[]) => action({}, { tenant }, ...args),
+}));
+vi.mock('@alga-psa/db', async () => ({
+  ...(await import('../../../db/src/lib/tenantDb')),
+  createTenantKnex: () => database,
+  withTransaction: (knex: Knex, run: (trx: Knex.Transaction) => Promise<unknown>) => knex.transaction(run),
+}));
+vi.mock('../lib/jobService', () => ({
+  JobService: { create: () => ({ getJobDetails: () => [{ step_name: 'execution_completed' }] }) },
+}));
+
+const connectionString = process.env.LEGACY_TRACKER_TEST_DATABASE_URL;
+describe.skipIf(!connectionString)('job monitoring retirement marker', () => {
+  const schema = `monitor_jobs_${randomUUID().replaceAll('-', '')}`;
+  let admin: Knex;
+  let db: Knex;
+
+  beforeAll(async () => {
+    admin = knexFactory({ client: 'pg', connection: connectionString });
+    await admin.raw('CREATE SCHEMA ??', [schema]);
+    db = knexFactory({ client: 'pg', connection: connectionString, searchPath: [schema] });
+    database.knex = db;
+    await db.raw(`
+      CREATE TABLE jobs (
+        tenant uuid NOT NULL,
+        job_id uuid NOT NULL DEFAULT gen_random_uuid(),
+        type text NOT NULL,
+        status text NOT NULL,
+        created_at timestamptz NOT NULL,
+        updated_at timestamptz,
+        runner_type text NOT NULL,
+        metadata jsonb,
+        PRIMARY KEY (tenant, job_id)
+      )
+    `);
+    const fixtures = [
+      { type: 'retired', status: 'completed', metadata: {
+        recurring: true,
+        retiredLegacyMaintenanceTracker: { reason: 'legacy-temporal-maintenance-schedule-retired' },
+      } },
+      { type: 'ordinary-completed', status: 'completed', metadata: null },
+      { type: 'legitimate-recurring', status: 'queued', metadata: { recurring: true } },
+      { type: 'other-retirement-reason', status: 'completed', metadata: {
+        retiredLegacyMaintenanceTracker: { reason: 'unrelated' },
+      } },
+      { type: 'active-job', status: 'active', metadata: null },
+      { type: 'pending-job', status: 'pending', metadata: null },
+      { type: 'other-tenant', status: 'queued', metadata: null, tenant: randomUUID() },
+    ];
+    await db('jobs').insert(fixtures.map((fixture, index) => ({
+      tenant, runner_type: 'temporal', created_at: new Date(Date.UTC(2026, 8, 30 - index)),
+      ...fixture,
+    })));
+  });
+
+  afterAll(async () => {
+    await db?.destroy();
+    if (admin) {
+      await admin.raw('DROP SCHEMA IF EXISTS ?? CASCADE', [schema]);
+      await admin.destroy();
+    }
+  });
+
+  it('filters before limit and offset, retaining ordinary completed records and their history', async () => {
+    const recent = await getJobDetailsWithHistory({ limit: 2 });
+    expect(recent.map(({ type }) => type)).toEqual(['ordinary-completed', 'legitimate-recurring']);
+    expect(recent[0].details).toEqual([{ step_name: 'execution_completed' }]);
+    const next = await getJobDetailsWithHistory({ offset: 2, limit: 3 });
+    expect(next.map(({ type }) => type)).toEqual(['other-retirement-reason', 'active-job', 'pending-job']);
+  });
+
+  it('counts the same tenant-scoped rows as the listing', async () => {
+    expect(await getQueueMetricsAction()).toMatchObject({
+      total: 5, completed: 2, queued: 1, pending: 1, active: 1, failed: 0,
+      byRunner: { temporal: 5, pgboss: 0 },
+    });
+  });
+});
