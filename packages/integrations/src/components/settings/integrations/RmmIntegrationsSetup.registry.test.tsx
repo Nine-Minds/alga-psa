@@ -55,7 +55,9 @@ vi.mock('../../../lib/rmm/providerRegistry', () => ({
   ]),
 }));
 
+import type { RmmIntegrationStatus } from '../../../lib/rmm/rmmIntegrationStatus';
 import RmmIntegrationsSetup from './RmmIntegrationsSetup';
+import { getRmmIntegrationStatuses } from '../../../actions/integrations/rmmIntegrationStatusActions';
 import { getAvailableRmmProviderRegistry } from '../../../lib/rmm/providerRegistry';
 
 describe('RmmIntegrationsSetup registry rendering', () => {
@@ -95,6 +97,21 @@ describe('RmmIntegrationsSetup registry rendering', () => {
     render(<RmmIntegrationsSetup />);
 
     expect(await screen.findByText('Connected · 2 devices')).toBeInTheDocument();
+  });
+
+  it('T004: a provider that has to be reconnected says so in its row and in the line above it, not "Connected"', async () => {
+    vi.mocked(getRmmIntegrationStatuses).mockResolvedValueOnce({
+      success: true,
+      statuses: { tacticalrmm: { isActive: true, syncStatus: 'completed', deviceCount: 2 } as RmmIntegrationStatus },
+      reconnectRequired: ['tacticalrmm'],
+    });
+    render(<RmmIntegrationsSetup />);
+
+    expect(await screen.findByText('Reconnect required')).toBeInTheDocument();
+    expect(screen.queryByText(/^Connected/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Registry Tactical/ }));
+    expect(screen.getByText('Reconnect required')).toBeInTheDocument();
   });
 
   it('T005: shows the mark of a provider in its row and beside its name once opened', () => {

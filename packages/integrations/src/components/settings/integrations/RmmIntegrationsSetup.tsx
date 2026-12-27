@@ -48,7 +48,14 @@ function RmmProviderMark({ icon }: { icon: RmmProviderMetadata['icon'] }) {
   return <ProviderMark className={className}>{label}</ProviderMark>;
 }
 
-function RmmProviderState({ status, loaded }: { status?: RmmIntegrationStatus; loaded: boolean }) {
+interface RmmProviderStateProps {
+  status?: RmmIntegrationStatus;
+  /** The authorization has expired or was rejected; device sync is skipped until the provider is reconnected. */
+  reconnectRequired: boolean;
+  loaded: boolean;
+}
+
+function RmmProviderState({ status, reconnectRequired, loaded }: RmmProviderStateProps) {
   const { t } = useTranslation('msp/integrations');
 
   if (!loaded) {
@@ -56,6 +63,9 @@ function RmmProviderState({ status, loaded }: { status?: RmmIntegrationStatus; l
   }
   if (!status?.isActive) {
     return <ProviderState tone="off" label={t('integrations.rmm.setup.status.notConnected', { defaultValue: 'Not connected' })} />;
+  }
+  if (reconnectRequired) {
+    return <ProviderState tone="error" label={t('integrations.accounting.setup.reconnectRequired', { defaultValue: 'Reconnect required' })} />;
   }
   if (status.syncStatus === 'error') {
     return <ProviderState tone="warning" label={t('integrations.rmm.setup.status.syncError', { defaultValue: 'Sync error' })} />;
@@ -202,6 +212,7 @@ export default function RmmIntegrationsSetup() {
   const selectedOption = selected ? options.find((option) => option.metadata.id === selected) ?? null : null;
 
   const [statuses, setStatuses] = useState<Record<string, RmmIntegrationStatus>>({});
+  const [reconnectProviders, setReconnectProviders] = useState<string[]>([]);
   const [statusesLoaded, setStatusesLoaded] = useState(false);
 
   const loadStatuses = useCallback(async () => {
@@ -209,6 +220,7 @@ export default function RmmIntegrationsSetup() {
       const result = await getRmmIntegrationStatuses();
       if (result.success && result.statuses) {
         setStatuses(result.statuses);
+        setReconnectProviders(result.reconnectRequired ?? []);
       }
     } catch {
       // Status is supplemental; rows fall back to "Not connected".
@@ -243,6 +255,14 @@ export default function RmmIntegrationsSetup() {
     });
   }, [options, statuses]);
 
+  const providerState = (provider: RmmProvider) => (
+    <RmmProviderState
+      status={statuses[provider]}
+      reconnectRequired={reconnectProviders.includes(provider)}
+      loaded={statusesLoaded}
+    />
+  );
+
   const header = (option: RmmIntegrationOption, back?: React.ComponentProps<typeof ProviderHeader>['back']) => (
     <ProviderHeader
       back={back}
@@ -251,7 +271,7 @@ export default function RmmIntegrationsSetup() {
       badges={option.metadata.badge
         ? <Badge variant={option.metadata.badge.variant}>{option.metadata.badge.label}</Badge>
         : undefined}
-      state={<RmmProviderState status={statuses[option.metadata.id]} loaded={statusesLoaded} />}
+      state={providerState(option.metadata.id)}
     />
   );
 
@@ -296,7 +316,7 @@ export default function RmmIntegrationsSetup() {
             badges={option.metadata.badge
               ? <Badge variant={option.metadata.badge.variant}>{option.metadata.badge.label}</Badge>
               : undefined}
-            state={<RmmProviderState status={statuses[option.metadata.id]} loaded={statusesLoaded} />}
+            state={providerState(option.metadata.id)}
             action={{
               id: `rmm-integration-configure-${option.metadata.id}`,
               label: t('integrations.setup.configure', { defaultValue: 'Configure' }),
