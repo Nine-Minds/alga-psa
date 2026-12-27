@@ -21,6 +21,7 @@ import { Button } from "@alga-psa/ui/components/Button";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import LoadingIndicator from "@alga-psa/ui/components/LoadingIndicator";
 import { SwitchWithLabel } from "@alga-psa/ui/components/SwitchWithLabel";
+import { fromMinorUnits } from "@alga-psa/core";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import type {
   ContractScenario,
@@ -881,7 +882,11 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                       : `${
                           comparison.horizon_total_delta > 0 ? "+" : "−"
                         }${formatCurrency(
-                          Math.abs(comparison.horizon_total_delta) / 100,
+                          fromMinorUnits(
+                            Math.abs(comparison.horizon_total_delta),
+                            undefined,
+                            result.currency_code,
+                          ),
                           result.currency_code,
                         )}`}
                   </div>

@@ -2,6 +2,7 @@
 
 import React from "react";
 import { cn } from "@alga-psa/ui/lib/utils";
+import { fromMinorUnits } from "@alga-psa/core";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { useFormatInvoiceStatus } from "@alga-psa/ui/hooks/useInvoiceEnumOptions";
 import type {
@@ -39,7 +40,8 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
   const { formatCurrency, formatDate } = useFormatters();
   const formatInvoiceStatus = useFormatInvoiceStatus();
 
-  const money = (cents: number) => formatCurrency(cents / 100, currencyCode);
+  const money = (minorUnits: number) =>
+    formatCurrency(fromMinorUnits(minorUnits, undefined, currencyCode), currencyCode);
   // A recurring charge's quantity is its billed period; it arrives as structure so
   // it reads in the user's language ("3 meses"), never as an assembled English label.
   const quantityText = (line: SimulatedInvoiceLine) => {
