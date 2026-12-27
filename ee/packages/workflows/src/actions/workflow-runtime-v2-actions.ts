@@ -61,6 +61,7 @@ import {
 import { auditLog } from '@alga-psa/db';
 import { analytics } from '@alga-psa/analytics';
 import { EventCatalogModel } from '../models/eventCatalog';
+import { filterConversationWorkflowSchemaRefs, isConversationWorkflowSchemaVisible } from '../lib/featureGatedEvents';
 import {
   buildDesiredWorkflowSchedule,
   deleteWorkflowScheduleState,
@@ -3792,7 +3793,7 @@ export const getWorkflowSchemaAction = withAuth(async (user, { tenant }, input: 
   const registry = getSchemaRegistry();
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'read', knex);
-  if (!registry.has(parsed.schemaRef)) {
+  if (!registry.has(parsed.schemaRef) || !await isConversationWorkflowSchemaVisible(parsed.schemaRef, tenant ?? undefined)) {
     return throwHttpError(404, 'Not found');
   }
   return { ref: parsed.schemaRef, schema: registry.toJsonSchema(parsed.schemaRef) };
@@ -3803,7 +3804,7 @@ export const listWorkflowSchemaRefsAction = withAuth(async (user, { tenant }) =>
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'read', knex);
   const registry = getSchemaRegistry();
-  return { refs: registry.listRefs() };
+  return { refs: await filterConversationWorkflowSchemaRefs(registry.listRefs(), tenant ?? undefined) };
 });
 
 export const searchWorkflowSchemaRefsAction = withAuth(async (user, { tenant }, input: unknown) => {
@@ -3815,8 +3816,8 @@ export const searchWorkflowSchemaRefsAction = withAuth(async (user, { tenant }, 
   await requireWorkflowPermission(user, 'read', knex);
   const registry = getSchemaRegistry();
   const queryLower = parsed.query.toLowerCase();
-  const matches = registry
-    .listRefs()
+  const refs = await filterConversationWorkflowSchemaRefs(registry.listRefs(), tenant ?? undefined);
+  const matches = refs
     .filter((ref) => ref.toLowerCase().includes(queryLower))
     .slice(0, parsed.limit ?? 100);
   return { refs: matches };
@@ -3827,7 +3828,7 @@ export const listWorkflowSchemasMetaAction = withAuth(async (user, { tenant }) =
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'read', knex);
   const registry = getSchemaRegistry();
-  const refs = registry.listRefs();
+  const refs = await filterConversationWorkflowSchemaRefs(registry.listRefs(), tenant ?? undefined);
   const items = refs.map((ref) => {
     const schema = registry.toJsonSchema(ref) as any;
     return {

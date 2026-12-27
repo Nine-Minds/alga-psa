@@ -1,6 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
+import { getConnection, registerAfterCommit, registerAfterCommitWithConnection, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { buildTicketConversationMessageAddedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { extractMentionUserIds } from '@alga-psa/shared/lib/mentionUserIds';
 import { isConversationUuid, resolveConversationAccess } from './access';
 import { assertConversationPostable } from './conversations';
@@ -46,6 +49,46 @@ async function assertMentionsReadable(trx: Knex.Transaction, owner: Conversation
   }
 }
 
+type ConversationTransaction = Knex.Transaction & { parentTransaction?: ConversationTransaction };
+
+/** A raw Knex owner does not flush the repository's after-commit queue. A resolved Knex
+ * completion promise can also mean rollback, so confirm our exact receipt outside the transaction. */
+function queueConversationMessageEvent(
+  trx: Knex.Transaction,
+  outer: Knex.Transaction | undefined,
+  publication: { tenant: string; operationId: string; commentId: string; threadId: string },
+  publish: () => Promise<void>,
+): void {
+  const { tenant, operationId, commentId, threadId } = publication;
+  const label = `TICKET_CONVERSATION_MESSAGE_ADDED message=${commentId}`;
+  if (!outer) {
+    registerAfterCommit(trx, publish, label);
+    return;
+  }
+
+  let root: ConversationTransaction = outer;
+  while (root.parentTransaction) root = root.parentTransaction;
+
+  let attempt: Promise<void> | undefined;
+  const dispatch = (connection?: Knex) => attempt ??= (async () => {
+    const conn = connection ?? await getConnection(tenant);
+    const committed = await tenantDb(conn, tenant).table('conversation_message_publications').where({
+      operation_id: operationId, comment_id: commentId, thread_id: threadId,
+    }).first('operation_id');
+    if (committed) await publish();
+  })().catch(() => {
+    logger.error('[conversations] After-commit workflow event dispatch failed', { label });
+  });
+
+  // Wrapped owners can await delivery and supply their own pool. The fallback runs one attempt
+  // for a raw owner. Both paths share the same promise if the wrapped owner also flushes its hooks.
+  registerAfterCommitWithConnection(trx, dispatch, label);
+  void root.executionPromise.then(() => {
+    // Give the owning wrapper's post-commit continuation first use of its connection.
+    setImmediate(() => { void dispatch(); });
+  }, () => undefined);
+}
+
 /** The direct internal publisher. Its transaction (or savepoint) owns the operation claim,
  * named thread and message. Calling it never enters native ticket comment processing. */
 export async function publishConversationMessage(
@@ -65,7 +108,8 @@ export async function publishConversationMessage(
     throw new ConversationError('CONVERSATION_NOT_FOUND');
   }
 
-  return db.transaction(async (trx) => {
+  const outer = db.isTransaction ? db as Knex.Transaction : undefined;
+  const write = async (trx: Knex.Transaction): Promise<ConversationMessagePublication> => {
     const requireInternalDestination = async () => {
       const { conversation, kind } = await assertConversationPostable(trx, actor, owner, conversationId);
       if (kind.kind !== 'internal' || kind.publish !== 'post' || !kind.audiences.includes(conversation.audience)) {
@@ -76,6 +120,7 @@ export async function publishConversationMessage(
     const conversation = await requireInternalDestination();
     const { tenant, ownerType, ownerId, audience } = conversation;
     const authorId = actor.userId.toLowerCase();
+    const authorType = 'internal';
     const parentId = parentCommentId?.toLowerCase() ?? null;
     const requestHash = createHash('sha256').update(JSON.stringify([
       tenant, authorId, ownerType, ownerId, conversation.conversationId, conversation.kind, audience, parentId, content,
@@ -118,7 +163,7 @@ export async function publishConversationMessage(
 
     await scoped.table('comments').insert({
       tenant, comment_id: commentId, thread_id: threadId, ticket_id: ownerId, parent_comment_id: parentId,
-      user_id: authorId, author_type: 'internal', note: content, is_internal: true, is_resolution: false,
+      user_id: authorId, author_type: authorType, note: content, is_internal: true, is_resolution: false,
       publish_state: 'published',
       created_at: now, updated_at: now, published_at: now,
     });
@@ -136,6 +181,25 @@ export async function publishConversationMessage(
 
     await receipts().where({ operation_id: operationId, owner_type: ownerType, owner_id: ownerId })
       .update({ thread_id: threadId });
+    const payload = buildTicketConversationMessageAddedPayload({
+      ticketId: ownerId,
+      conversationId: conversation.conversationId,
+      messageId: commentId,
+      threadId,
+      kind: 'internal',
+      audience,
+      direction: 'internal',
+      authorType,
+    });
+    queueConversationMessageEvent(trx, outer, { tenant, operationId, commentId, threadId }, () =>
+      publishWorkflowEvent({
+        eventType: 'TICKET_CONVERSATION_MESSAGE_ADDED',
+        payload,
+        ctx: { tenantId: tenant, occurredAt: now },
+      }, { eventId: commentId, strict: true }),
+    );
     return { commentId, threadId };
-  });
+  };
+
+  return outer ? withSavepoint(outer, write) : withTransaction(db, write);
 }

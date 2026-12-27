@@ -35,6 +35,7 @@
   "dependencies": {
     "@alga-psa/core": "*",
     "@alga-psa/db": "*",
+    "@alga-psa/event-bus": "*",
     "@alga-psa/shared": "*",
     "@alga-psa/storage": "*",
     "knex": "^3.1.0",

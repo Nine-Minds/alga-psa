@@ -345,15 +345,17 @@ the first tenant; until then the capability stays closed.
 
 **Affected Areas:**
 - **Capability `ticket-conversations`:** flag term of the admission decision. Every tenant is
-  eligible, so the flag alone admits it. It is served to a tenant with at least one `conversations`
-  row, whatever the flag says. No conversation UI, action or route exists yet.
+  eligible, so the flag alone admits new conversations. A tenant with at least one `conversations`
+  row continues to be served after rollout is disabled.
+- **Workflow Designer and Events Catalog:** `TICKET_CONVERSATION_MESSAGE_ADDED` is visible when
+  the tenant can start new conversations or is still served because it has stored conversations.
 
 **Behavior:**
 - When disabled (default): `ticket-conversations` is not admitted and the probe answers the 404.
 - When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true`, and
   `served: true` once it has a conversation).
-- Turning the flag off again stops new conversations; stored ones stay readable.
-- `FORCE_CAPABILITIES=ticket-conversations:off` closes it everywhere regardless of the flag.
+- Turning the flag off again stops new conversations. Stored conversations remain available and their workflow event remains in the catalog.
+- `FORCE_CAPABILITIES=ticket-conversations:off` closes admission and continued service and hides the event and its schema from the catalog.
 - Pro parts (email conversations, held-reply release, AI) are also closed by edition and tier:
   `isTicketConversationsProAvailable(tenantId)` from `@alga-psa/licensing` is `false` on Community
   and below Pro. It does not read the flag, and the flag does not open it.
