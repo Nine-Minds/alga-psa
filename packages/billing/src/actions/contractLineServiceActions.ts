@@ -465,6 +465,22 @@ export const applyContractLineServiceMembershipChanges = withAuth(async (
  * Get all services in a plan with their configurations, service type name, and user type rates (for hourly).
  * Bucket configurations are merged into their parent Hourly/Usage configurations as a nested property.
  */
+async function readTemplateServiceConfigs(trx: Knex.Transaction, tenant: string, templateLineId: string) {
+  const db = tenantDb(trx, tenant);
+  const query = db.table('contract_template_line_service_configuration as config');
+  db.tenantJoin(query, 'contract_template_line_services as member', 'config.template_line_id', 'member.template_line_id', {
+    type: 'left',
+    on(join) {
+      join.andOn('config.service_id', '=', 'member.service_id');
+    },
+  });
+  const configs = await query.where('config.template_line_id', templateLineId)
+    .select('config.*', 'member.quantity as member_quantity');
+  return configs.map(({ member_quantity, ...config }) => config.bucket_membership_only
+    ? { ...config, quantity: member_quantity ?? undefined }
+    : config);
+}
+
 export const getContractLineServicesWithConfigurations = withAuth(async (
   user,
   { tenant },
@@ -482,11 +498,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
     return await withTransaction(db, async (trx: Knex.Transaction) => {
     const templateLine = mode === 'auto' && await findTemplateLine(trx, tenant, contractLineId);
     if (templateLine) {
-      const configurations = await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
-        .where({
-          template_line_id: contractLineId,
-        })
-        .select('*');
+      const configurations = await readTemplateServiceConfigs(trx, tenant, contractLineId);
 
       const results: ContractLineServiceWithConfiguration[] = [];
 
@@ -618,11 +630,7 @@ export const getTemplateLineServicesWithConfigurations = withAuth(async (
     }
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-    const configurations = await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
-      .where({
-        template_line_id: templateLineId,
-      })
-      .select('*');
+    const configurations = await readTemplateServiceConfigs(trx, tenant, templateLineId);
 
     // Group configurations by service_id to merge bucket configs
     const configsByService = new Map<string, any[]>();

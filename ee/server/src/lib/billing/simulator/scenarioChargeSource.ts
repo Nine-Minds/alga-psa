@@ -511,7 +511,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
   /* -------------------------------------------------------------- */
 
   async fixed(timing: ResolvedBillingTiming): Promise<SuppliedCharge<"fixed"> | null> {
-    const { scenario, line, lineFacts, client, billingPeriod, lineCycle } = this.input;
+    const { scenario, line, lineFacts, client, billingPeriod, lineCycle, currencyCode } = this.input;
     const fixedServices = line.services.filter(
       (service) => !isProductService(service) && isFixed(service),
     );
@@ -536,17 +536,16 @@ export class ScenarioChargeSource implements ContractChargeSource {
       }
       const unitPricing = config.unit_pricing;
       const revision = unitPricing?.revisions.find((row) => row.effective_date <= timing.servicePeriodStart);
-      const catalogPrice = unitPricing?.currency_code === scenario.currency_code
-        ? unitPricing.catalog_prices.find((row) => row.effective_date <= timing.servicePeriodStart)
-        : undefined;
-      const inheritedRate = catalogPrice ? catalogPrice.rate
-        : unitPricing?.currency_code === scenario.currency_code ? unitPricing.legacy_catalog_rate : null;
+      const catalogPricing = unitPricing && unitPricing.currency_code === currencyCode
+        ? unitPricing : undefined;
+      const catalogPrice = catalogPricing?.catalog_prices.find((row) => row.effective_date <= timing.servicePeriodStart);
+      const inheritedRate = catalogPrice ? catalogPrice.rate : catalogPricing?.legacy_catalog_rate ?? null;
       const revisionRate = revision?.price_policy === "catalog" ? inheritedRate : revision?.rate;
       if (revision && revision.quantity > 0 && revisionRate == null) {
         throw simulationRefusal(
           "CONTRACT_SIMULATION_SCENARIO_INVALID",
-          `"${service.service_name}" has no ${scenario.currency_code} unit price on ${timing.servicePeriodStart}.`,
-          { serviceName: service.service_name, currency: scenario.currency_code },
+          `"${service.service_name}" has no ${currencyCode} unit price on ${timing.servicePeriodStart}.`,
+          { serviceName: service.service_name, currency: currencyCode },
         );
       }
       return {
