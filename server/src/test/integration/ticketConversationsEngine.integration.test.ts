@@ -16,6 +16,7 @@ import {
   type ConversationActor, type ConversationOwnerRef, type CreateConversationInput,
 } from '@alga-psa/conversations/server';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
+import { resetMutationAdmissionGate } from '@alga-psa/authorization/kernel/mutationAdmission';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 import { registerTicketConversationAccess } from '@alga-psa/tickets/lib/conversations/registerTicketConversationAccess';
 import { isTicketSharedAcrossTenants } from '@alga-psa/tickets/lib/conversations/sharedTicket';
@@ -584,6 +585,57 @@ async function seedConversationThread(
 }
 
 describe('T008: ticket actions', () => {
+  it('keeps shared conversations readable after a paid seat lapses past grace', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const { allocation_id } = await db('co_managed_seat_arrangements').where({ tenant, client_id: clientId }).first();
+    const day = 86_400_000;
+    const now = Date.now();
+    await insert('co_managed_entitlements', {
+      tenant, source: 'hosted', source_reference: `sub_${randomUUID()}`, capacity: 1,
+      verified_at: new Date(now - 40 * day), valid_until: new Date(now + day),
+    });
+    await insert('co_managed_allocations', {
+      tenant, allocation_id, sponsor_client_id: clientId, operation_id: randomUUID(), request_fingerprint: 'a'.repeat(64),
+      allocation_kind: 'seat', funding_source: 'paid', state: 'active', seats: 1,
+    });
+
+    const { registerCoManagedSeatWriteAdmission } = await import('@alga-psa/co-managed/seatWriteAdmission');
+    registerCoManagedSeatWriteAdmission();
+    try {
+      const ticketId = owner.ownerId;
+      signIn(tech);
+      const shared = await createViaAction(ticketId, actionInput({ name: 'Shared discussion', audience: 'shared_it' }));
+      const secret = await createViaAction(ticketId, actionInput({ name: 'Private discussion' }));
+      await seedConversationThread(owner, shared.conversationId, 'shared_it', 'Shared seat note');
+      await seedConversationThread(owner, secret.conversationId, 'organization_private', 'Private seat note');
+
+      signIn(seat);
+      expect(await getTicketConversationCreationAudiences(ticketId)).toEqual(['shared_it']);
+      await db('co_managed_entitlements').where({ tenant }).update({
+        valid_until: new Date(now - 31 * day),
+        lapse_started_at: new Date(now - 31 * day),
+        read_only_after: new Date(now - day),
+      });
+
+      const readable = { ...shared, canPost: false };
+      expect(await listTicketConversations(ticketId)).toEqual([readable]);
+      expect(await getTicketConversation(ticketId, shared.conversationId)).toMatchObject({
+        conversation: readable,
+        messages: [{ note: 'Shared seat note' }, { note: 'Shared seat note reply' }],
+      });
+      expect(await getTicketConversation(ticketId, secret.conversationId)).toBeNull();
+      expect(await getTicketConversationCreationAudiences(ticketId)).toEqual([]);
+      expect(await createTicketConversation(ticketId, actionInput({ audience: 'shared_it' })))
+        .toEqual({ ok: false, code: 'CONVERSATION_FORBIDDEN' });
+      expect(await rows(tenant)).toHaveLength(2);
+    } finally {
+      resetMutationAdmissionGate();
+    }
+  });
+
   it('limits create, list and read to the actor matrix and hides private names, bodies, IDs and counts', async () => {
     const { tenant, clientId, tech } = await world();
     const boardId = await createBoard(tenant);
