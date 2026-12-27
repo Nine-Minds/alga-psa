@@ -90,6 +90,8 @@ interface TextEditorProps {
   uploadFile?: (file: File, blockId?: string) => Promise<string | Record<string, any>>;
   autoFocus?: boolean;
   allowFileAttachments?: boolean;
+  /** Aligns content with form inputs and hides the block side menu. */
+  compact?: boolean;
   /** Extra controls rendered in the footer row next to "Attach files". */
   footerActions?: React.ReactNode;
   /**
@@ -232,6 +234,7 @@ export default function TextEditor({
   uploadFile,
   autoFocus = false,
   allowFileAttachments = false,
+  compact = false,
   footerActions,
   maxHeight,
   snippets,
@@ -677,7 +680,7 @@ export default function TextEditor({
         <div className="mb-2 flex items-center gap-2">{snippetButton}{footerActions}</div>
       )}
       <div
-        className={`min-h-[100px] ${maxHeight ? '' : 'h-full '}w-full editor-paper border border-[rgb(var(--color-border-200))] rounded-lg p-4 overflow-auto min-w-0`}
+        className={`min-h-[100px] ${maxHeight ? '' : 'h-full '}w-full editor-paper border border-[rgb(var(--color-border-200))] rounded-lg ${compact ? 'px-3 py-4 [&_.bn-editor]:![padding-inline:0]' : 'p-4'} overflow-auto min-w-0`}
         style={maxHeight ? { maxHeight } : undefined}
         onDragStart={(e) => {
           // Only prevent drag from elements with draggable="true" attribute (the drag handle)
@@ -692,6 +695,7 @@ export default function TextEditor({
           editor={editor}
           theme={blockNoteTheme}
           emojiPicker={false}
+          sideMenu={compact ? false : undefined}
           slashMenu={editable && !snippets}
           className="w-full min-w-0 [&_.ProseMirror]:break-words [&_.ProseMirror]:max-w-full [&_.ProseMirror]:min-w-0 [&_.ProseMirror_a]:text-[rgb(var(--badge-info-text))] [&_.ProseMirror_a]:font-medium [&_.ProseMirror_a]:underline [&_.ProseMirror_a]:decoration-[rgb(var(--badge-info-text)/0.4)] [&_.ProseMirror_a]:underline-offset-2 [&_.ProseMirror_a:hover]:decoration-[rgb(var(--badge-info-text))]"
           editable={editable}

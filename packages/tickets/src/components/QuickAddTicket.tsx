@@ -1760,6 +1760,7 @@ export function QuickAddTicket({
                       <TextEditor
                         key={`${id}-description-editor-${open ? descriptionEditorInstanceKey : 'closed'}`}
                         id={`${id}-description`}
+                        compact
                         initialContent={descriptionContent}
                         onContentChange={(content) => {
                           setDescriptionContent(content);

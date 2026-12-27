@@ -426,7 +426,7 @@ vi.mock('@alga-psa/ui/editor', async () => {
   };
 
   return {
-    TextEditor: ({ id, initialContent, onContentChange, uploadFile, placeholder }: any) => {
+    TextEditor: ({ id, initialContent, onContentChange, uploadFile, placeholder, compact }: any) => {
       const [text, setText] = React.useState(() => {
         if (Array.isArray(initialContent) && Array.isArray(initialContent[0]?.content)) {
           return initialContent[0].content.map((item: any) => item?.text || '').join('');
@@ -439,6 +439,7 @@ vi.mock('@alga-psa/ui/editor', async () => {
           <textarea
             aria-label={placeholder || 'Description'}
             data-testid={`${id}-mock-editor`}
+            data-compact={compact}
             value={text}
             onChange={(event) => {
               const nextText = event.target.value;
@@ -711,6 +712,13 @@ describe('QuickAddTicket template mode', () => {
       { status_id: 'status-1', name: 'Open', is_default: true, is_closed: false },
     ]);
     addTicketMock.mockResolvedValue({ ticket_id: 'ticket-new', attributes: {} });
+  });
+
+  it('uses compact layout for the description editor', async () => {
+    renderQuickAdd();
+
+    const description = await screen.findByTestId('ticket-quick-add-description-mock-editor');
+    expect(description.getAttribute('data-compact')).toBe('true');
   });
 
   it.each(['principal', 'additional'])('submits only retained support selections after selecting a team through the %s picker', async picker => {

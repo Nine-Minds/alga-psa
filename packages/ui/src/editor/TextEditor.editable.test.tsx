@@ -35,6 +35,7 @@ describe('TextEditor editable', () => {
   it('is editable by default', () => {
     const { queryByText, queryAllByTestId } = render(<TextEditor allowFileAttachments uploadFile={async () => 'x'} />);
     expect(viewProps.last!.editable).toBe(true);
+    expect(viewProps.last!.sideMenu).toBeUndefined();
     expect(createOptions.last.domAttributes.editor.contenteditable).toBe('true');
     expect(createOptions.last.domAttributes.editor['aria-readonly']).toBeUndefined();
     expect(queryByText('Attach files')).not.toBeNull();
@@ -50,5 +51,22 @@ describe('TextEditor editable', () => {
     expect(queryByText('Attach files')).toBeNull();
     expect(queryAllByTestId('suggestion')).toHaveLength(0);
     expect(queryAllByTestId('grid-suggestion')).toHaveLength(0);
+  });
+});
+
+describe('TextEditor compact layout', () => {
+  it('removes the BlockNote gutter only in compact mode', () => {
+    const { getByTestId, rerender } = render(<TextEditor compact />);
+    const paper = () => getByTestId('blocknote-view').parentElement!;
+    const gutterOverride = '[&_.bn-editor]:![padding-inline:0]';
+
+    expect(Array.from(paper().classList)).toEqual(expect.arrayContaining(['px-3', 'py-4', gutterOverride]));
+    expect(paper().classList.contains('p-4')).toBe(false);
+    expect(viewProps.last!.sideMenu).toBe(false);
+
+    rerender(<TextEditor />);
+    expect(paper().classList.contains('p-4')).toBe(true);
+    expect(paper().classList.contains(gutterOverride)).toBe(false);
+    expect(viewProps.last!.sideMenu).toBeUndefined();
   });
 });
