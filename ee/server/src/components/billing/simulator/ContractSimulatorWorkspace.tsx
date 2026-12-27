@@ -1,6 +1,6 @@
 "use client";
 
-import { setUsageCustomRate } from "../../../lib/billing/simulator/syntheticActivity";
+import { setHourlyCustomRate, setUsageCustomRate } from "../../../lib/billing/simulator/syntheticActivity";
 import React, {
   useCallback,
   useEffect,
@@ -283,7 +283,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
         if (!service) return;
         const configuration = service.configuration;
         if (configuration.configuration_type === "Hourly") {
-          configuration.hourly_rate = cents;
+          setHourlyCustomRate(service, cents);
         } else if (configuration.configuration_type === "Fixed") {
           configuration.base_rate = cents;
         } else if (configuration.configuration_type === "Usage") {

@@ -195,6 +195,15 @@ export function setUsageCustomRate(service: ScenarioLineService, rate: number | 
   usage.base_rate = null;
 }
 
+export function setHourlyCustomRate(service: ScenarioLineService, rate: number | null): void {
+  expectHourlyConfig(service).hourly_rate = rate;
+  if (rate === null) {
+    // Lines clears the base configuration override along with the hourly rate.
+    service.custom_rate = null;
+    service.configuration_custom_rate = null;
+  }
+}
+
 export function hasResolvableUsageRate(service: ScenarioLineService): boolean {
   const usage = expectUsageConfig(service);
   return (

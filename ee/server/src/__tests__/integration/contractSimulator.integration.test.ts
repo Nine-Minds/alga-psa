@@ -33,7 +33,7 @@ import {
   simulateContractScenario,
   snapshotContractToScenario,
 } from "@ee/lib/billing/simulator";
-import { assumptionKey, setUsageCustomRate, usageCustomRate } from "@ee/lib/billing/simulator/syntheticActivity";
+import { assumptionKey, setHourlyCustomRate, setUsageCustomRate, usageCustomRate } from "@ee/lib/billing/simulator/syntheticActivity";
 import { generateInvoiceForNormalizedSelectionInputs } from "@alga-psa/billing/actions/invoiceGeneration";
 import { buildContractCadenceDueSelectionInput } from "@alga-psa/shared/billingClients/recurringRunExecutionIdentity";
 import { fingerprintTenantTables } from "../utils/tableFingerprint";
@@ -405,6 +405,85 @@ describe("Contract simulator – migrated-schema integration", () => {
       expect(await buckets()).toEqual(originalBuckets);
     },
   );
+
+  it("matches production billing after clearing saved base and hourly overrides", async () => {
+    const fixture = await seedSimulatorFixture(context, false);
+    const { db, tenantId: tenant } = context;
+    const lineId = fixture.lines.hourly;
+    const serviceId = fixture.services.hourly;
+    const config = { tenant, config_id: fixture.configs.hourly };
+    const baseConfig = () => db("contract_line_service_configuration").where(config);
+    const hourlyConfig = () => db("contract_line_service_hourly_configs").where(config);
+    await baseConfig().update({ custom_rate: 7500 });
+    await hourlyConfig().update({ hourly_rate: 10000 });
+    await db("contract_lines").where({ tenant, contract_line_id: lineId }).update({ cadence_owner: "contract" });
+    await db("service_prices").insert([
+      { tenant, service_id: serviceId, currency_code: "USD", effective_date: "2025-01-15", rate: 12500 },
+      { tenant, service_id: serviceId, currency_code: "USD", effective_date: "2025-02-15", rate: 15000 },
+    ]);
+    await seedHistoricalActivity(context, fixture);
+    await db("time_entries").where({ tenant, contract_line_id: lineId, work_date: "2025-02-20" })
+      .update({ billable_duration: 60, end_time: "2025-02-20T10:00:00Z" });
+
+    const snapshot = await snapshotContractToScenario(db, tenant, {
+      contractId: fixture.contractId, clientContractId: fixture.clientContractId,
+    });
+    const original = structuredClone(snapshot);
+    const scenario = structuredClone(snapshot);
+    const line = scenario.lines.find((entry) => entry.key === lineId)!;
+    const service = line.services.find((entry) => entry.service_id === serviceId)!;
+    expect(service).toMatchObject({ custom_rate: 7500, configuration: { hourly_rate: 10000 } });
+    scenario.lines = [line];
+    // The first invoice closes before eligible activity begins. The next two bill in arrears.
+    scenario.horizon = { start_date: "2025-01-15", period_count: 3 };
+    scenario.assumptions[assumptionKey(lineId, serviceId)] = { flat: 1 };
+
+    const assertSimulation = async (rates: number[]) => {
+      const result = await simulateContractScenario(db, tenant, scenario);
+      expect(result.periods.map((period) => period.subtotal)).toEqual([0, ...rates]);
+      expect(result.periods[0].lines).toEqual([]);
+      for (const [index, period] of result.periods.slice(1).entries()) {
+        expect(period.lines).toEqual([expect.objectContaining({
+          service_id: serviceId, charge_type: "time", quantity: 1,
+          unit_price: rates[index], net_amount: rates[index],
+        })]);
+        expect(period.total).toBe(rates[index] + period.tax);
+      }
+    };
+    await assertSimulation([10000, 10000]);
+    setHourlyCustomRate(service, null);
+    expect(service).toMatchObject({ custom_rate: null, configuration: { hourly_rate: null } });
+    const inheritedRates = [12500, 15000];
+    await assertSimulation(inheritedRates);
+    setHourlyCustomRate(service, 0);
+    await assertSimulation([0, 0]);
+    expect(snapshot).toEqual(original);
+    expect(Number((await baseConfig().first()).custom_rate)).toBe(7500);
+    expect(Number((await hourlyConfig().first()).hourly_rate)).toBe(10000);
+
+    // Match the persisted state asserted by contractLineSave.db.test.ts after a Lines clear.
+    await baseConfig().update({ custom_rate: null });
+    await hourlyConfig().update({ hourly_rate: null, hourly_rate_explicit_zero: false });
+    const engine = BillingEngine.forTransaction(db as Knex.Transaction, tenant);
+    const clientLine = {
+      client_contract_line_id: lineId, contract_line_id: lineId, client_contract_id: fixture.clientContractId,
+      client_id: context.clientId, contract_line_name: line.contract_line_name, contract_line_type: "Hourly",
+      currency_code: "USD", billing_timing: "arrears" as const, is_active: true, start_date: "2025-01-15", end_date: null,
+    };
+    const dates = ["2025-01-15", "2025-02-15", "2025-03-15"];
+    for (const [index, rate] of inheritedRates.entries()) {
+      const [startDate, endDate] = dates.slice(index, index + 2);
+      const timing = {
+        duePosition: "arrears" as const, servicePeriodStart: startDate, servicePeriodEnd: endDate,
+        servicePeriodStartExclusive: startDate, servicePeriodEndExclusive: endDate, coverageRatio: 1,
+        servicePeriodRecordId: null,
+      };
+      const charges = await engine["calculateTimeBasedCharges"](
+        context.clientId, { tenant, startDate, endDate }, clientLine, "monthly", timing,
+      );
+      expect(charges).toEqual([expect.objectContaining({ serviceId, duration: 1, rate, total: rate })]);
+    }
+  });
 
   it("compares production and simulation for Fixed and Usage repair", async () => {
     const db = context.db;

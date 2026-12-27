@@ -17,7 +17,7 @@ import { calculateContractBilling } from '@alga-psa/billing/lib/billing/domain';
 import type { ResolvedBillingTiming } from "@alga-psa/billing/lib/billing/domain";
 import { calculateNormalizedContractCharge } from "@alga-psa/billing/lib/billing/domain/calculateContractCharge";
 import { ScenarioChargeSource, createScenarioRunState } from "@ee/lib/billing/simulator/scenarioChargeSource";
-import { assumptionKey, setUsageCustomRate } from "@ee/lib/billing/simulator/syntheticActivity";
+import { assumptionKey, setHourlyCustomRate, setUsageCustomRate } from "@ee/lib/billing/simulator/syntheticActivity";
 import { applyScenarioDiscounts } from '../../lib/billing/simulator/applyScenarioDiscounts';
 
 vi.mock("@alga-psa/ui/lib/i18n/client", () => ({
@@ -150,7 +150,7 @@ function Harness({
     if (service?.configuration.configuration_type === "Usage") {
       setUsageCustomRate(service, cents);
     } else if (service?.configuration.configuration_type === "Hourly") {
-      service.configuration.hourly_rate = cents;
+      setHourlyCustomRate(service, cents);
     }
     onLines?.(next);
     setLines(next);
@@ -282,6 +282,59 @@ describe("contract simulator ScenarioPanel", () => {
     } else {
       expect(september.charges).toEqual([expect.objectContaining({ rate: 200, total: 600 })]);
     }
+  });
+
+  it("clears a saved hourly override and its base override, while preserving explicit zero", async () => {
+    const savedLine: ScenarioLine = {
+      ...initialLine,
+      contract_line_name: "Hourly plan",
+      contract_line_type: "Hourly",
+      services: [{
+        ...usageService,
+        custom_rate: 7500,
+        configuration_custom_rate: 7500,
+        default_rate: 15000,
+        hourly_catalog_prices: [
+          { effective_date: "2026-09-01", rate: 15000 },
+          { effective_date: "2026-08-01", rate: 12500 },
+        ],
+        configuration: {
+          configuration_type: "Hourly",
+          hourly_rate: 10000,
+          minimum_billable_time: 0,
+          round_up_to_nearest: 0,
+          user_type_rates: [],
+        },
+      }],
+    };
+    let line = savedLine;
+    const ratesAndTotals = async () => {
+      const results = await Promise.all(
+        ["2026-08-01", "2026-09-01"].map((start) => priceEditedLine(line, "USD", start)),
+      );
+      return results.map(({ charges }) => charges.map(({ rate, total }) => [rate, total]));
+    };
+    render(<Harness initialLines={[savedLine]} onLines={([edited]) => { line = edited; }} />);
+    fireEvent.click(screen.getByRole("button", { name: /Hourly plan/ }));
+    expect(await ratesAndTotals()).toEqual([[[10000, 30000]], [[10000, 30000]]]);
+
+    editServiceRate("Hourly rate", "", "100.00");
+    expect(await ratesAndTotals()).toEqual([[[12500, 37500]], [[15000, 45000]]]);
+    expect(line.services[0]).toMatchObject({
+      custom_rate: null,
+      configuration_custom_rate: null,
+      configuration: { hourly_rate: null },
+    });
+    expect(screen.getByRole("button", { name: "Hourly rate" })).toHaveTextContent("$150.00");
+
+    editServiceRate("Hourly rate", "0", "150.00");
+    expect(screen.getByRole("button", { name: "Hourly rate" })).toHaveTextContent("$0.00");
+    expect(await ratesAndTotals()).toEqual([[[0, 0]], [[0, 0]]]);
+    expect(savedLine.services[0]).toMatchObject({
+      custom_rate: 7500,
+      configuration_custom_rate: 7500,
+      configuration: { hourly_rate: 10000 },
+    });
   });
 
   it.each(["Hourly", "Usage"] as const)("prices and clears a JPY %s edit in whole yen", async (type) => {
