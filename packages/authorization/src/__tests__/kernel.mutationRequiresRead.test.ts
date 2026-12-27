@@ -40,10 +40,11 @@ function mutationInput(action: string, userId = 'user-a'): AuthorizationEvaluati
   return { subject: subject(userId), resource: { type: 'ticket', action, id: 'ticket-1' }, record };
 }
 
-describe('authorization kernel: update and delete require read', () => {
-  it('declares read as the prerequisite of update and delete only', () => {
+describe('authorization kernel: mutation read prerequisites', () => {
+  it('declares read prerequisites for mutations on existing records', () => {
     expect(prerequisiteActionsFor('update')).toEqual(['read']);
     expect(prerequisiteActionsFor('delete')).toEqual(['read']);
+    expect(prerequisiteActionsFor('create_task')).toEqual(['read']);
     expect(prerequisiteActionsFor('read')).toEqual([]);
     expect(prerequisiteActionsFor('create')).toEqual([]);
     expect(prerequisiteActionsFor('approve')).toEqual([]);

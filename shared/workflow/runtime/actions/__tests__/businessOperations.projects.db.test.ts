@@ -1860,7 +1860,7 @@ describe('project business operation db actions', () => {
     }
   });
 
-  async function createScopedProjectFixture() {
+  async function createScopedProjectFixture(scope: 'mutations' | 'read' = 'mutations') {
     const tenant = runtimeState.tenantId;
     const actorUserId = runtimeState.actorUserId;
     const clientA = (await createClientOrCompany(db, tenant)).clientId;
@@ -1897,21 +1897,24 @@ describe('project business operation db actions', () => {
       return { projectId, phaseId, taskId, ticketId };
     }));
 
-    const { bundleId } = await createAuthorizationBundle(db, { tenant, name: 'Client A mutations', actorUserId });
+    const { bundleId } = await createAuthorizationBundle(db, { tenant, name: `Client A ${scope}`, actorUserId });
     const { revisionId } = await ensureDraftBundleRevision(db, { tenant, bundleId, actorUserId });
-    for (const [resourceType, action] of [
+    const rules = scope === 'read' ? [['project', 'read']] : [
       ['project', 'update'], ['project', 'delete'], ['project', 'create'], ['project', 'create_task'], ['ticket', 'update'],
-    ]) {
+    ];
+    for (const [resourceType, action] of rules) {
       await upsertBundleRule(db, {
         tenant, bundleId, revisionId, actorUserId, resourceType, action,
         templateKey: 'selected_clients', config: { selectedClientIds: [clientA] },
       });
     }
-    await upsertBundleRule(db, {
-      tenant, bundleId, revisionId, actorUserId, resourceType: 'ticket', action: 'update',
-      templateKey: 'selected_boards', config: { selectedBoardIds: [boardIds[0]] },
-    });
-    await publishBundleRevision(db, { tenant, bundleId, revisionId, actorUserId });
+    if (scope === 'mutations') {
+      await upsertBundleRule(db, {
+        tenant, bundleId, revisionId, actorUserId, resourceType: 'ticket', action: 'update',
+        templateKey: 'selected_boards', config: { selectedBoardIds: [boardIds[0]] },
+      });
+    }
+    await publishBundleRevision(db, { tenant, bundleId, revisionId, actorUserId, baseline: 'open' });
     await createBundleAssignment(db, { tenant, bundleId, actorUserId, targetType: 'user', targetId: actorUserId });
     return {
       bundleId,
@@ -1921,6 +1924,7 @@ describe('project business operation db actions', () => {
       otherBoardTicketId: await createTicket(db, tenant, actorUserId, { clientId: clientA, boardId: boardIds[1] }),
       rolePermissions: tenantTable(db, tenant, 'role_permissions'),
       roleId: role_id,
+      projectReadPermissionId: permissions.find(({ resource, action }) => resource === 'project' && action === 'read')!.permission_id,
       ticketUpdatePermissionId: permissions.find(({ resource, action }) => resource === 'ticket' && action === 'update')!.permission_id,
       taskCreatePermissionId: permissions.find(({ resource, action }) => resource === 'project_task' && action === 'create')!.permission_id,
     };
@@ -2063,6 +2067,31 @@ describe('project business operation db actions', () => {
       .rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { resource: 'project_task', action: 'create' } });
     await expect(simulate(a.projectId)).resolves.toMatchObject({
       ok: true, data: { published: { allowed: false, reasonCodes: ['rbac:rbac_denied'] } },
+    });
+  });
+
+  it('requires the parent project read scope for task creation under an open read-only bundle', async () => {
+    const { a, b, rolePermissions, roleId, projectReadPermissionId } = await createScopedProjectFixture('read');
+    // The parent read prerequisite applies even without coarse project:read permission.
+    await rolePermissions.where({ role_id: roleId, permission_id: projectReadPermissionId }).delete();
+
+    const simulate = (resourceId: string) => runAuthorizationBundleSimulationAction({
+      principalUserId: runtimeState.actorUserId, resourceType: 'project', action: 'create_task', resourceId,
+    });
+    await expect(simulate(a.projectId)).resolves.toMatchObject({ ok: true, data: { published: { allowed: true } } });
+    const { task_id } = await invokeAction('projects.create_task', {
+      project_id: a.projectId, title: 'Allowed task', link_ticket_id: a.ticketId,
+    });
+    expect(await tenantTable(db, runtimeState.tenantId, 'project_tasks').where({ task_id }).first())
+      .toMatchObject({ phase_id: a.phaseId });
+
+    const before = await mutationSnapshot();
+    await expect(invokeAction('projects.create_task', {
+      project_id: b.projectId, title: 'Denied task', link_ticket_id: b.ticketId,
+    })).rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { project_id: b.projectId } });
+    expect(await mutationSnapshot()).toEqual(before);
+    await expect(simulate(b.projectId)).resolves.toMatchObject({
+      ok: true, data: { published: { allowed: false, reasonCodes: expect.arrayContaining(['mutation:prerequisite_action_denied']) } },
     });
   });
 
