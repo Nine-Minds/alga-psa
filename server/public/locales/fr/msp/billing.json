@@ -1099,7 +1099,12 @@
       "disabled": "Les ajustements AlgaPay sont désactivés pour ce compte.",
       "noCapacity": "Aucun montant de ce règlement ne peut être ajusté avec cette option.",
       "mappingRequired": "Vérifiez l’article d’ajustement et les correspondances des produits et des taxes avant de demander un aperçu.",
-      "capacityExceeded": "Réduisez l’ajustement au montant encore admissible."
+      "capacityExceeded": "Réduisez l’ajustement au montant encore admissible.",
+      "cashUnavailable": "Ce paiement AlgaPay ne peut pas être remboursé pour le moment.",
+      "invalidSubmission": "Vérifiez les détails de l’ajustement et indiquez un motif valide.",
+      "staleQuote": "L’aperçu de l’ajustement a changé. Actualisez-le et vérifiez les nouveaux montants.",
+      "submissionConflict": "Cette clé de soumission a déjà été utilisée pour un autre ajustement.",
+      "submissionFailed": "Impossible de réserver l’ajustement. Réessayez avec la même clé de soumission."
     },
     "alerts": {
       "openReviewQueue": "Ouvrir la file d’examen",

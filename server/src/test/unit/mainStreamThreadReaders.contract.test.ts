@@ -175,6 +175,13 @@ function violations(found: Scope[], allowances: Allowance[]): string[] {
  */
 const CONVERSATION_AWARE_READERS: Allowance[] = [
   {
+    file: 'packages/conversations/src/messages.ts',
+    scope: 'resolveReplyThread',
+    reads: 2,
+    guards: 0,
+    reason: 'Validates a published parent against the authorized named conversation, ticket and thread audience.',
+  },
+  {
     file: 'packages/tickets/src/actions/ticketConversationActions.ts',
     scope: 'getTicketConversation',
     reads: 3,

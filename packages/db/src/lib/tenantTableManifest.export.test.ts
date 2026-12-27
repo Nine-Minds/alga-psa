@@ -13,6 +13,15 @@ describe('tenant export order', () => {
     expect(order).toContain('tenant_payment_terms');
   });
 
+  it('exports named message receipts after their conversations and comments', () => {
+    const order = tenantExportOrder();
+    expect(order).toContain('conversations');
+    expect(order).toContain('comments');
+    expect(order).toContain('conversation_message_publications');
+    expect(order.indexOf('conversations')).toBeLessThan(order.indexOf('conversation_message_publications'));
+    expect(order.indexOf('comments')).toBeLessThan(order.indexOf('conversation_message_publications'));
+  });
+
   it('exports fixed-fee service entries alongside ticket materials', () => {
     const order = tenantExportOrder();
     expect(order.indexOf('ticket_materials')).toBeGreaterThan(-1);
