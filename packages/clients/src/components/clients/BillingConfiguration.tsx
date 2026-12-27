@@ -28,6 +28,7 @@ import {
 } from '../../lib/billingHelpers';
 import BillingConfigForm from './BillingConfigForm';
 import { toCopyRecipientInputs } from './InvoiceCopyRecipientsField';
+import { loadInvoiceCopyGroups, type InvoiceCopyGroup } from './loadInvoiceCopyGroups';
 import ClientTaxRates from './ClientTaxRates';
 import ClientZeroDollarInvoiceSettings from './ClientZeroDollarInvoiceSettings';
 import ClientDefaultTimeEntryServiceSettings from './ClientDefaultTimeEntryServiceSettings';
@@ -159,10 +160,12 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
 
     const [copyRecipients, setCopyRecipients] = useState<InvoiceCopyRecipientsState | null>(null);
     const [copyRecipientsChanged, setCopyRecipientsChanged] = useState(false);
+    const [copyGroups, setCopyGroups] = useState<InvoiceCopyGroup[]>([]);
 
     React.useEffect(() => {
         if (bundleState === 'loading') return;
         let cancelled = false;
+        setCopyGroups([]);
         const load = async () => {
             try {
                 const loaded = part(bundle?.invoiceCopyRecipients)
@@ -175,6 +178,8 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                 }
                 setCopyRecipients(loaded);
                 setCopyRecipientsChanged(false);
+                const groups = await loadInvoiceCopyGroups(client.client_id);
+                if (!cancelled) setCopyGroups(groups);
             } catch (error) {
                 if (!cancelled) console.error('Failed to load invoice copy recipients:', error);
             }
@@ -370,6 +375,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                             initialDefaultTemplate={part(bundle?.defaultInvoiceTemplate)}
                             initialTaxRegions={part(bundle?.taxRegions)}
                             copyRecipients={copyRecipients}
+                            copyGroups={copyGroups}
                             onCopyRecipientsChange={(recipients) => {
                                 setCopyRecipients((current) => current && { ...current, recipients });
                                 setCopyRecipientsChanged(true);

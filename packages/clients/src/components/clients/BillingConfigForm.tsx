@@ -11,6 +11,7 @@ import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import QuickAddContact from '../contacts/QuickAddContact';
 import InvoiceCopyRecipientsField from './InvoiceCopyRecipientsField';
 import type { InvoiceCopyRecipientsState } from '../../actions/invoiceCopyRecipientActions';
+import type { InvoiceCopyGroup } from './loadInvoiceCopyGroups';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
     paymentMethodOptions,
@@ -42,6 +43,8 @@ interface BillingConfigFormProps {
     initialTaxRegions?: Pick<ITaxRegion, 'region_code' | 'region_name'>[];
     /** "Also send invoices to"; not shown until the list has loaded. */
     copyRecipients?: InvoiceCopyRecipientsState | null;
+    /** Contact groups that list can be filled from. */
+    copyGroups?: InvoiceCopyGroup[];
     onCopyRecipientsChange?: (recipients: InvoiceCopyRecipientsState['recipients']) => void;
 }
 
@@ -55,6 +58,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     initialDefaultTemplate,
     initialTaxRegions,
     copyRecipients,
+    copyGroups,
     onCopyRecipientsChange,
 }) => {
     const { t } = useTranslation('msp/clients');
@@ -250,6 +254,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                                 ...billingContacts.filter((contact) => !contact.is_inactive
                                     && !copyRecipients.candidates.some((known) => known.contact_name_id === contact.contact_name_id)),
                             ]}
+                            groups={copyGroups}
                             onChange={onCopyRecipientsChange}
                         />
                     </div>
