@@ -53,7 +53,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishUnregisteredEventType: vi.fn(),
 }));
 
-const migration = createRequire(import.meta.url)('../../../migrations/20261227060000_remove_orphaned_service_mappings.cjs') as {
+const migration = createRequire(import.meta.url)('../../../migrations/20261227003300_remove_orphaned_service_mappings.cjs') as {
   up: (db: Knex) => Promise<void>;
   down: (db: Knex) => Promise<void>;
 };
