@@ -80,6 +80,8 @@ vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', async original => 
     const [task] = await trx('project_tasks').where({ tenant, task_id: taskId }).update(patch).returning('*');
     return { before, task };
   },
+  addProjectTaskChecklistItems: async () => { if (auth.failChecklist) throw new Error('checklist write failed'); return []; },
+  saveProjectTaskChecklist: async () => { if (auth.failChecklist) throw new Error('checklist write failed'); },
 }));
 // Exercise the real action transaction boundaries with a minimal task model:
 // its SQL uses the action's transaction, without unrelated scheduling fixtures.
@@ -89,8 +91,6 @@ vi.mock('@alga-psa/projects/models/projectTask', () => ({ default: {
   }).returning('*'))[0],
   updateTask: async (trx: any, tenant: string, taskId: string, data: any) => (await trx('project_tasks').where({ tenant, task_id: taskId }).update(data).returning('*'))[0],
   getTaskById: (trx: any, tenant: string, taskId: string) => trx('project_tasks').where({ tenant, task_id: taskId }).first(),
-  deleteChecklistItems: async () => undefined,
-  addChecklistItem: async () => { if (auth.failChecklist) throw new Error('checklist write failed'); },
 } }));
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: (trx: any, tenant: string, projectId: string) => trx('projects').where({ tenant, project_id: projectId }).first(),

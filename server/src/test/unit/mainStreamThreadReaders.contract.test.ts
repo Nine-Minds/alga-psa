@@ -386,6 +386,8 @@ const EXEMPT_READERS: Allowance[] = [
   // Workspace transfer (AMP). The export statements themselves carry the helper.
   allow(`${MIGRATIONS}/apply/workspaceMapping.ts`, 'WORKSPACE_MAPPING', 1, 0,
     'Names the conversation_threads table. exportWorkspaceRecords adds mainStreamThreadSql when it reads that entity.'),
+  allow(`${MIGRATIONS}/apply/workspaceMapping.ts`, 'CORE_DETAIL_MAPPING', 1, 0,
+    'Names the comments table for the added core fields. AmpExportService selects them in its guarded comment query; the other users are import-side.'),
   allow(`${MIGRATIONS}/exportMemory.ts`, 'CORE_ENTITY_TABLES', 1, 0,
     'Sizes the export in memory from a row count and byte sum. Counting named comments only over-estimates; nothing is returned.'),
   allow(`${MIGRATIONS}/workspaceTableCoverage.ts`, 'UNCARRIED_DETAILS', 1, 0,
@@ -397,6 +399,8 @@ const EXEMPT_READERS: Allowance[] = [
   allow(`${MIGRATIONS}/apply/reconcileTransfer.ts`, 'core', 1, 0, IMPORT),
   allow(`${MIGRATIONS}/tenantImportFreshness.ts`, 'DEPENDENT_TABLES', 2, 0,
     'A list of tables left out of the import baseline; none of them is read through it.'),
+  allow('server/test-utils/recordDetailsFixture.ts', 'seedRecordDetails', 3, 0,
+    'A test fixture that seeds a tenant for the transfer tests. No product code imports it.'),
 ];
 
 const scanned = sourceFiles('packages');

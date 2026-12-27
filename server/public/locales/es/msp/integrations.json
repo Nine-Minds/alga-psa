@@ -173,6 +173,189 @@
           "taxCodes": "Códigos fiscales",
           "paymentTerms": "Condiciones de pago",
           "discounts": "Descuentos"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Agregar asignación de cliente",
+            "externalColumn": "Cliente de QuickBooks",
+            "addTitle": "Agregar asignación de cliente de QuickBooks",
+            "editTitle": "Editar asignación de cliente de QuickBooks",
+            "deleteTitle": "Eliminar asignación de cliente"
+          },
+          "itemsServices": {
+            "addButton": "Agregar asignación de artículo",
+            "externalColumn": "Artículo de QuickBooks",
+            "addTitle": "Agregar asignación de artículo de QuickBooks",
+            "editTitle": "Editar asignación de artículo de QuickBooks",
+            "deleteTitle": "Eliminar asignación de artículo"
+          },
+          "discounts": {
+            "description": "Seleccione el artículo de QuickBooks en el que se registrarán los descuentos automáticos de contratos. Las líneas de descuento no tienen un servicio de Alga asociado, por lo que necesitan su propio artículo.",
+            "addButton": "Agregar asignación de descuento",
+            "externalColumn": "Artículo de QuickBooks",
+            "addTitle": "Agregar asignación de descuento de QuickBooks",
+            "editTitle": "Editar asignación de descuento de QuickBooks",
+            "externalField": "Nombre del artículo de QuickBooks",
+            "helpText": "Ingrese el nombre del artículo de QuickBooks con el que se deben exportar las líneas de descuento.",
+            "deleteTitle": "Eliminar asignación de descuento"
+          },
+          "taxCodes": {
+            "addButton": "Agregar asignación de código fiscal",
+            "externalColumn": "Código fiscal de QuickBooks",
+            "addTitle": "Agregar asignación de código fiscal de QuickBooks",
+            "editTitle": "Editar asignación de código fiscal de QuickBooks",
+            "deleteTitle": "Eliminar asignación de código fiscal"
+          },
+          "paymentTerms": {
+            "addButton": "Agregar asignación de condiciones de pago",
+            "externalColumn": "Condiciones de pago de QuickBooks",
+            "addTitle": "Agregar asignación de condiciones de pago de QuickBooks",
+            "editTitle": "Editar asignación de condiciones de pago de QuickBooks",
+            "deleteTitle": "Eliminar asignación de condiciones de pago"
+          }
+        },
+        "alga": {
+          "client": "Cliente de Alga",
+          "service": "Servicio de Alga",
+          "discount": "Descuento de Alga",
+          "taxRegion": "Región fiscal de Alga",
+          "paymentTerm": "Condiciones de pago de Alga",
+          "automaticDiscounts": "Descuentos automáticos de contratos",
+          "product": "[Producto] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Asigne los clientes de Alga a los nombres de contacto de Xero. El nombre del contacto aparece en la columna \"ContactName\" de la exportación CSV.",
+            "addButton": "Agregar asignación de cliente",
+            "externalColumn": "Contacto de Xero",
+            "addTitle": "Agregar asignación de contacto de Xero",
+            "editTitle": "Editar asignación de contacto de Xero",
+            "externalField": "Nombre del contacto de Xero",
+            "helpText": "Ingrese el nombre exacto del contacto tal como aparece en Xero.",
+            "deleteTitle": "Eliminar asignación de cliente"
+          },
+          "itemsServices": {
+            "description": "Asigne los servicios de Alga a los códigos de artículos de inventario de Xero. El código del artículo aparece en la columna \"InventoryItemCode\" de la exportación CSV.",
+            "addButton": "Agregar asignación de artículo",
+            "externalColumn": "Artículo de Xero",
+            "addTitle": "Agregar asignación de artículo de Xero",
+            "editTitle": "Editar asignación de artículo de Xero",
+            "externalField": "Código del artículo de Xero",
+            "helpText": "Ingrese el código del artículo de Xero (disponible en Products and Services).",
+            "deleteTitle": "Eliminar asignación de artículo"
+          },
+          "discounts": {
+            "description": "Seleccione el código del artículo de Xero en el que se registrarán los descuentos automáticos de contratos. Las líneas de descuento no tienen un servicio de Alga asociado, por lo que necesitan su propio artículo.",
+            "addButton": "Agregar asignación de descuento",
+            "externalColumn": "Artículo de Xero",
+            "addTitle": "Agregar asignación de descuento de Xero",
+            "editTitle": "Editar asignación de descuento de Xero",
+            "externalField": "Código del artículo de Xero",
+            "helpText": "Ingrese el código del artículo de Xero con el que se deben exportar las líneas de descuento.",
+            "deleteTitle": "Eliminar asignación de descuento"
+          },
+          "taxCodes": {
+            "description": "Asigne las regiones fiscales de Alga a los tipos de impuesto de Xero. El tipo de impuesto aparece en la columna \"TaxType\" de la exportación CSV. Busque los tipos de impuesto en Xero, en Settings → Tax Rates.",
+            "addButton": "Agregar asignación de código fiscal",
+            "externalColumn": "Tipo de impuesto de Xero",
+            "addTitle": "Agregar asignación de tipo de impuesto de Xero",
+            "editTitle": "Editar asignación de tipo de impuesto de Xero",
+            "helpText": "Ingrese el código del tipo de impuesto de Xero (p. ej., OUTPUT2, ZERORATEDINPUT, TAX001). Puede encontrar estos códigos en Settings → Tax Rates en Xero.",
+            "deleteTitle": "Eliminar asignación de código fiscal"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Asigne los servicios de Alga a los artículos de QuickBooks. Los artículos se cargan en tiempo real desde la empresa de QuickBooks conectada.",
+            "addButton": "Agregar asignación de artículo",
+            "externalColumn": "Artículo de QuickBooks",
+            "addTitle": "Agregar asignación de artículo de QuickBooks en vivo",
+            "editTitle": "Editar asignación de artículo de QuickBooks en vivo",
+            "helpText": "Seleccione el artículo de QuickBooks que se debe usar al exportar este servicio.",
+            "deleteTitle": "Eliminar asignación de artículo"
+          },
+          "taxCodes": {
+            "description": "Asigne las regiones fiscales de Alga a los códigos fiscales de la empresa de QuickBooks conectada.",
+            "addButton": "Agregar asignación de código fiscal",
+            "externalColumn": "Código fiscal de QuickBooks",
+            "addTitle": "Agregar asignación de impuesto de QuickBooks en vivo",
+            "editTitle": "Editar asignación de impuesto de QuickBooks en vivo",
+            "helpText": "Seleccione el código fiscal de QuickBooks que se debe exportar para esta región fiscal de Alga.",
+            "deleteTitle": "Eliminar asignación de código fiscal"
+          },
+          "paymentTerms": {
+            "description": "Asigne las condiciones de pago de Alga a las condiciones de pago de la empresa de QuickBooks conectada.",
+            "addButton": "Agregar asignación de condiciones de pago",
+            "externalColumn": "Condiciones de pago de QuickBooks",
+            "addTitle": "Agregar asignación de condiciones de pago de QuickBooks en vivo",
+            "editTitle": "Editar asignación de condiciones de pago de QuickBooks en vivo",
+            "helpText": "Seleccione las condiciones de pago de QuickBooks que correspondan a estas condiciones de pago de Alga.",
+            "deleteTitle": "Eliminar asignación de condiciones de pago"
+          },
+          "discounts": {
+            "description": "Seleccione el artículo de QuickBooks en el que se registrarán los descuentos automáticos de contratos. Las líneas de descuento no tienen un servicio de Alga asociado, por lo que necesitan su propio artículo.",
+            "addButton": "Agregar asignación de descuento",
+            "externalColumn": "Artículo de QuickBooks",
+            "addTitle": "Agregar asignación de descuento de QuickBooks en vivo",
+            "editTitle": "Editar asignación de descuento de QuickBooks en vivo",
+            "helpText": "Seleccione el artículo de QuickBooks con el que se deben exportar las líneas de descuento.",
+            "deleteTitle": "Eliminar asignación de descuento"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Asigne cada servicio de Alga a un destino de Xero. \"Artículo de Xero\" envía el código del artículo (ItemCode) de su catálogo de Products and Services. \"Cuenta de ingresos de Xero\" es para organizaciones que facturan sin artículos: las líneas se envían solo con el código de cuenta (AccountCode). Los códigos de artículo y los códigos de cuenta son conceptos distintos en Xero: un valor como 200 puede existir en ambos catálogos, por lo que debe seleccionar explícitamente el tipo de destino. Las categorías de seguimiento se pueden incluir en el JSON de metadatos como `tracking`.",
+            "addButton": "Agregar asignación de servicio",
+            "externalColumn": "Destino de Xero",
+            "addTitle": "Agregar asignación de servicio de Xero en vivo",
+            "editTitle": "Editar asignación de servicio de Xero en vivo",
+            "externalField": "Artículo o cuenta de Xero",
+            "helpText": "El código de artículo y el código de cuenta de Xero son conceptos distintos: un artículo proviene de Products and Services, mientras que una cuenta de ingresos proviene del plan de cuentas. Primero seleccione el tipo de destino y luego el registro. El JSON de metadatos opcional puede incluir {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; las asignaciones de artículos también pueden establecer {\"accountCode\":\"200\"}.",
+            "deleteTitle": "Eliminar asignación de servicio",
+            "invalidNotice": "Esta asignación ya no corresponde a un registro utilizable en la organización de Xero conectada. Seleccione un artículo válido de Xero o cambie explícitamente la asignación a una cuenta de ingresos de Xero; no se convertirá automáticamente."
+          },
+          "discounts": {
+            "description": "Seleccione dónde se registrarán los descuentos automáticos de contratos en Xero. Las líneas de descuento no tienen un servicio de Alga asociado, por lo que necesitan su propio artículo o cuenta de ingresos de Xero.",
+            "addButton": "Agregar asignación de descuento",
+            "externalColumn": "Destino de Xero",
+            "addTitle": "Agregar asignación de descuento de Xero en vivo",
+            "editTitle": "Editar asignación de descuento de Xero en vivo",
+            "helpText": "Seleccione el artículo o la cuenta de ingresos de Xero con los que se deben exportar las líneas de descuento.",
+            "deleteTitle": "Eliminar asignación de descuento",
+            "invalidNotice": "Esta asignación ya no corresponde a un registro utilizable en la organización de Xero conectada. Seleccione un artículo o una cuenta de ingresos válidos de Xero."
+          },
+          "taxCodes": {
+            "description": "Asigne las regiones fiscales de Alga a los tipos de impuesto de la organización de Xero conectada predeterminada.",
+            "addButton": "Agregar asignación de código fiscal",
+            "externalColumn": "Tipo de impuesto de Xero",
+            "addTitle": "Agregar asignación de impuesto de Xero en vivo",
+            "editTitle": "Editar asignación de impuesto de Xero en vivo",
+            "helpText": "Seleccione el tipo de impuesto de Xero que se debe exportar para esta región fiscal de Alga.",
+            "deleteTitle": "Eliminar asignación de código fiscal"
+          },
+          "target": {
+            "label": "Asignar a",
+            "item": "Artículo de Xero",
+            "account": "Cuenta de ingresos de Xero",
+            "itemOption": "Artículo · {{name}}",
+            "accountOption": "Cuenta de ingresos · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "¿Eliminar la asignación de {{algaName}} ↔ {{externalName}}?",
+          "algaOnly": "¿Eliminar la asignación de {{algaName}}?",
+          "externalOnly": "¿Eliminar la asignación ↔ {{externalName}}?",
+          "unnamed": "¿Eliminar la asignación?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "¿Eliminar la asignación de {{algaName}} ↔ {{externalName}}? Esta acción no se puede deshacer.",
+          "algaOnly": "¿Eliminar la asignación de {{algaName}}? Esta acción no se puede deshacer.",
+          "externalOnly": "¿Eliminar la asignación ↔ {{externalName}}? Esta acción no se puede deshacer.",
+          "unnamed": "¿Eliminar la asignación? Esta acción no se puede deshacer."
+        },
+        "deleteDiscountMessage": {
+          "named": "¿Eliminar la asignación de descuento ↔ {{externalName}}? Las facturas con descuentos automáticos no se exportarán hasta que se agregue una nueva asignación.",
+          "unnamed": "¿Eliminar la asignación de descuento? Las facturas con descuentos automáticos no se exportarán hasta que se agregue una nueva asignación."
         }
       },
       "adjustmentMappings": {
@@ -5464,7 +5647,7 @@
         "description": "La integración con Salesbuildr está disponible en Enterprise Edition."
       },
       "title": "Salesbuildr",
-      "description": "AlgaPSA envía clientes, contactos, productos con precios y existencias a su cuenta de Salesbuildr. Solo se leen datos de vuelta para emparejar registros.",
+      "description": "AlgaPSA envía clientes, contactos, productos con precios y existencias a su cuenta de Salesbuildr. También puede importar pedidos de Salesbuildr y mantener iguales las oportunidades en ambos lados.",
       "loading": "Cargando la configuración de Salesbuildr...",
       "connection": {
         "active": "Conectado",
@@ -5475,18 +5658,22 @@
         "apiKeyStored": "Hay una clave guardada. Introduzca una nueva para reemplazarla.",
         "apiKeyHelp": "Cree una clave de la API pública en Salesbuildr. Se guarda como secreto y no se vuelve a mostrar.",
         "saved": "Conexión guardada. Pruébela para activar la integración.",
+        "savedMoved": "Conexión guardada. La importación de pedidos y la sincronización de oportunidades en ambos sentidos están desactivadas para esta cuenta hasta que las active. Pruebe primero la conexión.",
         "test": "Probar conexión",
         "tested": "Conectado. AlgaPSA está buscando registros coincidentes.",
         "disconnect": "Desconectar",
         "disconnected": "Salesbuildr está desconectado.",
         "disconnectTitle": "¿Desconectar Salesbuildr?",
-        "disconnectMessage": "Se elimina la clave de API y se detiene la sincronización. Los registros de Salesbuildr no cambian y los vínculos se conservan por si vuelve a conectar la misma cuenta."
+        "disconnectMessage": "Se eliminan la clave de API y el secreto del webhook, y se detiene la sincronización. Los registros de Salesbuildr no cambian y los vínculos se conservan por si vuelve a conectar la misma cuenta."
       },
       "phases": {
         "client": "Empresas",
         "contact": "Contactos",
         "service": "Productos",
-        "stock": "Existencias"
+        "stock": "Existencias",
+        "incoming": "Lectura de Salesbuildr",
+        "opportunity": "Oportunidades",
+        "report": "Resultados de pedidos devueltos"
       },
       "status": {
         "title": "Estado de la sincronización",
@@ -5515,8 +5702,11 @@
           "checked": "Revisados",
           "sent": "Enviados",
           "attention": "Requieren atención",
-          "finished": "Finalizado"
-        }
+          "finished": "Finalizado",
+          "conflicts": "Conflictos"
+        },
+        "opportunitiesToReview": "Oportunidades por revisar: {{opportunities}}. Puede decidir en la asignación de abajo.",
+        "opportunitiesStuck": "Oportunidades de Salesbuildr que AlgaPSA no pudo guardar tras varios intentos: {{opportunities}}."
       },
       "setup": {
         "help": "Revise primero las coincidencias de abajo. No se crea ni se cambia nada en Salesbuildr hasta que finalice la configuración.",
@@ -5527,7 +5717,7 @@
       },
       "settings": {
         "title": "Configuración de la sincronización",
-        "description": "Qué se envía a Salesbuildr y con qué frecuencia.",
+        "description": "Qué intercambian AlgaPSA y Salesbuildr, y con qué frecuencia.",
         "interval": "Sincronizar cada",
         "intervalOption": "{{minutes}} minutos",
         "defaultCategory": "Categoría predeterminada de Salesbuildr",
@@ -5545,7 +5735,42 @@
         "locationIdsHelp": "Salesbuildr no muestra la lista de sus ubicaciones; pida a Salesbuildr el ID de cada una. Las ubicaciones sin ID no se envían.",
         "locationIdPlaceholder": "ID de ubicación de Salesbuildr",
         "save": "Guardar configuración",
-        "saved": "Configuración guardada."
+        "saved": "Configuración guardada.",
+        "owner": {
+          "current": "Los registros nuevos se crean a nombre de {{name}}, que activó esta opción.",
+          "you": "Los registros nuevos se crearán a su nombre.",
+          "unusable": "{{name}} ya no puede crear estos registros, así que no se importa nada. Guarde la configuración para que se creen a su nombre.",
+          "missing": "El usuario que activó esta opción ya no existe, así que no se importa nada. Guarde la configuración para que los registros nuevos se creen a su nombre."
+        },
+        "intake": {
+          "enabled": "Importar pedidos de Salesbuildr",
+          "enabledHelp": "Cuando un cliente hace el pedido de una cotización en Salesbuildr, AlgaPSA la agrega como cotización aceptada y crea lo que usted elija abajo. Los pedidos anteriores a la activación no se importan.",
+          "products": "Productos de pago único",
+          "productsSalesOrder": "Agregar a una orden de venta en borrador",
+          "productsTicket": "Agregar como materiales a un ticket nuevo por pedido",
+          "keepOnQuote": "Dejar solo en la cotización",
+          "board": "Tablero para los tickets de pedidos",
+          "boardPlaceholder": "Elija un tablero",
+          "recurring": "Líneas recurrentes",
+          "recurringContract": "Agregar a un contrato en borrador",
+          "win": "Marcar como ganada la oportunidad vinculada",
+          "winHelp": "Un pedido solo encuentra su oportunidad mediante la sincronización en ambos sentidos, que está desactivada.",
+          "createProducts": "Crear los productos que AlgaPSA no tiene",
+          "createProductsHelp": "Si está desactivado, un pedido con un producto desconocido espera hasta que usted vincule el producto.",
+          "serviceType": "Tipo de servicio para productos nuevos",
+          "serviceTypePlaceholder": "Elija un tipo de servicio"
+        },
+        "opportunities": {
+          "enabled": "Sincronizar oportunidades en ambos sentidos",
+          "enabledHelp": "La etapa, el resultado y los importes se mantienen iguales en ambos lados. El nombre, la empresa, el contacto y la fecha de cierre prevista siempre provienen de AlgaPSA.",
+          "conflictHint": "Cuando ambos lados cambian lo mismo, no se escribe nada. La oportunidad se marca abajo y espera a que usted elija qué lado conservar.",
+          "create": "Crear en AlgaPSA las oportunidades que empiezan en Salesbuildr",
+          "stages": "Etapa de Salesbuildr para cada etapa de AlgaPSA",
+          "loadStages": "Cargar etapas",
+          "stagesHelp": "Salesbuildr no ofrece una lista de etapas, así que se toman de las oportunidades que tiene allí. Elija las etapas antes de activar esta opción para que haya menos oportunidades por revisar.",
+          "noStages": "No se encontraron etapas. Cree en Salesbuildr una oportunidad en cada etapa que use y vuelva a cargarlas.",
+          "stageNotSynced": "La etapa no se sincroniza"
+        }
       },
       "records": {
         "title": "Asignación de registros",
@@ -5578,19 +5803,27 @@
           "excluded": "Excluido",
           "synced": "Sincronizado",
           "error": "Problema",
-          "inactive": "Inactivo en Salesbuildr"
+          "inactive": "Inactivo en Salesbuildr",
+          "conflict": "Conflicto"
         },
         "actions": {
           "confirm": "Confirmar",
           "create": "Crear en Salesbuildr",
+          "separate": "Mantener por separado",
           "exclude": "Excluir",
           "include": "Volver a incluir",
           "change": "Elegir otro",
-          "retry": "Reintentar"
+          "retry": "Reintentar",
+          "review": "Revisar"
         },
         "issues": {
           "no_price": "Hoy no se aplica ningún precio en su moneda predeterminada, por lo que el producto no se ofrece.",
-          "no_category": "Elija una categoría predeterminada de Salesbuildr para poder crear este producto."
+          "no_price_yet": "Un pedido agregó este producto y todavía no tiene precio en su moneda predeterminada. No se envía nada a Salesbuildr hasta que usted establezca uno.",
+          "no_category": "Elija una categoría predeterminada de Salesbuildr para poder crear este producto.",
+          "stage_unmapped": "La etapa no se sincroniza porque no tiene equivalente en la configuración.",
+          "currency_mismatch": "Los importes no se sincronizan porque las monedas son distintas.",
+          "both_quote_driven": "Los importes no se sincronizan porque una cotización los fija en ambos lados.",
+          "remote_deleted": "La oportunidad se eliminó en Salesbuildr."
         },
         "stockIssues": {
           "no_cost": "Las existencias no se envían: el producto no tiene costo en su moneda predeterminada.",
@@ -5602,12 +5835,13 @@
           "search": "Buscar en Salesbuildr",
           "noResults": "No se encontró nada.",
           "select": "Vincular"
-        }
+        },
+        "applying": "Aplicando su elección"
       },
       "errors": {
         "not_configured": "Salesbuildr aún no está configurado.",
         "invalid_host": "Introduzca una dirección como https://yourcompany.salesbuildr.com o https://yourcompany.eu1-salesbuildr.com.",
-        "invalid_settings": "Esta configuración no es válida. Compruebe que haya al menos una ubicación de existencias seleccionada.",
+        "invalid_settings": "Esta configuración no es válida. Revise las ubicaciones de existencias, el tablero para los tickets de pedidos y el tipo de servicio para productos nuevos.",
         "missing_api_key": "Introduzca la clave de API de Salesbuildr. Una dirección distinta necesita su propia clave.",
         "unauthorized": "Salesbuildr rechazó la clave de API.",
         "forbidden": "No tiene permiso para hacer esto, o la clave de API no tiene acceso.",
@@ -5624,6 +5858,142 @@
         "tier": "Salesbuildr requiere el plan Pro.",
         "cancelled": "La solicitud se canceló.",
         "internal": "Algo salió mal. Inténtelo de nuevo."
+      },
+      "webhook": {
+        "title": "Webhook",
+        "description": "Salesbuildr puede avisar a AlgaPSA de los pedidos y las oportunidades en el momento. Sin el webhook, llegan con la próxima sincronización programada.",
+        "enable": "Configurar webhook",
+        "refused": "Se rechazó una entrega con un secreto incorrecto ({{time}}). Revise el valor del encabezado en Salesbuildr.",
+        "received": "Última entrega {{time}}: {{event}}",
+        "waiting": "A la espera de la primera entrega de Salesbuildr.",
+        "help": "Agregue en Salesbuildr un webhook con esta dirección y estos eventos, y después un encabezado personalizado con el nombre y el secreto de abajo.",
+        "url": "Dirección del webhook",
+        "events": "Eventos",
+        "header": "Nombre del encabezado",
+        "secret": "Valor del encabezado (secreto)",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "copyField": "Copiar: {{field}}",
+        "showSecret": "Mostrar secreto",
+        "replaceSecret": "Reemplazar secreto",
+        "replaceTitle": "¿Reemplazar el secreto del webhook?",
+        "replaceMessage": "Las entregas se rechazan hasta que escriba el secreto nuevo en Salesbuildr. La sincronización programada sigue encontrando los pedidos."
+      },
+      "orders": {
+        "title": "Pedidos de Salesbuildr",
+        "description": "En qué se convirtió cada cotización pedida.",
+        "counts": "Importados: {{imported}} · En espera: {{waiting}} · Requieren atención: {{attention}}",
+        "lastImported": "Último importado: {{order}} ({{time}})",
+        "attentionOnly": "Solo pedidos que requieren atención",
+        "empty": "Todavía no hay pedidos.",
+        "notWaiting": "Este pedido se está importando o ya se importó. Vuelva a cargar la página para ver su estado.",
+        "retry": "Reintentar",
+        "ignore": "Ignorar",
+        "importAnyway": "Importar de todos modos",
+        "triedAgain": "Se vuelve a intentar en la próxima sincronización.",
+        "columns": {
+          "order": "Pedido",
+          "received": "Recibido",
+          "status": "Estado",
+          "actions": "Acciones"
+        },
+        "statuses": {
+          "pending_fetch": "Pendiente de lectura",
+          "pending_apply": "Pendiente de importación",
+          "imported": "Importado",
+          "attention": "Requiere atención",
+          "failed": "Con error",
+          "ignored": "Ignorado"
+        },
+        "result": {
+          "quote": "Cotización {{number}}",
+          "contract": "Contrato",
+          "salesOrder": "Orden de venta {{number}}",
+          "ticket": "Ticket {{number}}",
+          "opportunity": "Oportunidad",
+          "openLines": "Líneas que solo están en la cotización: {{lines}}."
+        },
+        "steps": {
+          "contract": "No se creó el contrato.",
+          "products": "No se agregaron los productos.",
+          "opportunity": "La oportunidad no se marcó como ganada."
+        },
+        "stepCodes": {
+          "quote_changed": "La cotización se modificó o se eliminó en AlgaPSA.",
+          "frequency_not_allowed": "Una línea recurrente tiene una frecuencia de facturación distinta de la del cliente.",
+          "already_invoiced": "La cotización ya está en una factura.",
+          "already_on_sales_order": "Los productos ya están en una orden de venta.",
+          "lines_refused": "Necesitan un número de serie, no hay existencias o no se pueden usar como materiales. Agréguelos usted al ticket.",
+          "opportunity_missing": "Se eliminó en AlgaPSA.",
+          "opportunity_closed": "Ya estaba cerrada en AlgaPSA.",
+          "close_gate_refused": "Una comprobación para ganar oportunidades lo rechazó.",
+          "failed": "Algo salió mal.",
+          "not_attempted": "Falló un paso anterior."
+        },
+        "codes": {
+          "unknown_company": "La empresa no está vinculada a un cliente. Vincúlela en la asignación de abajo y reintente.",
+          "unknown_product": "Hay un producto sin vincular. Vincúlelo en la asignación de abajo o permita productos nuevos, y reintente.",
+          "fractional_quantity": "Una cantidad no es un número entero.",
+          "invalid_price": "Falta un precio o no se puede leer.",
+          "unknown_term": "La importación de pedidos no admite este plazo de facturación.",
+          "recurring_free_text": "Una línea recurrente no tiene producto. Asígnele uno en Salesbuildr y reintente.",
+          "no_lines": "La cotización no tiene líneas.",
+          "no_acting_user": "El usuario que activó la importación de pedidos ya no puede crear registros. Guarde la configuración para asumirla y reintente.",
+          "ambiguous_product": "Un producto coincide con más de un producto de AlgaPSA. Vincúlelo en la asignación de abajo y reintente.",
+          "unsupported_currency": "AlgaPSA no admite la moneda de esta cotización.",
+          "currency_conflict": "La oportunidad ya tiene una cotización aceptada en otra moneda.",
+          "settings_outdated": "El tablero de tickets o el tipo de servicio elegido en la configuración ya no se puede usar. Elija otro y reintente.",
+          "quote_deleted": "La cotización importada para este pedido se eliminó en AlgaPSA.",
+          "forbidden": "Al usuario que activó la importación de pedidos le falta un permiso que este pedido necesita. Según la configuración, puede ser el permiso para crear cotizaciones, tickets o productos, o para modificar oportunidades. Un administrador que tenga esos permisos puede guardar la configuración para asumir la importación y luego reintentar.",
+          "refused": "AlgaPSA no pudo aceptar la cotización.",
+          "fetch_failed": "No se pudo leer la cotización de Salesbuildr.",
+          "internal": "Algo salió mal.",
+          "total_mismatch": "Los totales de Salesbuildr y AlgaPSA no coinciden. Revise la cotización.",
+          "contact_not_linked": "El contacto no está vinculado, así que la cotización no lo incluye.",
+          "opportunity_not_linked": "La oportunidad no está vinculada, así que la cotización no la incluye. Las oportunidades se vinculan mediante la sincronización en ambos sentidos.",
+          "content_changed": "La cotización cambió en Salesbuildr después de importarse."
+        }
+      },
+      "conflict": {
+        "title": "Revisar {{name}}",
+        "loading": "Cargando ambos lados...",
+        "asOf": "Valores de Salesbuildr del {{time}}",
+        "gone": "Esta oportunidad ya no necesita una decisión.",
+        "saved": "Guardado. Se está aplicando su elección.",
+        "apply": "Aplicar",
+        "applyHelp": "Su elección se aplica con una sincronización que empieza enseguida. En AlgaPSA el cambio queda registrado a su nombre.",
+        "amounts": "{{monthly}} al mes, {{onetime}} de pago único",
+        "noStage": "Sin etapa",
+        "nothingToDecide": "Aquí no hay nada que decidir.",
+        "lossReasonPlaceholder": "Elija un motivo",
+        "items": {
+          "progress": "Etapa y resultado",
+          "value": "Importes"
+        },
+        "keep": {
+          "alga": "Conservar AlgaPSA",
+          "salesbuildr": "Conservar Salesbuildr",
+          "leave": "Dejar ambos como están"
+        },
+        "again": {
+          "alga": "Volver a enviar el valor de AlgaPSA",
+          "salesbuildr": "Volver a aplicar el valor de Salesbuildr"
+        },
+        "codes": {
+          "alga_closed": "AlgaPSA no puede reabrir una oportunidad cerrada.",
+          "remote_closed": "AlgaPSA no puede reabrir una oportunidad en Salesbuildr. Reábrala allí.",
+          "remote_refused": "Salesbuildr no aceptó el valor de AlgaPSA.",
+          "close_gate": "AlgaPSA no pudo marcar la oportunidad como ganada.",
+          "changed_again": "La oportunidad cambió después de mostrarse o decidirse. Revise los valores y elija de nuevo."
+        }
+      },
+      "closeRefusals": {
+        "open_commitments_one": "Primero resuelva o rechace {{count}} compromiso abierto de la oportunidad.",
+        "open_commitments_other": "Primero resuelva o rechace {{count}} compromisos abiertos de la oportunidad."
+      },
+      "adopted": {
+        "title": "Oportunidad de Salesbuildr",
+        "nextAction": "Revisar la oportunidad de Salesbuildr"
       }
     }
   },

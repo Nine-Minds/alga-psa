@@ -556,6 +556,7 @@
       "title": "Compte",
       "subtitle": "La gestion des licences est disponible dans le portail MSP",
       "howToPurchaseTitle": "Comment acheter des licences supplémentaires :",
+      "howToPurchaseDescription": "Les licences s'achètent dans le portail MSP. Voici les étapes à y suivre.",
       "step1": "Connectez-vous au portail MSP (si vous disposez d'un accès administrateur)",
       "step2": "Accédez à Paramètres → Gestion du compte",
       "step3": "Cliquez sur \"Ajouter des licences\" pour acheter des licences supplémentaires",
@@ -783,7 +784,9 @@
   },
   "profile": {
     "title": "Mon profil",
+    "pageDescription": "Gérez vos informations personnelles, votre mot de passe et vos notifications.",
     "personalInfo": "Informations personnelles",
+    "personalInfoDescription": "Votre nom, votre numéro de téléphone et votre fuseau horaire dans le portail, ainsi que l'adresse e-mail avec laquelle vous vous connectez.",
     "contactInfo": "Coordonnées",
     "clientInfo": "Informations sur l'entreprise",
     "preferences": "Préférences",
@@ -834,6 +837,7 @@
       "unreadCount_one": "{{count}} notification non lue",
       "unreadCount_other": "{{count}} notifications non lues",
       "title": "Paramètres de notification",
+      "description": "Choisissez les notifications que vous recevez par e-mail et celles que vous recevez dans le portail client. Cela ne modifie que vos propres notifications.",
       "email": "Notifications par e-mail",
       "ticketUpdates": "Mises à jour des tickets",
       "projectUpdates": "Mises à jour des projets",
@@ -1097,10 +1101,20 @@
       "description": "Les clients disposant de l'offre Pro peuvent héberger le portail sur un domaine personnalisé. Votre adresse hébergée par défaut est affichée ci-dessous.",
       "defaultAddressLabel": "Adresse du portail par défaut",
       "upgradeHint": "Passez à l'offre Pro pour configurer un domaine de portail client à votre image et des certificats automatisés."
+    },
+    "groupDescriptions": {
+      "account": "Le nom et le site web que votre prestataire de services a enregistrés pour votre entreprise.",
+      "contractLine": "Votre forfait actuel et sa fréquence de facturation.",
+      "invoices": "Jusqu'à dix des factures finalisées de votre entreprise, avec leur montant et leur statut.",
+      "logo": "Votre prestataire de services voit ce logo à côté du nom de votre entreprise.",
+      "details": "Ce que votre prestataire de services a enregistré sur votre entreprise. Il voit vos modifications dès que vous enregistrez.",
+      "locations": "Les sites de votre entreprise et leurs adresses, tels que votre prestataire de services les voit.",
+      "userManagement": "Les personnes de votre entreprise qui ont un compte sur le portail client, et leurs rôles."
     }
   },
   "notifications": {
     "title": "Notifications",
+    "description": "Les notifications que vous avez reçues dans le portail client, les plus récentes en premier.",
     "bellUnreadAria": "Notifications ({{unread}} non lues)",
     "unreadDot": "Notifications non lues",
     "reconnecting": "Reconnexion...",

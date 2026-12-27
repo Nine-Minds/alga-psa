@@ -154,6 +154,8 @@ interface DetailedContractLineMapping {
   rate_provenance?: 'custom' | 'inherited' | 'unreviewed' | null;
   created_at: string | Date;
   contract_line_name: string;
+  /** False once the line was removed; absent on template lines. */
+  is_active?: boolean | null;
   billing_frequency: string;
   billing_timing?: 'arrears' | 'advance';
   cadence_owner?: 'client' | 'contract';
@@ -1611,6 +1613,11 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         >
                           {formatContractLineType(line.display_kind ?? line.contract_line_type)}
                         </Badge>
+                        {line.is_active === false && (
+                          <Badge variant="default-muted" className="text-xs" data-testid={`contract-line-inactive-${line.contract_line_id}`}>
+                            {t('contractLines.inactive', { defaultValue: 'Inactive' })}
+                          </Badge>
+                        )}
                         <span>•</span>
                         <span data-testid={`contract-line-frequency-${line.contract_line_id}`}>
                           {t('contractLines.columns.frequency', { defaultValue: 'Frequency' })}:{' '}
@@ -1751,7 +1758,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                           e.stopPropagation();
                           handleEditContractLine(line);
                         }}
-                        className="h-8 text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
+                        className="text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
                         disabled={isReadOnly}
                       >
                         <Edit className="h-4 w-4 mr-1" />
@@ -1767,7 +1774,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             e.stopPropagation();
                             void openResetConfirmation(line);
                           }}
-                          className="h-8 text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
+                          className="text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
                           disabled={isReadOnly || isPreparingReset || isResettingLine}
                         >
                           <RotateCcw className="h-4 w-4 mr-1" />
@@ -1787,7 +1794,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                           if (!confirmed) return;
                           handleRemoveContractLine(line.contract_line_id);
                         }}
-                        className="h-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
                         disabled={isReadOnly}
                       >
                         <Trash2 className="h-4 w-4 mr-1" />

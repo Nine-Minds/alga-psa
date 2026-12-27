@@ -345,6 +345,15 @@
       "nextInvoice": "Bills on next invoice",
       "outsideLookback": "Outside lookback — not billed"
     },
+    "inactiveLineWork": {
+      "title": "Not billed: work on inactive contract lines",
+      "description": "This approved time and usage was never invoiced, and its contract line was removed or deactivated. No invoice will include it while the line is inactive.",
+      "columns": {
+        "contractLine": "Contract line",
+        "quantity": "Quantity"
+      },
+      "hours": "{{hours}} h"
+    },
     "billingProfile": {
       "label": "Billing profile — {{client}}, invoice {{index}}",
       "automatic": "Use the profile assigned to the selected work"
@@ -768,6 +777,8 @@
       "integrity_repair": "Repaired for integrity",
       "invoice_linkage_repair": "Repaired after invoice-linkage correction",
       "admin_correction": "Corrected administratively",
+      "contract_line_inactive": "Contract line was inactive",
+      "contract_line_fee_discarded": "Fee discarded when the contract line was removed",
       "initial_materialization": "Generated from source cadence",
       "backfill_materialization": "Generated during backfill",
       "hourly_usage_arrears_repair": "Moved to arrears billing (hourly and usage lines bill in arrears)",
@@ -2042,6 +2053,44 @@
           "running": "Running",
           "success": "Success",
           "error": "Error"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Simple services",
+            "description": "Small services invoice with straightforward labor and monitoring items."
+          },
+          "sample-mixed-recurring": {
+            "label": "Mixed recurring + one-time",
+            "description": "Invoice with both recurring services and one-time project charges."
+          },
+          "sample-discount-credit": {
+            "label": "Discount + credit",
+            "description": "Invoice with discount and credit-style adjustments."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Ticket time detail",
+            "description": "Ticket-backed billed time with per-ticket grouping, a mixed-rate ticket, and project-task time."
+          },
+          "sample-high-line-count": {
+            "label": "High line count",
+            "description": "Large invoice to validate dense tables and totals rendering."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Managed services bundles",
+            "description": "Fixed bundles with component rows: seat counts, +/- change vs last period, and a mixed seat/allocated bundle."
+          },
+          "sample-simple-quote": {
+            "label": "Simple quote",
+            "description": "Small services quote with straightforward recurring items."
+          },
+          "sample-phased-quote": {
+            "label": "Phased project",
+            "description": "Multi-phase project quote with optional add-ons and discounts."
+          },
+          "sample-large-quote": {
+            "label": "Large enterprise",
+            "description": "High line count quote for enterprise deployment."
+          }
         }
       },
       "tabs": {

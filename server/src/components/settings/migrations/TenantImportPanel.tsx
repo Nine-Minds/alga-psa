@@ -175,6 +175,9 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
               <li>{t('importExport.tenantImport.review.hold', { defaultValue: 'From the start until you confirm the result, this workspace sends no emails and runs no scheduled jobs, API keys or webhooks. Everyone signed in sees a notice.' })}</li>
               <li>{t('importExport.tenantImport.review.ownCompany', { defaultValue: 'The company that owns the exported workspace arrives as an ordinary client. Your own company record stays.' })}</li>
               <li>{t('importExport.export.restore.switchedOff', { defaultValue: 'After an import, people are inactive, workflows are paused and automatic invoicing is off until an administrator turns them on.' })}</li>
+              {(review.reminders ?? []).length > 0 && (
+                <li>{t('importExport.tenantImport.review.reminders', { defaultValue: 'Once you confirm the import, these active workflows of this workspace can act on imported records, for example on the day a ticket is due: {{names}}. Pause them first if you do not want that.', names: review.reminders!.join(', ') })}</li>
+              )}
             </ul>
           </Section>
           {canManage && (
@@ -258,6 +261,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
           <Money report={report} />
           <Commerce report={report} />
           <ContractUsage report={report} />
+          <ContractTemplates report={report} />
           <GapList gaps={report.gaps} title={t('importExport.tenantImport.confirm.gaps', { defaultValue: 'What did not come across as it was' })}
             text={view.started ? t('importExport.tenantImport.confirm.acceptedBy', { defaultValue: 'Accepted by {{name}} on {{date}}.', name: view.started.by, date: when(view.started.at) }) : undefined} />
           <Adjustments report={report} />
@@ -388,7 +392,7 @@ const GapList = ({ gaps, title, text }: { gaps: TransferGap[]; title: string; te
   if (!gaps.length) return null;
   const groups = [
     ['money', t('importExport.tenantImport.gaps.money', { defaultValue: 'Billing and money: check these before you send the next invoice' })],
-    ['changed', t('importExport.tenantImport.gaps.changed', { defaultValue: 'Arrives cancelled or switched off: set these up again before anyone relies on them' })],
+    ['changed', t('importExport.tenantImport.gaps.changed', { defaultValue: 'Arrives cancelled, paused or switched off: set these up again before anyone relies on them' })],
     ['files', t('importExport.tenantImport.gaps.files', { defaultValue: 'Files' })],
     ['records', t('importExport.tenantImport.gaps.records', { defaultValue: 'Other records and details' })],
     ['unknown', t('importExport.tenantImport.gaps.unknown', { defaultValue: 'Also stated by the package, in its own words' })],
@@ -606,11 +610,42 @@ const ContractUsage = ({ report }: { report: TenantImportReport }): React.JSX.El
   );
 };
 
+/** What new contracts can be made from. What is incomplete came that way, and is said because it stops a new contract. */
+const ContractTemplates = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
+  const { t, i18n } = useTranslation('msp/settings');
+  if (!report.contractTemplates) return null;
+  const { templates, presets, contracts, incompleteCurrencies, brokenDiscounts } = report.contractTemplates;
+  const count = (value = 0) => formatMigrationCount(value, i18n.language);
+  const total = Object.values(templates).reduce((sum, number) => sum + number, 0);
+  return (
+    <Section title={t('importExport.tenantImport.contractTemplates.title', { defaultValue: 'Contract templates and presets' })}>
+      {total > 0 && (
+        <p className="text-sm">{t('importExport.tenantImport.contractTemplates.templates', { defaultValue: 'Contract templates: {{total}} ({{published}} published, {{draft}} draft, {{archived}} archived).',
+          total: count(total), published: count(templates.published), draft: count(templates.draft), archived: count(templates.archived) })}</p>
+      )}
+      {presets > 0 && <p className="text-sm">{t('importExport.tenantImport.contractTemplates.presets', { defaultValue: 'Contract line presets: {{number}}.', number: count(presets) })}</p>}
+      {contracts > 0 && (
+        <p className="text-sm">{t('importExport.tenantImport.contractTemplates.contracts', { defaultValue: 'Client contracts linked to the template they were made from: {{number}}.', number: count(contracts) })}</p>
+      )}
+      {incompleteCurrencies > 0 && (
+        <p className="text-sm">{t('importExport.tenantImport.contractTemplates.currencies', {
+          defaultValue: 'Further currencies of templates that lack an amount a new contract needs, as in the exported workspace: {{number}}. Complete the prices in the template before you use that currency.',
+          number: count(incompleteCurrencies) })}</p>
+      )}
+      {brokenDiscounts > 0 && (
+        <p className="text-sm">{t('importExport.tenantImport.contractTemplates.discounts', {
+          defaultValue: 'Default discounts for a line or service that was deleted in the exported workspace: {{number}}. Correct them in the template before you make a contract from it.',
+          number: count(brokenDiscounts) })}</p>
+      )}
+    </Section>
+  );
+};
+
 /** What the import had to change to fit beside what was here. */
 const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
   const { t } = useTranslation('msp/settings');
-  const { CLIENT_RENAMED = [], CONTACT_EMAIL_TAKEN = [], TICKET_RENUMBERED = [], FOLDER_LEFT_OUT = [], TIME_SHEET_KEPT = [], SET_ASIDE = [] } = report.adjustments;
-  if (![CLIENT_RENAMED, CONTACT_EMAIL_TAKEN, TICKET_RENUMBERED, FOLDER_LEFT_OUT, TIME_SHEET_KEPT, SET_ASIDE].some(list => list.length)) return null;
+  const { CLIENT_RENAMED = [], CONTACT_EMAIL_TAKEN = [], TICKET_RENUMBERED = [], PROJECT_RENUMBERED = [], ASSET_PREFIX_TAKEN = [], FOLDER_LEFT_OUT = [], TIME_SHEET_KEPT = [], SET_ASIDE = [] } = report.adjustments;
+  if (![CLIENT_RENAMED, CONTACT_EMAIL_TAKEN, TICKET_RENUMBERED, PROJECT_RENUMBERED, ASSET_PREFIX_TAKEN, FOLDER_LEFT_OUT, TIME_SHEET_KEPT, SET_ASIDE].some(list => list.length)) return null;
   const versions = SET_ASIDE.filter(subject => subject === 'workflow_versions').length, rates = SET_ASIDE.filter(subject => subject === 'labor_cost_rates').length;
   const access = SET_ASIDE.length - versions - rates;
   return (
@@ -624,6 +659,12 @@ const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Elem
         )}
         {TICKET_RENUMBERED.length > 0 && (
           <li>{t('importExport.tenantImport.adjustments.tickets', { defaultValue: 'Tickets whose number is taken here got a free one: {{names}}.', names: TICKET_RENUMBERED.join(', ') })}</li>
+        )}
+        {PROJECT_RENUMBERED.length > 0 && (
+          <li>{t('importExport.tenantImport.adjustments.projects', { defaultValue: 'Projects whose number is taken here got a free one: {{names}}.', names: PROJECT_RENUMBERED.join(', ') })}</li>
+        )}
+        {ASSET_PREFIX_TAKEN.length > 0 && (
+          <li>{t('importExport.tenantImport.adjustments.assetPrefixes', { defaultValue: 'Asset prefixes that another client here already uses were left off the imported client: {{names}}.', names: ASSET_PREFIX_TAKEN.join(', ') })}</li>
         )}
         {FOLDER_LEFT_OUT.length > 0 && (
           <li>{t('importExport.tenantImport.adjustments.folders', { defaultValue: 'Document folders whose record is not in the package were left out ({{number}}): {{names}}.', number: FOLDER_LEFT_OUT.length, names: [...new Set(FOLDER_LEFT_OUT)].join(', ') })}</li>
@@ -647,6 +688,7 @@ const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Elem
 
 const NextSteps = ({ arriving, activeElsewhere, gaps }: { arriving: number; activeElsewhere: string[]; gaps: TransferGap[] }): React.JSX.Element => {
   const { t, i18n } = useTranslation('msp/settings');
+  const pausedClocks = gaps.reduce((sum, gap) => sum + (gap.code === 'ARRIVES_PAUSED' ? gap.count ?? 0 : 0), 0);
   const link = (id: string, href: string, label: string) => (
     <Link id={id} href={href} className="font-medium text-primary-500 underline-offset-4 hover:underline">{label}</Link>
   );
@@ -668,6 +710,11 @@ const NextSteps = ({ arriving, activeElsewhere, gaps }: { arriving: number; acti
         )}
         {gaps.some(gap => gap.code === 'ARRIVES_OFF') && (
           <li>{t('importExport.tenantImport.next.rules', { defaultValue: 'Switch on the checklist, asset maintenance and time period rules you need' })}</li>
+        )}
+        {pausedClocks > 0 && (
+          <li>{t('importExport.tenantImport.next.clocks', {
+            defaultValue: 'Check the tickets whose SLA clock arrived paused ({{number}}). A clock runs again when its ticket is moved to a status that does not pause the SLA, or when the ticket stops waiting for the client, as long as nothing else keeps it paused',
+            number: formatMigrationCount(pausedClocks, i18n.language) })}</li>
         )}
       </ul>
     </Section>

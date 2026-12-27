@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 import { ApiBaseController } from './ApiBaseController';
 import { InventoryService } from '../services/InventoryService';
-import { runWithTenant } from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { hasPermission } from '../../auth/rbac';
 import { resolveAssetAuthorizationRecords } from '@alga-psa/assets/lib/assetReadAuthorization';
 import { projectApiResourceRead, type AuthorizedProjection } from './authorizationKernel';
@@ -59,7 +59,7 @@ export class ApiInventoryController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, action);
           return handler(apiRequest);
         });

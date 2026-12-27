@@ -17,7 +17,7 @@ vi.mock('./paymentActions', () => ({
 }));
 
 vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({
-  getPortalDomainStatusForTenant: vi.fn(async () => ({ status: 'none' })),
+  getPortalDomainForTenant: vi.fn(async () => ({ status: 'none' })),
 }));
 
 vi.mock('@alga-psa/db', () => ({

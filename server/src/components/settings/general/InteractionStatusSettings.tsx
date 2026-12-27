@@ -4,7 +4,6 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Plus, MoreVertical } from "lucide-react";
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { getStatuses, deleteStatus, updateStatus } from '@alga-psa/reference-data/actions/status-actions/statusActions';
 import { isStatusActionError, statusActionErrorMessage } from '@alga-psa/reference-data/actions/status-actions/statusActionErrors';
 import { importReferenceData, getAvailableReferenceData, checkImportConflicts, type ImportConflict } from '@alga-psa/reference-data/actions/referenceDataActions';
@@ -12,6 +11,7 @@ import { IStatus, IStandardStatus } from '@alga-psa/types';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { ColumnDefinition } from '@alga-psa/types';
 import { toast } from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
@@ -261,11 +261,13 @@ const InteractionStatusSettings = (): React.JSX.Element => {
       title: t('interactions.statuses.table.name'),
       dataIndex: 'name',
       width: '25%',
+      minWidth: '140px',
     },
     {
       title: t('interactions.statuses.table.status'),
       dataIndex: 'is_closed',
       width: '35%',
+      minWidth: '240px',
       render: (value, record) => (
         <div className="flex items-center space-x-2 text-gray-500">
           <span className="text-sm mr-2">
@@ -289,6 +291,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
       title: t('interactions.statuses.table.default'),
       dataIndex: 'is_default',
       width: '20%',
+      minWidth: '190px',
       render: (_, record) => (
         <div className="flex items-center space-x-2 text-gray-500">
           <Switch
@@ -310,6 +313,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
       title: t('interactions.statuses.table.order'),
       dataIndex: 'order_number',
       width: '10%',
+      minWidth: '110px',
       render: (value) => value || 0,
     },
     {
@@ -357,15 +361,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
   ];
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
-      <Alert variant="info" className="mb-4">
-        <AlertDescription>
-          {t('interactions.statuses.alert')}
-        </AlertDescription>
-      </Alert>
-
-      <h3 className="text-lg font-semibold mb-4 text-gray-800">{t('interactions.statuses.title')}</h3>
-
+    <SettingsSection title={t('interactions.statuses.title')} description={t('interactions.statuses.description')}>
       <DataTable
         id="interaction-statuses-table"
         data={statuses.filter(s => s.status_type === STATUS_TYPE).sort((a, b) => (a.order_number || 0) - (b.order_number || 0))}
@@ -377,14 +373,13 @@ const InteractionStatusSettings = (): React.JSX.Element => {
         onItemsPerPageChange={handlePageSizeChange}
       />
 
-      <div className="mt-4 flex gap-2">
+      <SettingsRow>
         <Button
           id='add-interaction-status-button'
           onClick={() => {
             setEditingStatus(null);
             setShowStatusDialog(true);
           }}
-          className="bg-primary-500 text-white hover:bg-primary-600"
         >
           <Plus className="h-4 w-4 mr-2" /> {t('interactions.statuses.actions.addStatus')}
         </Button>
@@ -395,7 +390,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
         >
           {t('interactions.statuses.actions.importStandard')}
         </Button>
-      </div>
+      </SettingsRow>
 
       {/* Status Dialog */}
       <StatusDialog
@@ -457,7 +452,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
         itemType={t('interactions.statuses.table.status')}
         onConfirm={confirmDeleteStatus}
       />
-    </div>
+    </SettingsSection>
   );
 };
 

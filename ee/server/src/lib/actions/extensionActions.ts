@@ -6,9 +6,10 @@ import { tenantDb, withTransaction } from '@alga-psa/db'
 import { ExtensionRegistry } from '../extensions/registry'
 import { ExtensionStorageService } from '../extensions/storage/storageService'
 import logger from '@alga-psa/core/logger'
-import { Extension, ExtensionManifest } from '../extensions/types'
+import { Extension } from '../extensions/types'
 import { Knex } from 'knex'
 import { withAuth, hasPermission } from '@alga-psa/auth'
+import type { IUserWithRoles } from '@alga-psa/types'
 import {
   deleteInstallSecretsRecord,
   getInstallConfig,
@@ -21,6 +22,24 @@ import { toggleExtensionV2, uninstallExtensionV2 } from './extRegistryV2Actions'
 /**
  * Server actions for extension management
  */
+
+const INSUFFICIENT_PERMISSIONS = 'Insufficient permissions'
+
+/** On failure `error` is for the user: withAuth translates it through `messageKey`. */
+type ExtensionSettingsResult = { success: boolean; error?: string; messageKey?: string }
+
+const failure = (error: string, messageKey: string): ExtensionSettingsResult => ({ success: false, error, messageKey })
+const permissionFailure = () => failure(INSUFFICIENT_PERMISSIONS, 'common:errors.auth.insufficientPermissions')
+const notFoundFailure = () => failure('Extension not found', 'msp/extensions:settings.notFound')
+const saveFailure = () => failure('Failed to save extension settings.', 'msp/extensions:messages.saveSettingsFailed')
+const resetFailure = () => failure('Failed to reset extension settings.', 'msp/extensions:messages.resetSettingsFailed')
+const secretsFailure = () => failure('Failed to update extension secrets.', 'msp/extensions:messages.updateSecretsFailed')
+
+/** Extension settings and secrets are for staff holding the permission, never for client-portal users. */
+async function hasExtensionAccess(user: IUserWithRoles, action: 'read' | 'write', knex: Knex): Promise<boolean> {
+  if (user.user_type === 'client') return false
+  return hasPermission(user, 'extension', action, knex)
+}
 
 /**
  * Fetch all extensions for the current tenant
@@ -194,66 +213,11 @@ export async function uninstallExtension(extensionId: string): Promise<{ success
 }
 
 /**
- * Install an extension from uploaded file
- */
-export const installExtension = withAuth(async (user, { tenant }, formData: FormData): Promise<{ success: boolean; message: string; extensionId?: string }> => {
-  const { knex } = await createTenantKnex()
-
-  try {
-    const file = formData.get('extension') as File
-    if (!file) {
-      return { success: false, message: 'No file provided' }
-    }
-    
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      // In a real implementation, this would:
-      // 1. Extract and validate the extension package
-      // 2. Parse the manifest
-      // 3. Validate permissions and dependencies
-      // 4. Store the extension files
-      // 5. Register the extension
-      
-      // For now, we'll simulate this process
-      const registry = new ExtensionRegistry(trx)
-      
-      // Mock manifest - in reality this would be parsed from the uploaded file
-      const mockManifest: ExtensionManifest = {
-        name: file.name.replace(/\.(zip|tgz|tar\.gz)$/i, ''),
-        version: '1.0.0',
-        description: 'Uploaded extension',
-        author: 'Unknown',
-        main: 'index.js',
-        components: [],
-        permissions: [],
-        settings: []
-      }
-      
-      const extension = await registry.registerExtension(mockManifest, {
-        tenant_id: tenant
-      })
-      
-      logger.info('Extension installed', { extensionId: extension.id, name: mockManifest.name })
-      
-      // Revalidate the extensions page
-      revalidatePath('/msp/settings/extensions')
-      
-      return {
-        success: true,
-        message: 'Extension installed successfully',
-        extensionId: extension.id
-      }
-    })
-  } catch (error) {
-    logger.error('Failed to install extension', { error })
-    return { success: false, message: 'Failed to install extension' }
-  }
-})
-
-/**
  * Get extension settings
  */
 export const getExtensionSettings = withAuth(async (user, { tenant }, extensionId: string): Promise<Record<string, any> | null> => {
   const { knex } = await createTenantKnex()
+  if (!(await hasExtensionAccess(user, 'read', knex))) throw new Error(INSUFFICIENT_PERMISSIONS)
 
   const installConfig = await lookupInstallConfig(tenant, extensionId)
   if (installConfig) {
@@ -280,8 +244,11 @@ export const updateExtensionSettings = withAuth(async (
   { tenant },
   extensionId: string,
   settings: Record<string, any>
-): Promise<{ success: boolean; message: string }> => {
+): Promise<ExtensionSettingsResult> => {
   const { knex } = await createTenantKnex()
+  if (!(await hasExtensionAccess(user, 'write', knex))) {
+    return permissionFailure()
+  }
 
   const installConfig = await lookupInstallConfig(tenant, extensionId)
   if (installConfig) {
@@ -293,10 +260,10 @@ export const updateExtensionSettings = withAuth(async (
         providers: installConfig.providers,
       })
       revalidatePath(`/msp/settings/extensions/${extensionId}/settings`)
-      return { success: true, message: 'Settings updated successfully' }
+      return { success: true }
     } catch (error) {
       logger.error('Failed to update extension install config', { extensionId, error })
-      return { success: false, message: 'Failed to update settings' }
+      return saveFailure()
     }
   }
   
@@ -306,7 +273,7 @@ export const updateExtensionSettings = withAuth(async (
       const extension = await registry.getExtension(extensionId, { tenant_id: tenant })
       
       if (!extension) {
-        return { success: false, message: 'Extension not found' }
+        return notFoundFailure()
       }
       
       const storageService = new ExtensionStorageService(extensionId, tenant, trx)
@@ -317,19 +284,22 @@ export const updateExtensionSettings = withAuth(async (
       // Revalidate the extension settings page
       revalidatePath(`/msp/settings/extensions/${extensionId}/settings`)
       
-      return { success: true, message: 'Settings updated successfully' }
+      return { success: true }
     })
   } catch (error) {
     logger.error('Failed to update extension settings', { extensionId, error })
-    return { success: false, message: 'Failed to update settings' }
+    return saveFailure()
   }
 })
 
 /**
  * Reset extension settings to default
  */
-export const resetExtensionSettings = withAuth(async (user, { tenant }, extensionId: string): Promise<{ success: boolean; message: string }> => {
+export const resetExtensionSettings = withAuth(async (user, { tenant }, extensionId: string): Promise<ExtensionSettingsResult> => {
   const { knex } = await createTenantKnex()
+  if (!(await hasExtensionAccess(user, 'write', knex))) {
+    return permissionFailure()
+  }
 
   const installConfig = await lookupInstallConfig(tenant, extensionId)
   if (installConfig) {
@@ -341,10 +311,10 @@ export const resetExtensionSettings = withAuth(async (user, { tenant }, extensio
         providers: installConfig.providers,
       })
       revalidatePath(`/msp/settings/extensions/${extensionId}/settings`)
-      return { success: true, message: 'Settings reset to default' }
+      return { success: true }
     } catch (error) {
       logger.error('Failed to reset extension install config', { extensionId, error })
-      return { success: false, message: 'Failed to reset settings' }
+      return resetFailure()
     }
   }
   
@@ -354,7 +324,7 @@ export const resetExtensionSettings = withAuth(async (user, { tenant }, extensio
       const extension = await registry.getExtension(extensionId, { tenant_id: tenant })
       
       if (!extension) {
-        return { success: false, message: 'Extension not found' }
+        return notFoundFailure()
       }
       
       const storageService = new ExtensionStorageService(extensionId, tenant, trx)
@@ -365,11 +335,11 @@ export const resetExtensionSettings = withAuth(async (user, { tenant }, extensio
       // Revalidate the extension settings page
       revalidatePath(`/msp/settings/extensions/${extensionId}/settings`)
       
-      return { success: true, message: 'Settings reset to default' }
+      return { success: true }
     })
   } catch (error) {
     logger.error('Failed to reset extension settings', { extensionId, error })
-    return { success: false, message: 'Failed to reset settings' }
+    return resetFailure()
   }
 })
 
@@ -380,6 +350,9 @@ export interface ExtensionSecretsMetadata {
 }
 
 export const getExtensionSecretsMetadata = withAuth(async (user, { tenant }, extensionId: string): Promise<ExtensionSecretsMetadata | null> => {
+  const { knex } = await createTenantKnex()
+  if (!(await hasExtensionAccess(user, 'read', knex))) throw new Error(INSUFFICIENT_PERMISSIONS)
+
   const installConfig = await lookupInstallConfig(tenant, extensionId)
   if (!installConfig) {
     return null
@@ -398,17 +371,22 @@ export const updateExtensionSecrets = withAuth(async (
   extensionId: string,
   secrets: Record<string, string>,
   options?: { clear?: boolean; expiresAt?: Date | string | null }
-): Promise<{ success: boolean; message: string }> => {
+): Promise<ExtensionSettingsResult> => {
+  const { knex } = await createTenantKnex()
+  if (!(await hasExtensionAccess(user, 'write', knex))) {
+    return permissionFailure()
+  }
+
   const installConfig = await lookupInstallConfig(tenant, extensionId)
   if (!installConfig) {
-    return { success: false, message: 'Extension install not found' }
+    return notFoundFailure()
   }
 
   try {
     if (options?.clear) {
       await deleteInstallSecretsRecord({ installId: installConfig.installId, tenantId: tenant })
       revalidatePath(`/msp/settings/extensions/${extensionId}/settings`)
-      return { success: true, message: 'Secrets cleared successfully' }
+      return { success: true }
     }
 
     const entries = Object.entries(secrets).reduce<Record<string, string>>((acc, [key, value]) => {
@@ -419,7 +397,7 @@ export const updateExtensionSecrets = withAuth(async (
     }, {})
 
     if (Object.keys(entries).length === 0) {
-      return { success: true, message: 'No secret changes detected' }
+      return { success: true }
     }
 
     await upsertInstallSecretsRecord({
@@ -430,10 +408,10 @@ export const updateExtensionSecrets = withAuth(async (
     })
 
     revalidatePath(`/msp/settings/extensions/${extensionId}/settings`)
-    return { success: true, message: 'Secrets updated successfully' }
+    return { success: true }
   } catch (error) {
     logger.error('Failed to update extension secrets', { extensionId, error })
-    return { success: false, message: 'Failed to update secrets' }
+    return secretsFailure()
   }
 })
 

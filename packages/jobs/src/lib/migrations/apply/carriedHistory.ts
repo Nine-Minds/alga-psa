@@ -124,18 +124,32 @@ export const TICKET_RENUMBERED = 'TICKET_RENUMBERED';
  * the number customers quote. Only when a ticket here has that number already does it get the
  * next free one, never a number another packaged ticket still needs.
  */
-export async function restoredTicketNumber(trx: Knex.Transaction, context: ApplierContext, sourceNumber: string | null)
+export function restoredTicketNumber(trx: Knex.Transaction, context: ApplierContext, sourceNumber: string | null)
   : Promise<{ number: string; warnings: string[] }> {
+  return restoredNumber(trx, context, sourceNumber, { entity: 'tickets', field: 'source_ticket_number', table: 'tickets', column: 'ticket_number', sequence: 'TICKET', note: TICKET_RENUMBERED });
+}
+
+async function restoredNumber(trx: Knex.Transaction, context: ApplierContext, sourceNumber: string | null, kind: {
+  entity: 'tickets' | 'projects'; field: string; table: string; column: string; sequence: 'TICKET' | 'PROJECT'; note: typeof TICKET_RENUMBERED | typeof PROJECT_RENUMBERED;
+}): Promise<{ number: string; warnings: string[] }> {
   const own = tenantDb(trx, context.tenant);
-  const taken = async (number: string) => Boolean(await own.table('tickets').where({ ticket_number: number }).first('ticket_id'));
+  const taken = async (number: string) => Boolean(await own.table(kind.table).where({ [kind.column]: number }).first(kind.column));
   if (sourceNumber && !await taken(sourceNumber)) return { number: sourceNumber, warnings: [] };
   const packaged = async (number: string) => Boolean(await own.table('migration_staged_records')
-    .where({ migration_job_id: context.migrationJobId, entity_type: 'tickets' })
-    .whereRaw("payload->>'source_ticket_number' = ?", [number]).first('package_record_id'));
+    .where({ migration_job_id: context.migrationJobId, entity_type: kind.entity })
+    .whereRaw('payload->>? = ?', [kind.field, number]).first('package_record_id'));
   let number: string;
-  do number = await SharedNumberingService.getNextNumber('TICKET', { knex: trx, tenant: context.tenant });
+  do number = await SharedNumberingService.getNextNumber(kind.sequence, { knex: trx, tenant: context.tenant });
   while (await taken(number) || await packaged(number));
-  return { number, warnings: sourceNumber ? [importNote(TICKET_RENUMBERED, `${sourceNumber} → ${number}`)] : [] };
+  return { number, warnings: sourceNumber ? [importNote(kind.note, `${sourceNumber} → ${number}`)] : [] };
+}
+
+/** The warning that names a restored project whose own number was in use here. */
+export const PROJECT_RENUMBERED = 'PROJECT_RENUMBERED';
+
+/** The same for a project. */
+export function restoredProjectNumber(trx: Knex.Transaction, context: ApplierContext, sourceNumber: string | null): Promise<{ number: string; warnings: string[] }> {
+  return restoredNumber(trx, context, sourceNumber, { entity: 'projects', field: 'number', table: 'projects', column: 'project_number', sequence: 'PROJECT', note: PROJECT_RENUMBERED });
 }
 
 export interface CarriedCommentAuthor {
