@@ -8,7 +8,13 @@ import { ChevronRight } from "lucide-react";
 import { Button } from "@alga-psa/ui/components/Button";
 import { DatePicker } from "@alga-psa/ui/components/DatePicker";
 import { UnitOfMeasureInput } from "@alga-psa/ui/components/UnitOfMeasureInput";
-import { currencyFractionDigits, toCalendarDateString } from "@alga-psa/core";
+import {
+  currencyFractionDigits,
+  fromMinorUnits,
+  minorUnitsToPlainDecimalText,
+  toCalendarDateString,
+  toMinorUnits,
+} from "@alga-psa/core";
 import { labelForUnitCode } from "@alga-psa/core/unitOfMeasure";
 import { dateFromString, dateToString } from "@alga-psa/ui/lib/dateInput";
 import { cn } from "@alga-psa/ui/lib/utils";
@@ -124,8 +130,8 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
       return;
     }
     const parsed = Number.parseFloat(text);
-    if (!Number.isNaN(parsed)) {
-      onCommit(Math.round(parsed * 100));
+    if (Number.isFinite(parsed)) {
+      onCommit(toMinorUnits(parsed, undefined, currencyCode));
     }
   };
 
@@ -136,13 +142,13 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
         type="button"
         aria-label={label}
         onClick={() => {
-          setText(cents !== null ? (cents / 100).toFixed(2) : "");
+          setText(cents !== null ? minorUnitsToPlainDecimalText(cents, undefined, currencyCode) : "");
           setEditing(true);
         }}
         className="ml-auto rounded border border-dashed border-transparent px-1 py-px font-mono text-xs text-[rgb(var(--color-text-800))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
       >
         {cents !== null
-          ? formatCurrency(cents / 100, currencyCode)
+          ? formatCurrency(fromMinorUnits(cents, undefined, currencyCode), currencyCode)
           : (emptyLabel ??
             t("contractSimulator.scenario.catalogRate", {
               defaultValue: "Catalog rate",
@@ -160,7 +166,7 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
         id={`${id}-input`}
         aria-label={label}
         type="number"
-        step="0.01"
+        step={fromMinorUnits(1, undefined, currencyCode)}
         autoFocus
         value={text}
         onChange={(event) => setText(event.target.value)}
@@ -186,6 +192,7 @@ const serviceRateEditor = (
   currencyCode: string,
   onRateChange: ScenarioPanelProps["onRateChange"],
   label: string,
+  unavailableLabel: string,
 ): React.ReactNode => {
   const configuration = service.configuration;
   if (configuration.configuration_type === "Hourly") {
@@ -211,9 +218,8 @@ const serviceRateEditor = (
       <InlineRateEditor
         id={`edit-rate-${line.key}-${service.service_id}`}
         label={label}
-        cents={
-          usageCustomRate(service) ?? service.default_rate
-        }
+        cents={usageCustomRate(service) ?? service.default_rate}
+        emptyLabel={unavailableLabel}
         suffix={`/${configuration.unit_of_measure}`}
         currencyCode={currencyCode}
         onCommit={(cents) =>
@@ -1129,6 +1135,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           currencyCode,
                           onRateChange,
                           rateLabel,
+                          t("common.empty.notAvailable", { defaultValue: "N/A" }),
                         )
                       );
                     return (
