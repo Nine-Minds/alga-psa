@@ -44,9 +44,6 @@
   "ee/server/src/components/assets/AssetPatchStatusSection.tsx": {
     "ui-raw-button": 1
   },
-  "ee/server/src/components/assets/AssetSoftwareInventory.tsx": {
-    "ui-raw-button": 1
-  },
   "ee/server/src/components/billing/simulator/AssumptionsPanel.tsx": {
     "ui-raw-button": 1
   },

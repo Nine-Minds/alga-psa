@@ -109,14 +109,16 @@ export const AMP_210_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   asset_maintenance_occurrences: ['closer_package_record_id'],
   billing_profiles: ['no_invoice_copies'],
 };
-const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS];
+// Early 2.10 producers already wrote this table without these optional details.
+const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, {
+  software_installations: ['architecture', 'last_installed_at'],
+}];
 
 /**
- * Columns added by a minor version after the one that introduced their table.
+ * Columns added after a table was introduced.
  * A package written by an older producer legitimately lacks them, so the
  * validator's exact column-set check treats them as optional and readers
- * select only the columns a file actually has. Tables introduced whole by the
- * current minor have no entry: their column set is exact.
+ * select only the columns a file actually has.
  */
 export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
   [...new Set(ADDITIVE_COLUMNS.flatMap(columns => Object.keys(columns)))]

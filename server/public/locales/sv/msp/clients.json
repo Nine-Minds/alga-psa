@@ -2392,6 +2392,7 @@
   "clientSoftware": {
     "columns": {
       "assets": "Tillgångar",
+      "installs": "Installationer",
       "lastSeen": "Senast sedd",
       "title": "Titel",
       "versions": "Versioner"

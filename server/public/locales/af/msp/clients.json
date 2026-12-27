@@ -2392,6 +2392,7 @@
   "clientSoftware": {
     "columns": {
       "assets": "Bates",
+      "installs": "Installasies",
       "lastSeen": "Laas gesien",
       "title": "Titel",
       "versions": "Weergawes"

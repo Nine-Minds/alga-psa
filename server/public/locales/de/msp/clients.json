@@ -2392,6 +2392,7 @@
   "clientSoftware": {
     "columns": {
       "assets": "Assets",
+      "installs": "Installationen",
       "lastSeen": "Zuletzt gesehen",
       "title": "Titel",
       "versions": "Versionen"

@@ -37,16 +37,16 @@ exports.up = async function up(knex) {
     }
   }
 
-  await knex.raw('ALTER TABLE public.assets ADD COLUMN software_inventory_observed_at timestamptz');
+  await knex.raw('ALTER TABLE public.assets ADD COLUMN IF NOT EXISTS software_inventory_observed_at timestamptz');
   // DDL defaults backfill both visible shard rows and any stale coordinator heap.
   // The old PK already guarantees each legacy key is unique within its scope.
   await knex.raw(`
     ALTER TABLE public.asset_software
-      ADD COLUMN install_id uuid NOT NULL DEFAULT gen_random_uuid(),
-      ADD COLUMN install_key varchar(67) NOT NULL DEFAULT 'legacy',
-      ADD COLUMN inventory_source varchar(32),
-      ADD COLUMN architecture text,
-      ADD COLUMN last_installed_at timestamptz
+      ADD COLUMN IF NOT EXISTS install_id uuid NOT NULL DEFAULT gen_random_uuid(),
+      ADD COLUMN IF NOT EXISTS install_key varchar(67) NOT NULL DEFAULT 'legacy',
+      ADD COLUMN IF NOT EXISTS inventory_source varchar(32),
+      ADD COLUMN IF NOT EXISTS architecture text,
+      ADD COLUMN IF NOT EXISTS last_installed_at timestamptz
   `);
   await knex.raw(`
     ALTER TABLE public.asset_software

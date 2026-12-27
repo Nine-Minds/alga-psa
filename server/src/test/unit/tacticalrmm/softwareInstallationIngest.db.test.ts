@@ -17,7 +17,6 @@ let tenant: string;
 let assetId: string;
 let softwareId: string;
 let db: Knex;
-let deletionConnection: Knex | undefined;
 
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => fn }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
@@ -31,16 +30,6 @@ vi.mock('@alga-psa/db', async importOriginal => ({
 vi.mock('@/lib/db', () => ({ createTenantKnex: async () => ({ knex: trx }) }));
 vi.mock('@alga-psa/assets/actions/assetActions', () => ({ createAsset: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn() }));
-vi.mock('@alga-psa/db/admin', () => ({
-  getAdminConnection: async () => deletionConnection ?? trx,
-  refreshAdminConnection: async () => deletionConnection ?? trx,
-}));
-vi.mock('@temporalio/activity', () => ({
-  Context: { current: () => ({ log: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() } }) },
-}));
-const upload = vi.hoisted(() => vi.fn());
-vi.mock('@ee/lib/storage/s3-client', () => ({ getBucket: () => 'fixture-bucket', putObject: upload }));
-vi.mock('@ee/lib/storage/s3-client.js', () => ({ getBucket: () => 'fixture-bucket', putObject: upload }));
 vi.mock('@ee/lib/integrations/ninjaone/ninjaOneClient', () => ({
   createNinjaOneClient: async () => ({ getDeviceSoftware: upstream.fetchSoftware }),
 }));
@@ -107,7 +96,6 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   if (trx && !trx.isCompleted()) await trx.rollback();
-  deletionConnection = undefined;
 });
 afterAll(async () => { await db?.destroy(); });
 
@@ -355,58 +343,8 @@ it('imports portable installation rows independently even with identical version
   expect(first.targetEntityId).not.toBe(second.targetEntityId);
   expect(await installs()).toEqual(expect.arrayContaining([first, second].map(result => expect.objectContaining({
     install_id: result.targetEntityId,
-    install_key: `legacy:${result.targetEntityId}`,
+    install_key: result === first ? expect.stringMatching(/^v1:[0-9a-f]{64}$/) : `legacy:${result.targetEntityId}`,
     version: '1.0',
     is_current: false,
   }))));
 });
-
-it('exports every install and catalog row from both entry points and deletes only the requested tenant', async () => {
-  const otherTenant = randomUUID();
-  const otherClientId = randomUUID();
-  await trx('tenants').insert({
-    tenant: otherTenant, client_name: 'Another tenant', email: `${otherTenant}@example.invalid`, product_code: 'psa',
-  });
-  await trx('clients').insert({ tenant: otherTenant, client_id: otherClientId, client_name: 'Another client' });
-  await insertTestAssets(trx, {
-    tenant: otherTenant, asset_id: assetId, client_id: otherClientId, name: 'Other device',
-    asset_type: 'workstation', asset_tag: 'Software-01', status: 'active',
-  });
-  const catalog = await trx('software_catalog').where({ tenant, software_id: softwareId }).first();
-  await trx('software_catalog').insert({ ...catalog, tenant: otherTenant });
-  await syncAssetSoftwareList(trx, tenant, assetId, [
-    { name: 'Example Runtime', publisher: 'Example Org', version: '1.0' },
-    { name: 'Example Runtime', publisher: 'Example Org', version: '2.0' },
-  ], snapshotAt(1));
-  await syncAssetSoftwareList(trx, tenant, assetId, [
-    { name: 'Example Runtime', publisher: 'Example Org', version: '2.0' },
-  ], snapshotAt(2));
-  const rows = await installs();
-  await trx('asset_software').insert({ ...rows[0], tenant: otherTenant });
-  const { exportTenantData: exportFromServer } = await import('@ee/lib/tenant-management/tenant-export');
-  const { exportTenantData: exportFromTemporal } = await import(
-    '../../../../../ee/temporal-workflows/src/activities/tenant-export-activities'
-  );
-  for (const exportTenant of [exportFromServer, exportFromTemporal]) {
-    expect(await exportTenant({ tenantId: tenant, requestedBy: randomUUID() })).toMatchObject({ success: true });
-    const [, bytes] = upload.mock.lastCall!;
-    const { tables } = JSON.parse(Buffer.from(bytes).toString());
-    expect(tables.software_catalog).toMatchObject([{ tenant, software_id: softwareId }]);
-    expect(tables.asset_software).toHaveLength(2);
-    expect(tables.asset_software).toEqual(expect.arrayContaining(rows.map(row => expect.objectContaining({
-      tenant, install_id: row.install_id, is_current: row.is_current, install_key: row.install_key,
-    }))));
-  }
-
-  const { deleteTenantData } = await import('../../../../../ee/temporal-workflows/src/activities/tenant-deletion-activities');
-  await trx.commit();
-  deletionConnection = db;
-  try {
-    const result = await deleteTenantData(tenant, randomUUID());
-    expect(result.success, JSON.stringify(result.tableErrors ?? result.error)).toBe(true);
-    expect(await db('asset_software').where({ tenant, asset_id: assetId })).toEqual([]);
-    expect(await db('asset_software').where({ tenant: otherTenant, asset_id: assetId })).toHaveLength(1);
-  } finally {
-    await deleteTenantData(otherTenant, randomUUID());
-  }
-}, 30_000);

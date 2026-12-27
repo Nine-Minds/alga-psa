@@ -176,12 +176,16 @@ async function resolveSoftwareCatalogIds(
   return { ids, created };
 }
 
-function identityTuple(source: InventorySource, fields: Partial<InstallFields>): string {
+function identityTuple(source: InventorySource | null, fields: Partial<InstallFields>): string {
   return JSON.stringify([source, ...identityColumns.map(column => fields[column] || null)]);
 }
 
 function installationKey(tuple: string): string {
   return 'v1:' + createHash('sha256').update(tuple).digest('hex');
+}
+
+export function unboundSoftwareInstallationKey(fields: Partial<InstallFields>): string | undefined {
+  if (identityColumns.some(column => fields[column])) return installationKey(identityTuple(null, fields));
 }
 
 function observation(item: SoftwareInventoryItem, explicitNulls: boolean): Observation {
@@ -211,11 +215,11 @@ function assertIdentity(existing: StoredInstall, tuple: string) {
   }
 }
 
-function isLegacyInstallation(row: StoredInstall) {
-  return row.inventory_source === null && (row.install_key === 'legacy' || row.install_key.startsWith('legacy:'));
+function isUnboundInstallation(row: StoredInstall) {
+  return row.inventory_source === null;
 }
 
-function compatibleLegacy(row: StoredInstall, fields: Observation) {
+function compatibleUnbound(row: StoredInstall, fields: Observation) {
   const known = identityColumns.filter(column => row[column]);
   return known.length > 0 && known.every(column => row[column] === fields[column]);
 }
@@ -243,10 +247,10 @@ function matchReplacement(candidates: Candidate[], stored: StoredInstall[]): Map
     let compatible = stored.filter(row => identityColumns.every(column =>
       candidate.fields[column] == null || candidate.fields[column] === row[column]));
     if (!compatible.length) {
-      // Legacy rows may lack identity fields. Promote one only when its
+      // Unbound rows may lack identity fields. Promote one only when its
       // known values agree with a single observation in this snapshot.
-      compatible = stored.filter(row => isLegacyInstallation(row) && compatibleLegacy(row, candidate.fields)
-        && candidates.filter(other => compatibleLegacy(row, other.fields)).length === 1);
+      compatible = stored.filter(row => isUnboundInstallation(row) && compatibleUnbound(row, candidate.fields)
+        && candidates.filter(other => compatibleUnbound(row, other.fields)).length === 1);
     }
     if (compatible.length) pending.set(candidate, compatible);
   }
@@ -428,9 +432,9 @@ export async function syncAssetSoftwareList(
 
       let existing = manualReplacement ? replacementMatches.get(candidate) : target ?? exact;
       if (!existing && !manualReplacement && options.replace !== false) {
-        const legacy = stored.filter(row => isLegacyInstallation(row) && compatibleLegacy(row, fields)
-          && siblings.filter(other => compatibleLegacy(row, other.fields)).length === 1);
-        if (legacy.length === 1) [existing] = legacy;
+        const unbound = stored.filter(row => isUnboundInstallation(row) && compatibleUnbound(row, fields)
+          && siblings.filter(other => compatibleUnbound(row, other.fields)).length === 1);
+        if (unbound.length === 1) [existing] = unbound;
       }
 
       const inventorySource = existing?.inventory_source ?? source;

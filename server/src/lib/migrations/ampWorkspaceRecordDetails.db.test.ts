@@ -1,13 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_BILLING_TABLES, workspaceFields, type AmpEntityType, type AmpTable } from '@alga-psa/migration-spec';
-import { AmpSqliteReader } from '@alga-psa/migration-sdk';
+import { AmpPackageBuilder, AmpSqliteReader } from '@alga-psa/migration-sdk';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
+import { syncAssetSoftwareList } from '@alga-psa/shared/rmm/softwareInventory';
+import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
 
 /**
  * Everything AMP 2.10 carries, from the export screen of one tenant to the confirmed import into another that was
@@ -174,7 +176,8 @@ const CARRIED_BEFORE: Readonly<Record<string, string>> = {
 const LEFT_BEHIND: ReadonlyArray<readonly [reason: string, columns: Readonly<Record<string, string>>]> = [
   ['computed from a column that travels, or given here', { organizations: 'asset_prefix_normalized', contact_email_labels: 'normalized_label', contact_emails: 'normalized_email_address', contact_phone_labels: 'normalized_label',
     contact_phones: 'normalized_phone_number', software: 'normalized_name', project_phases: 'wbs_code', projects: 'completion_timestamps wbs_code', work_items: 'status_id wbs_code', ticket_comments: 'markdown_content',
-    assets: 'asset_tag_claim_key asset_tag_legacy_exempt asset_tag_legacy_key asset_tag_managed asset_tag_normalized asset_tag_unmanaged_policy', workspaces: 'asset_tag_claims_required' }],
+    assets: 'asset_tag_claim_key asset_tag_legacy_exempt asset_tag_legacy_key asset_tag_managed asset_tag_normalized asset_tag_unmanaged_policy', workspaces: 'asset_tag_claims_required',
+    software_installations: 'install_key' }],
   ['a global row of the product, which has another identity in another installation; its name travels', { project_states: 'standard_status_id', service_types: 'standard_service_type_id', interaction_kinds: 'system_type_id',
     work_categories: 'standard_category_id', documents: 'shared_type_id' }],
   ['sign-in, sessions and licenses', { people: `auth_method client_portal_entra_metadata hashed_password icon is_google_user last_login_at last_login_method needs_contact_association seat_reader two_factor_enabled
@@ -183,7 +186,8 @@ const LEFT_BEHIND: ReadonlyArray<readonly [reason: string, columns: Readonly<Rec
   ['state of an email, meeting or monitoring provider, which is connected again', { appointments: 'is_authenticated online_meeting_id online_meeting_provider online_meeting_url', conversation_threads: 'email_message_id email_provider_thread_id email_references',
     tickets: 'email_metadata', ticket_comments: 'metadata', meeting_artifacts: 'content_url created_date_time provider_artifact_id', meetings: `co_managed_sync_action co_managed_sync_attempted_at co_managed_sync_attempts co_managed_sync_last_error
       co_managed_sync_operation_id co_managed_sync_requested_at error_code join_url last_fetch_at organizer_upn organizer_user_id provider_event_id provider_meeting_id recording_fetch_attempts`,
-    assets: 'agent_status last_rmm_sync_at last_seen_at rmm_device_id rmm_organization_id rmm_provider', asset_facts: 'integration_id is_available last_synced_at provider source_updated_at', asset_mobile_devices: 'last_check_in',
+    assets: 'agent_status last_rmm_sync_at last_seen_at rmm_device_id rmm_organization_id rmm_provider software_inventory_observed_at', software_installations: 'inventory_source',
+    asset_facts: 'integration_id is_available last_synced_at provider source_updated_at', asset_mobile_devices: 'last_check_in',
     asset_servers: `agent_version antivirus_product antivirus_status cpu_usage_percent current_user disk_usage failed_patches installed_services lan_ip last_patch_scan_at last_reboot_at memory_usage_percent memory_used_gb pending_os_patches
       pending_patches pending_software_patches primary_ip uptime_seconds wan_ip`,
     asset_workstations: `agent_version antivirus_product antivirus_status cpu_utilization_percent current_user disk_usage failed_patches lan_ip last_login last_patch_scan_at last_reboot_at memory_usage_percent memory_used_gb pending_os_patches
@@ -198,7 +202,7 @@ const LEFT_BEHIND: ReadonlyArray<readonly [reason: string, columns: Readonly<Rec
     workflow_tasks: 'assigned_roles assigned_users claimed_at claimed_by completed_by context_data event_id execution_id hidden_at hidden_by is_hidden system_task_definition_task_type task_definition_type' }],
   ['who wrote it in another tenant; the name shown travels', { historical_people: 'actor_tenant actor_user_id', work_activity: 'actor_contact_id actor_reference_id actor_type actor_user_id source',
     ticket_comments: 'actor_display_name actor_organization_name actor_reference_id deleted_at', work_messages: 'actor_display_name actor_organization_name actor_reference_id collaboration_revision deleted_at edited_at request_hash' }],
-  ['part of an area that is declared as a whole', { tickets: 'created_from_template_id', assets: 'holder_kind' }],
+  ['part of an area that is declared as a whole', { tickets: 'created_from_template_id', assets: 'holder_kind', conversation_threads: 'conversation_id' }],
   ['dead, nothing reads or writes it', { work_boards: 'display_itil_impact display_itil_urgency' }],
 ];
 /** Left behind for the same reasons, in the Enterprise schema only: directory sync, search indexes, the limit of a license, and which service account wrote a record. */
@@ -297,6 +301,106 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     expect(vi.mocked(publishWorkflowEvent).mock.calls.map(([event]) => event.eventType)).toEqual(['CLIENT_ANNIVERSARY_UPCOMING']);
     for (const table of ['workflow_runs', 'internal_notifications', 'notification_logs', 'email_sending_logs']) expect(await rows(table, target.tenant), table).toEqual([]);
     expect(scheduled).toEqual([]);
+  });
+
+  it.each(['current', 'earlier 2.10'] as const)('restores distinct software installations from a %s package', async format => {
+    const source = await signUp(db, 'community', 'Source inventory');
+    const target = await signUp(db, 'community', 'Restored inventory');
+    const sourceClient = await rows('clients', source.tenant).first('client_id');
+    const [{ asset_id: assetId }] = await insertTestAssets(db, {
+      tenant: source.tenant, client_id: sourceClient.client_id, asset_type: 'workstation',
+      name: 'Portable workstation', asset_tag: 'PORTABLE-1', status: 'active',
+      rmm_provider: 'ninjaone', rmm_device_id: 'source-device',
+    });
+    const title = { name: 'Portable Runtime', publisher: 'Example Org' };
+    const identity = { ...title, version: '1.0', installPath: '/opt/runtime' };
+    const observations = ['amd64', 'arm64'].map(architecture => ({ ...identity, architecture }));
+    const sourceCutoff = new Date('2030-01-01T00:00:00Z');
+    await syncAssetSoftwareList(db, source.tenant, assetId, observations, sourceCutoff, { source: 'ninjaone' });
+    const sourceInstalls = () => rows('asset_software', source.tenant, { asset_id: assetId }).orderBy('install_id');
+    const [{ software_id: softwareId }] = await sourceInstalls();
+    const installed = [new Date('2025-01-01T01:00:00Z'), new Date('2025-02-01T02:00:00Z')];
+    for (const [index, { architecture }] of observations.entries()) {
+      await rows('asset_software', source.tenant, { asset_id: assetId, software_id: softwareId, architecture })
+        .update({ last_installed_at: installed[index], size_bytes: 100 + index });
+    }
+    await rows('asset_software', source.tenant).insert({
+      tenant: source.tenant, asset_id: assetId, software_id: softwareId,
+      install_key: 'legacy', is_current: false, uninstalled_at: new Date('2025-03-01T00:00:00Z'),
+    });
+    const before = await sourceInstalls();
+    const { bytes, path } = await exportPackage(source);
+    const olderPath = join(directory, 'earlier-software.amp');
+    const reader = new AmpSqliteReader(path);
+    try {
+      const portable = reader.allRows('software_installations');
+      expect(new Set(portable.map(row => row.source_record_id))).toHaveProperty('size', 3);
+      expect(portable).toEqual(expect.arrayContaining(observations.map(({ architecture }, index) =>
+        expect.objectContaining({ architecture, last_installed_at: installed[index].toISOString() }))));
+      for (const row of portable) {
+        expect(row).not.toHaveProperty('inventory_source');
+        expect(row).not.toHaveProperty('install_key');
+      }
+      expect(reader.allRows('assets')[0]).not.toHaveProperty('software_inventory_observed_at');
+      if (format === 'earlier 2.10') {
+        const builder = new AmpPackageBuilder(olderPath).begin(reader.manifestRows()[0]);
+        try {
+          for (const table of reader.tableNames()) {
+            if (table !== 'amp_manifest') builder.appendRows(table as AmpTable, reader.allRows(table as AmpTable));
+          }
+          builder.stagingDatabase.exec('ALTER TABLE software_installations DROP COLUMN architecture; ALTER TABLE software_installations DROP COLUMN last_installed_at');
+          builder.finalize();
+        } finally { builder.abort(); }
+      }
+    } finally { reader.close(); }
+
+    const { migrationJobId, review } = await uploadPackage(target, format === 'current' ? bytes : await readFile(olderPath));
+    expect(review.state, JSON.stringify(review.blockers)).toBe('ready');
+    expect(await startTenantImport(migrationJobId, { fingerprint: review.fingerprint, acceptGaps: true, acceptReplacements: true })).toEqual({ ok: true });
+    await work();
+    expect((await rows('migration_record_outcomes', target.tenant, { action: 'failed' })).map(row => row.errors)).toEqual([]);
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+
+    const device = await rows('assets', target.tenant, { name: 'Portable workstation' }).first();
+    expect(device).toMatchObject({ software_inventory_observed_at: null, rmm_provider: null, rmm_device_id: null });
+    expect(device.asset_id).not.toBe(assetId);
+    const catalog = await rows('software_catalog', target.tenant, { name: title.name, publisher: title.publisher }).first();
+    expect(catalog.software_id).not.toBe(softwareId);
+    const targetInstalls = () => rows('asset_software', target.tenant, { asset_id: device.asset_id }).orderBy('size_bytes');
+    const restored = await targetInstalls();
+    expect(restored).toHaveLength(3);
+    expect(new Set(restored.map(row => row.install_key))).toHaveProperty('size', 3);
+    expect(new Set(restored.map(row => row.install_id))).toHaveProperty('size', 3);
+    for (const row of restored) {
+      expect(row).toMatchObject({ tenant: target.tenant, software_id: catalog.software_id, inventory_source: null });
+      expect(before.map(sourceRow => sourceRow.install_id)).not.toContain(row.install_id);
+      expect(row.install_key).toMatch(/^(v1:[0-9a-f]{64}|legacy:[0-9a-f-]{36})$/);
+    }
+    expect(restored.slice(0, 2)).toMatchObject(observations.map(({ architecture }, index) => ({
+      architecture: format === 'current' ? architecture : null,
+      last_installed_at: format === 'current' ? installed[index] : null,
+      version: '1.0', install_path: '/opt/runtime', size_bytes: String(100 + index), is_current: true,
+    })));
+    expect(restored[2]).toMatchObject({
+      architecture: null, last_installed_at: null, is_current: false,
+      install_key: `legacy:${restored[2].install_id}`,
+      uninstalled_at: new Date('2025-03-01T00:00:00Z'),
+    });
+    if (format === 'current') {
+      expect(restored.slice(0, 2).every(row => row.install_key.startsWith('v1:'))).toBe(true);
+      const observedAt = new Date('2029-01-01T00:00:00Z');
+      expect(await syncAssetSoftwareList(db, target.tenant, device.asset_id, observations, observedAt, { source: 'tacticalrmm' }))
+        .toMatchObject({ applied: true, installed: 0, uninstalled: 0, total_current: 2 });
+      expect((await targetInstalls()).slice(0, 2)).toMatchObject(restored.slice(0, 2).map(row => ({
+        install_id: row.install_id, architecture: row.architecture, last_installed_at: row.last_installed_at,
+        inventory_source: 'tacticalrmm', last_seen_at: observedAt, size_bytes: row.size_bytes,
+      })));
+      expect(await rows('assets', target.tenant, { asset_id: device.asset_id }).first('software_inventory_observed_at'))
+        .toEqual({ software_inventory_observed_at: observedAt });
+    }
+    expect(await sourceInstalls()).toEqual(before);
+    expect(await rows('assets', source.tenant, { asset_id: assetId }).first('software_inventory_observed_at'))
+      .toEqual({ software_inventory_observed_at: sourceCutoff });
   });
 
   // A column added to one of these tables shows up here. Carry it, declare it, or say in the list above why it stays.
