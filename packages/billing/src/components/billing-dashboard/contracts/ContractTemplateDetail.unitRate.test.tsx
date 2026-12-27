@@ -291,8 +291,14 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     expect(document.getElementById('template-currency-code-inline')).toBeNull();
   });
 
-  it("formats each assignment's PO amount in that assignment's own currency", async () => {
+  it('loads linked assignments and shows their total and own currencies', async () => {
     primeTemplate({ unitRate: 25000 });
+    getContractSummaryMock.mockResolvedValue({
+      contractLineCount: 1,
+      totalClientAssignments: 4,
+      activeClientCount: 4,
+      poRequiredCount: 2,
+    });
     getContractAssignmentsMock.mockResolvedValue([
       {
         client_contract_id: 'cc-1', client_id: 'c-1', client_name: 'Acme GBP', start_date: '2026-01-01',
@@ -304,16 +310,41 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
         end_date: null, is_active: true, po_required: true, po_number: 'PO-2', po_amount: 5000,
         currency_code: 'JPY', tenant: 'tenant-1',
       },
+      {
+        client_contract_id: 'cc-3', client_id: 'c-1', client_name: 'Acme GBP', start_date: '2026-02-01',
+        end_date: null, is_active: true, po_required: false, tenant: 'tenant-1',
+      },
+      {
+        client_contract_id: 'cc-4', client_id: 'c-3', client_name: 'Delta', start_date: '2026-02-01',
+        end_date: null, is_active: true, po_required: false, tenant: 'tenant-1',
+      },
     ]);
 
     renderDetail();
 
-    const gbpRow = (await screen.findByText('Acme GBP')).closest('tr') as HTMLElement;
+    const gbpRow = (await screen.findByText('PO-1')).closest('tr') as HTMLElement;
     const jpyRow = (await screen.findByText('Beta JPY')).closest('tr') as HTMLElement;
+    const table = gbpRow.closest('table') as HTMLElement;
+    expect(within(table).getAllByRole('row')).toHaveLength(5);
+    expect(within(table).getAllByText('Acme GBP')).toHaveLength(2);
+    expect(screen.getByText('Total assignments').parentElement).toHaveTextContent('Total assignments4');
+    expect(screen.queryByText('No client contracts are currently using this template.')).not.toBeInTheDocument();
+    expect(getContractAssignmentsMock).toHaveBeenCalledWith('template-1', { includeTemplateAssignments: true });
+    expect(getContractSummaryMock).toHaveBeenCalledWith('template-1', { includeTemplateAssignments: true });
     expect(gbpRow.textContent).toContain('£1,234.00');
     expect(gbpRow.textContent).not.toMatch(/[$€]/);
     expect(jpyRow.textContent).toMatch(/¥|JP¥/);
     expect(jpyRow.textContent).not.toMatch(/[$€£]/);
+  });
+
+  it('shows the existing empty state and zero total for an unused template', async () => {
+    primeTemplate({ unitRate: 25000 });
+
+    renderDetail();
+
+    expect(await screen.findByText('No client contracts are currently using this template.')).toBeInTheDocument();
+    expect(screen.getByText('When client contracts adopt this template they will be listed here with purchase order context.')).toBeInTheDocument();
+    expect(screen.getByText('Total assignments').parentElement).toHaveTextContent('Total assignments0');
   });
 
   it('closes the services manager when the route changes before the next template loads', async () => {

@@ -790,7 +790,32 @@ export interface IContractSummary {
   latestEndDate: string | null;
 }
 
-export const getContractSummary = withAuth(async (user, { tenant }, contractId: string): Promise<IContractSummary | ContractActionError> => {
+interface ContractAssignmentLookupOptions {
+  includeTemplateAssignments?: boolean;
+}
+
+function contractAssignmentsQuery(
+  db: ReturnType<typeof tenantDb>,
+  contractId: string,
+  { includeTemplateAssignments = false }: ContractAssignmentLookupOptions,
+) {
+  const query = db.table('client_contracts as cc');
+  db.tenantJoin(query, 'contracts as co', 'cc.contract_id', 'co.contract_id');
+
+  return query.where((match) => {
+    match.where('cc.contract_id', contractId);
+    if (includeTemplateAssignments) {
+      match.orWhere('cc.template_contract_id', contractId);
+    }
+  });
+}
+
+export const getContractSummary = withAuth(async (
+  user,
+  { tenant },
+  contractId: string,
+  assignmentOptions: ContractAssignmentLookupOptions = {},
+): Promise<IContractSummary | ContractActionError> => {
   try {
     await assertBillingPermission(user, tenant, 'read', 'view contract summary');
     const { knex } = await createTenantKnex();
@@ -868,15 +893,7 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
       'co.status as contract_status',
     ];
 
-    const assignmentsQuery = tenantDb(knex, tenant).table('client_contracts as cc');
-    tenantDb(knex, tenant).tenantJoin(
-      assignmentsQuery,
-      'contracts as co',
-      'cc.contract_id',
-      'co.contract_id',
-    );
-    const assignmentsRaw = await assignmentsQuery
-      .where({ 'cc.contract_id': contractId })
+    const assignmentsRaw = await contractAssignmentsQuery(tenantDb(knex, tenant), contractId, assignmentOptions)
       .select(assignmentColumns);
 
     const assignments = (assignmentsRaw as any[]).map((assignment: any) => ({
@@ -939,7 +956,12 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
   }
 });
 
-export const getContractAssignments = withAuth(async (user, { tenant }, contractId: string): Promise<IContractAssignmentSummary[] | ContractActionError> => {
+export const getContractAssignments = withAuth(async (
+  user,
+  { tenant },
+  contractId: string,
+  assignmentOptions: ContractAssignmentLookupOptions = {},
+): Promise<IContractAssignmentSummary[] | ContractActionError> => {
   try {
     await assertBillingPermission(user, tenant, 'read', 'view contract assignments');
     const { knex } = await createTenantKnex();
@@ -972,16 +994,14 @@ export const getContractAssignments = withAuth(async (user, { tenant }, contract
     ];
 
     const facade = tenantDb(knex, tenant);
-    const query = facade.table('client_contracts as cc');
+    const query = contractAssignmentsQuery(facade, contractId, assignmentOptions);
     facade.tenantJoin(query, 'clients as c', 'cc.client_id', 'c.client_id', { type: 'left' });
     facade.tenantJoin(query, 'default_billing_settings as dbs', 'cc.tenant', 'dbs.tenant', { type: 'left' });
-    facade.tenantJoin(query, 'contracts as co', 'cc.contract_id', 'co.contract_id');
     // Which billing profile this assignment bills — the field that decides
     // where its charges land, so the contract has to be able to state it.
     facade.tenantJoin(query, 'client_billing_profiles as bp', 'cc.billing_profile_id', 'bp.billing_profile_id', { type: 'left' });
 
     const rows = await query
-      .where({ 'cc.contract_id': contractId })
       .select(selection)
       .orderBy('cc.start_date', 'asc');
 

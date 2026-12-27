@@ -574,11 +574,12 @@ const ContractTemplateDetail: React.FC = () => {
       setError(null);
 
       try {
+        const assignmentOptions = { includeTemplateAssignments: true };
         const templateResults = await Promise.all([
           getContractById(id),
-          getContractSummary(id),
+          getContractSummary(id, assignmentOptions),
           getDetailedContractLines(id),
-          getContractAssignments(id),
+          getContractAssignments(id, assignmentOptions),
         ]);
         const expectedLoadError = templateResults.find(isReturnedActionError);
         if (expectedLoadError) {
