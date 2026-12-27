@@ -1,3 +1,4 @@
+import axios, { type AxiosInstance } from 'axios';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -5,7 +6,12 @@ import { createWorkspaceTestDbConnection } from '../../../../../packages/db/test
 import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures';
 import corpus from '../../../../../docs/plans/software-installation-evidence/raw-fixtures.json';
 
-const upstream = vi.hoisted(() => ({ fetchSoftware: vi.fn(), tacticalRequests: [] as string[] }));
+const upstream = vi.hoisted(() => ({
+  fetchSoftware: vi.fn(),
+  tacticalRequests: [] as string[],
+  tacticalStatus: 200,
+  dattoClient: undefined as { listDeviceSoftware: (uid: string) => Promise<any[]> } | undefined,
+}));
 let trx: Knex.Transaction;
 let tenant: string;
 let assetId: string;
@@ -39,24 +45,11 @@ vi.mock('@ee/lib/integrations/ninjaone/ninjaOneClient', () => ({
   createNinjaOneClient: async () => ({ getDeviceSoftware: upstream.fetchSoftware }),
 }));
 vi.mock('@ee/lib/integrations/datto/buildClient', () => ({
-  buildDattoClientForTenant: async () => ({ listDeviceSoftware: upstream.fetchSoftware }),
+  buildDattoClientForTenant: async () => upstream.dattoClient ?? ({ listDeviceSoftware: upstream.fetchSoftware }),
 }));
-vi.mock('@alga-psa/integrations/lib/rmm/tacticalrmm/tacticalApiClient', async importOriginal => ({
-  ...await importOriginal<typeof import('@alga-psa/integrations/lib/rmm/tacticalrmm/tacticalApiClient')>(),
-  TacticalRmmClient: class {
-    async request({ path }: { path: string }) {
-      upstream.tacticalRequests.push(path);
-      return [{ agent: 7, software: await upstream.fetchSoftware() }];
-    }
-    async listAllBeta({ path }: { path: string }) {
-      upstream.tacticalRequests.push(path);
-      return [{ id: 7, agent_id: 'example-device' }];
-    }
-  },
-}));
-
 import { syncAssetSoftwareList } from '@alga-psa/shared/rmm/softwareInventory';
 import { syncDeviceSoftware, syncSoftwareInventory } from '@ee/lib/integrations/ninjaone/sync/softwareSync';
+import { DattoRmmClient } from '@ee/lib/integrations/datto/dattoApiClient';
 import { runDattoRmmSoftwareIngest } from '@ee/lib/integrations/datto/softwareIngest';
 import { ingestTacticalRmmSoftwareInventory } from '@alga-psa/integrations/actions/integrations/tacticalRmmActions';
 
@@ -73,6 +66,18 @@ beforeEach(async () => {
   softwareId = randomUUID();
   upstream.fetchSoftware.mockReset();
   upstream.tacticalRequests.length = 0;
+  upstream.tacticalStatus = 200;
+  upstream.dattoClient = undefined;
+  vi.spyOn(axios, 'create').mockReturnValue({
+    request: async ({ url }: { url: string }) => {
+      upstream.tacticalRequests.push(url);
+      if (url === '/software/') {
+        return { status: upstream.tacticalStatus, data: [{ agent: 7, software: await upstream.fetchSoftware() }] };
+      }
+      if (url === '/beta/v1/agent/') return { status: 200, data: [{ id: 7, agent_id: 'example-device' }] };
+      throw new Error(`Unexpected Tactical request: ${url}`);
+    },
+  } as AxiosInstance);
   await trx('tenants').insert({ tenant, client_name: 'Software fixture', email: `${tenant}@example.invalid`, product_code: 'psa' });
   await trx('clients').insert({
     tenant, client_id: clientId, client_name: 'Software fixture', billing_cycle: 'monthly',
@@ -100,6 +105,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   if (trx && !trx.isCompleted()) await trx.rollback();
   deletionConnection = undefined;
 });
@@ -186,6 +192,84 @@ describe.each(['ninjaone', 'tactical'] as const)('%s software ingest', provider 
       .toEqual(['amd64', 'arm64']);
   });
 });
+
+it('keeps mixed-language Tactical titles separate and stable across replay', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const ingest = () => (ingestTacticalRmmSoftwareInventory as any)({ user_id: 'fixture' }, { tenant });
+  const inventory = [
+    { name: 'Compiler', version: '1' },
+    { name: 'ソフトウェア', version: '1' },
+    { name: 'ソフト管理', version: '1' },
+  ];
+  vi.setSystemTime(snapshotAt(1));
+  upstream.fetchSoftware.mockResolvedValue(inventory);
+  expect(await ingest()).toMatchObject({ success: true, items_created: 3 });
+  const before = await trx('v_asset_software_details').where({ tenant, asset_id: assetId, is_current: true })
+    .select('software_name', 'software_id', 'install_id').orderBy('software_name');
+  expect(new Set(before.map(row => row.software_name))).toEqual(new Set(inventory.map(item => item.name)));
+  expect(new Set(before.map(row => row.software_id)).size).toBe(3);
+
+  vi.setSystemTime(snapshotAt(2));
+  upstream.fetchSoftware.mockResolvedValue([...inventory].reverse());
+  expect(await ingest()).toMatchObject({ success: true, items_created: 0 });
+  expect(await trx('v_asset_software_details').where({ tenant, asset_id: assetId, is_current: true })
+    .select('software_name', 'software_id', 'install_id').orderBy('software_name')).toEqual(before);
+});
+
+it.each(['tactical', 'datto first page', 'datto continuation'])(
+  'preserves inventory, freshness and audit state after HTTP 206 from %s',
+  async provider => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const isTactical = provider === 'tactical';
+    const ingest = () => isTactical
+      ? (ingestTacticalRmmSoftwareInventory as any)({ user_id: 'fixture' }, { tenant })
+      : runDattoRmmSoftwareIngest({ tenant, force: true });
+    const inventory = [{ name: 'Example Runtime', version: '1.0' }, { name: 'Example Runtime', version: '2.0' }];
+    const nextPageUrl = 'https://merlot-api.centrastage.net/api/v2/audit/device/example-device/software?page=2';
+    const request = vi.fn().mockResolvedValue({ status: 200, data: { software: inventory } });
+    upstream.dattoClient = new DattoRmmClient({
+      baseUrl: 'https://merlot-api.centrastage.net',
+      apiKey: 'fixture-api-key',
+      apiSecret: 'fixture-api-secret',
+      http: { request } as unknown as AxiosInstance,
+      tokenStore: { get: async () => ({ token: 'fixture-token', expiresAt: snapshotAt(90).getTime() }), set: async () => {} },
+    });
+    vi.setSystemTime(snapshotAt(1));
+    upstream.fetchSoftware.mockResolvedValue(inventory);
+    expect(await ingest()).toMatchObject({ success: true, items_updated: 1 });
+    const original = await installs();
+    expect(original.filter(row => row.is_current)).toHaveLength(2);
+    const asset = () => trx('assets').where({ tenant, asset_id: assetId }).first('software_inventory_observed_at');
+    const audit = () => trx('tenant_external_entity_mappings').where({
+      tenant, integration_type: 'datto',
+    }).first('metadata');
+    const tacticalSync = () => trx('rmm_integrations').where({ tenant, provider: 'tacticalrmm' }).first('last_sync_at');
+    if (!isTactical) {
+      await trx('tenant_external_entity_mappings').where({ tenant, integration_type: 'datto' })
+        .update({ metadata: { lastAuditDate: '2', softwareIngestedAuditDate: '1' } });
+    }
+    const before = await Promise.all([asset(), audit(), tacticalSync()]);
+
+    vi.setSystemTime(snapshotAt(2));
+    upstream.tacticalStatus = 206;
+    upstream.fetchSoftware.mockResolvedValue([inventory[0]]);
+    request.mockReset();
+    if (provider === 'datto continuation') {
+      request.mockResolvedValueOnce({
+        status: 200, data: { software: [inventory[0]], pageDetails: { nextPageUrl } },
+      });
+    }
+    request.mockResolvedValueOnce({
+      status: 206, data: { software: provider === 'datto continuation' ? [] : [inventory[0]] },
+    });
+    expect(await ingest()).toMatchObject(isTactical
+      ? { success: false, error: expect.stringContaining('Incomplete') }
+      : { items_failed: 1, items_updated: 0, errors: [expect.stringContaining('Incomplete')] });
+    expect(await installs()).toEqual(original);
+    expect(await Promise.all([asset(), audit(), tacticalSync()])).toEqual(before);
+    if (provider === 'datto continuation') expect(request).toHaveBeenCalledTimes(2);
+  },
+);
 
 it('keeps ambiguous legacy metadata historical and fences incomplete and older snapshots', async () => {
   const legacyId = (await installs())[0].install_id;

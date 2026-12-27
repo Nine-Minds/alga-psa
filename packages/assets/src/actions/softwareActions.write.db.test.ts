@@ -387,6 +387,61 @@ describe('asset software writes against the database', () => {
     });
   });
 
+  it('retains sibling IDs and omitted metadata when a PUT reorders partial entries', async () => {
+    const name = 'Compiler';
+    await replaceAssetSoftware(assetId, [
+      { name, version: '1', install_path: '/opt/one', size_bytes: 123 },
+      { name, version: '2', install_path: '/opt/two', size_bytes: 456 },
+    ]);
+    const byVersion = async () => new Map((await installs()).map(row => [row.version, row]));
+    const before = await byVersion();
+    expect(await replaceAssetSoftware(assetId, [{ name, version: '2' }, { name, version: '1' }]))
+      .toEqual({ installed: 0, uninstalled: 0, total_current: 2 });
+    let after = await byVersion();
+    expect(after.size).toBe(2);
+    for (const [version, prior] of before) {
+      expect(after.get(version)).toMatchObject({
+        install_id: prior.install_id, first_seen_at: prior.first_seen_at,
+        install_path: prior.install_path, size_bytes: prior.size_bytes, is_current: true,
+      });
+    }
+
+    expect(await replaceAssetSoftware(assetId, [
+      { name, version: '1', install_path: null, size_bytes: null },
+      { name, version: '2', size_bytes: null },
+    ])).toEqual({ installed: 0, uninstalled: 0, total_current: 2 });
+    after = await byVersion();
+    expect(after.get('1')).toMatchObject({ install_id: before.get('1').install_id, install_path: null, size_bytes: null });
+    expect(after.get('2')).toMatchObject({ install_id: before.get('2').install_id, install_path: '/opt/two', size_bytes: null });
+  });
+
+  it('resolves a broad PUT entry after its sibling is matched, and requires IDs when both remain ambiguous', async () => {
+    const name = 'Compiler';
+    await replaceAssetSoftware(assetId, [
+      { name, version: '1', install_path: '/opt/one' },
+      { name, version: '1', install_path: '/opt/two' },
+    ]);
+    const preimage = await installs();
+    expect(await replaceAssetSoftware(assetId, [{ name, version: '1' }]))
+      .toMatchObject({ actionError: expect.stringContaining('Installation ID') });
+    expect(await installs()).toEqual(preimage);
+
+    expect(await replaceAssetSoftware(assetId, [
+      { name, version: '1', size_bytes: 321 },
+      { name, version: '1', install_path: '/opt/two' },
+    ])).toEqual({ installed: 0, uninstalled: 0, total_current: 2 });
+    const rows = await installs();
+    expect(rows.find(row => row.install_path === '/opt/one')).toMatchObject({ size_bytes: '321' });
+    expect(rows.find(row => row.install_path === '/opt/two')).toMatchObject({ size_bytes: null });
+    expect(new Set(rows.map(row => row.install_id))).toEqual(new Set(preimage.map(row => row.install_id)));
+  });
+
+  it('keeps manual validation for titles unsupported by the manual normalizer', async () => {
+    expect(await replaceAssetSoftware(assetId, [{ name: 'ソフトウェア' }]))
+      .toMatchObject({ actionError: expect.any(String) });
+    expect(await installs()).toEqual([]);
+  });
+
   it('shows the written list through the read action', async () => {
     await replaceAssetSoftware(assetId, [
       { name: 'Google Chrome', publisher: 'Google LLC', version: '125.0' },

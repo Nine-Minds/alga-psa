@@ -220,6 +220,59 @@ function compatibleLegacy(row: StoredInstall, fields: Observation) {
   return known.length > 0 && known.every(column => row[column] === fields[column]);
 }
 
+interface Candidate {
+  softwareId: string;
+  target?: StoredInstall;
+  fields: Observation;
+}
+
+/** Resolve a PUT against its pre-image before any installation is changed. */
+function matchReplacement(candidates: Candidate[], stored: StoredInstall[]): Map<Candidate, StoredInstall> {
+  const matched = new Map<Candidate, StoredInstall>();
+  const claimed = new Set<string>();
+  const pending = new Map<Candidate, StoredInstall[]>();
+
+  for (const candidate of candidates) {
+    if (candidate.target) {
+      matched.set(candidate, candidate.target);
+      claimed.add(candidate.target.install_id);
+      continue;
+    }
+    // Omitted identity fields retain their values. Explicit nulls clear them
+    // after matching. Only supplied non-null identity fields select a row.
+    let compatible = stored.filter(row => identityColumns.every(column =>
+      candidate.fields[column] == null || candidate.fields[column] === row[column]));
+    if (!compatible.length) {
+      // Legacy rows may lack identity fields. Promote one only when its
+      // known values agree with a single observation in this snapshot.
+      compatible = stored.filter(row => isLegacyInstallation(row) && compatibleLegacy(row, candidate.fields)
+        && candidates.filter(other => compatibleLegacy(row, other.fields)).length === 1);
+    }
+    const current = compatible.filter(row => row.is_current);
+    if (compatible.length) pending.set(candidate, current.length ? current : compatible);
+  }
+
+  while (pending.size) {
+    const forced = [...pending].flatMap(([candidate, rows]) => {
+      const available = rows.filter(row => !claimed.has(row.install_id));
+      if (!available.length) throw new SoftwareInventoryInputError('Multiple entries address the same installation');
+      return available.length === 1 ? [{ candidate, row: available[0] }] : [];
+    });
+    if (!forced.length) {
+      throw new SoftwareInventoryInputError('Installation ID is required for an ambiguous software entry');
+    }
+    for (const { candidate, row } of forced) {
+      if (claimed.has(row.install_id)) {
+        throw new SoftwareInventoryInputError('Multiple entries address the same installation');
+      }
+      matched.set(candidate, row);
+      pending.delete(candidate);
+      claimed.add(row.install_id);
+    }
+  }
+  return matched;
+}
+
 function observationValue<T>(incoming: T | undefined, previous: T | undefined): T | undefined {
   if (previous === undefined) return incoming;
   if (incoming === undefined) return previous;
@@ -241,6 +294,7 @@ export async function syncAssetSoftwareList(
   const explicitNulls = options.explicitNulls === true;
   const source = options.source ?? (explicitNulls ? 'manual' : 'shared');
   const normalizeName = options.normalizeName ?? normalizeSoftwareName;
+  const manualReplacement = explicitNulls && options.replace !== false;
   return inTransaction(knex, async trx => {
     const db = tenantDb(trx, tenant);
     const asset = await lockAssetForSoftwareWrite(trx, tenant, assetId);
@@ -277,7 +331,10 @@ export async function syncAssetSoftwareList(
       if (item.installId && (!explicitNulls || !target)) {
         throw new SoftwareInventoryInputError('Installation not found on this asset');
       }
-      const pair = catalogPair(item, normalizeName, options.normalizePublisher);
+      // Preserve provider titles that the ASCII normalizer strips completely.
+      // The fallback retains the original characters that normalizer excludes.
+      const pair = catalogPair(item, name => normalizeName(name) ||
+        (!explicitNulls ? name.toLowerCase().normalize('NFC') : ''), options.normalizePublisher);
       const key = catalogKey(pair);
       if (!target && !item.softwareId) {
         if (!pair.normalizedName) throw new SoftwareInventoryInputError('Software name is required');
@@ -290,12 +347,14 @@ export async function syncAssetSoftwareList(
     const catalog = await resolveSoftwareCatalogIds(trx, tenant, [...pairs.values()], options.catalogAttributes);
     stats.catalogCreated = catalog.created;
 
-    type Candidate = { softwareId: string; target?: StoredInstall; fields: Observation };
     const candidates = new Map<string, Candidate>();
     const conflicts = new Set<string>();
     for (const { target, softwareId: provided, key, fields } of requested) {
       const softwareId = target?.software_id ?? provided ?? catalog.ids.get(key)!;
-      const identity = target?.install_id ?? identityTuple(source, fields);
+      // A PUT distinguishes an omitted field from an explicit clear.
+      const identity = target?.install_id ?? (manualReplacement
+        ? JSON.stringify(identityColumns.map(column => fields[column] === undefined ? [] : [fields[column]]))
+        : identityTuple(source, fields));
       const candidateKey = JSON.stringify([softwareId, identity]);
       const previous = candidates.get(candidateKey);
       if (!previous) {
@@ -322,6 +381,15 @@ export async function syncAssetSoftwareList(
       candidatesBySoftware.set(candidate.softwareId, siblings);
     }
 
+    const replacementMatches = new Map<Candidate, StoredInstall>();
+    if (manualReplacement) {
+      for (const [softwareId, siblings] of candidatesBySoftware) {
+        for (const [candidate, row] of matchReplacement(siblings, bySoftware.get(softwareId) ?? [])) {
+          replacementMatches.set(candidate, row);
+        }
+      }
+    }
+
     const seen = new Set<string>();
     const keys = new Map<string, string>();
     const inserts: Record<string, unknown>[] = [];
@@ -335,24 +403,8 @@ export async function syncAssetSoftwareList(
       const exact = byKey.get(JSON.stringify([softwareId, installationKey(requestedTuple)]));
       if (exact) assertIdentity(exact, requestedTuple);
 
-      let existing = target ?? exact;
-      if (!target && !exact?.is_current && explicitNulls && options.replace !== false) {
-        // A PUT can retain a unique current installation by its complete tuple.
-        // For a single entry, omitted fields and explicit clears also work
-        // when exactly one installation agrees with the other supplied fields.
-        const compatible = stored.filter(row => (!isLegacyInstallation(row) || siblings.length === 1)
-          && identityColumns.every(column => (
-          (fields[column] || null) === (row[column] || null)
-          || (siblings.length === 1 && fields[column] == null)
-        )));
-        const current = compatible.filter(row => row.is_current);
-        const selectable = current.length ? current : compatible;
-        if (selectable.length === 1) [existing] = selectable;
-        if (selectable.length > 1 && siblings.length === 1 && identityColumns.some(column => fields[column] === undefined)) {
-          throw new SoftwareInventoryInputError('Installation ID is required for an ambiguous software entry');
-        }
-      }
-      if (!existing && options.replace !== false) {
+      let existing = manualReplacement ? replacementMatches.get(candidate) : target ?? exact;
+      if (!existing && !manualReplacement && options.replace !== false) {
         const legacy = stored.filter(row => isLegacyInstallation(row) && compatibleLegacy(row, fields)
           && siblings.filter(other => compatibleLegacy(row, other.fields)).length === 1);
         if (legacy.length === 1) [existing] = legacy;

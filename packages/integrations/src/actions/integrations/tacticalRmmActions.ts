@@ -11,7 +11,12 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import type { Knex } from 'knex';
-import { isAxiosUnauthorized, TacticalRmmClient, normalizeTacticalBaseUrl } from '../../lib/rmm/tacticalrmm/tacticalApiClient';
+import {
+  IncompleteTacticalSoftwareInventoryError,
+  isAxiosUnauthorized,
+  TacticalRmmClient,
+  normalizeTacticalBaseUrl,
+} from '../../lib/rmm/tacticalrmm/tacticalApiClient';
 import { computeTacticalAgentStatus } from '../../lib/rmm/tacticalrmm/agentStatus';
 import { getWebhookBaseUrl } from '../../utils/email/webhookHelpers';
 import { isRmmContactAssignmentMode } from '@alga-psa/shared/rmm/userMatching';
@@ -947,11 +952,11 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
     // GET /software/ returns one row per agent: { id, agent: <numeric pk>, software: [...] }.
     // The pk is not the agent_id our mappings key on, so the agent list bridges the two.
     const syncTs = new Date();
-    const res = await client.request<any>({ method: 'GET', path: '/software/' });
+    const res = await client.request<any>({ method: 'GET', path: '/software/', requireCompleteResponse: true });
 
     if (res?.next || res?.complete === false || (!Array.isArray(res) &&
       (!Array.isArray(res?.results) || (typeof res.count === 'number' && res.count !== res.results.length)))) {
-      throw new Error('Incomplete Tactical RMM software inventory');
+      throw new IncompleteTacticalSoftwareInventoryError();
     }
 
     const rows: any[] = Array.isArray(res) ? res : res.results;
@@ -1053,7 +1058,10 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
       errors: errors.length ? errors : undefined,
     };
   } catch (err) {
-    return { success: false, error: axiosErrorToMessage(err) };
+    return {
+      success: false,
+      error: err instanceof IncompleteTacticalSoftwareInventoryError ? err.message : axiosErrorToMessage(err),
+    };
   }
 });
 
