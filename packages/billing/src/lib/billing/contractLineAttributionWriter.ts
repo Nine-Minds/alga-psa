@@ -68,6 +68,7 @@ export async function getEligibleContractLinesForServiceAtDate(params: {
     .where({
       'cc.client_id': clientId,
       'cc.is_active': true,
+      'cl.is_active': true,
       'cls.service_id': serviceId,
     })
     .where('cc.start_date', '<=', workDate)

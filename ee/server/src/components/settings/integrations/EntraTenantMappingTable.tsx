@@ -737,7 +737,7 @@ export function EntraTenantMappingTable({
               onFilterStateChange={() => {}}
               clientTypeFilter="all"
               onClientTypeFilterChange={() => {}}
-              triggerButtonClassName="h-9 w-full bg-background font-normal"
+              triggerButtonClassName="w-full bg-background font-normal"
               placeholder={t('integrations.entra.tenantMapping.picker.placeholder')}
               modal={true}
               fitContent={false}
@@ -759,7 +759,7 @@ export function EntraTenantMappingTable({
           <div className="flex flex-col gap-1">
             <select
               id={`entra-entitlement-group-${row.managedTenantId}`}
-              className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+              className="h-control rounded-md border border-input bg-background px-2 text-sm"
               disabled={
                 !row.selectedClientId ||
                 row.isSkipped ||
@@ -805,7 +805,7 @@ export function EntraTenantMappingTable({
       render: (_value, row) => (
         <select
           id={`entra-provisioning-mode-${row.managedTenantId}`}
-          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+          className="h-control rounded-md border border-input bg-background px-2 text-sm"
           disabled={!row.selectedClientId || row.isSkipped}
           value={row.selectedProvisioningMode}
           onChange={(event) =>
@@ -838,7 +838,7 @@ export function EntraTenantMappingTable({
       render: (_value, row) => (
         <input
           id={`entra-default-role-${row.managedTenantId}`}
-          className="h-9 w-32 rounded-md border border-input bg-background px-2 text-sm"
+          className="h-control w-32 rounded-md border border-input bg-background px-2 text-sm"
           disabled={!row.selectedClientId || row.isSkipped}
           value={row.selectedDefaultRoleName || ''}
           onChange={(event) => updateDefaultRoleName(row.managedTenantId, event.target.value)}

@@ -13,18 +13,18 @@ import {
   getAdHocActivityAsActivityForApi,
   deleteAdHocActivityForApi,
 } from '@alga-psa/user-activities/server/activity-actions';
-import { runWithTenant } from '@/lib/db';
 import { createSuccessResponse, handleApiError } from '@/lib/api/middleware/apiMiddleware';
 import { updateAdHocActivitySchema } from '@/lib/api/schemas/activitySchemas';
-import { resolveActivityAuthContext, classifyActivityError } from '../../utils';
+import { resolveActivityAuthContext, runWithActivityAuth, classifyActivityError } from '../../utils';
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const { tenant, user } = await resolveActivityAuthContext(req);
+    const auth = await resolveActivityAuthContext(req);
+    const { tenant, user } = auth;
     const body = updateAdHocActivitySchema.parse(await req.json().catch(() => ({})));
 
-    const updated = await runWithTenant(tenant, async () => {
+    const updated = await runWithActivityAuth(auth, async () => {
       await updateAdHocActivityForApi(user, tenant, id, {
         title: body.title,
         notes: body.notes,
@@ -43,9 +43,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const { tenant, user } = await resolveActivityAuthContext(req);
+    const auth = await resolveActivityAuthContext(req);
+    const { tenant, user } = auth;
 
-    await runWithTenant(tenant, () => deleteAdHocActivityForApi(user, tenant, id));
+    await runWithActivityAuth(auth, () => deleteAdHocActivityForApi(user, tenant, id));
 
     return createSuccessResponse(null, 204);
   } catch (error) {

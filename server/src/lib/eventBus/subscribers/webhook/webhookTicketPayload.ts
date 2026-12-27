@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import type { WriteOriginPayload } from '@alga-psa/event-schemas';
 import type { TaggedEntityType } from '@alga-psa/types';
 import TagMapping from '@alga-psa/tags/models/tagMapping';
 import type { TicketWebhookInternalEvent as TicketWebhookInternalEventType } from './webhookEventMap';
@@ -96,6 +97,8 @@ export type TicketWebhookPayload = {
   due_date: string | null;
   ticket_origin: string | null;
   source: string | null;
+  /** Which door this change came through; null when the event does not say. */
+  origin: WriteOriginPayload | null;
   tags: string[];
   url: string;
   suppress_contact_notifications: boolean;
@@ -132,7 +135,7 @@ export type TicketWebhookPayload = {
 
 type TicketSnapshot = Omit<
   TicketWebhookPayload,
-  'changes' | 'comment' | 'suppress_contact_notifications' | 'suppress_internal_notifications'
+  'changes' | 'comment' | 'origin' | 'suppress_contact_notifications' | 'suppress_internal_notifications'
 >;
 
 type TicketWebhookRow = {
@@ -172,6 +175,7 @@ export type TicketWebhookSourceEvent = {
     tenantId: string;
     ticketId: string;
     occurredAt?: string;
+    origin?: WriteOriginPayload;
     changes?: unknown;
     comment?: unknown;
     [key: string]: unknown;
@@ -191,6 +195,7 @@ export async function buildTicketWebhookPayload(
 
   const payload: TicketWebhookPayload = {
     ...await readTicketAfterEvent(knex, internalEvent),
+    origin: internalEvent.payload.origin ?? null,
     suppress_contact_notifications: internalEvent.payload.suppressContactNotifications === true,
     suppress_internal_notifications: internalEvent.payload.suppressInternalNotifications === true,
   };

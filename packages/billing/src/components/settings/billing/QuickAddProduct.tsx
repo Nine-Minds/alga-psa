@@ -1416,7 +1416,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                             id="quick-add-product-kit-pricing-mode"
                             value={inv.kit_pricing_mode}
                             onChange={(e) => handleKitPricingChange(e.target.value as KitPricingMode)}
-                            className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+                            className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
                           >
                             <option value="sum">
                               {t('quickAddProduct.fields.inventory.kitPricingSum', {

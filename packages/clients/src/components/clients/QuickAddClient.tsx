@@ -680,7 +680,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
 
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex flex-wrap justify-end gap-toolbar">
       <Button
         id="cancel-dialog-btn"
         type="button"
@@ -744,11 +744,11 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent>
         <form onSubmit={handleSubmit} id="quick-add-client-form" noValidate>
-          <div className="px-1 py-4 space-y-6">
+          <div className="-mx-1 px-1 space-y-field">
             
             {/* Validation Errors */}
             {hasAttemptedSubmit && validationErrors.length > 0 && (
-              <Alert variant="destructive" className="mb-4">
+              <Alert variant="destructive">
                 <AlertDescription>
                   <p className="font-medium mb-2">
                     {t('quickAddClient.validationHeader', { defaultValue: 'Please correct the following errors:' })}
@@ -772,9 +772,9 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
             )}
             
             {/* Client Details Section — always visible */}
-            <div className="space-y-4">
+            <div className="space-y-field">
               <div>
-                <Label htmlFor="client_name" className="block text-sm font-medium text-gray-700 mb-1">
+                <Label htmlFor="client_name" className="block text-sm font-medium text-gray-700 mb-label">
                   {t('quickAddClient.clientName', { defaultValue: 'Client name *' })}
                 </Label>
                 <Input
@@ -797,9 +797,9 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 <FieldWarnings warnings={fieldWarnings.client_name ?? []} />
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-field md:grid-cols-3">
                 <div>
-                  <Label htmlFor="client-type-select" className="block text-sm font-medium text-gray-700 mb-1">
+                  <Label htmlFor="client-type-select" className="block text-sm font-medium text-gray-700 mb-label">
                     {t('quickAddClient.clientType', { defaultValue: 'Client type' })}
                   </Label>
                   <CustomSelect
@@ -816,7 +816,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 </div>
 
                 <div>
-                  <Label htmlFor="client-lifecycle-select" className="block text-sm font-medium text-gray-700 mb-1">
+                  <Label htmlFor="client-lifecycle-select" className="block text-sm font-medium text-gray-700 mb-label">
                     {t('quickAddClient.lifecycleStatus', { defaultValue: 'Lifecycle' })}
                   </Label>
                   <CustomSelect
@@ -834,7 +834,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 </div>
 
                 <div>
-                  <Label htmlFor="account-manager-picker" className="block text-sm font-medium text-gray-700 mb-1">
+                  <Label htmlFor="account-manager-picker" className="block text-sm font-medium text-gray-700 mb-label">
                     {t('quickAddClient.accountManager', { defaultValue: 'Account manager' })}
                   </Label>
                   <UserPicker
@@ -863,14 +863,16 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
               />
             </div>
 
+            {/* Closed sections stand line to line; an open one keeps a field's distance to the next heading. */}
+            <div>
             {/* Client Location Section — collapsible */}
-            <div className="space-y-4">
+            <div className={expandedSections.location ? 'space-y-field pb-field last:pb-0' : ''}>
               <Button
                 id="toggle-location-section"
                 type="button"
                 variant="ghost"
                 onClick={() => toggleSection('location')}
-                className="w-full justify-start gap-2 text-lg font-medium border-b border-gray-200 pb-2 rounded-none px-0 h-auto hover:bg-transparent"
+                className="w-full justify-start gap-2 text-lg font-medium border-b border-gray-200 py-0 rounded-none px-0 h-[calc(var(--ui-control-height)+1px)] hover:bg-transparent"
               >
                 <ChevronRight
                   className={`h-4 w-4 shrink-0 transition-transform duration-200 ${expandedSections.location ? 'rotate-90' : ''}`}
@@ -878,9 +880,9 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 {t('quickAddClient.clientLocation', { defaultValue: 'Client location' })}
               </Button>
 
-              {expandedSections.location && (<div className="space-y-4">
+              {expandedSections.location && (<div className="space-y-field">
               <div>
-                <Label htmlFor="address-line-1" className="block text-sm font-medium text-gray-700 mb-1">
+                <Label htmlFor="address-line-1" className="block text-sm font-medium text-gray-700 mb-label">
                   {t('quickAddClient.streetAddress', { defaultValue: 'Street address' })}
                 </Label>
                 <Input
@@ -899,9 +901,9 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 )}
               </div>
 
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-3 gap-field">
                 <div>
-                  <Label htmlFor="city" className="block text-sm font-medium text-gray-700 mb-1">
+                  <Label htmlFor="city" className="block text-sm font-medium text-gray-700 mb-label">
                     {t('quickAddClient.city', { defaultValue: 'City' })}
                   </Label>
                   <Input
@@ -921,7 +923,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 </div>
 
                 <div>
-                  <Label htmlFor="state-province" className="block text-sm font-medium text-gray-700 mb-1">
+                  <Label htmlFor="state-province" className="block text-sm font-medium text-gray-700 mb-label">
                     {t('quickAddClient.state', { defaultValue: 'State' })}
                   </Label>
                   <Input
@@ -941,7 +943,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 </div>
 
                 <div>
-                  <Label htmlFor="client-postal-code" className="block text-sm font-medium text-gray-700 mb-1">
+                  <Label htmlFor="client-postal-code" className="block text-sm font-medium text-gray-700 mb-label">
                     {t('quickAddClient.zipCode', { defaultValue: 'Zip code' })}
                   </Label>
                   <Input
@@ -961,7 +963,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 </div>
 
                 <div>
-                  <Label htmlFor="country-picker" className="block text-sm font-medium text-gray-700 mb-1">
+                  <Label htmlFor="country-picker" className="block text-sm font-medium text-gray-700 mb-label">
                     {t('quickAddClient.country', { defaultValue: 'Country' })}
                   </Label>
                   <CountryPicker
@@ -1011,7 +1013,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 </div>
 
                 <div>
-                  <Label htmlFor="client-location-email" className="block text-sm font-medium text-gray-700 mb-1">
+                  <Label htmlFor="client-location-email" className="block text-sm font-medium text-gray-700 mb-label">
                     {t('quickAddClient.email', { defaultValue: 'Email' })}
                   </Label>
                   <Input
@@ -1048,13 +1050,13 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
             </div>
 
             {/* Contact Information Section — collapsible */}
-            <div className="space-y-4">
+            <div className={expandedSections.contact ? 'space-y-field pb-field last:pb-0' : ''}>
               <Button
                 id="toggle-contact-section"
                 type="button"
                 variant="ghost"
                 onClick={() => toggleSection('contact')}
-                className="w-full justify-start gap-2 text-lg font-medium border-b border-gray-200 pb-2 rounded-none px-0 h-auto hover:bg-transparent"
+                className="w-full justify-start gap-2 text-lg font-medium border-b border-gray-200 py-0 rounded-none px-0 h-[calc(var(--ui-control-height)+1px)] hover:bg-transparent"
               >
                 <ChevronRight
                   className={`h-4 w-4 shrink-0 transition-transform duration-200 ${expandedSections.contact ? 'rotate-90' : ''}`}
@@ -1062,9 +1064,9 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 {t('quickAddClient.contactInformation', { defaultValue: 'Contact information' })}
               </Button>
 
-              {expandedSections.contact && (<div className="space-y-4">
+              {expandedSections.contact && (<div className="space-y-field">
               <div>
-                <Label htmlFor="contact-name" className="block text-sm font-medium text-gray-700 mb-1">
+                <Label htmlFor="contact-name" className="block text-sm font-medium text-gray-700 mb-label">
                   {t('quickAddClient.contactName', { defaultValue: 'Contact name' })}{hasAnyContactData(contactData) ? ' *' : ''}
                 </Label>
                 <Input
@@ -1084,7 +1086,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 <FieldWarnings warnings={fieldWarnings.contact_name ?? []} />
               </div>
 
-              <div className="space-y-4">
+              <div className="space-y-field">
                 <ContactEmailAddressesEditor
                   id="client-contact-email"
                   value={contactData}
@@ -1129,13 +1131,13 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
             </div>
 
             {/* Additional Details — collapsible */}
-            <div className="space-y-4">
+            <div className={expandedSections.additional ? 'space-y-field pb-field last:pb-0' : ''}>
               <Button
                 id="toggle-additional-section"
                 type="button"
                 variant="ghost"
                 onClick={() => toggleSection('additional')}
-                className="w-full justify-start gap-2 text-lg font-medium border-b border-gray-200 pb-2 rounded-none px-0 h-auto hover:bg-transparent"
+                className="w-full justify-start gap-2 text-lg font-medium border-b border-gray-200 py-0 rounded-none px-0 h-[calc(var(--ui-control-height)+1px)] hover:bg-transparent"
               >
                 <ChevronRight
                   className={`h-4 w-4 shrink-0 transition-transform duration-200 ${expandedSections.additional ? 'rotate-90' : ''}`}
@@ -1143,10 +1145,10 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 {t('quickAddClient.additionalDetails', { defaultValue: 'Additional details' })}
               </Button>
 
-              {expandedSections.additional && (<div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              {expandedSections.additional && (<div className="space-y-field">
+              <div className="grid grid-cols-2 gap-field">
                 <div>
-                  <Label htmlFor="industry" className="block text-sm font-medium text-gray-700 mb-1">
+                  <Label htmlFor="industry" className="block text-sm font-medium text-gray-700 mb-label">
                     {t('quickAddClient.industry', { defaultValue: 'Industry' })}
                   </Label>
                   <Input
@@ -1166,7 +1168,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 </div>
 
                 <div>
-                  <Label htmlFor="url" className="block text-sm font-medium text-gray-700 mb-1">
+                  <Label htmlFor="url" className="block text-sm font-medium text-gray-700 mb-label">
                     {t('quickAddClient.websiteUrl', { defaultValue: 'Website URL' })}
                   </Label>
                   <Input
@@ -1189,7 +1191,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
               </div>
 
               <div>
-                <Label htmlFor="client-notes-input" className="block text-sm font-medium text-gray-700 mb-1">
+                <Label htmlFor="client-notes-input" className="block text-sm font-medium text-gray-700 mb-label">
                   {t('quickAddClient.notes', { defaultValue: 'Notes' })}
                 </Label>
                 <TextArea
@@ -1212,6 +1214,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 )}
               </div>
               </div>)}
+            </div>
             </div>
           </div>
         </form>

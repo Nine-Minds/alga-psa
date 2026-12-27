@@ -5,6 +5,7 @@ import {
   CO_MANAGED_EXPORT_PROFILE,
   appendRow,
   declareOwnStoreContent,
+  exportedValue,
   exportWorkspaceRecords,
   reconcileWorkspaceReferences,
   tenantOwnerExportProfile,
@@ -15,6 +16,7 @@ import {
 } from './workspaceExport';
 import { exportWorkspaceFiles } from './workspaceFiles';
 import { statedId } from './transferBlockers';
+import { CORE_DETAIL_MAPPING } from './apply/workspaceMapping';
 import type { AmpAttachmentInput } from '@alga-psa/migration-sdk';
 import { randomUUID } from 'node:crypto';
 import { rm, stat } from 'node:fs/promises';
@@ -31,6 +33,7 @@ import {
   workspaceFields,
   type AmpAssetRecord,
   type AmpContactRecord,
+  type AmpCoreDetailEntity,
   type AmpLocationRecord,
   type AmpManifest,
   type AmpOrganizationRecord,
@@ -190,7 +193,7 @@ export class AmpExportService {
     const locations = await extract(progress => this.exportLocations(db, namespace, progress, includeBilling));
     const contacts = await extract(progress => this.exportContacts(db, namespace, progress, includeBilling));
     const tickets = await extract(progress => this.exportTickets(db, namespace, progress, includeBilling));
-    const ticketComments = await extract(progress => this.exportTicketComments(db, namespace, progress));
+    const ticketComments = await extract(progress => this.exportTicketComments(db, namespace, progress, includeBilling));
     const assets = await extract(progress => this.exportAssets(db, namespace, progress, includeBilling));
 
     // Children whose parent rows were filtered (e.g. a comment on a ticket
@@ -349,7 +352,7 @@ export class AmpExportService {
   ): Promise<AmpOrganizationRecord[]> {
     const query = db
       .table('clients')
-      .select('client_id', 'client_name', 'url', 'properties', 'created_at', 'updated_at', ...(includeBilling ? [...clientBillingFields, 'billing_contact_id', 'invoice_template_id'] : []))
+      .select('client_id', 'client_name', 'url', 'properties', 'created_at', 'updated_at', ...(includeBilling ? [...clientBillingFields, 'billing_contact_id', 'invoice_template_id', ...detailColumns('organizations')] : []))
       .orderBy('client_id');
     return this.readCoreRows(query, 'client_id', 'organizations', (row) => ({
       package_record_id: `org-${row.client_id}`,
@@ -367,6 +370,7 @@ export class AmpExportService {
       } }) } : {}),
       name: row.client_name,
       website: row.url || null,
+      ...(includeBilling ? coreDetails('organizations', row) : {}),
       phone: (row.properties as { phone?: string } | null)?.phone ?? null,
       created_at: toRfc3339(row.created_at) ?? toRfc3339(new Date())!,
       updated_at: toRfc3339(row.updated_at),
@@ -384,7 +388,7 @@ export class AmpExportService {
         'location_id',
         'client_id',
         'location_name',
-        ...(includeBilling ? ['region_code', 'default_billing_profile_id', ...locationBillingFields] : []),
+        ...(includeBilling ? ['region_code', 'default_billing_profile_id', ...locationBillingFields, ...detailColumns('locations')] : []),
         'address_line1',
         'address_line2',
         'city',
@@ -405,6 +409,7 @@ export class AmpExportService {
       // is still in use decide where an invoice is sent and what it shows.
       ...(includeBilling ? { extension_json: JSON.stringify({ region_code: row.region_code,
         ...Object.fromEntries(locationBillingFields.map(key => [key, row[key] ?? null])), ...billingProfileExtension(row.default_billing_profile_id) }) } : {}),
+      ...(includeBilling ? coreDetails('locations', row) : {}),
       name: row.location_name || 'Location',
       address_line1: row.address_line1 || null,
       address_line2: row.address_line2 || null,
@@ -425,7 +430,7 @@ export class AmpExportService {
   ): Promise<AmpContactRecord[]> {
     const query = db
       .table('contacts')
-      .select('contact_name_id', 'full_name', 'email', 'role', 'client_id', 'created_at', 'updated_at', ...(includeBilling ? ['is_inactive'] : []))
+      .select('contact_name_id', 'full_name', 'email', 'role', 'client_id', 'created_at', 'updated_at', ...(includeBilling ? ['is_inactive', ...detailColumns('contacts')] : []))
       .orderBy('contact_name_id');
     return this.readCoreRows(query, 'contact_name_id', 'contacts', (row) => {
       const nameParts = String(row.full_name ?? '').trim().split(/\s+/);
@@ -436,7 +441,7 @@ export class AmpExportService {
         source_record_id: row.contact_name_id,
         external_identifier_namespace: namespace,
         organization_package_record_id: row.client_id ? `org-${row.client_id}` : null,
-        ...(includeBilling ? { extension_json: JSON.stringify({ is_inactive: row.is_inactive }) } : {}),
+        ...(includeBilling ? { extension_json: JSON.stringify({ is_inactive: row.is_inactive }), ...coreDetails('contacts', row) } : {}),
         first_name: firstName,
         last_name: lastName,
         email: row.email || null,
@@ -474,7 +479,7 @@ export class AmpExportService {
         't.client_id',
         't.contact_name_id',
         't.location_id',
-        ...(includeBilling ? ['t.billing_profile_id'] : []),
+        ...(includeBilling ? ['t.billing_profile_id', ...detailColumns('tickets').map(column => `t.${column}`)] : []),
         this.knex.raw('??::text AS ??', ['t.entered_at', 'entered_at']),
         this.knex.raw('??::text AS ??', ['t.updated_at', 'updated_at']),
         this.knex.raw('??::text AS ??', ['t.closed_at', 'closed_at']),
@@ -486,6 +491,7 @@ export class AmpExportService {
     return this.readCoreRows(query, 't.ticket_id', 'tickets', (row) => ({
       package_record_id: `ticket-${row.ticket_id}`,
       ...(includeBilling && row.billing_profile_id ? { extension_json: JSON.stringify(billingProfileExtension(row.billing_profile_id)) } : {}),
+      ...(includeBilling ? coreDetails('tickets', row) : {}),
       source_record_id: row.ticket_id,
       external_identifier_namespace: namespace,
       organization_package_record_id: row.client_id ? `org-${row.client_id}` : null,
@@ -513,11 +519,11 @@ export class AmpExportService {
   private async exportTicketComments(
     db: ReturnType<typeof tenantDb>,
     namespace: string,
-    signals?: WorkspaceExportSignals
+    signals?: WorkspaceExportSignals, includeBilling = false
   ): Promise<AmpTicketCommentRecord[]> {
     const query = db
       .table('comments')
-      .select('comment_id', 'ticket_id', 'note', 'is_internal', 'contact_id', 'thread_id', 'user_id', 'parent_comment_id', 'actor_reference_id', 'actor_display_name', 'actor_organization_name', 'publish_state',
+      .select('comment_id', 'ticket_id', 'note', 'is_internal', 'contact_id', 'thread_id', 'user_id', 'parent_comment_id', 'actor_reference_id', 'actor_display_name', 'actor_organization_name', 'publish_state', ...(includeBilling ? detailColumns('ticket_comments') : []),
         // Read text before pg can round microseconds through JavaScript Date.
         ...['scheduled_publish_at', 'published_at', 'created_at', 'updated_at'].map(
           column => this.knex.raw('??::text AS ??', [column, column])
@@ -527,6 +533,7 @@ export class AmpExportService {
       .orderBy('comment_id');
     return this.readCoreRows(query, 'comment_id', 'ticket_comments', (row) => String(row.note ?? '').trim().length === 0 ? null : ({
         package_record_id: `comment-${row.comment_id}`,
+        ...(includeBilling ? coreDetails('ticket_comments', row) : {}),
         source_record_id: row.comment_id,
         external_identifier_namespace: namespace,
         ticket_package_record_id: `ticket-${row.ticket_id}`,
@@ -572,7 +579,7 @@ export class AmpExportService {
         'attributes',
         'created_at',
         'updated_at',
-        ...(includeBilling ? ['billing_profile_id', ...Object.keys(assetOriginFields)] : [])
+        ...(includeBilling ? ['billing_profile_id', ...Object.keys(assetOriginFields), ...detailColumns('assets')] : [])
       )
       .orderBy('asset_id');
     return this.readCoreRows(query, 'asset_id', 'assets', (row) => {
@@ -580,7 +587,7 @@ export class AmpExportService {
       const attributes = (row.attributes ?? {}) as { manufacturer?: string; model?: string };
       return {
         package_record_id: `asset-${row.asset_id}`,
-        ...(includeBilling ? assetExtension(row) : {}),
+        ...(includeBilling ? { ...assetExtension(row), ...coreDetails('assets', row) } : {}),
         source_record_id: row.asset_id,
         external_identifier_namespace: namespace,
         organization_package_record_id: row.client_id ? `org-${row.client_id}` : null,
@@ -604,6 +611,15 @@ export class AmpExportService {
     }, signals);
   }
 }
+
+/** The fields 2.10 added to core records. Only a tenant's own export reads them. */
+const detailColumns = (entity: AmpCoreDetailEntity): string[] => Object.values(CORE_DETAIL_MAPPING[entity].columns);
+/** The one core detail column that is a SQL date; every other moment is an instant. */
+const coreDetails = (entity: AmpCoreDetailEntity, row: Record<string, unknown>): Record<string, string | number | null> => {
+  const fields = workspaceFields(entity);
+  return Object.fromEntries(Object.entries(CORE_DETAIL_MAPPING[entity].columns).map(([column, native]) =>
+    [column, exportedValue(fields[column], row[native], fields[column].kind === 'date' ? 'date' : undefined, `${entity}.${column}`)]));
+};
 
 /** Where a record's work is billed, read back by `billingProfileReference`. */
 const billingProfileExtension = (profileId: unknown) => ({ billing_profile_package_record_id: profileId ? workspaceId('billing_profiles', profileId) : null });

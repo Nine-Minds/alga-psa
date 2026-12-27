@@ -739,6 +739,157 @@ resolved when the block is written; the purchase's `block_package_record_id` and
 The product also keeps request keys of quantity changes and usage totals, and the alert that asked
 for a purchase. They are state of the source installation and stay there.
 
+### Record details, tags and custom fields (AMP 2.10)
+
+A tenant-owner export carries these, and a full transfer or a tenant import restores them. The
+co-managed export has none of them. Ordinary partial imports report them as carried, not applied.
+
+| Entity | Native table | AMP fields |
+| --- | --- | --- |
+| `tags` | `tag_definitions` | `name`, `kind`, `background_color`, `text_color`, `board_package_record_id` |
+| `tag_links` | `tag_mappings` | `tag_package_record_id`, `target_type`, `target_id`, `person_package_record_id` |
+| `tag_display_rules` | `tag_display_rules` | `kind`, `audience`, `tag_package_record_id`, `position`, `person_package_record_id` |
+| `tag_references` | `tag_references` | `tag_package_record_id`, `target_type`, `target_id` |
+| `invoice_custom_fields` | `custom_fields` | `name`, `kind`, `default_value` |
+| `attribute_definitions` | `attribute_definitions` | `name`, `description`, `kind` |
+
+Fields 2.10 added to the core entities:
+
+| Entity | AMP fields |
+| --- | --- |
+| `organizations` | `notes`, `notes_document_package_record_id`, `account_manager_package_record_id`, `kind`, `lifecycle`, `client_since`, `timezone`, `asset_prefix`, `policy_package_record_id`, `merged_into_package_record_id`, `merged_at` |
+| `locations` | `notes`, `address_line3`, `fax`, `fax_extension`, `phone_extension`, `shipping` |
+| `contacts` | `notes`, `notes_document_package_record_id`, `manager_package_record_id`, `approver`, `work_arrangement`, `kind`, `client_admin`, `email_kind`, `email_label_package_record_id` |
+| `tickets` | `due_at`, `team_package_record_id`, `opener_package_record_id`, `closer_package_record_id`, `subcategory_package_record_id`, `severity_package_record_id`, `urgency_package_record_id`, `impact_package_record_id`, `itil_impact`, `itil_urgency`, `itil_priority_level`, `escalated`, `escalated_at`, `escalator_package_record_id`, `escalation_level`, `response_state`, `state_changed_at`, `url`, `source`, `origin`, `policy_package_record_id`, `sla_started_at`, `sla_response_due_at`, `sla_response_at`, `sla_response_met`, `sla_resolution_due_at`, `sla_resolution_at`, `sla_resolution_met`, `sla_paused_at`, `sla_total_pause_minutes` |
+| `ticket_comments` | `resolution`, `automatic` |
+| `assets` | `purchase_cost_minor`, `purchase_cost_currency`, `order_number`, `ownership`, `last_audited_at`, `audit_result`, `requestable`, `location_text` |
+
+Fields 2.10 added to workspace and billing entities:
+
+| Entity | AMP fields |
+| --- | --- |
+| `people` | `manager_package_record_id`, `phone_extension`, `date_of_birth`, `rate` |
+| `work_boards` | `default`, `inactive`, `position`, `default_assignee_package_record_id`, `default_team_package_record_id`, `default_priority_package_record_id`, `manager_package_record_id`, `policy_package_record_id`, `priority_model`, `category_model`, `client_visible`, `pinned`, `list_view`, `live_timer`, `reply_reopens`, `reply_reopen_hours`, `reply_reopen_state_package_record_id`, `reply_acknowledgements_ignored`, `shows_contact`, `shows_priority`, `shows_severity`, `shows_urgency`, `shows_impact`, `shows_category`, `shows_subcategory`, `shows_assignee`, `shows_state`, `shows_due_date` |
+| `work_statuses` | `icon`, `color`, `default`, `client_selectable` |
+| `work_priorities` | `itil_level`, `itil_standard` |
+| `work_categories` | `itil_standard`, `standard_name` |
+| `service_policies` | `itil_standard` |
+| `projects` | `number`, `contact_package_record_id`, `inactive`, `client_view` |
+| `project_phases` | `completed_at` |
+| `work_items` | `starts_at`, `team_package_record_id`, `kind`, `rich_description` |
+| `time_sheets` | `approver_package_record_id` |
+| `calendar_entries` | `all_day` |
+| `interactions` | `duration_minutes`, `state_package_record_id`, `labels` |
+| `appointments` | `approver_package_record_id`, `approved_at`, `decline_reason`, `requester_phone`, `preferred_person_package_record_id`, `company_name` |
+| `documents` | `locale` |
+| `knowledge_articles` | `category_package_record_id`, `reviewer_package_record_id`, `reviewed_at`, `publisher_package_record_id`, `helpful_count`, `not_helpful_count`, `view_count` |
+| `knowledge_reviewers` | `assigner_package_record_id` |
+| `workflow_definitions` | `concurrency_limit`, `pauses_on_failure`, `failure_rate_threshold`, `failure_rate_minimum_runs`, `retention` |
+| `workflow_task_types` | `default_priority`, `default_due_days` |
+| `teams` | `description` |
+| `ticket_checklists` | `completed_at`, `completed_by_package_record_id`, `required`, `template_package_record_id`, `origin` |
+| `service_targets` | `escalation_1_percent`, `escalation_2_percent`, `escalation_3_percent` |
+| `time_change_requests` | `handler_package_record_id` |
+| `availability` | `service_package_record_id`, `open_without_contract`, `daily_limit`, `advance_days`, `notice_hours`, `configuration` |
+| `document_links` | `entity_logo`, `entity_logo_variant` |
+| `interaction_kinds` | `color`, `position`, `request` |
+| `service_types` | `position` |
+| `workspaces` | `settings`, `ticket_display` |
+| `checklist_templates` | `organization_package_record_id` |
+| `checklist_rules` | `organizations`, `subcategory_package_record_id`, `applies_when`, `applies_when_version`, `ticket_origins`, `keywords`, `keyword_target`, `keyword_mode`, `from_service_request` |
+| `time_rules` | `start_month`, `start_day_of_month`, `end_month`, `end_day_of_month` |
+| `asset_network_devices` | `power_draw_watts` |
+| `asset_printers` | `paper_types`, `monthly_duty_cycle` |
+| `asset_maintenance_rules` | `archived_at` |
+| `asset_maintenance_occurrences` | `closer_package_record_id` |
+| `billing_profiles` | `no_invoice_copies` |
+
+`tag_links.target_type` and `target_id` name the record a tag is on, like those of `document_links`:
+an organization, contact, ticket, project, work item, workflow form, document or knowledge article.
+`tag_references` name a setting that uses the tag in the same way: a tag display rule or a checklist
+rule. A link to a deleted record is left out. One to a record that is not in the package is left out and declared.
+
+The custom fields of a ticket and the properties of a client are rows of `custom_field_values`, one
+per name, with the value as JSON. A ticket's description and source category, and a client's phone
+number, have fields of their own and are not repeated there. `attribute_definitions` is identified by
+its name, as `tax_regions` is by its code.
+
+`projects.number` is the project number people see. A consumer that finds it taken gives the restored
+project the next free one and reports both.
+
+The `sla_*` fields are the service level clock of a ticket, with `policy_package_record_id` for the policy.
+A consumer must not let an unfinished clock run because of an import: it restores the clock paused, from
+the time in `sla_paused_at` when the ticket was paused at the source.
+
+`work_categories.standard_name` names the ITIL category of the product a category is a copy of. Its id
+differs per installation.
+
+`workspaces.settings` and `workspaces.ticket_display` hold how the workspace looks and works: time
+zone, languages, branding, portal and ticket display settings. Sign-in rules, connections, setup answers
+and consent to analytics are not among them. `checklist_rules.applies_when` may hold the condition on a
+service request, which AMP has no entity for; that condition is declared.
+
+JSON fields hold package references instead of identities.
+
+### Contract templates and line presets (AMP 2.11)
+
+A tenant-owner export carries these, and a full transfer or a tenant import restores them. The
+co-managed export has none of them. Ordinary partial imports report them as carried, not applied.
+
+| Entity | Native table | AMP fields |
+| --- | --- | --- |
+| `contract_templates` | `contract_templates` | `name`, `description`, `billing_frequency`, `state`, `currency_code`, `guidance` |
+| `contract_template_lines` | `contract_template_lines` | `template_package_record_id`, `category_package_record_id`, `shared_line_package_record_id`, `name`, `description`, `billing_frequency`, `line_kind`, `active`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier`, `minimum_billable_time`, `round_up_to_nearest`, `position`, `custom_rate`, `billing_timing`, `cadence_owner`, `invoice_line_description`, `invoice_line_subtitle` |
+| `contract_template_line_terms` | `contract_template_line_terms` | `template_line_package_record_id`, `billing_frequency`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier`, `minimum_billable_time`, `round_up_to_nearest`, `billing_timing` |
+| `contract_template_line_services` | `contract_template_line_services` | `template_line_package_record_id`, `service_package_record_id`, `quantity`, `custom_rate`, `notes`, `position` |
+| `contract_template_service_configs` | `contract_template_line_service_configuration` | `template_line_package_record_id`, `service_package_record_id`, `configuration_kind`, `custom_rate`, `quantity` |
+| `contract_template_service_fixed_configs` | `contract_template_line_service_fixed_config` | `config_package_record_id`, `base_rate`, `pricing_basis` |
+| `contract_template_service_hourly_configs` | `contract_template_line_service_hourly_config` | `config_package_record_id`, `minimum_billable_time`, `round_up_to_nearest`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier`, `hourly_rate` |
+| `contract_template_service_usage_configs` | `contract_template_line_service_usage_config` | `config_package_record_id`, `unit_of_measure`, `unit_code`, `tiered`, `base_rate`, `minimum_usage` |
+| `contract_template_service_bucket_configs` | `contract_template_line_service_bucket_config` | `config_package_record_id`, `total_minutes`, `period`, `overage_rate`, `rollover` |
+| `contract_template_line_fixed_configs` | `contract_template_line_fixed_config` | `template_line_package_record_id`, `base_rate`, `prorated`, `billing_cycle_alignment` |
+| `contract_template_buckets` | `contract_template_line_buckets` | `template_line_package_record_id`, `calendar_package_record_id`, `name`, `total_minutes`, `overage_rate`, `rollover`, `period`, `after_hours_multiplier`, `covers_all_services` |
+| `contract_template_bucket_services` | `contract_template_line_bucket_services` | `bucket_package_record_id`, `service_package_record_id`, `template_line_package_record_id`, `burn_multiplier` |
+| `contract_template_prepaid_blocks` | `contract_template_line_prepaid_blocks` | `template_line_package_record_id`, `sold_as_service_package_record_id`, `block_minutes`, `price_minor`, `expiry_months`, `replenish_when_empty`, `replenish_at_percent`, `replenish_on_expiry`, `replenish_on_renewal`, `replenishment_tier`, `issue_mode`, `rollover_periods` |
+| `contract_template_service_defaults` | `contract_template_line_defaults` | `template_line_package_record_id`, `service_package_record_id`, `line_kind`, `tax_behavior`, `details` |
+| `contract_template_legacy_services` | `contract_template_services` | `contract_line_package_record_id`, `service_package_record_id`, `quantity`, `notes`, `position` |
+| `contract_template_price_schedules` | `contract_template_pricing_schedules` | `template_package_record_id`, `effective_date`, `ends_on`, `duration_value`, `duration_unit`, `custom_rate_minor`, `notes`, `creator_package_record_id`, `editor_package_record_id` |
+| `contract_template_price_sets` | `contract_template_price_sets` | `template_package_record_id`, `currency_code`, `creator_package_record_id`, `editor_package_record_id` |
+| `contract_template_prices` | `contract_template_prices` | `template_package_record_id`, `currency_code`, `template_line_package_record_id`, `slot_kind`, `service_package_record_id`, `bucket_package_record_id`, `rate_minor` |
+| `contract_template_discount_copies` | `contract_template_discount_copies` | `client_contract_package_record_id`, `discount_key`, `discount_package_record_id` |
+| `contract_line_presets` | `contract_line_presets` | `name`, `billing_frequency`, `category`, `line_kind`, `hourly_rate`, `minimum_billable_time`, `round_up_to_nearest`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier`, `cadence_owner`, `billing_timing` |
+| `contract_line_preset_services` | `contract_line_preset_services` | `preset_package_record_id`, `service_package_record_id`, `quantity`, `custom_rate_minor`, `unit_of_measure`, `unit_code`, `pricing_basis`, `bucket_total_minutes`, `bucket_overage_rate_minor`, `bucket_rollover` |
+| `contract_line_preset_fixed_configs` | `contract_line_preset_fixed_config` | `preset_package_record_id`, `base_rate`, `prorated`, `billing_cycle_alignment` |
+| `contract_line_preset_prepaid_blocks` | `contract_line_preset_prepaid_blocks` | `preset_package_record_id`, `sold_as_service_package_record_id`, `block_minutes`, `price_minor`, `expiry_months`, `replenish_when_empty`, `replenish_at_percent`, `replenish_on_expiry`, `replenish_on_renewal`, `replenishment_tier`, `issue_mode`, `rollover_periods` |
+
+2.11 also adds `client_contracts.template_package_record_id`, the template a contract was made from.
+The link of a contract whose template was deleted is left out.
+
+Rates, multipliers and amounts the template keeps with decimals travel as decimal text, in the unit
+of the native column. Fields that end in `_minor` are in minor units. A template line has the
+currency of its template, and a price in a price set the one it names. A preset names no currency,
+so neither do its amounts: they are in the currency of the contract it is used for.
+
+`contract_template_lines.shared_line_package_record_id` is the contract line that was made together
+with the template line. The product knows that the two belong together only because they have one
+identity, so a consumer gives them one again.
+
+A price set holds the amounts of a template in one more currency. `slot_kind` says which amount a
+`contract_template_prices` row stands for: `line_base_rate`, `line_overtime_rate`, `member_rate`,
+`member_overtime_rate`, `bucket_overage_rate` or `legacy_bucket_overage_rate`, of the line, service or
+bucket the row names. The product finds the amount by a key made of these identities. The key does not
+travel; a consumer makes it again. A price that does not agree with its own key at the source is
+left out and declared. A price of a deleted service or bucket is left out without a statement.
+
+`contract_templates.guidance` holds what the contract wizard shows and proposes, with package
+references instead of identities. A default discount in it can be for a line or a service that was
+deleted. It then names the identity `00000000-0000-0000-0000-000000000000`, which no record has:
+without a value the discount would look like one that was never filled in.
+
+`contract_template_discount_copies` says which discount of a contract was made from which default
+discount, by the `template_discount_key` the guidance gives it. Without it, the product would give the contract
+the same discount a second time.
+
 ### Price book, cadence and work item fields
 
 | Entity | AMP fields |

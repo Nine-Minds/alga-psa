@@ -2070,6 +2070,631 @@
       "nodePath": "Watter stap misluk het",
       "at": "Wanneer dit misluk het (ISO 8601)",
       "details": "Bykomende besonderhede van die aksie wat misluk het"
+    },
+    "completions": {
+      "roots": {
+        "payload": {
+          "detail": "Werkvloei-invoerdata",
+          "documentation": "Kry toegang tot die werkvloeidatalading (snellerdata)"
+        },
+        "event": {
+          "detail": "Inkomende gebeurtenis",
+          "documentation": "Kry toegang tot die inkomende snellergebeurtenis (gebruik event.payload vir die brondatalading)"
+        },
+        "vars": {
+          "detail": "Werkvloeiveranderlikes",
+          "documentation": "Kry toegang tot veranderlikes wat deur vorige stappe ingestel is"
+        },
+        "meta": {
+          "detail": "Werkvloeimetadata",
+          "documentation": "Kry toegang tot werkvloeimetadata (state, traceId, ens.)"
+        },
+        "error": {
+          "detail": "Fout wat opgevang is",
+          "documentation": "Kry toegang tot die fout wat in ’n try/catch-blok opgevang is"
+        },
+        "forEachItem": {
+          "detail": "forEach-item",
+          "documentation": "Huidige item in die forEach-iterasie"
+        },
+        "forEachIndex": {
+          "detail": "forEach-indeks",
+          "documentation": "Huidige indeks in die forEach-iterasie"
+        }
+      },
+      "keywords": {
+        "true": {
+          "detail": "Boole-waarde true"
+        },
+        "false": {
+          "detail": "Boole-waarde false"
+        },
+        "null": {
+          "detail": "null-waarde"
+        },
+        "and": {
+          "detail": "Logiese EN",
+          "documentation": "Logiese EN-operateur: `a and b` gee true terug as albei as waar evalueer"
+        },
+        "or": {
+          "detail": "Logiese OF",
+          "documentation": "Logiese OF-operateur: `a or b` gee true terug as minstens een as waar evalueer"
+        },
+        "not": {
+          "detail": "Logiese NIE",
+          "documentation": "Logiese NIE-operateur: `not a` gee true terug as a as onwaar evalueer"
+        },
+        "in": {
+          "detail": "Lidmaatskaptoets",
+          "documentation": "Lidmaatskapoperateur: `a in b` gee true terug as a in skikking b voorkom"
+        }
+      },
+      "snippets": {
+        "conditional": {
+          "detail": "Drieledige voorwaardelike uitdrukking",
+          "documentation": "Voorwaardelike uitdrukking: condition ? trueValue : falseValue"
+        },
+        "coalesce": {
+          "detail": "Hulpfunksie vir null-samesmelting",
+          "documentation": "Gee die eerste waarde wat nie null/undefined is nie terug met ’n hulpfunksie wat tydens uitvoering toegelaat word"
+        },
+        "append": {
+          "detail": "Voeg een of meer waardes by lys",
+          "documentation": "Voeg een waarde of ’n lys by ’n bestaande lys met ’n hulpfunksie tydens uitvoering"
+        },
+        "stringTemplate": {
+          "detail": "Stringsamevoeging",
+          "documentation": "Voeg strings en waardes saam"
+        },
+        "arrayIndex": {
+          "detail": "Kry toegang tot skikkingselement",
+          "documentation": "Kry toegang tot ’n element in ’n skikking volgens indeks"
+        },
+        "arrayFilter": {
+          "detail": "Filtreer skikking met uitdrukking",
+          "documentation": "Filtreer skikking met ’n predikaatuitdrukking"
+        },
+        "objectConstruct": {
+          "detail": "Bou objek",
+          "documentation": "Skep ’n nuwe objekliteraal"
+        },
+        "dateNow": {
+          "detail": "Huidige tydstempel",
+          "documentation": "Kry die huidige datum/tyd as ’n ISO-string met ’n hulpfunksie tydens uitvoering"
+        }
+      }
+    },
+    "functions": {
+      "toString": {
+        "params": {
+          "value": "Waarde om om te skakel"
+        }
+      },
+      "contains": {
+        "params": {
+          "text": "Teks om te deursoek",
+          "part": "Teks om na te soek"
+        }
+      },
+      "containsCI": {
+        "params": {
+          "text": "Teks om te deursoek",
+          "part": "Teks om na te soek"
+        }
+      },
+      "notContainsCI": {
+        "params": {
+          "text": "Teks om te deursoek",
+          "part": "Teks om na te soek"
+        }
+      },
+      "startsWith": {
+        "params": {
+          "text": "Teks om na te gaan",
+          "prefix": "Verwagte begin"
+        }
+      },
+      "endsWith": {
+        "params": {
+          "text": "Teks om na te gaan",
+          "suffix": "Verwagte einde"
+        }
+      },
+      "notContains": {
+        "params": {
+          "text": "Teks om na te gaan",
+          "part": "Teks wat nie mag voorkom nie"
+        }
+      },
+      "notStartsWith": {
+        "params": {
+          "text": "Teks om na te gaan",
+          "prefix": "Begin wat nie mag voorkom nie"
+        }
+      },
+      "notEndsWith": {
+        "params": {
+          "text": "Teks om na te gaan",
+          "suffix": "Einde wat nie mag voorkom nie"
+        }
+      },
+      "lower": {
+        "params": {
+          "text": "Teks om om te skakel"
+        }
+      },
+      "upper": {
+        "params": {
+          "text": "Teks om om te skakel"
+        }
+      },
+      "truncate": {
+        "params": {
+          "text": "Teks om te verkort",
+          "length": "Maksimum aantal karakters, insluitend die einde",
+          "ending": "Word bygevoeg wanneer die teks afgekap word; verstek is “...”"
+        }
+      },
+      "substring": {
+        "params": {
+          "text": "Bronteks",
+          "start": "Eerste karakter, vanaf 0; negatiewe waardes tel van die einde af",
+          "length": "Aantal karakters; die res van die teks indien weggelaat"
+        }
+      },
+      "append": {
+        "params": {
+          "list": "Lys waarby gevoeg moet word",
+          "value": "Waarde of lys waardes om by te voeg"
+        }
+      },
+      "coalesce": {
+        "params": {
+          "value1": "Eerste kandidaatwaarde",
+          "value2": "Terugvalwaarde",
+          "rest": "Meer terugvalwaardes"
+        }
+      },
+      "len": {
+        "params": {
+          "value": "Waarde om te meet"
+        }
+      },
+      "string": {
+        "description": "Skakel ’n waarde na ’n string om",
+        "params": {
+          "value": "Die waarde om om te skakel"
+        }
+      },
+      "length": {
+        "description": "Gee die lengte van ’n string terug",
+        "params": {
+          "str": "Die string om te meet"
+        }
+      },
+      "substringBefore": {
+        "description": "Gee die substring voor die eerste voorkoms van chars terug",
+        "params": {
+          "str": "Die bronstring",
+          "chars": "Die skeidingsteken om na te soek"
+        }
+      },
+      "substringAfter": {
+        "description": "Gee die substring ná die eerste voorkoms van chars terug",
+        "params": {
+          "str": "Die bronstring",
+          "chars": "Die skeidingsteken om na te soek"
+        }
+      },
+      "uppercase": {
+        "description": "Skakel ’n string na hoofletters om",
+        "params": {
+          "str": "Die string om om te skakel"
+        }
+      },
+      "lowercase": {
+        "description": "Skakel ’n string na kleinletters om",
+        "params": {
+          "str": "Die string om om te skakel"
+        }
+      },
+      "trim": {
+        "description": "Verwyder witspasie aan die begin en einde",
+        "params": {
+          "str": "Die string waarvan witspasie verwyder moet word"
+        }
+      },
+      "pad": {
+        "description": "Vul ’n string tot die gespesifiseerde breedte aan",
+        "params": {
+          "str": "Die string om aan te vul",
+          "width": "Teikenbreedte (negatief om links aan te vul)",
+          "char": "Aanvulkarakter (verstek: spasie)"
+        }
+      },
+      "split": {
+        "description": "Verdeel ’n string in ’n skikking substringe",
+        "params": {
+          "str": "Die string om te verdeel",
+          "separator": "Die skeidingspatroon",
+          "limit": "Maksimum aantal verdelings"
+        }
+      },
+      "join": {
+        "description": "Voeg skikkingselemente tot ’n string saam",
+        "params": {
+          "array": "Die skikking om saam te voeg",
+          "separator": "Skeidingsteken tussen elemente (verstek: leeg)"
+        }
+      },
+      "replace": {
+        "description": "Vervang voorkomste van pattern met replacement",
+        "params": {
+          "str": "Die bronstring",
+          "pattern": "Die patroon om te soek",
+          "replacement": "Die vervangingsteks",
+          "limit": "Maksimum aantal vervangings"
+        }
+      },
+      "match": {
+        "description": "Gee ’n skikking passings vir die patroon terug",
+        "params": {
+          "str": "Die string om te deursoek",
+          "pattern": "Die regex-patroon",
+          "limit": "Maksimum aantal passings"
+        }
+      },
+      "number": {
+        "description": "Skakel ’n waarde na ’n getal om",
+        "params": {
+          "value": "Die waarde om om te skakel"
+        }
+      },
+      "abs": {
+        "description": "Gee die absolute waarde terug",
+        "params": {
+          "number": "Die getal"
+        }
+      },
+      "floor": {
+        "description": "Rond afwaarts af tot die naaste heelgetal",
+        "params": {
+          "number": "Die getal om af te rond"
+        }
+      },
+      "ceil": {
+        "description": "Rond opwaarts af tot die naaste heelgetal",
+        "params": {
+          "number": "Die getal om af te rond"
+        }
+      },
+      "round": {
+        "description": "Rond af tot die gespesifiseerde presisie",
+        "params": {
+          "number": "Die getal om af te rond",
+          "precision": "Desimale plekke (verstek: 0)"
+        }
+      },
+      "power": {
+        "description": "Gee base tot die mag exponent terug",
+        "params": {
+          "base": "Die grondtal",
+          "exponent": "Die eksponent"
+        }
+      },
+      "sqrt": {
+        "description": "Gee die vierkantswortel terug",
+        "params": {
+          "number": "Die getal"
+        }
+      },
+      "random": {
+        "description": "Gee ’n ewekansige getal tussen 0 en 1 terug"
+      },
+      "formatNumber": {
+        "description": "Formateer ’n getal met ’n formaatpatroonstring",
+        "params": {
+          "number": "Die getal om te formateer",
+          "picture": "Formaatpatroon",
+          "options": "Formateringsopsies"
+        }
+      },
+      "count": {
+        "description": "Gee die aantal elemente in ’n skikking terug",
+        "params": {
+          "array": "Die skikking waarvan die elemente getel moet word"
+        }
+      },
+      "sum": {
+        "description": "Gee die som van numeriese skikkingselemente terug",
+        "params": {
+          "array": "Skikking getalle"
+        }
+      },
+      "max": {
+        "description": "Gee die maksimum waarde in ’n skikking terug",
+        "params": {
+          "array": "Skikking getalle"
+        }
+      },
+      "min": {
+        "description": "Gee die minimum waarde in ’n skikking terug",
+        "params": {
+          "array": "Skikking getalle"
+        }
+      },
+      "average": {
+        "description": "Gee die gemiddelde van numeriese skikkingselemente terug",
+        "params": {
+          "array": "Skikking getalle"
+        }
+      },
+      "reverse": {
+        "description": "Keer die volgorde van skikkingselemente om",
+        "params": {
+          "array": "Die skikking waarvan die volgorde omgekeer moet word"
+        }
+      },
+      "shuffle": {
+        "description": "Skommel skikkingselemente ewekansig",
+        "params": {
+          "array": "Die skikking om te skommel"
+        }
+      },
+      "sort": {
+        "description": "Sorteer skikkingselemente",
+        "params": {
+          "array": "Die skikking om te sorteer",
+          "function": "Vergelykingsfunksie"
+        }
+      },
+      "distinct": {
+        "description": "Gee unieke waardes uit ’n skikking terug",
+        "params": {
+          "array": "Die skikking waaruit duplikate verwyder moet word"
+        }
+      },
+      "zip": {
+        "description": "Voeg ooreenstemmende elemente uit verskeie skikkings saam",
+        "params": {
+          "arrays": "Skikkings waarvan ooreenstemmende elemente saamgevoeg moet word"
+        }
+      },
+      "keys": {
+        "description": "Gee ’n skikking objeksleutels terug",
+        "params": {
+          "object": "Die objek"
+        }
+      },
+      "lookup": {
+        "description": "Gee die waarde vir ’n sleutel in ’n objek terug",
+        "params": {
+          "object": "Die objek om te deursoek",
+          "key": "Die sleutel om op te soek"
+        }
+      },
+      "spread": {
+        "description": "Skakel ’n objek na ’n skikking sleutel-waarde-pare om",
+        "params": {
+          "object": "Die objek om in sleutel-waarde-pare op te deel"
+        }
+      },
+      "merge": {
+        "description": "Voeg ’n skikking objekte tot ’n enkele objek saam",
+        "params": {
+          "array": "Skikking objekte om saam te voeg"
+        }
+      },
+      "sift": {
+        "description": "Filtreer objekteienskappe met ’n predikaatfunksie",
+        "params": {
+          "object": "Die objek om te filtreer",
+          "function": "Predikaatfunksie"
+        }
+      },
+      "each": {
+        "description": "Pas ’n funksie op elke sleutel-waarde-paar toe",
+        "params": {
+          "object": "Die objek om te deurloop",
+          "function": "Funksie om toe te pas"
+        }
+      },
+      "boolean": {
+        "description": "Skakel ’n waarde na ’n Boole-waarde om",
+        "params": {
+          "value": "Die waarde om om te skakel"
+        }
+      },
+      "not": {
+        "description": "Gee die logiese ontkenning van ’n waarde terug",
+        "params": {
+          "value": "Die waarde om logies te ontken"
+        }
+      },
+      "exists": {
+        "description": "Gee true terug as die waarde bestaan (nie undefined nie)",
+        "params": {
+          "value": "Die waarde om na te gaan"
+        }
+      },
+      "now": {
+        "description": "Gee die huidige tydstempel in millisekondes of geformateer terug",
+        "params": {
+          "picture": "Formaatpatroon",
+          "timezone": "Tydsone"
+        }
+      },
+      "millis": {
+        "description": "Gee die huidige tydstempel in millisekondes terug"
+      },
+      "fromMillis": {
+        "description": "Skakel millisekondes na ’n geformateerde datumstring om",
+        "params": {
+          "millis": "Tydstempel in millisekondes",
+          "picture": "Formaatpatroon",
+          "timezone": "Tydsone"
+        }
+      },
+      "toMillis": {
+        "description": "Skakel ’n datumstring na millisekondes om",
+        "params": {
+          "timestamp": "Datumstring om te ontleed",
+          "picture": "Formaatpatroon"
+        }
+      },
+      "map": {
+        "description": "Pas ’n funksie op elke element toe en gee ’n nuwe skikking terug",
+        "params": {
+          "array": "Die skikking om te karteer",
+          "function": "Funksie om toe te pas"
+        }
+      },
+      "filter": {
+        "description": "Filtreer skikkingselemente met ’n predikaatfunksie",
+        "params": {
+          "array": "Die skikking om te filtreer",
+          "function": "Predikaatfunksie"
+        }
+      },
+      "reduce": {
+        "description": "Reduseer ’n skikking tot ’n enkele waarde",
+        "params": {
+          "array": "Die skikking om te reduseer",
+          "function": "Reduksiefunksie",
+          "init": "Beginwaarde"
+        }
+      },
+      "single": {
+        "description": "Gee die enkele ooreenstemmende element terug of veroorsaak ’n fout",
+        "params": {
+          "array": "Die skikking om te deursoek",
+          "function": "Predikaatfunksie"
+        }
+      },
+      "type": {
+        "description": "Gee die tipe van ’n waarde as ’n string terug",
+        "params": {
+          "value": "Die waarde om na te gaan"
+        }
+      },
+      "assert": {
+        "description": "Veroorsaak ’n fout as condition false is",
+        "params": {
+          "condition": "Voorwaarde om na te gaan",
+          "message": "Foutboodskap"
+        }
+      },
+      "error": {
+        "description": "Veroorsaak ’n fout met die gespesifiseerde boodskap",
+        "params": {
+          "message": "Foutboodskap"
+        }
+      },
+      "eval": {
+        "description": "Evalueer ’n JSONata-uitdrukkingstring",
+        "params": {
+          "expr": "Uitdrukking om te evalueer",
+          "context": "Evalueringskonteks"
+        }
+      },
+      "uuid": {
+        "description": "Genereer ’n UUID v4"
+      },
+      "encodeUrl": {
+        "description": "Kodeer ’n string met URL-kodering",
+        "params": {
+          "str": "String om te kodeer"
+        }
+      },
+      "decodeUrl": {
+        "description": "Dekodeer ’n string met URL-kodering",
+        "params": {
+          "str": "String om te dekodeer"
+        }
+      },
+      "base64encode": {
+        "description": "Kodeer ’n string met Base64",
+        "params": {
+          "str": "String om te kodeer"
+        }
+      },
+      "base64decode": {
+        "description": "Dekodeer ’n string met Base64",
+        "params": {
+          "str": "Base64-string om te dekodeer"
+        }
+      }
+    },
+    "hover": {
+      "examples": "Voorbeelde:",
+      "optional": "(opsioneel)",
+      "returns": "Gee terug:",
+      "parameters": "Parameters:",
+      "properties": "Eienskappe:",
+      "payload": {
+        "summary": "Werkvloei-invoerdata (snellerdatalading).",
+        "usage": "Kry toegang tot velde met puntnotasie: `payload.fieldName`",
+        "unavailable": "**payload** is nie in hierdie konteks beskikbaar nie.",
+        "useEvent": "Gebruik eerder `event.payload`."
+      },
+      "event": {
+        "summary": "Inkomende snellergebeurtenis.",
+        "usage": "Die brondatalading is by `event.payload`."
+      },
+      "vars": {
+        "summary": "Werkvloeiveranderlikes wat deur vorige stappe ingestel is.",
+        "usage": "Elke stap met `saveAs` skep ’n veranderlike wat hier toeganklik is."
+      },
+      "meta": {
+        "state": "Huidige werkvloeitoestand",
+        "traceId": "Nasporingsidentifiseerder",
+        "summary": "Werkvloeimetadata."
+      },
+      "error": {
+        "summary": "Die fout wat deur hierdie try/catch opgevang is.",
+        "onlyInCatch": "(slegs in catch-blokke beskikbaar)",
+        "object": "Die foutobjek wat opgevang is."
+      },
+      "forEach": {
+        "item": "Huidige item in die forEach-lus.",
+        "index": "Huidige indeks in die forEach-lus (begin by 0)."
+      },
+      "items": "Items:",
+      "values": "Waardes:",
+      "operators": {
+        "and": {
+          "summary": "Logiese EN-operateur.",
+          "usage": "`a and b` gee `true` terug as beide `a` en `b` as waar evalueer."
+        },
+        "or": {
+          "summary": "Logiese OF-operateur.",
+          "usage": "`a or b` gee `true` terug as minstens een van `a` en `b` as waar evalueer."
+        },
+        "not": {
+          "summary": "Logiese NIE-operateur.",
+          "usage": "`not a` gee `true` terug as `a` as onwaar evalueer."
+        },
+        "in": {
+          "summary": "Lidmaatskapoperateur.",
+          "usage": "`a in b` gee `true` terug as `a` in skikking `b` voorkom."
+        }
+      },
+      "literals": {
+        "true": "Boole-literaal wat die waarde “waar” voorstel.",
+        "false": "Boole-literaal wat die waarde “onwaar” voorstel.",
+        "null": "null-literaal wat die afwesigheid van ’n waarde voorstel."
+      }
+    },
+    "diagnostics": {
+      "unexpectedClosingBracket": "Onverwagte sluithakie “{{bracket}}”",
+      "mismatchedBrackets": "Hakies stem nie ooreen nie: “{{expected}}” verwag, maar “{{found}}” gevind",
+      "unclosedBracket": "Ongeslote hakie “{{bracket}}”",
+      "unterminatedString": "Onbeëindigde stringliteraal",
+      "unknownFunction": "Onbekende funksie “{{name}}”",
+      "unknownFunctionSuggestion": "Onbekende funksie “{{name}}”. Het u “{{suggestion}}” bedoel?",
+      "unexpectedCharacter": "Onverwagte karakter “{{character}}”",
+      "unknownIdentifierSuggestion": "Onbekende identifiseerder “{{name}}”. Het u “{{suggestion}}” bedoel?",
+      "pathNotFound": "Pad “{{path}}” nie in skema gevind nie"
     }
   },
   "sourceDataTree": {

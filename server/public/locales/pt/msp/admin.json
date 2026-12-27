@@ -402,7 +402,6 @@
       "description": "O gerenciamento avançado do pacote de autorização está disponível no nível Pro. Atualize para gerenciar pacotes reutilizáveis ​​de restrição."
     },
     "hero": {
-      "badge": "Espaço de trabalho Pro",
       "title": "Pacotes de autorização",
       "subtitle": "Gerencie a restrição de acesso Pro com revisões de rascunhos, atribuições de escopo e simulação segura a partir de um centro de controle.",
       "newBundle": "Novo pacote",
@@ -428,7 +427,6 @@
       }
     },
     "library": {
-      "eyebrow": "Biblioteca",
       "title": "Biblioteca de pacotes de autorização",
       "description": "Navegue pelo status do pacote, gerencie alterações no ciclo de vida e abra um espaço de trabalho focado para um pacote por vez.",
       "searchPlaceholder": "Pesquise pacotes por nome ou descrição",

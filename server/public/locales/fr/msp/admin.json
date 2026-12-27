@@ -402,7 +402,6 @@
       "description": "La gestion avancée des bundles d'autorisation est disponible dans le forfait Pro. Effectuez une mise à niveau pour gérer les bundles de restriction réutilisables."
     },
     "hero": {
-      "badge": "Espace Pro",
       "title": "Bundles d'autorisation",
       "subtitle": "Gérez la restriction d'accès Pro avec des révisions de brouillon, des affectations ciblées et une simulation sûre depuis un centre de contrôle unique.",
       "newBundle": "Nouveau bundle",
@@ -428,7 +427,6 @@
       }
     },
     "library": {
-      "eyebrow": "Bibliothèque",
       "title": "Bibliothèque de bundles d'autorisation",
       "description": "Parcourez le statut des bundles, gérez les changements de cycle de vie et ouvrez un espace de travail dédié pour un bundle à la fois.",
       "searchPlaceholder": "Rechercher des bundles par nom ou description",

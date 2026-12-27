@@ -214,17 +214,17 @@ export default function TicketFixedFeeServicesCard({
           <div className="space-y-2">
             <Label htmlFor={`${id}-quantity-input`}>{t('fixedFeeServices.quantity')}</Label>
             <div className="flex items-center gap-2">
-              <Button id={`${id}-decrease-button`} variant="outline" className="h-8 w-8 shrink-0 p-0" aria-label={t('fixedFeeServices.decreaseQuantity')}
+              <Button id={`${id}-decrease-button`} variant="outline" className="h-control w-control shrink-0 p-0" aria-label={t('fixedFeeServices.decreaseQuantity')}
                 disabled={saving || !validQuantity || Number(quantity) <= 1} onClick={() => setQuantity(String(Number(quantity) - 1))}><Minus className="h-4 w-4" /></Button>
               <Input id={`${id}-quantity-input`} className="min-w-0" type="number" min={1} max={2147483647} step={1} value={quantity}
                 disabled={saving} onChange={(event) => setQuantity(event.target.value)} />
-              <Button id={`${id}-increase-button`} variant="outline" className="h-8 w-8 shrink-0 p-0" aria-label={t('fixedFeeServices.increaseQuantity')}
+              <Button id={`${id}-increase-button`} variant="outline" className="h-control w-control shrink-0 p-0" aria-label={t('fixedFeeServices.increaseQuantity')}
                 disabled={saving || !validQuantity || Number(quantity) >= 2147483647} onClick={() => setQuantity(String(Number(quantity) + 1))}><Plus className="h-4 w-4" /></Button>
             </div>
           </div>
           <div className="space-y-2">
             <Label>{t('fixedFeeServices.total')}</Label>
-            <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+            <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
               {price && validQuantity ? money(Number(price.rate) * Number(quantity), currency) : '-'}
             </div>
           </div>

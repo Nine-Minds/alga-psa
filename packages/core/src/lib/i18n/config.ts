@@ -209,6 +209,8 @@ export const ROUTE_NAMESPACES = {
   '/client-portal/extensions': ['common', 'client-portal', 'msp/extensions'],
   '/client-portal/kb': ['common', 'client-portal', 'features/documents'],
   '/client-portal/appointments': ['common', 'client-portal', 'features/appointments'],
+  // The Security tab mounts the shared password form, which translates through msp/profile.
+  '/client-portal/profile': ['common', 'client-portal', 'msp/profile'],
   '/client-portal/request-services': ['common', 'client-portal', 'client-portal/service-requests'],
   '/msp': ['common', 'msp/core', 'msp/dashboard', 'msp/keyboard-shortcuts'],
   '/msp/dashboard': ['common', 'msp/core', 'msp/dashboard'],

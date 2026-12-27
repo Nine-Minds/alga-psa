@@ -79,22 +79,21 @@ describe("LicenseManagementPage", () => {
     render(<LicenseManagementPage />);
 
     expect(
-      await screen.findByRole("heading", { name: "You’re running Essentials" }),
+      await screen.findByRole("heading", { name: /^You’re running Essentials/ }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Start 15-day Pro trial/i }),
     ).toBeInTheDocument();
     expect(screen.getByText("Have a license code or key?")).toBeInTheDocument();
 
-    const advanced = screen
-      .getByText("Have a license code or key?")
-      .closest("details");
-    expect(advanced).not.toHaveAttribute("open");
-
     // The offline-keys helper is the only air-gapped mention and stays inside
-    // the collapsed advanced section, not in the primary flow.
-    const offlineHelper = screen.getByText(/air-gapped installs/i);
-    expect(offlineHelper.closest("details")).toBe(advanced);
+    // the collapsed code group, not in the primary flow.
+    const toggle = document.getElementById("license-code-toggle")!;
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText(/air-gapped installs/i)).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText(/air-gapped installs/i)).toBeInTheDocument();
     expect(
       screen.queryByText(/Connect this appliance/i),
     ).not.toBeInTheDocument();
@@ -121,7 +120,7 @@ describe("LicenseManagementPage", () => {
     await waitFor(() => expect(mockUpdateSession).toHaveBeenCalledTimes(1));
     expect(
       screen.queryByRole("heading", {
-        name: "Your Pro trial is active",
+        name: /^Your Pro trial is active/,
       }),
     ).not.toBeInTheDocument();
     expect(
@@ -132,7 +131,7 @@ describe("LicenseManagementPage", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "Your Pro trial is active",
+        name: /^Your Pro trial is active/,
       }),
     ).toBeInTheDocument();
     expect(
@@ -156,7 +155,7 @@ describe("LicenseManagementPage", () => {
     render(<LicenseManagementPage />);
 
     expect(
-      await screen.findByRole("heading", { name: "Pro is active" }),
+      await screen.findByRole("heading", { name: /^Pro is active/ }),
     ).toBeInTheDocument();
     expect(screen.getByText("License refresh")).toBeInTheDocument();
     expect(screen.getByText("Connected")).toBeInTheDocument();

@@ -390,7 +390,7 @@ export function CredentialsScreen({
             <Link
               id="credentials-screen-audit-log"
               href="/msp/credentials/audit"
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[rgb(var(--color-border-200))] px-3 text-sm font-medium text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
+              className="inline-flex h-control items-center gap-1.5 rounded-md border border-[rgb(var(--color-border-200))] px-3 text-sm font-medium text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
             >
               <History className="h-4 w-4" />
               {t('credentials.audit.pageTitle')}
@@ -435,7 +435,7 @@ export function CredentialsScreen({
           )}
           <select
             id="credentials-screen-source-filter"
-            className="h-9 rounded-md border border-[rgb(var(--color-border-200))] px-2 text-sm"
+            className="h-control rounded-md border border-[rgb(var(--color-border-200))] px-2 text-sm"
             value={sourceFilter}
             onChange={(event) => setSourceFilter(event.target.value)}
           >

@@ -63,8 +63,8 @@ const TicketSelect: React.FC<TicketSelectProps> = ({
         <RadixSelect.Trigger
           className={`
             inline-flex items-center justify-between
-            border border-gray-200 rounded-lg p-2
-            bg-white cursor-pointer min-h-[38px]
+            border border-gray-200 rounded-lg px-2
+            bg-white cursor-pointer min-h-control
             hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent
             text-sm w-full
             disabled:opacity-50 disabled:cursor-not-allowed
@@ -88,7 +88,7 @@ const TicketSelect: React.FC<TicketSelectProps> = ({
             {onSearchChange && (
               <div className="sticky top-0 bg-white border-b border-gray-200 p-2 z-10">
                 <div className="relative">
-                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-500" />
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
                   <Input
                     ref={searchInputRef}
                     type="text"

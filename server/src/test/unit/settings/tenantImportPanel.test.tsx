@@ -138,6 +138,21 @@ describe('the screens of a full tenant import', () => {
     await waitFor(() => expect(button('tenant-import-start-button')!.disabled).toBe(true));
   });
 
+  it('says how many clocks arrive paused and what starts one again, in the review and after it', async () => {
+    const paused: TransferGap = { category: 'changed', code: 'ARRIVES_PAUSED', entity: 'tickets', count: 3, reason: 'deferred', detail: 'server prose' };
+    await show('review', { review: review({ gaps: [...gaps, paused], reminders: ['Remind the team'] }) });
+    expect(said()).toContain('Tickets (3)');
+    expect(said()).toContain('on the day a ticket is due: Remind the team.');
+    cleanup();
+    await show('partial', { review: review(), report: { ...report, gaps: [...gaps, paused], adjustments: { PROJECT_RENUMBERED: ['PRJ-1 → PRJ-7'], ASSET_PREFIX_TAKEN: ['Acme: ACM'] } } });
+    expect(said()).toContain('whose SLA clock arrived paused (3)');
+    expect(said()).toContain('PRJ-1 → PRJ-7');
+    expect(said()).toContain('Acme: ACM');
+    cleanup();
+    await show('review', { review: review() });
+    expect(said()).not.toContain('on the day a ticket is due');
+  });
+
   it('offers no action to somebody who may only read', async () => {
     await show('review', { review: review(), canManage: false });
     expect(button('tenant-import-start-button')).toBeNull();
@@ -232,6 +247,21 @@ describe('the screens of a full tenant import', () => {
     // A tenant without any of it sees the screen it always had.
     await show('confirm', { review: review(), report, held: true }, { state: 'completed' });
     expect(said()).not.toContain('Stock, orders and materials');
+  });
+
+  it('counts contract templates and presets, and says what stops a new contract as it did at the source', async () => {
+    const contractTemplates = { templates: { published: 3, draft: 1 }, presets: 2, contracts: 5, incompleteCurrencies: 1, brokenDiscounts: 1 };
+    const own = 'Contract templates: 4 (3 published, 1 draft, 0 archived).';
+    await show('confirm', { review: review(), report: { ...report, contractTemplates }, held: true }, { state: 'completed' });
+    for (const text of ['Contract templates and presets', own, 'Contract line presets: 2.', 'Client contracts linked to the template they were made from: 5.',
+      'Further currencies of templates that lack an amount', 'Default discounts for a line or service that was deleted']) expect(said()).toContain(text);
+    cleanup();
+    await show('confirm', { review: review(), report: { ...report, contractTemplates: { templates: {}, presets: 2, contracts: 0, incompleteCurrencies: 0, brokenDiscounts: 0 } }, held: true }, { state: 'completed' });
+    expect(said()).toContain('Contract line presets: 2.');
+    expect(said()).not.toMatch(/Contract templates: |linked to the template|Further currencies|Default discounts/);
+    cleanup();
+    await show('confirm', { review: review(), report, held: true }, { state: 'completed' });
+    expect(said()).not.toContain('Contract templates and presets');
   });
 
   it('shows hours, usage and discounts of contracts, and says when bucket periods were off at the source', async () => {

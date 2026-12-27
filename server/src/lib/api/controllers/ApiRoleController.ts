@@ -17,9 +17,7 @@ import {
   ApiKeyServiceForApi 
 } from '../../services/apiKeyServiceForApi';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
 } from '../../db/db';
@@ -73,7 +71,7 @@ export class ApiRoleController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'create');
 
@@ -119,7 +117,7 @@ export class ApiRoleController extends ApiBaseController {
         const roleId = await this.extractIdFromPath(apiRequest);
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'update');
 
@@ -159,7 +157,7 @@ export class ApiRoleController extends ApiBaseController {
         const roleId = await this.extractIdFromPath(apiRequest);
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -188,7 +186,7 @@ export class ApiRoleController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -238,7 +236,7 @@ export class ApiRoleController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'delete');
 
@@ -272,7 +270,7 @@ export class ApiRoleController extends ApiBaseController {
         await this.checkPermission(apiRequest, 'read');
 
         // Get templates within tenant context
-        const templates = await runWithTenant(apiRequest.context.tenant, async () => {
+        const templates = await runWithApiContext(apiRequest.context, async () => {
           return await this.roleService.getRoleTemplates(apiRequest.context);
         });
 
@@ -311,7 +309,7 @@ export class ApiRoleController extends ApiBaseController {
         }
 
         // Clone role within tenant context
-        const clonedRole = await runWithTenant(apiRequest.context.tenant, async () => {
+        const clonedRole = await runWithApiContext(apiRequest.context, async () => {
           return await this.roleService.cloneRole(
             roleId,
             cloneData.new_role_name,
@@ -344,7 +342,7 @@ export class ApiRoleController extends ApiBaseController {
         await this.checkPermission(apiRequest, 'read');
 
         // Get permissions within tenant context
-        const permissions = await runWithTenant(apiRequest.context.tenant, async () => {
+        const permissions = await runWithApiContext(apiRequest.context, async () => {
           return await this.roleService.getRolePermissions(roleId, apiRequest.context);
         });
 
@@ -383,7 +381,7 @@ export class ApiRoleController extends ApiBaseController {
         }
 
         // Assign permissions within tenant context
-        const updatedRole = await runWithTenant(apiRequest.context.tenant, async () => {
+        const updatedRole = await runWithApiContext(apiRequest.context, async () => {
           await this.roleService.assignPermissionsToRole(
             roleId, 
             permissionsData.permission_ids, 
@@ -420,7 +418,7 @@ export class ApiRoleController extends ApiBaseController {
         }
 
         // Create roles within tenant context
-        const createdRoles = await runWithTenant(apiRequest.context.tenant, async () => {
+        const createdRoles = await runWithApiContext(apiRequest.context, async () => {
           const results: { success: boolean; data?: any; error?: string }[] = [];
           for (const roleData of body.roles) {
             try {
@@ -455,7 +453,7 @@ export class ApiRoleController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
