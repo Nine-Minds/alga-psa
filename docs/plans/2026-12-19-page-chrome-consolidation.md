@@ -874,6 +874,11 @@ way to keep the filters. The rules are in
 
 Cards 3 and 4 lower the `ui-list-filter` ceilings with `npm run lint:ui-chrome:baseline`.
 
+Two parts of the rules are not built yet (operator, 2026-12-27): filters that stay in the row
+while they fit on one line and move behind the Filters button when they do not, and a
+filter's name inside its control. The list pages card of the sizes and spacing series adds
+both to the shared toolbar; cards 3 and 4 then use them on each list.
+
 ### Starting totals for list filters
 
 Recorded on 2026-12-26. 213 of the 2,304 `.tsx` files the lint rules cover render a

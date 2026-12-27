@@ -416,16 +416,31 @@ model. The parts come from `@alga-psa/ui/components/ListToolbar`.
 
 **Search** is the first field, on the left of the toolbar. It applies itself as you type.
 
-**One or two filters** stay in the row, next to search. **More than two** go behind a
-Filters button that shows how many are active and opens a panel under the row. Search is
-not one of the filters, in this rule or in that number.
+**Filters** stay in the row, next to search, as long as they fit on one line. The ones
+that do not fit go behind a Filters button, which shows how many of them are active and
+opens a panel under the row. A narrower window moves more of them there. The row never
+takes a second line of filters. Search is not one of the filters, in this rule or in that
+number.
+
+**A filter's name stands inside its control**, never in a row of labels above. An empty
+filter shows its name as the placeholder ("Type"). A filter with a value shows the name in
+quiet text before the value ("Status: Active clients"), because many filters always have a
+value and a placeholder alone would never show. The name is also the control's accessible
+name.
+
+The shared toolbar does not yet move filters behind the button by itself, and a dropdown
+has no name-inside form yet. Until both exist, decide at 1024 px which filters go behind
+the button, and see the
+[tracking document](../plans/2026-12-19-page-chrome-consolidation.md#list-filters) for the
+card that adds them.
 
 **Reset** clears the search and every filter. It shows only while one of them is active,
 and keeps its place while hidden, so the toolbar does not jump.
 
-**Chips.** A list with a filter panel shows one chip per active filter above the table,
-each with its own clear, because a closed panel hides what is set. The search text gets no
-chip. A list without a panel has no chips.
+**Chips.** A list with a filter panel shows one chip above the table for each active
+filter in the panel, each with its own clear, because a closed panel hides what is set. A
+filter in the row shows its own value and gets no chip, and neither does the search text.
+A list without a panel has no chips.
 
 **Filters survive opening a record.** Keep them in the page address, not in user
 preferences: coming back shows the same list, and a copied link opens it for someone else.
