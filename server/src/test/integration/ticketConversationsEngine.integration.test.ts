@@ -36,6 +36,13 @@ import {
   type CreateTicketConversationInput, type TicketConversationPublicationResult,
 } from '@alga-psa/tickets/actions/ticketConversationActions';
 
+vi.mock('../../../../ee/server/src/lib/conversations/registerEmailConversationKind', () => {
+  throw new Error('Community boot loaded the Enterprise email registration');
+});
+vi.mock('@alga-psa/ee-email-conversations', () => {
+  throw new Error('Community boot loaded the Enterprise email engine');
+});
+
 const effects = vi.hoisted(() => ({ publishEvent: vi.fn(), sendEventEmail: vi.fn(), enqueue: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', async (load) => ({
   ...await load<typeof import('@alga-psa/event-bus/publishers')>(),
@@ -484,6 +491,19 @@ describe('who may reach a conversation', () => {
     expect(await listConversations(db, tech, owner)).toEqual([]);
     expect(await getConversation(db, tech, owner, stored.conversationId)).toBeNull();
     await expect(createConversation(db, tech, owner, input())).rejects.toMatchObject({ code: 'CONVERSATION_NOT_FOUND' });
+  });
+});
+
+describe('Community conversation composition', () => {
+  it('loads the Community registration and keeps internal creation available', async () => {
+    const { registerEmailConversationKindAtBoot } = await import('../../lib/conversations/emailConversationBoot');
+    await registerEmailConversationKindAtBoot();
+
+    const { owner, tech, tenant } = await world();
+    await expect(createConversation(db, tech, owner, input({ kind: 'email' })))
+      .rejects.toMatchObject({ code: 'CONVERSATION_KIND_UNAVAILABLE' });
+    await expect(createConversation(db, tech, owner, input())).resolves.toMatchObject({ kind: 'internal' });
+    expect(await rows(tenant)).toMatchObject([{ kind: 'internal' }]);
   });
 });
 
@@ -1100,7 +1120,15 @@ describe('T008: post and reply through the ticket actions', () => {
     };
 
     await denied(email, emailThread.root, 'CONVERSATION_KIND_UNAVAILABLE');
-    registerConversationKind({ kind: 'email', publish: 'reviewed_send', audiences: ['organization_private'], composer: 'email' });
+    registerConversationKind({
+      kind: 'email',
+      publish: 'reviewed_send',
+      audiences: ['organization_private'],
+      composer: 'email',
+      prepareCreation: async () => {
+        throw new Error('This fixture only exercises posting to an existing conversation');
+      },
+    });
     try {
       await denied(email, emailThread.root, 'CONVERSATION_KIND_UNAVAILABLE');
       registerConversationKind({ kind: 'email', publish: 'post', audiences: ['organization_private'], composer: 'email' });
