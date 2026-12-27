@@ -17,8 +17,18 @@ async function canSeeConversationEvent(tenantId: string | undefined): Promise<bo
   ));
 }
 
+export async function isConversationWorkflowContractVisible(
+  tenantId: string | null | undefined,
+  eventNames: readonly unknown[],
+  schemaRefs: readonly unknown[],
+): Promise<boolean> {
+  return (!eventNames.includes(conversationEvent) &&
+    !schemaRefs.some((ref) => typeof ref === 'string' && ref.trim() === conversationSchemaRef)) ||
+    canSeeConversationEvent(tenantId ?? undefined);
+}
+
 export async function isConversationWorkflowSchemaVisible(schemaRef: string, tenantId: string | undefined): Promise<boolean> {
-  return schemaRef !== conversationSchemaRef || canSeeConversationEvent(tenantId);
+  return isConversationWorkflowContractVisible(tenantId, [], [schemaRef]);
 }
 
 export async function filterConversationWorkflowSchemaRefs(refs: readonly string[], tenantId: string | undefined): Promise<string[]> {

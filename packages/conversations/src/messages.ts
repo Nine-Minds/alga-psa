@@ -1,13 +1,15 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
-import { getConnection, registerAfterCommit, registerAfterCommitWithConnection, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
-import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { getConnection, registerAfterCommitWithConnection, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
+import { withCurrentWriteOrigin } from '@alga-psa/db/writeOrigin';
+import { buildWorkflowPayload } from '@alga-psa/event-schemas';
 import { buildTicketConversationMessageAddedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { extractMentionUserIds } from '@alga-psa/shared/lib/mentionUserIds';
 import { isConversationUuid, resolveConversationAccess } from './access';
 import { assertConversationPostable } from './conversations';
 import { ConversationError } from './errors';
+import { dispatchConversationMessageEvent } from './messageWorkflowDelivery';
 import type {
   Conversation, ConversationActor, ConversationMessagePublication, ConversationOwnerRef, PostConversationMessageInput,
 } from './types';
@@ -51,46 +53,34 @@ async function assertMentionsReadable(trx: Knex.Transaction, owner: Conversation
 
 type ConversationTransaction = Knex.Transaction & { parentTransaction?: ConversationTransaction };
 
-/** A raw Knex owner does not flush the repository's after-commit queue. A resolved Knex
- * completion promise can also mean rollback, so confirm our exact receipt outside the transaction. */
+/** Kick committed delivery promptly. The recurring recovery job also picks up the intent. */
 function queueConversationMessageEvent(
   trx: Knex.Transaction,
   outer: Knex.Transaction | undefined,
-  publication: { tenant: string; operationId: string; commentId: string; threadId: string },
-  publish: () => Promise<void>,
+  publication: { tenant: string; operationId: string; commentId: string },
 ): void {
-  const { tenant, operationId, commentId, threadId } = publication;
-  const label = `TICKET_CONVERSATION_MESSAGE_ADDED message=${commentId}`;
-  if (!outer) {
-    registerAfterCommit(trx, publish, label);
-    return;
-  }
+  let attempt: Promise<void> | undefined;
+  const dispatch = (connection: Knex) => attempt ??= dispatchConversationMessageEvent(connection, publication);
+  registerAfterCommitWithConnection(trx, dispatch,
+    `TICKET_CONVERSATION_MESSAGE_ADDED message=${publication.commentId}`);
 
+  if (!outer) return;
   let root: ConversationTransaction = outer;
   while (root.parentTransaction) root = root.parentTransaction;
-
-  let attempt: Promise<void> | undefined;
-  const dispatch = (connection?: Knex) => attempt ??= (async () => {
-    const conn = connection ?? await getConnection(tenant);
-    const committed = await tenantDb(conn, tenant).table('conversation_message_publications').where({
-      operation_id: operationId, comment_id: commentId, thread_id: threadId,
-    }).first('operation_id');
-    if (committed) await publish();
-  })().catch(() => {
-    logger.error('[conversations] After-commit workflow event dispatch failed', { label });
-  });
-
-  // Wrapped owners can await delivery and supply their own pool. The fallback runs one attempt
-  // for a raw owner. Both paths share the same promise if the wrapped owner also flushes its hooks.
-  registerAfterCommitWithConnection(trx, dispatch, label);
+  // Raw owners don't flush hooks. Knex can resolve after rollback, so the
+  // dispatcher's claim must find the exact receipt in committed data.
   void root.executionPromise.then(() => {
-    // Give the owning wrapper's post-commit continuation first use of its connection.
-    setImmediate(() => { void dispatch(); });
+    setImmediate(() => {
+      if (attempt) return;
+      void getConnection(publication.tenant)
+        .then(dispatch)
+        .catch(() => logger.error('[conversations] Workflow event delivery will retry', { commentId: publication.commentId }));
+    });
   }, () => undefined);
 }
 
 /** The direct internal publisher. Its transaction (or savepoint) owns the operation claim,
- * named thread and message. Calling it never enters native ticket comment processing. */
+ * named thread, message and workflow intent. It bypasses native ticket comment processing. */
 export async function publishConversationMessage(
   db: Knex | Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
   input: PostConversationMessageInput, parentCommentId: string | null,
@@ -179,8 +169,6 @@ export async function publishConversationMessage(
       if (updated !== 1) throw new ConversationError('CONVERSATION_PARENT_NOT_FOUND');
     }
 
-    await receipts().where({ operation_id: operationId, owner_type: ownerType, owner_id: ownerId })
-      .update({ thread_id: threadId });
     const payload = buildTicketConversationMessageAddedPayload({
       ticketId: ownerId,
       conversationId: conversation.conversationId,
@@ -191,13 +179,15 @@ export async function publishConversationMessage(
       direction: 'internal',
       authorType,
     });
-    queueConversationMessageEvent(trx, outer, { tenant, operationId, commentId, threadId }, () =>
-      publishWorkflowEvent({
-        eventType: 'TICKET_CONVERSATION_MESSAGE_ADDED',
-        payload,
-        ctx: { tenantId: tenant, occurredAt: now },
-      }, { eventId: commentId, strict: true }),
-    );
+    await receipts().where({ operation_id: operationId, owner_type: ownerType, owner_id: ownerId })
+      .update({
+        thread_id: threadId,
+        workflow_event_payload: JSON.stringify(withCurrentWriteOrigin(buildWorkflowPayload(payload, {
+          tenantId: tenant, occurredAt: now,
+        }))),
+        workflow_event_due_at: now,
+      });
+    queueConversationMessageEvent(trx, outer, { tenant, operationId, commentId });
     return { commentId, threadId };
   };
 
