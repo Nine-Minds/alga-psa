@@ -24,12 +24,14 @@ const FIXED_CODES: Readonly<Record<string, string>> = {
   'audit-entries-withheld:security': 'AUDIT_SECURITY_WITHHELD',
   'audit-entries-withheld:other': 'AUDIT_ENTRIES_NOT_CARRIED',
   'audit-entries-withheld:details': 'AUDIT_DETAILS_WITHHELD',
+  'invoice-pdfs-rendered': 'INVOICE_PDFS_RENDERED',
 };
 const PREFIX_CODES: ReadonlyArray<readonly [string, string]> = [
   ['unreadable-file:', 'FILE_UNREADABLE'],
   ['private-conversation-file:', 'CONVERSATION_FILE_PRIVATE'],
   ['unlinked-conversation-file:', 'CONVERSATION_FILE_UNLINKED'],
   ['unreadable-conversation-file:', 'CONVERSATION_FILE_UNREADABLE'],
+  ['invoice-pdf-missing:', 'INVOICE_PDF_MISSING'],
 ];
 
 /** The code of an exclusion declared outside the record extractor, by the id its producer gives it. */
@@ -41,9 +43,12 @@ export function exclusionCode(packageRecordId: string): string | undefined {
 /** The id of a statement an export makes at most once, so a reader does not depend on what it counts. */
 export const fixedStatementId = (code: string): string | undefined => Object.keys(FIXED_CODES).find(id => FIXED_CODES[id] === code);
 
-/** Omissions every complete export has. Nothing of the tenant's own data is missing because of them. */
+/**
+ * Omissions a complete export has. Nothing of the tenant's own data is missing because of them: an invoice
+ * without a PDF had none stored, and its record travels whole.
+ */
 const EXPECTED_CODES: ReadonlySet<string> = new Set(['CREDENTIALS', 'PROVIDER_STATE', 'CROSS_TENANT_STORES', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES',
-  'AUDIT_SECURITY_WITHHELD', 'AUDIT_ENTRIES_NOT_CARRIED', 'AUDIT_DETAILS_WITHHELD']);
+  'AUDIT_SECURITY_WITHHELD', 'AUDIT_ENTRIES_NOT_CARRIED', 'AUDIT_DETAILS_WITHHELD', 'INVOICE_PDFS_RENDERED', 'INVOICE_PDF_MISSING']);
 const FILE_CODES: ReadonlySet<string> = new Set(['FILES_NOT_REQUESTED', 'FILE_UNREADABLE', 'CONVERSATION_FILE_PRIVATE',
   'CONVERSATION_FILE_UNLINKED', 'CONVERSATION_FILE_UNREADABLE']);
 const MONEY_CODES: ReadonlySet<string> = new Set(['PRODUCT_CATALOG', 'FINANCIAL_HISTORY_UNSUPPORTED', 'USAGE_HISTORY_UNSUPPORTED',
@@ -219,6 +224,9 @@ const CHANGED_ON_ARRIVAL = {
 export const UNFINISHED_CLOCKS = 'tickets.unfinished_clocks';
 /** The same tickets in a package. */
 export const hasUnfinishedClock = (ticket: Readonly<Record<string, unknown>>): boolean => ticket.policy_package_record_id != null && ticket.sla_resolution_at == null;
+
+/** Beside the record counts: finalized invoices and credit notes by where their PDF came from. Only an export with files has them. */
+export const INVOICE_PDF_COUNTS = { stored: 'invoices.pdf_stored', rendered_for_export: 'invoices.pdf_rendered', none: 'invoices.pdf_missing' } as const;
 
 export function changedOnArrival(counts: Readonly<Record<string, number | undefined>>): TransferGap[] {
   return [...Object.entries(CHANGED_ON_ARRIVAL), ['tickets', 'ARRIVES_PAUSED']].flatMap(([entity, code]) => {

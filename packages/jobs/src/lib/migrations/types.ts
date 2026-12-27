@@ -1163,6 +1163,23 @@ export const STREAMED_EXPORT_ENTITIES: ReadonlySet<string> = new Set<AmpEntityTy
 export const TENANT_EXPORT_RETENTION_DAYS = 7;
 
 export const TENANT_EXPORT_JOB_NAME = 'tenant_export';
+/**
+ * The Enterprise worker runs exports and has no browser, so it asks the application server for the invoice PDFs
+ * an export lacks. The server leaves them in storage under this artifact kind; the worker takes and deletes them.
+ */
+export const TENANT_EXPORT_INVOICE_PDFS_JOB = 'tenant-export-invoice-pdfs';
+export const TENANT_EXPORT_INVOICE_PDF_ARTIFACT = 'invoice-pdf';
+export interface TenantExportInvoicePdfsJobData {
+  tenantId: string;
+  userId: string;
+  exportJobId: string;
+  attempt: number;
+  invoiceIds: string[];
+  /** The event-bus request the server completes once the batch is done. */
+  replyTo: string;
+  /** No render starts after this moment; nobody waits for it any more. */
+  deadlineAt: string;
+}
 
 export type TenantExportState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'expired';
 export type TenantExportFormat = 'amp' | 'csv';
@@ -1184,6 +1201,8 @@ export interface TenantExportProgress {
   entitiesTotal: number;
   rows: number;
   files: number;
+  /** Invoice PDFs made for this export so far; absent until that starts. */
+  pdfs?: { done: number; total: number };
 }
 
 /**
@@ -1203,6 +1222,8 @@ export interface TenantExportExclusion {
   fields?: string;
   /** How many exclusion rows in the package say exactly the same thing. */
   occurrences?: number;
+  /** What those records are called, every one of them. The list of exports leaves this out. */
+  names?: string[];
 }
 
 /**
@@ -1292,6 +1313,8 @@ export interface TenantExportEstimate {
   totalRows: number;
   fileCount: number;
   fileBytes: number;
+  /** Finalized invoices and credit notes without a stored PDF: an export with files makes one for each. */
+  invoicePdfsToRender: number;
   /** Limits that would stop the export from being written as asked. */
   exceeded: TenantExportLimitOverage[];
   /**

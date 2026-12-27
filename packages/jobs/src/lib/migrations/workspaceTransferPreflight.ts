@@ -123,7 +123,9 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
         continue;
       }
       const expected = (exclusion.reason === 'secret' && ['credential-vault-excluded', 'provider-state-excluded', 'audit-entries-withheld:security'].includes(String(exclusion.package_record_id)))
-        || (exclusion.reason === 'deferred' && ['product-artifacts-excluded', 'managed-roles-excluded', 'audit-entries-withheld:other', 'audit-entries-withheld:details'].includes(String(exclusion.package_record_id)))
+        || (exclusion.reason === 'deferred' && ['product-artifacts-excluded', 'managed-roles-excluded', 'audit-entries-withheld:other', 'audit-entries-withheld:details', 'invoice-pdfs-rendered'].includes(String(exclusion.package_record_id)))
+        // The source had no PDF of it either; the invoice itself travels whole.
+        || (exclusion.reason === 'attachment_unreadable' && String(exclusion.package_record_id).startsWith('invoice-pdf-missing:'))
         || (exclusion.reason === 'msp_private' && exclusion.package_record_id === 'cross-tenant-stores-excluded');
       if (!expected && !options.existingTarget) {
         if (!report.issues.some(item => item.code === 'TRANSFER_EXCLUSIONS')) {

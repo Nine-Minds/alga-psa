@@ -316,6 +316,51 @@ describe('CSV bundle files', () => {
   });
 });
 
+describe('CSV bundle invoice PDFs', () => {
+  const invoice = (id: string) => ({ package_record_id: `invoices:${id}`, source_record_id: id, external_identifier_namespace: 'alga:t', number: `INV-${id}` });
+  const read = async (includeFiles: boolean) => {
+    const attachments = await Promise.all(['stored', 'rendered'].map(async content => {
+      const filePath = join(scratch, `${content}.pdf`);
+      await writeFile(filePath, content);
+      return { sha256: createHash('sha256').update(content).digest('hex'), size: content.length, filePath };
+    }));
+    // Both files have one name, as two invoices with one number would give them.
+    const rows = { ...baseRows(), invoices: ['1', '2', '3', '4'].map(invoice), attachments: [
+      { package_record_id: 'file-content:f1', entity_type: 'files', entity_package_record_id: 'files:f1', file_name: 'Invoice.pdf', media_type: 'application/pdf', sha256: attachments[0].sha256, size: 6 },
+      { package_record_id: 'invoice-pdf-rendered:2', entity_type: 'invoices', entity_package_record_id: 'invoices:2', file_name: 'Invoice.pdf', media_type: 'application/pdf', sha256: attachments[1].sha256, size: 8 },
+    ] } as unknown as AmpPackageRows;
+    const bundle = await writeCsvBundle({ rows, attachments, includeFiles, manifest, invoicePdfs: includeFiles ? new Map([
+      ['invoices:1', { origin: 'stored', attachmentId: 'file-content:f1' }],
+      ['invoices:2', { origin: 'rendered_for_export', attachmentId: 'invoice-pdf-rendered:2', renderedAt: '2026-12-07T10:00:30.000Z' }],
+      ['invoices:3', { origin: 'none' }],
+    ]) : undefined });
+    try {
+      const [header, ...records] = parseCsv(await entryText(bundle.path, 'invoices.csv'));
+      const columns = header.filter(column => column.startsWith('pdf_'));
+      const cells = records.map(record => columns.map(column => record[header.indexOf(column)]));
+      return { columns, cells, files: await Promise.all(cells.map(([path]) => path ? entryText(bundle.path, path) : null)), readme: await entryText(bundle.path, 'README.txt') };
+    } finally { await bundle.dispose(); }
+  };
+
+  it('names the PDF of each invoice and where it came from', async () => {
+    const { columns, cells, files, readme } = await read(true);
+    expect(columns).toEqual(['pdf_path', 'pdf_origin', 'pdf_rendered_at']);
+    expect(cells).toEqual([
+      ['files/Invoice.pdf', 'stored', ''],
+      ['files/Invoice-2.pdf', 'rendered_for_export', '2026-12-07T10:00:30.000Z'],
+      ['', 'none', ''],
+      // A draft.
+      ['', '', ''],
+    ]);
+    expect(files).toEqual(['stored', 'rendered', null, null]);
+    expect(readme).toContain('rendered_for_export');
+  });
+
+  it('has none of these columns without files', async () => {
+    expect((await read(false)).columns).toEqual([]);
+  });
+});
+
 describe('CSV bundle money columns', () => {
   const invoiceRows = (currency: string, totalMinor: number): AmpPackageRows => ({
     ...baseRows(),

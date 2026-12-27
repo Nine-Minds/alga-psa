@@ -16,6 +16,7 @@ import {
   type WorkspaceExportSignals,
 } from './workspaceExport';
 import { exportWorkspaceFiles } from './workspaceFiles';
+import { planInvoicePdfs, renderInvoicePdfs, type InvoicePdf, type InvoicePdfPlan, type InvoicePdfRenderContext } from './invoicePdfs';
 import { fixedStatementId, statedId } from './transferBlockers';
 import { streamAuditEntries, streamedBatches, type AmpStreamedEntity } from './auditEntries';
 import { CORE_DETAIL_MAPPING } from './apply/workspaceMapping';
@@ -72,6 +73,8 @@ export interface AmpExportSnapshot {
   attachments: readonly AmpAttachmentInput[];
   /** Record types too long to hold in memory: on disk until the callback returns, and in no list of `rows`. */
   streamed: readonly AmpStreamedEntity[];
+  /** Where the PDF of each finalized invoice came from, by the invoice's package id. Only with files, and never for a draft. */
+  invoicePdfs?: ReadonlyMap<string, InvoicePdf>;
   window: { startedAt: string; completedAt: string };
 }
 
@@ -117,9 +120,11 @@ export class AmpExportService {
    * action/route boundary, not the co-managed export-admin boundary, so no
    * authorize callback narrows the snapshot. The callback receives the snapshot
    * and may write it in several formats before the staged bytes are released.
+   * With `invoicePdfs`, an export with files also accounts for the PDF of every
+   * finalized invoice and renders the missing ones.
    */
   async withTenantOwnerSnapshot<T>(
-    options: { includeFiles: boolean; signals?: WorkspaceExportSignals },
+    options: { includeFiles: boolean; signals?: WorkspaceExportSignals; invoicePdfs?: InvoicePdfRenderContext },
     write: (snapshot: AmpExportSnapshot) => Promise<T>
   ): Promise<T> {
     const profile = tenantOwnerExportProfile({ includeFiles: options.includeFiles });
@@ -138,7 +143,7 @@ export class AmpExportService {
         return undefined;
       },
       write,
-      options.signals, profile.includeBilling
+      options.signals, profile.includeBilling, options.invoicePdfs
     );
   }
 
@@ -154,7 +159,7 @@ export class AmpExportService {
   private async withSnapshot<T>(
     contribute: (trx: Knex.Transaction, rows: AmpPackageRows) => Promise<Awaited<ReturnType<typeof exportWorkspaceFiles>> | undefined>,
     write: (snapshot: AmpExportSnapshot) => Promise<T>,
-    signals?: WorkspaceExportSignals, includeBilling = false
+    signals?: WorkspaceExportSignals, includeBilling = false, renderContext?: InvoicePdfRenderContext
   ): Promise<T> {
     const namespace = `alga:${this.tenant}`;
     // The graph is read under one MVCC snapshot; parallel per-table reads must
@@ -162,6 +167,7 @@ export class AmpExportService {
     const startedAt = new Date().toISOString();
     let files: Awaited<ReturnType<typeof exportWorkspaceFiles>> | undefined;
     let audit: Awaited<ReturnType<typeof streamAuditEntries>> | undefined;
+    let pdfPlan: InvoicePdfPlan | undefined;
     try {
       const rows = await this.knex.transaction(async (trx) => {
         const db = tenantDb(trx, this.tenant);
@@ -176,10 +182,15 @@ export class AmpExportService {
         reconcileWorkspaceReferences(records, exclude('missing-parent'));
         shortenOversizedText(records, exclude('shortened-text'));
         if (includeBilling) audit = await streamAuditEntries({ trx, tenant: this.tenant, rows: records, exclude: exclude('audit-entries'), signals });
+        if (renderContext && files) pdfPlan = await planInvoicePdfs(trx, this.tenant, records);
         return records;
       }, { isolationLevel: 'repeatable read' });
+      const completedAt = new Date().toISOString();
       await canonicalizeAlgaContent(rows);
-      return await write({ rows, attachments: files?.attachments ?? [], streamed: audit ? [audit.entries] : [], window: { startedAt, completedAt: new Date().toISOString() } });
+      // Rendering takes minutes to an hour, so it waits until the snapshot is closed.
+      const invoicePdfs = files && pdfPlan && renderContext && await renderInvoicePdfs({ db: this.knex, tenant: this.tenant, plan: pdfPlan, rows, files, signals,
+        context: renderContext, streamedBytes: audit ? (await stat(audit.entries.path)).size : 0 });
+      return await write({ rows, attachments: files?.attachments ?? [], streamed: audit ? [audit.entries] : [], invoicePdfs, window: { startedAt, completedAt } });
     } finally {
       await audit?.dispose();
       await files?.dispose();

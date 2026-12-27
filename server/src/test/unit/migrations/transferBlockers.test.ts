@@ -95,6 +95,13 @@ describe('what a package says it left out', () => {
       .toMatchObject({ verdict: 'partial', reasons: [{ category: 'changed', code: 'ARRIVES_UNSCHEDULED', entity: 'calendar_entries', count: 2 }] });
   });
 
+  it('takes neither a PDF made for the export nor a missing one for lost data', () => {
+    const rows = [row('invoice-pdfs-rendered', '3 invoices'), row('invoice-pdf-missing:a', 'No PDF', 'attachment_unreadable')];
+    expect(rows.map(readStatement)).toEqual([{ code: 'INVOICE_PDFS_RENDERED' }, { code: 'INVOICE_PDF_MISSING' }]);
+    expect(gapsOf(...rows)).toEqual([]);
+    expect(exportRestoreVerdict({ formats: ['amp'], rowCounts: { invoices: 4, 'invoices.pdf_missing': 1 }, exclusions: rows.map(item => ({ reason: item.reason, detail: item.detail, ...readStatement(item) })) }).verdict).toBe('full');
+  });
+
   it('does not let a package say what an import changes', () => {
     expect(gapsOf(row('stated:ARRIVES_OFF:time_rules:4:#1', 'My own words'))).toEqual([{ category: 'unknown', reason: 'deferred', detail: 'My own words' }]);
   });

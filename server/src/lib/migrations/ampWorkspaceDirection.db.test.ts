@@ -355,7 +355,8 @@ describe('Alga to Alga tenant transfer, both directions', () => {
               .map(table => {
                 const edges = (AMP_ENTITY_REFERENCES[table as AmpEntityType] ?? []).filter(edge => billing.has(edge.targetTable));
                 const detached = Object.fromEntries([...edges.map(edge => edge.column), ...AMP_28_COLUMNS[table] ?? [], ...AMP_29_COLUMNS[table] ?? [], ...AMP_210_COLUMNS[table] ?? [], ...AMP_211_COLUMNS[table] ?? [], ...AMP_212_COLUMNS[table] ?? []].map(column => [column, null]));
-                return [table, reader.allRows(table as AmpTable).map(row => ({ ...row, ...detached }))];
+                // Nor could it say anything about a billing record, such as an invoice without a PDF.
+                return [table, reader.allRows(table as AmpTable).filter(row => !billing.has(String(row.entity_type))).map(row => ({ ...row, ...detached }))];
               }));
             new AmpPackageBuilder(older).write({ ...reader.manifestRows()[0], package_id: randomUUID(), format_version: '2.3.0' }, rows,
               reader.attachmentDigests().map(sha256 => ({ sha256, size: reader.attachmentSize(sha256)!, filePath: reader.attachmentPath(sha256)! })));

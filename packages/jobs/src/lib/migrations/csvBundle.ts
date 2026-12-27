@@ -16,6 +16,7 @@ import {
 } from '@alga-psa/migration-spec';
 import { minorUnitsToPlainDecimalText } from '@alga-psa/core/formatters';
 import { streamedBatches, type AmpStreamedEntity } from './auditEntries';
+import type { InvoicePdf } from './invoicePdfs';
 import { createAmpTemporaryDirectory, ZipFileWriter, type AmpAttachmentInput } from '@alga-psa/migration-sdk';
 
 /** Above this, an entry is stored rather than deflated: deflate needs the whole entry in memory. */
@@ -38,6 +39,8 @@ export interface CsvBundleInput {
   /** Record types on disk rather than in `rows`. */
   streamed?: readonly AmpStreamedEntity[];
   includeFiles: boolean;
+  /** Where the PDF of each finalized invoice is; with it, `invoices.csv` names the file. */
+  invoicePdfs?: ReadonlyMap<string, InvoicePdf>;
   signal?: AbortSignal;
   manifest: {
     packageId: string;
@@ -233,6 +236,13 @@ package_diagnostics.csv
 files.csv       The exported file records. When files were included, each row
                 also carries the path of its bytes under files/, their SHA-256
                 and their byte size.
+invoices.csv    When files were included, pdf_path names the PDF of each finalized
+                invoice and credit note under files/. pdf_origin is "stored"
+                for the PDF kept with the invoice, "rendered_for_export" for
+                one made for this export because none was kept (pdf_rendered_at
+                says when; it may differ from what the client received, and
+                its file name says that it is not the original), and "none"
+                when there is no PDF. A draft has none of the three.
 attachments.csv Present when files were included: every exported byte stream,
                 including conversation attachments that belong to a comment
                 rather than to a file record, mapped to its path under files/.
@@ -271,6 +281,7 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
         });
       }
     }
+    const nameByAttachment = new Map(files.map(file => [String(file.record.package_record_id), file.name]));
     const bytesByOwner = new Map(files.map(file => [String(file.record.entity_package_record_id), file]));
 
     // Display names are resolved from the snapshot itself, so a reference never
@@ -322,17 +333,24 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       // file records carry their path and digest beside their metadata.
       const byteColumns = entity === 'files' && input.includeFiles ? ['path', 'sha256', 'byte_size'] : [];
       columns.push(...byteColumns);
+      const pdfColumns = entity === 'invoices' && input.includeFiles && input.invoicePdfs ? ['pdf_path', 'pdf_origin', 'pdf_rendered_at'] : [];
+      columns.push(...pdfColumns);
       const path = join(directory, `${entity}.csv`);
       const writer = new CsvWriter(path, columns);
       await writer.begin();
       for await (const record of records) {
         const bytes = byteColumns.length ? bytesByOwner.get(String(record.package_record_id)) : undefined;
+        const pdf = pdfColumns.length ? input.invoicePdfs?.get(String(record.package_record_id)) : undefined;
         await writer.writeRow(
           columns.map(column => {
             if (byteColumns.includes(column)) {
               if (column === 'path') return bytes?.name ?? null;
               if (column === 'sha256') return bytes?.staged.sha256 ?? null;
               if (column === 'byte_size') return bytes?.staged.size ?? null;
+            }
+            if (pdfColumns.includes(column)) {
+              if (column === 'pdf_path') return pdf?.attachmentId ? nameByAttachment.get(pdf.attachmentId) ?? null : null;
+              return (column === 'pdf_origin' ? pdf?.origin : pdf?.renderedAt) ?? null;
             }
             const minorColumn = decimals.get(column);
             if (minorColumn) {

@@ -186,6 +186,8 @@ export interface WorkspaceExportProgressUpdate {
   entitiesTotal?: number;
   rows?: number;
   files?: number;
+  /** Invoice PDFs made for this export so far, of those that had none. */
+  pdfs?: { done: number; total: number };
 }
 
 /**
@@ -202,6 +204,8 @@ export interface WorkspaceExclusionNote {
   entity?: string;
   count?: number;
   fields?: string;
+  /** What the records it is about are called, such as an invoice number. */
+  names?: string[];
 }
 
 export type WorkspaceExclusionCode =
@@ -237,7 +241,11 @@ export type WorkspaceExclusionCode =
   /** Audit entries of the remaining kinds, listed the same way. */
   | 'AUDIT_ENTRIES_NOT_CARRIED'
   /** The entries travel, each without some of its fields. */
-  | 'AUDIT_DETAILS_WITHHELD';
+  | 'AUDIT_DETAILS_WITHHELD'
+  /** `count` invoices had no stored PDF; the package holds one made for the export, at the moment in `fields`. */
+  | 'INVOICE_PDFS_RENDERED'
+  /** One finalized invoice or credit note travels without a PDF. */
+  | 'INVOICE_PDF_MISSING';
 
 /** Progress reporting and cancellation, checked at entity and file boundaries. */
 export interface WorkspaceExportSignals {

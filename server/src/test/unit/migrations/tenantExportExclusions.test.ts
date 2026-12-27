@@ -70,6 +70,16 @@ describe('exclusions as the exports screen reads them', () => {
     expect(summarized[0].occurrences).toBe(3);
   });
 
+  // More than any screen lists at once: the export has to be able to name each of them.
+  it('keeps the number of every invoice without a PDF in one statement', () => {
+    const numbers = Array.from({ length: 120 }, (_unused, index) => `INV-${index}`);
+    const notes = new Map(numbers.map(number => [`invoice-pdf-missing:${number}`, note({ packageRecordId: `invoice-pdf-missing:${number}`, code: 'INVOICE_PDF_MISSING', entity: 'invoices', names: [number] })]));
+    const summarized = summarizeExclusions(numbers.map(number => ({ package_record_id: `invoice-pdf-missing:${number}`, reason: 'attachment_unreadable', detail: 'No PDF.' })), notes);
+    expect(summarized).toEqual([{ reason: 'attachment_unreadable', detail: 'No PDF.', code: 'INVOICE_PDF_MISSING', entity: 'invoices', occurrences: 120, names: numbers }]);
+    // The notes are not the statement's to change.
+    expect(notes.get('invoice-pdf-missing:INV-0')!.names).toEqual(['INV-0']);
+  });
+
   it('keeps an exclusion it has no code for, prose and all', () => {
     const summarized = summarizeExclusions(
       [{ package_record_id: 'something-new', reason: 'deferred', detail: 'A future producer said something new.' }],

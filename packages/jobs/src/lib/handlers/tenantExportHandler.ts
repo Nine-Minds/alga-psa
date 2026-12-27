@@ -11,7 +11,7 @@ import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransacti
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import { tenantExportArtifactMetadata } from '@alga-psa/storage/productArtifacts';
 import { AmpExportService, snapshotRowCounts } from '../migrations/AmpExportService';
-import { UNFINISHED_CLOCKS, UNREADABLE_FILE_DETAIL, exclusionCode, hasUnfinishedClock } from '../migrations/transferBlockers';
+import { INVOICE_PDF_COUNTS, UNFINISHED_CLOCKS, UNREADABLE_FILE_DETAIL, exclusionCode, hasUnfinishedClock } from '../migrations/transferBlockers';
 import { isMigrationConnectionInterruption } from '../migrations/apply/interruption';
 import { writeCsvBundle } from '../migrations/csvBundle';
 import { WorkspaceExportTooLargeError, estimateExportMemory, reserveExportMemory } from '../migrations/exportMemory';
@@ -87,6 +87,7 @@ export function summarizeExclusions(
     const existing = grouped.get(key);
     if (existing) {
       existing.occurrences = (existing.occurrences ?? 1) + 1;
+      if (note?.names) (existing.names ??= []).push(...note.names);
       continue;
     }
     grouped.set(key, {
@@ -96,6 +97,7 @@ export function summarizeExclusions(
       ...(note?.entity ? { entity: note.entity } : {}),
       ...(note?.count != null ? { count: note.count } : {}),
       ...(note?.fields ? { fields: note.fields } : {}),
+      ...(note?.names ? { names: [...note.names] } : {}),
     });
   }
   return [...grouped.values()];
@@ -315,7 +317,9 @@ async function writeTenantExport(run: TenantExportRun): Promise<TenantExportOutc
       if (update.entitiesTotal != null) progress.entitiesTotal = update.entitiesTotal;
       if (update.rows != null) progress.rows = update.rows;
       if (update.files != null) progress.files = update.files;
-      if (Date.now() - lastWrite < PROGRESS_INTERVAL_MS) return;
+      const renderingStarts = update.pdfs && !progress.pdfs;
+      if (update.pdfs) progress.pdfs = update.pdfs;
+      if (!renderingStarts && Date.now() - lastWrite < PROGRESS_INTERVAL_MS) return;
       lastWrite = Date.now();
       await repository.saveProgress(record.exportJobId, { ...progress });
     },
@@ -323,11 +327,17 @@ async function writeTenantExport(run: TenantExportRun): Promise<TenantExportOutc
     abortSignal: signal,
   };
 
-  return service.withTenantOwnerSnapshot({ includeFiles: record.includeFiles, signals }, async snapshot => {
+  const { maxFileSize } = await getUploadPolicy();
+  const invoicePdfs = { userId, exportJobId: record.exportJobId, attempt: record.attempt, maxArtifactBytes: maxFileSize };
+
+  return service.withTenantOwnerSnapshot({ includeFiles: record.includeFiles, signals, invoicePdfs }, async snapshot => {
     await signals.assertNotCancelled();
     const rowCounts = snapshotRowCounts(snapshot);
     const unfinished = snapshot.rows.tickets?.filter(ticket => hasUnfinishedClock({ ...ticket })).length;
     if (unfinished) rowCounts[UNFINISHED_CLOCKS] = unfinished;
+    for (const { origin } of snapshot.invoicePdfs?.values() ?? []) {
+      rowCounts[INVOICE_PDF_COUNTS[origin]] = (rowCounts[INVOICE_PDF_COUNTS[origin]] ?? 0) + 1;
+    }
     const exclusions = summarizeExclusions(snapshot.rows.exclusions ?? [], notes);
     let packageId: string | null = null;
     // storeTenantExportArtifact commits the job inventory and releases durable
@@ -361,6 +371,7 @@ async function writeTenantExport(run: TenantExportRun): Promise<TenantExportOutc
         attachments: snapshot.attachments,
         streamed: snapshot.streamed,
         includeFiles: record.includeFiles,
+        invoicePdfs: snapshot.invoicePdfs,
         signal,
         manifest: {
           packageId,
