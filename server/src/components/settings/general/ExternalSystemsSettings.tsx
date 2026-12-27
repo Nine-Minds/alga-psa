@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, MoreVertical, ExternalLink } from 'lucide-react';
+import { Plus, MoreVertical } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -157,18 +158,21 @@ const ExternalSystemsSettings: React.FC = () => {
       title: t('ticketing.externalSystems.table.label'),
       dataIndex: 'label',
       width: '35%',
+      minWidth: '160px',
       render: (value: string) => <span className="font-medium">{value}</span>,
     },
     {
       title: t('ticketing.externalSystems.table.key'),
       dataIndex: 'key',
       width: '30%',
+      minWidth: '150px',
       render: (value: string) => <span className="font-mono text-xs text-[rgb(var(--color-text-600))]">{value}</span>,
     },
     {
       title: t('ticketing.externalSystems.table.urlTemplate'),
       dataIndex: 'url_template',
       width: '27%',
+      minWidth: '180px',
       render: (value: string | null) => value ?? '-',
     },
     {
@@ -218,25 +222,13 @@ const ExternalSystemsSettings: React.FC = () => {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-lg bg-[rgb(var(--color-card))] p-6 shadow-sm">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h3 className="text-lg font-semibold text-[rgb(var(--color-text-800))]">
-              {t('ticketing.externalSystems.title')}
-            </h3>
-            <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-              {t('ticketing.externalSystems.subtitle')}
-            </p>
-          </div>
-          <Button id="add-external-system-button" type="button" onClick={openCreate}>
-            <Plus className="mr-1 h-4 w-4" />
-            {t('ticketing.externalSystems.addButton')}
-          </Button>
-        </div>
-
+    <SettingsSections>
+      <SettingsSection
+        title={t('ticketing.externalSystems.title')}
+        description={t('ticketing.externalSystems.subtitle')}
+      >
         {error ? (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
@@ -247,16 +239,18 @@ const ExternalSystemsSettings: React.FC = () => {
           columns={columns}
           pagination={false}
         />
-      </div>
+        <SettingsRow>
+          <Button id="add-external-system-button" type="button" onClick={openCreate}>
+            <Plus className="mr-2 h-4 w-4" />
+            {t('ticketing.externalSystems.addButton')}
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
 
-      <div className="rounded-lg bg-[rgb(var(--color-card))] p-6 shadow-sm">
-        <h4 className="mb-3 flex items-center gap-2 text-sm font-semibold text-[rgb(var(--color-text-700))]">
-          <ExternalLink className="h-4 w-4" />
-          {t('ticketing.externalSystems.builtInTitle')}
-        </h4>
-        <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">
-          {t('ticketing.externalSystems.builtInSubtitle')}
-        </p>
+      <SettingsSection
+        title={t('ticketing.externalSystems.builtInTitle')}
+        description={t('ticketing.externalSystems.builtInSubtitle')}
+      >
         <div className="flex flex-wrap gap-2">
           {builtInSystems.map((system) => (
             <span
@@ -267,7 +261,7 @@ const ExternalSystemsSettings: React.FC = () => {
             </span>
           ))}
         </div>
-      </div>
+      </SettingsSection>
 
       <Dialog
         id="external-system-dialog"
@@ -350,7 +344,7 @@ const ExternalSystemsSettings: React.FC = () => {
         cancelLabel={t('ticketing.externalSystems.actions.cancel')}
         isConfirming={deleting}
       />
-    </div>
+    </SettingsSections>
   );
 };
 

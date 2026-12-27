@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useToast } from '@alga-psa/ui';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsField, SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -335,246 +335,239 @@ export function VisibilityGroupsSettings() {
     setExpandedGroupIds((ids) => ids.includes(groupId) ? ids.filter((id) => id !== groupId) : [...ids, groupId]);
 
   return (
-    <div className="space-y-8">
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('clientSettings.visibilityGroups.title', 'Contact groups')}</CardTitle>
-          <CardDescription>
-            {t('clientSettings.visibilityGroups.description', 'Group your contacts and choose what each group sees in the client portal.')}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <form className="space-y-3" onSubmit={submitGroup}>
-            <div>
-              <Label htmlFor="vg-name">{t('clientSettings.visibilityGroups.nameLabel', 'Name')}</Label>
-              <Input
-                id="vg-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                disabled={isSaving || isLoading}
-              />
-            </div>
-            <div>
-              <Label htmlFor="vg-desc">{t('clientSettings.visibilityGroups.descriptionLabel', 'Description')}</Label>
-              <TextArea
-                id="vg-desc"
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                disabled={isSaving || isLoading}
-                rows={2}
-              />
-            </div>
-            <section className="space-y-3 border-t pt-3">
-              <h4 className="text-sm font-semibold">{t('clientSettings.visibilityGroups.portalSection', 'Portal visibility')}</h4>
-              <Switch
-                id="visibility-group-limit-portal-switch"
-                label={t('clientSettings.visibilityGroups.limitPortalLabel', 'Limit what members see in the client portal')}
-                aria-label={t('clientSettings.visibilityGroups.limitPortalLabel', 'Limit what members see in the client portal')}
-                checked={limitsPortal}
-                onCheckedChange={setLimitsPortal}
-                disabled={isSaving || isLoading}
-              />
-              {!limitsPortal && (
-                <p id="visibility-group-limit-off-note" className="text-sm text-muted-foreground">
-                  {t('clientSettings.visibilityGroups.limitOffNote', 'This group does not limit which tickets, devices and projects its members see in the client portal.')}
-                </p>
-              )}
-              {limitsPortal && (
-                <>
-                <div>
-                  <Label>{t('clientSettings.visibilityGroups.boardLabel', 'Boards')}</Label>
-                  <div className="mt-2 flex flex-col gap-2 rounded-md border p-3">
-                    {boards.length > 0 ? (
-                      boards.map((board) => {
-                        if (!board.board_id) {
-                          return null;
-                        }
+    <SettingsSections>
+      <SettingsSection
+        title={t('clientSettings.visibilityGroups.title', 'Contact groups')}
+        description={t('clientSettings.visibilityGroups.description', 'Group your contacts and choose what each group sees in the client portal.')}
+      >
+        <form className="space-y-field" onSubmit={submitGroup}>
+          <SettingsField label={t('clientSettings.visibilityGroups.nameLabel', 'Name')} htmlFor="vg-name">
+            <Input
+              id="vg-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              disabled={isSaving || isLoading}
+            />
+          </SettingsField>
+          <SettingsField label={t('clientSettings.visibilityGroups.descriptionLabel', 'Description')} htmlFor="vg-desc">
+            <TextArea
+              id="vg-desc"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              disabled={isSaving || isLoading}
+              rows={2}
+              wrapperClassName="mb-0 px-0"
+            />
+          </SettingsField>
+          <SettingsPart title={t('clientSettings.visibilityGroups.portalSection', 'Portal visibility')}>
+            <Switch
+              id="visibility-group-limit-portal-switch"
+              label={t('clientSettings.visibilityGroups.limitPortalLabel', 'Limit what members see in the client portal')}
+              aria-label={t('clientSettings.visibilityGroups.limitPortalLabel', 'Limit what members see in the client portal')}
+              checked={limitsPortal}
+              onCheckedChange={setLimitsPortal}
+              disabled={isSaving || isLoading}
+            />
+            {!limitsPortal && (
+              <p id="visibility-group-limit-off-note" className="text-sm text-muted-foreground">
+                {t('clientSettings.visibilityGroups.limitOffNote', 'This group does not limit which tickets, devices and projects its members see in the client portal.')}
+              </p>
+            )}
+            {limitsPortal && (
+              <>
+              <div>
+                <Label>{t('clientSettings.visibilityGroups.boardLabel', 'Boards')}</Label>
+                <div className="mt-2 flex flex-col gap-2 rounded-md border p-tile">
+                  {boards.length > 0 ? (
+                    boards.map((board) => {
+                      if (!board.board_id) {
+                        return null;
+                      }
 
-                        const boardId = board.board_id;
-                        return (
-                          <Checkbox
-                            key={boardId}
-                            id={`visibility-group-board-${boardId}`}
-                            label={board.client_portal_visible === false ? (
-                              <>
-                                {board.board_name}{' '}
-                                <span className="text-xs text-muted-foreground">
-                                  {t('clientSettings.visibilityGroups.boardHiddenFromPortal', 'Hidden from client portal')}
-                                </span>
-                              </>
-                            ) : board.board_name}
-                            checked={boardIds.includes(boardId)}
-                            disabled={isSaving || isLoading}
-                            onChange={() => handleSelectBoards(boardId)}
-                          />
-                        );
-                      })
-                    ) : (
-                      <p className="text-sm text-muted-foreground">
-                        {t('clientSettings.visibilityGroups.noBoards', 'No boards are available')}
-                      </p>
-                    )}
-                  </div>
-                  {boardIds.length === 0 && (
-                    <Alert id="visibility-group-no-boards-warning" variant="warning" className="mt-2">
-                      <AlertDescription>
-                        {t('clientSettings.visibilityGroups.noBoardsWarning', 'This group shows its members no tickets in the client portal.')}
-                      </AlertDescription>
-                    </Alert>
+                      const boardId = board.board_id;
+                      return (
+                        <Checkbox
+                          key={boardId}
+                          id={`visibility-group-board-${boardId}`}
+                          label={board.client_portal_visible === false ? (
+                            <>
+                              {board.board_name}{' '}
+                              <span className="text-xs text-muted-foreground">
+                                {t('clientSettings.visibilityGroups.boardHiddenFromPortal', 'Hidden from client portal')}
+                              </span>
+                            </>
+                          ) : board.board_name}
+                          checked={boardIds.includes(boardId)}
+                          disabled={isSaving || isLoading}
+                          onChange={() => handleSelectBoards(boardId)}
+                        />
+                      );
+                    })
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {t('clientSettings.visibilityGroups.noBoards', 'No boards are available')}
+                    </p>
                   )}
                 </div>
-                <RadioGroup
-                  id="portal-visibility-ticket-scope"
-                  name="portal-visibility-ticket-scope"
-                  label={t('clientSettings.visibilityGroups.scopeLabel')}
-                  value={ticketScope}
-                  onChange={(value) => setTicketScope(value as 'client' | 'contact')}
-                  disabled={isSaving || isLoading}
-                  orientation="vertical"
-                  options={[
-                    { value: 'client', label: t('clientSettings.visibilityGroups.scopeClient'), description: t('clientSettings.visibilityGroups.scopeClientDescription') },
-                    { value: 'contact', label: t('clientSettings.visibilityGroups.scopeContact'), description: t('clientSettings.visibilityGroups.scopeContactDescription') },
-                  ]}
-                />
-                <RadioGroup
-                  id="portal-visibility-asset-scope"
-                  name="portal-visibility-asset-scope"
-                  label={t('clientSettings.visibilityGroups.assetScopeLabel')}
-                  value={assetScope}
-                  onChange={(value) => setAssetScope(value as 'client' | 'contact')}
-                  disabled={isSaving || isLoading}
-                  orientation="vertical"
-                  options={[
-                    { value: 'client', label: t('clientSettings.visibilityGroups.assetScopeClient'), description: t('clientSettings.visibilityGroups.assetScopeClientDescription') },
-                    { value: 'contact', label: t('clientSettings.visibilityGroups.assetScopeContact'), description: t('clientSettings.visibilityGroups.assetScopeContactDescription') },
-                  ]}
-                />
-                <RadioGroup
-                  id="portal-visibility-project-scope"
-                  name="portal-visibility-project-scope"
-                  label={t('clientSettings.visibilityGroups.projectScopeLabel')}
-                  value={projectScope}
-                  onChange={(value) => setProjectScope(value as 'client' | 'contact')}
-                  disabled={isSaving || isLoading}
-                  orientation="vertical"
-                  options={[
-                    { value: 'client', label: t('clientSettings.visibilityGroups.projectScopeClient'), description: t('clientSettings.visibilityGroups.projectScopeClientDescription') },
-                    { value: 'contact', label: t('clientSettings.visibilityGroups.projectScopeContact'), description: t('clientSettings.visibilityGroups.projectScopeContactDescription') },
-                  ]}
-                />
-                </>
-              )}
-              <div className="space-y-1">
-                <RadioGroup
-                  id="portal-visibility-service-request-scope"
-                  name="portal-visibility-service-request-scope"
-                  label={t('clientSettings.visibilityGroups.serviceRequestScopeLabel')}
-                  value={serviceRequestScope}
-                  onChange={(value) => setServiceRequestScope(value as ServiceRequestScope)}
-                  disabled={isSaving || isLoading}
-                  orientation="vertical"
-                  options={[
-                    { value: 'contact', label: t('clientSettings.visibilityGroups.serviceRequestScopeContact'), description: t('clientSettings.visibilityGroups.serviceRequestScopeContactDescription') },
-                    { value: 'group', label: t('clientSettings.visibilityGroups.serviceRequestScopeGroup'), description: t('clientSettings.visibilityGroups.serviceRequestScopeGroupDescription') },
-                    { value: 'client', label: t('clientSettings.visibilityGroups.serviceRequestScopeClient'), description: t('clientSettings.visibilityGroups.serviceRequestScopeClientDescription') },
-                  ]}
-                />
-                <p className="text-sm text-muted-foreground">
-                  {t('clientSettings.visibilityGroups.serviceRequestScopeHelp', 'This applies even when the group does not limit the portal.')}
-                </p>
+                {boardIds.length === 0 && (
+                  <Alert id="visibility-group-no-boards-warning" variant="warning" className="mt-2">
+                    <AlertDescription>
+                      {t('clientSettings.visibilityGroups.noBoardsWarning', 'This group shows its members no tickets in the client portal.')}
+                    </AlertDescription>
+                  </Alert>
+                )}
               </div>
-            </section>
-            <div className="flex gap-2">
-              <Button id="visibility-group-submit" type="submit" disabled={isSaving || isLoading}>
-                {editingGroupId
-                  ? t('clientSettings.visibilityGroups.save', 'Save group')
-                  : t('clientSettings.visibilityGroups.create', 'Create group')}
+              <RadioGroup
+                id="portal-visibility-ticket-scope"
+                name="portal-visibility-ticket-scope"
+                label={t('clientSettings.visibilityGroups.scopeLabel')}
+                value={ticketScope}
+                onChange={(value) => setTicketScope(value as 'client' | 'contact')}
+                disabled={isSaving || isLoading}
+                orientation="vertical"
+                options={[
+                  { value: 'client', label: t('clientSettings.visibilityGroups.scopeClient'), description: t('clientSettings.visibilityGroups.scopeClientDescription') },
+                  { value: 'contact', label: t('clientSettings.visibilityGroups.scopeContact'), description: t('clientSettings.visibilityGroups.scopeContactDescription') },
+                ]}
+              />
+              <RadioGroup
+                id="portal-visibility-asset-scope"
+                name="portal-visibility-asset-scope"
+                label={t('clientSettings.visibilityGroups.assetScopeLabel')}
+                value={assetScope}
+                onChange={(value) => setAssetScope(value as 'client' | 'contact')}
+                disabled={isSaving || isLoading}
+                orientation="vertical"
+                options={[
+                  { value: 'client', label: t('clientSettings.visibilityGroups.assetScopeClient'), description: t('clientSettings.visibilityGroups.assetScopeClientDescription') },
+                  { value: 'contact', label: t('clientSettings.visibilityGroups.assetScopeContact'), description: t('clientSettings.visibilityGroups.assetScopeContactDescription') },
+                ]}
+              />
+              <RadioGroup
+                id="portal-visibility-project-scope"
+                name="portal-visibility-project-scope"
+                label={t('clientSettings.visibilityGroups.projectScopeLabel')}
+                value={projectScope}
+                onChange={(value) => setProjectScope(value as 'client' | 'contact')}
+                disabled={isSaving || isLoading}
+                orientation="vertical"
+                options={[
+                  { value: 'client', label: t('clientSettings.visibilityGroups.projectScopeClient'), description: t('clientSettings.visibilityGroups.projectScopeClientDescription') },
+                  { value: 'contact', label: t('clientSettings.visibilityGroups.projectScopeContact'), description: t('clientSettings.visibilityGroups.projectScopeContactDescription') },
+                ]}
+              />
+              </>
+            )}
+            <div className="space-y-1">
+              <RadioGroup
+                id="portal-visibility-service-request-scope"
+                name="portal-visibility-service-request-scope"
+                label={t('clientSettings.visibilityGroups.serviceRequestScopeLabel')}
+                value={serviceRequestScope}
+                onChange={(value) => setServiceRequestScope(value as ServiceRequestScope)}
+                disabled={isSaving || isLoading}
+                orientation="vertical"
+                options={[
+                  { value: 'contact', label: t('clientSettings.visibilityGroups.serviceRequestScopeContact'), description: t('clientSettings.visibilityGroups.serviceRequestScopeContactDescription') },
+                  { value: 'group', label: t('clientSettings.visibilityGroups.serviceRequestScopeGroup'), description: t('clientSettings.visibilityGroups.serviceRequestScopeGroupDescription') },
+                  { value: 'client', label: t('clientSettings.visibilityGroups.serviceRequestScopeClient'), description: t('clientSettings.visibilityGroups.serviceRequestScopeClientDescription') },
+                ]}
+              />
+              <p className="text-sm text-muted-foreground">
+                {t('clientSettings.visibilityGroups.serviceRequestScopeHelp', 'This applies even when the group does not limit the portal.')}
+              </p>
+            </div>
+          </SettingsPart>
+          <SettingsRow>
+            <Button id="visibility-group-submit" type="submit" disabled={isSaving || isLoading}>
+              {editingGroupId
+                ? t('clientSettings.visibilityGroups.save', 'Save group')
+                : t('clientSettings.visibilityGroups.create', 'Create group')}
+            </Button>
+            {editingGroupId ? (
+              <Button id="visibility-group-cancel" type="button" variant="outline" onClick={resetForm} disabled={isSaving || isLoading}>
+                {t('clientSettings.visibilityGroups.cancel', 'Cancel')}
               </Button>
-              {editingGroupId ? (
-                <Button id="visibility-group-cancel" type="button" variant="outline" onClick={resetForm} disabled={isSaving || isLoading}>
-                  {t('clientSettings.visibilityGroups.cancel', 'Cancel')}
-                </Button>
-              ) : null}
-            </div>
-          </form>
+            ) : null}
+          </SettingsRow>
+        </form>
 
-          {isLoading ? (
-            <p className="text-sm text-muted-foreground">{t('clientSettings.visibilityGroups.loading', 'Loading groups...')}</p>
-          ) : groups.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('clientSettings.visibilityGroups.empty', 'No contact groups yet.')}</p>
-          ) : (
-            <div className="space-y-2">
-              {groups.map((group) => (
-                <div key={group.group_id} className="rounded-md border p-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-medium">{group.name}</p>
-                      {group.description ? <p className="text-sm text-muted-foreground">{group.description}</p> : null}
-                      <p className="text-xs text-muted-foreground">
-                        {group.limits_portal_visibility === false
-                          ? <>{t('clientSettings.visibilityGroups.portalVisibilityNotLimited', 'Portal visibility: not limited')} · {t('clientSettings.visibilityGroups.serviceRequestSummary', {
-                            defaultValue: 'Service requests: {{serviceRequests}}',
-                            serviceRequests: serviceRequestText(group.service_request_scope),
-                          })}</>
-                          : <>{t('clientSettings.visibilityGroups.scopeSummary', {
-                            defaultValue: 'Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}} · Service requests: {{serviceRequests}}',
-                            tickets: t(group.ticket_scope === 'contact' ? 'clientSettings.visibilityGroups.scopeSummaryOwn' : 'clientSettings.visibilityGroups.scopeSummaryAll'),
-                            devices: t(group.asset_scope === 'contact' ? 'clientSettings.visibilityGroups.scopeSummaryOwn' : 'clientSettings.visibilityGroups.scopeSummaryAll'),
-                            projects: t(group.project_scope === 'contact' ? 'clientSettings.visibilityGroups.scopeSummaryOwn' : 'clientSettings.visibilityGroups.scopeSummaryAll'),
-                            serviceRequests: serviceRequestText(group.service_request_scope),
-                          })} · {group.board_count} {t('clientSettings.visibilityGroups.boardCount', 'boards')}</>} · {group.assigned_contact_count} {t('clientSettings.visibilityGroups.assignmentCount', 'assigned contacts')}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        id={`visibility-group-members-toggle-${group.group_id}`}
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        aria-expanded={expandedGroupIds.includes(group.group_id)}
-                        onClick={() => toggleMembers(group.group_id)}
-                      >
-                        {expandedGroupIds.includes(group.group_id)
-                          ? t('clientSettings.visibilityGroups.hideMembers', 'Hide members')
-                          : t('clientSettings.visibilityGroups.showMembers', 'Show members')}
-                      </Button>
-                      <Button
-                        id={`visibility-group-edit-${group.group_id}`}
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void startEdit(group.group_id)}
-                        disabled={isSaving}
-                      >
-                        {t('clientSettings.visibilityGroups.edit', 'Edit')}
-                      </Button>
-                      <Button
-                        id={`visibility-group-delete-${group.group_id}`}
-                        type="button"
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => void requestDeleteGroup(group.group_id)}
-                        disabled={isSaving}
-                      >
-                        {t('clientSettings.visibilityGroups.delete', 'Delete')}
-                      </Button>
-                    </div>
+        {isLoading ? (
+          <p className="text-sm text-muted-foreground">{t('clientSettings.visibilityGroups.loading', 'Loading groups...')}</p>
+        ) : groups.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t('clientSettings.visibilityGroups.empty', 'No contact groups yet.')}</p>
+        ) : (
+          <div className="space-y-2">
+            {groups.map((group) => (
+              <div key={group.group_id} className="rounded-md border p-tile">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-medium">{group.name}</p>
+                    {group.description ? <p className="text-sm text-muted-foreground">{group.description}</p> : null}
+                    <p className="text-xs text-muted-foreground">
+                      {group.limits_portal_visibility === false
+                        ? <>{t('clientSettings.visibilityGroups.portalVisibilityNotLimited', 'Portal visibility: not limited')} · {t('clientSettings.visibilityGroups.serviceRequestSummary', {
+                          defaultValue: 'Service requests: {{serviceRequests}}',
+                          serviceRequests: serviceRequestText(group.service_request_scope),
+                        })}</>
+                        : <>{t('clientSettings.visibilityGroups.scopeSummary', {
+                          defaultValue: 'Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}} · Service requests: {{serviceRequests}}',
+                          tickets: t(group.ticket_scope === 'contact' ? 'clientSettings.visibilityGroups.scopeSummaryOwn' : 'clientSettings.visibilityGroups.scopeSummaryAll'),
+                          devices: t(group.asset_scope === 'contact' ? 'clientSettings.visibilityGroups.scopeSummaryOwn' : 'clientSettings.visibilityGroups.scopeSummaryAll'),
+                          projects: t(group.project_scope === 'contact' ? 'clientSettings.visibilityGroups.scopeSummaryOwn' : 'clientSettings.visibilityGroups.scopeSummaryAll'),
+                          serviceRequests: serviceRequestText(group.service_request_scope),
+                        })} · {group.board_count} {t('clientSettings.visibilityGroups.boardCount', 'boards')}</>} · {group.assigned_contact_count} {t('clientSettings.visibilityGroups.assignmentCount', 'assigned contacts')}
+                    </p>
                   </div>
-                  {expandedGroupIds.includes(group.group_id) && (
-                    <VisibilityGroupMembers
-                      groupId={group.group_id}
-                      limitsPortalVisibility={group.limits_portal_visibility !== false}
-                      serviceRequestScope={group.service_request_scope}
-                      contacts={contacts}
-                      onChanged={refreshGroupsAndContacts}
-                    />
-                  )}
+                  <div className="flex gap-2">
+                    <Button
+                      id={`visibility-group-members-toggle-${group.group_id}`}
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-expanded={expandedGroupIds.includes(group.group_id)}
+                      onClick={() => toggleMembers(group.group_id)}
+                    >
+                      {expandedGroupIds.includes(group.group_id)
+                        ? t('clientSettings.visibilityGroups.hideMembers', 'Hide members')
+                        : t('clientSettings.visibilityGroups.showMembers', 'Show members')}
+                    </Button>
+                    <Button
+                      id={`visibility-group-edit-${group.group_id}`}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void startEdit(group.group_id)}
+                      disabled={isSaving}
+                    >
+                      {t('clientSettings.visibilityGroups.edit', 'Edit')}
+                    </Button>
+                    <Button
+                      id={`visibility-group-delete-${group.group_id}`}
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => void requestDeleteGroup(group.group_id)}
+                      disabled={isSaving}
+                    >
+                      {t('clientSettings.visibilityGroups.delete', 'Delete')}
+                    </Button>
+                  </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                {expandedGroupIds.includes(group.group_id) && (
+                  <VisibilityGroupMembers
+                    groupId={group.group_id}
+                    limitsPortalVisibility={group.limits_portal_visibility !== false}
+                    serviceRequestScope={group.service_request_scope}
+                    contacts={contacts}
+                    onChanged={refreshGroupsAndContacts}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </SettingsSection>
 
       <ConfirmationDialog
         id="visibility-group-delete-confirmation"
@@ -625,6 +618,6 @@ export function VisibilityGroupsSettings() {
         cancelLabel={t('clientSettings.visibilityGroups.cancel', 'Cancel')}
         isConfirming={isSaving}
       />
-    </div>
+    </SettingsSections>
   );
 }

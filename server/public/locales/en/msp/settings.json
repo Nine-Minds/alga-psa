@@ -24,8 +24,19 @@
     "noBoards": "No boards found. Create a board first to configure escalation managers.",
     "refresh": "Refresh"
   },
-  "page": {
-    "title": "Admin settings"
+  "headings": {
+    "appearance": "Appearance settings",
+    "clientPortal": "Client portal settings",
+    "language": "Language settings",
+    "tags": "Tag settings",
+    "projects": "Project settings",
+    "assets": "Asset settings",
+    "opportunities": "Opportunity settings"
+  },
+  "headingDescriptions": {
+    "projects": "Configure project numbering, project and task statuses, and task priorities",
+    "assets": "Configure asset types, statuses, numbering, and remote access links",
+    "opportunities": "Configure opportunity stages and steps, follow-up reminders, suggestions, and numbering"
   },
   "tabs": {
     "general": "General",
@@ -67,7 +78,8 @@
     "description": "Manage your organization name and choose which client record represents your own company. That client's details appear on invoices, quotes, and client-facing communications.",
     "fields": {
       "organizationName": {
-        "label": "Organization name"
+        "label": "Organization name",
+        "help": "Your organization's name in AlgaPSA: your team sees it when signing in, and your clients see it in emails such as survey requests."
       },
       "defaultTimezone": {
         "label": "Default time zone",
@@ -544,6 +556,7 @@
   },
   "ticketing": {
     "title": "Ticket settings",
+    "description": "Configure ticket display, numbering, boards, priorities, categories, checklist templates, and links to external systems",
     "tabs": {
       "display": "Display",
       "ticketNumbering": "Ticket numbering",
@@ -1132,7 +1145,6 @@
         "projectTask": "Project task priorities"
       },
       "alert": {
-        "header": "Priority management:",
         "description": "Create custom priorities for your organization or import from standard templates.",
         "itilNote": "ITIL standard priorities cannot be edited or deleted.",
         "itilRemovableNote": "ITIL standard priorities cannot be edited, but can be deleted now that no board uses ITIL priorities.",
@@ -1433,12 +1445,14 @@
   },
   "interactions": {
     "title": "Interaction settings",
+    "description": "Configure the types and statuses your team uses when logging interactions with clients",
     "tabs": {
       "types": "Interaction types",
       "statuses": "Interaction statuses"
     },
     "types": {
       "title": "Interaction types",
+      "description": "The kinds of client contact your team can log, such as calls, emails, and meetings.",
       "loading": "Loading interaction types...",
       "table": {
         "name": "Name",
@@ -1491,7 +1505,7 @@
     },
     "statuses": {
       "title": "Interaction statuses",
-      "alert": "Interaction statuses: Track the state of customer interactions such as calls, emails, and meetings.",
+      "description": "Track the state of customer interactions such as calls, emails, and meetings.",
       "table": {
         "name": "Name",
         "status": "Status",
@@ -1581,12 +1595,7 @@
       "appointmentsEnabled": "Appointments are now available in the client portal",
       "appointmentsDisabled": "Appointments are now hidden from the client portal",
       "updateFailed": "Failed to update client portal features",
-      "invitationValidityLabel": "Invitation validity",
       "invitationValidityHelp": "How long a client portal invitation link stays usable. Applies to invitations sent from now on; invitations already sent keep the period they were sent with. Resending an invitation gives it the full period again.",
-      "invitationValidityOption_one": "{{count}} day",
-      "invitationValidityOption_other": "{{count}} days",
-      "invitationValidityUpdated_one": "New invitations will stay valid for {{count}} day",
-      "invitationValidityUpdated_other": "New invitations will stay valid for {{count}} days",
       "reportsLabel": "Reports",
       "reportsHelp": "Show clients a Reports section with the reports you select.",
       "reportsPermissionHint": "A portal role also needs the permission for each report (Security → Permissions, Client portal view). Hours and prepaid balance also need billing access.",
@@ -2635,6 +2644,7 @@
     }
   },
   "importExport": {
+    "heading": "Import and export settings",
     "title": "Import & export workspace",
     "description": "Configure imports and exports of this tenant’s data from a single control centre.",
     "history": {
@@ -2918,6 +2928,7 @@
         "line_images": "pictures",
         "catalog_information": "manufacturer, vendor, barcode and license information",
         "record_links": "some links to other records",
+        "unmatched_prices": "amounts that match nothing in their template",
         "work_link": "link to the interaction, appointment request or opportunity step they belong to",
         "check_out": "link to the asset check-out or custody record",
         "asset_holder": "who holds them",
@@ -3879,7 +3890,30 @@
         "tag_display_rules": "Tag display rules",
         "tag_references": "Settings that use a tag",
         "invoice_custom_fields": "Invoice custom fields",
-        "attribute_definitions": "Attribute definitions"
+        "attribute_definitions": "Attribute definitions",
+        "contract_templates": "Contract templates",
+        "contract_template_lines": "Contract template lines",
+        "contract_template_line_terms": "Billing terms of contract template lines",
+        "contract_template_line_services": "Contract template line services",
+        "contract_template_service_configs": "Contract template service configuration",
+        "contract_template_service_fixed_configs": "Fixed-fee settings of contract template services",
+        "contract_template_service_hourly_configs": "Hourly settings of contract template services",
+        "contract_template_service_usage_configs": "Usage settings of contract template services",
+        "contract_template_service_bucket_configs": "Included hours of contract template services",
+        "contract_template_line_fixed_configs": "Fixed-fee settings of contract template lines",
+        "contract_template_buckets": "Contract template hour buckets",
+        "contract_template_bucket_services": "Services that draw from template hour buckets",
+        "contract_template_prepaid_blocks": "Contract template prepaid blocks",
+        "contract_template_service_defaults": "Contract template service defaults",
+        "contract_template_legacy_services": "Services of older contract templates",
+        "contract_template_price_schedules": "Contract template price schedules",
+        "contract_template_price_sets": "Further currencies of contract templates",
+        "contract_template_prices": "Contract template prices in further currencies",
+        "contract_template_discount_copies": "Default discounts already added to contracts",
+        "contract_line_presets": "Contract line presets",
+        "contract_line_preset_services": "Contract line preset services",
+        "contract_line_preset_fixed_configs": "Fixed-fee settings of contract line presets",
+        "contract_line_preset_prepaid_blocks": "Prepaid blocks of contract line presets"
       },
       "states": {
         "uploaded": "Uploaded",
@@ -3943,6 +3977,7 @@
         "AMP_28_REQUIRED": "This table requires AMP 2.8.0 or later.",
         "AMP_29_REQUIRED": "This table requires AMP 2.9.0 or later.",
         "AMP_210_REQUIRED": "This table requires AMP 2.10.0 or later.",
+        "AMP_211_REQUIRED": "This table requires AMP 2.11.0 or later.",
         "CONTRACT_DATE_INVALID": "Use valid contract dates in YYYY-MM-DD format.",
         "CONTRACT_DATE_ORDER": "The contract ends before it starts.",
         "TIME_ENTRY_DURATION_INVALID": "The time entry duration must be a whole number of minutes from 0 to 2147483647.",
@@ -4367,6 +4402,14 @@
         "usage": "Usage totals: {{recorded}} not billed yet, {{billed}} billed.",
         "discounts": "Discounts: {{number}}."
       },
+      "contractTemplates": {
+        "title": "Contract templates and presets",
+        "templates": "Contract templates: {{total}} ({{published}} published, {{draft}} draft, {{archived}} archived).",
+        "presets": "Contract line presets: {{number}}.",
+        "contracts": "Client contracts linked to the template they were made from: {{number}}.",
+        "currencies": "Further currencies of templates that lack an amount a new contract needs, as in the exported workspace: {{number}}. Complete the prices in the template before you use that currency.",
+        "discounts": "Default discounts for a line or service that was deleted in the exported workspace: {{number}}. Correct them in the template before you make a contract from it."
+      },
       "adjustments": {
         "title": "Changed to fit this workspace",
         "clients": "Clients whose name is taken here were imported with “(imported)” after it: {{names}}.",
@@ -4475,6 +4518,7 @@
     "upgradeDescription": "Policy management is a Pro feature. Please upgrade to access advanced policy controls.",
     "bundleLibrary": {
       "title": "Authorization bundle library",
+      "description": "A bundle narrows what roles, teams, users and API keys can access, on top of their permissions.",
       "upgradeDescription": "Advanced authorization bundle management is available on Pro. Upgrade to configure narrowing bundles for roles, teams, users, and API keys.",
       "protectionsDescription": "Built-in authorization protections remain active even when configurable advanced controls are unavailable in this edition or tier."
     },
@@ -4646,12 +4690,10 @@
       "body": "When enabled, newly added MSP users can sign in with Google or Microsoft using their work email. They will not have to manually link their account.",
       "clientBody": "When enabled, matching client portal users are automatically linked to their SSO identities on login.",
       "clientTitle": "Auto-link client portal users",
-      "clientToggleLabel": "Toggle client auto-linking",
       "description": "Turn this on to provision every new staff account with your corporate SSO provider right away, so they never need a password-based sign-in.",
       "disabledInfo": "Enable this toggle to let new and existing staff skip the “Connect SSO” flow when their email already matches a configured provider. We’ll still log every automatic link.",
       "internalBody": "When enabled, matching MSP/internal users are automatically linked to their SSO identities on login.",
       "internalTitle": "Auto-link internal users",
-      "internalToggleLabel": "Toggle internal auto-linking",
       "title": "Automatically set up SSO for new internal users",
       "toggleLabel": "Toggle automatic SSO matching"
     },
@@ -4752,26 +4794,25 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "When enabled, users managed by Entra provisioning are deactivated when access-group entitlement is removed.",
-      "deactivateLabel": "Toggle deactivation on entitlement removal",
       "deactivateTitle": "Deactivate Entra-managed users on entitlement removal",
       "defaultRoleBody": "Used for newly provisioned client portal users in built-in mode when a client mapping does not override the role.",
-      "defaultRoleLabel": "MSP workspace default client portal role",
       "defaultRoleTitle": "MSP workspace default client portal role",
       "modeBody": "Choose whether client portal access from Entra sync is disabled, handled by built-in provisioning, or delegated to workflows.",
       "modeBuiltIn": "Built-in",
       "modeDisabled": "Disabled",
-      "modeLabel": "Client portal Entra provisioning mode",
       "modeTitle": "Client portal Entra provisioning mode",
       "modeWorkflowManaged": "Workflow-managed",
       "workflowManagedInfo": "Workflow-managed mode publishes Entra access events only. The selected workflow is responsible for client portal user provisioning, role assignment, invitations, and lifecycle changes."
     },
     "proFeature": {
       "title": "Single sign-on bulk assignment",
+      "sectionDescription": "Link many users to Google or Microsoft sign-in at once.",
       "description": "This feature is available in Pro. Upgrade to manage Google Workspace and Microsoft 365 SSO assignments directly from the Security settings page."
     }
   },
   "profile": {
     "pageTitle": "Your profile",
+    "pageDescription": "Manage your personal details, sign-in options and notifications.",
     "tabs": {
       "profile": "Profile",
       "security": "Security",
@@ -4955,7 +4996,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Keep Salesbuildr's companies, contacts, products and stock up to date from AlgaPSA."
+        "description": "Send companies, contacts, products and stock to Salesbuildr, import orders from it, and keep opportunities the same on both sides."
       },
       "marketplace": {
         "name": "Marketplace source sync health",
@@ -6539,6 +6580,7 @@
       "title": "Asset numbering",
       "description": "One tenant-wide sequence is formatted with each client’s prefix. Previewing and printing do not allocate numbers. Abandoned issued numbers leave gaps and are never reused.",
       "clientPrefixes": "Client prefixes",
+      "clientPrefixesHelp": "The prefix at the start of a client’s new asset numbers. Clients without one get numbers without a client prefix.",
       "prefixSaved": "Client prefix saved",
       "uniquenessEnabled": "Asset tag uniqueness is active",
       "legacyAudit": "Legacy tag audit",

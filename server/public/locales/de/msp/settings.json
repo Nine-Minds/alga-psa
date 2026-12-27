@@ -24,8 +24,19 @@
     "noBoards": "Keine Boards gefunden. Erstellen Sie zuerst ein Board, um Eskalationsmanager zu konfigurieren.",
     "refresh": "Aktualisieren"
   },
-  "page": {
-    "title": "Admin-Einstellungen"
+  "headings": {
+    "appearance": "Einstellungen zum Erscheinungsbild",
+    "clientPortal": "Kundenportaleinstellungen",
+    "language": "Spracheinstellungen",
+    "tags": "Tag-Einstellungen",
+    "projects": "Projekteinstellungen",
+    "assets": "Asset-Einstellungen",
+    "opportunities": "Einstellungen für Verkaufschancen"
+  },
+  "headingDescriptions": {
+    "projects": "Konfigurieren Sie die Projektnummerierung, Projekt- und Aufgabenstatus sowie Aufgabenprioritäten",
+    "assets": "Konfigurieren Sie Asset-Typen, Status, Nummerierung und Fernzugriffslinks",
+    "opportunities": "Konfigurieren Sie Phasen und Schritte, Erinnerungen zum Nachfassen, Vorschläge und Nummerierung für Verkaufschancen"
   },
   "tabs": {
     "general": "Allgemein",
@@ -67,7 +78,8 @@
     "description": "Verwalten Sie Ihren Organisationsnamen und legen Sie fest, welcher Kundendatensatz Ihr eigenes Unternehmen darstellt. Die Daten dieses Kunden erscheinen auf Rechnungen, Angeboten und in der Kundenkommunikation.",
     "fields": {
       "organizationName": {
-        "label": "Organisationsname"
+        "label": "Organisationsname",
+        "help": "Der Name Ihrer Organisation in AlgaPSA: Ihr Team sieht ihn bei der Anmeldung, Ihre Kunden sehen ihn in E-Mails wie Umfrageeinladungen."
       },
       "defaultTimezone": {
         "label": "Standardzeitzone",
@@ -544,6 +556,7 @@
   },
   "ticketing": {
     "title": "Ticket-Einstellungen",
+    "description": "Konfigurieren Sie Anzeige und Nummerierung von Tickets, Boards, Prioritäten, Kategorien, Checklisten-Vorlagen und Verknüpfungen mit externen Systemen",
     "tabs": {
       "display": "Anzeige",
       "ticketNumbering": "Ticketnummerierung",
@@ -1132,7 +1145,6 @@
         "projectTask": "Projektaufgaben-Prioritäten"
       },
       "alert": {
-        "header": "Prioritätsverwaltung:",
         "description": "Erstellen Sie benutzerdefinierte Prioritäten für Ihre Organisation oder importieren Sie aus Standardvorlagen.",
         "itilNote": "ITIL-Standardprioritäten können nicht bearbeitet oder gelöscht werden.",
         "itilRemovableNote": "ITIL-Standardprioritäten können nicht bearbeitet werden, aber sie können gelöscht werden, sobald kein Board mehr ITIL-Prioritäten verwendet.",
@@ -1433,12 +1445,14 @@
   },
   "interactions": {
     "title": "Interaktionseinstellungen",
+    "description": "Konfigurieren Sie die Typen und Status, die Ihr Team beim Erfassen von Kundeninteraktionen verwendet",
     "tabs": {
       "types": "Interaktionstypen",
       "statuses": "Interaktionsstatus"
     },
     "types": {
       "title": "Interaktionstypen",
+      "description": "Die Arten von Kundenkontakten, die Ihr Team erfassen kann, z. B. Anrufe, E-Mails und Besprechungen.",
       "loading": "Interaktionstypen werden geladen...",
       "table": {
         "name": "Name",
@@ -1491,7 +1505,7 @@
     },
     "statuses": {
       "title": "Interaktionsstatus",
-      "alert": "Interaktionsstatus: Verfolgen Sie den Zustand von Kundeninteraktionen wie Anrufen, E-Mails und Besprechungen.",
+      "description": "Verfolgen Sie den Zustand von Kundeninteraktionen wie Anrufen, E-Mails und Besprechungen.",
       "table": {
         "name": "Name",
         "status": "Status",
@@ -1581,12 +1595,7 @@
       "appointmentsEnabled": "Termine sind jetzt im Kundenportal verfügbar",
       "appointmentsDisabled": "Termine sind jetzt im Kundenportal ausgeblendet",
       "updateFailed": "Die Funktionen des Kundenportals konnten nicht aktualisiert werden",
-      "invitationValidityLabel": "Gültigkeit der Einladung",
       "invitationValidityHelp": "Wie lange ein Einladungslink für das Kundenportal nutzbar bleibt. Gilt für ab jetzt versendete Einladungen; bereits versendete Einladungen behalten ihren bisherigen Zeitraum. Beim erneuten Senden erhält eine Einladung wieder den vollen Zeitraum.",
-      "invitationValidityOption_one": "{{count}} Tag",
-      "invitationValidityOption_other": "{{count}} Tage",
-      "invitationValidityUpdated_one": "Neue Einladungen bleiben {{count}} Tag gültig",
-      "invitationValidityUpdated_other": "Neue Einladungen bleiben {{count}} Tage gültig",
       "reportsLabel": "Berichte",
       "reportsHelp": "Zeigt Kunden einen Berichtsbereich mit den ausgewählten Berichten.",
       "reportsPermissionHint": "Eine Portalrolle benötigt außerdem die Berechtigung für jeden Bericht (Sicherheit → Berechtigungen, Ansicht Kundenportal). Für Stunden und Guthaben ist zusätzlich Abrechnungszugriff nötig.",
@@ -2635,6 +2644,7 @@
     }
   },
   "importExport": {
+    "heading": "Import- und Exporteinstellungen",
     "title": "Import & Export Arbeitsbereich",
     "description": "Konfigurieren Sie Importe und Exporte der Daten dieses Mandanten von einer zentralen Steuerungsstelle aus.",
     "history": {
@@ -2918,6 +2928,7 @@
         "line_images": "Bilder",
         "catalog_information": "Angaben zu Hersteller, Lieferant, Barcode und Lizenz",
         "record_links": "einige Verknüpfungen mit anderen Datensätzen",
+        "unmatched_prices": "Beträge, die zu nichts in ihrer Vorlage passen",
         "work_link": "Verknüpfung mit der zugehörigen Interaktion, Terminanfrage oder dem Verkaufschancen-Schritt",
         "check_out": "Verknüpfung mit der Ausgabe oder Verwahrung des Assets",
         "asset_holder": "wer sie hat",
@@ -3879,7 +3890,30 @@
         "tag_display_rules": "Anzeigeregeln für Tags",
         "tag_references": "Einstellungen, die ein Tag verwenden",
         "invoice_custom_fields": "Benutzerdefinierte Rechnungsfelder",
-        "attribute_definitions": "Attributdefinitionen"
+        "attribute_definitions": "Attributdefinitionen",
+        "contract_templates": "Vertragsvorlagen",
+        "contract_template_lines": "Positionen von Vertragsvorlagen",
+        "contract_template_line_terms": "Abrechnungsbedingungen von Vorlagenpositionen",
+        "contract_template_line_services": "Dienste der Vorlagenposition",
+        "contract_template_service_configs": "Dienstkonfiguration der Vertragsvorlage",
+        "contract_template_service_fixed_configs": "Pauschaleinstellungen für Dienste der Vertragsvorlage",
+        "contract_template_service_hourly_configs": "Stundeneinstellungen für Dienste der Vertragsvorlage",
+        "contract_template_service_usage_configs": "Nutzungseinstellungen für Dienste der Vertragsvorlage",
+        "contract_template_service_bucket_configs": "Inklusivstunden für Dienste der Vertragsvorlage",
+        "contract_template_line_fixed_configs": "Pauschaleinstellungen von Vorlagenpositionen",
+        "contract_template_buckets": "Stundenkontingente von Vertragsvorlagen",
+        "contract_template_bucket_services": "Dienste, die Stundenkontingente von Vorlagen nutzen",
+        "contract_template_prepaid_blocks": "Prepaid-Blöcke von Vertragsvorlagen",
+        "contract_template_service_defaults": "Dienststandards der Vertragsvorlage",
+        "contract_template_legacy_services": "Dienste älterer Vertragsvorlagen",
+        "contract_template_price_schedules": "Preispläne für Vertragsvorlagen",
+        "contract_template_price_sets": "Weitere Währungen von Vertragsvorlagen",
+        "contract_template_prices": "Preise von Vertragsvorlagen in weiteren Währungen",
+        "contract_template_discount_copies": "Standardrabatte, die Verträgen bereits hinzugefügt wurden",
+        "contract_line_presets": "Voreinstellungen für Vertragspositionen",
+        "contract_line_preset_services": "Dienste der Voreinstellungen für Vertragspositionen",
+        "contract_line_preset_fixed_configs": "Pauschaleinstellungen der Voreinstellungen für Vertragspositionen",
+        "contract_line_preset_prepaid_blocks": "Prepaid-Blöcke der Voreinstellungen für Vertragspositionen"
       },
       "states": {
         "uploaded": "Hochgeladen",
@@ -3943,6 +3977,7 @@
         "AMP_28_REQUIRED": "Diese Tabelle erfordert AMP 2.8.0 oder höher.",
         "AMP_29_REQUIRED": "Diese Tabelle erfordert AMP 2.9.0 oder höher.",
         "AMP_210_REQUIRED": "Diese Tabelle erfordert AMP 2.10.0 oder höher.",
+        "AMP_211_REQUIRED": "Diese Tabelle erfordert AMP 2.11.0 oder höher.",
         "CONTRACT_DATE_INVALID": "Verwenden Sie gültige Vertragsdaten im Format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Der Vertrag endet vor seinem Beginn.",
         "TIME_ENTRY_DURATION_INVALID": "Die Dauer des Zeiteintrags muss eine ganze Zahl zwischen 0 und 2147483647 Minuten sein.",
@@ -4367,6 +4402,14 @@
         "usage": "Verbrauchssummen: {{recorded}} noch nicht abgerechnet, {{billed}} abgerechnet.",
         "discounts": "Rabatte: {{number}}."
       },
+      "contractTemplates": {
+        "title": "Vertragsvorlagen und Voreinstellungen",
+        "templates": "Vertragsvorlagen: {{total}} ({{published}} veröffentlicht, {{draft}} Entwurf, {{archived}} archiviert).",
+        "presets": "Voreinstellungen für Vertragspositionen: {{number}}.",
+        "contracts": "Kundenverträge, die mit ihrer Vorlage verknüpft sind: {{number}}.",
+        "currencies": "Weitere Währungen von Vorlagen, denen wie im exportierten Arbeitsbereich ein für neue Verträge nötiger Betrag fehlt: {{number}}. Ergänzen Sie die Preise in der Vorlage, bevor Sie diese Währung verwenden.",
+        "discounts": "Standardrabatte für eine Position oder einen Dienst, die im exportierten Arbeitsbereich gelöscht wurden: {{number}}. Korrigieren Sie sie in der Vorlage, bevor Sie daraus einen Vertrag erstellen."
+      },
       "adjustments": {
         "title": "An diesen Arbeitsbereich angepasst",
         "clients": "Kunden, deren Name hier vergeben ist, wurden mit dem Zusatz „(imported)“ importiert: {{names}}.",
@@ -4475,6 +4518,7 @@
     "upgradeDescription": "Die Richtlinienverwaltung ist eine Pro-Funktion. Führen Sie ein Upgrade durch, um auf erweiterte Richtliniensteuerungen zuzugreifen.",
     "bundleLibrary": {
       "title": "Bibliothek für Autorisierungspakete",
+      "description": "Ein Paket schränkt zusätzlich zu den Berechtigungen ein, worauf Rollen, Teams, Benutzer und API-Schlüssel zugreifen können.",
       "upgradeDescription": "Die erweiterte Verwaltung von Autorisierungspaketen ist in Pro verfügbar. Führen Sie ein Upgrade durch, um einschränkende Pakete für Rollen, Teams, Benutzer und API-Schlüssel zu konfigurieren.",
       "protectionsDescription": "Integrierte Autorisierungsschutzmaßnahmen bleiben auch dann aktiv, wenn konfigurierbare erweiterte Steuerelemente in dieser Edition oder Tarifstufe nicht verfügbar sind."
     },
@@ -4646,12 +4690,10 @@
       "body": "Wenn aktiviert, können neu hinzugefügte MSP-Benutzer sich mit Google oder Microsoft über ihre geschäftliche E-Mail-Adresse anmelden. Sie müssen ihr Konto nicht manuell verknüpfen.",
       "clientBody": "Wenn diese Option aktiviert ist, werden passende Kundenportalbenutzer bei der Anmeldung automatisch mit ihren SSO-Identitäten verknüpft.",
       "clientTitle": "Kundenportalbenutzer automatisch verknüpfen",
-      "clientToggleLabel": "Automatische Verknüpfung von Kundenportalbenutzern umschalten",
       "description": "Aktivieren Sie diese Option, um jedem neuen Mitarbeiterkonto sofort Ihren Unternehmens-SSO-Anbieter zuzuweisen, sodass eine passwortbasierte Anmeldung nicht erforderlich ist.",
       "disabledInfo": "Aktivieren Sie diese Option, damit neue und bestehende Mitarbeiter den „SSO verbinden“-Vorgang überspringen können, wenn ihre E-Mail-Adresse bereits mit einem konfigurierten Anbieter übereinstimmt. Wir protokollieren weiterhin jede automatische Verknüpfung.",
       "internalBody": "Wenn diese Option aktiviert ist, werden passende MSP- bzw. interne Benutzer bei der Anmeldung automatisch mit ihren SSO-Identitäten verknüpft.",
       "internalTitle": "Interne Benutzer automatisch verknüpfen",
-      "internalToggleLabel": "Automatische Verknüpfung interner Benutzer umschalten",
       "title": "SSO für neue interne Benutzer automatisch einrichten",
       "toggleLabel": "Automatischen SSO-Abgleich umschalten"
     },
@@ -4752,26 +4794,25 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "Wenn diese Option aktiviert ist, werden durch die Entra-Bereitstellung verwaltete Benutzer deaktiviert, sobald ihre Zugriffsgruppenberechtigung entfernt wird.",
-      "deactivateLabel": "Deaktivierung beim Entfernen der Berechtigung umschalten",
       "deactivateTitle": "Von Entra verwaltete Benutzer beim Entfernen der Berechtigung deaktivieren",
       "defaultRoleBody": "Wird im integrierten Modus für neu bereitgestellte Kundenportalbenutzer verwendet, wenn die Kundenzuordnung die Rolle nicht überschreibt.",
-      "defaultRoleLabel": "Standardrolle des Kundenportals im MSP-Arbeitsbereich",
       "defaultRoleTitle": "Standardrolle des Kundenportals im MSP-Arbeitsbereich",
       "modeBody": "Wählen Sie, ob der Kundenportalzugriff aus der Entra-Synchronisierung deaktiviert, durch die integrierte Bereitstellung verarbeitet oder an Workflows delegiert wird.",
       "modeBuiltIn": "Integriert",
       "modeDisabled": "Deaktiviert",
-      "modeLabel": "Entra-Bereitstellungsmodus für das Kundenportal",
       "modeTitle": "Entra-Bereitstellungsmodus für das Kundenportal",
       "modeWorkflowManaged": "Workflow-gesteuert",
       "workflowManagedInfo": "Im Workflow-gesteuerten Modus werden nur Entra-Zugriffsereignisse veröffentlicht. Der ausgewählte Workflow ist für die Bereitstellung von Kundenportalbenutzern, Rollenzuweisungen, Einladungen und Lebenszyklusänderungen verantwortlich."
     },
     "proFeature": {
       "title": "Sammelzuweisung für Single Sign-On",
+      "sectionDescription": "Verknüpfen Sie viele Benutzer auf einmal mit der Anmeldung über Google oder Microsoft.",
       "description": "Diese Funktion ist in Pro verfügbar. Führen Sie ein Upgrade durch, um SSO-Zuweisungen für Google Workspace und Microsoft 365 direkt auf der Seite mit den Sicherheitseinstellungen zu verwalten."
     }
   },
   "profile": {
     "pageTitle": "Ihr Profil",
+    "pageDescription": "Verwalten Sie Ihre persönlichen Daten, Anmeldeoptionen und Benachrichtigungen.",
     "tabs": {
       "profile": "Profil",
       "security": "Sicherheit",
@@ -4955,7 +4996,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Firmen, Kontakte, Produkte und Bestand in Salesbuildr aus AlgaPSA aktuell halten."
+        "description": "Firmen, Kontakte, Produkte und Bestand an Salesbuildr senden, bestellte Angebote importieren und Verkaufschancen auf beiden Seiten gleich halten."
       },
       "marketplace": {
         "name": "Marktplatz-Integrationen",
@@ -6539,6 +6580,7 @@
       "title": "Asset-Nummerierung",
       "description": "Eine mandantenweite Nummernfolge wird mit dem Präfix des jeweiligen Kunden formatiert. Vorschau und Druck vergeben keine Nummern. Nicht verwendete vergebene Nummern hinterlassen Lücken und werden nie erneut verwendet.",
       "clientPrefixes": "Kundenpräfixe",
+      "clientPrefixesHelp": "Das Präfix am Anfang neuer Asset-Nummern eines Kunden. Kunden ohne Präfix erhalten Nummern ohne Kundenpräfix.",
       "prefixSaved": "Kundenpräfix gespeichert",
       "uniquenessEnabled": "Eindeutige Asset-Tags sind aktiviert",
       "legacyAudit": "Prüfung bestehender Tags",

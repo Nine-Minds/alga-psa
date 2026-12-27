@@ -24,8 +24,19 @@
     "noBoards": "Inga tavlor hittades. Skapa först en tavla för att ange eskaleringsansvariga.",
     "refresh": "Uppdatera"
   },
-  "page": {
-    "title": "Administrationsinställningar"
+  "headings": {
+    "appearance": "Utseendeinställningar",
+    "clientPortal": "Inställningar för kundportalen",
+    "language": "Språkinställningar",
+    "tags": "Tagginställningar",
+    "projects": "Projektinställningar",
+    "assets": "Tillgångsinställningar",
+    "opportunities": "Inställningar för affärsmöjligheter"
+  },
+  "headingDescriptions": {
+    "projects": "Konfigurera projektnumrering, projekt- och uppgiftsstatusar samt uppgiftsprioriteter",
+    "assets": "Konfigurera tillgångstyper, statusar, numrering och länkar för fjärråtkomst",
+    "opportunities": "Konfigurera stadier och steg, uppföljningspåminnelser, förslag och numrering för affärsmöjligheter"
   },
   "tabs": {
     "general": "Allmänt",
@@ -67,7 +78,8 @@
     "description": "Hantera organisationsnamnet och välj vilken kundpost som representerar ditt eget företag. Kundens uppgifter visas på fakturor, offerter och i kommunikation med kunder.",
     "fields": {
       "organizationName": {
-        "label": "Organisationsnamn"
+        "label": "Organisationsnamn",
+        "help": "Organisationens namn i AlgaPSA: ditt team ser det vid inloggning och dina kunder ser det i e-postmeddelanden, till exempel enkätförfrågningar."
       },
       "defaultTimezone": {
         "label": "Standardtidszon",
@@ -544,6 +556,7 @@
   },
   "ticketing": {
     "title": "Ärendeinställningar",
+    "description": "Konfigurera visning och numrering av ärenden, tavlor, prioriteter, kategorier, checklistemallar och länkar till externa system",
     "tabs": {
       "display": "Visning",
       "ticketNumbering": "Ärendenumrering",
@@ -1132,7 +1145,6 @@
         "projectTask": "Prioriteter för projektuppgifter"
       },
       "alert": {
-        "header": "Prioritetshantering:",
         "description": "Skapa egna prioriteter för organisationen eller importera från standardmallar.",
         "itilNote": "ITIL-standardprioriteter kan inte redigeras eller raderas.",
         "itilRemovableNote": "ITIL-standardprioriteter kan inte redigeras, men kan raderas nu när ingen tavla använder ITIL-prioriteter.",
@@ -1433,12 +1445,14 @@
   },
   "interactions": {
     "title": "Interaktionsinställningar",
+    "description": "Konfigurera de typer och statusar som ditt team använder när kundinteraktioner registreras",
     "tabs": {
       "types": "Interaktionstyper",
       "statuses": "Interaktionsstatusar"
     },
     "types": {
       "title": "Interaktionstyper",
+      "description": "De typer av kundkontakter som ditt team kan registrera, till exempel samtal, e-post och möten.",
       "loading": "Läser in interaktionstyper…",
       "table": {
         "name": "Namn",
@@ -1491,7 +1505,7 @@
     },
     "statuses": {
       "title": "Interaktionsstatusar",
-      "alert": "Interaktionsstatusar: Följ status för kundinteraktioner som samtal, e-post och möten.",
+      "description": "Följ status för kundinteraktioner som samtal, e-post och möten.",
       "table": {
         "name": "Namn",
         "status": "Status",
@@ -1581,12 +1595,7 @@
       "appointmentsEnabled": "Bokningar är nu tillgängliga i kundportalen",
       "appointmentsDisabled": "Bokningar är nu dolda i kundportalen",
       "updateFailed": "Det gick inte att uppdatera kundportalens funktioner",
-      "invitationValidityLabel": "Inbjudans giltighet",
       "invitationValidityHelp": "Hur länge en inbjudningslänk till kundportalen går att använda. Gäller inbjudningar som skickas från och med nu; redan skickade inbjudningar behåller den period de skickades med. När en inbjudan skickas igen får den hela perioden på nytt.",
-      "invitationValidityOption_one": "{{count}} dag",
-      "invitationValidityOption_other": "{{count}} dagar",
-      "invitationValidityUpdated_one": "Nya inbjudningar är giltiga i {{count}} dag",
-      "invitationValidityUpdated_other": "Nya inbjudningar är giltiga i {{count}} dagar",
       "reportsLabel": "Rapporter",
       "reportsHelp": "Visar kunderna ett avsnitt Rapporter med de rapporter du väljer.",
       "reportsPermissionHint": "En portalroll behöver även behörigheten för varje rapport (Säkerhet → Behörigheter, vyn Kundportal). Timmar och förbetalt saldo kräver även faktureringsåtkomst.",
@@ -2635,6 +2644,7 @@
     }
   },
   "importExport": {
+    "heading": "Import- och exportinställningar",
     "title": "Arbetsyta för import och export",
     "description": "Konfigurera import och export av den här organisationens data från en gemensam kontrollpanel.",
     "history": {
@@ -2918,6 +2928,7 @@
         "line_images": "bilder",
         "catalog_information": "uppgifter om tillverkare, leverantör, streckkod och licens",
         "record_links": "vissa länkar till andra poster",
+        "unmatched_prices": "belopp som inte motsvarar något i sin mall",
         "work_link": "koppling till den interaktion, mötesförfrågan eller det affärsmöjlighetssteg de hör till",
         "check_out": "koppling till utlåningen eller förvaringen av tillgången",
         "asset_holder": "vem som har dem",
@@ -3879,7 +3890,30 @@
         "tag_display_rules": "Visningsregler för taggar",
         "tag_references": "Inställningar som använder en tagg",
         "invoice_custom_fields": "Anpassade fakturafält",
-        "attribute_definitions": "Attributdefinitioner"
+        "attribute_definitions": "Attributdefinitioner",
+        "contract_templates": "Avtalsmallar",
+        "contract_template_lines": "Rader i avtalsmallar",
+        "contract_template_line_terms": "Faktureringsvillkor för mallrader",
+        "contract_template_line_services": "Tjänster på avtalsmallens rad",
+        "contract_template_service_configs": "Tjänstekonfiguration för avtalsmallen",
+        "contract_template_service_fixed_configs": "Inställningar för fasta avgifter för mallens tjänster",
+        "contract_template_service_hourly_configs": "Timinställningar för mallens tjänster",
+        "contract_template_service_usage_configs": "Användningsinställningar för mallens tjänster",
+        "contract_template_service_bucket_configs": "Inkluderade timmar för mallens tjänster",
+        "contract_template_line_fixed_configs": "Inställningar för fasta avgifter för mallrader",
+        "contract_template_buckets": "Timpotter i avtalsmallar",
+        "contract_template_bucket_services": "Tjänster som använder mallarnas timpotter",
+        "contract_template_prepaid_blocks": "Förbetalda block i avtalsmallar",
+        "contract_template_service_defaults": "Standardvärden för avtalsmallens tjänster",
+        "contract_template_legacy_services": "Tjänster i äldre avtalsmallar",
+        "contract_template_price_schedules": "Prisscheman för avtalsmallar",
+        "contract_template_price_sets": "Andra valutor i avtalsmallar",
+        "contract_template_prices": "Priser i avtalsmallar i andra valutor",
+        "contract_template_discount_copies": "Standardrabatter som redan har lagts till i avtal",
+        "contract_line_presets": "Förinställningar för avtalsrader",
+        "contract_line_preset_services": "Tjänster i förinställningar för avtalsrader",
+        "contract_line_preset_fixed_configs": "Inställningar för fasta avgifter i förinställningar för avtalsrader",
+        "contract_line_preset_prepaid_blocks": "Förbetalda block i förinställningar för avtalsrader"
       },
       "states": {
         "uploaded": "Uppladdad",
@@ -3943,6 +3977,7 @@
         "AMP_28_REQUIRED": "Den här tabellen kräver AMP 2.8.0 eller senare.",
         "AMP_29_REQUIRED": "Den här tabellen kräver AMP 2.9.0 eller senare.",
         "AMP_210_REQUIRED": "Den här tabellen kräver AMP 2.10.0 eller senare.",
+        "AMP_211_REQUIRED": "Den här tabellen kräver AMP 2.11.0 eller senare.",
         "CONTRACT_DATE_INVALID": "Använd giltiga avtalsdatum i formatet YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Avtalet löper ut innan det börjar gälla.",
         "TIME_ENTRY_DURATION_INVALID": "Tidpostens längd måste vara ett helt antal minuter mellan 0 och 2147483647.",
@@ -4367,6 +4402,14 @@
         "usage": "Förbrukningssummor: {{recorded}} ännu inte fakturerade, {{billed}} fakturerade.",
         "discounts": "Rabatter: {{number}}."
       },
+      "contractTemplates": {
+        "title": "Avtalsmallar och förinställningar",
+        "templates": "Avtalsmallar: {{total}} ({{published}} publicerade, {{draft}} utkast, {{archived}} arkiverade).",
+        "presets": "Förinställningar för avtalsrader: {{number}}.",
+        "contracts": "Kundavtal som är länkade till mallen de skapades från: {{number}}.",
+        "currencies": "Andra valutor i mallar som, precis som i den exporterade arbetsytan, saknar ett belopp som ett nytt avtal behöver: {{number}}. Komplettera priserna i mallen innan du använder den valutan.",
+        "discounts": "Standardrabatter för en rad eller tjänst som har tagits bort i den exporterade arbetsytan: {{number}}. Rätta dem i mallen innan du skapar ett avtal från den."
+      },
       "adjustments": {
         "title": "Ändrat för att passa den här arbetsytan",
         "clients": "Kunder vars namn är upptaget här importerades med ”(imported)” efter namnet: {{names}}.",
@@ -4475,6 +4518,7 @@
     "upgradeDescription": "Policyhantering är en Pro-funktion. Uppgradera för att få tillgång till avancerade policykontroller.",
     "bundleLibrary": {
       "title": "Bibliotek för behörighetspaket",
+      "description": "Ett paket begränsar vad roller, team, användare och API-nycklar kommer åt, utöver deras behörigheter.",
       "upgradeDescription": "Avancerad hantering av behörighetspaket är tillgänglig i Pro. Uppgradera för att konfigurera begränsande paket för roller, team, användare och API-nycklar.",
       "protectionsDescription": "Inbyggda behörighetsskydd förblir aktiva även när konfigurerbara avancerade kontroller inte är tillgängliga i den här utgåvan eller abonnemangsnivån."
     },
@@ -4646,12 +4690,10 @@
       "body": "När detta är aktiverat kan nya MSP-användare logga in med Google eller Microsoft med sin e-postadress på arbetet. De behöver inte koppla sitt konto manuellt.",
       "clientBody": "När detta är aktiverat kopplas matchande kundportalanvändare automatiskt till sina SSO-identiteter vid inloggning.",
       "clientTitle": "Koppla kundportalanvändare automatiskt",
-      "clientToggleLabel": "Slå på eller av automatisk koppling för kunder",
       "description": "Slå på detta för att direkt konfigurera varje nytt personalkonto med företagets SSO-leverantör, så att användarna aldrig behöver logga in med lösenord.",
       "disabledInfo": "Aktivera detta för att låta ny och befintlig personal hoppa över flödet ”Anslut SSO” när deras e-postadress redan matchar en konfigurerad SSO-leverantör. Vi loggar fortfarande varje automatisk koppling.",
       "internalBody": "När detta är aktiverat kopplas matchande MSP-användare och interna användare automatiskt till sina SSO-identiteter vid inloggning.",
       "internalTitle": "Koppla interna användare automatiskt",
-      "internalToggleLabel": "Slå på eller av automatisk koppling för interna användare",
       "title": "Konfigurera SSO automatiskt för nya interna användare",
       "toggleLabel": "Slå på eller av automatisk SSO-matchning"
     },
@@ -4752,26 +4794,25 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "När detta är aktiverat inaktiveras användare som hanteras via Entra-etablering när deras behörighet via åtkomstgruppen tas bort.",
-      "deactivateLabel": "Slå på eller av inaktivering när behörighet tas bort",
       "deactivateTitle": "Inaktivera Entra-hanterade användare när behörighet tas bort",
       "defaultRoleBody": "Används för nyetablerade kundportalanvändare i inbyggt läge när en kundmappning inte åsidosätter rollen.",
-      "defaultRoleLabel": "Standardroll i kundportalen för MSP-arbetsytan",
       "defaultRoleTitle": "Standardroll i kundportalen för MSP-arbetsytan",
       "modeBody": "Välj om kundportalåtkomst från Entra-synkronisering ska vara inaktiverad, hanteras via inbyggd etablering eller delegeras till arbetsflöden.",
       "modeBuiltIn": "Inbyggt",
       "modeDisabled": "Inaktiverat",
-      "modeLabel": "Läge för Entra-etablering i kundportalen",
       "modeTitle": "Läge för Entra-etablering i kundportalen",
       "modeWorkflowManaged": "Hanteras av arbetsflöde",
       "workflowManagedInfo": "Läget som hanteras av arbetsflöden publicerar endast Entra-åtkomsthändelser. Det valda arbetsflödet ansvarar för etablering av kundportalanvändare, rolltilldelning, inbjudningar och livscykeländringar."
     },
     "proFeature": {
       "title": "Masstilldelning av enkel inloggning",
+      "sectionDescription": "Koppla många användare på en gång till inloggning med Google eller Microsoft.",
       "description": "Den här funktionen är tillgänglig i Pro. Uppgradera för att hantera SSO-tilldelningar för Google Workspace och Microsoft 365 direkt från sidan med säkerhetsinställningar."
     }
   },
   "profile": {
     "pageTitle": "Din profil",
+    "pageDescription": "Hantera dina personuppgifter, inloggningsalternativ och aviseringar.",
     "tabs": {
       "profile": "Profil",
       "security": "Säkerhet",
@@ -4955,7 +4996,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Håll företag, kontakter, produkter och lager i Salesbuildr uppdaterade från AlgaPSA."
+        "description": "Skicka företag, kontakter, produkter och lager till Salesbuildr, importera beställningar och håll affärsmöjligheter lika på båda sidor."
       },
       "marketplace": {
         "name": "Marknadsplatsintegrationer",
@@ -6539,6 +6580,7 @@
       "title": "Tillgångsnumrering",
       "description": "En gemensam nummerserie för klientorganisationen formateras med varje kunds prefix. Förhandsgranskning och utskrift tilldelar inga nummer. Utfärdade nummer som överges lämnar luckor och återanvänds aldrig.",
       "clientPrefixes": "Kundprefix",
+      "clientPrefixesHelp": "Prefixet i början av en kunds nya tillgångsnummer. Kunder utan prefix får nummer utan kundprefix.",
       "prefixSaved": "Kundprefix sparat",
       "uniquenessEnabled": "Unika inventarienummer är aktiverade",
       "legacyAudit": "Granskning av befintliga inventarienummer",
