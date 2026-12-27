@@ -164,7 +164,8 @@
         "noPermission": {
           "title": "Geen toegang tot boekhoudingsintegrasies nie",
           "description": "U het nie toestemming om boekhoudingsintegrasies te bekyk of op te stel nie. Vra ’n administrateur om toegang."
-        }
+        },
+        "title": "Boekhoudingsintegrasies"
       },
       "modules": {
         "tabs": {
@@ -5345,7 +5346,8 @@
         "configure": "Stel op",
         "selectedAction": "Gekies",
         "currentIntegration": "Telefonieverskaffer",
-        "changeIntegration": "Kies ’n ander integrasie"
+        "changeIntegration": "Kies ’n ander integrasie",
+        "title": "Telefonieverskaffers"
       },
       "providers": {
         "teamsPhone": {
@@ -5808,6 +5810,11 @@
         "cancelled": "Die versoek is gekanselleer.",
         "internal": "Iets het verkeerd geloop. Probeer weer."
       }
+    },
+    "setup": {
+      "configure": "Stel op",
+      "overview": "Oorsig",
+      "connection": "Verbinding"
     }
   },
   "errors": {

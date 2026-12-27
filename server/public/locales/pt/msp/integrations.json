@@ -164,7 +164,8 @@
         "noPermission": {
           "title": "Sem acesso às integrações contábeis",
           "description": "Você não tem permissão para visualizar ou configurar integrações contábeis. Solicite acesso a um administrador."
-        }
+        },
+        "title": "Integrações contábeis"
       },
       "modules": {
         "tabs": {
@@ -5345,7 +5346,8 @@
         "configure": "Configurar integração",
         "selectedAction": "Selecionada",
         "currentIntegration": "Integração de telefonia",
-        "changeIntegration": "Escolher outra"
+        "changeIntegration": "Escolher outra",
+        "title": "Provedores de telefonia"
       },
       "providers": {
         "teamsPhone": {
@@ -5808,6 +5810,11 @@
         "cancelled": "A solicitação foi cancelada.",
         "internal": "Algo deu errado. Tente novamente."
       }
+    },
+    "setup": {
+      "configure": "Configurar",
+      "overview": "Visão geral",
+      "connection": "Conexão"
     }
   },
   "errors": {

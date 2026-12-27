@@ -164,7 +164,8 @@
         "currentIntegration": "Integración contable",
         "selectedAction": "Seleccionada",
         "reconnectRequired": "Es necesario volver a conectar",
-        "settingsTitle": "Configuración de {{title}}"
+        "settingsTitle": "Configuración de {{title}}",
+        "title": "Integraciones contables"
       },
       "modules": {
         "tabs": {
@@ -5345,7 +5346,8 @@
         "configure": "Configurar integración",
         "selectedAction": "Seleccionada",
         "currentIntegration": "Integración de telefonía",
-        "changeIntegration": "Elegir otra"
+        "changeIntegration": "Elegir otra",
+        "title": "Proveedores de telefonía"
       },
       "providers": {
         "teamsPhone": {
@@ -5808,6 +5810,11 @@
         "cancelled": "La solicitud se canceló.",
         "internal": "Algo salió mal. Inténtelo de nuevo."
       }
+    },
+    "setup": {
+      "configure": "Configurar",
+      "overview": "Resumen",
+      "connection": "Conexión"
     }
   },
   "errors": {

@@ -5185,7 +5185,8 @@
         "stale": "Obsoleto",
         "removed": "Eliminado"
       }
-    }
+    },
+    "heading": "Configuración de integraciones"
   },
   "orgChart": {
     "emptyState": "No hay usuarios disponibles.",

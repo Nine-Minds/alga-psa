@@ -2675,7 +2675,10 @@
     "workflow": "Back to workflow",
     "workflowEvents": "Back to events",
     "deadLetter": "Back to dead letter",
-    "tasks": "Back to tasks"
+    "tasks": "Back to tasks",
+    "accountingIntegrations": "Back to accounting integrations",
+    "telephonyProviders": "Back to telephony providers",
+    "integrationProviders": "Back to Google and Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Include category",

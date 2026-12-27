@@ -5185,7 +5185,8 @@
         "stale": "Verouderd",
         "removed": "Verwyder"
       }
-    }
+    },
+    "heading": "Integrasie-instellings"
   },
   "orgChart": {
     "emptyState": "Geen gebruikers beskikbaar nie.",

@@ -5211,7 +5211,8 @@
         "stale": "Nieaktualne",
         "removed": "Usunięte"
       }
-    }
+    },
+    "heading": "Ustawienia integracji"
   },
   "orgChart": {
     "emptyState": "Brak dostępnych użytkowników.",

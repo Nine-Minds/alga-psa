@@ -5185,7 +5185,8 @@
         "stale": "Inaktuell",
         "removed": "Borttagen"
       }
-    }
+    },
+    "heading": "Integrationsinställningar"
   },
   "orgChart": {
     "emptyState": "Inga användare är tillgängliga.",

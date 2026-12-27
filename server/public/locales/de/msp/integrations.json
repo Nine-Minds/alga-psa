@@ -164,7 +164,8 @@
         "currentIntegration": "Buchhaltungsintegration",
         "selectedAction": "Ausgewählt",
         "reconnectRequired": "Erneute Verbindung erforderlich",
-        "settingsTitle": "{{title}}-Einstellungen"
+        "settingsTitle": "{{title}}-Einstellungen",
+        "title": "Buchhaltungsintegrationen"
       },
       "modules": {
         "tabs": {
@@ -5345,7 +5346,8 @@
         "configure": "Integration konfigurieren",
         "selectedAction": "Ausgewählt",
         "currentIntegration": "Telefonie-Integration",
-        "changeIntegration": "Andere auswählen"
+        "changeIntegration": "Andere auswählen",
+        "title": "Telefonieanbieter"
       },
       "providers": {
         "teamsPhone": {
@@ -5808,6 +5810,11 @@
         "cancelled": "Die Anfrage wurde abgebrochen.",
         "internal": "Etwas ist schiefgelaufen. Versuchen Sie es erneut."
       }
+    },
+    "setup": {
+      "configure": "Konfigurieren",
+      "overview": "Übersicht",
+      "connection": "Verbindung"
     }
   },
   "errors": {

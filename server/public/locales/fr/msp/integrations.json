@@ -164,7 +164,8 @@
         "currentIntegration": "Intégration comptable",
         "selectedAction": "Sélectionnée",
         "reconnectRequired": "Reconnexion requise",
-        "settingsTitle": "Paramètres de {{title}}"
+        "settingsTitle": "Paramètres de {{title}}",
+        "title": "Intégrations comptables"
       },
       "modules": {
         "tabs": {
@@ -5345,7 +5346,8 @@
         "configure": "Configurer l'intégration",
         "selectedAction": "Sélectionnée",
         "currentIntegration": "Intégration de téléphonie",
-        "changeIntegration": "Choisir une autre"
+        "changeIntegration": "Choisir une autre",
+        "title": "Fournisseurs de téléphonie"
       },
       "providers": {
         "teamsPhone": {
@@ -5808,6 +5810,11 @@
         "cancelled": "La requête a été annulée.",
         "internal": "Une erreur s’est produite. Réessayez."
       }
+    },
+    "setup": {
+      "configure": "Configurer",
+      "overview": "Aperçu",
+      "connection": "Connexion"
     }
   },
   "errors": {

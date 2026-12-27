@@ -164,7 +164,8 @@
         "currentIntegration": "Boekhoudintegratie",
         "selectedAction": "Geselecteerd",
         "reconnectRequired": "Opnieuw verbinden vereist",
-        "settingsTitle": "Instellingen voor {{title}}"
+        "settingsTitle": "Instellingen voor {{title}}",
+        "title": "Boekhoudintegraties"
       },
       "modules": {
         "tabs": {
@@ -5345,7 +5346,8 @@
         "configure": "Integratie configureren",
         "selectedAction": "Geselecteerd",
         "currentIntegration": "Telefonie-integratie",
-        "changeIntegration": "Andere kiezen"
+        "changeIntegration": "Andere kiezen",
+        "title": "Telefonieproviders"
       },
       "providers": {
         "teamsPhone": {
@@ -5808,6 +5810,11 @@
         "cancelled": "De aanvraag is geannuleerd.",
         "internal": "Er is iets misgegaan. Probeer het opnieuw."
       }
+    },
+    "setup": {
+      "configure": "Configureren",
+      "overview": "Overzicht",
+      "connection": "Verbinding"
     }
   },
   "errors": {

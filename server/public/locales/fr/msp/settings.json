@@ -5185,7 +5185,8 @@
         "stale": "Périmé",
         "removed": "Supprimé"
       }
-    }
+    },
+    "heading": "Paramètres des intégrations"
   },
   "orgChart": {
     "emptyState": "Aucun utilisateur disponible.",

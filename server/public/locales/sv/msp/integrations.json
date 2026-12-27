@@ -164,7 +164,8 @@
         "noPermission": {
           "title": "Ingen åtkomst till bokföringsintegrationer",
           "description": "Du har inte behörighet att visa eller konfigurera bokföringsintegrationer. Be en administratör om åtkomst."
-        }
+        },
+        "title": "Bokföringsintegrationer"
       },
       "modules": {
         "tabs": {
@@ -5345,7 +5346,8 @@
         "configure": "Konfigurera",
         "selectedAction": "Vald",
         "currentIntegration": "Telefonileverantör",
-        "changeIntegration": "Välj en annan"
+        "changeIntegration": "Välj en annan",
+        "title": "Telefonileverantörer"
       },
       "providers": {
         "teamsPhone": {
@@ -5808,6 +5810,11 @@
         "cancelled": "Begäran avbröts.",
         "internal": "Något gick fel. Försök igen."
       }
+    },
+    "setup": {
+      "configure": "Konfigurera",
+      "overview": "Översikt",
+      "connection": "Anslutning"
     }
   },
   "errors": {

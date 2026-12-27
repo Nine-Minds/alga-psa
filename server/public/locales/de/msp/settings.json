@@ -5185,7 +5185,8 @@
         "stale": "Veraltet",
         "removed": "Entfernt"
       }
-    }
+    },
+    "heading": "Integrationseinstellungen"
   },
   "orgChart": {
     "emptyState": "Keine Benutzer verfügbar.",

@@ -164,7 +164,8 @@
         "noPermission": {
           "title": "No access to accounting integrations",
           "description": "You do not have permission to view or configure accounting integrations. Ask an administrator for access."
-        }
+        },
+        "title": "Accounting integrations"
       },
       "modules": {
         "tabs": {
@@ -5345,7 +5346,8 @@
         "configure": "Configure",
         "selectedAction": "Selected",
         "currentIntegration": "Telephony provider",
-        "changeIntegration": "Choose another"
+        "changeIntegration": "Choose another",
+        "title": "Telephony providers"
       },
       "providers": {
         "teamsPhone": {
@@ -5808,6 +5810,11 @@
         "cancelled": "The request was cancelled.",
         "internal": "Something went wrong. Try again."
       }
+    },
+    "setup": {
+      "configure": "Configure",
+      "overview": "Overview",
+      "connection": "Connection"
     }
   },
   "errors": {
