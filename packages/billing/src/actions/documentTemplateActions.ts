@@ -381,7 +381,7 @@ export const runAuthoritativeTemplatePreview = withAuth(
     }
     const validation = validateTemplateAst(templateAst);
     if (!validation.success) {
-      return { ...actionError(templateValidationMessage(validation.errors)), fieldErrors: validation.errors };
+      return Object.assign(actionError(templateValidationMessage(validation.errors)), { fieldErrors: validation.errors });
     }
     const { knex } = await createTenantKnex();
 

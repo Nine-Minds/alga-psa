@@ -1,3 +1,4 @@
+/// <reference path="./css-tree.d.ts" />
 import { lexer } from 'css-tree';
 
 export const TEMPLATE_CSS_IDENTIFIER = /^[a-zA-Z0-9_-]+$/;
@@ -19,7 +20,8 @@ export function toCssProperty(property: string): string {
 
 function safeSyntax(value: string): boolean {
   return value.length <= 1024 && value.trim().length > 0 &&
-    !/[;{}<>\\@!\x00-\x1f\x7f]|\/\*|\b(?:url|expression|image-set)\s*\(/i.test(value);
+    !/[;{}<>\\@!\x00-\x1f\x7f]|\/\*|\b(?:url|expression|image-set)\s*\(/i.test(value) &&
+    !/["']/.test(value.replace(/"[^"]*"|'[^']*'/g, ''));
 }
 
 export function isTemplateStyleValue(property: string, value: unknown): value is string | number {
@@ -27,6 +29,8 @@ export function isTemplateStyleValue(property: string, value: unknown): value is
   if (typeof value !== 'string' && (typeof value !== 'number' || !Number.isFinite(value))) return false;
   const css = String(value);
   if (!safeSyntax(css)) return false;
+  const variable = /^var\(--[a-z0-9_-]+(?:,\s*(.+))?\)$/i.exec(css);
+  if (variable) return variable[1] === undefined || isTemplateStyleValue(property, variable[1]);
   try {
     return lexer.matchProperty(toCssProperty(property), css).matched !== null;
   } catch {

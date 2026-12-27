@@ -353,6 +353,8 @@ export async function postSafeOutboundForm<T = unknown>(
 
 export interface FetchPublicBytesOptions extends SafeFetchDeps {
   signal?: AbortSignal;
+  /** Charge bytes as they arrive, including bytes from bodies that are refused. */
+  onDownload?: (bytes: number) => void;
   maxBytes?: number;
   timeoutMs?: number;
   /** Content-type prefixes or exact types; default ['image/']. */
@@ -420,6 +422,7 @@ export async function fetchPublicBytes(
       const chunks: Buffer[] = [];
       let total = 0;
       for await (const chunk of res.body) {
+        opts.onDownload?.(chunk.byteLength);
         signal.throwIfAborted();
         total += chunk.byteLength;
         if (total > maxBytes) {

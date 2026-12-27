@@ -8,13 +8,17 @@ const { close, setContent } = vi.hoisted(() => ({
 vi.mock('puppeteer', () => ({
   default: {
     launch: vi.fn(async () => ({
-      newPage: vi.fn(async () => ({
+      createBrowserContext: vi.fn(async () => ({
+        close: vi.fn(async () => undefined),
+        newPage: vi.fn(async () => ({
+        close: vi.fn(async () => undefined),
         setViewport: vi.fn(),
         setJavaScriptEnabled: vi.fn(),
         setRequestInterception: vi.fn(),
         on: vi.fn(),
         setContent,
         screenshot: vi.fn(),
+        })),
       })),
       close,
       process: vi.fn(() => ({ kill: vi.fn() })),
@@ -38,8 +42,8 @@ describe('renderHtmlToPng failure cleanup', () => {
     expect(result.subarray(0, 8).equals(PNG_MAGIC)).toBe(true);
     expect(close).toHaveBeenCalledOnce();
     expect(setContent).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
-      waitUntil: 'domcontentloaded',
-      timeout: 5000,
+      waitUntil: 'load',
+      timeout: 10000,
     }));
   });
 });

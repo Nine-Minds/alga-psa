@@ -122,7 +122,7 @@ describe('templateComponentAmountFields', () => {
     expect(templateHasComponentRows(buildAst())).toBe(false);
   });
   it('returns the exact fields bound in component row scopes', () => {
-    expect(templateComponentAmountFields(buildAst({ ...quantitiesOnly, cells: pricedCells }))).toEqual(['allocated_amount', 'rate']);
+    expect(templateComponentAmountFields(buildAst({ ...quantitiesOnly, cells: pricedCells }))).toEqual(['allocated_amount']);
     expect(templateComponentAmountFields(buildAst({
       ...quantitiesOnly,
       cells: { ...quantitiesOnly.cells, rate: { value: { type: 'path', path: 'component.unitPrice' }, format: 'currency' } },
@@ -131,6 +131,20 @@ describe('templateComponentAmountFields', () => {
       ...quantitiesOnly,
       cells: { ...quantitiesOnly.cells, amount: { value: { type: 'template', template: '{{component.total}}' } } },
     }))).toEqual(['allocated_amount']);
+  });
+
+  it('finds a price under a renamed child-row scope and interpolated argument', () => {
+    const ast = buildAst({
+      ...quantitiesOnly,
+      itemBinding: 'entry',
+      cells: {
+        amount: { value: { type: 'template', template: '{{shown}}', args: {
+          shown: { type: 'path', path: 'entry.total' },
+          unused: { type: 'path', path: 'entry.unitPrice' },
+        } } },
+      },
+    });
+    expect(templateComponentAmountFields(ast)).toEqual(['allocated_amount']);
   });
 
   it('renders an unbound component price blank, not $0.00, under Quantities and prices', async () => {

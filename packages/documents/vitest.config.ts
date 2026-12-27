@@ -147,6 +147,7 @@ export default defineConfig({
             'src/lib/documentPreviewPending.test.ts',
             'src/lib/renderHtmlToPng.failure.test.ts',
             'src/handlers/GenericFileDocumentHandler.previewSsrf.test.ts',
+            'src/handlers/DocumentHandlerRegistry.preview.test.ts',
           ],
           testTimeout: 10000,
           server: { deps: { inline: ['next-auth', '@auth/core', 'next'] } },

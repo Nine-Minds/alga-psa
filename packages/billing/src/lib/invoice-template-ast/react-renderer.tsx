@@ -153,7 +153,7 @@ const getPathValue = (target: unknown, path: string): unknown => {
 };
 
 const styleEntries = (declaration: TemplateStyleDeclaration) =>
-  Object.entries(declaration).filter(([key, value]) => isTemplateStyleValue(key, value));
+  isRecord(declaration) ? Object.entries(declaration).filter(([key, value]) => isTemplateStyleValue(key, value)) : [];
 
 export const styleDeclarationToCss = (declaration: TemplateStyleDeclaration): string =>
   escapeStyleElementText(styleEntries(declaration)
@@ -170,7 +170,7 @@ const resolveStyleRef = (
     return { className: null, style: undefined };
   }
   const className =
-    styleRef.tokenIds && styleRef.tokenIds.length > 0
+    Array.isArray(styleRef.tokenIds) && styleRef.tokenIds.length > 0
       ? styleRef.tokenIds
           .map((tokenId) => toSafeCssIdentifier(tokenId))
           .filter((tokenId): tokenId is string => Boolean(tokenId))
@@ -709,7 +709,7 @@ const buildAstCss = (ast: TemplateAst): string => {
 
   const tokenRules = Object.values(ast.styles?.tokens ?? {})
     .map((token) => {
-      const safeTokenId = toSafeCssIdentifier(token.id);
+      const safeTokenId = typeof token?.id === 'string' ? toSafeCssIdentifier(token.id) : null;
       if (!safeTokenId || !isTemplateStyleToken(token.value)) return '';
       return `--${safeTokenId}: ${token.value};`;
     })

@@ -13,7 +13,7 @@ import {
 
 import { evaluateTemplateAst, type TemplateEvaluationResult } from '../invoice-template-ast/evaluator';
 import { resolveTemplatePrintSettingsFromAst } from '../invoice-template-ast/printSettings';
-import { renderTemplateAstFragment } from '../invoice-template-ast/server-render';
+import { renderTemplateAstFragment, type TemplateImageResolver } from '../invoice-template-ast/server-render';
 import { resolveTemplateExpressionValue } from '../invoice-template-ast/react-renderer';
 import { BarcodeError } from '../invoice-template-ast/barcode/constraints';
 import { findBarcodeNodes } from '../invoice-template-ast/barcode/prepass.server';
@@ -301,6 +301,7 @@ export async function renderLabelBatchHtml(
   items: readonly LabelPrintItem[],
   layout: LabelBatchLayout,
   options: {
+    resolveImage?: TemplateImageResolver;
     tenantClient?: LabelTenantClient | null;
     locale?: string;
   } = {}
@@ -347,6 +348,7 @@ export async function renderLabelBatchHtml(
         : ast;
       const { html, css } = await renderTemplateAstFragment(renderAst, evaluation, {
         locale: options.locale,
+        resolveImage: options.resolveImage,
       });
       const printSettings = ast.metadata?.printSettings;
       cells.push({

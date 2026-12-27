@@ -1,3 +1,4 @@
+import { addAbortSignal, type Readable } from 'node:stream';
 import type { Browser, PDFOptions, Page, Viewport } from 'puppeteer';
 import { JSDOM } from 'jsdom';
 import postcss from 'postcss';
@@ -50,15 +51,49 @@ const TRANSPARENT_PIXEL =
 
 const REMOTE_URL = /^\s*https?:\/\//i;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp'];
-const INLINE_IMAGE = /^data:image\/(?:png|jpeg|gif|webp|avif|bmp|svg\+xml);base64,([a-z0-9+/]+={0,2})$/i;
+const STORED_IMAGE_TYPES = [...IMAGE_TYPES, 'image/svg+xml'];
+const INLINE_IMAGE = /^data:image\/(png|jpeg|gif|webp|avif|bmp|svg\+xml);base64,([a-z0-9+/]+={0,2})$/i;
 export const MAX_RENDER_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/** Sniff the real format from the bytes (the stored mime type is not trusted). */
+export function sniffImageMime(bytes: Buffer): string | null {
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return 'image/png';
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (bytes.length >= 6 && /^GIF8[79]a/.test(bytes.subarray(0, 6).toString('latin1'))) {
+    return 'image/gif';
+  }
+  if (bytes.length >= 12 && bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP') {
+    return 'image/webp';
+  }
+  if (bytes.length >= 12 && bytes.subarray(4, 8).toString('latin1') === 'ftyp' &&
+    /^(avif|avis)$/.test(bytes.subarray(8, 12).toString('latin1'))) return 'image/avif';
+  if (bytes.length >= 14 && bytes.subarray(0, 2).toString('latin1') === 'BM') return 'image/bmp';
+  const head = bytes.subarray(0, 1024).toString('utf8').trimStart();
+  if (/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)?(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(head)) {
+    // Inside an <img>, an SVG cannot run script or load resources; still refuse anything active.
+    const whole = bytes.toString('utf8');
+    if (/<script|<foreignObject|\son\w+\s*=|javascript:/i.test(whole)) {
+      return null;
+    }
+    return 'image/svg+xml';
+  }
+  return null;
+}
 
 export function isValidatedInlineImage(src: string): boolean {
   if (src.length > 40 + 4 * Math.ceil(MAX_RENDER_IMAGE_BYTES / 3)) return false;
-  const payload = INLINE_IMAGE.exec(src)?.[1];
-  if (!payload || payload.length % 4 !== 0) return false;
+  const match = INLINE_IMAGE.exec(src);
+  if (!match || match[2].length % 4 !== 0) return false;
+  const [, imageType, payload] = match;
   const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
-  return payload.length * 3 / 4 - padding <= MAX_RENDER_IMAGE_BYTES;
+  if (payload.length * 3 / 4 - padding > MAX_RENDER_IMAGE_BYTES) return false;
+  const mime = imageType.toLowerCase();
+  const sample = Buffer.from(mime === 'svg+xml' ? payload : payload.slice(0, 20), 'base64');
+  return sniffImageMime(sample) === `image/${mime}`;
 }
 
 export interface RenderAssetLimits {
@@ -77,18 +112,43 @@ export const DEFAULT_RENDER_ASSET_LIMITS: Readonly<RenderAssetLimits> = Object.f
   perAssetTimeoutMs: 5000,
 });
 
-export type RenderAssetFetchOptions = Required<Pick<FetchPublicBytesOptions, 'signal' | 'maxBytes' | 'timeoutMs'>>;
+export type RenderAssetFetchOptions =
+  Required<Pick<FetchPublicBytesOptions, 'signal' | 'maxBytes' | 'timeoutMs' | 'onDownload'>>;
 export type RenderAssetFetch = (url: string, options: RenderAssetFetchOptions) =>
   Promise<{ bytes: Buffer; contentType: string } | null>;
-export const fetchPublicRenderImage: RenderAssetFetch = (url, options) =>
-  fetchPublicBytes(url, { ...options, allowedContentTypes: IMAGE_TYPES });
+export async function readBoundedRenderAsset(
+  input: Readable,
+  limits: RenderAssetFetchOptions,
+): Promise<Buffer | null> {
+  const stream = addAbortSignal(limits.signal, input);
+  const chunks: Buffer[] = [];
+  let size = 0;
+  try {
+    for await (const chunk of stream) {
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      limits.onDownload(bytes.length);
+      size += bytes.length;
+      if (size > limits.maxBytes) return null;
+      chunks.push(bytes);
+    }
+    return Buffer.concat(chunks, size);
+  } finally {
+    stream.destroy();
+  }
+}
+
+export const fetchPublicRenderImage: RenderAssetFetch = async (url, options) => {
+  const image = await fetchPublicBytes(url, { ...options, allowedContentTypes: IMAGE_TYPES });
+  return sniffImageMime(image.bytes.subarray(0, 32)) === image.contentType ? image : null;
+};
 
 type ResolvedAsset = { dataUri: string | null; reason?: string };
 type AssetResolver = (url: string) => Promise<ResolvedAsset>;
 
 /** Names the image in a log line without its query string, which can carry a token. */
 function describeImageSource(src: string): string {
-  return src.trim().split(/[?#]/)[0].slice(0, 200);
+  const value = src.trim();
+  return value.split(value.startsWith('data:') ? /[;,]/ : /[?#]/)[0].slice(0, 200);
 }
 
 function logOmittedImage(src: string, reason: string): void {
@@ -108,10 +168,12 @@ export async function withRenderAssetResolver<T>(
   const deadline = new AbortController();
   const signal = opts.signal ? AbortSignal.any([opts.signal, deadline.signal]) : deadline.signal;
   const endsAt = Date.now() + limits.totalTimeoutMs;
-  const timer = setTimeout(() => {
+  const timeOut = () => {
+    if (deadline.signal.aborted) return;
     deadline.abort();
     opts.onAssetTimeout?.();
-  }, limits.totalTimeoutMs);
+  };
+  const timer = setTimeout(timeOut, limits.totalTimeoutMs);
   const cache = new Map<string, ResolvedAsset>();
   const fetchAsset = opts.fetchAsset ?? fetchPublicRenderImage;
   let downloaded = 0;
@@ -120,7 +182,8 @@ export async function withRenderAssetResolver<T>(
 
   try {
     return await visit(async (src) => {
-      if (exhausted || signal.aborted || Date.now() >= endsAt) {
+      if (Date.now() >= endsAt) timeOut();
+      if (exhausted || signal.aborted) {
         return { dataUri: null, reason: 'render asset budget exhausted' };
       }
       const url = src.trim();
@@ -139,18 +202,24 @@ export async function withRenderAssetResolver<T>(
           if (maxBytes <= 0) exhausted = true;
           else {
             try {
+              let observed = 0;
               const result = await fetchAsset(url, {
                 maxBytes,
                 signal,
+                onDownload(bytes) {
+                  observed += bytes;
+                  downloaded += bytes;
+                  if (downloaded >= limits.maxTotalBytes) exhausted = true;
+                },
                 timeoutMs: Math.min(limits.perAssetTimeoutMs, Math.max(1, endsAt - Date.now())),
               });
               if (result) {
-                downloaded += result.bytes.length;
+                downloaded += Math.max(0, result.bytes.length - observed);
                 const mime = result.contentType.toLowerCase();
                 const prefix = `data:${mime};base64,`;
                 const length = prefix.length + 4 * Math.ceil(result.bytes.length / 3);
                 if (result.bytes.length > maxBytes || length > encodedRemaining) exhausted = true;
-                else if (result.bytes.length && IMAGE_TYPES.includes(mime) && !signal.aborted) {
+                else if (result.bytes.length && STORED_IMAGE_TYPES.includes(mime) && !signal.aborted) {
                   asset = { dataUri: prefix + result.bytes.toString('base64') };
                 }
               }
@@ -192,32 +261,27 @@ async function replaceAsync(
 }
 
 async function resolveCssUrls(value: string, resolve: AssetResolver, mode: 'inline' | 'block'): Promise<string> {
-  return replaceAsync(value, /url\(\s*(["']?)\s*(https?:\/\/[^)"']*)\1\s*\)/gi, async (match) => {
+  return replaceAsync(value, /url\(\s*(["']?)\s*((?:https?:\/\/|data:image\/)[^)"']*)\1\s*\)/gi, async (match) => {
     const url = match[2].trim();
-    const dataUri = mode === 'inline' ? (await resolve(url)).dataUri : null;
+    const dataUri = mode === 'inline' || url.startsWith('data:') ? (await resolve(url)).dataUri : null;
     return `url("${dataUri ?? TRANSPARENT_PIXEL}")`;
   });
 }
 
-async function rewriteCssDeclaration(style: CSSStyleDeclaration, resolve: AssetResolver, mode: 'inline' | 'block'): Promise<void> {
-  const declarations = Array.from({ length: style.length }, (_, index) => style[index]);
-  for (const property of declarations) {
-    const value = style.getPropertyValue(property);
-    const rewritten = await resolveCssUrls(value, resolve, mode);
-    if (rewritten !== value) {
-      style.setProperty(property, rewritten, style.getPropertyPriority(property));
+async function rewriteAssetCss(css: string, resolve: AssetResolver, mode: 'inline' | 'block', inline = false): Promise<string> {
+  try {
+    const root = postcss.parse(inline ? `.__render_policy__ { ${css} }` : css);
+    root.walkAtRules((rule) => { if (isCssImportRule(rule)) rule.remove(); });
+    const declarations: Array<{ value: string }> = [];
+    root.walkDecls((declaration) => { declarations.push(declaration); });
+    for (const declaration of declarations) {
+      declaration.value = await resolveCssUrls(declaration.value, resolve, mode);
     }
-  }
-}
-
-async function rewriteCssRules(rules: CSSRuleList, resolve: AssetResolver, mode: 'inline' | 'block'): Promise<void> {
-  for (const rule of Array.from(rules)) {
-    const cssRule = rule as CSSRule & { style?: CSSStyleDeclaration; cssRules?: CSSRuleList };
-    if (cssRule.style) {
-      await rewriteCssDeclaration(cssRule.style, resolve, mode);
-    } else if (cssRule.cssRules) {
-      await rewriteCssRules(cssRule.cssRules, resolve, mode);
-    }
+    if (!inline) return root.toString();
+    const rule = root.first;
+    return rule?.type === 'rule' ? serializeInlineDeclarations(rule.nodes) : '';
+  } catch {
+    return '';
   }
 }
 
@@ -261,16 +325,12 @@ export async function resolveRemoteAssets(
       if (/https?:\/\//i.test(image.getAttribute('srcset') ?? '')) image.removeAttribute('srcset');
     }
 
-    for (const element of Array.from(document.querySelectorAll('[style]'))) {
-      await rewriteCssDeclaration((element as HTMLElement).style, resolve, mode);
+    for (const element of document.querySelectorAll('[style]')) {
+      element.setAttribute('style', await rewriteAssetCss(element.getAttribute('style') ?? '', resolve, mode, true));
     }
 
-    for (const styleElement of Array.from(document.querySelectorAll('style'))) {
-      const sheet = styleElement.sheet;
-      if (sheet) {
-        await rewriteCssRules(sheet.cssRules, resolve, mode);
-        styleElement.textContent = Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
-      }
+    for (const element of document.querySelectorAll('style')) {
+      element.textContent = await rewriteAssetCss(element.textContent ?? '', resolve, mode);
     }
 
     return document.documentElement.outerHTML;
@@ -291,7 +351,8 @@ function decodeCssEscapes(value: string): string {
 }
 
 function cssResourceIsAllowed(url: string): boolean {
-  return decodeCssEscapes(url).trim().toLowerCase().startsWith('data:');
+  const decoded = decodeCssEscapes(url).trim();
+  return isValidatedInlineImage(decoded) || /^data:font\/(?:woff2?|ttf|otf);base64,/i.test(decoded);
 }
 
 function isCssImportRule(rule: { name: string; params: string }): boolean {
@@ -346,31 +407,6 @@ function sanitizeStylesheet(css: string): string {
       if (hasUnsupportedCssResource(declaration.value)) declaration.remove();
     });
     return root.toString();
-  } catch {
-    return '';
-  }
-}
-
-function removeCssImports(css: string): string {
-  try {
-    const root = postcss.parse(css);
-    root.walkAtRules((rule) => {
-      if (isCssImportRule(rule)) rule.remove();
-    });
-    return root.toString();
-  } catch {
-    return '';
-  }
-}
-
-function removeInlineCssImports(style: string): string {
-  try {
-    const root = postcss.parse(`.__render_policy__ { ${style} }`);
-    root.walkAtRules((rule) => {
-      if (isCssImportRule(rule)) rule.remove();
-    });
-    const rule = root.first;
-    return rule?.type === 'rule' ? serializeInlineDeclarations(rule.nodes) : '';
   } catch {
     return '';
   }
@@ -437,7 +473,7 @@ export function applyRenderingResourcePolicy(
   });
 
   document.querySelectorAll('style').forEach((element) => {
-    element.textContent = sanitizeStylesheet(element.textContent ?? '');
+    element.textContent = sanitizeStylesheet(element.textContent ?? '').replace(/</g, '\\3c ');
   });
 
   return `<!DOCTYPE html>${document.documentElement.outerHTML}`;
@@ -451,14 +487,7 @@ export async function prepareHtmlForIsolatedRendering(
   html: string,
   opts: IsolatedRenderingOptions = {}
 ): Promise<string> {
-  const beforeInlining = new JSDOM(html);
-  beforeInlining.window.document.querySelectorAll('style').forEach((element) => {
-    element.textContent = removeCssImports(element.textContent ?? '');
-  });
-  beforeInlining.window.document.querySelectorAll('[style]').forEach((element) => {
-    element.setAttribute('style', removeInlineCssImports(element.getAttribute('style') ?? ''));
-  });
-  const withInlineAssets = await resolveRemoteAssets(beforeInlining.window.document.documentElement.outerHTML, opts);
+  const withInlineAssets = await resolveRemoteAssets(html, opts);
   return applyRenderingResourcePolicy(withInlineAssets, opts);
 }
 
@@ -468,7 +497,9 @@ export async function configureIsolatedPage(page: Page): Promise<void> {
   await page.setRequestInterception(true);
   page.on('request', (request) => {
     const url = request.url();
-    if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('about:')) {
+    const inlineResource = (request.resourceType() === 'image' && isValidatedInlineImage(url)) ||
+      (request.resourceType() === 'font' && /^data:font\/(?:woff2?|ttf|otf);base64,/i.test(url));
+    if (inlineResource || url === 'about:blank') {
       void request.continue();
       return;
     }

@@ -480,8 +480,8 @@ describe('invoice bundle component rows (DB)', () => {
       for (const c of comps) { expect(c).not.toHaveProperty('unitPrice'); expect(c).not.toHaveProperty('total'); }
 
       const dialogPayload: any = await getInvoiceForRendering(invoiceId);
-      const charge = dialogPayload.invoice_charges.find((ch: any) => ch.bundle_presentation);
-      expect(charge, 'bundle_presentation must reach the client').toBeTruthy();
+      const charge = dialogPayload.invoice_charges.find((ch: any) => ch.bundle_components);
+      expect(charge?.bundle_components?.components).toHaveLength(comps.length);
       expect(JSON.stringify(dialogPayload)).not.toMatch(/bundle_component_amounts|allocated_amount/);
       // The dialog draws component rows from the client's template, so its layout rides along.
       expect(dialogPayload.bundle_rows_layout?.childRows?.itemBinding).toBe('component');
@@ -512,6 +512,41 @@ describe('invoice bundle component rows (DB)', () => {
       expect(pricedComps.length).toBeGreaterThan(0);
       expect(pricedComps.every((c: any) => typeof c.total === 'number')).toBe(true);
       expect(Math.round(pricedComps.reduce((sum: number, c: any) => sum + c.total, 0))).toBe(100000);
+
+      // The fixed-bundle wizard creates bundle-basis rows. Give one fixture
+      // component a unit basis so the real detail rate can be shown.
+      const parent = (await parentCharges(invoiceId))[0];
+      const snapshot = parent.bundle_presentation;
+      await table('invoice_charges').where({ item_id: parent.item_id }).update({
+        bundle_presentation: JSON.stringify({
+          ...snapshot,
+          components: snapshot.components.map((component: object, index: number) =>
+            index === 0 ? { ...component, pricingBasis: 'unit' } : component),
+        }),
+      });
+
+      for (const mode of ['total', 'unitPrice', 'neither'] as const) {
+        const partial = JSON.parse(JSON.stringify(ast));
+        const restrict = (node: any) => {
+          if (!node || typeof node !== 'object') return;
+          if (node.type === 'dynamic-table' && node.childRows) {
+            for (const [key, cell] of Object.entries(node.childRows.cells) as [string, any][]) {
+              const path = cell.value?.path;
+              if ((path === 'component.unitPrice' || path === 'component.total') && path !== `component.${mode}`) {
+                delete node.childRows.cells[key];
+              }
+            }
+          }
+          Object.values(node).forEach(restrict);
+        };
+        restrict(partial);
+        await table('invoice_templates').where({ template_id: pricedId }).update({ templateAst: JSON.stringify(partial) });
+        const charge = (await getInvoiceForRendering(invoiceId) as any).invoice_charges.find((ch: any) => ch.bundle_components);
+        expect(charge).not.toHaveProperty('bundle_component_amounts');
+        const rows = charge.bundle_components.components as Record<string, unknown>[];
+        expect(rows.some((component) => 'total' in component)).toBe(mode === 'total');
+        expect(rows.some((component) => 'unitPrice' in component)).toBe(mode === 'unitPrice');
+      }
 
       // Same client but quantity-only template again: MSP still gets everything.
       await table('clients').where({ client_id: clientId }).update({ invoice_template_id: standard.template_id });

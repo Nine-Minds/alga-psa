@@ -43,7 +43,7 @@ function astWith(labelClass: string, customPageSize: { width: number; height: nu
   return {
     kind: 'invoice-template-ast',
     version: 1,
-    metadata: { labelClass, printSettings: { customPageSize } },
+    metadata: { labelClass, printSettings: { paperPreset: 'Letter', marginMm: 0, customPageSize } },
     layout: { id: 'root', type: 'document', children: [] },
   } as unknown as TemplateAst;
 }

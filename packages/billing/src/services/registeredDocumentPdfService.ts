@@ -51,6 +51,6 @@ export async function renderRegisteredDocumentPdf(
     locale: options.locale,
     printGeometry: getDocumentTypeRegistryEntry(documentType).printGeometry,
   });
-  const pdf = await renderHtmlToPdf(html, resolvePdfPrintOptionsFromAst(ast), { unembeddableImages: 'omit' });
+  const pdf = await renderHtmlToPdf(html, resolvePdfPrintOptionsFromAst(ast), { unembeddableImages: 'omit', remoteAssets: 'block' });
   return { pdf, templateId: value.templateId };
 }

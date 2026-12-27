@@ -1,3 +1,4 @@
+import { isPublicTenantLogoFile } from '@alga-psa/documents/lib/publicTenantLogo';
 import { coManagedWorkspaceDenial } from '@/lib/api/coManagedWorkspaceDenial';
 import { NextRequest, NextResponse } from 'next/server';
 import { createTenantKnex } from 'server/src/lib/db';
@@ -46,33 +47,7 @@ export async function GET(
     if (fileRecordAdmin) {
       fileTenant = fileRecordAdmin.tenant;
       fileRecord = fileRecordAdmin;
-      const tenantScopedAdminDb = tenantDb(adminKnex, fileTenant);
-
-      // Check if this is a tenant logo
-      const documentRecord = await tenantScopedAdminDb.table('documents')
-        .select('document_id')
-        .where({ file_id: fileId })
-        .first();
-
-      if (documentRecord) {
-        const tenantLogoAssoc = await tenantScopedAdminDb.table('document_associations')
-          .where({
-            document_id: documentRecord.document_id,
-            entity_type: 'tenant',
-            is_entity_logo: true,
-          })
-          .first();
-
-        if (tenantLogoAssoc) {
-          const documentId = documentRecord.document_id;
-          const [ticketAttachment, scopedAttachment, assetAssociation] = await Promise.all([
-            tenantScopedAdminDb.table('ticket_comment_attachments').where({ document_id: documentId }).first('document_id'),
-            tenantScopedAdminDb.table('comment_attachment_drafts').where({ document_id: documentId }).first('document_id'),
-            tenantScopedAdminDb.table('document_associations').where({ document_id: documentId, entity_type: 'asset' }).first('document_id'),
-          ]);
-          isTenantLogo = !ticketAttachment && !scopedAttachment && !assetAssociation;
-        }
-      }
+      isTenantLogo = await isPublicTenantLogoFile(adminKnex, fileRecordAdmin.tenant, fileId);
     }
 
     // Now handle authentication and permissions

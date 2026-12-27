@@ -19,6 +19,7 @@ const documentRows = {
     tenant: 'tenant-1',
   },
   content: '',
+  blockData: null as unknown,
 };
 
 vi.mock('@alga-psa/db', () => ({
@@ -32,7 +33,7 @@ vi.mock('@alga-psa/db', () => ({
         first: async () => {
           if (name === 'documents') return documentRows.document;
           if (name === 'document_content') return { content: documentRows.content };
-          if (name === 'document_block_content') return undefined;
+          if (name === 'document_block_content' && documentRows.blockData) return { block_data: documentRows.blockData };
           return undefined;
         },
       };
@@ -60,6 +61,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   requests = [];
+  documentRows.blockData = null;
 });
 
 afterAll(async () => {
@@ -189,12 +191,12 @@ describe('PDFGenerationService stored document rendering isolation', () => {
     `, {
       fetchAsset: async (url) => {
         fetched.push(url);
-        return { bytes: Buffer.from('approved-image-bytes'), contentType: 'image/png' };
+        return { bytes: Buffer.from('89504e470d0a1a0a', 'hex'), contentType: 'image/png' };
       },
     });
 
     expect(fetched).toEqual(['https://assets.example.test/allowed.png']);
-    expect(prepared).toContain('data:image/png;base64,YXBwcm92ZWQtaW1hZ2UtYnl0ZXM=');
+    expect(prepared).toContain('data:image/png;base64,iVBORw0KGgo=');
     expect(prepared).not.toContain('@import');
     expect(prepared).not.toContain('file:///etc/hostname');
     expect(prepared).not.toContain('127.0.0.1');
@@ -345,4 +347,45 @@ describe('PDFGenerationService stored document rendering isolation', () => {
     expect(countRedPixelsInPdf(second!)).toBeGreaterThan(100);
     expect(requests).toEqual([]);
   }, 60000);
+});
+
+describe('document metadata and formatting', () => {
+  it('escapes HTML-special document metadata while retaining Markdown structure', async () => {
+    const service = new PDFGenerationService('tenant-1') as unknown as { getDocumentHtml: (id: string) => Promise<string> };
+    const name = `<Report> "Draft" & 'Notes'`;
+    const originalName = documentRows.document.document_name;
+    documentRows.document.document_name = name;
+    documentRows.content = [
+      '# Heading', '', '**Strong** and *emphasis*', '', '- item', '',
+      '| Key | Value |', '| --- | --- |', '| a | b |', '',
+      '> A quote', '', '```text', 'sample code', '```', '',
+      '[Public site](https://example.test)', '',
+    ].join('\n');
+    try {
+      const html = await service.getDocumentHtml('doc-1');
+      const document = new JSDOM(html).window.document;
+      expect(document.title).toBe(name);
+      expect(document.querySelector('.document-title')?.textContent).toBe(name);
+      expect(document.querySelector('report')).toBeNull();
+      for (const element of ['h1', 'strong', 'em', 'ul li', 'table td', 'blockquote', 'pre code', 'a[href]']) {
+        expect(document.querySelector(element), element).not.toBeNull();
+      }
+    } finally {
+      documentRows.document.document_name = originalName;
+    }
+  });
+
+  it('exports BlockNote text and drops a loopback image without a network request', async () => {
+    const service = new PDFGenerationService('tenant-1') as unknown as {
+      getDocumentHtml: (id: string) => Promise<string>;
+      generatePDFBuffer: (html: string) => Promise<Buffer>;
+    };
+    documentRows.blockData = [
+      { id: 'title', type: 'paragraph', content: [{ type: 'text', text: 'BlockNote export text', styles: { bold: true } }] },
+      { id: 'photo', type: 'image', props: { url: `http://127.0.0.1:${port}/sample.png`, name: 'A photo' }, content: [] },
+    ];
+    const pdf = await service.generatePDFBuffer(await service.getDocumentHtml('doc-1'));
+    expect(extractPdfText(pdf)).toContain('BlockNote export text');
+    expect(requests).toEqual([]);
+  }, 60_000);
 });

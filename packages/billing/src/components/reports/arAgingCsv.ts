@@ -64,6 +64,7 @@ export function buildArAgingCsv(
     sections: sections.map((section) => ({
       title: labels.sectionTitle(section.currencyCode),
       headers,
+      numericColumns: [2, 3, 4, 5, 6, 7, 8],
       rows: [
         ...section.clients.map(client =>
           row(client.clientName, section.currencyCode, client.buckets, client.total, client.invoiceCount)),

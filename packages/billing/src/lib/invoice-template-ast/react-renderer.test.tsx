@@ -919,7 +919,7 @@ describe('renderEvaluatedTemplateAst', () => {
     expect(rendered.html).not.toContain('<script>alert("xss")</script>');
   });
 
-  it('sanitizes unexpected style identifiers (defense-in-depth) to avoid malformed CSS output', async () => {
+  it('omits unexpected style identifiers rather than mapping them to a different rule', async () => {
     const ast = {
       kind: 'invoice-template-ast',
       version: TEMPLATE_AST_VERSION,
@@ -961,11 +961,11 @@ describe('renderEvaluatedTemplateAst', () => {
 
     const rendered = await renderEvaluatedTemplateAst(ast, evaluation);
 
-    expect(rendered.css).toContain('.ast-bad-class');
+    expect(rendered.css).not.toContain('.ast-bad-class');
     expect(rendered.css).not.toContain('.ast-bad.class');
-    expect(rendered.css).toContain('--token-bad:');
+    expect(rendered.css).not.toContain('--token-bad:');
     expect(rendered.css).not.toContain('--token.bad:');
-    expect(rendered.html).toMatch(/class="[^"]*ast-bad-class[^"]*"/);
+    expect(rendered.html).not.toContain('ast-bad-class');
   });
 
   it('renders a repeating stack once per source item with a nested dynamic-table scoped to the current item', async () => {

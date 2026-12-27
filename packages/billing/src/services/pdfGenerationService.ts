@@ -195,6 +195,8 @@ interface PDFGenerationOptions {
   version?: number;
   cacheKey?: string;
   userId: string;
+  /** Keep attribution separate from the limited renderer principal for automatic jobs. */
+  renderAsService?: boolean;
   /** Optional authenticated actor used for client-safe marketplace snapshot reads. */
   actor?: MarketplaceInvoiceEvidenceActorBridge;
   /**
@@ -254,6 +256,10 @@ interface FilingTarget {
   /** Base name for the stored file — preserved from the pre-filing behaviour. */
   fileBaseName: string;
   mode: FilingMode;
+}
+
+function generationKey(tenant: string, source: string, id: string, variant: string, decision: string | null): string {
+  return JSON.stringify(['v1', tenant, source, id, variant, decision]);
 }
 
 interface RenderedPdf {
@@ -323,11 +329,11 @@ export class PDFGenerationService {
 
   // ---- Generic entry points ------------------------------------------------
 
-  async generatePDF(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; actor?: MarketplaceInvoiceEvidenceActorBridge; includeLicenceBreakdownAppendix?: boolean; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance }): Promise<Buffer> {
+  async generatePDF(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; renderAsService?: boolean; actor?: MarketplaceInvoiceEvidenceActorBridge; includeLicenceBreakdownAppendix?: boolean; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance }): Promise<Buffer> {
     return (await this.renderPdf(options)).buffer;
   }
 
-  private async renderPdf(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; actor?: MarketplaceInvoiceEvidenceActorBridge; includeLicenceBreakdownAppendix?: boolean; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance }): Promise<RenderedPdf> {
+  private async renderPdf(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; renderAsService?: boolean; actor?: MarketplaceInvoiceEvidenceActorBridge; includeLicenceBreakdownAppendix?: boolean; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance }): Promise<RenderedPdf> {
     let htmlContent: string;
     let templateAst: TemplateAst | null = null;
     let templateId: string | null = null;
@@ -348,6 +354,7 @@ export class PDFGenerationService {
         renderedDateFormat,
         {
           userId: options.userId,
+          renderAsService: options.renderAsService,
           actor: options.actor,
           includeLicenceBreakdownAppendix: options.includeLicenceBreakdownAppendix,
         }
@@ -357,13 +364,13 @@ export class PDFGenerationService {
       templateId = result.templateId;
       templateVersion = result.templateVersion;
     } else if (options.quoteId) {
-      const result = await this.getQuoteHtml({ quoteId: options.quoteId, userId: options.userId, templateAst: options.templateAst, acceptance: options.acceptance }, renderedLocale, renderedDateFormat);
+      const result = await this.getQuoteHtml({ quoteId: options.quoteId, userId: options.renderAsService ? undefined : options.userId, templateAst: options.templateAst, acceptance: options.acceptance }, renderedLocale, renderedDateFormat);
       htmlContent = result.htmlContent;
       templateAst = result.templateAst;
       templateId = result.templateId;
       templateVersion = result.templateVersion;
     } else if (options.salesOrderId) {
-      const result = await this.getSalesOrderHtml({ salesOrderId: options.salesOrderId, userId: options.userId, documentType: options.salesOrderDocumentType, templateAst: options.templateAst }, renderedLocale, renderedDateFormat);
+      const result = await this.getSalesOrderHtml({ salesOrderId: options.salesOrderId, userId: options.renderAsService ? undefined : options.userId, documentType: options.salesOrderDocumentType, templateAst: options.templateAst }, renderedLocale, renderedDateFormat);
       htmlContent = result.htmlContent;
       templateAst = result.templateAst;
       templateId = result.templateId;
@@ -432,6 +439,7 @@ export class PDFGenerationService {
         documentId: options.documentId,
         templateId: options.templateId,
         userId: options.userId,
+        renderAsService: options.renderAsService || options.quoteVariant === 'signed',
         actor: options.actor,
         includeLicenceBreakdownAppendix: options.includeLicenceBreakdownAppendix,
         acceptance: options.quoteVariant === 'signed' ? options.acceptance : undefined,
@@ -525,7 +533,7 @@ export class PDFGenerationService {
 
       return {
         sourceType: 'invoice',
-        generationKey: this.generationKey('invoice', options.invoiceId, 'invoice', null),
+        generationKey: generationKey(this.tenant, 'invoice', options.invoiceId, 'invoice', null),
         entityId: options.invoiceId,
         clientId: invoice?.client_id ?? null,
         folderPath: '/Clients/Invoices',
@@ -547,7 +555,7 @@ export class PDFGenerationService {
 
       return {
         sourceType: 'sales_order',
-        generationKey: this.generationKey('sales_order', options.salesOrderId, documentType, null),
+        generationKey: generationKey(this.tenant, 'sales_order', options.salesOrderId, documentType, null),
         entityId: options.salesOrderId,
         clientId: salesOrder?.client_id ?? null,
         folderPath: '/Clients/Sales Orders',
@@ -569,7 +577,7 @@ export class PDFGenerationService {
         const signedBase = `${sentFileName.replace(/\.pdf$/i, '')}${SIGNED_QUOTE_FILE_SUFFIX}`;
         return {
           sourceType: 'quote',
-          generationKey: this.generationKey('quote', options.quoteId, 'signed', options.quoteDecisionId!),
+          generationKey: generationKey(this.tenant, 'quote', options.quoteId, 'signed', options.quoteDecisionId!),
           entityId: options.quoteId,
           clientId: null,
           folderPath: '/Quotes/Generated',
@@ -583,7 +591,7 @@ export class PDFGenerationService {
       const fileName = sentFileName;
       return {
         sourceType: 'quote',
-        generationKey: this.generationKey('quote', options.quoteId, 'sent', randomUUID()),
+        generationKey: generationKey(this.tenant, 'quote', options.quoteId, 'sent', randomUUID()),
         entityId: options.quoteId,
         // Quotes keep their pre-existing filing exactly: quote association only.
         clientId: null,
@@ -601,10 +609,6 @@ export class PDFGenerationService {
     }
 
     throw new Error('One of invoiceId, quoteId, salesOrderId, or documentId must be provided');
-  }
-
-  private generationKey(source: string, id: string, variant: string, decision: string | null): string {
-    return JSON.stringify(['v1', this.tenant, source, id, variant, decision]);
   }
 
   private async findStoredPdf(
@@ -1215,6 +1219,7 @@ export class PDFGenerationService {
     dateFormat?: CountryDateFormat,
     breakdownOptions?: {
       userId?: string;
+      renderAsService?: boolean;
       actor?: MarketplaceInvoiceEvidenceActorBridge;
       includeLicenceBreakdownAppendix?: boolean;
     }
@@ -1309,7 +1314,7 @@ export class PDFGenerationService {
 
       let htmlContent = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
         title: 'Invoice',
-        assets: { knex, tenant: this.tenant, principal: breakdownOptions?.userId ? { userId: breakdownOptions.userId } : 'service' },
+        assets: { knex, tenant: this.tenant, principal: breakdownOptions?.userId && !breakdownOptions.renderAsService ? { userId: breakdownOptions.userId } : 'service' },
         locale,
         dateFormat,
       });
@@ -1436,7 +1441,7 @@ export class PDFGenerationService {
 
       const renderedHtml = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
         title: `Quote ${quoteViewModel.quote_number ?? ''}`.trim(),
-        assets: { knex, tenant: this.tenant, principal: options.userId && !options.acceptance ? { userId: options.userId } : 'service' },
+        assets: { knex, tenant: this.tenant, principal: options.userId ? { userId: options.userId } : 'service' },
         locale,
         dateFormat,
       });
@@ -1610,7 +1615,7 @@ ${PDF_FONT_FACE_CSS}
       browserPoolService,
       htmlContent,
       templateAst ? resolvePdfPrintOptionsFromAst(templateAst) : DEFAULT_DOCUMENT_PDF_OPTIONS,
-      { unembeddableImages: templateAst ? 'omit' : 'placeholder' },
+      { unembeddableImages: templateAst ? 'omit' : 'placeholder', remoteAssets: templateAst ? 'block' : 'inline' },
     );
   }
 }
@@ -1645,9 +1650,11 @@ export async function publishGeneratedDocumentsToClientWithDb(
     return 0;
   }
 
+  const variants = sourceType === 'invoice' ? ['invoice'] : Object.keys(SALES_ORDER_DOCUMENT_PREFIX);
+  const keys = variants.map((variant) => generationKey(tenant, sourceType, entityId, variant, null));
   return db.table('documents')
     .whereIn('document_id', associations)
-    .whereNotNull('generation_key')
+    .whereIn('generation_key', keys)
     .update({ is_client_visible: true });
 }
 

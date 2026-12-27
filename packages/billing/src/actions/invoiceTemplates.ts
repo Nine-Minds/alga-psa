@@ -489,7 +489,7 @@ export const renderTemplateOnServer = withAuth(async (
 
         const validation = validateTemplateAst(templateAst);
         if (!validation.success) {
-          return { ...actionError(templateValidationMessage(validation.errors)), fieldErrors: validation.errors };
+          return Object.assign(actionError(templateValidationMessage(validation.errors)), { fieldErrors: validation.errors });
         }
 
         // Same seam the PDF path uses, so the on-screen preview is authoritative.

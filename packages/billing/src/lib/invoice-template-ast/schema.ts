@@ -537,7 +537,8 @@ const nodeSchema: z.ZodTypeAny = z.lazy(() =>
       name: nodeNameSchema,
       type: z.literal('image'),
       style: nodeStyleRefSchema.optional(),
-      src: valueExpressionSchema.refine((expression) => {
+      src: valueExpressionSchema.refine((value) => {
+        const expression = value as ValueExpressionInput;
         if (expression.type !== 'literal' || expression.value === null || expression.value === '') return true;
         if (typeof expression.value !== 'string') return false;
         const source = expression.value.trim();

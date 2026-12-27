@@ -1,3 +1,4 @@
+import { isPublicTenantLogoFile } from '@alga-psa/documents/lib/publicTenantLogo';
 import type { Knex } from 'knex';
 import type { CountryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
 import type { IUser, TemplateAst } from '@alga-psa/types';
@@ -6,11 +7,12 @@ import { renderEvaluatedTemplateAst } from './react-renderer';
 import { localizeTemplateAstForLocale } from './i18nLabels';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { escapeStyleElementText } from './templateCss';
-import { addAbortSignal } from 'node:stream';
 import {
   fetchPublicRenderImage,
   MAX_RENDER_IMAGE_BYTES,
   RENDER_DOCUMENT_CSP,
+  sniffImageMime,
+  readBoundedRenderAsset,
   withRenderAssetResolver,
   type RenderAssetFetch,
 } from '@alga-psa/core/rendering/isolatedRendering';
@@ -39,6 +41,7 @@ export interface TemplateHtmlDocumentOptions {
   additionalCss?: string;
   bodyClassName?: string;
   assets?: InlineDocumentImagesOptions;
+  resolveImage?: TemplateImageResolver;
   /**
    * The recipient's locale. When set, template label keys are resolved against
    * it and the same locale formats numbers, dates and currency — one locale per
@@ -113,24 +116,9 @@ function templateAssetFetch(options?: InlineDocumentImagesOptions): RenderAssetF
     const file = await db.table<FileStore>('external_files').where({ file_id: fileId, is_deleted: false }).first();
     if (!file?.storage_path || isProductArtifact(file) || Number(file.file_size) > limits.maxBytes) return null;
     const contentType = file.mime_type?.toLowerCase();
-    if (!contentType || !/^image\/(?:png|jpeg|gif|webp|avif|bmp)$/.test(contentType)) return null;
+    if (!contentType || !/^image\/(?:png|jpeg|gif|webp|avif|bmp|svg\+xml)$/.test(contentType)) return null;
 
-    const document = await db.table('documents').where({ file_id: fileId }).first('document_id');
-    if (!document) return null;
-    const logo = await db.table('document_associations').where({
-      document_id: document.document_id, entity_type: 'tenant', is_entity_logo: true,
-    }).first('document_id');
-    let publicLogo = false;
-    if (logo) {
-      const documentId = document.document_id;
-      const [attachment, draft, asset] = await Promise.all([
-        db.table('ticket_comment_attachments').where({ document_id: documentId }).first('document_id'),
-        db.table('comment_attachment_drafts').where({ document_id: documentId }).first('document_id'),
-        db.table('document_associations').where({ document_id: documentId, entity_type: 'asset' }).first('document_id'),
-      ]);
-      publicLogo = !attachment && !draft && !asset;
-    }
-    if (!publicLogo) {
+    if (!await isPublicTenantLogoFile(knex, tenant, fileId)) {
       if (principal === 'service') return null;
       const user = 'userId' in principal
         ? await (await import('@alga-psa/users/actions')).findUserByIdForApi(principal.userId, tenant)
@@ -143,41 +131,47 @@ function templateAssetFetch(options?: InlineDocumentImagesOptions): RenderAssetF
     limits.signal.throwIfAborted();
     const provider = await StorageProviderFactory.createProvider();
     limits.signal.throwIfAborted();
-    const input = addAbortSignal(limits.signal, await provider.getReadStream(file.storage_path));
-    const chunks: Buffer[] = [];
-    let size = 0;
-    try {
-      for await (const chunk of input) {
-        size += chunk.length;
-        if (size > limits.maxBytes) return null;
-        chunks.push(chunk);
-      }
-      return { bytes: Buffer.concat(chunks, size), contentType };
-    } finally {
-      input.destroy();
-    }
+    const bytes = await readBoundedRenderAsset(await provider.getReadStream(file.storage_path), limits);
+    return bytes && sniffImageMime(bytes) === contentType ? { bytes, contentType } : null;
   };
 }
 
-export async function resolveDocumentImageDataUrl(url: string, options: InlineDocumentImagesOptions): Promise<string | null> {
-  if (!ownDocumentFileId(url)) return null;
-  return inlineDocumentImageUrl(url, options);
+export type TemplateImageResolver = (source: string) => Promise<string | null>;
+
+export async function withTemplateImageResolver<T>(
+  options: InlineDocumentImagesOptions | undefined,
+  render: (resolve: TemplateImageResolver) => Promise<T>,
+): Promise<T> {
+  return withRenderAssetResolver({ fetchAsset: templateAssetFetch(options) }, async (resolve) => {
+    // Callers composing a batch can visit several image nodes concurrently.
+    // Serialize admissions so they share one byte ledger and one fetch per source.
+    let pending = Promise.resolve();
+    try {
+      return await render((source) => {
+        const result = pending.then(async () => (await resolve(source)).dataUri);
+        pending = result.then(() => undefined, () => undefined);
+        return result;
+      });
+    } finally {
+      await pending;
+    }
+  });
 }
 
 export async function inlineDocumentImageUrl(url: unknown, options: InlineDocumentImagesOptions): Promise<string | null> {
   if (typeof url !== 'string') return null;
-  return withRenderAssetResolver({ fetchAsset: templateAssetFetch(options) }, async (resolve) => (await resolve(url)).dataUri);
+  return withTemplateImageResolver(options, (resolve) => resolve(url));
 }
 
 export async function inlineTemplateImageSources<T>(ast: T, options: InlineDocumentImagesOptions): Promise<T> {
   const copy = structuredClone(ast);
-  return withRenderAssetResolver({ fetchAsset: templateAssetFetch(options) }, async (resolve) => {
+  return withTemplateImageResolver(options, async (resolve) => {
     const walk = async (value: unknown): Promise<void> => {
       if (value === null || typeof value !== 'object') return;
       const node = value as Record<string, unknown>;
       if (node.type === 'image') {
         const src = node.src as { type?: string; value?: unknown } | undefined;
-        if (src?.type === 'literal' && typeof src.value === 'string') src.value = (await resolve(src.value)).dataUri ?? '';
+        if (src?.type === 'literal' && typeof src.value === 'string') src.value = (await resolve(src.value)) ?? '';
       }
       for (const child of Object.values(node)) await walk(child);
     };
@@ -191,6 +185,7 @@ export async function renderTemplateWithAssets(
   evaluation: TemplateEvaluationResult,
   renderOptions: Parameters<typeof renderEvaluatedTemplateAst>[2],
   assets?: InlineDocumentImagesOptions,
+  resolveImage?: TemplateImageResolver,
 ) {
   const sources: string[] = [];
   const initial = await renderEvaluatedTemplateAst(ast, evaluation, {
@@ -204,12 +199,12 @@ export async function renderTemplateWithAssets(
 
   // Capture the actual image expressions evaluated by the renderer, including
   // repeating row scopes. No text value or rich-text HTML participates in this pass.
-  return withRenderAssetResolver({ fetchAsset: templateAssetFetch(assets) }, async (resolve) => {
+  const renderResolved = async (resolve: TemplateImageResolver) => {
     const resolved = new Map<string, Array<string | null>>();
     for (const source of sources) {
       let uses = resolved.get(source);
       if (!uses) resolved.set(source, uses = []);
-      uses.push((await resolve(source)).dataUri);
+      uses.push(await resolve(source));
     }
     const positions = new Map<string, number>();
     return renderEvaluatedTemplateAst(ast, evaluation, {
@@ -220,7 +215,8 @@ export async function renderTemplateWithAssets(
         return resolved.get(source)?.[index] ?? null;
       },
     });
-  });
+  };
+  return resolveImage ? renderResolved(resolveImage) : withTemplateImageResolver(assets, renderResolved);
 }
 
 // ---------------------------------------------------------------------------
@@ -236,7 +232,7 @@ export async function renderTemplateWithAssets(
 export const renderTemplateAstFragment = async (
   ast: TemplateAst,
   evaluation: TemplateEvaluationResult,
-  options: Pick<TemplateHtmlDocumentOptions, 'locale' | 'dateFormat' | 'assets'> = {}
+  options: Pick<TemplateHtmlDocumentOptions, 'locale' | 'dateFormat' | 'assets' | 'resolveImage'> = {}
 ): Promise<{ html: string; css: string; locale: string | undefined }> => {
   const { ast: localizedAst, locale, t } = await localizeTemplateAstForLocale(ast, options.locale);
   // Barcode prepass: async + server-only (qrcode / bwip-js are dynamically imported, never bundled
@@ -248,7 +244,7 @@ export const renderTemplateAstFragment = async (
     locale,
     dateFormat: options.dateFormat,
     t,
-  }, options.assets);
+  }, options.assets, options.resolveImage);
   return { html, css, locale };
 };
 

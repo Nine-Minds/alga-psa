@@ -334,3 +334,44 @@ describe('postSafeOutboundForm', () => {
       .rejects.toBeInstanceOf(UnsafeUrlError);
   });
 });
+
+describe('render image response limits', () => {
+  it.each(['text/html', 'application/json', 'image/svg+xml'])('refuses %s under the raster image policy', async (contentType) => {
+    const destroy = vi.fn();
+    await expect(fetchPublicBytes('https://assets.example/image', {
+      allowedContentTypes: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'],
+      lookup: publicLookup,
+      request: async () => response({ headers: { 'content-type': contentType }, destroy }),
+    })).rejects.toThrow(/Content type not allowed/);
+    expect(destroy).toHaveBeenCalledOnce();
+  });
+
+  it.each(['169.254.10.1', '169.254.169.254', '[fd00:ec2::254]'])('blocks private rendering targets before transport', async (host) => {
+    const request = vi.fn(async () => response());
+    await expect(fetchPublicBytes(`http://${host}/image`, { request })).rejects.toBeInstanceOf(UnsafeUrlError);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('charges a streamed over-limit response and aborts the body', async () => {
+    const destroy = vi.fn();
+    const onDownload = vi.fn();
+    await expect(fetchPublicBytes('https://assets.example/image', {
+      lookup: publicLookup, maxBytes: 8, onDownload,
+      request: async () => response({ destroy, chunks: [PNG, PNG] }),
+    })).rejects.toThrow(/exceeds 8 bytes/);
+    expect(onDownload.mock.calls).toEqual([[8], [8]]);
+    expect(destroy).toHaveBeenCalledOnce();
+  });
+});
+
+it.each(['127.0.0.1', '10.1.2.3', '169.254.10.1', '169.254.169.254', '[fd00:ec2::254]'])(
+  'rechecks the public network policy before following a redirect to %s',
+  async (host) => {
+    const request = vi.fn<SafeRequestFn>()
+      .mockResolvedValueOnce(response({ status: 302, headers: { location: 'https://assets.example/second' } }))
+      .mockResolvedValueOnce(response({ status: 302, headers: { location: `http://${host}/sample.png` } }));
+    await expect(fetchPublicBytes('https://assets.example/first', { request, lookup: publicLookup }))
+      .rejects.toBeInstanceOf(UnsafeUrlError);
+    expect(request).toHaveBeenCalledTimes(2);
+  },
+);

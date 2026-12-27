@@ -34,6 +34,10 @@
       "import": "./src/hooks/*.ts",
       "types": "./src/hooks/*.ts"
     },
+    "./lib/publicTenantLogo": {
+      "import": "./src/lib/publicTenantLogo.ts",
+      "types": "./src/lib/publicTenantLogo.ts"
+    },
     "./lib/uploadSessionClient": {
       "import": "./src/lib/uploadSessionClient.ts",
       "types": "./src/lib/uploadSessionClient.ts"

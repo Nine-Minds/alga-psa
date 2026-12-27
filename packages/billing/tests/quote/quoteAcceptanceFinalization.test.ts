@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const TENANT = 'tenant-1';
@@ -113,6 +114,8 @@ describe('finalizeLinkAcceptedQuote', () => {
       document_id: 'doc-signed',
       storage_path: 'stored/Proposal-signed.pdf',
       original_name: 'Proposal-signed.pdf',
+      mime_type: 'application/pdf',
+      generation_sha256: createHash('sha256').update('%PDF-signed').digest('hex'),
     });
     downloadMock.mockResolvedValue(Buffer.from('%PDF-signed'));
     loadAcceptance.mockResolvedValue(acceptance);
@@ -156,6 +159,7 @@ describe('finalizeLinkAcceptedQuote', () => {
       expect.objectContaining({
         quoteId: QUOTE_ID,
         quoteVariant: 'signed',
+        quoteDecisionId: DECISION_ID,
         acceptance: expect.objectContaining({ signerName: 'Casey Signer', timeZone: 'America/Chicago' }),
       })
     );

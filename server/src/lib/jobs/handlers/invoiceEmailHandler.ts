@@ -282,7 +282,8 @@ export class InvoiceEmailHandler {
             invoiceId,
             invoiceNumber: invoice.invoice_number,
             version: 1,
-            userId: data.metadata?.user_id || 'system'
+            userId: data.metadata?.user_id || 'system',
+            renderAsService: !data.metadata?.user_id
           });
 
           const pdfCompleteDetails = {

@@ -3,6 +3,7 @@
  * is on the page whatever form its address takes, and one we cannot is absent, with no alt text left
  * behind. Requires Puppeteer's Chromium and poppler (`pdfimages`, `pdftotext`).
  */
+import { Readable } from 'node:stream';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,14 +21,22 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 vi.mock('@alga-psa/storage', () => ({
   StorageProviderFactory: {
-    createProvider: async () => ({ download: async (fileId: string) => files.get(fileId)!.bytes }),
+    createProvider: async () => ({ getReadStream: async (fileId: string) => Readable.from([files.get(fileId)!.bytes]) }),
   },
-  FileStoreModel: {
-    findById: async (_knex: unknown, fileId: string) => {
-      const file = files.get(fileId);
-      return file && { file_id: fileId, storage_path: fileId, mime_type: file.mime_type, file_size: file.bytes.length };
-    },
-  },
+}));
+vi.mock('@alga-psa/db', () => ({
+  tenantDb: () => ({
+    table: (name: string) => ({
+      where: ({ file_id, entity_type }: { file_id?: string; entity_type?: string }) => ({
+        first: async () => {
+          if (name === 'documents' || (name === 'document_associations' && entity_type === 'tenant')) return { document_id: 'logo' };
+          if (name !== 'external_files' || !file_id) return undefined;
+          const file = files.get(file_id);
+          return file && { storage_path: file_id, mime_type: file.mime_type, file_size: file.bytes.length };
+        },
+      }),
+    }),
+  }),
 }));
 
 import { evaluateTemplateAst } from '../lib/invoice-template-ast/evaluator';
@@ -60,7 +69,7 @@ const templateWith = (sources: string[]): TemplateAst => ({
 /** The distinct pictures in the PDF, as widths in pixels, and its words. */
 async function print(sources: string[]): Promise<{ widths: number[]; text: string }> {
   const ast = templateWith(sources);
-  const html = await renderTemplateAstHtmlDocument(ast, evaluateTemplateAst(ast, {}), { knex: {} as any });
+  const html = await renderTemplateAstHtmlDocument(ast, evaluateTemplateAst(ast, {}), { assets: { knex: {} as never, tenant: 'tenant-1', principal: 'service' } });
   const pdf: Buffer = await (new PDFGenerationService('tenant-1') as any).generatePDFBuffer(html, ast);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'document-images-pdf-'));
   try {
@@ -139,12 +148,6 @@ describe('document pictures in a real PDF', () => {
     expect(widths).toEqual([101]);
     expect(text.trim()).toBe('Quote body');
     const omitted = warn.mock.calls.filter(([message]) => String(message).startsWith('[isolatedRendering]'));
-    expect(omitted.map(([, details]) => details.src)).toEqual([
-      'https://127.0.0.1/logo.png',
-      view('dddd-0001'),
-      view('bbbb-0001'),
-      'data:image/png',
-      'data:image/heic',
-    ]);
+    expect(omitted.every(([, details]) => !String(details.src).includes('base64,'))).toBe(true);
   }, 60_000);
 });

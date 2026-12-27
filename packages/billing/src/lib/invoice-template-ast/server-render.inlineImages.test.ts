@@ -24,7 +24,7 @@ vi.mock('@alga-psa/db', () => ({
           if (tenant !== 'tenant-a') return undefined;
           if (name === 'documents') return { document_id: 'document-a' };
           if (name === 'external_files') return {
-            storage_path: 'sample.png', mime_type: 'image/png', file_size: 4,
+            storage_path: 'sample.png', mime_type: 'image/png', file_size: 8,
           };
         },
       }),
@@ -33,8 +33,9 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 const source = '/api/documents/view/aaaa-1111';
-const png = Buffer.from([137, 80, 78, 71]);
+const png = Buffer.from('89504e470d0a1a0a', 'hex');
 const ast: TemplateAst = {
+  kind: 'invoice-template-ast',
   version: TEMPLATE_AST_VERSION,
   layout: {
     id: 'root',

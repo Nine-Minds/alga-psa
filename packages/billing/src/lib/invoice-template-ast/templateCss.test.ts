@@ -7,6 +7,7 @@ import { validateTemplateAst } from './schema';
 
 describe('template style validation', () => {
   const ast: TemplateAst = {
+    kind: 'invoice-template-ast',
     version: TEMPLATE_AST_VERSION,
     styles: {
       classes: { heading: { color: '#fafafa', width: '12mm', fontFamily: '"JetBrains Mono", monospace' } },
@@ -45,4 +46,18 @@ describe('template style validation', () => {
     expect(html).not.toMatch(/2px; 3px|ast-bad|--accent:/);
     expect(html).toContain('color: #fafafa;');
   });
+});
+
+it.each(['color', 'width', 'fontFamily'] as const)('rejects malformed structure in a class %s value', (property) => {
+  for (const value of ['red;', 'a{b', 'a}b', 'a<b', '"unfinished', 'a/*b', 'url(unsupported)', 'bad\\31']) {
+    const ast: TemplateAst = {
+      kind: 'invoice-template-ast',
+      version: TEMPLATE_AST_VERSION,
+      styles: { classes: { standard: { [property]: value } } },
+      layout: { id: 'root', type: 'document', children: [] },
+    };
+    const validation = validateTemplateAst(ast);
+    expect(validation.success).toBe(false);
+    if (!validation.success) expect(validation.errors[0].path).toBe(`styles.classes.standard.${property}`);
+  }
 });

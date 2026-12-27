@@ -7,8 +7,6 @@ import { PDFDocument } from 'pdf-lib';
 import { createTenantKnex } from '@alga-psa/db';
 import type { InvoicePdfPrintOptions } from '@alga-psa/types';
 
-import { StorageService } from '@alga-psa/storage/StorageService';
-
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { labelTextOverflowError, renderLabelBatchHtml, type LabelPrintItem } from '../lib/label-batch/renderLabelBatchHtml';
 import {
@@ -24,9 +22,8 @@ import {
   LABEL_STANDARD_CODE_BY_CLASS,
   resolveLabelTemplateAst,
 } from '../lib/label-template-ast/standardTemplates';
-import { inlineLogoDataUrl } from '../lib/label-batch/labelLogo';
 import { inlineWorksheetDescriptionImages, type MissingImageText } from '../lib/label-batch/inlineWorksheetImages';
-import { resolveDocumentImageDataUrl } from '../lib/invoice-template-ast/server-render';
+import { withTemplateImageResolver } from '../lib/invoice-template-ast/server-render';
 import { resolveLabelTemplate, type ResolvedLabelTemplate } from '../lib/label-batch/resolveLabelTemplate';
 import type { IUser, LabelClass } from '@alga-psa/types';
 import { browserPoolService } from './browserPoolService';
@@ -35,7 +32,7 @@ import { browserPoolService } from './browserPoolService';
 export async function renderHtmlToPdf(
   html: string,
   printOptions: InvoicePdfPrintOptions,
-  options: Pick<IsolatedRenderingOptions, 'unembeddableImages'> = {}
+  options: IsolatedRenderingOptions = {}
 ): Promise<Buffer> {
   return withIsolatedRenderingPage(browserPoolService, html, async (page) => {
     const clippedWorksheets = await page.evaluate(async () => {
@@ -112,26 +109,20 @@ export async function renderLabelBatchPdf(
 ): Promise<{ pdf: Buffer; sheets: number; labels: number; missingImages: number; unavailableImages: number }> {
   const { knex } = await createTenantKnex();
   const party = await fetchTenantParty(knex, tenant);
-  // The logo is inlined as a data: URL because Puppeteer has no session; an unreadable logo is omitted.
-  const logoUrl = party
-    ? await inlineLogoDataUrl(party.logo_url, async (fileId) => (await StorageService.downloadFile(fileId)).buffer)
-    : null;
-  const tenantClient = party ? { name: party.name ?? null, logoUrl } : null;
-
-  // Description images are read for THIS tenant only: a description can come from the client portal
-  // or an inbound email, so a document URL naming another tenant's file must not resolve.
-  // A storage failure throws out of the resolver and is counted apart from a missing file.
-  const { items: printItems, missingImages, unavailableImages } = await inlineWorksheetDescriptionImages(
-    items,
-    (url) => resolveDocumentImageDataUrl(url, { knex, tenant, principal: options.principal ?? 'service' }),
-    options.missingImageText,
-    { baseUrl: options.baseUrl, logContext: { tenant, itemCount: items.length } }
-  );
-
-  const { html, geometry, printOptions, hasFlowSections } = await renderLabelBatchHtml(printItems, layout, {
-    tenantClient,
-    locale: options.locale,
-  });
+  const { html, geometry, printOptions, hasFlowSections, missingImages, unavailableImages } =
+    await withTemplateImageResolver({ knex, tenant, principal: options.principal ?? 'service' }, async (resolveImage) => {
+      const logoUrl = party?.logo_url ? await resolveImage(party.logo_url) : null;
+      const tenantClient = party ? { name: party.name ?? null, logoUrl } : null;
+      const descriptions = await inlineWorksheetDescriptionImages(
+        items, resolveImage, options.missingImageText,
+        { baseUrl: options.baseUrl, logContext: { tenant, itemCount: items.length } },
+      );
+      return {
+        ...await renderLabelBatchHtml(descriptions.items, layout, { tenantClient, locale: options.locale, resolveImage }),
+        missingImages: descriptions.missingImages,
+        unavailableImages: descriptions.unavailableImages,
+      };
+    });
   let pdf: Buffer;
   try {
     pdf = await renderHtmlToPdf(html, printOptions);
