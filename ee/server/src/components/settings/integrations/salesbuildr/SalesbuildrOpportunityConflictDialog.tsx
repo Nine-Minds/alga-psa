@@ -12,6 +12,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getSalesbuildrOpportunityConflict, resolveSalesbuildrOpportunityConflict } from '../../../../lib/actions/integrations/salesbuildrActions';
 
@@ -149,8 +150,7 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
                 const { item, needsChoice, block } = entry;
                 const label = t(`integrations.salesbuildr.conflict.items.${item}`);
                 return (
-                  <section key={item} id={`salesbuildr-conflict-row-${item}`} className={`space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-4 ${needsChoice ? '' : 'text-muted-foreground'}`}>
-                    <h3 className="text-sm font-medium">{label}</h3>
+                  <SettingsSection key={item} id={`salesbuildr-conflict-row-${item}`} title={label} className={needsChoice ? undefined : 'text-muted-foreground'}>
                     <div className="grid gap-3 text-sm md:grid-cols-2">
                       <div><div className="text-xs text-muted-foreground">AlgaPSA</div>{describeSide(item, view.alga, true)}</div>
                       <div><div className="text-xs text-muted-foreground">Salesbuildr</div>{describeSide(item, view.remote, false)}</div>
@@ -190,7 +190,7 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
                         />
                       </div>
                     )}
-                  </section>
+                  </SettingsSection>
                 );
               })}
               <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.conflict.applyHelp')}</p>
