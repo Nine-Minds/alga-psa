@@ -268,7 +268,7 @@ export function registerProductRoutes(
     method: 'delete',
     path: '/api/v1/products/{id}',
     summary: 'Delete product',
-    description: 'Deletes a product catalog entry by UUID.',
+    description: 'Deletes a product catalog entry by UUID and removes its external mappings. Returns a conflict with dependency blockers when the entry is in use.',
     tags,
     security: [{ ApiKeyAuth: [] }],
     request: {
@@ -289,6 +289,10 @@ export function registerProductRoutes(
       },
       404: {
         description: 'Product not found.',
+        schema: deps.ErrorResponse,
+      },
+      409: {
+        description: 'Deletion is blocked by dependencies listed in error.details.dependencies.',
         schema: deps.ErrorResponse,
       },
     },
