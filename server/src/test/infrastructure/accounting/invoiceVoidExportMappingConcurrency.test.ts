@@ -112,6 +112,7 @@ import { wireLocalTestDbEnv, createTestDbConnection } from '../../../../test-uti
 import { createClient } from '../../../../test-utils/testDataFactory';
 import { currentUserRef } from '../../../../test-utils/authModuleMock';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
+import { hardDeleteInvoice } from '@alga-psa/billing/actions/invoiceModification';
 import { bulkLinkHistoricalInvoices } from '@alga-psa/billing/actions/qboOnboardingActions';
 import { lockInvoiceForExternalSync } from '@alga-psa/billing/lib/invoiceExternalSyncLock';
 import { ACCOUNTING_EXPORT_INVOICE_CANCELLED } from '@alga-psa/billing/lib/invoiceExternalSyncLock';
@@ -322,6 +323,49 @@ describe('invoice void vs invoice export mapping — real concurrency', () => {
       alga_entity_type: 'invoice',
     });
     expect((ops[0].payload as Record<string, unknown>).requestedByUserId).toBe(userId);
+  }, 60000);
+
+  it('export-then-delete: deletion sees the Xero mapping committed while it waited on the invoice lock', async () => {
+    const clientId = await seedClient('Export Then Delete Client');
+    const invoiceId = await seedFinalizedInvoice(clientId);
+    const exportHolder = await db.transaction();
+    let deletion: ReturnType<typeof hardDeleteInvoice> | undefined;
+
+    try {
+      await lockInvoiceForExternalSync(exportHolder, tenantId, invoiceId);
+      deletion = hardDeleteInvoice(invoiceId);
+      await waitForLockWaiters(1);
+
+      await exportHolder('tenant_external_entity_mappings').insert({
+        tenant: tenantId,
+        integration_type: 'xero',
+        alga_entity_type: 'invoice',
+        alga_entity_id: invoiceId,
+        external_entity_id: `XERO-${invoiceId}`,
+        sync_status: 'synced',
+      });
+      await exportHolder.commit();
+
+      await expect(deletion).resolves.toEqual({
+        actionError: 'This invoice is synced to an accounting system — void it instead of deleting.',
+        messageKey: 'msp/invoicing:errors.invoice.syncedVoidInstead',
+      });
+    } finally {
+      if (!exportHolder.isCompleted()) await exportHolder.rollback();
+      await deletion?.catch(() => undefined);
+    }
+
+    expect(await db('invoices').where({ tenant: tenantId, invoice_id: invoiceId }).first()).toMatchObject({
+      status: 'sent',
+    });
+    expect(await db('tenant_external_entity_mappings').where({
+      tenant: tenantId,
+      alga_entity_id: invoiceId,
+      integration_type: 'xero',
+    }).first()).toMatchObject({ sync_status: 'synced' });
+    expect(await db('audit_logs').where({
+      tenant: tenantId, record_id: invoiceId, operation: 'invoice_deleted',
+    })).toEqual([]);
   }, 60000);
 
   it('no-remote-mutate actor on the connected tenant is refused for an unmapped invoice — the denial is connection-based, not mapping-based', async () => {

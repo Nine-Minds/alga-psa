@@ -1,0 +1,26 @@
+[
+  {
+    "id": "F001",
+    "description": "deleteInvoiceWithKnex removes its quickbooks_online-only mapping lookup and calls assertInvoiceNotExported(trx, tenant, invoiceId, 'delete') inside the transaction, right after locking the invoice row",
+    "implemented": true,
+    "prdRefs": ["Problem", "Requirements"]
+  },
+  {
+    "id": "F002",
+    "description": "The exported-invoice guard (invoiceExportGuards.ts) raises a typed expected error with the action's message and i18n key, including for an export in progress, without changing the messages edit/unfinalize/tax-source callers show",
+    "implemented": true,
+    "prdRefs": ["Requirements"]
+  },
+  {
+    "id": "F003",
+    "description": "hardDeleteInvoice and deleteDraftInvoice return the guard's refusal as an action error (toInvoiceActionError recognises it), so billing-cycle reversal reports it instead of failing with a server error",
+    "implemented": true,
+    "prdRefs": ["Goals", "Users and Primary Flows"]
+  },
+  {
+    "id": "F004",
+    "description": "InvoiceService delete maps the guard's refusal to a conflict response; the DELETE /api/v1/invoices/{id} OpenAPI description documents it",
+    "implemented": true,
+    "prdRefs": ["Data / API / Integrations"]
+  }
+]
