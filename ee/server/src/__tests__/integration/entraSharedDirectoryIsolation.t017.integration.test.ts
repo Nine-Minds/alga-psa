@@ -44,9 +44,15 @@ vi.mock('@alga-psa/auth/rbac', () => ({
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => {
   class TierAccessError extends Error {
     public readonly status = 403;
-    constructor(message = 'Feature requires Enterprise tier.') {
-      super(message);
+    public readonly feature: string;
+    public readonly requiredTier: string;
+    public readonly currentTier: string;
+    constructor(feature = 'entra_sync', requiredTier = 'pro', currentTier = 'solo') {
+      super(`Feature "${feature}" requires ${requiredTier} tier (current: ${currentTier}).`);
       this.name = 'TierAccessError';
+      this.feature = feature;
+      this.requiredTier = requiredTier;
+      this.currentTier = currentTier;
     }
   }
   return {
@@ -111,6 +117,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 
 vi.mock('server-only', () => ({}));
 
+import { TIER_FEATURES } from '@alga-psa/types';
 import { TierAccessError } from 'server/src/lib/tier-gating/assertTierAccess';
 import { confirmEntraMappingsWithDb } from '@ee/lib/integrations/entra/mapping/confirmMappingsService';
 import { listConfirmedEntraMappingsWithDb } from '@ee/lib/integrations/entra/mapping/confirmedMappingsService';
@@ -491,7 +498,9 @@ describe('S17 — T017: Unauthorized Entra API access & two-PSA-tenant isolation
 
     // 1f. Missing Enterprise tier entitlement -> 403 across reads & writes
     state.hasPermissionImpl.mockResolvedValue(true);
-    state.assertTierAccessImpl.mockRejectedValue(new TierAccessError('Entra requires Enterprise'));
+    state.assertTierAccessImpl.mockRejectedValue(
+      new TierAccessError(TIER_FEATURES.ENTRA_SYNC, 'pro', 'solo')
+    );
     for (const res of [...(await invokeAllReads()), ...(await invokeAllWrites())]) {
       expect(res.status).toBe(403);
     }

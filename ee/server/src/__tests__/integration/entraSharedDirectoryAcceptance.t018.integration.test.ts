@@ -959,11 +959,12 @@ describe('S17 — T018: Single-client regression & live four-client acceptance f
     expect(wendyContact.email).toBe('wendy.renamed@holding.test');
 
     // Owen conflict queued ONCE, prior North link held unchanged
-    const openConflicts = await listOpenEntraReconciliationQueue(ws.tenantId, {
-      managedTenantId: ws.managedTenantId,
-    });
+    const openConflicts = await listOpenEntraReconciliationQueue(ws.tenantId, 50);
     const owenConflicts = openConflicts.filter(
-      (item) => item.entraObjectId === objOwen && item.reason === ENTRA_OWNERSHIP_CONFLICT_REASON
+      (item) =>
+        item.managedTenantId === ws.managedTenantId &&
+        item.entraObjectId === objOwen &&
+        item.reason === ENTRA_OWNERSHIP_CONFLICT_REASON
     );
     expect(owenConflicts).toHaveLength(1);
     const owenLinkDuringConflict = await db('entra_contact_links')
@@ -1044,12 +1045,13 @@ describe('S17 — T018: Single-client regression & live four-client acceptance f
     });
 
     // Overlap conflict cleared automatically after rule/membership correction
-    const remainingOpenConflicts = await listOpenEntraReconciliationQueue(ws.tenantId, {
-      managedTenantId: ws.managedTenantId,
-    });
+    const remainingOpenConflicts = await listOpenEntraReconciliationQueue(ws.tenantId, 50);
     expect(
       remainingOpenConflicts.filter(
-        (item) => item.entraObjectId === objOwen && item.reason === ENTRA_OWNERSHIP_CONFLICT_REASON
+        (item) =>
+          item.managedTenantId === ws.managedTenantId &&
+          item.entraObjectId === objOwen &&
+          item.reason === ENTRA_OWNERSHIP_CONFLICT_REASON
       )
     ).toHaveLength(0);
 
