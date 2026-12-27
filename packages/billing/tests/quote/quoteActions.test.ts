@@ -17,6 +17,7 @@ const currentUser = {
   id: USER_ID,
   user_id: USER_ID,
   tenant: TENANT_ID,
+  user_type: 'internal',
   roles: [],
 };
 
@@ -346,6 +347,39 @@ describe('quoteActions', () => {
     vi.spyOn(QuoteItem, 'reorder').mockResolvedValue([] as any);
   });
 
+  it.each([false, true])('projects costs on revisions, every version and acceptance (service update = %s)', async (canUpdateService) => {
+    const { createQuoteRevision, listQuoteVersions, markQuoteAccepted } = await import('../../src/actions/quoteActions');
+    hasPermissionMock.mockImplementation(async (_user, resource, action) =>
+      resource !== 'service' || (action === 'update' && canUpdateService));
+    const cost = { cost: 2400, cost_currency: 'USD' };
+    const sent = {
+      quote_id: QUOTE_ID, tenant: TENANT_ID, client_id: CLIENT_ID, status: 'sent' as const,
+      quote_items: [{ quote_item_id: QUOTE_ITEM_ID, ...cost }],
+    } as Awaited<ReturnType<typeof Quote.createRevision>>;
+    const revised = { ...sent, version: 2, status: 'draft' as const };
+    const original = { ...sent, version: 1 };
+    vi.mocked(Quote.getById).mockResolvedValue(sent);
+    vi.spyOn(Quote, 'createRevision').mockResolvedValue(revised);
+    vi.spyOn(Quote, 'listVersions').mockResolvedValue([revised, original]);
+    decideQuoteMock.mockResolvedValue({ status: 'decided', quote: { ...sent, status: 'accepted' } });
+
+    const revision = await createQuoteRevision(QUOTE_ID);
+    const versions = await listQuoteVersions(QUOTE_ID);
+    const accepted = await markQuoteAccepted(QUOTE_ID);
+    expect(versions).toMatchObject([{ version: 2 }, { version: 1 }]);
+    expect(accepted).toMatchObject({ status: 'accepted' });
+    for (const result of [revision, ...(Array.isArray(versions) ? versions : []), accepted]) {
+      expect(result).toHaveProperty('quote_items.0.quote_item_id', QUOTE_ITEM_ID);
+      if (canUpdateService) {
+        expect(result).toMatchObject({ quote_items: [cost] });
+      } else {
+        expect(result).not.toHaveProperty('quote_items.0.cost');
+        expect(result).not.toHaveProperty('quote_items.0.cost_currency');
+      }
+    }
+    expect(sent.quote_items?.[0]).toMatchObject(cost);
+  });
+
   it('returns typed quote frequency refusals through the localized action-error channel', async () => {
     const { ClientCadenceFrequencyNotAllowedError } = await import('../../../../shared/billingClients/clientCadenceFrequencyRule');
     convertQuoteMock.mockRejectedValue(new ClientCadenceFrequencyNotAllowedError({
@@ -621,7 +655,7 @@ describe('quoteActions', () => {
         is_optional: false,
         is_recurring: false,
       }),
-      { catalogDescriptionSnapshot: null, imageSnapshot: undefined }
+      { catalogDescriptionSnapshot: null, costSnapshot: { cost: null, cost_currency: null }, imageSnapshot: undefined }
     );
     expect(result).toMatchObject({ quote_id: QUOTE_ID, quote_items: templateQuote.quote_items });
   });

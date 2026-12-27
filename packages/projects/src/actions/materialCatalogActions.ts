@@ -18,6 +18,7 @@ import {
   hasMspMaterialPermission,
   deleteMaterial,
   listMaterials,
+  MaterialRecordAccessDeniedError,
   MaterialValidationError,
   queryAvailableStockUnits,
   type MaterialStockUnitChoice,
@@ -240,10 +241,7 @@ export const updateProjectMaterial = withAuth(async (
     }
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx) => {
-      const projectId = await authorizeMaterialParentById(trx, tenant, user, 'project', projectMaterialId);
-      if (!projectId) {
-        throw new Error('Permission denied: Cannot access project');
-      }
+      await authorizeMaterialParentById(trx, tenant, user, 'project', projectMaterialId);
       return await updateProjectMaterialBilling(trx, tenant, projectMaterialId, input) as IProjectMaterial;
     });
   } catch (error) {
@@ -278,11 +276,8 @@ export const deleteProjectMaterial = withAuth(async (
     }
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx) => {
-      const projectId = await authorizeMaterialParentById(trx, tenant, user, 'project', projectMaterialId);
-      if (!projectId) {
-        throw new Error('Permission denied: Cannot access project');
-      }
-      await deleteMaterial(trx, tenant, 'project', projectMaterialId, (user as any)?.user_id ?? null);
+      await authorizeMaterialParentById(trx, tenant, user, 'project', projectMaterialId);
+      if (!await deleteMaterial(trx, tenant, 'project', projectMaterialId, (user as any)?.user_id ?? null)) throw new MaterialRecordAccessDeniedError();
     });
   } catch (error) {
     const expected = projectMaterialActionErrorFrom(error);

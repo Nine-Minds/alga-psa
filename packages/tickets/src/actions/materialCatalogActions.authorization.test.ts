@@ -63,6 +63,7 @@ vi.mock('@alga-psa/inventory/lib/consume', () => ({
 vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({
   authorizeTicketRecordAccess: (...args: any[]) => h.authorizeTicket(...args),
   TicketRecordAccessDeniedError: h.TicketRecordAccessDeniedError,
+  TicketRecordNotFoundError: class extends Error {},
 }));
 
 import {
@@ -255,9 +256,18 @@ describe('material catalog action authorization', () => {
 
   it('does not resolve or delete a material from another tenant', async () => {
     h.ticketMaterial = { tenant: 'tenant-2', ticket_material_id: ticketMaterialId, ticket_id: 'ticket-2' };
-    expect(await deleteTicketMaterial(ticketMaterialId)).toBeUndefined();
+    expect(await deleteTicketMaterial(ticketMaterialId)).toHaveProperty('permissionError', 'Permission denied: Cannot access material');
     expect(h.authorizeTicket).not.toHaveBeenCalled();
     expect(h.deleteMaterial).not.toHaveBeenCalled();
+  });
+
+  it('refuses an edit for a missing material before loading the editable row', async () => {
+    h.ticketMaterial = null;
+    const missingId = '9fcef431-2048-4567-8cfa-eda84d449ccf';
+    await expect(updateTicketMaterial(missingId, { quantity: 2, description: '' }))
+      .resolves.toHaveProperty('permissionError', 'Permission denied: Cannot access material');
+    expect(h.tenantDb).toHaveBeenCalledTimes(1);
+    expect(h.authorizeTicket).not.toHaveBeenCalled();
   });
 
   it('returns delivered-asset warnings recorded by inventory alongside the added ticket material', async () => {

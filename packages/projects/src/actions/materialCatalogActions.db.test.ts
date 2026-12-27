@@ -401,8 +401,17 @@ describe('material parent boundary', () => {
     expect(isActionPermissionError(await tickets.listTicketMaterials(hidden))).toBe(true);
     expect(isActionPermissionError(await tickets.listClientActiveContractsForMaterial(hidden))).toBe(true);
     expect(isActionPermissionError(await tickets.addTicketMaterial({ ...input, ticket_id: hidden }))).toBe(true);
-    expect(isActionPermissionError(await tickets.updateTicketMaterial(id, { quantity: 2, description: 'refused' }))).toBe(true);
-    expect(isActionPermissionError(await tickets.deleteTicketMaterial(id))).toBe(true);
+    const missing = randomUUID();
+    const materialQuery = trx()('ticket_materials').where({ tenant: TENANT, ticket_material_id: id });
+    const materialBefore = await materialQuery.clone().first();
+    const edit = { quantity: 2, description: 'refused' };
+    const hiddenUpdate = await tickets.updateTicketMaterial(id, edit);
+    const hiddenDelete = await tickets.deleteTicketMaterial(id);
+    expect(isActionPermissionError(hiddenUpdate)).toBe(true);
+    expect(isActionPermissionError(hiddenDelete)).toBe(true);
+    expect(await tickets.updateTicketMaterial(missing, edit)).toEqual(hiddenUpdate);
+    expect(await tickets.deleteTicketMaterial(missing)).toEqual(hiddenDelete);
+    expect(await materialQuery.clone().first()).toEqual(materialBefore);
     expect(await count('ticket_materials', { ticket_id: hidden })).toBe(1);
     expect(await count('stock_movements', { service_id: product })).toBe(1);
     expect(await trx()('stock_levels').where({ tenant: TENANT, service_id: product }).first()).toEqual(snapshot);
@@ -451,8 +460,20 @@ describe('material parent boundary', () => {
     expect(isActionPermissionError(await billing.listProjectMaterials(project))).toBe(true);
     expect(isActionPermissionError(await billing.addTicketMaterial({ ...input, ticket_id: ticket }))).toBe(true);
     expect(isActionPermissionError(await billing.addProjectMaterial({ ...input, project_id: project }))).toBe(true);
-    expect(isActionPermissionError(await billing.deleteTicketMaterial(ticketRow.ticket_material_id))).toBe(true);
-    expect(isActionPermissionError(await billing.deleteProjectMaterial(projectRow.project_material_id))).toBe(true);
+    const queries = [
+      trx()('ticket_materials').where({ tenant: TENANT, ticket_id: ticket }),
+      trx()('project_materials').where({ tenant: TENANT, project_id: project }),
+      trx()('stock_levels').where({ tenant: TENANT, service_id: product }),
+      trx()('stock_movements').where({ tenant: TENANT, service_id: product }).orderBy('movement_id'),
+    ];
+    const before = await Promise.all(queries.map(query => query.clone()));
+    const hiddenTicket = await billing.deleteTicketMaterial(ticketRow.ticket_material_id);
+    const hiddenProject = await billing.deleteProjectMaterial(projectRow.project_material_id);
+    expect(isActionPermissionError(hiddenTicket)).toBe(true);
+    expect(isActionPermissionError(hiddenProject)).toBe(true);
+    expect(await billing.deleteTicketMaterial(randomUUID())).toEqual(hiddenTicket);
+    expect(await billing.deleteProjectMaterial(randomUUID())).toEqual(hiddenProject);
+    expect(await Promise.all(queries.map(query => query.clone()))).toEqual(before);
     expect(await count('ticket_materials', { ticket_id: ticket })).toBe(1);
     expect(await count('project_materials', { project_id: project })).toBe(1);
     expect(await count('stock_movements', { service_id: product })).toBe(2);
@@ -530,9 +551,13 @@ describe('authorized catalog projections', () => {
 
   it('T010 billing picker and paginated list preserve the same item set with and without cost access', async () => {
     const { product, options } = await createdProduct();
-    testState.permissions.add('service:read');
     const pick = () => billingPicker({ ...options, limit: 1 });
     const list = () => getBillingServices(1, 1, { ...options, item_kind: 'product' });
+    testState.permissions = new Set(['billing:read']);
+    expect(isActionPermissionError(await list())).toBe(true);
+    testState.permissions.add('service:update');
+    expect(isActionPermissionError(await list())).toBe(true);
+    testState.permissions = new Set(['service:read']);
     const picker = await pick();
     const services = await list();
     expect(picker).toMatchObject({ items: [{ service_id: product }], totalCount: 1 });

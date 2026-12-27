@@ -20,6 +20,7 @@ import {
   permissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import { normalizeGtin } from '@alga-psa/core';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { resolveCatalogTaxRateIdForCreate } from '@alga-psa/shared/billingClients/defaultTaxRate';
@@ -401,12 +402,12 @@ export const getServices = withAuth(async (
   pageSize: number = 999,
   options: ServiceListOptions = {}
 ): Promise<PaginatedServicesResponse | ServiceActionError> => {
-    if (!await hasCommercialReadPermission(user)) {
-        return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
-    }
     try {
         const { knex: db } = await createTenantKnex();
         return withTransaction(db, async (trx: Knex.Transaction) => {
+        if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'service', 'read', trx)) {
+          return permissionError('Permission denied: service read required');
+        }
         await activateDuePriceBookItems(trx, tenant);
 
         type SortField = NonNullable<ServiceListOptions['sort']>;
@@ -423,7 +424,7 @@ export const getServices = withAuth(async (
           item_kinds: kind === 'any' ? undefined : [kind],
           billing_methods: options.billing_method ? [options.billing_method] : undefined,
         });
-        if (!result) return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+        if (!result) return permissionError('Permission denied: service read required');
         const { items: servicesData, totalCount } = result;
         const facade = tenantDb(trx, tenant);
 

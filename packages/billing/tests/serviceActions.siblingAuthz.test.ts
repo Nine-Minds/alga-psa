@@ -120,7 +120,6 @@ describe('sibling service catalog readers: authorization and cost masking', () =
   });
 
   const denied: Array<[string, (m: any) => Promise<unknown>]> = [
-    ['getServices', (m) => m.getServices(1, 10)],
     ['getServiceById', (m) => m.getServiceById('product-1')],
     ['getServicesByCategory', (m) => m.getServicesByCategory('cat-1')],
     ['getServiceCatalogRatesForCurrency', (m) => m.getServiceCatalogRatesForCurrency(['product-1'], 'USD')],
@@ -139,6 +138,12 @@ describe('sibling service catalog readers: authorization and cost masking', () =
     expect(withTransactionSpy).not.toHaveBeenCalled();
     expect(serviceModel.getPrices).not.toHaveBeenCalled();
     expect(serviceModel.getPrice).not.toHaveBeenCalled();
+  });
+
+  it('refuses the detail selector to a billing-only principal before reading the catalog', async () => {
+    hasPermission.mockImplementation(async (_user, resource, action) => resource === 'billing' && action === 'read');
+    const { getServices } = await import('../src/actions/serviceActions');
+    expect(await getServices(1, 10)).toMatchObject({ permissionError: 'Permission denied: service read required' });
   });
 
   const readers: Array<[string, (m: any) => Promise<any>]> = [

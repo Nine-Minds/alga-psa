@@ -3,7 +3,7 @@ import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
 import { authorizeProjectRecordAccess } from '@alga-psa/authorization/projectReadAuthorization';
-import { authorizeTicketRecordAccess, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { authorizeTicketRecordAccess, TicketRecordNotFoundError, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
 
 export async function hasMspMaterialPermission(
@@ -39,6 +39,14 @@ export async function authorizeMaterialParent(
   return authorizeTicketRecordAccess({ trx, tenant, user, ticketId: parentId, action, ticketRow });
 }
 
+export class MaterialRecordAccessDeniedError extends Error {
+  constructor() {
+    super('Permission denied: Cannot access material');
+    this.name = 'MaterialRecordAccessDeniedError';
+  }
+}
+
+/** Missing, foreign-tenant and inaccessible material IDs share the same public result. */
 export async function authorizeMaterialParentById(
   trx: Knex.Transaction,
   tenant: string,
@@ -50,7 +58,14 @@ export async function authorizeMaterialParentById(
   const material = await tenantDb(trx, tenant).table(`${parentType}_materials`)
     .where({ [`${parentType}_material_id`]: materialId })
     .first(parentColumn);
-  if (!material) return null;
-  await authorizeMaterialParent(trx, tenant, user, parentType, material[parentColumn], 'update');
-  return material[parentColumn] as string;
+  if (!material) throw new MaterialRecordAccessDeniedError();
+  try {
+    await authorizeMaterialParent(trx, tenant, user, parentType, material[parentColumn], 'update');
+  } catch (error) {
+    if (error instanceof TicketRecordNotFoundError ||
+      (error instanceof Error && error.message.startsWith('Permission denied:'))) {
+      throw new MaterialRecordAccessDeniedError();
+    }
+    throw error;
+  }
 }

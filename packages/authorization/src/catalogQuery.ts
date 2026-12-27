@@ -64,7 +64,7 @@ export async function canReadCatalogCost(trx: Knex.Transaction, tenant: string, 
 const choiceColumns = ['sc.service_id', 'sc.service_name', 'sc.item_kind', 'sc.billing_method', 'sc.unit_of_measure'];
 
 /**
- * Explicit tenant catalog projections. Commercial picker/detail surfaces can also
+ * Explicit tenant catalog projections. The commercial picker can also
  * use billing:read. Inventory data is available only through the material picker,
  * and adding the cost-bearing columns always requires service:update.
  */
@@ -80,8 +80,7 @@ export async function queryAuthorizedCatalog<P extends keyof CatalogProjections>
   if (projection === 'material') {
     if (!await canReadMaterialCatalog(trx, tenant, principal)) return null;
   } else if (!await hasPermission(principal, 'service', 'read', trx)) {
-    const commercial = projection === 'picker' || projection === 'detail';
-    if (!commercial || !await hasPermission(principal, 'billing', 'read', trx)) return null;
+    if (projection !== 'picker' || !await hasPermission(principal, 'billing', 'read', trx)) return null;
   }
 
   const scope = tenantDb(trx, tenant);

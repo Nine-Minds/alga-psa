@@ -10,6 +10,7 @@ import {
   addMaterial,
   authorizeMaterialParent,
   authorizeMaterialParentById,
+  MaterialRecordAccessDeniedError,
   hasMspMaterialPermission,
   deleteMaterial,
   listMaterials,
@@ -42,7 +43,7 @@ import {
 type TicketMaterialActionError = ActionMessageError | ActionPermissionError;
 
 function ticketMaterialActionErrorFrom(error: unknown): TicketMaterialActionError | null {
-  if (error instanceof TicketRecordAccessDeniedError) {
+  if (error instanceof TicketRecordAccessDeniedError || error instanceof MaterialRecordAccessDeniedError) {
     return permissionError(error.message);
   }
   if (error instanceof Error) {
@@ -284,8 +285,8 @@ export const deleteTicketMaterial = withAuth(async (
   try {
     const { knex: db } = await createTenantKnex();
     await withTransaction(db, async (trx: Knex.Transaction) => {
-      if (!await authorizeMaterialParentById(trx, tenant, user, 'ticket', ticketMaterialId)) return;
-      await deleteMaterial(trx, tenant, 'ticket', ticketMaterialId, (user as any)?.user_id ?? null);
+      await authorizeMaterialParentById(trx, tenant, user, 'ticket', ticketMaterialId);
+      if (!await deleteMaterial(trx, tenant, 'ticket', ticketMaterialId, (user as any)?.user_id ?? null)) throw new MaterialRecordAccessDeniedError();
     });
   } catch (error) {
     const expected = ticketMaterialActionErrorFrom(error);
@@ -322,12 +323,13 @@ export const updateTicketMaterial = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     const signal = await withTransaction(knex, async (trx) => {
-      const db = tenantDb(trx, tenant);
       await authorizeMaterialParentById(trx, tenant, user, 'ticket', materialId);
+      const db = tenantDb(trx, tenant);
       const material = await db.table('ticket_materials')
         .where({ ticket_material_id: materialId }).forUpdate().first();
       // Editing billed rows would invalidate both their invoice and inventory cost attribution.
-      if (!material || material.is_billed) {
+      if (!material) throw new MaterialRecordAccessDeniedError();
+      if (material.is_billed) {
         throw new CodedError('Billed or removed entries cannot be edited. Refresh and try again.', 'TICKET_MATERIAL_EDIT', 'features/tickets:chargeEdit.errors.notEditable');
       }
       // Effective values: input when supplied, otherwise the stored row. Same rules as addMaterial.

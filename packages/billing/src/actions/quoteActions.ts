@@ -415,13 +415,18 @@ async function canViewQuoteCost(knex: Knex | Knex.Transaction, user: Parameters<
   return isMspPrincipalUserType(user.user_type) && hasPermission(user, 'service', 'update', knex);
 }
 
+function omitQuoteCosts<T extends IQuote>(quote: T): T {
+  if (!quote.quote_items) return quote;
+  return { ...quote, quote_items: quote.quote_items.map(omitQuoteItemCost) };
+}
+
 async function projectQuoteCosts<T extends IQuote | null>(
   knex: Knex | Knex.Transaction,
   user: Parameters<typeof hasPermission>[0],
   quote: T,
 ): Promise<T> {
   if (!quote?.quote_items || await canViewQuoteCost(knex, user)) return quote;
-  return { ...quote, quote_items: quote.quote_items.map(omitQuoteItemCost) };
+  return omitQuoteCosts(quote);
 }
 
 async function getAuthorizedQuoteForRead(
@@ -1776,7 +1781,9 @@ export const createQuoteRevision = withAuth(async (
     quoteId,
     'Permission denied: Cannot update quote'
   );
-  return await withTransaction(knex, (trx) => Quote.createRevision(trx, tenant, quoteId, getActorUserId(user)));
+  return withTransaction(knex, async (trx) =>
+    projectQuoteCosts(trx, user, await Quote.createRevision(trx, tenant, quoteId, getActorUserId(user)))
+  );
   });
 });
 
@@ -1834,7 +1841,8 @@ export const listQuoteVersions = withAuth(async (
   if (!readableQuote) {
     return permissionError('Permission denied: Cannot read quote', 'msp/quotes:errors.permissions.readOne');
   }
-  return await Quote.listVersions(knex, tenant, quoteId);
+  const versions = await Quote.listVersions(knex, tenant, quoteId);
+  return await canViewQuoteCost(knex, user) ? versions : versions.map(omitQuoteCosts);
 });
 
 /**
@@ -2103,7 +2111,7 @@ export const markQuoteAccepted = withAuth(async (
       throw new Error('Only sent quotes can be marked as accepted');
     }
 
-    return result.quote;
+    return projectQuoteCosts(trx, user, result.quote);
   });
   });
 });

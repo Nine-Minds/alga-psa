@@ -6,7 +6,7 @@ import { ITicketMaterial, IProjectMaterial, type TicketMaterialBillingMode, type
 import { withAuth } from '@alga-psa/auth';
 import {
   addMaterial, authorizeMaterialParent, authorizeMaterialParentById,
-  deleteMaterial, hasMspMaterialPermission, listMaterials,
+  deleteMaterial, hasMspMaterialPermission, listMaterials, MaterialRecordAccessDeniedError,
 } from '@alga-psa/inventory/lib';
 import { stockConflictResultFrom } from '@alga-psa/inventory/lib/consume';
 import type { StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
@@ -131,8 +131,8 @@ export const deleteTicketMaterial = withAuth(async (user, { tenant }, ticketMate
     }
     const { knex: db } = await createTenantKnex();
     await withTransaction(db, async (trx) => {
-      if (!await authorizeMaterialParentById(trx, tenant, user, 'ticket', ticketMaterialId)) return;
-      await deleteMaterial(trx, tenant, 'ticket', ticketMaterialId, user.user_id);
+      await authorizeMaterialParentById(trx, tenant, user, 'ticket', ticketMaterialId);
+      if (!await deleteMaterial(trx, tenant, 'ticket', ticketMaterialId, user.user_id)) throw new MaterialRecordAccessDeniedError();
     });
   });
 });
@@ -197,8 +197,8 @@ export const deleteProjectMaterial = withAuth(async (user, { tenant }, projectMa
     }
     const { knex: db } = await createTenantKnex();
     await withTransaction(db, async (trx) => {
-      if (!await authorizeMaterialParentById(trx, tenant, user, 'project', projectMaterialId)) return;
-      await deleteMaterial(trx, tenant, 'project', projectMaterialId, user.user_id);
+      await authorizeMaterialParentById(trx, tenant, user, 'project', projectMaterialId);
+      if (!await deleteMaterial(trx, tenant, 'project', projectMaterialId, user.user_id)) throw new MaterialRecordAccessDeniedError();
     });
   });
 });
