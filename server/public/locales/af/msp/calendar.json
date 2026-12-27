@@ -107,6 +107,9 @@
       },
       "errors": {
         "notAuthorized": "OAuth-magtiging vir hierdie kalenderverskaffer is nog nie voltooi nie. Maak die verskaffer se instellings oop, klik op “Koppel” en sinchroniseer dan weer."
+      },
+      "connection": {
+        "description": "Hoe hierdie kalender gekoppel is, in watter rigting dit sinchroniseer en wanneer dit laas gesinchroniseer het."
       }
     },
     "sync": {

@@ -107,6 +107,9 @@
       },
       "errors": {
         "notAuthorized": "Ce fournisseur de calendrier n'a pas encore terminé l'autorisation OAuth. Ouvrez ses paramètres, cliquez sur Autoriser, puis relancez la synchronisation."
+      },
+      "connection": {
+        "description": "Comment ce calendrier est connecté, dans quel sens il se synchronise et quand il a été synchronisé pour la dernière fois."
       }
     },
     "sync": {

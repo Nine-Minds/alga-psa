@@ -107,6 +107,9 @@
       },
       "errors": {
         "notAuthorized": "Deze agendaprovider heeft de OAuth-autorisatie nog niet voltooid. Open de instellingen, klik op Autoriseren en synchroniseer opnieuw."
+      },
+      "connection": {
+        "description": "Hoe deze agenda is verbonden, in welke richting deze synchroniseert en wanneer dat voor het laatst gebeurde."
       }
     },
     "sync": {

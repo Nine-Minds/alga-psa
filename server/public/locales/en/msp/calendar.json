@@ -107,6 +107,9 @@
       },
       "errors": {
         "notAuthorized": "This calendar provider has not completed OAuth authorization yet. Open its settings and click Authorize, then sync again."
+      },
+      "connection": {
+        "description": "How this calendar is connected, in which direction it syncs and when it last synced."
       }
     },
     "sync": {

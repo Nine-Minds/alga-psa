@@ -762,7 +762,8 @@
             "info": "Ter informatie",
             "warning": "Waarschuwing"
           },
-          "title": "Vraagt aandacht"
+          "title": "Vraagt aandacht",
+          "description": "Wat de synchronisatie op dit moment tegenhoudt of beperkt, het dringendste eerst, telkens met de stap die het oplost."
         },
         "clients": {
           "columns": {
@@ -804,7 +805,9 @@
           "syncFinished": "Synchronisatie voltooid voor {{client}}.",
           "syncing": "Bezig met synchroniseren…",
           "syncTrackingFailed": "De synchronisatie is gestart, maar deze pagina kon deze niet tot voltooiing volgen. Vernieuw om het nieuwste resultaat te bekijken.",
-          "syncWorkerUnavailable": "De synchronisatie staat in de wachtrij, maar op dit moment verwerkt niets de achtergrondwachtrij. Hij wordt uitgevoerd zodra de worker terug is; blijft hij hangen, herstart dan de service temporal-worker."
+          "syncWorkerUnavailable": "De synchronisatie staat in de wachtrij, maar op dit moment verwerkt niets de achtergrondwachtrij. Hij wordt uitgevoerd zodra de worker terug is; blijft hij hangen, herstart dan de service temporal-worker.",
+          "title": "Gekoppelde klanten",
+          "description": "De klanten die met Microsoft Entra synchroniseren en hoe hun laatste synchronisatie verliep. Synchroniseer een klant nu, bekijk de wijzigingen vooraf of ontkoppel de klant."
         },
         "connection": {
           "changeAction": "Verbinding wijzigen",
@@ -816,7 +819,9 @@
           "rotate": "Referentie roteren",
           "validate": "Verbinding testen",
           "validated": "De verbinding werkt.",
-          "validating": "Testen…"
+          "validating": "Testen…",
+          "detailsDescription": "Hoe AlgaPSA Microsoft bereikt en met welke tenant het verbonden is.",
+          "permissionsDescription": "Wat deze verbinding in Microsoft mag lezen en wat ze nooit kan wijzigen."
         },
         "errors": {
           "loadFailed": "Dit scherm kon niet worden geladen, dus wat het toont kan onvolledig zijn.",
@@ -853,7 +858,9 @@
             "all": "Alle runs",
             "manual": "Handmatig",
             "scheduled": "Gepland"
-          }
+          },
+          "title": "Synchronisatiegeschiedenis",
+          "description": "Elke synchronisatierun en wat die heeft gewijzigd. Filter de lijst en exporteer deze als CSV."
         },
         "lastRun": {
           "columns": {
@@ -894,7 +901,8 @@
             "unknown": "Laatste uitvoering {{time}}."
           },
           "title": "Laatste synchronisatie",
-          "unavailable": "De uitvoeringsgeschiedenis kon niet worden gelezen."
+          "unavailable": "De uitvoeringsgeschiedenis kon niet worden gelezen.",
+          "description": "Wat de laatste synchronisatie voor elke klant heeft gedaan: contacten aangemaakt, gekoppeld, gewijzigd en inactief gemaakt."
         },
         "lead": "{{clients}} klanten gekoppeld · verbonden via {{method}}",
         "overwrites": {
@@ -902,7 +910,8 @@
           "inactivateOff": "Uitgeschakelde Microsoft-accounts blijven ongemoeid.",
           "inactivateOn": "Uitgeschakelde Microsoft-accounts worden als inactief gemarkeerd.",
           "none": "Er wordt niets overschreven.",
-          "title": "Toegestane overschrijvingen"
+          "title": "Toegestane overschrijvingen",
+          "description": "De contactvelden die een synchronisatie mag vervangen door de waarden uit Microsoft. U wijzigt ze op het tabblad Veldregels."
         },
         "schedule": {
           "cadence": {
@@ -931,7 +940,8 @@
           "saveFailed": "De planning kon niet worden opgeslagen.",
           "saved": "Planning opgeslagen.",
           "savedPending": "Instelling opgeslagen. De planning wordt bijgewerkt bij de volgende reconciliatie door de worker.",
-          "title": "Automatische synchronisatie"
+          "title": "Automatische synchronisatie",
+          "overviewDescription": "Of alle gekoppelde klanten volgens een planning worden gesynchroniseerd, en hoe vaak. U wijzigt dit op het tabblad Synchronisatie en planning."
         },
         "sideRail": {
           "runs": "Draait {{cadence}}",
@@ -1253,7 +1263,8 @@
             "coManagedSeat": "Afstemming van co-managed-plaats",
             "pendingLinkPromotion": "Wachtende activatie van contactkoppeling"
           }
-        }
+        },
+        "description": "Microsoft-gebruikers die de synchronisatie niet met zekerheid aan één contact kon koppelen. Koppel elke gebruiker aan een bestaand contact, maak een nieuw contact aan of negeer de gebruiker."
       },
       "settings": {
         "actions": {
@@ -1446,7 +1457,8 @@
           "empty": "Momenteel zijn er geen tenants gemarkeerd als overgeslagen.",
           "noPrimaryDomain": "Geen primair domein",
           "remap": "Opnieuw toewijzen",
-          "title": "Overgeslagen tenants"
+          "title": "Overgeslagen tenants",
+          "description": "Microsoft-tenants die u niet aan een klant hebt gekoppeld. Ze blijven buiten elke synchronisatie totdat u ze opnieuw koppelt."
         },
         "status": {
           "connectionHealth": "Verbindingsgezondheid",
@@ -5375,7 +5387,7 @@
           "missingScopes": "Verleen de vereiste Zoom Phone-scopes.",
           "requestFailed": "Het verzoek is mislukt. Probeer het opnieuw.",
           "permission": "U hebt toestemming nodig om systeeminstellingen te beheren.",
-          "heading": "Zoom Phone · OAuth tussen servers"
+          "connectionDescription": "De app voor OAuth tussen servers die AlgaPSA met uw Zoom-account verbindt, en of gekoppelde gesprekken en voicemails tickets aanmaken."
         },
         "threecx": {
           "label": "3CX",
@@ -5407,7 +5419,8 @@
             "lastChecked": "Laatst gecontroleerd",
             "notConnectedHint": "Verbind hierboven de PBX-API om deze functie te gebruiken.",
             "usersBlocked": "De rol van de 3CX API-app mag geen gebruikers lezen. Geef de rol de benodigde rechten in 3CX Admin Console > Integrations > API > (app) > Role.",
-            "contactsBlocked": "De rol van de 3CX API-app mag geen contacten beheren. Geef de rol de benodigde rechten in 3CX Admin Console > Integrations > API > (app) > Role."
+            "contactsBlocked": "De rol van de 3CX API-app mag geen contacten beheren. Geef de rol de benodigde rechten in 3CX Admin Console > Integrations > API > (app) > Role.",
+            "description": "Verbindt AlgaPSA met de Call Control- en Configuration-API's van 3CX. De oproepmelding, click-to-call, het importeren van de gespreksgeschiedenis en de telefoonboeksynchronisatie hebben deze verbinding nodig."
           },
           "extensions": {
             "title": "Toestellen",
@@ -5419,7 +5432,8 @@
             "pbxUser": "PBX-gebruiker",
             "algaUser": "AlgaPSA-gebruiker",
             "unmapped": "Niet gekoppeld",
-            "auto": "gekoppeld op e-mail"
+            "auto": "gekoppeld op e-mail",
+            "description": "Koppel elk 3CX-toestel aan een AlgaPSA-gebruiker, zodat een gesprek op dat toestel aan die gebruiker wordt getoond en voor die gebruiker wordt vastgelegd. Toestellen worden waar mogelijk op e-mailadres gekoppeld."
           },
           "cdr": {
             "title": "Import van belgeschiedenis",
@@ -5457,7 +5471,8 @@
             "email": "E-mail",
             "number": "Telefoonnummer",
             "cancel": "Annuleren",
-            "save": "Contact aanmaken"
+            "save": "Contact aanmaken",
+            "description": "Contacten die vanuit de 3CX-client zijn toegevoegd en nog geen klant of e-mailadres hebben. Kies een klant, vul het contact aan of negeer het."
           }
         },
         "yeastar": {
@@ -5480,7 +5495,8 @@
             "lastChecked": "Laatst gecontroleerd",
             "notConnectedHint": "Verbind hierboven de PBX-API om deze functie te gebruiken.",
             "unreachable": "AlgaPSA kon het PBX-adres niet bereiken. Gesprekken worden nog steeds via de webhook vastgelegd, maar opnames, de toestelkoppeling en bellen met één klik vereisen dat onze servers de PBX bereiken.",
-            "refused": "De PBX heeft deze gegevens geweigerd. Controleer de Client ID en het Client Secret van de API-applicatie."
+            "refused": "De PBX heeft deze gegevens geweigerd. Controleer de Client ID en het Client Secret van de API-applicatie.",
+            "description": "Verbindt AlgaPSA met uw Yeastar-PBX. Opnamen, de toestellenlijst en click-to-call hebben deze verbinding nodig."
           },
           "webhook": {
             "title": "Gebeurtenissen pushen via webhook",
@@ -5492,7 +5508,8 @@
             "notVerified": "Nog niet gecontroleerd",
             "verifiedAt": "Gecontroleerd",
             "awaiting": "Wachten op de eerste ondertekende gebeurtenis van de PBX.",
-            "callStatusMonitor": "Kaarten tijdens het overgaan vereisen 'Call Status Monitor' op de PBX-trunks. Zonder die optie worden gesprekken na afloop nog steeds vastgelegd, maar ziet niemand de kaart voor het inkomende gesprek."
+            "callStatusMonitor": "Kaarten tijdens het overgaan vereisen 'Call Status Monitor' op de PBX-trunks. Zonder die optie worden gesprekken na afloop nog steeds vastgelegd, maar ziet niemand de kaart voor het inkomende gesprek.",
+            "description": "Hiermee meldt de PBX aan AlgaPSA wanneer een gesprek binnenkomt en wanneer het eindigt, zodat gesprekken worden vastgelegd en de technicus ziet wie er belt."
           },
           "extensions": {
             "title": "Toestellen",
@@ -5504,7 +5521,8 @@
             "pbxUser": "PBX-gebruiker",
             "algaUser": "AlgaPSA-gebruiker",
             "unmapped": "Niet gekoppeld",
-            "auto": "gekoppeld op e-mail"
+            "auto": "gekoppeld op e-mail",
+            "description": "Koppel elk Yeastar-toestel aan een AlgaPSA-gebruiker, zodat een gesprek op dat toestel aan die gebruiker wordt getoond en voor die gebruiker wordt vastgelegd."
           }
         }
       },

@@ -107,6 +107,9 @@
       },
       "errors": {
         "notAuthorized": "Dieser Kalenderanbieter hat die OAuth-Autorisierung noch nicht abgeschlossen. Öffnen Sie die Einstellungen, klicken Sie auf „Autorisieren“ und synchronisieren Sie erneut."
+      },
+      "connection": {
+        "description": "Wie dieser Kalender verbunden ist, in welche Richtung er synchronisiert wird und wann er zuletzt synchronisiert wurde."
       }
     },
     "sync": {

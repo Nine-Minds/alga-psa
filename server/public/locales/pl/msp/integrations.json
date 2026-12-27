@@ -768,7 +768,8 @@
             "info": "Do wiadomości",
             "warning": "Ostrzeżenie"
           },
-          "title": "Wymaga uwagi"
+          "title": "Wymaga uwagi",
+          "description": "Co w tej chwili zatrzymuje lub ogranicza synchronizację, od najpilniejszych spraw, każda z krokiem, który ją rozwiązuje."
         },
         "clients": {
           "columns": {
@@ -810,7 +811,9 @@
           "syncFinished": "Synchronizacja klienta {{client}} zakończona.",
           "syncing": "Synchronizowanie…",
           "syncTrackingFailed": "Synchronizacja została uruchomiona, ale ta strona nie mogła śledzić jej do końca. Odśwież stronę, aby zobaczyć najnowszy wynik.",
-          "syncWorkerUnavailable": "Synchronizacja jest w kolejce, ale obecnie nic nie przetwarza kolejki w tle. Uruchomi się, gdy worker wróci; jeśli nadal będzie zablokowana, uruchom ponownie usługę temporal-worker."
+          "syncWorkerUnavailable": "Synchronizacja jest w kolejce, ale obecnie nic nie przetwarza kolejki w tle. Uruchomi się, gdy worker wróci; jeśli nadal będzie zablokowana, uruchom ponownie usługę temporal-worker.",
+          "title": "Przypisani klienci",
+          "description": "Klienci synchronizowani z Microsoft Entra i wynik ich ostatniej synchronizacji. Klienta można zsynchronizować od razu, obejrzeć podgląd zmian lub go odłączyć."
         },
         "connection": {
           "changeAction": "Zmień połączenie",
@@ -822,7 +825,9 @@
           "rotate": "Wymień poświadczenie",
           "validate": "Testuj połączenie",
           "validated": "Połączenie działa.",
-          "validating": "Testowanie…"
+          "validating": "Testowanie…",
+          "detailsDescription": "W jaki sposób AlgaPSA łączy się z Microsoft i z którym tenantem jest połączone.",
+          "permissionsDescription": "Co to połączenie może odczytywać w Microsoft, a czego nigdy nie może zmienić."
         },
         "errors": {
           "loadFailed": "Nie udało się wczytać tego ekranu, więc to, co pokazuje, może być niekompletne.",
@@ -859,7 +864,9 @@
             "all": "Wszystkie przebiegi",
             "manual": "Ręczne",
             "scheduled": "Zaplanowane"
-          }
+          },
+          "title": "Historia synchronizacji",
+          "description": "Każde uruchomienie synchronizacji i wprowadzone przez nie zmiany. Listę można filtrować i wyeksportować do pliku CSV."
         },
         "lastRun": {
           "columns": {
@@ -900,7 +907,8 @@
             "unknown": "Ostatnie uruchomienie {{time}}."
           },
           "title": "Ostatnia synchronizacja",
-          "unavailable": "Nie udało się odczytać historii uruchomień."
+          "unavailable": "Nie udało się odczytać historii uruchomień.",
+          "description": "Co ostatnia synchronizacja zrobiła u każdego klienta: kontakty utworzone, powiązane, zmienione i oznaczone jako nieaktywne."
         },
         "lead": "{{clients}} klientów dopasowanych · połączono przez {{method}}",
         "overwrites": {
@@ -908,7 +916,8 @@
           "inactivateOff": "Wyłączone konta Microsoft pozostają bez zmian.",
           "inactivateOn": "Wyłączone konta Microsoft są oznaczane jako nieaktywne.",
           "none": "Nic nie jest nadpisywane.",
-          "title": "Dozwolone nadpisania"
+          "title": "Dozwolone nadpisania",
+          "description": "Pola kontaktów, które synchronizacja może zastąpić wartościami z Microsoft. Zmienisz je na karcie Reguły pól."
         },
         "schedule": {
           "cadence": {
@@ -937,7 +946,8 @@
           "saveFailed": "Nie udało się zapisać harmonogramu.",
           "saved": "Zapisano harmonogram.",
           "savedPending": "Ustawienie zapisane. Harmonogram zaktualizuje się przy następnym uzgodnieniu przez workera.",
-          "title": "Automatyczna synchronizacja"
+          "title": "Automatyczna synchronizacja",
+          "overviewDescription": "Czy wszyscy przypisani klienci są synchronizowani według harmonogramu i jak często. Zmienisz to na karcie Synchronizacja i harmonogram."
         },
         "sideRail": {
           "runs": "Uruchamia się {{cadence}}",
@@ -1259,7 +1269,8 @@
             "coManagedSeat": "Uzgodnienie stanowiska współzarządzanego",
             "pendingLinkPromotion": "Oczekująca aktywacja powiązania kontaktu"
           }
-        }
+        },
+        "description": "Użytkownicy Microsoft, których synchronizacja nie mogła jednoznacznie dopasować do jednego kontaktu. Każdego można powiązać z istniejącym kontaktem, utworzyć dla niego nowy albo odrzucić."
       },
       "settings": {
         "actions": {
@@ -1452,7 +1463,8 @@
           "empty": "Obecnie żadne tenanty nie są oznaczone jako pominięte.",
           "noPrimaryDomain": "Brak domeny podstawowej",
           "remap": "Zmapuj ponownie",
-          "title": "Pominięte tenanty"
+          "title": "Pominięte tenanty",
+          "description": "Tenanty Microsoft, których postanowiono nie przypisywać do klienta. Pozostają poza każdą synchronizacją do czasu ponownego przypisania."
         },
         "status": {
           "connectionHealth": "Stan połączenia",
@@ -5401,7 +5413,7 @@
           "missingScopes": "Przyznaj wymagane zakresy Zoom Phone.",
           "requestFailed": "Żądanie nie powiodło się. Spróbuj ponownie.",
           "permission": "Potrzebujesz uprawnień do zarządzania ustawieniami systemu.",
-          "heading": "Zoom Phone · OAuth między serwerami"
+          "connectionDescription": "Aplikacja OAuth między serwerami, która łączy AlgaPSA z kontem Zoom, oraz ustawienie, czy dopasowane połączenia i wiadomości głosowe tworzą zgłoszenia."
         },
         "threecx": {
           "label": "3CX",
@@ -5433,7 +5445,8 @@
             "lastChecked": "Ostatnie sprawdzenie",
             "notConnectedHint": "Połącz API centrali powyżej, aby użyć tej funkcji.",
             "usersBlocked": "Rola aplikacji API 3CX nie może odczytywać użytkowników. Nadaj jej potrzebne uprawnienia w 3CX Admin Console > Integrations > API > (app) > Role.",
-            "contactsBlocked": "Rola aplikacji API 3CX nie może zarządzać kontaktami. Nadaj jej potrzebne uprawnienia w 3CX Admin Console > Integrations > API > (app) > Role."
+            "contactsBlocked": "Rola aplikacji API 3CX nie może zarządzać kontaktami. Nadaj jej potrzebne uprawnienia w 3CX Admin Console > Integrations > API > (app) > Role.",
+            "description": "Łączy AlgaPSA z interfejsami API sterowania połączeniami i konfiguracji 3CX. Tego połączenia wymagają wyskakujące okno połączenia, dzwonienie jednym kliknięciem, import historii połączeń i synchronizacja książki telefonicznej."
           },
           "extensions": {
             "title": "Numery wewnętrzne",
@@ -5445,7 +5458,8 @@
             "pbxUser": "Użytkownik centrali",
             "algaUser": "Użytkownik AlgaPSA",
             "unmapped": "Nieprzypisany",
-            "auto": "dopasowano po e-mailu"
+            "auto": "dopasowano po e-mailu",
+            "description": "Przypisz każdy numer wewnętrzny 3CX do użytkownika AlgaPSA, aby połączenia na tym numerze były wyświetlane temu użytkownikowi i zapisywane na jego konto. Tam, gdzie to możliwe, numery są dopasowywane według adresu e-mail."
           },
           "cdr": {
             "title": "Import historii połączeń",
@@ -5483,7 +5497,8 @@
             "email": "E-mail",
             "number": "Numer telefonu",
             "cancel": "Anuluj",
-            "save": "Utwórz kontakt"
+            "save": "Utwórz kontakt",
+            "description": "Kontakty dodane z klienta 3CX, które nie mają jeszcze przypisanego klienta lub adresu e-mail. Wybierz klienta, uzupełnij kontakt lub go odrzuć."
           }
         },
         "yeastar": {
@@ -5506,7 +5521,8 @@
             "lastChecked": "Ostatnie sprawdzenie",
             "notConnectedHint": "Połącz API centrali powyżej, aby użyć tej funkcji.",
             "unreachable": "AlgaPSA nie mogła połączyć się z adresem centrali. Połączenia są nadal zapisywane z webhooka, ale nagrania, mapowanie numerów wewnętrznych i dzwonienie jednym kliknięciem wymagają, aby nasze serwery miały dostęp do centrali.",
-            "refused": "Centrala odrzuciła te dane dostępowe. Sprawdź Client ID i Client Secret aplikacji API."
+            "refused": "Centrala odrzuciła te dane dostępowe. Sprawdź Client ID i Client Secret aplikacji API.",
+            "description": "Łączy AlgaPSA z centralą Yeastar. Tego połączenia wymagają nagrania, lista numerów wewnętrznych i dzwonienie jednym kliknięciem."
           },
           "webhook": {
             "title": "Wysyłanie zdarzeń przez webhook",
@@ -5518,7 +5534,8 @@
             "notVerified": "Jeszcze nie zweryfikowano",
             "verifiedAt": "Zweryfikowano",
             "awaiting": "Oczekiwanie na pierwsze podpisane zdarzenie z centrali.",
-            "callStatusMonitor": "Karty w czasie dzwonienia wymagają włączonej opcji „Call Status Monitor” na trunkach centrali. Bez niej połączenia są nadal zapisywane po zakończeniu, ale nikt nie zobaczy karty połączenia przychodzącego."
+            "callStatusMonitor": "Karty w czasie dzwonienia wymagają włączonej opcji „Call Status Monitor” na trunkach centrali. Bez niej połączenia są nadal zapisywane po zakończeniu, ale nikt nie zobaczy karty połączenia przychodzącego.",
+            "description": "Dzięki temu centrala informuje AlgaPSA, kiedy połączenie dzwoni i kiedy się kończy, więc połączenia są zapisywane, a technik widzi, kto dzwoni."
           },
           "extensions": {
             "title": "Numery wewnętrzne",
@@ -5530,7 +5547,8 @@
             "pbxUser": "Użytkownik centrali",
             "algaUser": "Użytkownik AlgaPSA",
             "unmapped": "Nieprzypisany",
-            "auto": "dopasowano po e-mailu"
+            "auto": "dopasowano po e-mailu",
+            "description": "Przypisz każdy numer wewnętrzny Yeastar do użytkownika AlgaPSA, aby połączenia na tym numerze były wyświetlane temu użytkownikowi i zapisywane na jego konto."
           }
         }
       },

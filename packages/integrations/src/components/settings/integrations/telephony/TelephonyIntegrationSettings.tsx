@@ -238,9 +238,9 @@ export function TelephonyIntegrationSettings() {
 
           <div id="telephony-integrations-active-config">
             {selected === '3cx' ? (
-              <ThreecxIntegrationSettings />
+              <ThreecxIntegrationSettings onChange={load} />
             ) : selected === 'yeastar' ? (
-              <YeastarIntegrationSettings />
+              <YeastarIntegrationSettings onChange={load} />
             ) : selectedProvider?.provider === 'zoom-phone' && selectedProvider.providerAvailability?.enabled ? (
               <ZoomPhoneIntegrationSettings canManage={canManage} onChange={load} />
             ) : selectedProvider?.provider === 'teams-phone' ? (
