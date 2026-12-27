@@ -99439,7 +99439,7 @@
       },
       "delete": {
         "summary": "Delete service",
-        "description": "Deletes a service catalog entry by UUID.",
+        "description": "Deletes a service catalog entry by UUID and removes its external mappings. Returns a conflict with dependency blockers when the entry is in use.",
         "tags": [
           "Services",
           "Service Catalog"
@@ -99499,6 +99499,16 @@
           },
           "404": {
             "description": "Service not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Deletion is blocked by dependencies listed in error.details.dependencies.",
             "content": {
               "application/json": {
                 "schema": {
@@ -100465,7 +100475,7 @@
       },
       "delete": {
         "summary": "Delete product",
-        "description": "Deletes a product catalog entry by UUID.",
+        "description": "Deletes a product catalog entry by UUID and removes its external mappings. Returns a conflict with dependency blockers when the entry is in use.",
         "tags": [
           "Products",
           "Service Catalog"
@@ -100525,6 +100535,16 @@
           },
           "404": {
             "description": "Product not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Deletion is blocked by dependencies listed in error.details.dependencies.",
             "content": {
               "application/json": {
                 "schema": {

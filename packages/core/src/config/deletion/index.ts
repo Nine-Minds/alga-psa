@@ -543,6 +543,7 @@ const countStatusUsage = (
 export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
   client: {
     entityType: 'client',
+    ownedExternalMappingTypes: ['client'],
     supportsInactive: true,
     supportsArchive: false,
     tagEntityType: 'client',
@@ -884,6 +885,7 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
   },
   service: {
     entityType: 'service',
+    ownedExternalMappingTypes: ['service'],
     supportsInactive: true,
     supportsArchive: false,
     dependencies: [
@@ -920,7 +922,11 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
       { type: 'invoice_charge_detail', table: 'invoice_charge_details', foreignKey: 'service_id', label: 'invoice charge detail' },
       { type: 'ticket_material', table: 'ticket_materials', foreignKey: 'service_id', label: 'ticket material' },
       { type: 'ticket_fixed_fee_service', table: 'ticket_fixed_fee_services', foreignKey: 'service_id', label: 'ticket fixed-fee service' },
-      { type: 'project_material', table: 'project_materials', foreignKey: 'service_id', label: 'project material' }
+      { type: 'project_material', table: 'project_materials', foreignKey: 'service_id', label: 'project material' },
+      { type: 'service_configuration', table: 'contract_line_service_configuration', foreignKey: 'service_id', label: 'service configuration' },
+      { type: 'stock_level', table: 'stock_levels', foreignKey: 'service_id', label: 'stock balance' },
+      { type: 'stock_unit', table: 'stock_units', foreignKey: 'service_id', label: 'serialized unit' },
+      { type: 'stock_movement', table: 'stock_movements', foreignKey: 'service_id', label: 'stock movement' }
     ]
   },
   tax_rate: {
@@ -955,6 +961,7 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
   },
   asset: {
     entityType: 'asset',
+    ownedExternalMappingTypes: ['asset'],
     supportsInactive: true,
     supportsArchive: false,
     // Maintenance schedules and ticket-entity links are cascaded by
