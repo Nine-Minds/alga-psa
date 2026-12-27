@@ -42580,7 +42580,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/services/{id}",
     "displayName": "Delete service",
     "summary": "Delete service",
-    "description": "Deletes a service catalog entry by UUID.",
+    "description": "Deletes a service catalog entry by UUID and removes its external mappings. Returns a conflict with dependency blockers when the entry is in use.",
     "tags": [
       "Services",
       "Service Catalog"
@@ -43402,7 +43402,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/products/{id}",
     "displayName": "Delete product",
     "summary": "Delete product",
-    "description": "Deletes a product catalog entry by UUID.",
+    "description": "Deletes a product catalog entry by UUID and removes its external mappings. Returns a conflict with dependency blockers when the entry is in use.",
     "tags": [
       "Products",
       "Service Catalog"
