@@ -26,7 +26,7 @@ import { setUserClientPortfolio } from '@alga-psa/authorization/portfolios/servi
 import { TICKET_STATUS_FILTER_ALL } from '@alga-psa/tickets/lib';
 import type { ITicketListFilters } from '@alga-psa/types';
 
-const ref = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '', user: null as any }));
+const ref = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '', user: null as any, deny: new Set<string>() }));
 
 vi.mock('next/cache', async (importOriginal) => ({ ...(await importOriginal<any>()), revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/db', async (importOriginal) => ({
@@ -41,11 +41,11 @@ vi.mock('@alga-psa/db/tenant', async (importOriginal) => ({
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   withAuth: (action: any) => (...args: any[]) => action(ref.user, { tenant: ref.tenant }, ...args),
-  hasPermission: vi.fn(async () => true),
+  hasPermission: vi.fn(async (_user: unknown, resource: string) => !ref.deny.has(resource)),
   getApiKeyUserOverride: () => null,
   getSession: async () => null,
 }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async (_user: unknown, resource: string) => !ref.deny.has(resource)) }));
 // The report catalog's gate reads the tenant's product and plan from the *admin* connection, which is the
 // configured server database rather than this suite's test database — the one handle these mocks cannot
 // point at the fixture. Both are stood in for so what this suite measures is the client-scope rule the
@@ -60,7 +60,7 @@ vi.mock('@alga-psa/licensing', async (importOriginal) => ({
 }));
 vi.mock('../../../../../packages/user-composition/src/lib/permissions', async (importOriginal) => ({
   ...(await importOriginal<any>()),
-  hasPermission: vi.fn(async () => true),
+  hasPermission: vi.fn(async (_user: unknown, resource: string) => !ref.deny.has(resource)),
 }));
 vi.mock('@alga-psa/tenancy/actions', async (importOriginal) => ({
   ...(await importOriginal<any>()),
@@ -85,7 +85,10 @@ vi.mock('@alga-psa/formatting/avatarUtils', async (importOriginal) => ({
 import { ReportEngine } from '../../../../../packages/reporting/src/lib/reports/core/ReportEngine';
 import { ReportClientScopeRefusedError, type ReportDefinition } from '../../../../../packages/reporting/src/lib/reports/core/types';
 import { executeReport } from '../../../../../packages/reporting/src/lib/reports/actions/executeReport';
-import { getTicketWorkloadReport, getEmailChannelHealthReport } from '../../../../../packages/reporting/src/actions/helpdeskReportActions';
+import { getTicketWorkloadReport, getTicketAgingReport, getTeamPerformanceReport, getEmailChannelHealthReport, getTimeUtilizationReport, getEmployeeUtilizationReport } from '../../../../../packages/reporting/src/actions/helpdeskReportActions';
+import { getProjectHoursReport } from '../../../../../packages/reporting/src/actions/projectReportActions';
+import { clientScopedTenantDb } from '../../../../../packages/reporting/src/lib/reports/clientScope';
+import { searchClientsForPicker } from '../../../../../packages/clients/src/actions/clientPickerActions';
 import { getDeferredRevenueReport } from '../../../../../packages/reporting/src/actions/report-actions/getDeferredRevenueReport';
 import { getRecentClientInvoices } from '../../../../../packages/reporting/src/actions/report-actions/getRecentClientInvoices';
 import { exportClientsToCSV } from '../../../../../packages/clients/src/actions/clientActions';
@@ -106,10 +109,13 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
   const ids = { admin: '', restricted: '', colleague: '', unrestricted: '', board: '', status: '', priority: '', projectStatus: '', period: uuidv4(), sheetRestricted: uuidv4(), sheetUnrestricted: uuidv4() };
   const tickets = { a: uuidv4(), b: uuidv4(), c: uuidv4() };
   const entry: Record<string, string> = {};
+  const projectTasks: Record<string, string> = {};
+  const resourceReaders: Record<string, string> = {};
   const nameOf = (key: 'a' | 'b' | 'c') => `Client ${key.toUpperCase()} ${mark}`;
 
   const asUser = (userId: string) => {
     ref.tenant = tenant;
+    ref.deny.clear();
     ref.user = { user_id: userId, user_type: 'internal', tenant, roles: [{ role_name: 'admin' }], email: `${userId}@example.com` };
   };
   const subject = (userId: string) => ({ user_id: userId, user_type: 'internal', tenant }) as any;
@@ -150,12 +156,13 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     for (const [label, key] of [['A', 'a'], ['B', 'b'], ['C', 'c']] as const) {
       await db('tickets').insert({
         tenant, ticket_id: tickets[key], ticket_number: `T-${mark}-${label}`, title: `Ticket ${label} ${mark}`,
-        client_id: clients[key], contact_name_id: contacts[key], board_id: ids.board, status_id: ids.status, priority_id: ids.priority, entered_by: ids.admin,
+        client_id: clients[key], contact_name_id: contacts[key], board_id: ids.board, status_id: ids.status, priority_id: ids.priority, entered_by: ids.admin, assigned_to: ids.admin, entered_at: db.fn.now(),
       });
       const projectId = uuidv4(); const phaseId = uuidv4(); const wbs = `1${label.charCodeAt(0) - 64}`;
       await db('projects').insert({ tenant, project_id: projectId, project_name: `Project ${label} ${mark}`, client_id: clients[key], status: ids.projectStatus, wbs_code: wbs, project_number: `P-${mark}-${label}`, is_inactive: false });
       await db('project_phases').insert({ tenant, phase_id: phaseId, project_id: projectId, phase_name: `Phase ${label}`, status: 'active', order_number: 1, wbs_code: `${wbs}.1` });
-      await db('project_tasks').insert({ tenant, task_id: uuidv4(), phase_id: phaseId, task_name: `Task ${label} ${mark}`, wbs_code: `${wbs}.1.1` });
+      projectTasks[key] = uuidv4();
+      await db('project_tasks').insert({ tenant, task_id: projectTasks[key], phase_id: phaseId, task_name: `Task ${label} ${mark}`, wbs_code: `${wbs}.1.1` });
     }
 
     await db('time_periods').insert({ tenant, period_id: ids.period, start_date: '2026-01-05', end_date: '2026-01-12' });
@@ -180,6 +187,20 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     await publishBundleRevision(db as any, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: ids.admin });
     await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: ids.restricted, actorUserId: ids.admin });
     await setUserClientPortfolio(db, { tenant, userId: ids.restricted, clientIds: [clients.a, clients.b] });
+
+    for (const resourceType of ['ticket', 'time_entry', 'project', 'billing']) {
+      const userId = await createUser(db, tenant, { user_type: 'internal' });
+      resourceReaders[resourceType] = userId;
+      const bundle = await createAuthorizationBundle(db, { tenant, name: `${resourceType}-only-${mark}`, actorUserId: ids.admin });
+      await upsertBundleRule(db, {
+        tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, resourceType,
+        action: 'read', templateKey: 'selected_clients', actorUserId: ids.admin,
+        ...(resourceType === 'ticket' ? { constraintKey: 'hide_sensitive_fields' } : {}),
+        config: { selectedClientIds: [clients.a], ...(resourceType === 'ticket' ? { redactedFields: ['title', 'client_name'] } : {}) },
+      });
+      await publishBundleRevision(db, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: ids.admin });
+      await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: userId, actorUserId: ids.admin });
+    }
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
@@ -209,6 +230,7 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
   const reportOf = (id: string, metrics: ReportDefinition['metrics']): ReportDefinition => ({
     id, name: id, description: id, category: 'operations', version: '1.0.0', metrics,
     permissions: { roles: ['admin'], resources: [] },
+    dataResources: { tickets: ['ticket'], clients: ['client'], project_tasks: ['project'], time_entries: ['time_entry'] },
   });
   const countOf = async (definition: ReportDefinition, userId: string | null) => {
     const result = await ReportEngine.execute(definition, {}, userId ? { scopeSubject: subject(userId) } : {}, tenant);
@@ -267,8 +289,10 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     const mixed = reportOf('test.mixed', [...ownedTablesReport().metrics, ...undeclared.metrics]);
     expect(await refusalOf(mixed)).toBeInstanceOf(ReportClientScopeRefusedError);
 
-    // The same reports run for the unrestricted user.
-    expect(await countOf(undeclared, ids.unrestricted)).toHaveProperty('lines');
+    // A missing declaration is refused even when the user has no bundle rules.
+    await expect(countOf(undeclared, ids.unrestricted)).rejects.toMatchObject({
+      refusal: { code: 'undeclared_table', table: 'contract_lines' },
+    });
     expect(await countOf(raw, ids.unrestricted)).toHaveProperty('raw');
   }, HOOK_TIMEOUT);
 
@@ -285,13 +309,13 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     expect((ran as any).reportId).toBe('contracts.revenue');
   }, HOOK_TIMEOUT);
 
-  it('narrows the hand-written ticket workload report and refuses reports it cannot narrow', async () => {
+  it('retains client restrictions on native reports', async () => {
     asUser(ids.restricted);
     const restricted: any = await getTicketWorkloadReport(90);
     expect(isRefusal(restricted)).toBe(false);
     expect(restricted.summary.open).toBe(2);
-    expect(isRefusal(await getEmailChannelHealthReport(90))).toBe(true);
-    expect(isRefusal(await getDeferredRevenueReport({ month: '2026-01' }))).toBe(true);
+    expect(isRefusal(await getEmailChannelHealthReport(90))).toBe(false);
+    expect(isRefusal(await getDeferredRevenueReport({ month: '2026-01' }))).toBe(false);
 
     asUser(ids.unrestricted);
     expect(((await getTicketWorkloadReport(90)) as any).summary.open).toBe(3);
@@ -307,6 +331,167 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     asUser(ids.unrestricted);
     expect(isRefusal(await getRecentClientInvoices({ clientId: clients.c }))).toBe(false);
   }, HOOK_TIMEOUT);
+
+
+  it('T011 keeps the replacement credits picker internal, permission-checked and bundle-scoped', async () => {
+    asUser(ids.restricted);
+    ref.user.user_type = 'client';
+    await expect(searchClientsForPicker({ search: mark })).rejects.toThrow();
+    asUser(ids.unrestricted);
+    ref.deny.add('client');
+    await expect(searchClientsForPicker({ search: mark })).rejects.toThrow();
+    asUser(ids.restricted);
+    expect((await searchClientsForPicker({ search: mark })).clients.map((row) => row.client_id).sort())
+      .toEqual([clients.a, clients.b].sort());
+    asUser(ids.unrestricted);
+    expect((await searchClientsForPicker({ search: mark })).clients.map((row) => row.client_id).sort())
+      .toEqual(Object.values(clients).sort());
+  });
+
+  it('T013/T015 applies ticket-only restrictions to aging, workload and team aggregates and redacts details', async () => {
+    asUser(resourceReaders.ticket);
+    const aging = await getTicketAgingReport(90);
+    expect(aging).toMatchObject({
+      summary: { open: 1 },
+      oldestOpenTickets: [{ ticketId: tickets.a }],
+    });
+    if (!('byAge' in aging)) throw new Error('Expected ticket aging');
+    expect(aging.oldestOpenTickets[0]).not.toHaveProperty('title');
+    expect(aging.oldestOpenTickets[0]).not.toHaveProperty('clientName');
+    expect(aging.byAge.reduce((total, row) => total + row.count, 0)).toBe(1);
+    expect(aging.byResponseState.reduce((total, row) => total + row.count, 0)).toBe(1);
+    expect(await getTicketWorkloadReport(90)).toMatchObject({ summary: { open: 1 }, byAssignee: [{ count: 1 }] });
+    expect(await getTeamPerformanceReport(90)).toMatchObject({
+      summary: { openAssignedTickets: 1 },
+      openByAssignee: [{ count: 1 }],
+    });
+    ref.deny.add('ticket');
+    expect(await getTicketAgingReport(90)).toHaveProperty('permissionError');
+    asUser(ids.unrestricted);
+    expect(await getTicketAgingReport(90)).toMatchObject({ summary: { open: 3 } });
+    expect(await getTeamPerformanceReport(90)).toMatchObject({ summary: { openAssignedTickets: 3 } });
+  });
+
+  it('T014 intersects the ticket relation and the client scope, and refuses unmapped roots even on the fast path', async () => {
+    expect(await countOf(ownedTablesReport(), resourceReaders.ticket)).toMatchObject({ tickets: 1, clients: 3, ticketsWithClient: 1 });
+    const conflicting = await createUser(db, tenant, { user_type: 'internal' });
+    const bundle = await createAuthorizationBundle(db, { tenant, name: `intersection-${mark}`, actorUserId: ids.admin });
+    for (const [resourceType, clientId] of [['ticket', clients.a], ['client', clients.b]] as const) {
+      await upsertBundleRule(db, {
+        tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
+        resourceType, action: 'read', templateKey: 'selected_clients', config: { selectedClientIds: [clientId] },
+        actorUserId: ids.admin,
+      });
+    }
+    await publishBundleRevision(db, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: ids.admin });
+    await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: conflicting, actorUserId: ids.admin });
+    expect(await countOf(ownedTablesReport(), conflicting)).toMatchObject({ tickets: 0, clients: 1, ticketsWithClient: 0 });
+
+    asUser(ids.unrestricted);
+    const reportDb = await clientScopedTenantDb(db, tenant, ref.user, {
+      reportId: 'test.missing-resource',
+      dataResources: { tickets: ['ticket'] },
+    });
+    expect(() => reportDb.table('time_entries')).toThrow(/no applicable report resource/);
+  });
+
+  it('T014 rejects an unknown resource and shares one tenant probe on the unrestricted path', async () => {
+    const unbundledTenant = await createTenant(db, `Unbundled reports ${mark}`);
+    const userId = await createUser(db, unbundledTenant, { user_type: 'internal' });
+    const user = { user_id: userId, user_type: 'internal' };
+    const statements: string[] = [];
+    const record = ({ sql }: { sql: string }) => statements.push(sql);
+    db.on('query', record);
+    try {
+      const reportDb = await clientScopedTenantDb(db, unbundledTenant, user, {
+        reportId: 'test.unbundled',
+        dataResources: { tickets: ['ticket'], time_entries: ['time_entry'] },
+      });
+      expect(statements).toHaveLength(1);
+      expect(reportDb.table('tickets').toSQL().bindings).toEqual([unbundledTenant]);
+      expect(reportDb.table('time_entries').toSQL().bindings).toEqual([unbundledTenant]);
+      expect(statements).toHaveLength(1);
+
+      await expect(clientScopedTenantDb(db, unbundledTenant, user, {
+        reportId: 'test.unknown-resource',
+        dataResources: { tickets: ['unknown' as 'ticket'] },
+      })).rejects.toMatchObject({ refusal: { code: 'not_client_attributable' } });
+      expect(statements).toHaveLength(1);
+    } finally {
+      db.removeListener('query', record);
+      await db('users').where({ tenant: unbundledTenant, user_id: userId }).del();
+      await db('tenants').where({ tenant: unbundledTenant }).del();
+    }
+  });
+
+  it('T019 scopes both utilization reports to time-entry bundle rules without a client rule', async () => {
+    const range = { from: '2026-01-05', to: '2026-01-12' };
+    asUser(resourceReaders.time_entry);
+    expect(await getTimeUtilizationReport(range)).toMatchObject({ summary: { entries: 1, totalHours: 1 }, byUser: [{ totalHours: 1 }] });
+    expect(await getEmployeeUtilizationReport(range)).toMatchObject({ summary: { totalWorkedHours: 1 } });
+    asUser(ids.unrestricted);
+    expect(await getTimeUtilizationReport(range)).toMatchObject({ summary: { entries: 5, totalHours: 5 } });
+    expect(await getEmployeeUtilizationReport(range)).toMatchObject({ summary: { totalWorkedHours: 5 } });
+  });
+
+  it('T020 scopes email aggregates and channel stats through tickets while preserving providers', async () => {
+    const provider = uuidv4();
+    await db('email_providers').insert({
+      id: provider, tenant, provider_type: 'microsoft', provider_name: 'Support inbox', mailbox: 'inbox@example.test',
+    });
+    await db('email_processed_messages').insert([
+      { tenant, provider_id: provider, message_id: uuidv4(), ticket_id: tickets.a, processing_status: 'success', processed_at: db.fn.now() },
+      { tenant, provider_id: provider, message_id: uuidv4(), ticket_id: tickets.b, processing_status: 'failed', processed_at: db.fn.now() },
+    ]);
+    asUser(resourceReaders.ticket);
+    expect(await getEmailChannelHealthReport(90)).toMatchObject({
+      summary: { totalChannels: 1, processedEmails: 1, failedEmails: 0 },
+      channels: [{ processedEmails: 1, failedEmails: 0 }],
+    });
+    asUser(ids.unrestricted);
+    expect(await getEmailChannelHealthReport(90)).toMatchObject({ summary: { totalChannels: 1, processedEmails: 2, failedEmails: 1 } });
+    await db('email_processed_messages').where({ tenant, provider_id: provider }).del();
+    await db('email_providers').where({ tenant, id: provider }).del();
+  });
+
+  it('T021 scopes project and phase results and separately scopes their time entries', async () => {
+    await insertEntry('projectA', ids.restricted, ids.sheetRestricted, 'project_task', projectTasks.a, 10);
+    await insertEntry('projectB', ids.restricted, ids.sheetRestricted, 'project_task', projectTasks.b, 11);
+    try {
+      asUser(resourceReaders.project);
+      expect(await getProjectHoursReport()).toMatchObject({ summary: { projects: 1, actualHours: 1 }, projects: [{ phases: [{ actualHours: 1 }] }] });
+      asUser(resourceReaders.time_entry);
+      expect(await getProjectHoursReport()).toMatchObject({ summary: { projects: 3, actualHours: 1 } });
+      asUser(ids.unrestricted);
+      expect(await getProjectHoursReport()).toMatchObject({ summary: { projects: 3, actualHours: 2 } });
+    } finally {
+      await db('time_entries').where({ tenant }).whereIn('entry_id', [entry.projectA, entry.projectB]).del();
+    }
+  });
+
+  it('T022 limits deferred revenue to permitted billing clients', async () => {
+    for (const [clientId, amount] of [[clients.a, 500], [clients.b, 1300]] as const) {
+      const transactionId = uuidv4();
+      await db('transactions').insert({
+        tenant, client_id: clientId, transaction_id: transactionId, type: 'credit_issuance', amount,
+        created_at: '2026-01-05T10:00:00Z', status: 'completed', currency_code: 'USD',
+      });
+      await db('credit_tracking').insert({
+        tenant, client_id: clientId, transaction_id: transactionId, amount, remaining_amount: amount,
+        created_at: '2026-01-05T10:00:00Z', currency_code: 'USD',
+      });
+    }
+    asUser(resourceReaders.billing);
+    const restricted = await getDeferredRevenueReport({ month: '2026-01' });
+    expect(restricted).toMatchObject({
+      sections: [{ totals: { credits: { closing: 500 } }, clients: [{ clientId: clients.a }] }],
+    });
+    asUser(ids.unrestricted);
+    const unrestricted = await getDeferredRevenueReport({ month: '2026-01' });
+    expect(unrestricted).toMatchObject({
+      sections: [{ totals: { credits: { closing: 1800 } }, clients: expect.arrayContaining([expect.objectContaining({ clientId: clients.b })]) }],
+    });
+  });
 
   // ------------------------------------------------------------------ F027: exports
 

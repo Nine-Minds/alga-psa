@@ -1,0 +1,407 @@
+[
+  {
+    "id": "F001",
+    "description": "Portal appointment booking candidates (open tickets) are narrowed by the contact visibility context so tickets hidden by contact-scoped or board visibility groups are not returned",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "Per-area fix approach > Appointments",
+      "The shared mechanism"
+    ],
+    "fingerprint": "packages/client-portal/src/actions/client-portal-actions/appointmentRequestActions.ts#getAvailableServicesAndTickets",
+    "sourceCardId": "865ec913-d1cf-59ac-be74-b82361d7f992",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/client-portal/src/actions/client-portal-actions/appointmentRequestActions.ts:1541-1643 getAvailableServicesAndTickets (ticket query at 1609-1619 filters only client_id and closed_at, limit 50). Source cited 1541-1583,1609-1635; function still present and unchanged on origin/main 2026-11-12. Browser caller: RequestAppointmentModal.tsx.",
+    "suggestedFix": "Resolve the caller's ContactVisibilityContext (getClientContactVisibilityContext) and apply the same ticket visibility query used by the client-ticket surface (applyTicketVisibilityFilter with the portal column mapping, as in client-tickets.ts getClientTickets/resolveVisibleTicket) before returning booking candidates. Reuse a shared visible-ticket query rather than maintaining a client_id-only appointment-specific query. A restricted portal user must not be able to enumerate tickets belonging to other contacts or hidden boards.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F002",
+    "description": "disableClientPortalAutopay binds the supplied billingProfileId to the caller-derived client (loaded with both billing_profile_id and client_id) and enforces the portal billing permission before calling the autopay bridge",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "The shared mechanism > 1",
+      "Per-area fix approach > Client-portal payments"
+    ],
+    "fingerprint": "packages/client-portal/src/actions/account.ts#disableClientPortalAutopay",
+    "sourceCardId": "3fd0ed39-254d-51ea-bfe3-3f3868a3642a",
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "packages/client-portal/src/actions/account.ts:475-482 disableClientPortalAutopay (permitted-profile check at 479-480 only rejects when getPermittedBillingProfileIds returns a non-null set; helper in client-portal-actions/clientBillingProfileAccess.ts returns null for \"unrestricted within my client\"; bridge packages/billing/src/services/autopayBridge.ts:75-80 performs no authorization). Browser caller: PaymentMethodsTab.tsx. Still present on origin/main.",
+    "suggestedFix": "Before calling the bridge, load the billing profile using both billing_profile_id and the caller-derived clientId and reject a mismatch. Enforce the portal billing permission as well, and centralize this ownership-plus-permission gate for every autopay profile operation.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "removePaymentMethod requires the shared billing-read permission (hasClientBillingReadPermission) before reading or deleting a saved payment method, while keeping the existing client and billing-profile ownership checks",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "The shared mechanism > 1",
+      "Per-area fix approach > Client-portal payments"
+    ],
+    "fingerprint": "packages/client-portal/src/actions/account.ts#removePaymentMethod",
+    "sourceCardId": "3fd0ed39-254d-51ea-bfe3-3f3868a3642a",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/client-portal/src/actions/account.ts:409-422 removePaymentMethod (and getPaymentMethods 364-407 for the listing half). Navigation gate for reference: clientUserActions.ts hasPermission(user,\"billing\",\"read\"). Still present on origin/main.",
+    "suggestedFix": "Require the shared hasClientBillingReadPermission gate inside both listing and mutation actions before reading or changing payment data. Keep the existing client and billing-profile ownership checks, and place the permission check in a shared billing-action boundary so every payment/autopay action uses it.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F004",
+    "description": "fetchClientsForDropdown requires an MSP/internal principal and the intended client read permission (or runs through the full authorization compiler including built-in same_client rules) so portal users cannot enumerate every tenant client id and name",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "Per-area fix approach > Reporting",
+      "Security / Permissions"
+    ],
+    "fingerprint": "packages/reporting/src/actions/clientDropdownActions.ts#fetchClientsForDropdown",
+    "sourceCardId": "f23ca215-c76c-5ac7-8a6e-599ae6e076a4",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/reporting/src/actions/clientDropdownActions.ts:12-29 fetchClientsForDropdown (now narrows through createClientScopeContext(...).narrowing(\"client\",\"clients\") at 17-19, but still has no user_type or client:read check; createClientScopeContext in packages/authorization/src/clientScopeAuthorization.ts compiles bundle rules only, builtinRules: [] at ~line 127, and returns UNNARROWED when the tenant has no published assignment). Callers are MSP screens (billing CreditsTable). Still present on origin/main.",
+    "suggestedFix": "Require the action's intended permission and MSP/internal principal type, or run the query through the complete authorization compiler including built-in same_client rules. Do not expose this reporting dropdown to portal users merely because they are authenticated.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F005",
+    "description": "Report client-scope planning resolves and intersects the read scope of every resource each report root/anchor actually represents (ticket, time_entry, project, ...) instead of deriving one global scope from the client resource; hand-written reports declare their data resources and use the same planner",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "The shared mechanism > 3",
+      "Per-area fix approach > Reporting"
+    ],
+    "fingerprint": "packages/reporting/src/lib/reports/clientScope/reportClientScope.ts#resolveReportClientScope",
+    "sourceCardId": "668c63f2-2c18-5d0e-ab08-e838548a6168",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/reporting/src/lib/reports/clientScope/reportClientScope.ts:54-112 resolveReportClientScope (resolveClientReadScope called with resourceType \"client\" at 58-64; applyOne maps that one rule set onto every table at 69-90); clientScopedTenantDb in narrowedTenantDb.ts and planQueryNarrowing in queryPlan.ts feed it. Source cited 61; file moved on current main (origin/main, not local main). Still present.",
+    "suggestedFix": "Plan authorization by the actual resources represented by each report root and anchor, resolving and intersecting every applicable resource read scope. Hand-written reports should declare their data resources and use the same general planner rather than deriving a global scope from client.read.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F006",
+    "description": "The shared per-client report authorization (clientOutOfScopeError) resolves and compares a portal user's client to the requested client id and fails closed when identity is unavailable, instead of returning success for every client-type user",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "The shared mechanism > 3",
+      "Per-area fix approach > Reporting"
+    ],
+    "fingerprint": "packages/reporting/src/actions/report-actions/reportingActionErrors.ts#clientOutOfScopeError",
+    "sourceCardId": "c9c7f09f-7f5d-55d8-a560-51e5ba22693b",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/reporting/src/actions/report-actions/reportingActionErrors.ts:87-97 clientOutOfScopeError (line 93 `if (user.user_type === \"client\") return null`). Callers: getHoursByServiceType.ts:56-58, getRemainingBucketUnits.ts:60-62, getUsageDataMetrics.ts:51-53, getRecentClientInvoices.ts:65-67 (the last has its own own-client branch at 46-63 which is the model). Still present on origin/main.",
+    "suggestedFix": "Make the shared per-client authorization mechanism resolve and compare a portal user's client before permitting the requested client ID, failing closed when identity is unavailable. Also require the appropriate reports, billing, or time-entry read permission in each action before querying.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F007",
+    "description": "getTicketAgingReport requires ticket:read for ticket-detail output, applies the canonical ticket read relation (createTicketReadScope) to every aggregate and detail query, and projects detailed rows through the standard redaction mechanism",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "The shared mechanism > 3",
+      "Per-area fix approach > Reporting"
+    ],
+    "fingerprint": "packages/reporting/src/actions/helpdeskReportActions.ts#getTicketAgingReport",
+    "sourceCardId": "7df42b74-bf57-5202-a527-124fcadb8b05",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/reporting/src/actions/helpdeskReportActions.ts:577-677 getTicketAgingReport. On current main it now goes through clientScopedTenantDb (583) which applies CLIENT narrowing only; there is still no ticket:read check (assertCanReadReports at 155-162 is reports:read only), no ticket resource read scope on the three queries (589-623) and no redaction on the oldest-open-ticket rows (647-669). Canonical pieces to reuse: createTicketReadScope in packages/authorization/src/ticketScopeAuthorization.ts, projectReadableRecord(\"ticket\", ...) as in packages/tickets optimizedTicketActions.ts. Partially addressed on main, so re-verify.",
+    "suggestedFix": "Require ticket:read for ticket-detail report output, apply the canonical ticket read relation to every aggregate and detail query, and project detailed rows through the standard redaction mechanism.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F008",
+    "description": "Portal quote acceptance is bound to the quote content the client reviewed: the rendered content fingerprint is sent with acceptance, the quote and its item rows are locked, the same projection is recomputed inside the decision transaction, and a mismatch returns a changed/reload result before selections or acceptance are persisted. The fingerprint compare and both row locks happen inside the same decision transaction (lock quote row, then item rows, then recompute the client-visible projection, then compare), so an item edit committed after the client loaded the page but before the lock is detected",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "The shared mechanism > 2",
+      "Per-area fix approach > Client-portal billing reads"
+    ],
+    "fingerprint": "packages/client-portal/src/actions/client-portal-actions/client-billing.ts#acceptClientQuote",
+    "sourceCardId": "00eeecb2-4bbe-53d6-b7b7-ab9f66e2f999",
+    "category": "other",
+    "severity": "medium",
+    "location": "packages/client-portal/src/actions/client-portal-actions/client-billing.ts:587-618 acceptClientQuote (now delegates to decideQuote with actor kind portal_user and only selected optional item ids). packages/billing/src/services/quoteDecisionService.ts:154-193 authorizeActor / decideInTransaction ~318+ has no content check for the portal actor. UI: packages/client-portal/src/components/billing/QuoteDetailPage.tsx:~163 calls acceptClientQuote(quote.quote_id, selectedIds). Reference implementation: packages/billing/src/services/quoteLinkDecisionService.ts:252-282 and computePublicQuoteFingerprint in publicQuoteView.ts:239. Mutable sent quotes: packages/billing/src/actions/quoteActions.ts updateQuote (888+), updateQuoteItem (1145+). Still present.",
+    "suggestedFix": "Use a shared canonical quote-view fingerprint for every decision channel. Send the rendered fingerprint with portal acceptance, lock both the quote and its item rows, recompute the same projection inside the decision transaction, and reject with a changed/reload result unless it matches before persisting selections or acceptance.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F009",
+    "description": "getRecentActivity evaluates the shared client billing-read policy before issuing any invoice or quote query and omits financial activity when authorization is absent",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "Per-area fix approach > Dashboard"
+    ],
+    "fingerprint": "packages/client-portal/src/actions/client-portal-actions/dashboard.ts#getRecentActivity",
+    "sourceCardId": "e3a39da9-faea-5865-8e1e-b3bfefabda20",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/client-portal/src/actions/client-portal-actions/dashboard.ts:303-564 getRecentActivity (invoice query 378-400, quote query 420-428, descriptions 497-518); hasClientProjectReadPermission at 320 is the existing pattern for a role gate on this action. UI: packages/client-portal/src/components/dashboard/ClientDashboard.tsx calls it unconditionally (~264-288). Still present on origin/main.",
+    "suggestedFix": "Evaluate the shared client billing-read policy inside the dashboard transaction before issuing any invoice or quote query, and omit financial activity when authorization is absent. Apply the same capability result to related dashboard metrics and UI composition so every dashboard financial projection is governed by the canonical billing policy.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F010",
+    "description": "getClientQuotes applies one client-quote publication policy (durable sent/publication state) at query time so pending_approval and approved-but-unsent quotes are absent from the list, and the same policy governs detail, PDF download and location lookups",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "The shared mechanism > 2",
+      "Per-area fix approach > Client-portal billing reads"
+    ],
+    "fingerprint": "packages/client-portal/src/actions/client-portal-actions/client-billing.ts#getClientQuotes",
+    "sourceCardId": "5bdfc9c2-a1a6-5581-a742-0ff70214c30f",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/client-portal/src/actions/client-portal-actions/client-billing.ts:482-514 getClientQuotes (JS filter `quote.status !== \"draft\"` at 505 after Quote.listByClient); related: getAuthorizedClientQuote 131-157 -> authorizePortalUserForQuote in packages/billing/src/services/quoteDecisionService.ts:90-117 (excludes only drafts and templates at 108), downloadClientQuotePdf 1207-1267, getLocationsForClientQuote 1288-1321. Publication reference: sendQuote in packages/billing/src/actions/quoteActions.ts (~1901+) transitions to sent. Still present.",
+    "suggestedFix": "Create one client-quote publication policy based on the durable sent/publication state and apply it at query time in listByClient, getAuthorizedClientQuote, PDF download, and related location/detail actions. Pending-approval and approved-but-unsent quotes must be absent from lists and indistinguishable from nonexistent quotes in direct requests. Add behavioral tests covering list, detail, and PDF denial before send and access after send.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "getClientQuoteById returns a dedicated client-portal quote DTO built through explicit column allow-lists, excluding internal_notes, cost/cost_currency, created_by/updated_by and quote activities, while keeping the tax preview value on the client-safe item DTO",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "The shared mechanism > 2",
+      "Per-area fix approach > Client-portal billing reads"
+    ],
+    "fingerprint": "packages/client-portal/src/actions/client-portal-actions/client-billing.ts#getClientQuoteById",
+    "sourceCardId": "5bdfc9c2-a1a6-5581-a742-0ff70214c30f",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/client-portal/src/actions/client-portal-actions/client-billing.ts:516-585 getClientQuoteById (returns updatedQuote from Quote.getById wholesale at 552-575; tax preview added at 557-573). Model hydration: packages/billing/src/models/quote.ts getById, quoteItem.ts listByQuoteId; types IQuote/IQuoteItem in packages/types/src/interfaces/quote.interfaces.ts. Existing allow-list to build on: packages/billing/src/services/publicQuoteView.ts PUBLIC_QUOTE_FIELDS / PUBLIC_QUOTE_ITEM_FIELDS (its header comment notes the portal action has no client-facing projection). Still present.",
+    "suggestedFix": "Replace the internal IQuote return type with a dedicated client-portal quote DTO built through explicit column allowlists. Exclude internal_notes, cost/cost_currency, created_by/updated_by, and quote activities; if any activity is intentionally client-visible, map only explicitly approved event fields. Preserve the new tax preview value only on the client-safe item DTO and add a behavioral serialization test proving sensitive fields are absent.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F012",
+    "description": "getCurrentUsage fails closed with hasClientBillingReadPermission before querying and returns dedicated portal DTOs selected through explicit column allow-lists (no bucket_usage * or service_catalog *; no cost, cost_currency, vendor, manufacturer, tenant/audit fields)",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "Per-area fix approach > Client-portal billing reads"
+    ],
+    "fingerprint": "packages/client-portal/src/actions/client-portal-actions/client-billing.ts#getCurrentUsage",
+    "sourceCardId": "5bdfc9c2-a1a6-5581-a742-0ff70214c30f",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/client-portal/src/actions/client-portal-actions/client-billing.ts:1146-1200 getCurrentUsage (only client derivation at 1154; `select(\"*\")` on bucket_usage at 1163-1171; `select(\"service_catalog.*\")` at 1174-1183). IService fields: packages/types/src/interfaces/billing.interfaces.ts (~622-644). Still present.",
+    "suggestedFix": "Fail closed with hasClientBillingReadPermission before querying usage, and return dedicated portal DTOs selected through explicit column allowlists rather than bucket_usage `*` and service_catalog `*`. Exclude cost, cost_currency, vendor, manufacturer, tenant/audit fields, and unrelated catalog metadata. Add behavioral tests showing a contact without billing-read receives a permission error and an authorized response contains no MSP-only commercial fields.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "Shared portal principal boundary: one helper resolves the client from the session contact (fail closed), optionally requires billing-read, and returns the clientId; plus assertBillingProfileOwnedByClient (profile loaded by id AND client). Used by every payment/autopay/billing action in this plan",
+    "implemented": false,
+    "prdRefs": [
+      "The shared mechanism > 1"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "3fd0ed39-254d-51ea-bfe3-3f3868a3642a",
+    "category": "authz",
+    "severity": "high",
+    "location": "New helper in packages/client-portal/src/actions/ (reuse getClientIdFromPortalUser / hasClientBillingReadPermission from packages/billing/src/lib/clientPortalAccess.ts and getPermittedBillingProfileIds from client-portal-actions/clientBillingProfileAccess.ts)",
+    "suggestedFix": "Infrastructure for F002/F003/F012/F014/F015: centralize the ownership-plus-permission gate (source card 3fd0ed39 asks to place the permission check in a shared billing-action boundary so every payment/autopay action uses it). Do not create a near-duplicate of the existing helpers; compose them.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F014",
+    "description": "getPaymentMethods requires billing-read before returning payment-method ids and card metadata (the listing half of the removePaymentMethod finding)",
+    "implemented": false,
+    "prdRefs": [
+      "Problem",
+      "Per-area fix approach > Client-portal payments"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "3fd0ed39-254d-51ea-bfe3-3f3868a3642a",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/client-portal/src/actions/account.ts:364-407 getPaymentMethods",
+    "suggestedFix": "Require the shared hasClientBillingReadPermission gate inside both listing and mutation actions before reading or changing payment data (source card 3fd0ed39 finding 2). A role without billing access gets a permission error, not an empty list that still reveals the call succeeded.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F015",
+    "description": "Sibling payment/autopay actions use the same gate: getClientPortalAutopayProfile (profile overview is fetched by id with no client binding), setDefaultPaymentMethod, startClientPortalCardSetup, completeClientPortalCardSetup, enrollClientPortalAutopay require billing-read and a caller-client-owned profile/method",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Client-portal payments",
+      "The shared mechanism > 1"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "3fd0ed39-254d-51ea-bfe3-3f3868a3642a",
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "packages/client-portal/src/actions/account.ts:424-521 (startClientPortalCardSetup 424, completeClientPortalCardSetup 437, getClientPortalAutopayProfile 450-457 which calls getAutopayProfileOverview(tenant, billingProfileId) without an ownership check, enrollClientPortalAutopay 459-473, setDefaultPaymentMethod 484-521)",
+    "suggestedFix": "Centralize this ownership-plus-permission gate for every autopay profile operation (source card 3fd0ed39 finding 1) and place the permission check in a shared billing-action boundary so every payment/autopay action uses it. Found while tracing: getClientPortalAutopayProfile has the same unbound-profile shape as disableClientPortalAutopay; others already check ownership and need only the permission.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F016",
+    "description": "The portal quote list (getClientQuotes) returns a list DTO built from an explicit allow-list instead of Quote.listByClient rows (q.*), so internal_notes and other MSP-only columns are not serialized",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Client-portal billing reads",
+      "The shared mechanism > 2"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "5bdfc9c2-a1a6-5581-a742-0ff70214c30f",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/billing/src/models/quote.ts:241-260 listByClient selects q.*; packages/client-portal/src/actions/client-portal-actions/client-billing.ts:504-505 returns those rows",
+    "suggestedFix": "Same remedy as getClientQuoteById (source card 5bdfc9c2 finding 2): explicit column allowlists in a dedicated client-portal DTO; exclude internal_notes, cost/cost_currency, created_by/updated_by/accepted_by, ids of other entities, and activities. Add a serialization test for the list.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F017",
+    "description": "Shared quote publication policy helper (single predicate over durable sent state) used by listByClient (portal), authorizePortalUserForQuote, PDF, locations, the portal decision path and dashboard quote activity",
+    "implemented": false,
+    "prdRefs": [
+      "The shared mechanism > 2"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "5bdfc9c2-a1a6-5581-a742-0ff70214c30f",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/models/quote.ts (listByClient), packages/billing/src/services/quoteDecisionService.ts:90-117 authorizePortalUserForQuote, packages/client-portal/.../dashboard.ts:420-428",
+    "suggestedFix": "Infrastructure for F010 (source card 5bdfc9c2 finding 1): one client-quote publication policy applied at query time everywhere the client reads a quote. Choose the exact set of post-send statuses from the status model (QuoteStatus in packages/types quote.interfaces.ts) and sent_at; do not use `status !== draft`.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F018",
+    "description": "Quote view fingerprint plumbed end to end for the portal: getClientQuoteById returns the fingerprint of the client-visible projection, QuoteDetailPage sends it with accept (and reject), decideQuote for the portal actor locks quote + item rows and compares before persisting; missing fingerprint is rejected; UI handles the changed/reload result",
+    "implemented": false,
+    "prdRefs": [
+      "The shared mechanism > 2",
+      "Per-area fix approach > Client-portal billing reads",
+      "UX / UI Notes"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "00eeecb2-4bbe-53d6-b7b7-ab9f66e2f999",
+    "category": "other",
+    "severity": "medium",
+    "location": "packages/billing/src/services/publicQuoteView.ts:222-246, quoteDecisionService.ts (decideInTransaction ~318+), quoteLinkDecisionService.ts:252-282 (reference), client-billing.ts:587-656, packages/client-portal/src/components/billing/QuoteDetailPage.tsx",
+    "suggestedFix": "Source card 00eeecb2: use a shared canonical quote-view fingerprint for every decision channel. The portal DTO (F011) and the fingerprinted projection must be the same client-visible allow-list so the signature binds to what was rendered. Extend DecideQuoteInput with an expected fingerprint for portal actors (and a new QuoteDecisionResult variant for changed); keep the lock ordering the email-link service documents.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F019",
+    "description": "getDashboardMetrics does not return invoice-state counts (pendingInvoices) to contacts without billing-read, and the dashboard UI composes financial tiles/feed from the same billing capability",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Dashboard"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "e3a39da9-faea-5865-8e1e-b3bfefabda20",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/client-portal/src/actions/client-portal-actions/dashboard.ts:178-301 getDashboardMetrics (invoices count at 245-252); packages/client-portal/src/components/dashboard/ClientDashboard.tsx",
+    "suggestedFix": "Source card e3a39da9: apply the same capability result to related dashboard metrics and UI composition so every dashboard financial projection is governed by the canonical billing policy.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F020",
+    "description": "Audit and fix sibling hand-written reports (ticket workload, team performance, time utilization, email channel health, employee utilization, project reports, deferred revenue) so each declares and enforces the resources it reads, not only the client scope. Pinned resource mapping to verify first: ticket workload and team performance read tickets (resource ticket); time utilization and employee utilization read time_entries (resource time_entry); email channel health reads email_processed_messages joined to tickets (resource ticket; email_providers stays a declared passthrough); project reports read projects, project_phases, project_tasks and time_entries (resources project and time_entry); deferred revenue reads invoice/billing data (the billing resource the planner catalogues, billing:read)",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Reporting",
+      "The shared mechanism > 3"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "668c63f2-2c18-5d0e-ab08-e838548a6168",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/reporting/src/actions/helpdeskReportActions.ts (assertCanReadReports at 155; clientScopedTenantDb calls at ~170, 583, 698), projectReportActions.ts, report-actions/getDeferredRevenueReport.ts",
+    "suggestedFix": "Hand-written reports should declare their data resources and use the same general planner rather than deriving a global scope from client.read (source card 668c63f2). Apply per report; record per report whether it reads tickets, time entries, projects, invoices.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F021",
+    "description": "Report planner infrastructure: a report/query definition declares its data resources; the planner resolves each resource read scope (resolveClientReadScope with that resourceType or the resource read scope helper), intersects them per anchor, and refuses (fails closed) any table/resource it cannot map",
+    "implemented": false,
+    "prdRefs": [
+      "The shared mechanism > 3"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "668c63f2-2c18-5d0e-ab08-e838548a6168",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/reporting/src/lib/reports/clientScope/{reportClientScope,queryPlan,narrowedTenantDb,ownershipPredicate,refusal}.ts, lib/reports/core/ReportEngine.ts and types.ts; packages/authorization/src/clientReadScope.ts",
+    "suggestedFix": "Infrastructure for F005/F007/F020: extend ReportClientScope so narrowTable/narrowAnchors take the resource for the table, reuse the existing refusal types, keep the single cached tenant probe fast path for tenants with no published assignment.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F022",
+    "description": "getRecentClientInvoices for a portal principal also requires billing-read and does not return draft invoices (verify): its own-client check is correct but the role permission and draft exclusion that the portal invoice actions enforce are not applied",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Reporting"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "c9c7f09f-7f5d-55d8-a560-51e5ba22693b",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/reporting/src/actions/report-actions/getRecentClientInvoices.ts:32-130 (portal own-client branch 46-63; invoice query 83-104 has no finalized/draft filter)",
+    "suggestedFix": "Source card c9c7f09f: require the appropriate billing read permission in each action before querying; getRecentClientInvoices is cited as the model for the own-client check, so apply the permission and draft exclusion there too if a portal caller can reach it. Confirm whether any portal screen calls it (current callers found are MSP screens).",
+    "verifyFirst": true
+  },
+  {
+    "id": "F023",
+    "description": "Appointment create, update and by-ticket lookup validate a supplied ticket id against the same visibility-filtered ticket query, not only client ownership",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Appointments"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "865ec913-d1cf-59ac-be74-b82361d7f992",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/client-portal/src/actions/client-portal-actions/appointmentRequestActions.ts:434-448 (create), 871-887 (update), 1693-1768 getAppointmentRequestsByTicketId (ticket check 1725-1737)",
+    "suggestedFix": "Reuse a shared visible-ticket query rather than maintaining client_id-only appointment-specific queries (source card 865ec913). These sibling paths accept a ticket id and check only tickets.client_id = caller client, so a restricted contact can attach to or read appointment requests for a hidden ticket of their client.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F024",
+    "description": "Shared portal-visible-ticket helper extracted from client-tickets.ts (getClientContactVisibilityContext + applyTicketVisibilityFilter with the portal column mapping) and used by the ticket list/detail surfaces and the appointment actions",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Appointments",
+      "The shared mechanism"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "865ec913-d1cf-59ac-be74-b82361d7f992",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/client-portal/src/actions/client-portal-actions/client-tickets.ts:170-216 (resolveVisibleTicket), 218-338 (getClientTickets), appointmentRequestActions.ts",
+    "suggestedFix": "Infrastructure for F001/F023: one shared visible-ticket query (source card 865ec913). Do not copy the filter call into the appointment file.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F025",
+    "description": "getHoursByServiceType, getRemainingBucketUnits and getUsageDataMetrics each require the appropriate resource read permission (time entry, billing/contract, usage) before querying, in addition to the own-client/in-scope check. Pinned default mapping: hours requires time_entry:read; buckets, usage and recent invoices require billing:read (verify against the MSP contract-line dashboard roles).",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > Reporting",
+      "Open Questions"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "c9c7f09f-7f5d-55d8-a560-51e5ba22693b",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/reporting/src/actions/report-actions/getHoursByServiceType.ts:42-121, getRemainingBucketUnits.ts:46-96, getUsageDataMetrics.ts:37-78",
+    "suggestedFix": "Source card c9c7f09f: also require the appropriate reports, billing, or time-entry read permission in each action before querying. Choose the permission per action to match the roles that already see the MSP client contract-line dashboard (ClientContractLineDashboard.tsx), then verify that screen still works.",
+    "verifyFirst": false
+  }
+]

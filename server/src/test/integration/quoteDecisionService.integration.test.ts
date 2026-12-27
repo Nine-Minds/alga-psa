@@ -38,16 +38,38 @@ vi.mock('@alga-psa/opportunities/lib/quoteLifecycleHooks', async (importOriginal
   };
 });
 
+const paymentBridge = vi.hoisted(() => ({
+  getAutopayProfileOverview: vi.fn(async () => ({ enabled: true })),
+  disableBillingProfileAutopay: vi.fn(async () => true),
+  enrollBillingProfileAutopay: vi.fn(async () => true),
+  startSavedPaymentMethodSetup: vi.fn(async () => ({ url: 'https://example.test/setup' })),
+  inspectSavedPaymentMethodSetup: vi.fn(),
+  completeSavedPaymentMethodSetup: vi.fn(async () => ({ paymentMethodId: 'method' })),
+  removeSavedPaymentMethod: vi.fn(async () => false),
+  getInvoiceAutopayContextsForTenant: vi.fn(async () => ({})),
+}));
+vi.mock('@alga-psa/billing/services/autopayBridge', () => paymentBridge);
+
 let testDb: Knex;
 let mockCurrentUser: any = null;
 
-vi.mock('@alga-psa/auth/withAuth', () => ({
-  withAuth: (action: any) => async (...args: any[]) => {
+function withTestAuth(action: any) {
+  return async (...args: any[]) => {
     const user = mockCurrentUser;
     if (!user) throw new Error('User not authenticated');
     const { runWithTenant } = await import('@alga-psa/db');
     return runWithTenant(user.tenant, () => action(user, { tenant: user.tenant }, ...args));
-  },
+  };
+}
+
+vi.mock('@alga-psa/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth')>()),
+  withAuth: withTestAuth,
+}));
+
+vi.mock('@alga-psa/auth/withAuth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth/withAuth')>()),
+  withAuth: withTestAuth,
 }));
 
 vi.mock('@alga-psa/auth/rbac', async () => {
@@ -75,7 +97,12 @@ const tenantRows = () =>
   tenantDb(db, '__test_tenant_fixture__').unscoped('tenants', 'test fixture creates and removes tenant rows');
 
 async function cleanupTenant(tenantId: string) {
+  if (await db.schema.hasTable('billing_profile_autopay')) await tt(tenantId, 'billing_profile_autopay').del();
   for (const table of [
+    'document_associations', 'documents', 'external_files',
+    'bucket_usage', 'contract_line_buckets', 'contract_line_services', 'client_contracts',
+    'contract_lines', 'contracts', 'service_catalog', 'service_types', 'invoices',
+    'client_portal_user_billing_profiles', 'payment_methods', 'client_billing_profiles',
     'quote_decisions', 'quote_activities', 'quote_items', 'quotes', 'next_number', 'user_roles',
     'role_permissions', 'roles', 'permissions', 'users', 'contacts', 'clients', 'tenant_settings',
   ]) {
@@ -149,6 +176,7 @@ async function addQuote(tenantId: string, clientId: string, status = 'sent') {
   const quoteId = uuidv4();
   await tt(tenantId, 'quotes').insert({
     tenant: tenantId, quote_id: quoteId, client_id: clientId, title: 'Decision fixture', status,
+    sent_at: ['sent', 'accepted', 'rejected', 'expired'].includes(status) ? db.fn.now() : null,
   });
   const required = uuidv4();
   const optional = uuidv4();
@@ -169,6 +197,15 @@ async function decide(input: any) {
   return db.transaction((trx) => decideQuote(input, trx));
 }
 
+async function loadFingerprint(tenant: string, quoteId: string) {
+  const { buildPortalQuoteDetail } = await import('@alga-psa/billing/services');
+  const { default: Quote } = await import('@alga-psa/billing/models/quote');
+  const quote = await Quote.getById(db, tenant, quoteId);
+  const { detail: { contentFingerprint } } = await buildPortalQuoteDetail(db, tenant, quote!);
+  expect(contentFingerprint).toBeTruthy();
+  return contentFingerprint;
+}
+
 describe('decideQuote (alga-2026-0002820 1/6)', () => {
   beforeAll(async () => {
     db = await createTestDbConnection();
@@ -176,6 +213,7 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
   });
   beforeEach(() => {
     onQuoteAcceptedSpy.mockClear();
+    for (const spy of Object.values(paymentBridge)) spy.mockClear();
   });
   afterEach(async () => {
     mockCurrentUser = null;
@@ -184,6 +222,186 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
   });
   afterAll(async () => {
     if (db) await db.destroy();
+  });
+
+  it('T001–T003 binds payment profiles and methods before invoking the payment bridge', async () => {
+    const tenantId = await createTenantFixture();
+    const own = await addClient(tenantId);
+    const other = await addClient(tenantId);
+    const contactId = await addContact(tenantId, own);
+    const withBilling = await addUser(tenantId, { permissions: [['billing', 'read']], userType: 'client', contactId });
+    const withoutBilling = await addUser(tenantId, { permissions: [], userType: 'client', contactId });
+    const hasAutopayLedger = await db.schema.hasTable('billing_profile_autopay');
+    const setup = async (clientId: string, name: string, last4: string) => {
+      const profile = uuidv4();
+      const method = uuidv4();
+      await tt(tenantId, 'client_billing_profiles').insert({
+        tenant: tenantId, client_id: clientId, billing_profile_id: profile, name, is_active: true, is_default: name !== 'Other department',
+      });
+      await tt(tenantId, 'payment_methods').insert({
+        tenant: tenantId, client_id: clientId, billing_profile_id: profile,
+        payment_method_id: method, last4, type: 'credit_card', is_deleted: false,
+      });
+      if (hasAutopayLedger) await tt(tenantId, 'billing_profile_autopay').insert({
+        tenant: tenantId, client_id: clientId, billing_profile_id: profile, is_enabled: true, payment_method_id: method,
+      });
+      return { profile, method };
+    };
+    const allowed = await setup(own, 'Allowed', '4242');
+    const sibling = await setup(own, 'Other department', '5151');
+    const foreign = await setup(other, 'Another client', '6060');
+    const actions = await import('../../../../packages/client-portal/src/actions/account');
+
+    mockCurrentUser = withoutBilling;
+    for (const call of [
+      () => actions.getPaymentMethods(),
+      () => actions.removePaymentMethod(allowed.method),
+      () => actions.setDefaultPaymentMethod(allowed.method),
+      () => actions.getClientPortalAutopayProfile(allowed.profile),
+      () => actions.disableClientPortalAutopay(allowed.profile),
+      () => actions.enrollClientPortalAutopay(allowed.profile, allowed.method, 'v1'),
+      () => actions.startClientPortalCardSetup(allowed.profile),
+      () => actions.completeClientPortalCardSetup('cs_fixture'),
+    ]) {
+      expect(await call()).toMatchObject({ messageKey: 'client-portal:errors.access.billingData' });
+    }
+
+    mockCurrentUser = withBilling;
+    await expect(actions.disableClientPortalAutopay(foreign.profile)).rejects.toThrow('Billing profile not found');
+    await expect(actions.getClientPortalAutopayProfile(foreign.profile)).rejects.toThrow('Billing profile not found');
+    await expect(actions.startClientPortalCardSetup(foreign.profile)).rejects.toThrow('Billing profile is unavailable');
+    await expect(actions.enrollClientPortalAutopay(allowed.profile, foreign.method, 'v1')).rejects.toThrow('Payment method not found');
+    await expect(actions.removePaymentMethod(foreign.method)).rejects.toThrow('Payment method not found');
+    await expect(actions.setDefaultPaymentMethod(foreign.method)).rejects.toThrow('Payment method not found');
+    expect(await actions.getPaymentMethods(foreign.profile)).toEqual([]);
+    if (hasAutopayLedger) expect(await tt(tenantId, 'billing_profile_autopay').where({ billing_profile_id: foreign.profile }).first())
+      .toMatchObject({ is_enabled: true, payment_method_id: foreign.method });
+    expect(await tt(tenantId, 'payment_methods').where({ payment_method_id: allowed.method }).first())
+      .toMatchObject({ is_deleted: false });
+    for (const spy of Object.values(paymentBridge)) expect(spy).not.toHaveBeenCalled();
+
+    paymentBridge.inspectSavedPaymentMethodSetup.mockResolvedValueOnce({
+      tenantId, clientId: other, billingProfileId: foreign.profile,
+    });
+    await expect(actions.completeClientPortalCardSetup('cs_foreign')).rejects.toThrow('Card setup does not belong to this client');
+    expect(paymentBridge.completeSavedPaymentMethodSetup).not.toHaveBeenCalled();
+
+    await tt(tenantId, 'client_portal_user_billing_profiles').insert({
+      tenant: tenantId, user_id: withBilling.user_id, billing_profile_id: allowed.profile,
+    });
+    expect(await actions.getPaymentMethods()).toMatchObject([{ id: allowed.method, billingProfileId: allowed.profile }]);
+    expect(await actions.getPaymentMethods(sibling.profile)).toEqual([]);
+    await expect(actions.disableClientPortalAutopay(sibling.profile)).rejects.toThrow('Billing profile not found');
+    expect(await actions.getClientPortalAutopayProfile(allowed.profile)).toEqual({ enabled: true });
+    expect(paymentBridge.getAutopayProfileOverview).toHaveBeenCalledExactlyOnceWith(tenantId, allowed.profile);
+    expect(await actions.setDefaultPaymentMethod(allowed.method)).toEqual({ success: true });
+    expect(await actions.removePaymentMethod(allowed.method)).toEqual({ success: true });
+    expect(await tt(tenantId, 'payment_methods').where({ payment_method_id: allowed.method }).first())
+      .toMatchObject({ is_deleted: true });
+  });
+
+  it('T004 gates current usage and projects only client-safe bucket and service fields', async () => {
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const contactId = await addContact(tenantId, clientId);
+    const noBilling = await addUser(tenantId, { permissions: [], userType: 'client', contactId });
+    const canReadBilling = await addUser(tenantId, { permissions: [['billing', 'read']], userType: 'client', contactId });
+    const actions = await import('../../../../packages/client-portal/src/actions/client-portal-actions/client-billing');
+    mockCurrentUser = noBilling;
+    expect(await actions.getCurrentUsage()).toHaveProperty('permissionError');
+    const serviceType = uuidv4();
+    const service = uuidv4();
+    const contract = uuidv4();
+    const line = uuidv4();
+    const bucket = uuidv4();
+    const tenant = tenantId;
+    await tt(tenant, 'service_types').insert({ tenant, id: serviceType, name: 'Usage service type' });
+    await tt(tenant, 'service_catalog').insert({
+      tenant, service_id: service, custom_service_type_id: serviceType, service_name: 'Managed usage',
+      billing_method: 'hourly', default_rate: 7500, cost: 4321, cost_currency: 'EUR', vendor: 'Internal supplier', manufacturer: 'Internal manufacturer',
+    });
+    await tt(tenant, 'contracts').insert({ tenant, contract_id: contract, contract_name: 'Usage contract' });
+    await tt(tenant, 'client_contracts').insert({ tenant, client_id: clientId, contract_id: contract, start_date: '2026-01-01', is_active: true });
+    await tt(tenant, 'contract_lines').insert({ tenant, contract_line_id: line, contract_id: contract, contract_line_name: 'Usage line', contract_line_type: 'Bucket' });
+    await tt(tenant, 'contract_line_services').insert({ tenant, contract_line_id: line, service_id: service });
+    await tt(tenant, 'contract_line_buckets').insert({ tenant, contract_line_id: line, bucket_id: bucket, total_minutes: 10 });
+    await tt(tenant, 'bucket_usage').insert({
+      tenant, client_id: clientId, service_catalog_id: service, bucket_id: bucket, contract_line_id: line,
+      period_start: db.raw("CURRENT_DATE - INTERVAL '1 day'"), period_end: db.raw("CURRENT_DATE + INTERVAL '1 day'"), minutes_used: 2, overage_minutes: 0,
+    });
+
+    mockCurrentUser = canReadBilling;
+    const result = await actions.getCurrentUsage();
+    expect(result).toMatchObject({ bucketUsage: { service_catalog_id: service, minutes_used: 2 }, services: [{ service_id: service, service_name: 'Managed usage' }] });
+    expect(JSON.stringify(result)).not.toMatch(/"(tenant|cost|cost_currency|vendor|manufacturer|created_at|updated_at|client_id|contract_line_id)"|Internal supplier|Internal manufacturer/);
+  }, 60_000);
+
+  it('T009/T012/T017 enforces portal report identity and billing visibility and keeps MSP draft access', async () => {
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const otherClient = await addClient(tenantId);
+    const contactId = await addContact(tenantId, clientId);
+    const portal = await addUser(tenantId, { permissions: [['billing', 'read']], userType: 'client', contactId });
+    const noBilling = await addUser(tenantId, { permissions: [], userType: 'client', contactId });
+    const msp = await addUser(tenantId, { permissions: [['billing', 'read'], ['time_entry', 'read']] });
+    const billingOnly = await addUser(tenantId, { permissions: [['billing', 'read']] });
+    const timeOnly = await addUser(tenantId, { permissions: [['time_entry', 'read']] });
+    const date = new Date().toISOString().slice(0, 10);
+    await tt(tenantId, 'invoices').insert([
+      { tenant: tenantId, client_id: clientId, invoice_number: 'FINAL-A', invoice_date: date, due_date: date, total_amount: 12500, currency_code: 'EUR', status: 'sent', finalized_at: db.fn.now() },
+      { tenant: tenantId, client_id: clientId, invoice_number: 'DRAFT-A', invoice_date: date, due_date: date, total_amount: 12500, currency_code: 'EUR', status: 'draft', finalized_at: null },
+      { tenant: tenantId, client_id: otherClient, invoice_number: 'FINAL-B', invoice_date: date, due_date: date, total_amount: 12500, currency_code: 'EUR', status: 'sent', finalized_at: db.fn.now() },
+    ]);
+    await addQuote(tenantId, clientId);
+    await addQuote(tenantId, clientId, 'approved');
+    const { getRecentClientInvoices } = await import('../../../../packages/reporting/src/actions/report-actions/getRecentClientInvoices');
+    const { getUsageDataMetrics } = await import('../../../../packages/reporting/src/actions/report-actions/getUsageDataMetrics');
+    const { getRemainingBucketUnits } = await import('../../../../packages/reporting/src/actions/report-actions/getRemainingBucketUnits');
+    const { getHoursByServiceType } = await import('../../../../packages/reporting/src/actions/report-actions/getHoursByServiceType');
+    const { getRecentActivity, getDashboardMetrics } = await import('../../../../packages/client-portal/src/actions/client-portal-actions/dashboard');
+    const range = { startDate: date, endDate: date };
+
+    mockCurrentUser = noBilling;
+    expect(await getRecentClientInvoices({ clientId })).toHaveProperty('permissionError');
+    expect(await getUsageDataMetrics({ clientId, ...range })).toHaveProperty('permissionError');
+    const metrics = await getDashboardMetrics();
+    expect(metrics).toMatchObject({ canReadBilling: false });
+    expect(metrics).not.toHaveProperty('pendingInvoices');
+    const activity = await getRecentActivity();
+    expect(Array.isArray(activity)).toBe(true);
+    expect(activity).not.toEqual(expect.arrayContaining([expect.objectContaining({ type: 'invoice' })]));
+    expect(activity).not.toEqual(expect.arrayContaining([expect.objectContaining({ type: 'quote' })]));
+
+    mockCurrentUser = { ...portal, clientId: otherClient };
+    expect(await getRecentClientInvoices({ clientId: otherClient })).toHaveProperty('permissionError');
+    expect(await getUsageDataMetrics({ clientId: otherClient, ...range })).toHaveProperty('permissionError');
+    expect(await getRecentClientInvoices({ clientId })).toMatchObject([{ invoice_number: 'FINAL-A', currency_code: 'EUR' }]);
+    expect(await getUsageDataMetrics({ clientId, ...range })).toEqual([]);
+    expect(await getHoursByServiceType({ clientId, ...range })).toHaveProperty('permissionError');
+    expect(await getRemainingBucketUnits({ clientId, currentDate: date })).toHaveProperty('permissionError');
+    expect(await getDashboardMetrics()).toMatchObject({ canReadBilling: true, pendingInvoices: 1 });
+    const authorizedActivity = await getRecentActivity();
+    expect(authorizedActivity).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: 'invoice', name: 'FINAL-A', description: expect.stringContaining('€') }),
+      expect.objectContaining({ type: 'quote' }),
+    ]));
+
+    mockCurrentUser = { ...portal, contact_id: undefined, clientId };
+    expect(await getRecentClientInvoices({ clientId })).toHaveProperty('permissionError');
+    mockCurrentUser = billingOnly;
+    expect(await getHoursByServiceType({ clientId, ...range })).toHaveProperty('permissionError');
+    mockCurrentUser = timeOnly;
+    expect(await getRemainingBucketUnits({ clientId, currentDate: date })).toHaveProperty('permissionError');
+    expect(await getRecentClientInvoices({ clientId })).toHaveProperty('permissionError');
+    expect(await getUsageDataMetrics({ clientId, ...range })).toHaveProperty('permissionError');
+
+    mockCurrentUser = msp;
+    expect(await getRecentClientInvoices({ clientId })).toEqual(expect.arrayContaining([
+      expect.objectContaining({ invoice_number: 'FINAL-A' }),
+      expect.objectContaining({ invoice_number: 'DRAFT-A' }),
+    ]));
+    expect(await getHoursByServiceType({ clientId, ...range })).toEqual([]);
+    expect(await getRemainingBucketUnits({ clientId, currentDate: date })).toEqual([]);
   });
 
   it('portal_user accept with optional selections: accepted_by = user, one portal decision row, hook once', async () => {
@@ -195,6 +413,7 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
 
     const result: any = await decide({
       tenantId, quoteId, action: 'accept',
+      context: { contentFingerprint: await loadFingerprint(tenantId, quoteId) },
       actor: { kind: 'portal_user', userId: portalUser.user_id },
       selections: { selectedOptionalQuoteItemIds: [] },
     });
@@ -238,6 +457,7 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
 
     const result: any = await decide({
       tenantId, quoteId, action: 'reject',
+      context: { contentFingerprint: await loadFingerprint(tenantId, quoteId) },
       actor: { kind: 'portal_user', userId: portalUser.user_id },
       comment: ' Budget is not approved yet. ',
     });
@@ -253,6 +473,131 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     expect(rejected.description).toBe('Quote rejected by client');
     expect(rejected.metadata).toEqual({ rejection_reason: 'Budget is not approved yet.', decision_id: rows[0].decision_id });
     expect(onQuoteAcceptedSpy).not.toHaveBeenCalled();
+  });
+
+  it.each(['accept', 'reject'] as const)('T007 declines missing and stale portal %s fingerprints without writes', async (action) => {
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const contactId = await addContact(tenantId, clientId);
+    const user = await addUser(tenantId, { permissions: [['billing', 'read']], userType: 'client', contactId });
+    const { quoteId, optional } = await addQuote(tenantId, clientId);
+    const input = {
+      tenantId, quoteId, action, actor: { kind: 'portal_user', userId: user.user_id },
+      comment: 'Customer comment',
+      selections: { selectedOptionalQuoteItemIds: [] },
+    };
+    const fingerprint = await loadFingerprint(tenantId, quoteId);
+    expect(await decide(input)).toEqual({ status: 'changed' });
+    await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ client_notes: 'Revised terms' });
+    expect(await decide({ ...input, context: { contentFingerprint: fingerprint } })).toEqual({ status: 'changed' });
+    expect((await quoteRow(tenantId, quoteId)).status).toBe('sent');
+    expect(await decisions(tenantId, quoteId)).toEqual([]);
+    expect(await tt(tenantId, 'quote_items').where({ quote_item_id: optional }).first()).toMatchObject({ is_selected: true });
+    expect(onQuoteAcceptedSpy).not.toHaveBeenCalled();
+  });
+
+  it('T023 waits for an item edit after locking the quote and recomputes before writing', async () => {
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const contactId = await addContact(tenantId, clientId);
+    const user = await addUser(tenantId, { permissions: [['billing', 'read']], userType: 'client', contactId });
+    const { quoteId, optional } = await addQuote(tenantId, clientId);
+    const fingerprint = await loadFingerprint(tenantId, quoteId);
+    const editor = await db.transaction();
+    await tenantDb(editor, tenantId).table('quote_items')
+      .where({ quote_item_id: optional }).update({ unit_price: 7000 });
+    const decisionQueries: string[] = [];
+    let itemLockIssued!: () => void;
+    const itemLock = new Promise<void>((resolve) => { itemLockIssued = resolve; });
+    const pending = db.transaction(async (trx) => {
+      await trx.raw("SET LOCAL lock_timeout = '5s'");
+      trx.on('query', ({ sql }) => {
+        decisionQueries.push(sql);
+        if (sql.includes('"quote_items"') && sql.includes('for update')) itemLockIssued();
+      });
+      const { decideQuote } = await import('@alga-psa/billing/services');
+      return decideQuote({
+        tenantId, quoteId, action: 'accept', actor: { kind: 'portal_user', userId: user.user_id },
+        selections: { selectedOptionalQuoteItemIds: [] },
+        context: { contentFingerprint: fingerprint },
+      }, trx);
+    });
+    try {
+      const state = await Promise.race([
+        itemLock.then(() => 'locked'),
+        pending.then(() => 'finished', (error: Error) => `${error.message} after ${decisionQueries.join('; ')}`),
+      ]);
+      expect(state).toBe('locked');
+    } finally {
+      await editor.commit();
+    }
+    expect(await pending).toEqual({ status: 'changed' });
+    const quoteLock = decisionQueries.findIndex((sql) => sql.includes('"quotes"') && sql.includes('for update'));
+    const itemLockIndex = decisionQueries.findIndex((sql) => sql.includes('"quote_items"') && sql.includes('for update'));
+    const itemProjection = decisionQueries.findIndex((sql) => sql.includes('"quote_items"') && !sql.includes('for update'));
+    expect(quoteLock).toBeGreaterThanOrEqual(0);
+    expect(itemLockIndex).toBeGreaterThan(quoteLock);
+    expect(itemProjection).toBeGreaterThan(itemLockIndex);
+    expect(decisionQueries.some((sql) => /^(insert|update) /.test(sql))).toBe(false);
+    expect(await decisions(tenantId, quoteId)).toEqual([]);
+    expect((await quoteRow(tenantId, quoteId)).status).toBe('sent');
+    expect(await tt(tenantId, 'quote_items').where({ quote_item_id: optional }).first()).toMatchObject({ is_selected: true });
+    expect(onQuoteAcceptedSpy).not.toHaveBeenCalled();
+  });
+
+  it('T005/T006 lists and reads only published client-safe quote data', async () => {
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const contactId = await addContact(tenantId, clientId);
+    mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read']], userType: 'client', contactId });
+    const actions = await import('../../../../packages/client-portal/src/actions/client-portal-actions/client-billing');
+    const absent = await actions.getClientQuoteById(uuidv4());
+    let approved: Awaited<ReturnType<typeof addQuote>> | undefined;
+    for (const status of ['draft', 'pending_approval', 'approved']) {
+      const fixture = await addQuote(tenantId, clientId, status);
+      expect(await actions.getClientQuoteById(fixture.quoteId)).toEqual(absent);
+      expect(await actions.getLocationsForClientQuote(fixture.quoteId)).toEqual(absent);
+      expect(await actions.downloadClientQuotePdf(fixture.quoteId)).toEqual(await actions.downloadClientQuotePdf(uuidv4()));
+      if (status === 'approved') approved = fixture;
+    }
+
+    if (!approved) throw new Error('Expected an approved quote fixture');
+    const { quoteId, optional } = approved;
+    const { default: Quote } = await import('@alga-psa/billing/models/quote');
+    // Exercise the durable publication transition used by sendQuote without
+    // dispatching an email or starting Chromium to generate a PDF.
+    const published = await Quote.update(db, tenantId, quoteId, { status: 'sent', sent_at: new Date().toISOString() });
+    const { buildDocumentFileName } = await import('@alga-psa/core/fileNames');
+    const documentName = buildDocumentFileName(published.title, `Quote_${published.quote_number ?? quoteId}`);
+    const fileId = uuidv4();
+    const documentId = uuidv4();
+    await tt(tenantId, 'external_files').insert({
+      tenant: tenantId, file_id: fileId, file_name: documentName, original_name: documentName, file_size: 10,
+      mime_type: 'application/pdf', storage_path: 'test/issued-quote.pdf', uploaded_by_id: mockCurrentUser.user_id,
+    });
+    await tt(tenantId, 'documents').insert({
+      tenant: tenantId, document_id: documentId, document_name: documentName, file_id: fileId,
+      user_id: mockCurrentUser.user_id, created_by: mockCurrentUser.user_id, is_client_visible: true,
+    });
+    await tt(tenantId, 'document_associations').insert({
+      tenant: tenantId, document_id: documentId, entity_id: quoteId, entity_type: 'quote',
+    });
+    expect(await actions.downloadClientQuotePdf(quoteId)).toMatchObject({ success: true, fileId });
+    expect(await actions.getLocationsForClientQuote(quoteId)).toEqual([]);
+    await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({
+      viewed_at: db.fn.now(), internal_notes: 'Internal commercial guidance',
+    });
+    await tt(tenantId, 'quote_items').where({ quote_item_id: optional }).update({ cost: 1729, cost_currency: 'EUR' });
+    for (const status of ['accepted', 'rejected', 'expired']) await addQuote(tenantId, clientId, status);
+    const list = await actions.getClientQuotes();
+    const detail = await actions.getClientQuoteById(quoteId);
+    expect(list).toHaveLength(4);
+    expect(detail).toMatchObject({
+      quote_id: quoteId,
+      contentFingerprint: expect.any(String),
+      quote_items: expect.arrayContaining([expect.objectContaining({ quote_item_id: optional, tax_rate_if_included: expect.any(Number) })]),
+    });
+    expect(JSON.stringify({ list, detail })).not.toMatch(/internal_notes|Internal commercial guidance|cost_currency|created_by|quote_activities|"cost"/);
   });
 
   it('portal_user without billing:read, or for another client\'s quote, is refused and writes nothing', async () => {
