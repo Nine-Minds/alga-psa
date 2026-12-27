@@ -335,15 +335,18 @@ const Replacements = ({ replaces: { records, codes } }: { replaces: TenantImport
   const { t, i18n } = useTranslation('msp/settings');
   const count = (list: readonly unknown[]) => formatMigrationCount(list.length, i18n.language);
   const of = (entity: TenantImportReplacements['records'][number]['entity']) => records.filter(record => record.entity === entity);
-  const [products, vendors, locations] = [of('services'), of('suppliers'), of('inventory_locations')];
+  const [products, vendors, locations, offers] = [of('services'), of('suppliers'), of('inventory_locations'), of('marketplace_supplier_offers')];
+  const priced = products.filter(product => product.pricing);
   const becomes = ({ name: here, incoming, code, value }: TenantImportReplacements['records'][number]) =>
     code === 'sku' ? t('importExport.tenantImport.review.replaces.bySku', { defaultValue: '“{{here}}” becomes “{{incoming}}” (same SKU: {{value}})', here, incoming, value })
       : code === 'barcode' ? t('importExport.tenantImport.review.replaces.byBarcode', { defaultValue: '“{{here}}” becomes “{{incoming}}” (same barcode: {{value}})', here, incoming, value })
         : t('importExport.tenantImport.review.replaces.byName', { defaultValue: '“{{here}}” becomes “{{incoming}}”', here, incoming });
   const groups: Array<[string, string[]]> = [
     [t('importExport.tenantImport.review.replaces.products', { defaultValue: 'Products: {{number}}. Their prices, vendor prices, stock settings and kit components are replaced too.', number: count(products) }), products.map(becomes)],
+    [t('importExport.tenantImport.review.replaces.pricing', { defaultValue: 'Products that also take the marketplace pricing of the package: {{number}}. Their own pricing rules are switched off and their own supplier offers unlinked.', number: count(priced) }), priced.map(({ name }) => name)],
     [t('importExport.tenantImport.review.replaces.vendors', { defaultValue: 'Vendors: {{number}}. Their contact details, payment terms, account number and notes are replaced.', number: count(vendors) }), vendors.map(becomes)],
     [t('importExport.tenantImport.review.replaces.locations', { defaultValue: 'Stock locations: {{number}}. Their type, address and assignment are replaced, and whether they are active or the default.', number: count(locations) }), locations.map(becomes)],
+    [t('importExport.tenantImport.review.replaces.offers', { defaultValue: 'Marketplace supplier offers: {{number}}. The package has the same ones, so these take over its values, product and costs. Other costs entered here no longer count. An offer from a price list cannot be kept as it is.', number: count(offers) }), offers.map(becomes)],
     [t('importExport.tenantImport.review.replaces.codes', { defaultValue: 'Products that only lose a SKU or barcode: {{number}}. A product in the package has the same one. Nothing else about them changes.', number: count(codes) }), codes.map(({ name: here, incoming, code, value }) => code === 'sku'
       ? t('importExport.tenantImport.review.replaces.losesSku', { defaultValue: '“{{here}}” loses the SKU {{value}} to “{{incoming}}”', here, incoming, value })
       : t('importExport.tenantImport.review.replaces.losesBarcode', { defaultValue: '“{{here}}” loses the barcode {{value}} to “{{incoming}}”', here, incoming, value }))],
@@ -365,7 +368,7 @@ const Replacements = ({ replaces: { records, codes } }: { replaces: TenantImport
           </div>
         </AlertDescription>
       </Alert>
-      <p className="text-sm text-muted-foreground">{t('importExport.tenantImport.review.replaces.keep', { defaultValue: 'To keep a record as it is, rename the vendor or stock location, or change the SKU and barcode of the product or delete it. Then select “Check again”. Deactivating a record is not enough.' })}</p>
+      {(records.length > offers.length || codes.length > 0) && <p className="text-sm text-muted-foreground">{t('importExport.tenantImport.review.replaces.keep', { defaultValue: 'To keep a record as it is, rename the vendor or stock location, or change the SKU and barcode of the product or delete it. Then select “Check again”. Deactivating a record is not enough.' })}</p>}
     </Section>
   );
 };

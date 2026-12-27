@@ -286,6 +286,7 @@ const COMPOSED_TEXTS: Readonly<Record<string, readonly string[]>> = {
 export const composedTexts = (entity: string): readonly string[] => COMPOSED_TEXTS[entity] ?? [];
 export const NAMED_IN_TEXTS = ['marketplace_supplier_offers', 'suppliers', 'people'] as const satisfies readonly AmpEntityType[];
 const ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+const NAMED_RECORD = new RegExp(`(${NAMED_IN_TEXTS.join('|')}):(${ID})`, 'g');
 
 export const packagedText = (text: string, map: MapReference, locate: LocateRecord): string => text.replace(new RegExp(ID, 'g'), id => {
   const type = locate(NAMED_IN_TEXTS, id);
@@ -295,11 +296,15 @@ export const packagedText = (text: string, map: MapReference, locate: LocateReco
 /** The destination's own form of such a text. The id of a record that did not come across stays as it was. */
 export async function nativeText(trx: Knex.Transaction, context: ApplierContext, packaged: unknown): Promise<string> {
   let text = String(packaged);
-  for (const [named, type, id] of text.matchAll(new RegExp(`(${NAMED_IN_TEXTS.join('|')}):(${ID})`, 'g'))) {
+  for (const [named, type, id] of text.matchAll(NAMED_RECORD)) {
     text = text.replaceAll(named, await context.resolveReference(trx, type as AmpEntityType, named) ?? id);
   }
   return text;
 }
+
+/** The same before anything is written, for the records that will become one that is `here`. Any other stays as packaged, which is no text here. */
+export const expectedText = (packaged: unknown, here: ReadonlyMap<string, string>): string =>
+  String(packaged).replace(NAMED_RECORD, named => here.get(named) ?? named);
 
 /** The destination's own form of a packaged document. A record deleted at the source has no mapping and clears its link. */
 export async function nativeJsonDocument(trx: Knex.Transaction, context: ApplierContext, column: string, packaged: unknown): Promise<unknown> {

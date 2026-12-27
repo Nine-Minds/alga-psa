@@ -373,7 +373,7 @@ export interface TenantImportScope extends TransferScope {
   admission: 'tenant_admin';
   /** Everything the admin accepted doing without, who accepted it and when. */
   gaps: TransferGap[];
-  /** The records here the admin agreed to have replaced. The import writes over no other product, vendor or stock location. */
+  /** The records here the admin agreed to have replaced. The import writes over no other product, vendor, stock location or supplier offer. */
   replaces?: TenantImportReplacements;
   admittedBy: string;
   admittedAt: string;
@@ -460,11 +460,14 @@ export interface ReviewedRole {
   side: 'staff' | 'client_portal';
 }
 
-/** Products, vendors and stock locations of this tenant that the import would change, by both names. */
+/** Products, vendors, stock locations and marketplace supplier offers of this tenant that the import would change, by both names. */
 export interface TenantImportReplacements {
-  /** Each becomes the packaged record: all its fields, and what was set up for a product. `code` is what two products share. */
-  records: Array<{ entity: 'services' | 'suppliers' | 'inventory_locations'; id: string; name: string; packageRecordId: string; incoming: string;
-    code?: 'sku' | 'barcode'; value?: string }>;
+  /**
+   * Each becomes the packaged record: all its fields, what was set up for a product, and the costs of an offer. `code` is what
+   * two products share. `pricing` marks a product whose own marketplace rules are switched off or whose own offers are unlinked.
+   */
+  records: Array<{ entity: 'services' | 'suppliers' | 'inventory_locations' | 'marketplace_supplier_offers'; id: string; name: string; packageRecordId: string; incoming: string;
+    code?: 'sku' | 'barcode'; value?: string; pricing?: true }>;
   /** Products that stay as they are but give this code up to the packaged product. */
   codes: Array<{ id: string; name: string; code: 'sku' | 'barcode'; value: string; incoming: string }>;
 }

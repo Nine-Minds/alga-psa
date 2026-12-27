@@ -21,9 +21,9 @@ import type { AppliedTarget } from './entityAppliers';
  * when the package has no such record. Otherwise the first of them would take the row, and the
  * second could not be written beside it.
  *
- * Products, vendors and stock locations are records somebody made, so one is written over only when
- * the admin agreed to it by name (`tenantImportReplacements`). Any other that is in the way makes its
- * packaged record fail, and the import stops until it is renamed.
+ * Products, vendors, stock locations and supplier offers are records somebody made, so one is written
+ * over only when the admin agreed to it by name (`tenantImportReplacements`). Any other that is in the
+ * way makes its packaged record fail, and the import stops until it is renamed.
  *
  * Clients, contacts and teams are never matched. People are matched by email, and the
  * account they are matched to is left exactly as it is.
@@ -118,7 +118,6 @@ const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
     && existing.audience === packaged.audience },
   invoice_custom_fields: { ...byName('name'), aligned: true },
   attribute_definitions: { aligned: true, same: (existing, packaged) => existing.attribute_name === packaged.attribute_name },
-  marketplace_supplier_offers: { aligned: true, same: (existing, packaged) => existing.offer_key === packaged.offer_key },
   marketplace_offer_costs: { aligned: true, same: (existing, packaged) => existing.supplier_offer_id === packaged.supplier_offer_id && existing.source_kind === packaged.source_kind
     && existing.content_fingerprint === packaged.content_fingerprint },
 };
@@ -442,6 +441,7 @@ const switchOffProductRules = (trx: Knex.Transaction, context: ApplierContext, p
  * supplier offers and their costs. A second offer or cost beside them would leave open what a restored rule
  * calculates from, and the charge would be held back from the invoice. Nothing is deleted: a rule is switched off, an
  * offer is unlinked from the product, and a cost no longer counts. A package without marketplace pricing changes none of it.
+ * The admin agreed to each product and offer (`tenantImportReplacements`).
  */
 export async function replaceMarketplacePricing(trx: Knex.Transaction, context: ApplierContext): Promise<void> {
   const own = tenantDb(trx, context.tenant), job = { migration_job_id: context.migrationJobId };
