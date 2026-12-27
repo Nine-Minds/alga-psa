@@ -20,9 +20,10 @@ import { TagManager } from '@alga-psa/tags/components';
 import { useTagPermissions } from '@alga-psa/tags/hooks';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { toast } from 'react-hot-toast';
-import { MoreVertical, Pen, Trash2, XCircle, ExternalLink, FileText, Sparkles } from 'lucide-react';
+import { MoreVertical, Pen, Trash2, XCircle, ExternalLink, FileText, ListChecks, Sparkles } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
 import { useDrawer, useClientDrawer } from "@alga-psa/ui";
+import { useCapability } from '@alga-psa/ui/hooks/useCapability';
 import ProjectDetailsEdit from './ProjectDetailsEdit';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -204,6 +205,8 @@ export const DEFAULT_PROJECT_FILTERS: ProjectListFilters = {
 
 export default function Projects({ initialProjects, initialFilters, initialProjectTags, initialAllUniqueTags, canCreateProjects = true, smartSearchAvailable = false }: ProjectsProps) {
   const { t } = useTranslation(['features/projects', 'common']);
+  const { t: tCoManaged } = useTranslation('msp/licensing');
+  const { enabled: sharedTasksServed } = useCapability('co-managed');
   // toLocaleDateString() with no locale follows the browser, not the app.
   const { formatDate } = useFormatters();
   const projectListT = useCallback((key: string, fallback: string, options?: Record<string, unknown>) =>
@@ -1105,20 +1108,28 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     <ListPage>
       <ListPageHeading
         title={t('title', 'Projects')}
-        actions={canCreateProjects && (
+        actions={(canCreateProjects || sharedTasksServed) && (
           <ListPageActions
             id="projects-page"
-            secondary={[{
-              id: 'create-from-template-button',
-              icon: FileText,
-              label: projectListT('createFromTemplate', 'Create from template'),
-              onSelect: () => setShowApplyTemplate(true),
-            }]}
-            primary={
+            secondary={[
+              ...(sharedTasksServed ? [{
+                id: 'co-managed-shared-tasks-link',
+                icon: ListChecks,
+                label: tCoManaged('coManaged.sharedTasks.link', { defaultValue: 'Shared tasks' }),
+                href: '/msp/co-management/tasks',
+              }] : []),
+              ...(canCreateProjects ? [{
+                id: 'create-from-template-button',
+                icon: FileText,
+                label: projectListT('createFromTemplate', 'Create from template'),
+                onSelect: () => setShowApplyTemplate(true),
+              }] : []),
+            ]}
+            primary={canCreateProjects && (
               <Button id='add-project-button' onClick={openProjectQuickAdd}>
                 {projectListT('addProject', 'Add project')}
               </Button>
-            }
+            )}
           />
         )}
       />

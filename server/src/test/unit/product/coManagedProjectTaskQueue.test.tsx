@@ -3,13 +3,11 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CoManagedProjectTaskQueue from '../../../components/co-managed/CoManagedProjectTaskQueue';
-import CoManagedProjectTaskQueueLink from '../../../components/co-managed/CoManagedProjectTaskQueueLink';
 import CoManagedProjectTaskAssignment from '../../../components/co-managed/CoManagedProjectTaskAssignment';
 
-const mocks = vi.hoisted(() => ({ tasks: vi.fn(), projects: vi.fn(), projectTasks: vi.fn(), search: vi.fn(), capability: vi.fn() }));
+const mocks = vi.hoisted(() => ({ tasks: vi.fn(), projects: vi.fn(), projectTasks: vi.fn(), search: vi.fn() }));
 vi.mock('../../../lib/actions/coManagedProjectTaskActions', () => ({ listCoManagedAssignedTasksAction: mocks.tasks, listCoManagedSharedProjectsAction: mocks.projects,
   listCoManagedSharedProjectTasksAction: mocks.projectTasks, searchCoManagedSharedProjectsAction: mocks.search }));
-vi.mock('@alga-psa/ui/hooks', () => ({ useCapability: mocks.capability }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: any) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, label, value, options, onValueChange }: any) =>
   <label>{label}<select id={id} aria-label={label} value={value} onChange={event => onValueChange(event.target.value)}>
@@ -80,17 +78,5 @@ describe('co-managed shared tasks queue', () => {
     render(<CoManagedProjectTaskQueue />);
     await screen.findByText('Assigned (name hidden)');
     expect(document.body.textContent).not.toContain('Quinn Tech');
-  });
-});
-
-describe('co-managed shared tasks link', () => {
-  it('renders only when the capability is served', () => {
-    mocks.capability.mockReturnValue({ enabled: true, admitted: false, resolved: true });
-    const { unmount } = render(<CoManagedProjectTaskQueueLink />);
-    expect(document.getElementById('co-managed-shared-tasks-link')!.querySelector('a')?.getAttribute('href') ?? document.getElementById('co-managed-shared-tasks-link')!.getAttribute('href')).toBe('/msp/co-management/tasks');
-    unmount();
-    mocks.capability.mockReturnValue({ enabled: false, admitted: false, resolved: true });
-    render(<CoManagedProjectTaskQueueLink />);
-    expect(document.getElementById('co-managed-shared-tasks-link')).toBeNull();
   });
 });
