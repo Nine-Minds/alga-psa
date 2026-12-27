@@ -31,6 +31,10 @@
       "import": "./dist/lib/index.mjs",
       "require": "./dist/lib/index.js"
     },
+    "./lib/recordsImport/*": {
+      "types": "./src/lib/recordsImport/*.ts",
+      "import": "./src/lib/recordsImport/*.ts"
+    },
     "./lib/ticketCreateAuthorization": {
       "types": "./dist/lib/ticketCreateAuthorization.d.ts",
       "import": "./dist/lib/ticketCreateAuthorization.mjs",
@@ -70,6 +74,7 @@
   "dependencies": {
     "@alga-psa/auth": "*",
     "@alga-psa/authorization": "*",
+    "@alga-psa/conversations": "*",
     "@alga-psa/core": "*",
     "@alga-psa/db": "*",
     "@alga-psa/inventory": "*",

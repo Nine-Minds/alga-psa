@@ -339,7 +339,7 @@
         "rating": "Beoordeling",
         "comment": "Opmerking",
         "ticket": "Ticket",
-        "subject": "Ticket / Project"
+        "subject": "Ticket / project"
       },
       "fallbacks": {
         "unknownClient": "Onbekende klant",
@@ -477,7 +477,7 @@
       "technician": "Technicus",
       "submitted": "Ingediend",
       "comment": "Opmerking",
-      "subject": "Ticket / Project",
+      "subject": "Ticket / project",
       "answers": "Antwoorden"
     },
     "metrics": {

@@ -218,9 +218,9 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     renderDetail();
 
     await screen.findByTestId(`template-recurring-amount-${SERVICE_ID}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Services' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage services' }));
 
-    const badge = (await screen.findByText(/Fixed Fee Rate:/)) as HTMLElement;
+    const badge = (await screen.findByText(/Fixed fee rate:/)) as HTMLElement;
     expect(badge.textContent).toMatch(EUR('100[.,]00'));
   });
 
@@ -230,9 +230,9 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     renderDetail();
 
     await screen.findByTestId(`template-recurring-amount-${SERVICE_ID}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Services' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage services' }));
 
-    expect(await screen.findByText(/Fixed Fee Rate:/)).toHaveTextContent('Fixed Fee Rate: Not set');
+    expect(await screen.findByText(/Fixed fee rate:/)).toHaveTextContent('Fixed fee rate: Not set');
   });
 
   it('opens the template rate editor with the template currency symbol and saves 200.00 as 20000 minor units', async () => {
@@ -242,8 +242,8 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     renderDetail();
 
     await screen.findByTestId(`template-recurring-amount-${SERVICE_ID}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Services' }));
-    await screen.findByText(/Fixed Fee Rate:/);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage services' }));
+    await screen.findByText(/Fixed fee rate:/);
     fireEvent.click(document.getElementById('edit-rate-line-1') as HTMLElement);
 
     await vi.waitFor(() => expect(document.getElementById('contract-line-rate'), document.body.textContent ?? '').not.toBeNull());
@@ -266,8 +266,8 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     renderDetail('USD');
 
     await screen.findByTestId(`template-recurring-amount-${SERVICE_ID}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Services' }));
-    const badge = await screen.findByText(/Fixed Fee Rate:/);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage services' }));
+    const badge = await screen.findByText(/Fixed fee rate:/);
     expect(badge.textContent).toMatch(/10,000/);
     expect(badge.textContent).toMatch(/¥|JP¥/);
     fireEvent.click(document.getElementById('edit-rate-line-1') as HTMLElement);
@@ -320,8 +320,8 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     primeTemplate({ unitRate: 25000, lineRate: null });
     const view = renderDetail();
     await screen.findByTestId(`template-recurring-amount-${SERVICE_ID}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Services' }));
-    expect(screen.getByText(/Fixed Fee Rate:/)).toHaveTextContent('Fixed Fee Rate: Not set');
+    fireEvent.click(screen.getByRole('button', { name: 'Manage services' }));
+    expect(screen.getByText(/Fixed fee rate:/)).toHaveTextContent('Fixed fee rate: Not set');
 
     // Keep the second template loading, then return to the first. A reset tied
     // to loaded contract data misses this route transition entirely.
@@ -339,8 +339,8 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
       </CurrencyFormatProvider>,
     );
 
-    expect(await screen.findByRole('button', { name: 'Manage Services' })).toBeInTheDocument();
-    expect(screen.queryByText(/Fixed Fee Rate:/)).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Manage services' })).toBeInTheDocument();
+    expect(screen.queryByText(/Fixed fee rate:/)).not.toBeInTheDocument();
   });
 
   it('displays enable_proration on Fixed template lines and saves proration toggle through ContractLineEditDialog', async () => {
@@ -355,7 +355,7 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     expect(compositionProration).toHaveTextContent('Partial-period adjustment: Disabled');
 
     // Manage Services also shows proration status and allows editing it
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Services' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage services' }));
     const managerProration = await screen.findByTestId('template-line-proration-line-1');
     expect(managerProration).toHaveTextContent('Partial-period adjustment: Disabled');
 

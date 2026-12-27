@@ -53,7 +53,7 @@ export default function ResponseAnalyticsChart({ data }: ResponseAnalyticsChartP
                   return [
                     `${value.toFixed(1)} ★`,
                     t('analytics.chart.tooltip.averageRating', {
-                      defaultValue: 'Average Rating',
+                      defaultValue: 'Average rating',
                     }),
                   ];
                 }
@@ -61,7 +61,7 @@ export default function ResponseAnalyticsChart({ data }: ResponseAnalyticsChartP
                   return [
                     `${value.toFixed(1)}%`,
                     t('analytics.chart.tooltip.responseRate', {
-                      defaultValue: 'Response Rate',
+                      defaultValue: 'Response rate',
                     }),
                   ];
                 }
@@ -77,7 +77,7 @@ export default function ResponseAnalyticsChart({ data }: ResponseAnalyticsChartP
               strokeWidth={2}
               dot={false}
               name={t('analytics.chart.legend.averageRating', {
-                defaultValue: 'Average Rating',
+                defaultValue: 'Average rating',
               })}
             />
             <Line
@@ -88,7 +88,7 @@ export default function ResponseAnalyticsChart({ data }: ResponseAnalyticsChartP
               strokeWidth={2}
               dot={false}
               name={t('analytics.chart.legend.responseRate', {
-                defaultValue: 'Response Rate',
+                defaultValue: 'Response rate',
               })}
             />
           </LineChart>

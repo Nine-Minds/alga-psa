@@ -74,7 +74,7 @@ const ViewDensityControl: React.FC<ViewDensityControlProps> = ({
         onClick={() => onChange(minValue)}
         disabled={isAtMin}
         title={compactTitle ?? t('viewDensity.compact.title')}
-        className="!h-6 !px-1 !min-w-0 text-xs text-gray-500 hover:text-gray-700 disabled:text-gray-400"
+        className="!h-6 !min-h-0 !px-1 !min-w-0 text-xs text-gray-500 hover:text-gray-700 disabled:text-gray-400"
       >
         {compactLabel ?? t('viewDensity.compact.label')}
       </Button>
@@ -85,7 +85,7 @@ const ViewDensityControl: React.FC<ViewDensityControlProps> = ({
         onClick={handleDecrease}
         disabled={isAtMin}
         title={decreaseTitle ?? t('viewDensity.decrease.title')}
-        className="!w-6 !h-6 !p-0 !min-w-0"
+        className="!w-6 !h-6 !min-h-0 !p-0 !min-w-0"
       >
         <Minus className="w-3.5 h-3.5" />
       </Button>
@@ -96,7 +96,7 @@ const ViewDensityControl: React.FC<ViewDensityControlProps> = ({
         onClick={() => onChange(defaultValue)}
         disabled={isAtDefault}
         title={resetTitle ?? t('viewDensity.reset.title')}
-        className="!h-6 !px-1.5 !min-w-0 text-xs"
+        className="!h-6 !min-h-0 !px-1.5 !min-w-0 text-xs"
       >
         {resetLabel ?? t('actions.reset')}
       </Button>
@@ -107,7 +107,7 @@ const ViewDensityControl: React.FC<ViewDensityControlProps> = ({
         onClick={handleIncrease}
         disabled={isAtMax}
         title={increaseTitle ?? t('viewDensity.increase.title')}
-        className="!w-6 !h-6 !p-0 !min-w-0"
+        className="!w-6 !h-6 !min-h-0 !p-0 !min-w-0"
       >
         <Plus className="w-3.5 h-3.5" />
       </Button>
@@ -118,7 +118,7 @@ const ViewDensityControl: React.FC<ViewDensityControlProps> = ({
         onClick={() => onChange(maxValue)}
         disabled={isAtMax}
         title={spaciousTitle ?? t('viewDensity.spacious.title')}
-        className="!h-6 !px-1 !min-w-0 text-xs text-gray-500 hover:text-gray-700 disabled:text-gray-400"
+        className="!h-6 !min-h-0 !px-1 !min-w-0 text-xs text-gray-500 hover:text-gray-700 disabled:text-gray-400"
       >
         {spaciousLabel ?? t('viewDensity.spacious.label')}
       </Button>

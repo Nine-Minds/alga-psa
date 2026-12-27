@@ -17,6 +17,10 @@ export type WebhookDeliveryJob = {
   deliverAt: number;
   /** Stable across retries of one delivery; stamped by enqueue() when absent. */
   messageId?: string;
+  /** First time this delivery was queued; stamped by enqueue() and kept across requeues. */
+  queuedAt?: number;
+  /** Start of the current uninterrupted wait; a real attempt clears it. */
+  waitingSince?: number;
 };
 
 type StoredWebhookDeliveryJob = WebhookDeliveryJob & {
@@ -41,8 +45,13 @@ const DEFAULT_CONFIG: WebhookDeliveryQueueConfig = {
   shutdownDrainMs: 30_000,
 };
 
+export type WebhookWaitReason = 'rate_limited' | 'lease_held';
+
 export type WebhookDeliveryProcessResult =
   | { outcome: 'delivered' }
+  /** Nothing was sent yet: requeue without using up an attempt. */
+  | { outcome: 'wait'; reason: WebhookWaitReason; retryDelayMs: number }
+  /** Tried and failed: requeue as the next attempt. */
   | { outcome: 'retry'; retryDelayMs?: number; errorMessage?: string | null }
   | { outcome: 'skipped'; reason: string }
   | { outcome: 'abandoned'; errorMessage?: string | null };
@@ -116,11 +125,10 @@ export class WebhookDeliveryQueue {
 
   async enqueue(job: WebhookDeliveryJob): Promise<void> {
     const redis = await this.requireRedis();
-    const queuedAt = Date.now();
     const storedJob: StoredWebhookDeliveryJob = {
       ...job,
       messageId: job.messageId ?? createWebhookMessageId(),
-      queuedAt,
+      queuedAt: job.queuedAt ?? Date.now(),
     };
 
     await redis.set(this.getDataKey(job.eventId, job.webhookId, job.attempt), JSON.stringify(storedJob), {
@@ -260,6 +268,12 @@ export class WebhookDeliveryQueue {
         continue;
       }
 
+      // A waiting job keeps its member name, so another worker may have requeued it after our ready list was read.
+      if (job.waitingSince !== undefined && job.deliverAt > Date.now()) {
+        await this.enqueue(job);
+        continue;
+      }
+
       const execution = this.processClaimedJob(job, processor).finally(() => {
         this.inFlightJobs.delete(execution);
       });
@@ -301,6 +315,24 @@ export class WebhookDeliveryQueue {
       return;
     }
 
+    if (result.outcome === 'wait') {
+      await this.enqueue({
+        ...job,
+        deliverAt: Date.now() + result.retryDelayMs,
+        waitingSince: job.waitingSince ?? Date.now(),
+      });
+
+      logger.info('[WebhookDeliveryQueue] Requeued waiting webhook job', {
+        webhookId: job.webhookId,
+        eventId: job.eventId,
+        tenantId: job.tenantId,
+        attempt: job.attempt,
+        retryDelayMs: result.retryDelayMs,
+        reason: result.reason,
+      });
+      return;
+    }
+
     if (result.outcome === 'retry') {
       const nextAttempt = job.attempt + 1;
       if (nextAttempt <= this.config.maxAttempts) {
@@ -309,6 +341,7 @@ export class WebhookDeliveryQueue {
           ...job,
           attempt: nextAttempt,
           deliverAt: Date.now() + retryDelayMs,
+          waitingSince: undefined,
         });
 
         logger.warn('[WebhookDeliveryQueue] Requeued failed webhook job', {

@@ -5,6 +5,7 @@ const hoisted = vi.hoisted(() => {
     clients: [],
     contacts: [],
     tenant_external_entity_mappings: [],
+    client_invoice_copy_recipients: [],
   };
   const seq = { contact: 0 };
   const reset = () => {
@@ -71,6 +72,10 @@ const hoisted = vi.hoisted(() => {
         } else {
           preds.push((row) => row[a] === b);
         }
+        return query;
+      },
+      whereNot(criteria: Record<string, unknown>) {
+        preds.push((row) => !Object.entries(criteria).every(([k, v]) => row[k] === v));
         return query;
       },
       whereRaw(sql: string, binds: any[]) {
@@ -581,9 +586,15 @@ describe('mapThreecxContactToClient', () => {
   });
 
   it('sets client_id and removes the queue row', async () => {
+    const copyRow = { tenant: TENANT, contact_name_id: 'contact-a' };
+    hoisted.store.client_invoice_copy_recipients.push(
+      { ...copyRow, client_id: 'c-acme' },
+      { ...copyRow, client_id: 'c-former' },
+    );
     await mapThreecxContactToClient(TENANT, { contactId: 'contact-a', clientId: 'c-acme' });
     expect(hoisted.store.contacts[0].client_id).toBe('c-acme');
     expect(mappingRows().map((row) => row.alga_entity_id)).toEqual(['contact-b']);
+    expect(hoisted.store.client_invoice_copy_recipients.map((row) => row.client_id)).toEqual(['c-acme']);
   });
 
   it('only removes the row when no client is given', async () => {

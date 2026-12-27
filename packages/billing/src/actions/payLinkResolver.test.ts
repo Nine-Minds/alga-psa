@@ -4,7 +4,7 @@ vi.mock('./paymentActions', () => ({
   getPaymentService: vi.fn(),
   expireInvoicePaymentLinksForTerminalStatus: vi.fn(),
 }));
-vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({ getPortalDomainStatusForTenant: vi.fn() }));
+vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({ getPortalDomainForTenant: vi.fn() }));
 const delegation = vi.hoisted(() => ({ row: null as null | Record<string, unknown> }));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({})),

@@ -22,23 +22,23 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  AlertTriangle,
   CheckCircle2,
   ExternalLink,
   RefreshCw,
   ShieldCheck,
   ShieldOff,
-  Sparkles,
-  Zap,
 } from "lucide-react";
 import { Button } from "@alga-psa/ui/components/Button";
+import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
+import { Badge, type BadgeVariant } from "@alga-psa/ui/components/Badge";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@alga-psa/ui/components/Card";
+  SettingsFact,
+  SettingsFacts,
+  SettingsPart,
+  SettingsRow,
+  SettingsSection,
+  SettingsSections,
+} from "@alga-psa/ui/components/SettingsSection";
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import {
@@ -53,8 +53,6 @@ import type {
 } from "@ee/lib/aiGateway/types";
 
 type ConsentStatus = Awaited<ReturnType<typeof getAiConsentStatus>>;
-
-type Tone = "neutral" | "success" | "warning" | "danger";
 
 /**
  * Version string for the data-sharing terms the appliance operator accepts.
@@ -97,20 +95,7 @@ function formatDateTime(value: string | null): string | null {
   });
 }
 
-function toneBadgeClasses(tone: Tone): string {
-  switch (tone) {
-    case "success":
-      return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-300";
-    case "warning":
-      return "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-300";
-    case "danger":
-      return "border-red-200 bg-red-50 text-red-700 dark:border-red-700/60 dark:bg-red-950/40 dark:text-red-300";
-    default:
-      return "border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] text-[rgb(var(--color-text-700))] dark:border-[rgb(var(--color-border-200))] dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-text-600))]";
-  }
-}
-
-function subscriptionTone(status: AiSubscriptionStatus): Tone {
+function subscriptionBadge(status: AiSubscriptionStatus): BadgeVariant {
   switch (status) {
     case "active":
     case "trialing":
@@ -119,10 +104,10 @@ function subscriptionTone(status: AiSubscriptionStatus): Tone {
       return "warning";
     case "canceled":
     case "unpaid":
-      return "danger";
+      return "error";
     case "none":
     default:
-      return "neutral";
+      return "default-muted";
   }
 }
 
@@ -195,16 +180,14 @@ export default function ApplianceAiSection(): React.JSX.Element {
 
   if (loading) {
     return (
-      <Card
+      <SettingsSection
         id="appliance-ai-section"
-        className="border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
+        title={t("aiConsent.title", { defaultValue: "AI data sharing" })}
+        description={t("aiConsent.subtitle")}
       >
-        <CardContent className="space-y-4 pt-6">
-          <div className="h-4 w-40 animate-pulse rounded skeleton-fill" />
-          <div className="h-8 w-72 animate-pulse rounded skeleton-fill" />
-          <div className="h-4 w-full max-w-xl animate-pulse rounded skeleton-fill" />
-        </CardContent>
-      </Card>
+        <div className="h-8 w-72 max-w-full animate-pulse rounded skeleton-fill" />
+        <div className="h-4 w-full animate-pulse rounded skeleton-fill" />
+      </SettingsSection>
     );
   }
 
@@ -213,65 +196,46 @@ export default function ApplianceAiSection(): React.JSX.Element {
   const grantedAt = formatDateTime(consent?.grantedAt ?? null);
 
   return (
-    <div id="appliance-ai-section" className="space-y-6">
-      {/* ---- Data-sharing consent card ------------------------------------ */}
-      <Card
-        id="appliance-ai-consent-card"
-        className="overflow-hidden border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
-      >
-        <CardHeader className="border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))]/70 dark:bg-[rgb(var(--color-border-100))]/40">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex gap-4">
-              <div className="chip-primary flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl">
-                <ShieldCheck className="h-6 w-6" aria-hidden="true" />
-              </div>
-              <div className="space-y-1">
-                <CardTitle className="text-xl text-[rgb(var(--color-text-900))]">
-                  {t("aiConsent.title", { defaultValue: "AI data sharing" })}
-                </CardTitle>
-                <CardDescription className="max-w-2xl text-[rgb(var(--color-text-600))]">
-                  {t("aiConsent.subtitle", {
-                    defaultValue:
-                      "Required for AI features on this appliance. Review what leaves your network before turning AI on.",
-                  })}
-                </CardDescription>
-              </div>
-            </div>
-            <span
-              id="appliance-ai-consent-status"
-              className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${toneBadgeClasses(
-                hasConsent ? "success" : status === "revoked" ? "danger" : "neutral",
-              )}`}
-            >
-              {hasConsent ? (
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {hasConsent
-                ? t("aiConsent.status.granted", { defaultValue: "Consent granted" })
-                : status === "revoked"
-                  ? t("aiConsent.status.revoked", { defaultValue: "Consent revoked" })
-                  : t("aiConsent.status.missing", { defaultValue: "Not granted" })}
+    <div id="appliance-ai-section">
+      <SettingsSections>
+        {/* ---- Data-sharing consent card ------------------------------------ */}
+        <SettingsSection
+          id="appliance-ai-consent-card"
+          title={(
+            <span className="flex flex-wrap items-center gap-2">
+              {t("aiConsent.title", { defaultValue: "AI data sharing" })}
+              <Badge
+                id="appliance-ai-consent-status"
+                variant={hasConsent ? "success" : status === "revoked" ? "error" : "default-muted"}
+                className="gap-1.5"
+              >
+                {hasConsent ? (
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {hasConsent
+                  ? t("aiConsent.status.granted", { defaultValue: "Consent granted" })
+                  : status === "revoked"
+                    ? t("aiConsent.status.revoked", { defaultValue: "Consent revoked" })
+                    : t("aiConsent.status.missing", { defaultValue: "Not granted" })}
+              </Badge>
             </span>
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-5 pt-6">
+          )}
+          description={t("aiConsent.subtitle", {
+            defaultValue:
+              "Required for AI features on this appliance. Review what leaves your network before turning AI on.",
+          })}
+        >
           {consentError ? (
-            <div
-              id="appliance-ai-consent-error"
-              className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
-              role="alert"
-            >
-              <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
-              <span>
+            <Alert id="appliance-ai-consent-error" variant="warning">
+              <AlertDescription>
                 {t("aiConsent.unreachable", {
                   defaultValue:
                     "Could not reach the AI service to load the current consent status. Try again shortly.",
                 })}
-              </span>
-            </div>
+              </AlertDescription>
+            </Alert>
           ) : (
             <>
               <p className="max-w-3xl text-sm text-[rgb(var(--color-text-600))]">
@@ -282,37 +246,23 @@ export default function ApplianceAiSection(): React.JSX.Element {
               </p>
 
               {(hasConsent || consent?.termsVersion || grantedAt) && (
-                <dl className="grid gap-3 sm:grid-cols-2">
+                <SettingsFacts>
                   {consent?.termsVersion ? (
-                    <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4">
-                      <dt className="text-xs font-medium uppercase tracking-[0.12em] text-[rgb(var(--color-text-400))]">
-                        {t("aiConsent.termsVersion", { defaultValue: "Terms version" })}
-                      </dt>
-                      <dd
-                        id="appliance-ai-consent-terms-version"
-                        className="mt-2 font-mono text-sm text-[rgb(var(--color-text-900))]"
-                      >
+                    <SettingsFact label={t("aiConsent.termsVersion", { defaultValue: "Terms version" })}>
+                      <span id="appliance-ai-consent-terms-version" className="font-mono">
                         {consent.termsVersion}
-                      </dd>
-                    </div>
+                      </span>
+                    </SettingsFact>
                   ) : null}
                   {grantedAt ? (
-                    <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4">
-                      <dt className="text-xs font-medium uppercase tracking-[0.12em] text-[rgb(var(--color-text-400))]">
-                        {t("aiConsent.grantedAt", { defaultValue: "Granted" })}
-                      </dt>
-                      <dd
-                        id="appliance-ai-consent-granted-at"
-                        className="mt-2 text-sm text-[rgb(var(--color-text-900))]"
-                      >
-                        {grantedAt}
-                      </dd>
-                    </div>
+                    <SettingsFact label={t("aiConsent.grantedAt", { defaultValue: "Granted" })}>
+                      <span id="appliance-ai-consent-granted-at">{grantedAt}</span>
+                    </SettingsFact>
                   ) : null}
-                </dl>
+                </SettingsFacts>
               )}
 
-              <div className="flex flex-wrap gap-3">
+              <SettingsRow>
                 {hasConsent ? (
                   <Button
                     id="appliance-ai-consent-revoke"
@@ -335,19 +285,19 @@ export default function ApplianceAiSection(): React.JSX.Element {
                     {t("aiConsent.accept", { defaultValue: "Accept and enable AI" })}
                   </Button>
                 )}
-              </div>
+              </SettingsRow>
             </>
           )}
-        </CardContent>
-      </Card>
+        </SettingsSection>
 
-      {/* ---- AI credits balance card -------------------------------------- */}
-      <BalanceCard
-        summary={summary}
-        summaryError={summaryError}
-        hasConsent={hasConsent}
-        onRefresh={() => void load()}
-      />
+        {/* ---- AI credits balance card -------------------------------------- */}
+        <BalanceCard
+          summary={summary}
+          summaryError={summaryError}
+          hasConsent={hasConsent}
+          onRefresh={() => void load()}
+        />
+      </SettingsSections>
 
       {/* ---- Confirmation dialogs ----------------------------------------- */}
       <ConfirmationDialog
@@ -433,245 +383,193 @@ function BalanceCard({
   const lowBalance = subscribed && !!summary?.lowBalance && !inGrace;
 
   return (
-    <Card
+    <SettingsSection
       id="appliance-ai-balance-card"
-      className="overflow-hidden border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
-    >
-      <CardHeader className="border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))]/70 dark:bg-[rgb(var(--color-border-100))]/40">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex gap-4">
-            <div className="chip-primary flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl">
-              <Sparkles className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <div className="space-y-1">
-              <CardTitle className="text-xl text-[rgb(var(--color-text-900))]">
-                {t("aiBalance.title", { defaultValue: "AI credits" })}
-              </CardTitle>
-              <CardDescription className="max-w-2xl text-[rgb(var(--color-text-600))]">
-                {t("aiBalance.subtitle", {
-                  defaultValue:
-                    "Prepaid credits fund AI features on this appliance. Purchases are made in the Nine Minds store.",
-                })}
-              </CardDescription>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {summary ? (
-              <span
-                id="appliance-ai-balance-status"
-                className={`inline-flex w-fit items-center rounded-full border px-3 py-1 text-xs font-medium ${toneBadgeClasses(
-                  subscriptionTone(summary.subscriptionStatus),
-                )}`}
-              >
-                {t(`aiBalance.status.${summary.subscriptionStatus}`, {
-                  defaultValue: summary.subscriptionStatus,
-                })}
-              </span>
-            ) : null}
-            <button
-              id="appliance-ai-balance-refresh"
-              type="button"
-              className="rounded p-1.5 text-[rgb(var(--color-text-500))] transition-colors hover:bg-[rgb(var(--color-border-100))] hover:text-[rgb(var(--color-text-800))]"
-              onClick={onRefresh}
-              aria-label={t("aiBalance.refresh", { defaultValue: "Refresh" })}
-              title={t("aiBalance.refresh", { defaultValue: "Refresh" })}
-            >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </CardHeader>
-
-      <CardContent className="space-y-5 pt-6">
-        {summaryError ? (
-          <div
-            id="appliance-ai-balance-error"
-            className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
-            role="alert"
-          >
-            <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
-            <span>
-              {t("aiBalance.unreachable", {
-                defaultValue:
-                  "Could not reach the AI service to load your credit balance. Try again shortly.",
+      title={(
+        <span className="flex flex-wrap items-center gap-2">
+          {t("aiBalance.title", { defaultValue: "AI credits" })}
+          {summary ? (
+            <Badge id="appliance-ai-balance-status" variant={subscriptionBadge(summary.subscriptionStatus)}>
+              {t(`aiBalance.status.${summary.subscriptionStatus}`, {
+                defaultValue: summary.subscriptionStatus,
               })}
-            </span>
-          </div>
-        ) : (
-          <>
-            {/* AI blocked until consent is granted (balance still shown). */}
-            {!hasConsent ? (
-              <div
-                id="appliance-ai-balance-blocked"
-                className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
-                role="status"
-              >
-                <ShieldOff className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
-                <span>
-                  {t("aiBalance.blockedPendingConsent", {
-                    defaultValue:
-                      "AI is blocked until data-sharing consent is granted above. Credits are not consumed while AI is off.",
-                  })}
-                </span>
-              </div>
-            ) : null}
+            </Badge>
+          ) : null}
+        </span>
+      )}
+      description={t("aiBalance.subtitle", {
+        defaultValue:
+          "Prepaid credits fund AI features on this appliance. Purchases are made in the Nine Minds store.",
+      })}
+      actions={(
+        <Button
+          id="appliance-ai-balance-refresh"
+          variant="ghost"
+          onClick={onRefresh}
+          aria-label={t("aiBalance.refresh", { defaultValue: "Refresh" })}
+          title={t("aiBalance.refresh", { defaultValue: "Refresh" })}
+        >
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      )}
+    >
+      {summaryError ? (
+        <Alert id="appliance-ai-balance-error" variant="warning">
+          <AlertDescription>
+            {t("aiBalance.unreachable", {
+              defaultValue:
+                "Could not reach the AI service to load your credit balance. Try again shortly.",
+            })}
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <>
+          {/* AI blocked until consent is granted (balance still shown). */}
+          {!hasConsent ? (
+            <Alert id="appliance-ai-balance-blocked" variant="warning" role="status">
+              <AlertDescription>
+                {t("aiBalance.blockedPendingConsent", {
+                  defaultValue:
+                    "AI is blocked until data-sharing consent is granted above. Credits are not consumed while AI is off.",
+                })}
+              </AlertDescription>
+            </Alert>
+          ) : null}
 
-            {!subscribed ? (
-              /* --- Subscribe upsell: link OUT to the nm-store portal --- */
-              <div className="rounded-xl border border-[rgb(var(--color-primary-300))] bg-[rgb(var(--color-primary-50))] p-5 dark:border-[rgb(var(--color-primary-400)/0.35)] dark:bg-[rgb(var(--color-primary-400)/0.12)]">
-                <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                  <div className="max-w-2xl">
-                    <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-                      {t("aiBalance.upsell.heading", {
-                        defaultValue: "Subscribe to the AI add-on",
-                      })}
-                    </h3>
-                    <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
-                      {t("aiBalance.upsell.body", {
-                        defaultValue:
-                          "There is no active AI subscription for this appliance. Subscribe in the Nine Minds store to receive a monthly credit allotment; the store manages payment and top-ups.",
-                      })}
-                    </p>
-                  </div>
-                  <Button
-                    id="appliance-ai-portal-link"
-                    asChild
-                    className="w-full gap-2 whitespace-nowrap md:w-auto"
-                  >
-                    <a href={portalUrl} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                      {t("aiBalance.upsell.subscribe", {
-                        defaultValue: "Subscribe in the store",
-                      })}
-                    </a>
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              /* --- Subscribed: balance split + grace/low indicators --- */
-              <>
-                {inGrace ? (
-                  <div
-                    id="appliance-ai-balance-grace"
-                    className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
-                    role="status"
-                  >
-                    <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
-                    <span>
-                      {t("aiBalance.grace", {
-                        defaultValue:
-                          "Credits are exhausted. AI keeps working within a small grace buffer of {{grace}} credits before it hard-stops — top up to avoid interruption.",
-                        grace: formatFull(summary?.graceLimitCredits ?? 0),
-                      })}
-                    </span>
-                  </div>
-                ) : null}
+          {!subscribed ? (
+            /* --- Subscribe upsell: link OUT to the nm-store portal --- */
+            <SettingsPart
+              title={t("aiBalance.upsell.heading", {
+                defaultValue: "Subscribe to the AI add-on",
+              })}
+              help={t("aiBalance.upsell.body", {
+                defaultValue:
+                  "There is no active AI subscription for this appliance. Subscribe in the Nine Minds store to receive a monthly credit allotment; the store manages payment and top-ups.",
+              })}
+            >
+              <SettingsRow>
+                <Button
+                  id="appliance-ai-portal-link"
+                  asChild
+                >
+                  <a href={portalUrl} target="_blank" rel="noopener noreferrer" className="gap-2">
+                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                    {t("aiBalance.upsell.subscribe", {
+                      defaultValue: "Subscribe in the store",
+                    })}
+                  </a>
+                </Button>
+              </SettingsRow>
+            </SettingsPart>
+          ) : (
+            /* --- Subscribed: balance split + grace/low indicators --- */
+            <>
+              {inGrace ? (
+                <Alert id="appliance-ai-balance-grace" variant="warning" role="status">
+                  <AlertDescription>
+                    {t("aiBalance.grace", {
+                      defaultValue:
+                        "Credits are exhausted. AI keeps working within a small grace buffer of {{grace}} credits before it hard-stops — top up to avoid interruption.",
+                      grace: formatFull(summary?.graceLimitCredits ?? 0),
+                    })}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
 
-                {lowBalance ? (
-                  <div
-                    id="appliance-ai-balance-low"
-                    className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
-                    role="status"
-                  >
-                    <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
-                    <span>
-                      {t("aiBalance.low", {
-                        defaultValue:
-                          "Credit balance is running low. Top up in the store to avoid interruptions.",
-                      })}
-                    </span>
-                  </div>
-                ) : null}
+              {lowBalance ? (
+                <Alert id="appliance-ai-balance-low" variant="warning" role="status">
+                  <AlertDescription>
+                    {t("aiBalance.low", {
+                      defaultValue:
+                        "Credit balance is running low. Top up in the store to avoid interruptions.",
+                    })}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div
-                    className={`rounded-xl border p-4 ${
-                      inGrace || lowBalance
-                        ? "border-amber-300 bg-amber-50/60 dark:border-amber-700/60 dark:bg-amber-950/20"
-                        : "border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))]"
+              <div className="grid grid-cols-1 gap-field sm:grid-cols-3">
+                <div
+                  className={`rounded-lg border p-tile ${
+                    inGrace || lowBalance
+                      ? "border-amber-300 bg-amber-50/60 dark:border-amber-700/60 dark:bg-amber-950/20"
+                      : "border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))]"
+                  }`}
+                >
+                  <p className="text-sm text-[rgb(var(--color-text-500))]">
+                    {t("aiBalance.total", { defaultValue: "Total balance" })}
+                  </p>
+                  <p
+                    id="appliance-ai-balance-total"
+                    className={`text-2xl font-bold ${
+                      total <= 0
+                        ? "text-red-600 dark:text-red-400"
+                        : "text-[rgb(var(--color-text-900))]"
                     }`}
                   >
-                    <p className="text-xs font-medium uppercase tracking-[0.12em] text-[rgb(var(--color-text-400))]">
-                      {t("aiBalance.total", { defaultValue: "Total balance" })}
-                    </p>
-                    <p
-                      id="appliance-ai-balance-total"
-                      className={`mt-2 text-2xl font-bold ${
-                        total <= 0
-                          ? "text-red-600 dark:text-red-400"
-                          : "text-[rgb(var(--color-text-900))]"
-                      }`}
-                    >
-                      {formatFull(total)}
-                    </p>
-                    <p className="text-xs text-[rgb(var(--color-text-400))]">
-                      {t("aiBalance.creditsUnit", { defaultValue: "credits" })}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4">
-                    <p className="text-xs font-medium uppercase tracking-[0.12em] text-[rgb(var(--color-text-400))]">
-                      {t("aiBalance.included", { defaultValue: "Included (monthly)" })}
-                    </p>
-                    <p
-                      id="appliance-ai-balance-included"
-                      className="mt-2 text-2xl font-bold text-[rgb(var(--color-text-900))]"
-                    >
-                      {formatFull(summary?.includedBalanceCredits ?? 0)}
-                    </p>
-                    <p className="text-xs text-[rgb(var(--color-text-400))]">
-                      {t("aiBalance.resetsMonthly", { defaultValue: "resets each cycle" })}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4">
-                    <p className="text-xs font-medium uppercase tracking-[0.12em] text-[rgb(var(--color-text-400))]">
-                      {t("aiBalance.topup", { defaultValue: "Top-up (persists)" })}
-                    </p>
-                    <p
-                      id="appliance-ai-balance-topup"
-                      className="mt-2 text-2xl font-bold text-[rgb(var(--color-text-900))]"
-                    >
-                      {formatFull(summary?.topupBalanceCredits ?? 0)}
-                    </p>
-                    <p className="text-xs text-[rgb(var(--color-text-400))]">
-                      {t("aiBalance.carriesOver", { defaultValue: "carries over" })}
-                    </p>
-                  </div>
+                    {formatFull(total)}
+                  </p>
+                  <p className="text-xs text-[rgb(var(--color-text-400))]">
+                    {t("aiBalance.creditsUnit", { defaultValue: "credits" })}
+                  </p>
                 </div>
+                <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile">
+                  <p className="text-sm text-[rgb(var(--color-text-500))]">
+                    {t("aiBalance.included", { defaultValue: "Included (monthly)" })}
+                  </p>
+                  <p
+                    id="appliance-ai-balance-included"
+                    className="text-2xl font-bold text-[rgb(var(--color-text-900))]"
+                  >
+                    {formatFull(summary?.includedBalanceCredits ?? 0)}
+                  </p>
+                  <p className="text-xs text-[rgb(var(--color-text-400))]">
+                    {t("aiBalance.resetsMonthly", { defaultValue: "resets each cycle" })}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile">
+                  <p className="text-sm text-[rgb(var(--color-text-500))]">
+                    {t("aiBalance.topup", { defaultValue: "Top-up (persists)" })}
+                  </p>
+                  <p
+                    id="appliance-ai-balance-topup"
+                    className="text-2xl font-bold text-[rgb(var(--color-text-900))]"
+                  >
+                    {formatFull(summary?.topupBalanceCredits ?? 0)}
+                  </p>
+                  <p className="text-xs text-[rgb(var(--color-text-400))]">
+                    {t("aiBalance.carriesOver", { defaultValue: "carries over" })}
+                  </p>
+                </div>
+              </div>
 
-                <div className="flex flex-col gap-3 rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h3 className="flex items-center gap-2 font-semibold text-[rgb(var(--color-text-900))]">
-                      <Zap className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                      {t("aiBalance.manage.heading", {
-                        defaultValue: "Buy credits or manage the subscription",
-                      })}
-                    </h3>
-                    <p className="mt-1 max-w-2xl text-sm text-[rgb(var(--color-text-500))]">
-                      {t("aiBalance.manage.body", {
-                        defaultValue:
-                          "Top-ups, auto-top-up, and subscription changes are handled in the Nine Minds store.",
-                      })}
-                    </p>
-                  </div>
+              <SettingsPart
+                title={t("aiBalance.manage.heading", {
+                  defaultValue: "Buy credits or manage the subscription",
+                })}
+                help={t("aiBalance.manage.body", {
+                  defaultValue:
+                    "Top-ups, auto-top-up, and subscription changes are handled in the Nine Minds store.",
+                })}
+              >
+                <SettingsRow>
                   <Button
                     id="appliance-ai-topup-link"
                     variant="outline"
                     asChild
-                    className="w-full gap-2 whitespace-nowrap sm:w-auto"
                   >
-                    <a href={portalUrl} target="_blank" rel="noopener noreferrer">
+                    <a href={portalUrl} target="_blank" rel="noopener noreferrer" className="gap-2">
                       <ExternalLink className="h-4 w-4" aria-hidden="true" />
                       {t("aiBalance.manage.openStore", {
                         defaultValue: "Open the store",
                       })}
                     </a>
                   </Button>
-                </div>
-              </>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
+                </SettingsRow>
+              </SettingsPart>
+            </>
+          )}
+        </>
+      )}
+    </SettingsSection>
   );
 }

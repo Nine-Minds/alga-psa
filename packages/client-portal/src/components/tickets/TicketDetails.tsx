@@ -12,6 +12,7 @@ import { TicketDocumentsSection, TicketConversation, TicketAppointmentRequests, 
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Link2 } from 'lucide-react';
 import { PortalTicketExternalLinks } from './PortalTicketExternalLinks';
+import { linkedAssetTypeLabel } from './linkedAssetTypeLabel';
 import { AssetDetails } from '../assets/AssetDetails';
 import { getClientAssetById } from '@alga-psa/client-portal/actions';
 import type { Asset, ProductCode } from '@alga-psa/types';
@@ -60,6 +61,7 @@ interface TicketDetailsProps {
   isOpen: boolean;
   onClose: () => void;
   asStandalone?: boolean; // When true, renders without Dialog wrapper
+  back?: React.ReactNode; // The page's back control, first in the header row
   // Pre-fetched data from server component (required)
   initialTicket: ClientTicketDetailResponse;
   initialDocuments: ClientTicketDocument[];
@@ -77,6 +79,7 @@ export function TicketDetails({
   isOpen,
   onClose,
   asStandalone = false,
+  back,
   initialTicket,
   initialDocuments,
   initialStatusOptions,
@@ -193,13 +196,13 @@ export function TicketDetails({
   const [appointmentsLoading, setAppointmentsLoading] = useState(true);
   const ticketOrigin = useMemo(() => getTicketOrigin(ticket as any), [ticket]);
   const ticketOriginLabels = useMemo(() => ({
-    internal: t('origin.internal', 'Created Internally'),
-    clientPortal: t('origin.clientPortal', 'Created via Client Portal'),
-    inboundEmail: t('origin.inboundEmail', 'Created via Inbound Email'),
+    internal: t('origin.internal', 'Created internally'),
+    clientPortal: t('origin.clientPortal', 'Created via client portal'),
+    inboundEmail: t('origin.inboundEmail', 'Created via inbound email'),
     api: t('origin.api', 'Created via API'),
-    recurring: t('origin.recurring', 'Created by Recurring Schedule'),
-    imported: t('origin.import', 'Created via Import'),
-    other: t('origin.other', 'Created via Other'),
+    recurring: t('origin.recurring', 'Created by recurring schedule'),
+    imported: t('origin.import', 'Created via import'),
+    other: t('origin.other', 'Created via other'),
   }), [t]);
 
   // Team avatar URL state
@@ -601,7 +604,7 @@ export function TicketDetails({
       setTicket(prevTicket => ({ ...prevTicket, status_id: newStatusId, status_name: newStatusName }));
 
     } catch (error) {
-      handleError(error, t('messages.statusUpdateError', 'Failed to update ticket status.'));
+      handleError(error, t('messages.statusUpdateError', 'Failed to update ticket status'));
     } finally {
       setTicketToUpdateStatus(null);
     }
@@ -619,7 +622,8 @@ export function TicketDetails({
         <div className="space-y-4">
           {/* Header with number and dates */}
           <div className="flex items-start justify-between mb-2">
-            <div className="flex-1">
+            <div className="flex flex-1 items-center gap-3">
+              {back}
               <span className="text-xs text-gray-500">#{ticket.ticket_number}</span>
             </div>
             <div className="text-right text-xs text-gray-500 ml-4">
@@ -628,7 +632,7 @@ export function TicketDetails({
               </div>
               {ticket.updated_at && (
                 <div className="whitespace-nowrap">
-                  {t('fields.lastUpdated', 'Last Updated')} {format(new Date(ticket.updated_at), 'MMM d, yyyy h:mm a', { locale: dateLocale })} ({formatDistanceToNow(new Date(ticket.updated_at), { addSuffix: true, locale: dateLocale })})
+                  {t('fields.lastUpdated', 'Last updated')} {format(new Date(ticket.updated_at), 'MMM d, yyyy h:mm a', { locale: dateLocale })} ({formatDistanceToNow(new Date(ticket.updated_at), { addSuffix: true, locale: dateLocale })})
                 </div>
               )}
             </div>
@@ -690,8 +694,8 @@ export function TicketDetails({
                     isClientPortal={true}
                     size="md"
                     labels={{
-                      awaitingClient: t('responseState.awaitingYourResponse', 'Awaiting Your Response'),
-                      awaitingInternal: t('responseState.awaitingSupportResponse', 'Awaiting Support Response'),
+                      awaitingClient: t('responseState.awaitingYourResponse', 'Awaiting your response'),
+                      awaitingInternal: t('responseState.awaitingSupportResponse', 'Awaiting support response'),
                       awaitingClientTooltip: t('responseState.awaitingYourResponseTooltip', 'Support is waiting for your response'),
                       awaitingInternalTooltip: t('responseState.awaitingSupportResponseTooltip', 'Your response has been received. Support will respond soon.'),
                     }}
@@ -708,7 +712,7 @@ export function TicketDetails({
             {/* Assigned To */}
             <div>
               <label className="font-bold text-gray-900 block mb-2">
-                {t('fields.assignedTo', 'Assigned To')}
+                {t('fields.assignedTo', 'Assigned to')}
               </label>
               <div className="flex items-center gap-2">
                 {ticket.assigned_to_name ? (
@@ -742,7 +746,9 @@ export function TicketDetails({
                     <Tooltip
                       content={
                         <div className="text-xs space-y-1.5">
-                          <div className="font-medium text-gray-300 mb-1">Additional Agents:</div>
+                          <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', {
+                            defaultValue: 'Additional agents:',
+                          })}</div>
                           {additionalAgents.map((agent, i: number) => (
                             <div key={i} className="flex items-center gap-2">
                               <UserAvatar
@@ -783,7 +789,7 @@ export function TicketDetails({
                   style={ticket.priority_color ? { backgroundColor: ticket.priority_color } : undefined}
                 />
                 <span className="text-sm text-gray-700">
-                  {ticket.priority_name || t('priority.unknown', 'Unknown Priority')}
+                  {ticket.priority_name || t('priority.unknown', 'Unknown priority')}
                 </span>
               </div>
             </div>
@@ -871,7 +877,7 @@ export function TicketDetails({
             {/* Due Date */}
             <div>
               <label className="font-bold text-gray-900 block mb-2">
-                {t('fields.dueDate', 'Due Date')}
+                {t('fields.dueDate', 'Due date')}
               </label>
               {ticket.due_date ? (() => {
                 const dueDate = new Date(ticket.due_date);
@@ -896,7 +902,7 @@ export function TicketDetails({
 
                 return (
                   <span className={`text-sm inline-block ${textColorClass} ${bgColorClass ? `${bgColorClass} px-2 py-0.5 rounded-full` : ''}`}>
-                    {format(dueDate, displayFormat)}
+                    {format(dueDate, displayFormat, { locale: dateLocale })}
                   </span>
                 );
               })() : (
@@ -965,7 +971,7 @@ export function TicketDetails({
                 overrides={commentOverrides}
                 onClipboardImageUploaded={refreshTicketDocuments}
                 defaultNewestFirst
-              /> : <LoadingIndicator text={t('common.loading', 'Loading...')} />}
+              /> : <LoadingIndicator text={t('info.loading', 'Loading...')} />}
             </div>
           )}
 
@@ -1048,7 +1054,7 @@ export function TicketDetails({
           {linkedAssetPreview.summary.asset_type && (
             <div>
               <dt className="font-bold text-gray-900">{t('fields.assetType', 'Type')}</dt>
-              <dd className="text-gray-700">{linkedAssetPreview.summary.asset_type}</dd>
+              <dd className="text-gray-700">{linkedAssetTypeLabel(linkedAssetPreview.summary.asset_type, t)}</dd>
             </div>
           )}
         </dl>
@@ -1069,7 +1075,7 @@ export function TicketDetails({
           isOpen={!!ticketToUpdateStatus}
           onClose={() => setTicketToUpdateStatus(null)}
           onConfirm={handleStatusChangeConfirm}
-          title={t('actions.changeStatus', 'Change Status')}
+          title={t('actions.changeStatus', 'Change status')}
           message={t('actions.confirmStatusChange', 'Are you sure you want to change the status of this ticket?')}
           confirmLabel={tCommon('common.update', 'Update')}
           cancelLabel={tCommon('common.cancel', 'Cancel')}
@@ -1094,7 +1100,7 @@ export function TicketDetails({
         isOpen={!!ticketToUpdateStatus}
         onClose={() => setTicketToUpdateStatus(null)}
         onConfirm={handleStatusChangeConfirm}
-        title={t('actions.changeStatus', 'Change Status')}
+        title={t('actions.changeStatus', 'Change status')}
         message={t('actions.confirmStatusChange', 'Are you sure you want to change the status of this ticket?')}
         confirmLabel={tCommon('common.update', 'Update')}
         cancelLabel={tCommon('common.cancel', 'Cancel')}

@@ -271,7 +271,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
         setError(t('contactDetailsEdit.validation.emailRequired', { defaultValue: 'Email address is required' }));
         return;
       }
-      const currentEmailErrors = validateContactEmailAddresses(contact);
+      const currentEmailErrors = validateContactEmailAddresses(contact, t);
       setEmailValidationErrors(currentEmailErrors);
       if (currentEmailErrors.length > 0) {
         setError(currentEmailErrors[0]);
@@ -371,7 +371,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
     <ReflectionContainer
       id={id}
       label={t('contactDetailsEdit.title', {
-        defaultValue: 'Edit Contact - {{name}}',
+        defaultValue: 'Edit contact - {{name}}',
         name: contact.full_name
       })}
     >
@@ -384,7 +384,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-2xl font-semibold">
             {t('contactDetailsEdit.heading', {
-              defaultValue: 'Edit Contact: {{name}}',
+              defaultValue: 'Edit contact: {{name}}',
               name: contact.full_name
             })}
           </h2>
@@ -393,7 +393,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
           <tbody>
             <TableRow 
               id={`${id}-full-name`}
-              label={t('contactDetailsEdit.fields.fullName', { defaultValue: 'Full Name' })} 
+              label={t('contactDetailsEdit.fields.fullName', { defaultValue: 'Full name' })} 
               value={contact.full_name} 
               onChange={(value) => handleInputChange('full_name', value)} 
             />

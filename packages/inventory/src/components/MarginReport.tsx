@@ -113,7 +113,7 @@ function MarginReportBody({
 
       <div className="app-print-root app-print-only" id="margin-report-print">
         <PrintableDetailHeader
-          title={t('margin.title', 'Margin Report')}
+          title={t('margin.title', 'Margin report')}
           subtitle={t('margin.subtitle', 'Revenue, cost of goods sold, and margin per product from fulfilled sales orders.')}
           fields={[{ label: t('common.period', 'Period'), value: rangeSubtitle }]}
         />
@@ -200,7 +200,7 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
     <div className={hosted ? 'space-y-5' : 'p-6 space-y-5'} id="margin-report-page">
       {hosted ? null : (
       <PageHeader
-        title={t('margin.title', 'Margin Report')}
+        title={t('margin.title', 'Margin report')}
         subtitle={t('margin.subtitle', 'Revenue, cost of goods sold, and margin per product from fulfilled sales orders.')}
         actions={
           <>

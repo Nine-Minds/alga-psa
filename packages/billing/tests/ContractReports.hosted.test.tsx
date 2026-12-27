@@ -83,7 +83,7 @@ describe('ContractReports hosted in the reports hub', () => {
     render(<ContractReports hostedRange={{ from: '', to: '' }} />);
 
     await waitFor(() => {
-      expect(screen.getByText('Contract Revenue')).toBeTruthy();
+      expect(screen.getByText('Contract revenue')).toBeTruthy();
     });
 
     expect(screen.queryByText('Analyze contract performance, revenue, and utilization metrics')).toBeNull();

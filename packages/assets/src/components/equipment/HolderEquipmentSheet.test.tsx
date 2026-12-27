@@ -23,6 +23,7 @@ vi.mock('../shared/useAssetStatusOptions', () => ({
     ],
   }),
 }));
+vi.mock('../../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>,
 }));
@@ -186,7 +187,7 @@ describe('HolderEquipmentSheet', () => {
     expect(pushMock).toHaveBeenCalledWith('/msp/contacts/11111111-1111-4111-8111-111111111111');
 
     // Header & fields
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Equipment Held — Hannah Holder');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Equipment held — Hannah Holder');
     expect(screen.getByText('Acme Corp')).toBeInTheDocument();
     expect(screen.getByText('hannah@acme.test')).toBeInTheDocument();
 
@@ -195,6 +196,9 @@ describe('HolderEquipmentSheet', () => {
     expect(screen.getByText('Thunderbolt 4 Dock')).toBeInTheDocument();
     expect(screen.getByText('Via ThinkPad X1 Carbon')).toBeInTheDocument();
     expect(screen.getByText('Issued at onboarding')).toBeInTheDocument();
+
+    expect(screen.getByText('Workstation')).toBeInTheDocument();
+    expect(screen.getByText('Peripheral')).toBeInTheDocument();
 
     // License seats
     expect(screen.getByText('Microsoft 365 Business Premium')).toBeInTheDocument();

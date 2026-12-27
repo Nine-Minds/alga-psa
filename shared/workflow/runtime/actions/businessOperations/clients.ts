@@ -1,5 +1,6 @@
 import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '../../../../billingClients/paymentTermRules';
 import { lockTenantBilling } from '../../../../billingClients/billingMutationLock';
+import { INVOICE_COPY_RECIPIENTS_TABLE } from '../../../../billingClients/invoiceCopyRecipients';
 import { assertPaymentTermAssignment } from '../../../../billingClients/paymentTermValidation';
 import { deactivateClientScopedChecklistTemplates } from '../../../../lib/ticketChecklists/clientDeletion';
 import { deactivateClientScopedTicketTemplates } from '../../../../lib/ticketTemplates/clientDeletion';
@@ -759,6 +760,7 @@ async function cleanupClientDeleteArtifacts(
     .where('client_id', clientId)
     .update({ client_id: null, billing_profile_id: null, updated_at: new Date().toISOString() });
   await deleteFromTenantTableIfExists(trx, tenant, 'rmm_maintenance_windows', { client_id: clientId });
+  await deleteFromTenantTableIfExists(trx, tenant, INVOICE_COPY_RECIPIENTS_TABLE, { client_id: clientId });
   // After every table that references a profile, before the client itself.
   await deleteFromTenantTableIfExists(trx, tenant, 'client_billing_profiles', { client_id: clientId });
   await deleteFromTenantTableIfExists(trx, tenant, 'client_payment_customers', { client_id: clientId });
@@ -1717,7 +1719,7 @@ export function registerClientActions(): void {
             category: 'ValidationError',
             code: 'VALIDATION_ERROR',
             message:
-              'Cannot delete the default client. Please set another client as default in General Settings first.',
+              'Cannot delete the default client. Please set another client as default in General settings first.',
           });
         }
 

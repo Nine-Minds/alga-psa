@@ -405,8 +405,18 @@ describe('executeEntraSync per-item error isolation for departure and exclusion 
       'tenant-1',
       'client-a',
       [
-        { entraTenantId: 'dir-1', entraObjectId: 'dis-pending' },
-        { entraTenantId: 'dir-1', entraObjectId: 'dis-healthy' },
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'dis-pending',
+          userPrincipalName: 'dis-pending@example.test',
+          displayName: 'Disabled Pending',
+        },
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'dis-healthy',
+          userPrincipalName: 'dis-healthy@example.test',
+          displayName: 'Disabled Healthy',
+        },
       ],
       expectedOptionsMatcher
     );
@@ -414,8 +424,18 @@ describe('executeEntraSync per-item error isolation for departure and exclusion 
       'tenant-1',
       'client-a',
       [
-        { entraTenantId: 'dir-1', entraObjectId: 'del-pending' },
-        { entraTenantId: 'dir-1', entraObjectId: 'del-healthy' },
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'del-pending',
+          userPrincipalName: 'del-pending@example.test',
+          displayName: 'Deleted Pending',
+        },
+        {
+          entraTenantId: 'dir-1',
+          entraObjectId: 'del-healthy',
+          userPrincipalName: 'del-healthy@example.test',
+          displayName: 'Deleted Healthy',
+        },
       ],
       expectedOptionsMatcher
     );

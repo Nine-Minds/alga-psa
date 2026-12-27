@@ -4,10 +4,10 @@ import path from 'node:path';
 import { TENANT_TABLE_MANIFEST, tenantExportOrder } from './tenantTableManifest';
 
 describe('tenant export order', () => {
-  it('is the declared export ranks, 55 unique names', () => {
+  it('is the declared export ranks, 56 unique names', () => {
     const order = tenantExportOrder();
-    expect(order).toHaveLength(55);
-    expect(new Set(order).size).toBe(55);
+    expect(order).toHaveLength(56);
+    expect(new Set(order).size).toBe(56);
     expect(order).toContain('tenant_payment_terms');
     expect(order.every(t => TENANT_TABLE_MANIFEST.some(e => e.table === t))).toBe(true);
   });

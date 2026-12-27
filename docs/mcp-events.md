@@ -58,8 +58,9 @@ when each event is sent.
 
 ### Payload
 
-Deliveries carry ids only: `ticket_id`, `board_id`, and `comment_id` for comment events. The client reads the
-record through the MCP tools, under its own permissions.
+Deliveries carry ids only: `ticket_id`, `board_id`, and `comment_id` for comment events, plus `origin`, which says
+[which door the change came through](api/api-rate-limiting-and-webhooks.md#change-origin). The client reads the record
+through the MCP tools, under its own permissions.
 
 ## What a subscription needs
 
@@ -111,6 +112,8 @@ they can pause or stop but not resume.
 Analytics for one `webhook_id` ignore `owner_kind`. Webhook records carry the read-only fields `owner_kind`,
 `owner_user_id`, `expires_at` and `delivery_profile`. The delivery log keeps deliveries that were not sent
 because the owner had no access, with the status `skipped_access` and the reason in `error_message`.
+Deliveries given up after waiting an hour have the status `wait_expired`; like all subscription deliveries they
+cannot be retried by hand.
 
 A pause made by turning the switch off is not lifted by turning it on again or by a client's renewal. An admin
 has to resume the subscription, or the client has to unsubscribe and subscribe again.

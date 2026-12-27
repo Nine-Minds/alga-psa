@@ -19160,7 +19160,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/client-contract-lines",
     "displayName": "List client contract lines",
     "summary": "List client contract lines",
-    "description": "Lists client contract lines — contract_lines rows that belong to client contracts (joined via contract_id), with the owning client_id and client_contract_id surfaced. Supports client_id, contract_line_id, service_category, is_active, has_custom_rate, and start/end-date-range filters plus page/limit pagination. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+    "description": "Lists client contract lines — contract_lines rows that belong to client contracts (joined via contract_id), with the owning client_id and client_contract_id surfaced. Supports client_id, contract_line_id, service_category, is_active, has_custom_rate, and start/end-date-range filters plus page/limit pagination. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:read.",
     "tags": [
       "Client Contract Lines"
     ],
@@ -19378,7 +19378,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/client-contract-lines",
     "displayName": "Assign contract line to client",
     "summary": "Assign contract line to client",
-    "description": "Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+    "description": "Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:create.",
     "tags": [
       "Client Contract Lines"
     ],
@@ -19465,7 +19465,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/client-contract-lines/{id}",
     "displayName": "Unassign contract line from client",
     "summary": "Unassign contract line from client",
-    "description": "Deactivates the client-owned contract line for the provided id. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+    "description": "A contract line can be removed on and after the date it is invoiced through, once every service period with a fee that has ended is invoiced; an invoice of any status counts, so delete a draft first to remove a line it bills ahead. To remove a line without invoicing its finished periods, send discard_unbilled_periods=true: their fees are given up for good. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire. Removing a line that is already inactive answers 204 and changes nothing. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:delete.",
     "tags": [
       "Client Contract Lines"
     ],
@@ -19478,6 +19478,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "schema": {
           "type": "string",
           "format": "uuid"
+        }
+      },
+      {
+        "name": "discard_unbilled_periods",
+        "in": "query",
+        "required": false,
+        "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ],
+          "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good."
         }
       },
       {
@@ -19598,6 +19612,322 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "properties": {
         "data": {
           "$ref": "#/components/schemas/ClientBillingProfile"
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_clients_id_invoicecopyrecipients",
+    "method": "get",
+    "path": "/api/v1/clients/{id}/invoice-copy-recipients",
+    "displayName": "List client invoice copy recipients",
+    "summary": "List client invoice copy recipients",
+    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. email is the address the copy goes to now. status is \"skipped\", with a skip_reason, for a recipient that cannot be sent to at the moment, such as an inactive contact. Billing profiles without a list of their own use this one. Requires client:read and billing:read.",
+    "tags": [
+      "Clients"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID from clients.client_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID from clients.client_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/InvoiceCopyRecipients"
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_clients_id_invoicecopyrecipients",
+    "method": "put",
+    "path": "/api/v1/clients/{id}/invoice-copy-recipients",
+    "displayName": "Replace client invoice copy recipients",
+    "summary": "Replace client invoice copy recipients",
+    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. Replaces the whole list. Refused with 400: more than 10 recipients, an invalid or repeated address, a contact of another client, or an address the contact does not have. Billing profiles without a list of their own use this one. Requires client:update and billing:update.",
+    "tags": [
+      "Clients"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID from clients.client_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID from clients.client_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "recipients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "contact_name_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "A contact of this client. Send this or email, not both."
+              },
+              "contact_email_address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "One of the contact's additional email addresses. Null or omitted means the contact's primary email."
+              },
+              "email": {
+                "type": "string",
+                "description": "An address that is not a contact. Send this or contact_name_id, not both."
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Display name for a plain address. Ignored for a contact."
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 10,
+          "description": "The whole list, in order. An empty list removes everybody."
+        }
+      },
+      "required": [
+        "recipients"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/InvoiceCopyRecipients"
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_clients_id_billingprofiles_profileid_invoicecopyrecipients",
+    "method": "get",
+    "path": "/api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients",
+    "displayName": "List billing profile invoice copy recipients",
+    "summary": "List billing profile invoice copy recipients",
+    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. email is the address the copy goes to now. status is \"skipped\", with a skip_reason, for a recipient that cannot be sent to at the moment, such as an inactive contact. An empty list with no_copies false means the profile uses the client's list. Requires client:read and billing:read.",
+    "tags": [
+      "Clients"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID from clients.client_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID from clients.client_id."
+        }
+      },
+      {
+        "name": "profileId",
+        "in": "path",
+        "required": true,
+        "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/BillingProfileInvoiceCopyRecipients"
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_clients_id_billingprofiles_profileid_invoicecopyrecipients",
+    "method": "put",
+    "path": "/api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients",
+    "displayName": "Replace billing profile invoice copy recipients",
+    "summary": "Replace billing profile invoice copy recipients",
+    "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. Replaces the whole list. Refused with 400: more than 10 recipients, an invalid or repeated address, a contact of another client, or an address the contact does not have. An empty list with no_copies false means the profile uses the client's list. Requires client:update and billing:update.",
+    "tags": [
+      "Clients"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID from clients.client_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID from clients.client_id."
+        }
+      },
+      {
+        "name": "profileId",
+        "in": "path",
+        "required": true,
+        "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "recipients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "contact_name_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "A contact of this client. Send this or email, not both."
+              },
+              "contact_email_address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "One of the contact's additional email addresses. Null or omitted means the contact's primary email."
+              },
+              "email": {
+                "type": "string",
+                "description": "An address that is not a contact. Send this or contact_name_id, not both."
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Display name for a plain address. Ignored for a contact."
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 10,
+          "description": "The whole list, in order. An empty list removes everybody."
+        },
+        "no_copies": {
+          "type": "boolean",
+          "description": "True: invoices on this profile are sent without copies; recipients must be empty. Omitted means false."
+        }
+      },
+      "required": [
+        "recipients"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/BillingProfileInvoiceCopyRecipients"
         },
         "meta": {
           "type": "object",
@@ -19826,7 +20156,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines",
     "displayName": "List contract lines",
     "summary": "List contract lines",
-    "description": "Lists non-template contract lines with pagination/filtering and optional include flags (shadow rows belonging to contract_template_lines are excluded; use GET /api/v1/contract-templates instead). Authenticated and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses contractLineListQuerySchema, then listWithOptions reads from contract_lines for the tenant context.",
+    "description": "Lists non-template contract lines with pagination/filtering and optional include flags (shadow rows belonging to contract_template_lines are excluded; use GET /api/v1/contract-templates instead). Authenticated and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses contractLineListQuerySchema, then listWithOptions reads from contract_lines for the tenant context. Requires billing:read.",
     "tags": [
       "Contract Lines"
     ],
@@ -20133,7 +20463,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines",
     "displayName": "Create contract line",
     "summary": "Create contract line",
-    "description": "Creates a contract line row in contract_lines. Validation uses createContractLineSchema (including overtime/after-hours constraints). ID is generated by service with uuidv4. Route currently relies on request context presence and can fail when context is unavailable.",
+    "description": "Creates a contract line row in contract_lines. Validation uses createContractLineSchema (including overtime/after-hours constraints). ID is generated by service with uuidv4. Route currently relies on request context presence and can fail when context is unavailable. Requires billing:create.",
     "tags": [
       "Contract Lines"
     ],
@@ -20316,7 +20646,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}",
     "displayName": "Get contract line",
     "summary": "Get contract line",
-    "description": "Returns one non-template contract line by contract_line_id, including optional related data through include query flags. Template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}.",
+    "description": "Returns one non-template contract line by contract_line_id, including optional related data through include query flags. Template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires billing:read.",
     "tags": [
       "Contract Lines"
     ],
@@ -20399,7 +20729,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}",
     "displayName": "Update contract line",
     "summary": "Update contract line",
-    "description": "Updates a non-template contract line by contract_line_id using updateContractLineSchema validation (template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}). A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched.",
+    "description": "Updates a non-template contract line by contract_line_id using updateContractLineSchema validation (template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}). A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched. Changing is_active updates the invoicing schedule, and can be refused (409), the same way as PUT /api/v1/contract-lines/{id}/activation. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],
@@ -20588,7 +20918,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}",
     "displayName": "Delete contract line",
     "summary": "Delete contract line",
-    "description": "Deletes a contract line after dependency checks (in-use checks, service cleanup, contract detach).",
+    "description": "Deletes a contract line after dependency checks (in-use checks, service cleanup, contract detach). Requires billing:delete.",
     "tags": [
       "Contract Lines"
     ],
@@ -20624,7 +20954,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/bulk",
     "displayName": "Bulk create contract lines",
     "summary": "Bulk create contract lines",
-    "description": "Alias route to bulkCreateContractLines; creates multiple contract lines from `plans` array.",
+    "description": "Alias route to bulkCreateContractLines; creates multiple contract lines from `plans` array. Requires billing:create.",
     "tags": [
       "Contract Lines"
     ],
@@ -20712,7 +21042,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/bulk",
     "displayName": "Bulk update contract lines",
     "summary": "Bulk update contract lines",
-    "description": "Alias route to bulkUpdateContractLines; updates multiple rows by contract_line_id.",
+    "description": "Alias route to bulkUpdateContractLines; updates multiple rows by contract_line_id. Changing is_active can be refused (409) as in PUT /api/v1/contract-lines/{id}/activation; rows before the refused one stay updated. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],
@@ -20813,7 +21143,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/bulk",
     "displayName": "Bulk delete contract lines",
     "summary": "Bulk delete contract lines",
-    "description": "Alias route to bulkDeleteContractLines; deletes multiple contract lines by ID list. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_ids` query parameter.",
+    "description": "Alias route to bulkDeleteContractLines; deletes multiple contract lines by ID list. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_ids` query parameter. Requires billing:delete.",
     "tags": [
       "Contract Lines"
     ],
@@ -20912,7 +21242,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/bulk/create",
     "displayName": "Bulk create contract lines (explicit route)",
     "summary": "Bulk create contract lines (explicit route)",
-    "description": "Same controller behavior as POST /api/v1/contract-lines/bulk.",
+    "description": "Same controller behavior as POST /api/v1/contract-lines/bulk. Requires billing:create.",
     "tags": [
       "Contract Lines"
     ],
@@ -21000,7 +21330,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/bulk/update",
     "displayName": "Bulk update contract lines (explicit route)",
     "summary": "Bulk update contract lines (explicit route)",
-    "description": "Same controller behavior as PUT /api/v1/contract-lines/bulk.",
+    "description": "Same controller behavior as PUT /api/v1/contract-lines/bulk. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],
@@ -21101,7 +21431,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/bulk/delete",
     "displayName": "Bulk delete contract lines (POST alias)",
     "summary": "Bulk delete contract lines (POST alias)",
-    "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk/delete, for clients that cannot send a body on DELETE.",
+    "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk/delete, for clients that cannot send a body on DELETE. Requires billing:delete.",
     "tags": [
       "Contract Lines"
     ],
@@ -21190,7 +21520,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/bulk/delete",
     "displayName": "Bulk delete contract lines (explicit route)",
     "summary": "Bulk delete contract lines (explicit route)",
-    "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk. The ids may come from the request body or from the `contract_line_ids` query parameter.",
+    "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk. The ids may come from the request body or from the `contract_line_ids` query parameter. Requires billing:delete.",
     "tags": [
       "Contract Lines"
     ],
@@ -21289,7 +21619,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/bulk/add-services",
     "displayName": "Bulk add services to contract line",
     "summary": "Bulk add services to contract line",
-    "description": "Adds multiple services to one contract_line_id and returns per-service success/failure results.",
+    "description": "Adds multiple services to one contract_line_id and returns per-service success/failure results. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],
@@ -21382,7 +21712,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/bulk/remove-services",
     "displayName": "Bulk remove services from contract line (POST alias)",
     "summary": "Bulk remove services from contract line (POST alias)",
-    "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk/remove-services, for clients that cannot send a body on DELETE.",
+    "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk/remove-services, for clients that cannot send a body on DELETE. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],
@@ -21476,7 +21806,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/bulk/remove-services",
     "displayName": "Bulk remove services from contract line",
     "summary": "Bulk remove services from contract line",
-    "description": "Removes multiple services from one contract_line_id and returns per-service success/failure results. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_id` + `service_ids` query parameters.",
+    "description": "Removes multiple services from one contract_line_id and returns per-service success/failure results. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_id` + `service_ids` query parameters. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],
@@ -21591,7 +21921,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/activation",
     "displayName": "Set contract line activation",
     "summary": "Set contract line activation",
-    "description": "Activates or deactivates a contract line. Deactivation can require a reason when plan is in use.",
+    "description": "Activates or deactivates a contract line. Deactivating cancels its uninvoiced service periods and its scheduled prepaid block, and is refused (409) for the same reasons as DELETE /api/v1/client-contract-lines/{id}. Activating schedules them again: every period the line was active in for at least a part is invoiced, and the fees of periods that began and ended while it was inactive are not. A line deactivated before this call cancelled periods (changelog entry of 2026-12-24) counts as inactive since the day it was last changed. While the line is inactive, prepaid hours already paid for on it cover work on its services that no active contract line covers. Deactivation can require a reason when plan is in use. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],
@@ -21695,7 +22025,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/analytics",
     "displayName": "Get contract line analytics",
     "summary": "Get contract line analytics",
-    "description": "Returns analytics aggregates for one contract line.",
+    "description": "Returns analytics aggregates for one contract line. Requires billing:read.",
     "tags": [
       "Contract Lines"
     ],
@@ -21778,7 +22108,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/copy",
     "displayName": "Copy contract line",
     "summary": "Copy contract line",
-    "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).",
+    "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.",
     "tags": [
       "Contract Lines"
     ],
@@ -21904,7 +22234,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/fixed-config",
     "displayName": "Get fixed contract line config",
     "summary": "Get fixed contract line config",
-    "description": "Returns fixed-plan configuration for a non-template contract line; returns 404 when not found and 409 for contract template line IDs (use /api/v1/contract-templates/{templateId}/lines/{templateLineId}).",
+    "description": "Returns fixed-plan configuration for a non-template contract line; returns 404 when not found and 409 for contract template line IDs (use /api/v1/contract-templates/{templateId}/lines/{templateLineId}). Requires billing:read.",
     "tags": [
       "Contract Lines"
     ],
@@ -21987,7 +22317,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/fixed-config",
     "displayName": "Upsert fixed contract line config",
     "summary": "Upsert fixed contract line config",
-    "description": "Creates or updates fixed-plan configuration for a non-template contract line. Rejects contract template line IDs with 409 pointing to /api/v1/contract-templates/{templateId}/lines/{templateLineId}.",
+    "description": "Creates or updates fixed-plan configuration for a non-template contract line. Rejects contract template line IDs with 409 pointing to /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],
@@ -22090,7 +22420,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/services",
     "displayName": "List contract line services",
     "summary": "List contract line services",
-    "description": "Returns all service configurations linked to a contract line.",
+    "description": "Returns all service configurations linked to a contract line. Requires billing:read.",
     "tags": [
       "Contract Lines"
     ],
@@ -22173,7 +22503,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/services",
     "displayName": "Add service to contract line",
     "summary": "Add service to contract line",
-    "description": "Adds one service configuration to a contract line; rejects duplicates.",
+    "description": "Adds one service configuration to a contract line; rejects duplicates. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],
@@ -22291,7 +22621,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/services/{serviceId}",
     "displayName": "Get contract line service details",
     "summary": "Get contract line service details",
-    "description": "Route inventory advertises item lookup, but current route handler delegates to getContractLineServices and returns the full service list for `{id}`; `{serviceId}` is effectively ignored in the GET path.",
+    "description": "Route inventory advertises item lookup, but current route handler delegates to getContractLineServices and returns the full service list for `{id}`; `{serviceId}` is effectively ignored in the GET path. Requires billing:read.",
     "tags": [
       "Contract Lines"
     ],
@@ -22385,7 +22715,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/services/{serviceId}",
     "displayName": "Update contract line service",
     "summary": "Update contract line service",
-    "description": "Updates service configuration for one `{id}` + `{serviceId}` pair. With `allow_mid_period: true` it records a dated quantity-only true-up (see docs/api/contract-line-mid-period-true-ups.md).",
+    "description": "Updates service configuration for one `{id}` + `{serviceId}` pair. With `allow_mid_period: true` it records a dated quantity-only true-up (see docs/api/contract-line-mid-period-true-ups.md). Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],
@@ -22537,7 +22867,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/services/{serviceId}",
     "displayName": "Remove service from contract line",
     "summary": "Remove service from contract line",
-    "description": "Removes one service configuration from a contract line.",
+    "description": "Removes one service configuration from a contract line. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],
@@ -22584,7 +22914,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/usage-metrics",
     "displayName": "Get contract line usage metrics",
     "summary": "Get contract line usage metrics",
-    "description": "Returns usage and cost metrics for a contract line over a time window.",
+    "description": "Returns the time logged against a contract line and the minutes used from its buckets of hours in the window [period_start, period_end), the last 30 days by default. All amounts are minutes; no cost is reported. Requires billing:read.",
     "tags": [
       "Contract Lines"
     ],
@@ -22605,22 +22935,22 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "period_start",
         "in": "query",
         "required": false,
-        "description": "Defaults to now minus 30 days when omitted.",
+        "description": "Start of the window, inclusive. Defaults to 30 days before period_end.",
         "schema": {
           "type": "string",
           "format": "date-time",
-          "description": "Defaults to now minus 30 days when omitted."
+          "description": "Start of the window, inclusive. Defaults to 30 days before period_end."
         }
       },
       {
         "name": "period_end",
         "in": "query",
         "required": false,
-        "description": "Defaults to now when omitted.",
+        "description": "End of the window, exclusive. Defaults to now. Must be after period_start.",
         "schema": {
           "type": "string",
           "format": "date-time",
-          "description": "Defaults to now when omitted."
+          "description": "End of the window, exclusive. Defaults to now. Must be after period_start."
         }
       },
       {
@@ -22645,18 +22975,51 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           ]
         },
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
+          "type": "object",
+          "properties": {
+            "period_start": {
+              "type": "string",
+              "format": "date-time"
             },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
+            "period_end": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "billable_usage": {
+              "type": "number",
+              "description": "Billable minutes of the time entries logged against the line that start in the window."
+            },
+            "usage_by_service": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number"
+              },
+              "description": "billable_usage by service_id."
+            },
+            "usage_by_user": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number"
+              },
+              "description": "billable_usage by user_id."
+            },
+            "bucket_minutes_used": {
+              "type": "number",
+              "description": "Minutes used from the buckets of hours of this line, for usage periods that start in the window. Overlaps billable_usage; do not add the two."
+            },
+            "overage_usage": {
+              "type": "number",
+              "description": "Minutes used beyond the included hours of those buckets."
             }
+          },
+          "required": [
+            "period_start",
+            "period_end",
+            "billable_usage",
+            "usage_by_service",
+            "usage_by_user",
+            "bucket_minutes_used",
+            "overage_usage"
           ]
         },
         "meta": {
@@ -22689,7 +23052,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-line-templates",
     "displayName": "Create contract line template",
     "summary": "Create contract line template",
-    "description": "Creates a plan template record under plan_templates with optional default services.",
+    "description": "Creates a contract line template with optional default services. The template is a Contract Line Preset, so it also appears in the product under contract line presets. Requires billing:create.",
     "tags": [
       "Contract Lines"
     ],
@@ -22715,9 +23078,6 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "minLength": 1,
           "maxLength": 255
         },
-        "template_description": {
-          "type": "string"
-        },
         "contract_line_type": {
           "type": "string",
           "enum": [
@@ -22737,6 +23097,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "annually"
           ]
         },
+        "base_rate": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Recurring rate in minor units (cents). Fixed templates only."
+        },
         "default_services": {
           "type": "array",
           "items": {
@@ -22753,25 +23118,24 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "Hourly",
                   "Usage",
                   "Bucket"
-                ]
+                ],
+                "description": "Optional; must equal contract_line_type when sent."
               },
               "default_rate": {
-                "type": "number",
-                "minimum": 0
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rate in minor units (cents). Required on Hourly templates; otherwise omit it to follow the catalog price."
               },
               "quantity": {
-                "type": "number",
+                "type": "integer",
                 "minimum": 1
               }
             },
             "required": [
-              "service_id",
-              "configuration_type"
+              "service_id"
             ]
-          }
-        },
-        "is_public": {
-          "type": "boolean"
+          },
+          "description": "Each service can be listed once."
         }
       },
       "required": [
@@ -22790,18 +23154,106 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           ]
         },
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
+          "type": "object",
+          "properties": {
+            "template_id": {
+              "type": "string",
+              "format": "uuid"
             },
-            {
+            "template_name": {
+              "type": "string"
+            },
+            "contract_line_type": {
+              "type": "string",
+              "enum": [
+                "Fixed",
+                "Hourly",
+                "Usage"
+              ]
+            },
+            "billing_frequency": {
+              "type": "string",
+              "enum": [
+                "weekly",
+                "bi-weekly",
+                "monthly",
+                "quarterly",
+                "semi-annually",
+                "annually"
+              ]
+            },
+            "base_rate": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "default_services": {
               "type": "array",
               "items": {
                 "type": "object",
-                "additionalProperties": {}
+                "properties": {
+                  "service_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_name": {
+                    "type": "string"
+                  },
+                  "configuration_type": {
+                    "type": "string",
+                    "enum": [
+                      "Fixed",
+                      "Hourly",
+                      "Usage",
+                      "Bucket"
+                    ]
+                  },
+                  "default_rate": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "quantity": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "service_id",
+                  "service_name",
+                  "configuration_type",
+                  "default_rate",
+                  "quantity"
+                ]
               }
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "tenant": {
+              "type": "string",
+              "format": "uuid"
             }
+          },
+          "required": [
+            "template_id",
+            "template_name",
+            "contract_line_type",
+            "billing_frequency",
+            "base_rate",
+            "default_services",
+            "created_at",
+            "updated_at",
+            "tenant"
           ]
         },
         "meta": {
@@ -22834,7 +23286,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-line-templates/{id}/create-contract-line",
     "displayName": "Create contract line from template",
     "summary": "Create contract line from template",
-    "description": "Creates a contract line from a template. The template id is taken from the path `{id}` (it takes precedence over any template_id in the body), and the rest of the body is validated with createPlanFromTemplateSchema. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+    "description": "Creates a contract line on the client contract named by contract_id, copying the services and rates of a template (a Contract Line Preset). The template id is taken from the path `{id}` (it takes precedence over any template_id in the body), and the rest of the body is validated with createPlanFromTemplateSchema. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:create.",
     "tags": [
       "Contract Lines"
     ],
@@ -22844,11 +23296,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "id",
         "in": "path",
         "required": true,
-        "description": "Template UUID from plan_templates.template_id.",
+        "description": "Template UUID: a Contract Line Preset, contract_line_presets.preset_id.",
         "schema": {
           "type": "string",
           "format": "uuid",
-          "description": "Template UUID from plan_templates.template_id."
+          "description": "Template UUID: a Contract Line Preset, contract_line_presets.preset_id."
         }
       },
       {
@@ -22871,10 +23323,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "format": "uuid",
           "description": "Optional; the template id is taken from the path {id} and overrides this field when both are present."
         },
+        "contract_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client contract the new line is added to, from contracts.contract_id. Contract templates are refused."
+        },
         "contract_line_name": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 255
+          "maxLength": 255,
+          "description": "Defaults to the template name."
         },
         "modify_rates": {
           "type": "object",
@@ -22885,7 +23343,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "fixed_adjustment": {
               "type": "number"
             }
-          }
+          },
+          "description": "Adjusts the base rate and the service rates stored on the template, percentage first. Bucket overage rates and prepaid block prices are copied unchanged, and a rate that follows the catalog keeps following it."
         },
         "override_services": {
           "type": "array",
@@ -22898,21 +23357,31 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               },
               "custom_rate": {
                 "type": "number",
-                "minimum": 0
+                "minimum": 0,
+                "description": "Used as sent; modify_rates does not apply to it."
               },
               "quantity": {
-                "type": "number",
+                "type": "integer",
                 "minimum": 1
               }
             },
             "required": [
               "service_id"
             ]
-          }
+          },
+          "description": "Services must be on the template; each can be listed once."
+        },
+        "divergent_frequency_resolution": {
+          "type": "string",
+          "enum": [
+            "contract-cadence",
+            "client-period"
+          ],
+          "description": "Required when the template invoices on the client billing schedule at a frequency other than the client billing cycle."
         }
       },
       "required": [
-        "contract_line_name"
+        "contract_id"
       ]
     },
     "responseBodySchema": {
@@ -23114,7 +23583,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/documents",
     "displayName": "Attach File to Record",
     "summary": "Attach one file to a ticket, project task, client, contact or asset",
-    "description": "Attaches ONE file to a ticket, project_task, client, contact or asset. Prefer source.type=url: give an https URL and the server downloads it (max size is the tenant storage limit). The URL host must be on the workspace's allowed download hosts (a tenant admin manages the list under Settings > MCP Server > Allowed download hosts; the ChatGPT file host is built in). If the call fails with 400 FETCH_HOST_NOT_ALLOWED, nothing was downloaded: tell the user an admin can add that host, and do not retry with other URLs. Use source.type=base64 only for small content you wrote yourself, never to relay a user's file, and file_name is then required. One file per call; make several calls for several files. The file is internal-only unless you pass is_client_visible=true (only when the user asks for the client to see it; ticket, project_task and client only, contact and asset get 400; needs document:update); the returned document shows is_client_visible. In an MCP client with the attach_file tool, use that instead. Returns 201 with the stored document; 400 for a disallowed type, oversize file, unfetchable URL or a host that is not allowed (FETCH_HOST_NOT_ALLOWED), 403 without permission, 404 for a missing record.",
+    "description": "Attaches ONE file to a ticket, project_task, client, contact or asset. Prefer source.type=url: give an https URL and the server downloads it (max size is the tenant storage limit). The URL host must be on the workspace's allowed download hosts (a tenant admin manages the list under Settings > MCP server > Allowed download hosts; the ChatGPT file host is built in). If the call fails with 400 FETCH_HOST_NOT_ALLOWED, nothing was downloaded: tell the user an admin can add that host, and do not retry with other URLs. Use source.type=base64 only for small content you wrote yourself, never to relay a user's file, and file_name is then required. One file per call; make several calls for several files. The file is internal-only unless you pass is_client_visible=true (only when the user asks for the client to see it; ticket, project_task and client only, contact and asset get 400; needs document:update); the returned document shows is_client_visible. In an MCP client with the attach_file tool, use that instead. Returns 201 with the stored document; 400 for a disallowed type, oversize file, unfetchable URL or a host that is not allowed (FETCH_HOST_NOT_ALLOWED), 403 without permission, 404 for a missing record.",
     "tags": [
       "Documents"
     ],
@@ -23166,7 +23635,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 },
                 "url": {
                   "type": "string",
-                  "description": "https URL the server downloads the file from. The host must be on the workspace's allowed download hosts (managed by tenant admins under Settings > MCP Server; the ChatGPT file host is built in), otherwise the call fails with 400 FETCH_HOST_NOT_ALLOWED. Port 443 only, public addresses only, at most 3 redirects (each re-checked against the allowlist), size capped at the storage limit. Signed URLs are used once and never logged."
+                  "description": "https URL the server downloads the file from. The host must be on the workspace's allowed download hosts (managed by tenant admins under Settings > MCP server; the ChatGPT file host is built in), otherwise the call fails with 400 FETCH_HOST_NOT_ALLOWED. Port 443 only, public addresses only, at most 3 redirects (each re-checked against the allowlist), size capped at the storage limit. Signed URLs are used once and never logged."
                 }
               },
               "required": [
@@ -24350,7 +24819,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/billing-analytics/overview",
     "displayName": "Get billing overview analytics",
     "summary": "Get billing overview analytics",
-    "description": "Maps to ApiContractLineController.getBillingOverviewAnalytics() and returns tenant billing overview analytics. Authenticated and tenant-scoped via withApiKeyRouteAuth (req.context is populated before the handler runs).",
+    "description": "Maps to ApiContractLineController.getBillingOverviewAnalytics() and returns tenant billing overview analytics. Authenticated and tenant-scoped via withApiKeyRouteAuth (req.context is populated before the handler runs). Requires billing:read.",
     "tags": [
       "Billing Analytics"
     ],
@@ -32867,7 +33336,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/company-contract-lines",
     "displayName": "List company contract lines (deprecated)",
     "summary": "List company contract lines (deprecated)",
-    "description": "Lists client contract lines (contract_lines joined to client contracts), with filters and pagination. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
+    "description": "Lists client contract lines (contract_lines joined to client contracts), with filters and pagination. Requires billing:read. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
     "tags": [
       "Contract Lines"
     ],
@@ -32956,7 +33425,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/company-contract-lines",
     "displayName": "Assign contract line to client (deprecated)",
     "summary": "Assign contract line to client (deprecated)",
-    "description": "Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
+    "description": "Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
     "tags": [
       "Contract Lines"
     ],
@@ -33039,7 +33508,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/company-contract-lines/{id}",
     "displayName": "Unassign contract line (deprecated)",
     "summary": "Unassign contract line (deprecated)",
-    "description": "Deactivates a client-owned contract line by id. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
+    "description": "A contract line can be removed on and after the date it is invoiced through, once every service period with a fee that has ended is invoiced; an invoice of any status counts, so delete a draft first to remove a line it bills ahead. To remove a line without invoicing its finished periods, send discard_unbilled_periods=true: their fees are given up for good. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire. Removing a line that is already inactive answers 204 and changes nothing. Requires billing:delete. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
     "tags": [
       "Contract Lines"
     ],
@@ -33052,6 +33521,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "schema": {
           "type": "string",
           "format": "uuid"
+        }
+      },
+      {
+        "name": "discard_unbilled_periods",
+        "in": "query",
+        "required": false,
+        "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ],
+          "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good."
         }
       },
       {
@@ -47842,6 +48325,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "changes",
                   "phases",
                   "task_counts",
+                  "comment",
+                  "comment_id",
+                  "checklist",
+                  "checklist_items",
+                  "previous_assigned_to",
                   "task_id",
                   "phase_id",
                   "phase_name",
@@ -48036,7 +48524,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               }
             }
           },
-          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
         },
         "payload_transformation": {
           "type": "object",
@@ -48961,6 +49449,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "changes",
                   "phases",
                   "task_counts",
+                  "comment",
+                  "comment_id",
+                  "checklist",
+                  "checklist_items",
+                  "previous_assigned_to",
                   "task_id",
                   "phase_id",
                   "phase_name",
@@ -49155,7 +49648,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               }
             }
           },
-          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
         },
         "payload_transformation": {
           "type": "object",
@@ -49390,7 +49883,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "retrying",
             "abandoned",
             "rejected",
-            "skipped_access"
+            "skipped_access",
+            "wait_expired"
           ]
         }
       },
@@ -49656,7 +50150,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/webhooks/{id}/retry-failed",
     "displayName": "Retry failed deliveries",
     "summary": "Retry failed deliveries",
-    "description": "Re-queues every failed/abandoned non-test delivery of the webhook, oldest first, collapsing repeated attempts of the same event to a single enqueue. Accepts an optional since/limit body (default limit 500, max 1000) and never performs the HTTP calls in-band.",
+    "description": "Re-queues every failed, abandoned or wait_expired non-test delivery of the webhook, oldest first, collapsing repeated attempts of the same event to a single enqueue. Accepts an optional since/limit body (default limit 500, max 1000) and never performs the HTTP calls in-band.",
     "tags": [
       "Webhooks"
     ],
@@ -52231,7 +52725,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/projects/tasks/{taskId}",
     "displayName": "Delete project task",
     "summary": "Delete project task",
-    "description": "Permanently deletes a project task by task UUID. The controller resolves the task's parent project through project_tasks.phase_id and project_phases.project_id, checks project:delete permission, and verifies row-level read access to that project before deleting the task. Returns 204 No Content on success.",
+    "description": "Permanently deletes a project task by task UUID. The controller resolves the task's parent project through project_tasks.phase_id and project_phases.project_id, checks project:delete permission, and verifies row-level read access to that project before deleting the task. The task's comments, checklist items, resources, dependencies, ticket links and tags are deleted with it. A task with logged time entries is not deleted: the request fails with 409. Returns 204 No Content on success.",
     "tags": [
       "Projects"
     ],
@@ -54917,7 +55411,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/projects/{id}/phases/{phaseId}",
     "displayName": "Delete project phase",
     "summary": "Delete project phase",
-    "description": "Deletes phase UUID under project UUID.",
+    "description": "Deletes phase UUID under project UUID together with its tasks and their comments, checklist items, resources, dependencies, ticket links and tags. When time is logged on any of those tasks, nothing is deleted and the request fails with 409.",
     "tags": [
       "Work Management v1"
     ],
@@ -59954,12 +60448,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "start_time": {
           "type": "string",
           "format": "date-time",
-          "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+          "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
         },
         "end_time": {
           "type": "string",
           "format": "date-time",
-          "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+          "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
         },
         "notes": {
           "type": "string"
@@ -60245,12 +60739,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "start_time": {
                 "type": "string",
                 "format": "date-time",
-                "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+                "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
               },
               "end_time": {
                 "type": "string",
                 "format": "date-time",
-                "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+                "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
               },
               "notes": {
                 "type": "string"
@@ -60382,12 +60876,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "start_time": {
                     "type": "string",
                     "format": "date-time",
-                    "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+                    "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
                   },
                   "end_time": {
                     "type": "string",
                     "format": "date-time",
-                    "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+                    "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
                   },
                   "notes": {
                     "type": "string"
@@ -61374,12 +61868,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "start_time": {
           "type": "string",
           "format": "date-time",
-          "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+          "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
         },
         "end_time": {
           "type": "string",
           "format": "date-time",
-          "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+          "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
         },
         "notes": {
           "type": "string"
@@ -63457,6 +63951,175 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "get-_api_v1_timesheets_id_comments",
+    "method": "get",
+    "path": "/api/v1/time-sheets/{id}/comments",
+    "displayName": "List time sheet comments",
+    "summary": "List time sheet comments",
+    "description": "Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "UUID path identifier from underlying resource tables.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "UUID path identifier from underlying resource tables."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "comment_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "time_sheet_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "comment": {
+                "type": "string"
+              },
+              "user_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "is_approver": {
+                "type": "boolean"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "tenant": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "user_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "comment_id",
+              "time_sheet_id",
+              "comment",
+              "user_id",
+              "is_approver",
+              "created_at",
+              "tenant",
+              "user_name"
+            ]
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_timesheets_id_comments",
+    "method": "post",
+    "path": "/api/v1/time-sheets/{id}/comments",
+    "displayName": "Add time sheet comment",
+    "summary": "Add time sheet comment",
+    "description": "Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user's sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user's manager, else 403.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "UUID path identifier from underlying resource tables.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "UUID path identifier from underlying resource tables."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "comment": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "comment"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
     "id": "get-_api_v1_timesheets_id_entries",
     "method": "get",
     "path": "/api/v1/time-sheets/{id}/entries",
@@ -64009,7 +64672,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-sheets/{id}/submit",
     "displayName": "Submit time sheet",
     "summary": "Submit time sheet",
-    "description": "Submits time sheet for approval via submit().",
+    "description": "Submits the time sheet for approval. Requires `time_sheet:submit`. For another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403. The sheet must be DRAFT or CHANGES_REQUESTED and have at least one time entry, else 409.",
     "tags": [
       "Work Management v1"
     ],
@@ -64040,8 +64703,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ],
     "requestBodySchema": {
       "type": "object",
-      "additionalProperties": {},
-      "description": "Controller/service-specific payload; see source route/controller for exact required shape."
+      "properties": {
+        "submission_notes": {
+          "type": "string"
+        }
+      }
     },
     "responseBodySchema": {
       "type": "object",
@@ -72661,7 +73327,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "null"
                 ],
                 "format": "uuid",
-                "description": "Catalog item. Send this or product, not both."
+                "description": "Catalog item. Send exactly one of service_id, product and custom."
               },
               "product": {
                 "type": [
@@ -72724,6 +73390,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 ],
                 "additionalProperties": false,
                 "description": "A product to find in the catalog, or to create when options.create_missing_products is true."
+              },
+              "custom": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ],
+                "description": "A free-text line (labour, a setup fee) that is no catalog item. Not on a recurring line. It stays on the accepted quote."
               },
               "description": {
                 "type": "string",
@@ -72841,6 +73514,70 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "minItems": 1,
           "maxItems": 500
         },
+        "discount": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "percentage"
+                  ]
+                },
+                "percentage": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 100
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 1000
+                }
+              },
+              "required": [
+                "type",
+                "percentage"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "fixed"
+                  ]
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Integer in minor units (e.g. cents) of the quote currency. Off the whole order."
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 1000
+                }
+              },
+              "required": [
+                "type",
+                "amount"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Discount on the whole order, spread over its lines on top of their own discounts."
+        },
         "options": {
           "type": "object",
           "properties": {
@@ -72860,7 +73597,34 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ],
               "format": "uuid",
-              "description": "Required with ticket_materials. Needs ticket:update and access to the ticket."
+              "description": "With ticket_materials, send this or new_ticket. Needs ticket:update and access to the ticket."
+            },
+            "new_ticket": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "board_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "An active board. Its default status and priority are used."
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "description": "Defaults to the title of the order."
+                }
+              },
+              "required": [
+                "board_id"
+              ],
+              "additionalProperties": false,
+              "description": "With ticket_materials, open a ticket for this order and add the materials there. The contact is not notified. Needs ticket:create."
             },
             "project_id": {
               "type": [
@@ -73058,6 +73822,26 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "so_id",
                 "so_number"
               ]
+            },
+            "ticket": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "ticket_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "ticket_number": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ticket_id",
+                "ticket_number"
+              ],
+              "description": "The ticket opened for options.new_ticket."
             },
             "materials": {
               "type": "array",
@@ -75155,7 +75939,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contracts",
     "displayName": "List contracts",
     "summary": "List contracts",
-    "description": "Lists contracts via ApiContractLineController.listContracts() (v2 controller mounted under v1 route).",
+    "description": "Lists contracts via ApiContractLineController.listContracts() (v2 controller mounted under v1 route). Requires billing:read.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -75301,7 +76085,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contracts",
     "displayName": "Create contract",
     "summary": "Create contract",
-    "description": "Creates a client-owned contract the way the UI wizard does: header + client_contracts assignment (+ optional lines) in ONE transaction, so the contract appears in the product. client_id is required (400 otherwise). Responds 201.",
+    "description": "Creates a client-owned contract the way the UI wizard does: header + client_contracts assignment (+ optional lines) in ONE transaction, so the contract appears in the product. client_id is required (400 otherwise). Responds 201. Requires billing:create.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -76389,7 +77173,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contracts/{contractId}/contract-lines",
     "displayName": "Attach contract line",
     "summary": "Attach contract line",
-    "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).",
+    "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -76474,7 +77258,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contracts/{contractId}/contract-lines/{contractLineId}",
     "displayName": "Detach contract line",
     "summary": "Detach contract line",
-    "description": "Detaches contract line from contract via removeContractLine().",
+    "description": "Detaches contract line from contract via removeContractLine(). Requires billing:delete.",
     "tags": [
       "Quotes & Contracts v1"
     ],

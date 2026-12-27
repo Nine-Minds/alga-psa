@@ -222,6 +222,44 @@ function buildDbMocks(
           });
         }
 
+        if (table === 'users as u') {
+          const query: any = {
+            where: vi.fn(() => query),
+            andWhereRaw: vi.fn(() => query),
+            join: vi.fn(() => query),
+            select: vi.fn(() => query),
+            forUpdate: vi.fn(() => {
+              coManagedRowLockAttempts.push('users:forUpdate');
+              return query;
+            }),
+            forShare: vi.fn(() => {
+              coManagedRowLockAttempts.push('users:forShare');
+              return query;
+            }),
+            then: (resolve: (value: unknown) => unknown, reject?: (err: unknown) => unknown) =>
+              Promise.resolve([]).then(resolve, reject),
+          };
+          return withTenantScope(query);
+        }
+
+        if (table === 'portal_invitations') {
+          const query: any = {
+            where: vi.fn(() => query),
+            whereNull: vi.fn(() => query),
+            first: vi.fn(async () => undefined),
+            select: vi.fn(async () => []),
+            forUpdate: vi.fn(() => {
+              coManagedRowLockAttempts.push('portal_invitations:forUpdate');
+              return query;
+            }),
+            forShare: vi.fn(() => {
+              coManagedRowLockAttempts.push('portal_invitations:forShare');
+              return query;
+            }),
+          };
+          return withTenantScope(query);
+        }
+
         if (table === 'co_managed_seat_assignments as a') {
           let contactFilter: string | undefined;
           let clientFilter: string | undefined;
@@ -1503,5 +1541,209 @@ describe('disableHandler', () => {
       expect(effectSyncRunReplayMocks.insertedPendingEffects).toEqual([]);
       expect(effectSyncRunReplayMocks.replayReadRowLockAttempts).toEqual([]);
     }
+  });
+
+  it('S12 (F038): markDisabledEntraUsersInactive records suspect legacy seat review for unlinked identity without mutating contacts/links, and records nothing when canonically linked to another client', async () => {
+    const { markDisabledEntraUsersInactive } = await import(
+      '@ee/lib/integrations/entra/sync/disableHandler'
+    );
+
+    const legacyUpsertCalls: Array<{ sql: string; bindings: unknown[] }> = [];
+    const contactUpdates: unknown[] = [];
+    const linkUpdates: unknown[] = [];
+    const clientSingleId = '33333333-3333-4333-8333-333333333333';
+    const managedSingleId = '22222222-2222-4222-8222-222222222222';
+
+    const makeTrx = (existingLinkRow: Record<string, unknown> | undefined) =>
+      Object.assign(
+        vi.fn((table: string) => {
+          if (table === 'entra_managed_tenants') {
+            const chain: any = {
+              forShare: vi.fn(() => chain),
+              first: vi.fn(async () => ({
+                managed_tenant_id: managedSingleId,
+                entra_tenant_id: 'entra-dir-single',
+              })),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+          if (table === 'entra_client_tenant_mappings') {
+            const chain: any = {
+              whereNotNull: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              forShare: vi.fn(() => chain),
+              select: vi.fn(async () => [
+                {
+                  mapping_id: 'map-single',
+                  managed_tenant_id: managedSingleId,
+                  client_id: clientSingleId,
+                  revision: 1,
+                  deactivate_excluded_contacts: null,
+                },
+              ]),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+          if (table === 'entra_contact_links') {
+            const chain: any = {
+              forUpdate: vi.fn(() => chain),
+              first: vi.fn(async () => existingLinkRow),
+              update: vi.fn(async (patch: unknown) => {
+                linkUpdates.push(patch);
+                return 1;
+              }),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+          if (table === 'entra_transition_pending_effects') {
+            const chain: any = {
+              whereIn: vi.fn(() => chain),
+              first: vi.fn(async () => undefined),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+          if (table === 'users as u') {
+            const query: any = {
+              where: vi.fn(() => query),
+              andWhereRaw: vi.fn(() => query),
+              join: vi.fn(() => query),
+              select: vi.fn(() => query),
+              then: (resolve: (value: unknown) => unknown, reject?: (err: unknown) => unknown) =>
+                Promise.resolve([]).then(resolve, reject),
+            };
+            return withTenantScope(query);
+          }
+
+          if (table === 'portal_invitations') {
+            const query: any = {
+              where: vi.fn(() => query),
+              whereNull: vi.fn(() => query),
+              first: vi.fn(async () => undefined),
+              select: vi.fn(async () => []),
+            };
+            return withTenantScope(query);
+          }
+
+        if (table === 'co_managed_seat_assignments as a') {
+            const chain: any = {
+              where: vi.fn(() => chain),
+              whereNot: vi.fn(() => chain),
+              whereNull: vi.fn(() => chain),
+              whereIn: vi.fn(() => chain),
+              andWhere: vi.fn(() => chain),
+              whereRaw: vi.fn(() => chain),
+              orWhereRaw: vi.fn(() => chain),
+              join: vi.fn(() => chain),
+              leftJoin: vi.fn(() => chain),
+              select: vi.fn(() => chain),
+              orderBy: vi.fn(() => chain),
+              then: (resolve: (v: unknown) => unknown) =>
+                Promise.resolve([
+                  {
+                    assignment_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+                    arrangement_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+                    client_id: clientSingleId,
+                    contact_id: null,
+                    state: 'active',
+                    user_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+                    invitation_id: null,
+                    user_email: 'unlinked.legacy@single.test',
+                    invitation_email: null,
+                    invitation_email_normalized: null,
+                  },
+                ]).then(resolve),
+            };
+            return withTenantScope(chain);
+          }
+          if (table === 'contacts') {
+            const chain: any = {
+              update: vi.fn(async (patch: unknown) => {
+                contactUpdates.push(patch);
+                return 1;
+              }),
+            };
+            return withTenantScope({ where: vi.fn(() => chain) });
+          }
+          throw new Error(`Unexpected table ${table}`);
+        }),
+        {
+          isTransaction: true,
+          fn: { now: vi.fn(() => 'db-now') },
+          raw: vi.fn(async (sql: string, bindings: unknown[] = []) => {
+            if (sql.includes('INSERT INTO entra_legacy_co_managed_seat_reviews')) {
+              legacyUpsertCalls.push({ sql, bindings });
+              return { rows: [{ review_id: 'rev-legacy-dis-1', inserted: true }] };
+            }
+            return { rows: [] };
+          }),
+        }
+      );
+
+    // 1. Unlinked identity (!existingLink?.link_id) -> returns 0 AND records legacy seat review
+    createTenantKnexMock.mockResolvedValueOnce({
+      knex: {
+        transaction: vi.fn(async (cb: (t: unknown) => Promise<unknown>) => cb(makeTrx(undefined))),
+      },
+    });
+    const unlinkedCount = await markDisabledEntraUsersInactive(
+      '11111111-1111-4111-8111-111111111111',
+      clientSingleId,
+      [
+        {
+          entraTenantId: 'entra-dir-single',
+          entraObjectId: 'obj-unlinked-dis',
+          displayName: 'Unlinked Legacy Tech',
+          email: 'unlinked.legacy@single.test',
+          userPrincipalName: 'unlinked.legacy@single.test',
+        },
+      ],
+      { managedTenantId: managedSingleId, syncRunId: 'legacy-unlinked-run-1' }
+    );
+
+    expect(unlinkedCount).toBe(0);
+    expect(contactUpdates).toEqual([]);
+    expect(linkUpdates).toEqual([]);
+    expect(legacyUpsertCalls).toHaveLength(1);
+    expect(legacyUpsertCalls[0].bindings[3]).toBe(clientSingleId);
+    expect(legacyUpsertCalls[0].bindings[5]).toBe('obj-unlinked-dis');
+    expect(legacyUpsertCalls[0].bindings[11]).toBe('departure');
+    expect(legacyUpsertCalls[0].bindings[13]).toBeNull(); // link_id
+    expect(legacyUpsertCalls[0].bindings[14]).toBe(clientSingleId); // source_client_id
+    expect(legacyUpsertCalls[0].bindings[15]).toBeNull(); // source_contact_name_id
+    expect(legacyUpsertCalls[0].bindings[18]).toBe('unlinked.legacy@single.test');
+
+    // 2. Identity canonically linked to a DIFFERENT client -> returns 0 and records NO review
+    createTenantKnexMock.mockResolvedValueOnce({
+      knex: {
+        transaction: vi.fn(async (cb: (t: unknown) => Promise<unknown>) =>
+          cb(
+            makeTrx({
+              link_id: 'link-other-client',
+              client_id: '44444444-4444-4444-8444-444444444444',
+              contact_name_id: 'contact-other',
+              is_active: true,
+              link_status: 'active',
+              metadata: {},
+            })
+          )
+        ),
+      },
+    });
+    const foreignCount = await markDisabledEntraUsersInactive(
+      '11111111-1111-4111-8111-111111111111',
+      clientSingleId,
+      [
+        {
+          entraTenantId: 'entra-dir-single',
+          entraObjectId: 'obj-other-client',
+          email: 'unlinked.legacy@single.test',
+          userPrincipalName: 'unlinked.legacy@single.test',
+        },
+      ],
+      { managedTenantId: managedSingleId }
+    );
+
+    expect(foreignCount).toBe(0);
+    expect(legacyUpsertCalls).toHaveLength(1); // unchanged — NO review written for foreign-owned link
   });
 });

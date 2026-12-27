@@ -165,7 +165,7 @@ describe('ContactBentoLayout edit presentation and fail-closed permissions', () 
     vi.useRealTimers();
   });
 
-  it('renders two-tier hero header hierarchy on full page when authorized', () => {
+  it('renders the hero header in one row on the full page when authorized', () => {
     render(
       <ContactBentoLayout
         contact={baseContact}
@@ -175,12 +175,12 @@ describe('ContactBentoLayout edit presentation and fail-closed permissions', () 
       />,
     );
 
-    // Tier 1: shared BackNav
+    // Shared BackNav, first in the title row
     const backNav = screen.getByTestId('back-nav');
     expect(backNav).toHaveAttribute('href', '/msp/contacts');
     expect(backNav).toHaveAttribute('data-back-to', 'contacts');
 
-    // Tier 2 left cluster: ContactAvatarUpload -> vertical divider -> h1 + Edit contact
+    // Left cluster: BackNav -> ContactAvatarUpload -> vertical divider -> h1 + Edit contact
     const avatar = screen.getByTestId('contact-avatar-upload');
     expect(avatar).toHaveAttribute('data-can-modify', 'true');
     expect(avatar).toHaveAttribute('data-size', 'md');
@@ -193,6 +193,7 @@ describe('ContactBentoLayout edit presentation and fail-closed permissions', () 
 
     const identityCluster = avatar.parentElement as HTMLElement;
     expect(identityCluster.className).toContain('flex-wrap');
+    expect(identityCluster.firstElementChild).toContainElement(backNav);
     const nameBlock = divider?.nextElementSibling as HTMLElement | null;
     expect(nameBlock?.className).toContain('min-w-[min(100%,14rem)]');
 
@@ -206,7 +207,7 @@ describe('ContactBentoLayout edit presentation and fail-closed permissions', () 
     expect(editButton).toHaveAttribute('data-size', 'sm');
     expect(editButton).toHaveTextContent('Edit contact');
 
-    // Tier 2 right cluster: Submit service request ghost sm inside data-contact-header-actions
+    // Right cluster: Submit service request ghost sm inside data-contact-header-actions
     const actionsContainer = document.querySelector('[data-contact-header-actions]');
     expect(actionsContainer).toBeInTheDocument();
     const submitSrButton = document.querySelector('#contact-bento-submit-service-request') as HTMLElement;

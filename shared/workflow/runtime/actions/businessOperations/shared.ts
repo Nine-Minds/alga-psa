@@ -379,6 +379,11 @@ export async function withTenantTransaction<T>(
   });
 }
 
+/** What an event published by this run must carry so the worker can refuse to start a workflow already in its chain. */
+export function workflowProvenance(ctx: ActionContext, tx: TenantTxContext): { workflowRunId: string; workflowLineage: string[] } {
+  return { workflowRunId: ctx.runId, workflowLineage: [...tx.lineage, tx.workflowId] };
+}
+
 /**
  * The run's actor as the contact create command reads it. The run actor is always a user row (resolveRunContext);
  * the command resolves roles, bundles and scope from the ids itself.

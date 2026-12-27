@@ -393,6 +393,17 @@
     },
     "footer": {
       "note": "Vul al die velde op hierdie bladsy in om voort te gaan."
+    },
+    "validation": {
+      "email": {
+        "required": "’n E-posadres word vereis.",
+        "spacesOnly": "Die e-posadres mag nie net uit spasies bestaan nie.",
+        "noEmoji": "Die e-posadres mag nie emoji’s bevat nie.",
+        "invalid": "Voer ’n geldige e-posadres in.",
+        "permanentBusiness": "Gebruik ’n permanente besigheids-e-posadres.",
+        "business": "Voer ’n geldige besigheids-e-posadres in.",
+        "domain": "Voer ’n geldige e-posdomein in."
+      }
     }
   },
   "teamMembersStep": {

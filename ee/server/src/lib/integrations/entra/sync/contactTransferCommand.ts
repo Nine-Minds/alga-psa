@@ -31,6 +31,10 @@ import {
   persistPlannedEntraTransitionEffectsInTrx,
 } from './transitionEffectsLedger';
 import {
+  collectNormalizedIdentityEmails,
+  recordSuspectLegacyCoManagedSeatReviewsInTrx,
+} from './legacyCoManagedSeatReview';
+import {
   canAutoLinkEntraUserByEmail,
   type EntraContactMatchCandidate,
 } from './contactMatcher';
@@ -39,6 +43,10 @@ import {
   findPriorVerifiedContactInClientFromHistory,
   recordEntraContactLinkTransition,
 } from './contactTransitionHistory';
+import {
+  buildPortalTransitionUserSnapshot,
+} from './clientPortalTransitionEffect';
+import type { ResolvedMappingClientPortalPolicy } from './clientPortalEntitlementResolution';
 import type { EntraSyncUser } from './types';
 import {
   EMPTY_ENTRA_USER_FILTER_CONFIG,
@@ -82,6 +90,8 @@ export interface ExecuteEntraContactTransferInput {
   nowMs?: number;
   syncRunId?: string | null;
   effectRegistry?: EntraTransitionEffectRegistry;
+  sourcePortalPolicy?: ResolvedMappingClientPortalPolicy | null;
+  destinationPortalPolicy?: ResolvedMappingClientPortalPolicy | null;
   /**
    * Internal flag for multi-link callers (e.g. `remapEntraMappingWithDb`) that defer
    * `excluded_contact_retained` queue cleanup to a single transaction-wide ascending
@@ -320,6 +330,7 @@ export interface PreflightDestContactRow {
   contact_name_id: string;
   client_id: string;
   email: string | null;
+  entra_user_principal_name?: string | null;
   is_inactive: boolean;
   entra_sync_status_reason: string | null;
   contact_kind: string | null;
@@ -411,6 +422,7 @@ export async function preflightEntraContactTransferDestinationInTrx(
       'contact_name_id',
       'client_id',
       'email',
+      'entra_user_principal_name',
       'is_inactive',
       'entra_sync_status_reason',
       'contact_kind',
@@ -846,6 +858,7 @@ export async function executeEntraContactTransferWithDb(
           'contact_name_id',
           'client_id',
           'email',
+          'entra_user_principal_name',
           'is_inactive',
           'entra_sync_status_reason',
           'contact_kind',
@@ -911,9 +924,13 @@ export async function executeEntraContactTransferWithDb(
       let reactivatedDestinationContact = false;
       let fieldsUpdated = false;
       let releasedSourceEmail: string | null = null;
-      const sourceContactNormalizedEmail = normalizeEmail(
-        sourceContact?.email ? String(sourceContact.email) : null
-      );
+      const sourceContactEmailBeforeRelease =
+        sourceContact?.email ? String(sourceContact.email) : null;
+      const sourceContactUpnBeforeUpdate =
+        sourceContact?.entra_user_principal_name
+          ? String(sourceContact.entra_user_principal_name)
+          : null;
+      const sourceContactNormalizedEmail = normalizeEmail(sourceContactEmailBeforeRelease);
 
       const releaseSourceEmailIfSame = async () => {
         if (
@@ -974,6 +991,7 @@ export async function executeEntraContactTransferWithDb(
             'contact_name_id',
             'client_id',
             'email',
+            'entra_user_principal_name',
             'is_inactive',
             'entra_sync_status_reason',
             'contact_kind',
@@ -988,6 +1006,13 @@ export async function executeEntraContactTransferWithDb(
         }
         destContactRow = createdRow;
       }
+
+      const destContactEmailBeforeUpdate =
+        destContactRow?.email ? String(destContactRow.email) : null;
+      const destContactUpnBeforeUpdate =
+        destContactRow?.entra_user_principal_name
+          ? String(destContactRow.entra_user_principal_name)
+          : null;
 
       // 5. Plan cross-boundary effects and re-bind the sole canonical
       //    entra_contact_links row to client B & destinationContactId.
@@ -1020,6 +1045,13 @@ export async function executeEntraContactTransferWithDb(
         snapshotId: input.snapshotId ?? null,
         snapshotRevision: input.snapshotRevision ?? null,
         syncRunId: input.syncRunId ?? null,
+        metadata: {
+          user: buildPortalTransitionUserSnapshot(input.user),
+          ...(input.sourcePortalPolicy ? { sourcePortalPolicy: input.sourcePortalPolicy } : {}),
+          ...(input.destinationPortalPolicy
+            ? { destinationPortalPolicy: input.destinationPortalPolicy }
+            : {}),
+        },
       };
       const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
       const hasPendingEffects = plannedEffects.length > 0;
@@ -1249,6 +1281,44 @@ export async function executeEntraContactTransferWithDb(
         plannedEffects,
       });
 
+      // S12 (F038): Read-only detection of suspect legacy co-managed seat assignments
+      // (`contact_id IS NULL`) on the source or destination client. Never revokes,
+      // withdraws, deactivates, or backfills `contact_id` by email.
+      await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+        tenantId: input.tenantId,
+        managedTenantId: resolvedManagedTenantId,
+        entraTenantId: input.user.entraTenantId,
+        entraObjectId: input.user.entraObjectId,
+        triggerKind: 'transfer',
+        clientIds: [fromClientId, toClientId],
+        candidateEmails: collectNormalizedIdentityEmails({
+          email: input.user.email,
+          userPrincipalName: input.user.userPrincipalName,
+          contactEmails: [
+            sourceContactEmailBeforeRelease,
+            sourceContactUpnBeforeUpdate,
+            destContactEmailBeforeUpdate,
+            destContactUpnBeforeUpdate,
+          ],
+        }),
+        transitionId,
+        linkId: actualLinkId,
+        sourceClientId: fromClientId,
+        sourceContactNameId: fromContactNameId,
+        destinationClientId: toClientId,
+        destinationContactNameId: destinationContactId,
+        entraDisplayName: input.user.displayName,
+        entraEmail: input.user.email,
+        entraUserPrincipalName: input.user.userPrincipalName,
+        snapshotId: input.snapshotId ?? null,
+        snapshotRevision: input.snapshotRevision ?? null,
+        syncRunId: input.syncRunId ?? null,
+        reason:
+          destinationResolution === 'prior_history'
+            ? 'transferred_return'
+            : 'ownership_transfer',
+      });
+
       return {
         action: 'transferred' as const,
         linkId: actualLinkId,
@@ -1311,6 +1381,7 @@ export type EntraTransferDestinationPreviewResult =
       bucket: 'create' | 'link' | 'needs_decision';
       willReactivate: boolean;
       blocked?: false;
+      destinationContactNameId?: string | null;
     }
   | {
       bucket: 'no_change';
@@ -1364,6 +1435,7 @@ export async function previewEntraContactTransferDestinationWithDb(
         },
         params.user
       ),
+      destinationContactNameId: preflight.destinationContactId,
     };
   } catch (error) {
     if (

@@ -351,7 +351,7 @@ const pressEscape = (target: Element | Document = document) =>
 async function renderOpenDialog() {
   const onOpenChange = vi.fn();
   render(<QuickAddTicket open={true} onOpenChange={onOpenChange} onTicketAdded={vi.fn()} />);
-  const title = await screen.findByPlaceholderText('Ticket Title *');
+  const title = await screen.findByPlaceholderText('Ticket title *');
   const description = await screen.findByLabelText('Description editor');
   return { onOpenChange, title: title as HTMLInputElement, description };
 }
@@ -496,7 +496,7 @@ describe('QuickAddTicket after a create starts (Create + View reload window)', (
         prefilledClient={{ id: 'client-1', name: 'Acme' }}
       />
     );
-    const title = (await screen.findByPlaceholderText('Ticket Title *')) as HTMLInputElement;
+    const title = (await screen.findByPlaceholderText('Ticket title *')) as HTMLInputElement;
     const description = await screen.findByLabelText('Description editor');
     fireEvent.click(await screen.findByRole('button', { name: 'Select Board A' }));
     await waitFor(() => expect(getTicketStatusesMock).toHaveBeenCalledWith('board-a'));
@@ -505,7 +505,7 @@ describe('QuickAddTicket after a create starts (Create + View reload window)', (
     return { title, description, onViewCreatedTicket, onTicketAdded, onOpenChange };
   }
 
-  const createViewButton = () => screen.getByRole('button', { name: /Create \+ View Ticket|Adding|Opening/ });
+  const createViewButton = () => screen.getByRole('button', { name: /Create \+ View ticket|Adding|Opening/ });
   const clickCreateView = async () => {
     await waitFor(() => expect((createViewButton() as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(createViewButton());
@@ -656,7 +656,7 @@ describe('QuickAddTicket duplicate mode dismiss guard', () => {
         duplicateFromTicketId={SOURCE_ID}
       />
     );
-    const title = (await screen.findByPlaceholderText('Ticket Title *')) as HTMLInputElement;
+    const title = (await screen.findByPlaceholderText('Ticket title *')) as HTMLInputElement;
     await waitFor(() => expect(title).toHaveValue('Onboard new employee'));
     return { onOpenChange, title };
   }

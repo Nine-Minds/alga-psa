@@ -70,7 +70,7 @@ const emptyForm = (): DiscountFormState => ({
 export function ContractDiscounts({ contractId, clientContractId, isReadOnly = false }: ContractDiscountsProps) {
   const { t } = useTranslation('msp/contracts');
   const [discounts, setDiscounts] = useState<ContractDiscountRecord[]>([]);
-  const [lines, setLines] = useState<Array<{ contract_line_id: string; contract_line_name?: string | null }>>([]);
+  const [lines, setLines] = useState<Array<{ contract_line_id: string; contract_line_name?: string | null; is_active: boolean }>>([]);
   const [serviceOptions, setServiceOptions] = useState<ContractLineServiceOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +96,7 @@ export function ContractDiscounts({ contractId, clientContractId, isReadOnly = f
         ? lineResult.map((line) => ({
           contract_line_id: line.contract_line_id,
           contract_line_name: line.contract_line_name ?? null,
+          is_active: line.is_active !== false,
         }))
         : []);
       setServiceOptions(isReturnedActionError(serviceResult) ? [] : serviceResult);
@@ -111,12 +112,19 @@ export function ContractDiscounts({ contractId, clientContractId, isReadOnly = f
     load();
   }, [load]);
 
+  // A discount on a removed line applies to nothing, so the line is offered only to the
+  // discount that is already on it.
   const lineOptions = useMemo(
-    () => lines.map((line) => ({
-      value: line.contract_line_id,
-      label: line.contract_line_name || t('contractDiscounts.values.unnamedLine', { defaultValue: 'Unnamed line' }),
-    })),
-    [lines, t],
+    () => lines
+      .filter((line) => line.is_active || line.contract_line_id === editing?.contract_line_id)
+      .map((line) => {
+        const name = line.contract_line_name || t('contractDiscounts.values.unnamedLine', { defaultValue: 'Unnamed line' });
+        return {
+          value: line.contract_line_id,
+          label: line.is_active ? name : `${name} (${t('contractDiscounts.status.inactive', { defaultValue: 'Inactive' })})`,
+        };
+      }),
+    [lines, editing, t],
   );
 
   const handleToggleActive = async (discount: ContractDiscountRecord) => {
@@ -171,7 +179,7 @@ export function ContractDiscounts({ contractId, clientContractId, isReadOnly = f
             onClick={() => { setEditing(null); setDialogOpen(true); }}
           >
             <Plus className="h-4 w-4 mr-2" />
-            {t('contractDiscounts.actions.add', { defaultValue: 'Add Discount' })}
+            {t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
           </Button>
           </div>
         )}
@@ -487,7 +495,7 @@ function ContractDiscountDialog({
               placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Optional: keep this discount line-scoped' })}
             />
             {editing?.attachment_kind === 'contract' && <p className="text-xs text-muted-foreground">
-              {t('contractDiscounts.dialog.contractAttachmentLineScopeLocked', { defaultValue: 'This discount is attached to this client contract. To make it line-scoped, detach it and create a line-scoped attachment.' })}
+              {t('contractDiscounts.dialog.contractAttachmentLineScopeLocked', { defaultValue: 'This discount is attached to this client contract. To make it line-scoped, detach it and create a line-scoped discount.' })}
             </p>}
           </div>}
 
@@ -540,7 +548,7 @@ function ContractDiscountDialog({
           {form.scope === 'line' && (
             <div>
               <Label htmlFor="contract-discount-line">{t('contractDiscounts.fields.line', { defaultValue: 'Contract line' })}</Label>
-              <CustomSelect id="contract-discount-line" value={form.contract_line_id} onValueChange={(value) => update('contract_line_id', value)} options={lines} placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Select a contract line' })} />
+              <CustomSelect id="contract-discount-line" value={form.contract_line_id} onValueChange={(value) => update('contract_line_id', value)} options={lines} placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Optional: keep this discount line-scoped' })} />
             </div>
           )}
 

@@ -63,7 +63,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ContactsSkeleton from './ContactsSkeleton';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
@@ -106,6 +106,7 @@ interface ContactsProps {
 
 const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clientId, preSelectedClientId }) => {
   const { t } = useTranslation('msp/contacts');
+  const { formatDate } = useFormatters();
   const tagPermissions = useListTagPermissions('contact', initialPage?.tagPermissions);
   const tagChoices = useListTagChoices('contact');
 
@@ -268,7 +269,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   const getContactClientName = useCallback((contact: IContact) => (
     typeof contact.client_name === 'string' && contact.client_name
       ? contact.client_name
-      : t('contactsPage.unknownClient', { defaultValue: 'Unknown Client' })
+      : t('contactsPage.unknownClient', { defaultValue: 'Unknown client' })
   ), [t]);
 
   const handleContactAdded = (newContact: IContact) => {
@@ -616,8 +617,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
         if (!record.created_at) {
           return t('common.states.na', { defaultValue: 'N/A' });
         }
-        const date = new Date(record.created_at);
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        return formatDate(record.created_at, { month: 'short', day: 'numeric', year: 'numeric' });
       },
     },
     {
@@ -628,7 +628,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
         record.email || t('common.states.na', { defaultValue: 'N/A' }),
     },
     {
-      title: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone Number' }),
+      title: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone number' }),
       dataIndex: 'default_phone_number',
       sortable: false,
       width: '15%',
@@ -768,7 +768,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
               onSelect={() => handleQuickView(record)}
             >
               <ExternalLink size={14} className="mr-2" />
-              {t('contactsPage.quickView', { defaultValue: 'Quick View' })}
+              {t('contactsPage.quickView', { defaultValue: 'Quick view' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item 
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
@@ -877,7 +877,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
       label: t('contactsPage.table.created', { defaultValue: 'Created' }),
       header: t('contactsPage.table.created', { defaultValue: 'Created' }),
       render: (contact) => contact.created_at
-        ? new Date(contact.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        ? formatDate(contact.created_at, { month: 'short', day: 'numeric', year: 'numeric' })
         : t('common.states.na', { defaultValue: 'N/A' }),
     },
     {
@@ -888,8 +888,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     },
     {
       key: 'default_phone_number',
-      label: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone Number' }),
-      header: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone Number' }),
+      label: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone number' }),
+      header: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone number' }),
       render: (contact) => {
         const phone = contact.phone_numbers?.find((phoneNumber) => phoneNumber.is_default)
           || contact.phone_numbers?.[0];
@@ -907,7 +907,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
       header: t('contactsPage.table.client', { defaultValue: 'Client' }),
       render: (contact) => contact.client_id
         ? getContactClientName(contact)
-        : t('contactsPage.noClient', { defaultValue: 'No Client' }),
+        : t('contactsPage.noClient', { defaultValue: 'No client' }),
     },
     {
       key: 'tags',
@@ -928,7 +928,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
         ? t('common.states.inactive', { defaultValue: 'Inactive' })
         : t('common.states.active', { defaultValue: 'Active' }),
     },
-  ], [t, getContactClientName, contactTags, printResult]);
+  ], [t, formatDate, getContactClientName, contactTags, printResult]);
   const {
     selectedColumnKeys: selectedContactPrintColumnKeys,
     selectedColumns: selectedContactPrintColumns,
@@ -1011,7 +1011,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                 id="new-contact-dialog-button"
                 onClick={openQuickAddContact}
               >
-                {t('contactsPage.addContact', { defaultValue: '+ Add Contact' })}
+                {t('contactsPage.addContact', { defaultValue: '+ Add contact' })}
               </Button>
             </>
           }
@@ -1184,7 +1184,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
           onConfirm={handleConfirmDeletePhoneTypes}
           onCancel={handleKeepPhoneTypes}
           title={t('contactsPage.lastPhoneTypeUsage.title', {
-            defaultValue: 'Last Phone Type Usage'
+            defaultValue: 'Last phone type usage'
           })}
           message={t('contactsPage.lastPhoneTypeUsage.message', {
             defaultValue:
@@ -1193,10 +1193,10 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
             labels: lastUsagePhoneTypes.map(type => `"${type.label}"`).join(', ')
           })}
           confirmLabel={t('contactsPage.lastPhoneTypeUsage.deleteType', {
-            defaultValue: 'Delete Type'
+            defaultValue: 'Delete type'
           })}
           thirdButtonLabel={t('contactsPage.lastPhoneTypeUsage.keepType', {
-            defaultValue: 'Keep Type'
+            defaultValue: 'Keep type'
           })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         />

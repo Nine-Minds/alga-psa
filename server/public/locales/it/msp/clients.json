@@ -64,7 +64,7 @@
     "cardsView": "Carte",
     "tableView": "Tavolo",
     "loadingClients": "Caricamento clienti...",
-    "actionsMenu": "Menù Azioni",
+    "actionsMenu": "Menù azioni",
     "deleteClient": "Elimina cliente",
     "deleteSelected": "Elimina selezionato",
     "deleteSelectedClients": "Elimina i clienti selezionati",
@@ -92,8 +92,8 @@
     "unknownError": "Errore sconosciuto",
     "actions": "Azioni",
     "allSelected": "Tutti i {{count}} clienti selezionati",
-    "selectedSingle": "{{count}} Selezionato",
-    "selectedPlural": "{{count}} Selezionato",
+    "selectedSingle": "{{count}} selezionato",
+    "selectedPlural": "{{count}} selezionato",
     "createSuccess": "{{name}} è stato creato correttamente.",
     "exportSuccess_one": "{{count}} cliente esportato in CSV",
     "exportSuccess_other": "{{count}} clienti esportati in CSV",
@@ -145,11 +145,27 @@
       "interaction": "interazione",
       "interactions": "interazioni",
       "asset": "asset",
-      "assets": "attività",
+      "assets": "asset",
       "serviceUsageRecord": "registro dell'utilizzo del servizio",
       "serviceUsageRecords": "registri di utilizzo del servizio",
       "bucketUsageRecord": "record di utilizzo del pacchetto ore",
-      "bucketUsageRecords": "record di utilizzo dei pacchetti ore"
+      "bucketUsageRecords": "record di utilizzo dei pacchetti ore",
+      "invoiceCopyRecipient": "destinatario di copie delle fatture",
+      "invoiceCopyRecipients": "destinatari di copie delle fatture",
+      "surveyInvitation": "invito al sondaggio",
+      "surveyInvitations": "inviti ai sondaggi",
+      "surveyResponse": "risposta al sondaggio",
+      "surveyResponses": "risposte ai sondaggi",
+      "ticketMaterial": "materiale del ticket",
+      "ticketMaterials": "materiali dei ticket",
+      "projectMaterial": "materiale del progetto",
+      "projectMaterials": "materiali dei progetti",
+      "assetAssociation": "associazione di asset",
+      "assetAssociations": "associazioni di asset",
+      "coManagedWorkspace": "area di lavoro IT in co-gestione",
+      "coManagedWorkspaces": "aree di lavoro IT in co-gestione",
+      "coManagedSeatArrangement": "accordo di postazioni IT in co-gestione",
+      "coManagedSeatArrangements": "accordi di postazioni IT in co-gestione"
     },
     "deleteSelectedPrompt_one": "Sei sicuro di voler eliminare {{count}} cliente selezionato? Questa azione non può essere annullata.",
     "deleteSelectedPrompt_other": "Sei sicuro di voler eliminare {{count}} clienti selezionati? Questa azione non può essere annullata.",
@@ -191,7 +207,9 @@
         "more": "Altro",
         "clear": "Annulla selezione"
       }
-    }
+    },
+    "reactivateFailed": "Impossibile riattivare il cliente",
+    "deactivateFailed": "Impossibile disattivare il cliente"
   },
   "clientDetails": {
     "opportunities": "Opportunità",
@@ -257,7 +275,7 @@
     "singleInactiveSuccess": "{{name}} è stato contrassegnato come inattivo con successo.",
     "slaPolicy": "Politica SLA",
     "defaultPolicy": "{{name}} (predefinito)",
-    "selectSlaPolicy": "Seleziona Politica SLA",
+    "selectSlaPolicy": "Seleziona politica SLA",
     "selectDefaultContact": "Seleziona il contatto predefinito",
     "noActiveContacts": "Nessun contatto attivo",
     "timezone": "Fuso orario",
@@ -330,7 +348,24 @@
     "submitServiceRequest": "Invia richiesta di servizio",
     "editDetails": "Modifica dettagli",
     "serviceSummary": "Riepilogo servizio",
-    "marketplaceAllocations": "Abbonamenti e allocazioni"
+    "marketplaceAllocations": "Abbonamenti e allocazioni",
+    "taxId": "Partita IVA",
+    "tags": "Tag",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inattivo]",
+    "entraSyncStatus": {
+      "queued": "Sincronizzazione Entra in coda",
+      "running": "Sincronizzazione Entra in corso",
+      "completed": "Sincronizzazione Entra completata",
+      "failed": "Sincronizzazione Entra non riuscita",
+      "partial": "Sincronizzazione Entra completata con problemi",
+      "other": "Sincronizzazione Entra: {{status}}",
+      "started": "Sincronizzazione Entra avviata per questo cliente."
+    },
+    "accountManagerHelp": "Seleziona il responsabile account di questo cliente",
+    "defaultContactMatchHelp": "Usato quando il mittente di un'email in entrata non è un contatto noto ma corrisponde a questo cliente tramite il dominio email in entrata configurato.",
+    "nameAliasesHelp": "Nomi alternativi di questo cliente così come appaiono nelle email di terze parti (ad es. gli oggetti degli avvisi di monitoraggio). Usati dalle regole per le email in entrata; gli alias devono essere univoci tra i clienti.",
+    "nameAliasPlaceholder": "ACME Corp",
+    "slaPolicyHelp": "Seleziona la politica SLA di questo cliente"
   },
   "clientCommandCenter": {
     "cards": {
@@ -529,11 +564,11 @@
     "streetAddress": "Indirizzo stradale",
     "city": "Città",
     "state": "Stato",
-    "stateProvince": "Stato/Provincia",
-    "postalCode": "Codice Postale",
+    "stateProvince": "Stato/provincia",
+    "postalCode": "Codice postale",
     "zipCode": "Cap",
     "country": "Paese",
-    "selectCountry": "Seleziona Paese",
+    "selectCountry": "Seleziona paese",
     "mainOffice": "Ufficio principale",
     "contactName": "Nome del contatto",
     "contactEmail": "Contatto e-mail",
@@ -558,7 +593,14 @@
     "createAndAddAnother": "Crea + Aggiungi un altro",
     "createAndView": "Crea + Visualizza cliente",
     "additionalDetails": "Dettagli aggiuntivi",
-    "createFailed": "Impossibile creare il cliente. Riprova."
+    "createFailed": "Impossibile creare il cliente. Riprova.",
+    "validation": {
+      "field": "Campo",
+      "onlySpaces": "{{field}} non può contenere solo spazi",
+      "contactNameRequired": "Il nome completo è obbligatorio quando si aggiunge un contatto"
+    },
+    "tagsNotCreated_one": "Impossibile creare {{count}} tag",
+    "tagsNotCreated_other": "Impossibile creare {{count}} tag"
   },
   "clientCreatedDialog": {
     "title": "Cliente creato",
@@ -579,12 +621,12 @@
     "locationName": "Nome della posizione",
     "locationNamePlaceholder": "ad esempio, ufficio principale, magazzino",
     "address": "Indirizzo",
-    "addressLine1": "Indirizzo Linea 1",
+    "addressLine1": "Indirizzo linea 1",
     "addressLine2": "Riga indirizzo 2",
     "addressLine3": "Riga indirizzo 3",
     "city": "Città",
-    "stateProvince": "Stato/Provincia",
-    "postalCode": "Codice Postale",
+    "stateProvince": "Stato/provincia",
+    "postalCode": "Codice postale",
     "country": "Paese",
     "phone": "Telefono",
     "email": "E-mail",
@@ -790,7 +832,8 @@
     "quickAdd": "Aggiunta rapida",
     "billingProfile": "Profilo di fatturazione",
     "billingProfileUnassigned": "Non assegnato",
-    "billingProfileUpdated": "Profilo di fatturazione aggiornato"
+    "billingProfileUpdated": "Profilo di fatturazione aggiornato",
+    "billingProfileDefault": "{{name}} (predefinito)"
   },
   "clientContractDialog": {
     "assignTitle": "Assegnare contratto al cliente",
@@ -847,7 +890,12 @@
     "noUsage": "Nessun dato di utilizzo trovato nel periodo selezionato.",
     "retry": "Riprova",
     "loadError": "Impossibile caricare questa sezione.",
-    "balanceDue": "Saldo dovuto"
+    "balanceDue": "Saldo dovuto",
+    "bucketTooltip": {
+      "used": "Utilizzate: {{hours}} ore",
+      "remaining": "Rimanenti: {{hours}} ore",
+      "total": "Totale: {{hours}} ore"
+    }
   },
   "clientContractLineGuide": {
     "title": "Guida alla disambiguazione delle linee contrattuali",
@@ -1084,7 +1132,7 @@
     "assignDefaultRate": "Assegna tasso predefinito",
     "createNewRate": "Crea nuova aliquota fiscale",
     "selectAssign": "Seleziona l'aliquota fiscale da assegnare",
-    "selectChange": "Seleziona Nuova tariffa predefinita",
+    "selectChange": "Seleziona nuova tariffa predefinita",
     "description": "Descrizione:",
     "region": "Regione:",
     "taxPercentage": "Percentuale fiscale:",
@@ -1102,7 +1150,7 @@
     "na": "N/D",
     "noDefaultAssigned": "Nessuna aliquota fiscale predefinita assegnata.",
     "noDescription": "Nessuna descrizione",
-    "selectNewDefaultRate": "Seleziona Nuova tariffa predefinita",
+    "selectNewDefaultRate": "Seleziona nuova tariffa predefinita",
     "selectRateToAssign": "Seleziona l'aliquota fiscale da assegnare",
     "taxRateCreatedSuccess": "Aliquota fiscale creata correttamente.",
     "taxRateCreateError": "Impossibile creare l'aliquota fiscale: {{message}}",
@@ -1152,7 +1200,7 @@
     "validReady": "Valido: pronto per l'importazione",
     "invalidHasErrors": "Non valido: presenta errori",
     "notMapped": "Non mappato",
-    "selectCsvColumn": "Seleziona Colonna CSV",
+    "selectCsvColumn": "Seleziona colonna CSV",
     "selectField": "Seleziona campo",
     "required": "Necessario:",
     "issues": "Problemi",
@@ -1189,6 +1237,40 @@
       "emailTooLong": "L'indirizzo email non può superare i {{max}} caratteri",
       "websiteTooLong": "L'URL del sito web non può superare i {{max}} caratteri",
       "invalidData": "Questa riga contiene un valore che non può essere salvato"
+    },
+    "warnings": {
+      "autoInvoice": "Fattura automatica deve essere true/false",
+      "isInactive": "È inattivo deve essere true/false",
+      "isTaxExempt": "È esente da imposte deve essere true/false"
+    },
+    "errors": {
+      "readFile": "Errore nella lettura del file CSV",
+      "requiredFieldNotMapped": "Il campo obbligatorio \"{{field}}\" non è associato",
+      "processData": "Errore durante l'elaborazione dei dati CSV",
+      "importFailed": "Errore durante l'importazione dei clienti"
+    },
+    "note": "Nota:",
+    "isInactiveNote": "is_inactive deve essere 'true' o 'false' (senza distinzione tra maiuscole e minuscole)",
+    "validCount": "Validi:",
+    "invalidCount": "Non validi:",
+    "fields": {
+      "client_name": "Nome cliente *",
+      "email": "E-mail",
+      "phone_number": "Numero di telefono",
+      "phone_extension": "Interno",
+      "website": "Sito web",
+      "client_type": "Tipo di cliente",
+      "is_inactive": "È inattivo",
+      "notes": "Note",
+      "client_since": "Cliente dal",
+      "tags": "Tag",
+      "location_name": "Nome della posizione",
+      "address_line1": "Indirizzo riga 1",
+      "address_line2": "Indirizzo riga 2",
+      "city": "Città",
+      "state_province": "Stato/provincia",
+      "postal_code": "Codice postale",
+      "country": "Paese"
     }
   },
   "clientsList": {
@@ -1202,7 +1284,7 @@
     "actions": "Azioni",
     "openMenu": "Apri il menu",
     "quickView": "Visualizzazione rapida",
-    "selectClient": "Seleziona Cliente",
+    "selectClient": "Seleziona cliente",
     "defaultClient": "Cliente predefinito",
     "taxExempt": "Esente da tasse",
     "clickThisButton": "Fare clic su questo pulsante",
@@ -1396,7 +1478,7 @@
         "setDefault": "Impossibile impostare la posizione predefinita"
       },
       "form": {
-        "addressLine1": "Indirizzo Linea 1",
+        "addressLine1": "Indirizzo linea 1",
         "addressLine1Helper": "Riga dell'indirizzo principale (obbligatorio)",
         "addressLine2": "Riga indirizzo 2",
         "addressLine2Helper": "Ulteriori informazioni sull'indirizzo (facoltativo)",
@@ -1421,17 +1503,17 @@
         "placeholder": {
           "addressLine1": "Inserisci l'indirizzo *",
           "city": "Inserisci città *",
-          "country": "Seleziona Paese *",
+          "country": "Seleziona paese *",
           "loadingCountries": "Caricamento paesi...",
           "locationName": "ad esempio, ufficio principale, magazzino",
           "taxRegion": "Seleziona una regione fiscale...",
           "taxRegionOption": "Seleziona una regione fiscale..."
         },
-        "postalCode": "Codice Postale",
+        "postalCode": "Codice postale",
         "postalCodeHelper": "CAP o codice postale",
         "shippingAddress": "Indirizzo di spedizione",
         "shippingAddressHelper": "Utilizza questa posizione come indirizzo di spedizione",
-        "stateProvince": "Stato/Provincia",
+        "stateProvince": "Stato/provincia",
         "stateProvinceHelper": "Nome dello stato o della provincia",
         "taxRegion": "Regione fiscale",
         "taxRegionHelper": "Seleziona la regione fiscale applicabile",
@@ -1455,10 +1537,10 @@
   },
   "clientsGrid": {
     "itemLabel": "clienti",
-    "itemsPerPage18": "18 carte/pagina",
-    "itemsPerPage27": "27 carte/pagina",
+    "itemsPerPage12": "12 carte/pagina",
+    "itemsPerPage24": "24 carte/pagina",
     "itemsPerPage36": "36 carte/pagina",
-    "itemsPerPage9": "9 carte/pagina"
+    "itemsPerPage48": "48 carte/pagina"
   },
   "status": {
     "error": "Errore",
@@ -1552,6 +1634,8 @@
       "rangeTooLong": "Le interazioni non possono durare più di 24 ore.",
       "reflectionLabel": "Aggiunta rapida di un'interazione",
       "validationIntro": "Correggi i seguenti errori:",
+      "typeRequired": "Seleziona un tipo di interazione",
+      "titleRequired": "Il titolo è obbligatorio",
       "loadingEditor": "Caricamento dell'editor...",
       "dialog": {
         "createTitle": "Aggiungi nuova interazione",
@@ -1947,7 +2031,35 @@
     "cardExpiry": ", scade {{month}}/{{year}}",
     "legacyPaymentTerms": "«{{value}}» non è una condizione di pagamento riconosciuta e non è mai stata applicata. Verrà rimossa al salvataggio.",
     "cardOnFile": "{{type}} con ultime cifre {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Predefinito del tenant: {{value}}"
+    "tenantDefaultValue": "Predefinito del tenant: {{value}}",
+    "usingClientCopyList": "Viene usato l'elenco del cliente. Aggiungi qualcuno qui per usare un elenco separato per questo profilo.",
+    "noInvoiceCopies": "Non inviare copie per questo profilo",
+    "noInvoiceCopiesHint": "Le fatture di questo profilo vanno solo al destinatario principale. Il salvataggio svuota l'elenco di questo profilo."
+  },
+  "invoiceCopyRecipients": {
+    "label": "Invia le fatture anche a",
+    "help": "Queste persone ricevono una copia di ogni e-mail di fattura e di ogni ricevuta di pagamento. La fattura resta indirizzata al contatto per la fatturazione.",
+    "remove": "Rimuovi {{name}}",
+    "contact": "Contatto",
+    "selectContact": "Seleziona un contatto",
+    "primaryEmail": "E-mail principale: {{email}}",
+    "noPrimaryEmail": "E-mail principale (ancora nessuna)",
+    "name": "Nome (facoltativo)",
+    "email": "E-mail",
+    "add": "Aggiungi all'elenco",
+    "addContact": "Aggiungi contatto",
+    "addAddress": "Aggiungi indirizzo",
+    "full": "L'elenco è pieno: può contenere {{limit}} persone.",
+    "duplicate": "{{email}} è già nell'elenco.",
+    "invalidEmail": "Inserisci un indirizzo e-mail valido.",
+    "chooseContact": "Scegli un contatto.",
+    "skipped": {
+      "inactiveContact": "Non inviata: il contatto è inattivo",
+      "addressRemoved": "Non inviata: il contatto non ha più questo indirizzo",
+      "contactNotOnClient": "Non inviata: il contatto non appartiene più a questo cliente",
+      "duplicate": "Non inviata due volte: questo indirizzo è già nell'elenco",
+      "invalidEmail": "Non inviata: nessun indirizzo e-mail valido"
+    }
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Avvisi saldo prepagato",
@@ -2122,6 +2234,39 @@
     "profileContacts": {
       "duplicateManager": "Un profilo di fatturazione può avere un solo responsabile.",
       "notThisClient": "Uno dei contatti selezionati non appartiene al cliente di questo profilo di fatturazione."
+    },
+    "invoiceCopyRecipients": {
+      "limit": "Un elenco può contenere al massimo {{limit}} persone.",
+      "invalidRecipient": "Ogni destinatario deve avere un contatto o un indirizzo e-mail.",
+      "invalidEmail": "\"{{email}}\" non è un indirizzo e-mail valido.",
+      "contactNotOnClient": "Uno dei contatti selezionati non appartiene a questo cliente. Aggiorna la pagina e riprova.",
+      "addressNotOnContact": "\"{{email}}\" non è più uno degli indirizzi e-mail di {{name}}. Aggiorna la pagina e riprova.",
+      "duplicate": "\"{{email}}\" è già nell'elenco.",
+      "noCopiesWithRecipients": "Le copie non possono essere disattivate finché ci sono persone nell'elenco."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay non è abilitato per questo account.",
+      "readPermissionDenied": "Autorizzazione negata: impossibile leggere le impostazioni di pagamento automatico AlgaPay",
+      "managePermissionDenied": "Autorizzazione negata: impossibile gestire le impostazioni di pagamento automatico AlgaPay",
+      "invalidInput": "Richiesta non valida.",
+      "invalidPolicy": "Impostazioni di pagamento automatico AlgaPay non valide.",
+      "remote": "AlgaPay non ha potuto completare la richiesta. Riprova.",
+      "failed": "L’azione AlgaPay sul profilo di fatturazione non è riuscita.",
+      "notConfigured": "AlgaPay non è configurato per questa installazione.",
+      "profileNotFound": "Profilo di fatturazione non trovato.",
+      "directMandateActive": "Questo profilo di fatturazione ha un mandato diretto di pagamento automatico attivo.",
+      "connectionNotReady": "La connessione ad AlgaPay non è pronta.",
+      "connectionOtherInstallation": "La connessione ad AlgaPay appartiene a un’altra installazione; completa il trasferimento di installazione autorizzato prima di continuare.",
+      "connectionNeedsRepair": "È necessario riparare lo snapshot della connessione ad AlgaPay prima di avviare sessioni del pagatore.",
+      "noPaymentMethods": "Nessun metodo di pagamento online è abilitato per questa connessione AlgaPay.",
+      "autopayNotEnabled": "Il pagamento automatico AlgaPay non è abilitato per questa connessione.",
+      "customerWriteMissing": "La connessione ad AlgaPay non dispone dell’autorizzazione di scrittura richiesta per i clienti.",
+      "credentialsUnavailable": "Le credenziali della connessione ad AlgaPay non sono disponibili.",
+      "credentialsUnreadable": "Impossibile leggere le credenziali della connessione ad AlgaPay.",
+      "connectionStaleWriter": "La connessione ad AlgaPay è bloccata perché questa installazione non può più scrivervi; completa il trasferimento autorizzato prima di continuare.",
+      "connectionRevoked": "La connessione ad AlgaPay è stata revocata.",
+      "invalidSessionUrl": "AlgaPay ha restituito un URL non valido per la sessione ospitata del pagatore.",
+      "authorizationMissing": "Non esiste alcuna autorizzazione AlgaPay per questo profilo di fatturazione."
     }
   },
   "clientDefaultTimeEntryServiceSettings": {
@@ -2149,7 +2294,23 @@
     "disabled": "Pagamento automatico disattivato",
     "linkCopied": "Link di configurazione della carta copiato",
     "recentAttempts": "Tentativi recenti",
-    "noAttempts": "Ancora nessun tentativo"
+    "noAttempts": "Ancora nessun tentativo",
+    "setupLinkFailed": "Impossibile creare il link di configurazione",
+    "source": {
+      "clientPortal": "Portale clienti",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "scheduled": "Pianificato",
+      "processing": "In elaborazione",
+      "succeeded": "Riuscito",
+      "failed": "Non riuscito",
+      "requiresAction": "Azione richiesta",
+      "cancelled": "Annullato"
+    },
+    "cardStatus": {
+      "active": "Attiva"
+    }
   },
   "mergeClients": {
     "title": "Unisci un cliente a questo",

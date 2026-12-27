@@ -279,7 +279,7 @@ export default function TicketResolutionDialog({
                       disabled={isSubmitting}
                     />
                     <Label htmlFor={`${id}-internal-toggle`}>
-                      {t("info.markResolutionInternal", "Mark as Internal")}
+                      {t("info.markResolutionInternal", "Mark as internal")}
                     </Label>
                   </div>
                   <p className="mt-1 text-xs text-[rgb(var(--color-text-600))]">
@@ -309,7 +309,7 @@ export default function TicketResolutionDialog({
                 fallback={
                   <RichTextEditorSkeleton
                     height="200px"
-                    title={t("conversation.commentEditor", "Comment Editor")}
+                    title={t("conversation.commentEditor", "Comment editor")}
                   />
                 }
               >
@@ -354,15 +354,15 @@ export default function TicketResolutionDialog({
         onCancel={uploadSession.keepDraftClipboardImages}
         title={t(
           "conversation.clipboardDraftCancelTitle",
-          "Pasted Images Detected",
+          "Pasted images detected",
         )}
         message={t(
           "conversation.clipboardDraftCancelMessage",
           "This draft includes pasted images that were already uploaded as ticket documents. Keep them, or delete them permanently?",
         )}
-        confirmLabel={t("conversation.deleteUploadedImages", "Delete Images")}
-        thirdButtonLabel={t("conversation.keepUploadedImages", "Keep Images")}
-        cancelLabel={t("common.continueEditing", "Continue Editing")}
+        confirmLabel={t("conversation.deleteUploadedImages", "Delete images")}
+        thirdButtonLabel={t("conversation.keepUploadedImages", "Keep images")}
+        cancelLabel={t("common.continueEditing", "Continue editing")}
         isConfirming={uploadSession.isDeletingDraftImages}
       />
     </>

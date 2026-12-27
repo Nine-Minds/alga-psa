@@ -17,9 +17,16 @@ import {
   evaluateClientPortalProvisioningEligibility,
   handleEligibleClientPortalProvisioning,
   handleIneligibleClientPortalLifecycle,
+  type ClientPortalProvisioningResult,
 } from './clientPortalProvisioning';
 import { publishWorkflowManagedPortalProvisioningEvent } from './workflowManagedProvisioning';
 import {
+  queueEntraPortalConflict,
+  type EntraPortalConflictType,
+} from '../reconciliationQueueService';
+import {
+  excludeForeignOwnedEntraIdentities,
+  excludeSharedMailboxEntraIdentities,
   markDeletedEntraUsersInactive,
   markDisabledEntraUsersInactive,
   markExcludedEntraUsersInactive,
@@ -52,6 +59,13 @@ import {
   type EntraCoManagedSeatConsequenceSummary,
   type LiveCoManagedSeatAssignmentForContact,
 } from './coManagedSeatTransitionEffect';
+import {
+  createEmptyEntraLegacyCoManagedSeatReviewSummary,
+  previewSuspectLegacyCoManagedSeatReviewsForCandidates,
+  type EntraLegacyCoManagedSeatReviewConsequence,
+  type EntraLegacyCoManagedSeatReviewSummary,
+  type LegacyCoManagedSeatPreviewCandidate,
+} from './legacyCoManagedSeatReview';
 import type {
   EntraSyncDepartureTransition,
   EntraSyncExclusionTransition,
@@ -65,6 +79,8 @@ export type {
   EntraCoManagedSeatConsequence,
   EntraCoManagedSeatConsequenceAction,
   EntraCoManagedSeatConsequenceSummary,
+  EntraLegacyCoManagedSeatReviewConsequence,
+  EntraLegacyCoManagedSeatReviewSummary,
 };
 
 /** What the sync would do to one identity, in the operator's terms. */
@@ -109,6 +125,7 @@ export interface EntraHeldConflictInput extends EntraDisabledIdentityInput {
   competingClientIds?: readonly string[];
   competingMappingIds?: readonly string[];
   priorClientId?: string | null;
+  priorContactNameId?: string | null;
 }
 
 export interface EntraDeferredIdentityInput extends EntraIdentityRef {
@@ -127,7 +144,7 @@ export interface ExecuteEntraSyncInput {
   portalEntitlement?: {
     provisioningMode: 'disabled' | 'built_in' | 'workflow_managed';
     groupId: string | null;
-    membershipMode: 'transitive';
+    membershipMode: 'direct' | 'transitive';
     defaultRoleName?: string | null;
     workflowTarget?: string | null;
     workflowConfig?: Record<string, unknown> | null;
@@ -205,6 +222,8 @@ export interface ExecuteEntraSyncResult {
   preview?: EntraSyncPreviewIdentity[];
   /** Co-managed invitation and seat consequences predicted by a dry run. */
   coManagedSeatConsequences?: EntraCoManagedSeatConsequenceSummary;
+  /** Legacy unlinked co-managed seat manual-review consequences predicted by a dry run (zero writes). */
+  legacyCoManagedSeatReviews?: EntraLegacyCoManagedSeatReviewSummary;
   warnings?: string[];
   excludedContactsOutOfScope: number;
 }
@@ -249,6 +268,154 @@ function phoneNoticeIssues(
   }));
 }
 
+function describePortalConflict(
+  reason: NonNullable<ClientPortalProvisioningResult['reason']>
+): string {
+  switch (reason) {
+    case 'email_conflict':
+      return 'Client portal provisioning skipped due to email conflict with another account; routed to review.';
+    case 'oauth_link_conflict':
+      return 'Client portal provisioning skipped due to conflicting Microsoft OAuth account link; routed to review.';
+    case 'contact_conflict':
+      return 'Client portal provisioning skipped because multiple client portal users map to this contact; routed to review.';
+    case 'role_conflict':
+      return 'Client portal provisioning skipped because the configured default portal role could not be resolved; routed to review.';
+  }
+}
+
+async function reconcilePortalAccessForContact(params: {
+  input: ExecuteEntraSyncInput;
+  userWithEntitlement: EntraSyncUser;
+  contactNameId: string;
+  stage: EntraSyncUserIssueStage;
+  counters: EntraSyncResultAggregator;
+  issues: EntraSyncUserIssue[];
+}): Promise<void> {
+  const { input, userWithEntitlement, contactNameId, stage, counters, issues } = params;
+  const eligibility = evaluateClientPortalProvisioningEligibility(
+    userWithEntitlement,
+    input.portalEntitlement
+  );
+  // A shared mailbox is never eligible for portal provisioning, including
+  // workflow-managed provisioning and existing-contact lifecycle actions.
+  if (userWithEntitlement.mailboxKind === 'shared') {
+    return;
+  }
+
+  if (eligibility.eligible) {
+    const provisioning = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: input.tenantId,
+        clientId: input.clientId,
+        managedTenantId: input.managedTenantId,
+        mappingId: input.mappingId ?? null,
+        contactNameId,
+        defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
+      },
+      userWithEntitlement
+    );
+    if (provisioning.outcome === 'skipped_conflict') {
+      const conflictReason: EntraPortalConflictType = provisioning.reason ?? 'email_conflict';
+      const message = describePortalConflict(provisioning.reason ?? 'email_conflict');
+      counters.increment('skipped');
+      issues.push({
+        severity: 'notice',
+        stage,
+        entraObjectId: userWithEntitlement.entraObjectId,
+        userPrincipalName: userWithEntitlement.userPrincipalName,
+        displayName: userWithEntitlement.displayName,
+        contactNameId,
+        message,
+      });
+      await queueEntraPortalConflict({
+        tenantId: input.tenantId,
+        managedTenantId: input.managedTenantId,
+        clientId: input.clientId,
+        mappingId: input.mappingId ?? null,
+        contactNameId,
+        entraTenantId: userWithEntitlement.entraTenantId,
+        entraObjectId: userWithEntitlement.entraObjectId,
+        userPrincipalName: userWithEntitlement.userPrincipalName,
+        displayName: userWithEntitlement.displayName,
+        email: userWithEntitlement.email,
+        conflictType: conflictReason,
+        source: 'entra_sync',
+        message,
+        evidence: {
+          reason: conflictReason,
+          stage,
+          groupId: input.portalEntitlement?.groupId ?? null,
+          membershipMode: input.portalEntitlement?.membershipMode ?? 'transitive',
+          defaultRoleName: input.portalEntitlement?.defaultRoleName ?? 'User',
+        },
+      });
+    }
+    return;
+  }
+
+  if (eligibility.reason === 'workflow_managed') {
+    await publishWorkflowManagedPortalProvisioningEvent(
+      {
+        tenantId: input.tenantId,
+        clientId: input.clientId,
+        managedTenantId: input.managedTenantId,
+        mappingId: input.mappingId ?? null,
+        contactNameId,
+        defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
+        syncRunId: input.syncRunId,
+        workflowTarget: input.portalEntitlement?.workflowTarget,
+        workflowConfig: input.portalEntitlement?.workflowConfig || null,
+      },
+      userWithEntitlement
+    );
+    return;
+  }
+
+  const lifecycle = await handleIneligibleClientPortalLifecycle(
+    {
+      tenantId: input.tenantId,
+      clientId: input.clientId,
+      managedTenantId: input.managedTenantId,
+      mappingId: input.mappingId ?? null,
+      contactNameId,
+      defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
+    },
+    userWithEntitlement,
+    eligibility,
+    {
+      deactivateOnEntitlementRemoval: input.portalEntitlement?.deactivateOnEntitlementRemoval,
+    }
+  );
+  if (lifecycle.outcome === 'deactivated') {
+    counters.increment('inactivated');
+  }
+}
+
+function normalizeUserPortalEntitlementForInput(
+  input: ExecuteEntraSyncInput,
+  user: EntraSyncUser
+): EntraSyncUser {
+  if (!input.portalEntitlement) {
+    return user;
+  }
+  const normalizedInputGroupId = normalizeEntraId(input.portalEntitlement.groupId);
+  const normalizedUserGroupId = normalizeEntraId(user.clientPortalEntitlement?.groupId ?? null);
+  const inputMembershipMode = input.portalEntitlement.membershipMode;
+  const userMembershipMode = user.clientPortalEntitlement?.membershipMode ?? 'transitive';
+  const entitlementMatchesInput =
+    normalizedInputGroupId !== null &&
+    normalizedUserGroupId === normalizedInputGroupId &&
+    userMembershipMode === inputMembershipMode;
+  return {
+    ...user,
+    clientPortalEntitlement: {
+      groupId: input.portalEntitlement.groupId,
+      membershipMode: input.portalEntitlement.membershipMode,
+      isMember: entitlementMatchesInput ? (user.clientPortalEntitlement?.isMember ?? null) : null,
+    },
+  };
+}
+
 /**
  * Syncs one user. Throws on any failure; the caller records it and moves on.
  * `ctx.progress` tells the caller how far this user got before a throw.
@@ -269,16 +436,7 @@ async function syncOneEntraUser(
   }
 ): Promise<void> {
   const { dryRun, counters, preview, issues, userTransition, snapshotFreshness } = ctx;
-  const userWithEntitlement: EntraSyncUser = input.portalEntitlement
-    ? {
-        ...user,
-        clientPortalEntitlement: {
-          groupId: input.portalEntitlement.groupId,
-          membershipMode: input.portalEntitlement.membershipMode,
-          isMember: user.clientPortalEntitlement?.isMember ?? null,
-        },
-      }
-    : user;
+  const userWithEntitlement = normalizeUserPortalEntitlementForInput(input, user);
   ctx.progress.stage = 'match';
   const linkGuard: EntraContactLinkWriteGuard = {
     managedTenantId: input.managedTenantId,
@@ -399,60 +557,14 @@ async function syncOneEntraUser(
         userWithEntitlement
       );
       if (linkedContact.fieldsUpdated || linkedContact.recovered || reactivatedExcluded) counters.increment('updated');
-      const eligibility = evaluateClientPortalProvisioningEligibility(
+      await reconcilePortalAccessForContact({
+        input,
         userWithEntitlement,
-        input.portalEntitlement
-      );
-      // A shared mailbox is never eligible for portal provisioning, including
-      // workflow-managed provisioning and existing-contact lifecycle actions.
-      if (userWithEntitlement.mailboxKind !== 'shared' && eligibility.eligible) {
-        const provisioning = await handleEligibleClientPortalProvisioning(
-          {
-            tenantId: input.tenantId,
-            clientId: input.clientId,
-            managedTenantId: input.managedTenantId,
-            contactNameId: linkedContact.contactNameId,
-            defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
-          },
-          userWithEntitlement
-        );
-        if (provisioning.outcome === 'skipped_conflict') {
-          counters.increment('skipped');
-        }
-      } else if (userWithEntitlement.mailboxKind !== 'shared' && eligibility.reason === 'workflow_managed') {
-        await publishWorkflowManagedPortalProvisioningEvent(
-          {
-            tenantId: input.tenantId,
-            clientId: input.clientId,
-            managedTenantId: input.managedTenantId,
-            contactNameId: linkedContact.contactNameId,
-            defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
-            syncRunId: input.syncRunId,
-            workflowTarget: input.portalEntitlement?.workflowTarget,
-            workflowConfig: input.portalEntitlement?.workflowConfig || null,
-          },
-          userWithEntitlement
-        );
-      } else if (userWithEntitlement.mailboxKind !== 'shared') {
-        const lifecycle = await handleIneligibleClientPortalLifecycle(
-          {
-            tenantId: input.tenantId,
-            clientId: input.clientId,
-            managedTenantId: input.managedTenantId,
-            contactNameId: linkedContact.contactNameId,
-            defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
-          },
-          userWithEntitlement,
-          eligibility,
-          {
-            deactivateOnEntitlementRemoval:
-              input.portalEntitlement?.deactivateOnEntitlementRemoval,
-          }
-        );
-        if (lifecycle.outcome === 'deactivated') {
-          counters.increment('inactivated');
-        }
-      }
+        contactNameId: linkedContact.contactNameId,
+        stage: 'link',
+        counters,
+        issues,
+      });
     }
     return;
   }
@@ -492,58 +604,14 @@ async function syncOneEntraUser(
         issues.push(...phoneNoticeIssues(user, 'create', createdContact.contactNameId));
       }
     }
-    const eligibility = evaluateClientPortalProvisioningEligibility(
+    await reconcilePortalAccessForContact({
+      input,
       userWithEntitlement,
-      input.portalEntitlement
-    );
-    if (userWithEntitlement.mailboxKind !== 'shared' && eligibility.eligible) {
-      const provisioning = await handleEligibleClientPortalProvisioning(
-        {
-          tenantId: input.tenantId,
-          clientId: input.clientId,
-          managedTenantId: input.managedTenantId,
-          contactNameId: createdContact.contactNameId,
-          defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
-        },
-        userWithEntitlement
-      );
-      if (provisioning.outcome === 'skipped_conflict') {
-        counters.increment('skipped');
-      }
-    } else if (userWithEntitlement.mailboxKind !== 'shared' && eligibility.reason === 'workflow_managed') {
-      await publishWorkflowManagedPortalProvisioningEvent(
-        {
-          tenantId: input.tenantId,
-          clientId: input.clientId,
-          managedTenantId: input.managedTenantId,
-          contactNameId: createdContact.contactNameId,
-          defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
-          syncRunId: input.syncRunId,
-          workflowTarget: input.portalEntitlement?.workflowTarget,
-          workflowConfig: input.portalEntitlement?.workflowConfig || null,
-        },
-        userWithEntitlement
-      );
-    } else if (userWithEntitlement.mailboxKind !== 'shared') {
-      const lifecycle = await handleIneligibleClientPortalLifecycle(
-        {
-          tenantId: input.tenantId,
-          clientId: input.clientId,
-          managedTenantId: input.managedTenantId,
-          contactNameId: createdContact.contactNameId,
-          defaultRoleName: input.portalEntitlement?.defaultRoleName || 'User',
-        },
-        userWithEntitlement,
-        eligibility,
-        {
-          deactivateOnEntitlementRemoval:
-            input.portalEntitlement?.deactivateOnEntitlementRemoval,
-        }
-      );
-      if (lifecycle.outcome === 'deactivated') {
-        counters.increment('inactivated');
-      }
-    }
+      contactNameId: createdContact.contactNameId,
+      stage: 'create',
+      counters,
+      issues,
+    });
   }
   return;
 }
@@ -555,6 +623,14 @@ export async function executeEntraSync(
   const counters = new EntraSyncResultAggregator();
   const preview: EntraSyncPreviewIdentity[] | undefined = dryRun ? [] : undefined;
   const coManagedConsequences: EntraCoManagedSeatConsequence[] = [];
+  const legacyPreviewCandidates: LegacyCoManagedSeatPreviewCandidate[] = [];
+  const siblingClientIds = Array.from(
+    new Set([
+      input.clientId,
+      ...(input.expectedSiblingMappings?.map((mapping) => mapping.clientId) ?? []),
+      ...(input.dryRunDirectoryClientIds ?? []),
+    ])
+  ).filter((id) => id.trim().length > 0);
   const warnings: string[] = [];
   const userIssues: EntraSyncUserIssue[] = [];
   let excludedContactsOutOfScope = 0;
@@ -662,6 +738,16 @@ export async function executeEntraSync(
         userTransition,
         snapshotFreshness,
       });
+      if (dryRun && userTransition?.kind === 'join') {
+        legacyPreviewCandidates.push({
+          triggerKind: 'join',
+          entraObjectId: user.entraObjectId,
+          displayName: user.displayName ?? null,
+          email: user.email ?? null,
+          userPrincipalName: user.userPrincipalName ?? null,
+          clientIds: siblingClientIds,
+        });
+      }
       userIssues.push(...issues);
     } catch (error) {
       if (input.throwOnStaleTransitionError && isEntraStaleTransitionError(error)) {
@@ -707,6 +793,15 @@ export async function executeEntraSync(
           counters.increment('updated');
         }
         preview?.push(describeUser(user, 'link'));
+        legacyPreviewCandidates.push({
+          triggerKind: 'return',
+          entraObjectId: user.entraObjectId,
+          displayName: user.displayName ?? null,
+          email: user.email ?? null,
+          userPrincipalName: user.userPrincipalName ?? null,
+          clientIds: siblingClientIds,
+          contactNameIds: [returnTransition.priorLink.contactNameId],
+        });
       } else {
         const applied = await applyEntraContactReturn({
           tenantId: input.tenantId,
@@ -731,6 +826,22 @@ export async function executeEntraSync(
         counters.increment('linked');
         if (applied.reactivated || applied.fieldsUpdated) {
           counters.increment('updated');
+        }
+        if (
+          !applied.preservedManualInactivity &&
+          applied.linkStatus === 'active' &&
+          input.portalEntitlement &&
+          input.portalEntitlement.provisioningMode !== 'disabled'
+        ) {
+          const returnUserWithEntitlement = normalizeUserPortalEntitlementForInput(input, user);
+          await reconcilePortalAccessForContact({
+            input,
+            userWithEntitlement: returnUserWithEntitlement,
+            contactNameId: applied.contactNameId,
+            stage: 'link',
+            counters,
+            issues: userIssues,
+          });
         }
       }
     } catch (error) {
@@ -866,6 +977,23 @@ export async function executeEntraSync(
 
       let seatActions: EntraCoManagedSeatConsequenceAction[] = [];
       if (destPreview.bucket !== 'needs_decision') {
+        const transferContactNameIds = [incoming.fromContactNameId];
+        if (
+          destPreview.bucket === 'link' &&
+          destPreview.destinationContactNameId &&
+          destPreview.destinationContactNameId !== incoming.fromContactNameId
+        ) {
+          transferContactNameIds.push(destPreview.destinationContactNameId);
+        }
+        legacyPreviewCandidates.push({
+          triggerKind: 'transfer',
+          entraObjectId: incoming.user.entraObjectId,
+          displayName: incoming.user.displayName ?? null,
+          email: incoming.user.email ?? null,
+          userPrincipalName: incoming.user.userPrincipalName ?? null,
+          clientIds: [incoming.fromClientId, incoming.toClientId],
+          contactNameIds: transferContactNameIds,
+        });
         const sourceSeatMap = incomingSourceSeatsByClient.get(incoming.fromClientId);
         if (sourceSeatMap) {
           const seatAssignments = collectAssignmentsForContactIds(sourceSeatMap, [
@@ -907,7 +1035,10 @@ export async function executeEntraSync(
     }
 
     const emittedOutgoingKeys = new Set<string>();
-    const nonAmbiguousOutgoing: EntraSyncTransferTransition[] = [];
+    const nonAmbiguousOutgoing: Array<{
+      outgoing: EntraSyncTransferTransition;
+      destPreview: Awaited<ReturnType<typeof previewEntraContactTransferDestination>>;
+    }> = [];
     for (const outgoing of uniqueOutgoingTransfers) {
       const outgoingKey = normalizeTransferIdentityKey(outgoing.identity);
       const destPreview = await previewEntraContactTransferDestination({
@@ -944,7 +1075,27 @@ export async function executeEntraSync(
         preview?.push(describeUser(outgoing.user, 'needs_decision'));
         continue;
       }
-      nonAmbiguousOutgoing.push(outgoing);
+      nonAmbiguousOutgoing.push({ outgoing, destPreview });
+    }
+
+    for (const { outgoing, destPreview } of nonAmbiguousOutgoing) {
+      const transferContactNameIds = [outgoing.fromContactNameId];
+      if (
+        destPreview.bucket === 'link' &&
+        destPreview.destinationContactNameId &&
+        destPreview.destinationContactNameId !== outgoing.fromContactNameId
+      ) {
+        transferContactNameIds.push(destPreview.destinationContactNameId);
+      }
+      legacyPreviewCandidates.push({
+        triggerKind: 'transfer',
+        entraObjectId: outgoing.user.entraObjectId,
+        displayName: outgoing.user.displayName ?? null,
+        email: outgoing.user.email ?? null,
+        userPrincipalName: outgoing.user.userPrincipalName ?? null,
+        clientIds: [outgoing.fromClientId, outgoing.toClientId],
+        contactNameIds: transferContactNameIds,
+      });
     }
 
     const outgoingSeatAssignmentsByContact =
@@ -952,13 +1103,13 @@ export async function executeEntraSync(
         ? await previewLiveCoManagedSeatAssignmentsForContacts(
             input.tenantId,
             input.clientId,
-            nonAmbiguousOutgoing.map((outgoing) => outgoing.fromContactNameId)
+            nonAmbiguousOutgoing.map(({ outgoing }) => outgoing.fromContactNameId)
           )
         : new Map<string, LiveCoManagedSeatAssignmentForContact[]>();
 
-    const deactivatingOutgoing = nonAmbiguousOutgoing.filter(
-      (outgoing) => outgoing.deactivateSourceContact && outgoing.priorOwner.isActive
-    );
+    const deactivatingOutgoing = nonAmbiguousOutgoing
+      .filter(({ outgoing }) => outgoing.deactivateSourceContact && outgoing.priorOwner.isActive)
+      .map(({ outgoing }) => outgoing);
     if (deactivatingOutgoing.length > 0) {
       const linkedOutgoing = await selectLinkedEntraIdentities(
         input.tenantId,
@@ -1017,7 +1168,7 @@ export async function executeEntraSync(
     // any identity skipped by `selectLinkedEntraIdentities` that real transfer
     // reconciliation will still transfer) still ends source-client co-managed
     // authority (F036, F037).
-    for (const outgoing of nonAmbiguousOutgoing) {
+    for (const { outgoing } of nonAmbiguousOutgoing) {
       const outgoingKey = normalizeTransferIdentityKey(outgoing.identity);
       if (emittedOutgoingKeys.has(outgoingKey)) {
         continue;
@@ -1064,6 +1215,23 @@ export async function executeEntraSync(
       email: conflict.email ?? null,
       userPrincipalName: conflict.userPrincipalName ?? null,
     });
+    if (dryRun) {
+      const conflictClientIds = Array.from(
+        new Set([
+          ...(conflict.competingClientIds ?? []),
+          ...(conflict.priorClientId ? [conflict.priorClientId] : [input.clientId]),
+        ])
+      ).filter((id) => id.trim().length > 0);
+      legacyPreviewCandidates.push({
+        triggerKind: 'overlap',
+        entraObjectId: conflict.entraObjectId,
+        displayName: conflict.displayName ?? null,
+        email: conflict.email ?? null,
+        userPrincipalName: conflict.userPrincipalName ?? null,
+        clientIds: conflictClientIds,
+        ...(conflict.priorContactNameId ? { contactNameIds: [conflict.priorContactNameId] } : {}),
+      });
+    }
   }
 
   // Deferred incomplete-fact identities: zero link changes, zero inferred
@@ -1205,6 +1373,60 @@ export async function executeEntraSync(
     });
   };
 
+  const appendUnlinkedDepartureLegacyCandidates = async (
+    refs: ReadonlyArray<EntraIdentityRef & { mailboxKind?: string | null }>,
+    linkedEntries: ReadonlyArray<{ identity: EntraIdentityRef }>,
+    options?: { excludeSharedMailboxes?: boolean }
+  ): Promise<void> => {
+    const linkedKeys = new Set(
+      linkedEntries.map(
+        (entry) =>
+          normalizeEntraId(entry.identity.entraObjectId) ??
+          entry.identity.entraObjectId.trim().toLowerCase()
+      )
+    );
+    const unlinkedRefs = refs.filter((ref) => {
+      const key = normalizeEntraId(ref.entraObjectId) ?? ref.entraObjectId.trim().toLowerCase();
+      if (linkedKeys.has(key)) {
+        return false;
+      }
+      if (options?.excludeSharedMailboxes && ref.mailboxKind === 'shared') {
+        return false;
+      }
+      return true;
+    });
+    if (unlinkedRefs.length === 0) {
+      return;
+    }
+    // Match live disableHandler/contactLifecycleTransitions foreign-owner checks:
+    // skip any identity that already has a canonical entra_contact_links row
+    // owned by a sibling client in the same Alga tenant.
+    const nonForeignUnlinked = await excludeForeignOwnedEntraIdentities(
+      input.tenantId,
+      input.clientId,
+      unlinkedRefs
+    );
+    if (nonForeignUnlinked.length === 0) {
+      return;
+    }
+    const eligibleUnlinked = await excludeSharedMailboxEntraIdentities(
+      input.tenantId,
+      input.clientId,
+      nonForeignUnlinked
+    );
+    for (const ref of eligibleUnlinked) {
+      legacyPreviewCandidates.push({
+        triggerKind: 'departure',
+        entraObjectId: ref.entraObjectId,
+        displayName: ref.displayName ?? null,
+        email: ref.email ?? null,
+        userPrincipalName: ref.userPrincipalName ?? null,
+        clientIds: [input.clientId],
+        contactNameIds: [],
+      });
+    }
+  };
+
   if (input.departureTransitions !== undefined) {
     if (inactivationEnabled && input.departureTransitions.length > 0) {
       if (dryRun) {
@@ -1223,6 +1445,7 @@ export async function executeEntraSync(
             displayName: t.user.displayName,
             email: t.user.email,
             userPrincipalName: t.user.userPrincipalName,
+            mailboxKind: t.user.mailboxKind,
           }));
         const deletedRefs = input.departureTransitions
           .filter((t) => t.departureReason === 'deleted')
@@ -1232,6 +1455,7 @@ export async function executeEntraSync(
             displayName: t.user.displayName,
             email: t.user.email,
             userPrincipalName: t.user.userPrincipalName,
+            mailboxKind: t.user.mailboxKind,
           }));
         for (const [refs, reason] of [
           [disabledRefs, 'disabled_upstream'] as const,
@@ -1285,7 +1509,19 @@ export async function executeEntraSync(
               userPrincipalName: entry.identity.userPrincipalName ?? null,
               ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
             });
+            legacyPreviewCandidates.push({
+              triggerKind: 'departure',
+              entraObjectId: entry.identity.entraObjectId,
+              displayName: entry.identity.displayName ?? null,
+              email: entry.identity.email ?? null,
+              userPrincipalName: entry.identity.userPrincipalName ?? null,
+              clientIds: [input.clientId],
+              contactNameIds: contactIdsByEntry[entryIndex],
+            });
           }
+          await appendUnlinkedDepartureLegacyCandidates(refs, linked, {
+            excludeSharedMailboxes: reason === 'disabled_upstream',
+          });
         }
       } else {
         for (const departureTransition of input.departureTransitions) {
@@ -1377,7 +1613,19 @@ export async function executeEntraSync(
             userPrincipalName: entry.identity.userPrincipalName ?? null,
             ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
           });
+          legacyPreviewCandidates.push({
+            triggerKind: 'departure',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+            clientIds: [input.clientId],
+            contactNameIds: entry.contactNameIds ?? [],
+          });
         }
+        await appendUnlinkedDepartureLegacyCandidates(disabledIdentities, linked, {
+          excludeSharedMailboxes: true,
+        });
       } else {
         try {
           const inactivated = await markDisabledEntraUsersInactive(
@@ -1386,6 +1634,11 @@ export async function executeEntraSync(
             disabledIdentities.map((identity) => ({
               entraTenantId: identity.entraTenantId,
               entraObjectId: identity.entraObjectId,
+              ...(identity.email !== undefined ? { email: identity.email } : {}),
+              ...(identity.userPrincipalName !== undefined
+                ? { userPrincipalName: identity.userPrincipalName }
+                : {}),
+              ...(identity.displayName !== undefined ? { displayName: identity.displayName } : {}),
             })),
             buildLegacyInactivationOptions('disabled', disabledIdentities)
           );
@@ -1440,7 +1693,17 @@ export async function executeEntraSync(
             userPrincipalName: entry.identity.userPrincipalName ?? null,
             ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
           });
+          legacyPreviewCandidates.push({
+            triggerKind: 'departure',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+            clientIds: [input.clientId],
+            contactNameIds: entry.contactNameIds ?? [],
+          });
         }
+        await appendUnlinkedDepartureLegacyCandidates(deletedIdentities, linked);
       } else {
         try {
           const inactivated = await markDeletedEntraUsersInactive(
@@ -1449,6 +1712,11 @@ export async function executeEntraSync(
             deletedIdentities.map((identity) => ({
               entraTenantId: identity.entraTenantId,
               entraObjectId: identity.entraObjectId,
+              ...(identity.email !== undefined ? { email: identity.email } : {}),
+              ...(identity.userPrincipalName !== undefined
+                ? { userPrincipalName: identity.userPrincipalName }
+                : {}),
+              ...(identity.displayName !== undefined ? { displayName: identity.displayName } : {}),
             })),
             buildLegacyInactivationOptions('deleted', deletedIdentities)
           );
@@ -1553,6 +1821,15 @@ export async function executeEntraSync(
             email: entry.identity.email ?? null,
             userPrincipalName: entry.identity.userPrincipalName ?? null,
             ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
+          });
+          legacyPreviewCandidates.push({
+            triggerKind: 'exclusion',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+            clientIds: [input.clientId],
+            contactNameIds: contactIdsByEntry[entryIndex],
           });
         }
       } else {
@@ -1716,6 +1993,15 @@ export async function executeEntraSync(
             userPrincipalName: entry.identity.userPrincipalName ?? null,
             ...(seatActions.length > 0 ? { coManagedSeatConsequences: seatActions } : {}),
           });
+          legacyPreviewCandidates.push({
+            triggerKind: 'exclusion',
+            entraObjectId: entry.identity.entraObjectId,
+            displayName: entry.identity.displayName ?? null,
+            email: entry.identity.email ?? null,
+            userPrincipalName: entry.identity.userPrincipalName ?? null,
+            clientIds: [input.clientId],
+            contactNameIds: entry.contactNameIds ?? [],
+          });
         }
       } else {
         try {
@@ -1737,6 +2023,15 @@ export async function executeEntraSync(
     }
   }
 
+  const legacyCoManagedSeatReviews = dryRun
+    ? legacyPreviewCandidates.length > 0
+      ? await previewSuspectLegacyCoManagedSeatReviewsForCandidates(
+          input.tenantId,
+          legacyPreviewCandidates
+        )
+      : createEmptyEntraLegacyCoManagedSeatReviewSummary()
+    : undefined;
+
   return {
     dryRun,
     counters: counters.toJSON(),
@@ -1746,6 +2041,7 @@ export async function executeEntraSync(
     ...(dryRun
       ? {
           coManagedSeatConsequences: summarizeEntraCoManagedSeatConsequences(coManagedConsequences),
+          legacyCoManagedSeatReviews,
         }
       : {}),
     excludedContactsOutOfScope,

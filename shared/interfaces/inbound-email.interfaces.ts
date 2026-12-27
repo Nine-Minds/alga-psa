@@ -198,9 +198,22 @@ export interface ContactDkimEvidence {
   aligned: boolean;
 }
 
+/**
+ * IMAP on Gmail only: whether the mailbox itself holds this message as sent mail. Stamped by the
+ * ingestion path, never by the sender; judged only by `isMailboxOriginProven`.
+ */
+export interface MailboxOriginEvidence {
+  /** The server returned Gmail's system Sent label for the message. */
+  sentLabel: boolean;
+  /** The message carries a header that only inbound delivery adds. */
+  inboundDeliveryTrace: boolean;
+}
+
 export interface EmailMessageDetails extends EmailMessage {
   /** Provider-stamped sender authentication; absent means unauthenticated. */
   senderAuth?: SenderAuthEvidence;
+  /** Absent means there is no proof that the mailbox itself sent the message. */
+  mailboxOrigin?: MailboxOriginEvidence;
   /** Provider-assigned identity, kept separate from the RFC 5322 display id. */
   providerIdentity?: string;
   /** SHA-256 of the exact raw MIME bytes used to construct this message. */
@@ -248,6 +261,8 @@ export interface UnifiedInboundQueueJobBase {
   enqueuedAt: string;
   attempt: number;
   maxAttempts: number;
+  /** How often this job was put aside for a mailbox owner's reply whose ticket did not exist yet. */
+  ticketWaits?: number;
 }
 
 export interface MicrosoftInboundEmailPointer {

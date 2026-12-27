@@ -176,7 +176,7 @@ export default function TimezonePicker({ value, onValueChange, className }: Time
           type="button"
           onClick={() => setIsExpanded(true)}
           className={cn(
-            "w-full flex items-center gap-2 px-3 py-2 text-sm",
+            "w-full flex items-center gap-2 px-3 min-h-control text-sm",
             "border border-[rgb(var(--color-border-200))] rounded-md",
             "hover:border-[rgb(var(--color-border-300))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]",
             className

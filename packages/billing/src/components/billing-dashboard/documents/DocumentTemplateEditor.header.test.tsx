@@ -125,7 +125,7 @@ describe('document layout editor header row', () => {
 
     expect(container.textContent).not.toContain('Layout Details');
     expect(container.textContent).not.toContain('using the visual editor');
-    expect(container.textContent).not.toContain('Last Updated');
+    expect(container.textContent).not.toContain('Last updated');
     expect(container.textContent).not.toContain('Created:');
   });
 
@@ -165,7 +165,7 @@ describe('document layout editor header row', () => {
   it('names the document type in the back navigation and cancels with it', async () => {
     const { onCancel } = renderEditor({ documentType: 'sales-order' });
 
-    expect(byId('document-template-editor-back').textContent).toContain('backTo.salesOrderLayouts');
+    expect(byId('document-template-editor-back').getAttribute('aria-label')).toBe('backTo.salesOrderLayouts');
 
     await userEvent.click(byId('document-template-editor-back'));
     expect(onCancel).toHaveBeenCalledTimes(1);
@@ -174,20 +174,20 @@ describe('document layout editor header row', () => {
   it('titles an existing layout with its name and follows the name as it is typed', async () => {
     const { container } = renderEditor();
 
-    expect(container.textContent).toContain('Edit Layout: Order Confirmation');
+    expect(container.textContent).toContain('Edit layout: Order Confirmation');
 
     const name = byId<HTMLInputElement>('document-template-name-input');
     await userEvent.clear(name);
     await userEvent.type(name, 'Renamed layout');
 
-    expect(container.textContent).toContain('Edit Layout: Renamed layout');
+    expect(container.textContent).toContain('Edit layout: Renamed layout');
     expect(container.querySelector('h2')!.className).toContain('truncate');
   });
 
   it('titles a new layout with its document type', () => {
     const { container } = renderEditor({ template: { template_id: undefined, name: '' } });
 
-    expect(container.textContent).toContain('New Sales Order Layout');
+    expect(container.textContent).toContain('New Sales order layout');
   });
 
   it('keeps the name input in the header with its type-specific placeholder', async () => {
@@ -195,7 +195,7 @@ describe('document layout editor header row', () => {
 
     const name = byId<HTMLInputElement>('document-template-name-input');
     expect(name.value).toBe('Order Confirmation');
-    expect(name.placeholder).toBe('Sales Order Template');
+    expect(name.placeholder).toBe('Sales order template');
 
     await userEvent.type(name, '!');
     expect(byId<HTMLInputElement>('document-template-name-input').value).toBe('Order Confirmation!');

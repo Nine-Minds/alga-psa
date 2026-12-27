@@ -623,7 +623,7 @@ export default function BillingOverview() {
       // Add Hours by Service tab
       tabsArray.push({
         id: 'hours-by-service',
-        label: t('tabs.hoursByService', 'Hours by Service'),
+        label: t('tabs.hoursByService', 'Hours by service'),
         content: (
           <div id="hours-service-tab">
             <HoursByServiceTab
@@ -641,7 +641,7 @@ export default function BillingOverview() {
       // Add Usage Metrics tab
       tabsArray.push({
         id: 'usage-metrics',
-        label: t('tabs.usageMetrics', 'Usage Metrics'),
+        label: t('tabs.usageMetrics', 'Usage metrics'),
         content: (
           <div id="usage-metrics-tab">
             <UsageMetricsTab

@@ -52,7 +52,9 @@
       "apps": "Aplicaciones"
     },
     "licenses": "Licencias",
-    "reports": "Informes"
+    "reports": "Informes",
+    "userMenu": "Menú de usuario",
+    "userFallbackName": "Usuario"
   },
   "sidebar": {
     "goToDashboard": "Ir al panel",
@@ -102,7 +104,8 @@
     "detailsTitle": "Detalles del activo",
     "createTicket": "Crear ticket",
     "createTicketForDevice": "Crear ticket para este dispositivo",
-    "rowActionsLabel": "Acciones de fila"
+    "rowActionsLabel": "Acciones de fila",
+    "loadFailed": "No se pudieron cargar los dispositivos"
   },
   "checkouts": {
     "pageTitle": "Préstamos",
@@ -541,23 +544,27 @@
       "resetExpiration": "1 hora",
       "verificationExpiration": "24 horas",
       "superadminRole": "Rol de superadministrador"
-    }
+    },
+    "clientLogoAlt": "Logotipo de la empresa",
+    "logoAlt": "Logotipo",
+    "errorTitle": "Error"
   },
   "account": {
     "title": "Cuenta",
     "notAvailable": "N/D",
     "licenseManagement": {
       "title": "Cuenta",
-      "subtitle": "La gestión de licencias está disponible en el Portal MSP",
+      "subtitle": "La gestión de licencias está disponible en el portal MSP",
       "howToPurchaseTitle": "Cómo comprar licencias adicionales:",
-      "step1": "Inicie sesión en el Portal MSP (si tiene acceso de administrador)",
+      "howToPurchaseDescription": "Las licencias se compran en el portal MSP. Estos son los pasos que debe seguir allí.",
+      "step1": "Inicie sesión en el portal MSP (si tiene acceso de administrador)",
       "step2": "Ve a Configuración → Gestión de cuentas",
       "step3": "Haga clic en \"Agregar licencias\" para comprar más licencias",
       "step4": "Complete el proceso de compra",
       "needHelpTitle": "¿Necesita ayuda?",
       "needHelpDescription": "Solo los usuarios con permisos de gestión de cuentas pueden comprar licencias. Si no tiene acceso, póngase en contacto con su administrador de AlgaPSA.",
       "backToDashboard": "Volver al panel",
-      "goToMSPPortal": "Ir al Portal MSP",
+      "goToMSPPortal": "Ir al portal MSP",
       "signingOut": "Cerrando sesión..."
     },
     "services": {
@@ -736,7 +743,8 @@
           "dueDateSummary": "En la fecha de vencimiento (aviso de {{days}} d)",
           "finalization": "Al finalizar",
           "finalizationSummary": "Al finalizar (aviso de {{days}} d)"
-        }
+        },
+        "loadError": "No se pudo cargar la configuración de pagos de AlgaPay."
       }
     }
   },
@@ -776,7 +784,9 @@
   },
   "profile": {
     "title": "Mi perfil",
+    "pageDescription": "Administre sus datos personales, contraseña y notificaciones.",
     "personalInfo": "Información personal",
+    "personalInfoDescription": "Su nombre, su número de teléfono y su zona horaria en el portal, y el correo electrónico con el que inicia sesión.",
     "contactInfo": "Información de contacto",
     "clientInfo": "Información de la empresa",
     "preferences": "Preferencias",
@@ -794,7 +804,7 @@
       "client": "Empresa",
       "address": "Dirección",
       "city": "Ciudad",
-      "state": "Estado/Provincia",
+      "state": "Estado/provincia",
       "postalCode": "Código postal",
       "country": "País",
       "timezone": "Zona horaria",
@@ -827,6 +837,7 @@
       "unreadCount_one": "{{count}} notificación no leída",
       "unreadCount_other": "{{count}} notificaciones no leídas",
       "title": "Configuración de notificaciones",
+      "description": "Elija qué notificaciones recibe por correo electrónico y cuáles recibe en el portal del cliente. Esto solo cambia sus propias notificaciones.",
       "email": "Notificaciones por correo",
       "ticketUpdates": "Actualizaciones de tickets",
       "projectUpdates": "Actualizaciones de proyectos",
@@ -854,7 +865,9 @@
       "userNotFound": "Usuario no encontrado",
       "loadError": "No se pudo cargar el perfil",
       "loading": "Cargando perfil...",
-      "avatarDescription": "Este avatar se muestra al personal del MSP cuando consultan su información de contacto."
+      "avatarDescription": "Este avatar se muestra al personal del MSP cuando consultan su información de contacto.",
+      "scimManagedInactive": "Este usuario está inactivo en el directorio conectado. Primero hay que reactivarlo en ese directorio o desvincular la administración SCIM.",
+      "permissionDenied": "No tiene permiso para actualizar este perfil"
     },
     "imageUpload": {
       "uploadAvatar": "Subir avatar",
@@ -892,7 +905,10 @@
       "recropError": "No se pudo actualizar la marca.",
       "fileNameLabel": "Archivo almacenado",
       "changeLogo": "Cambiar logotipo",
-      "changeAvatar": "Cambiar avatar"
+      "changeAvatar": "Cambiar avatar",
+      "logoLinked": "Logotipo vinculado correctamente",
+      "avatarLinked": "Avatar vinculado correctamente",
+      "linkError": "No se pudo vincular el documento"
     },
     "validation": {
       "clientNameRequired": "El nombre de la empresa es obligatorio",
@@ -973,6 +989,7 @@
       "reportsToCycle": "Esto crearía una cadena de reporte circular",
       "createError": "No se pudo crear el usuario",
       "deleteError": "No se pudo eliminar el usuario",
+      "updateFailed": "No se pudo actualizar el usuario",
       "reportsTo": "Reporta a",
       "noManager": "Sin responsable",
       "reportsToHelp": "Un responsable puede ver los tickets, dispositivos y proyectos de las personas que dependen de él, cuando su grupo de visibilidad se limita a sus propios registros.",
@@ -1084,10 +1101,20 @@
       "description": "Los clientes con el plan Pro pueden alojar el portal en un dominio personalizado. Su dirección alojada predeterminada se muestra a continuación.",
       "defaultAddressLabel": "Dirección predeterminada del portal",
       "upgradeHint": "Actualice al plan Pro para configurar un dominio de portal del cliente con su marca y certificados automatizados."
+    },
+    "groupDescriptions": {
+      "account": "El nombre y el sitio web que su proveedor de servicios tiene registrados para su empresa.",
+      "contractLine": "La línea de contrato que tiene ahora y con qué frecuencia se factura.",
+      "invoices": "Hasta diez de las facturas finalizadas de su empresa, con su importe y estado.",
+      "logo": "Su proveedor de servicios ve este logotipo junto al nombre de su empresa.",
+      "details": "Lo que su proveedor de servicios tiene registrado sobre su empresa. Verá sus cambios en cuanto usted guarde.",
+      "locations": "Las ubicaciones de su empresa y sus direcciones, tal como las ve su proveedor de servicios.",
+      "userManagement": "Las personas de su empresa que tienen una cuenta del portal del cliente, y sus roles."
     }
   },
   "notifications": {
     "title": "Notificaciones",
+    "description": "Las notificaciones que ha recibido en el portal del cliente, primero las más recientes.",
     "bellUnreadAria": "Notificaciones ({{unread}} sin leer)",
     "unreadDot": "Notificaciones sin leer",
     "reconnecting": "Reconectando...",
@@ -1148,7 +1175,8 @@
     },
     "card": {
       "unread": "No leída",
-      "noMessage": "Sin mensaje"
+      "noMessage": "Sin mensaje",
+      "priority": "Prioridad: {{priority}}"
     },
     "unreadCount_few": "{{count}} notificaciones sin leer",
     "unreadCount_many": "{{count}} notificaciones sin leer",
@@ -1216,7 +1244,7 @@
         "status": "Estado",
         "date": "Fecha"
       },
-      "draftQuote": "Cotización en borrador {{count}}",
+      "draftQuote": "Cotización en borrador {{quoteId}}",
       "empty": "No se encontraron cotizaciones",
       "errors": {
         "loadFailed": "No se pudieron cargar las cotizaciones"
@@ -1402,6 +1430,36 @@
     "roles": {
       "lastMspAdmin": "Un inquilino debe conservar al menos un usuario MSP Admin activo.",
       "lastRole": "Un usuario debe conservar al menos un rol. Asigne primero otro rol y luego quite este."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay no está habilitado para esta cuenta.",
+      "unauthorized": "No autorizado",
+      "billingPermissionDenied": "Sin autorización para acceder a los datos de facturación",
+      "invalidInput": "La solicitud no es válida.",
+      "invalidPolicy": "La configuración de pago automático no es válida.",
+      "profileAccessDenied": "No tiene acceso a ese perfil de facturación.",
+      "unavailable": "AlgaPay no está disponible actualmente para esta cuenta.",
+      "remote": "No pudimos completar su solicitud de AlgaPay. Inténtelo de nuevo.",
+      "failed": "No pudimos completar su solicitud de pago. Inténtelo de nuevo.",
+      "notConfigured": "AlgaPay no está configurado en esta instalación.",
+      "profileNotFound": "No se encontró el perfil de facturación.",
+      "directMandateActive": "Este perfil de facturación usa un mandato directo de pago automático. Siga usando los controles de pago directo existentes.",
+      "directMandateInUse": "Este perfil de facturación usa un mandato directo de pago automático.",
+      "connectionNotReadyForPayer": "La conexión con AlgaPay no está lista para el autoservicio del pagador.",
+      "noPaymentMethods": "No hay métodos de pago en línea habilitados en esta conexión de AlgaPay.",
+      "autopayNotEnabled": "El pago automático de AlgaPay no está habilitado en esta conexión comercial.",
+      "invalidSessionUrl": "AlgaPay devolvió una URL no válida para la sesión alojada del pagador.",
+      "connectionNotReady": "La conexión con AlgaPay no está lista.",
+      "authorizationMissing": "No existe ninguna autorización de AlgaPay para este perfil de facturación.",
+      "invoiceNotFound": "No se encontró la factura.",
+      "invoiceProfileNotFound": "No se encontró el perfil de facturación de la factura.",
+      "invoiceProfileAccessDenied": "No tiene acceso al perfil de facturación de esta factura.",
+      "invoiceNotApprovable": "La factura no cumple los requisitos para aprobar el pago automático.",
+      "invoiceNoBalance": "La factura no tiene saldo positivo por cobrar.",
+      "invoiceNotDelegated": "La factura no está delegada actualmente a AlgaPay.",
+      "invoiceAuthorizationRequired": "Para aprobar esta factura se requiere una autorización de pago automático de AlgaPay activa.",
+      "invoiceCurrencyMismatch": "La moneda de la factura no coincide con la de la autorización de pago automático.",
+      "capNotApplicable": "Esta factura no supera el límite de aprobación de pago automático del perfil de facturación."
     }
   },
   "reports": {

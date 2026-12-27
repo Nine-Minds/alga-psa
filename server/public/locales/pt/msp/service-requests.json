@@ -52,7 +52,7 @@
     "preview": {
       "title": "Visualização",
       "badge": "Visualização ao vivo",
-      "cardSubheading": "Ficha de Catálogo",
+      "cardSubheading": "Ficha de catálogo",
       "formSubheading": "Formulário de solicitação"
     },
     "linkage": {
@@ -149,7 +149,7 @@
     },
     "execution": {
       "title": "Execução",
-      "executionProvider": "Provedor de Execução",
+      "executionProvider": "Provedor de execução",
       "formBehaviorProvider": "Provedor de comportamento de formulário",
       "visibilityProvider": "Provedor de visibilidade",
       "providerDisplay": "{{displayName}} ({{executionMode}})",
@@ -164,21 +164,21 @@
         "category": "Categoria",
         "categoryPlaceholder": "Selecione a categoria",
         "priority": "Prioridade",
-        "priorityPlaceholder": "Selecione Prioridade",
+        "priorityPlaceholder": "Selecione prioridade",
         "impact": "Impacto",
-        "impactPlaceholder": "Selecione Impacto",
+        "impactPlaceholder": "Selecione impacto",
         "urgency": "Urgência",
-        "urgencyPlaceholder": "Selecione Urgência",
+        "urgencyPlaceholder": "Selecione urgência",
         "priorityCalculated": "Prioridade (calculada)",
         "selectImpactAndUrgency": "Selecione impacto e urgência",
-        "priorityFormula": "{{label}} (Impacto {{impact}} x Urgência {{urgency}})",
+        "priorityFormula": "{{label}} (impacto {{impact}} x urgência {{urgency}})",
         "ticketSubject": "Assunto do ticket",
         "ticketSubjectHelp": "As respostas são preenchidas quando a solicitação é enviada. Deixe em branco para usar a primeira resposta.",
         "insertField": "Inserir campo",
         "noInsertableFields": "Este formulário ainda não tem campos para inserir.",
         "unknownFields": "Campo desconhecido: {{fields}}",
         "unknownFieldsBlocked": "Corrija os campos desconhecidos no assunto do ticket ou no prefixo da descrição antes de salvar.",
-        "descriptionPrefix": "Descrição Prefixo",
+        "descriptionPrefix": "Descrição prefixo",
         "save": "Salvar roteamento de tickets"
       },
       "storeOnly": {
@@ -286,23 +286,23 @@
         }
       },
       "fields": {
-        "executionProvider": "Provedor de Execução",
+        "executionProvider": "Provedor de execução",
         "executionConfig": "Configuração de execução",
         "formBehaviorProvider": "Provedor de comportamento de formulário",
         "visibilityProvider": "Provedor de visibilidade"
       },
       "itilImpact": {
         "1": "1 - Alto (função comercial crítica afetada)",
-        "2": "2 - Médio-Alto (Função importante afetada)",
+        "2": "2 - Médio-alto (função importante afetada)",
         "3": "3 - Médio (função menor afetada)",
-        "4": "4 - Médio-Baixo (Impacto mínimo)",
+        "4": "4 - Médio-baixo (impacto mínimo)",
         "5": "5 - Baixo (sem impacto nos negócios)"
       },
       "itilUrgency": {
         "1": "1 - Alto (o trabalho não pode continuar)",
-        "2": "2 - Médio-Alto (Trabalho gravemente prejudicado)",
+        "2": "2 - Médio-alto (trabalho gravemente prejudicado)",
         "3": "3 - Médio (O trabalho continua com limitações)",
-        "4": "4 - Médio-Baixo (pequeno inconveniente)",
+        "4": "4 - Médio-baixo (pequeno inconveniente)",
         "5": "5 - Baixo (O trabalho continua normalmente)"
       }
     },
@@ -511,7 +511,7 @@
     "delete": "Excluir"
   },
   "icons": {
-    "file-text": "Solicitação Geral",
+    "file-text": "Solicitação geral",
     "user-plus": "Novo usuário",
     "user-minus": "Desativação",
     "shield-check": "Segurança",

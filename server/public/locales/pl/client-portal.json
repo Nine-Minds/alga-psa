@@ -52,7 +52,9 @@
       "apps": "Aplikacje"
     },
     "licenses": "Licencje",
-    "reports": "Raporty"
+    "reports": "Raporty",
+    "userMenu": "Menu użytkownika",
+    "userFallbackName": "Użytkownik"
   },
   "sidebar": {
     "goToDashboard": "Przejdź do panelu",
@@ -102,7 +104,8 @@
     "detailsTitle": "Szczegóły zasobu",
     "createTicket": "Utwórz zgłoszenie",
     "createTicketForDevice": "Utwórz zgłoszenie dla tego urządzenia",
-    "rowActionsLabel": "Akcje wiersza"
+    "rowActionsLabel": "Akcje wiersza",
+    "loadFailed": "Nie udało się załadować urządzeń"
   },
   "checkouts": {
     "pageTitle": "Wypożyczenia",
@@ -545,7 +548,10 @@
       "resetExpiration": "1 godzina",
       "verificationExpiration": "24 godziny",
       "superadminRole": "Rola superadministratora"
-    }
+    },
+    "clientLogoAlt": "Logo klienta",
+    "logoAlt": "Logotyp",
+    "errorTitle": "Błąd"
   },
   "account": {
     "title": "Konto",
@@ -554,6 +560,7 @@
       "title": "Konto",
       "subtitle": "Zarządzanie licencjami jest dostępne w portalu MSP",
       "howToPurchaseTitle": "Jak kupić dodatkowe licencje:",
+      "howToPurchaseDescription": "Licencje kupuje się w portalu MSP. Oto kroki, które należy tam wykonać.",
       "step1": "Zaloguj się do portalu MSP (jeśli masz uprawnienia administratora)",
       "step2": "Przejdź do Ustawienia → Zarządzanie kontem",
       "step3": "Kliknij „Dodaj licencje”, aby kupić więcej licencji",
@@ -740,7 +747,8 @@
           "dueDateSummary": "W terminie płatności (powiadomienie {{days}} dni wcześniej)",
           "finalization": "Po zatwierdzeniu",
           "finalizationSummary": "Po zatwierdzeniu (powiadomienie {{days}} dni wcześniej)"
-        }
+        },
+        "loadError": "Nie udało się załadować ustawień płatności AlgaPay."
       }
     }
   },
@@ -780,7 +788,9 @@
   },
   "profile": {
     "title": "Mój profil",
+    "pageDescription": "Zarządzaj danymi osobowymi, hasłem i powiadomieniami.",
     "personalInfo": "Dane osobowe",
+    "personalInfoDescription": "Imię i nazwisko, numer telefonu i strefa czasowa w portalu, a także adres e-mail używany do logowania.",
     "contactInfo": "Dane kontaktowe",
     "clientInfo": "Informacje o kliencie",
     "preferences": "Preferencje",
@@ -831,6 +841,7 @@
       "unreadCount_one": "{{count}} nieprzeczytane powiadomienie",
       "unreadCount_other": "{{count}} nieprzeczytanych powiadomień",
       "title": "Ustawienia powiadomień",
+      "description": "Wybierz, które powiadomienia mają przychodzić e-mailem, a które w portalu klienta. Zmiana dotyczy tylko Twoich powiadomień.",
       "email": "Powiadomienia e-mail",
       "ticketUpdates": "Aktualizacje zgłoszeń",
       "projectUpdates": "Aktualizacje projektów",
@@ -858,7 +869,9 @@
       "userNotFound": "Nie znaleziono użytkownika",
       "loadError": "Nie udało się wczytać profilu",
       "loading": "Ładowanie profilu...",
-      "avatarDescription": "Ten awatar jest widoczny dla personelu MSP podczas przeglądania danych kontaktowych."
+      "avatarDescription": "Ten awatar jest widoczny dla personelu MSP podczas przeglądania danych kontaktowych.",
+      "scimManagedInactive": "Ten użytkownik jest nieaktywny w połączonym katalogu. Najpierw należy go tam ponownie aktywować lub odłączyć zarządzanie SCIM.",
+      "permissionDenied": "Nie masz uprawnień do aktualizacji tego profilu"
     },
     "imageUpload": {
       "uploadAvatar": "Prześlij awatar",
@@ -896,7 +909,10 @@
       "recropError": "Nie udało się zaktualizować znaku.",
       "fileNameLabel": "Zapisany plik",
       "changeLogo": "Zmień logo",
-      "changeAvatar": "Zmień awatar"
+      "changeAvatar": "Zmień awatar",
+      "logoLinked": "Logo zostało powiązane",
+      "avatarLinked": "Awatar został powiązany",
+      "linkError": "Nie udało się powiązać dokumentu"
     },
     "validation": {
       "clientNameRequired": "Nazwa klienta jest wymagana",
@@ -977,6 +993,7 @@
       "reportsToCycle": "Spowodowałoby to cykliczną strukturę podległości",
       "createError": "Nie udało się utworzyć użytkownika",
       "deleteError": "Nie udało się usunąć użytkownika",
+      "updateFailed": "Nie udało się zaktualizować użytkownika",
       "reportsTo": "Podlega",
       "noManager": "Brak przełożonego",
       "reportsToHelp": "Przełożony widzi zgłoszenia, urządzenia i projekty osób mu podlegających, gdy jego grupa widoczności jest ograniczona do własnych danych.",
@@ -1088,10 +1105,20 @@
       "description": "Klienci planu Pro mogą hostować portal w domenie niestandardowej. Domyślny hostowany adres jest widoczny poniżej.",
       "defaultAddressLabel": "Domyślny adres portalu",
       "upgradeHint": "Przejdź na plan Pro, aby skonfigurować domenę portalu klienta ze swoim brandingiem oraz automatyczne certyfikaty."
+    },
+    "groupDescriptions": {
+      "account": "Nazwa i strona internetowa Twojej firmy zapisane u dostawcy usług.",
+      "contractLine": "Obecna linia umowy i częstotliwość jej rozliczania.",
+      "invoices": "Do dziesięciu sfinalizowanych faktur Twojej firmy, z kwotą i statusem.",
+      "logo": "Dostawca usług widzi to logo obok nazwy Twojej firmy.",
+      "details": "Informacje o Twojej firmie zapisane u dostawcy usług. Zmiany są dla niego widoczne zaraz po zapisaniu.",
+      "locations": "Lokalizacje Twojej firmy i ich adresy, tak jak widzi je dostawca usług.",
+      "userManagement": "Osoby z Twojej firmy, które mają konto w portalu klienta, oraz ich role."
     }
   },
   "notifications": {
     "title": "Powiadomienia",
+    "description": "Powiadomienia otrzymane w portalu klienta, od najnowszych.",
     "bellUnreadAria": "Powiadomienia ({{unread}} nieprzeczytanych)",
     "unreadDot": "Nieprzeczytane powiadomienia",
     "reconnecting": "Ponowne łączenie...",
@@ -1152,7 +1179,8 @@
     },
     "card": {
       "unread": "Nieprzeczytane",
-      "noMessage": "Brak wiadomości"
+      "noMessage": "Brak wiadomości",
+      "priority": "Priorytet: {{priority}}"
     },
     "unreadCount_few": "{{count}} nieprzeczytane powiadomienia",
     "unreadCount_many": "{{count}} nieprzeczytanych powiadomień",
@@ -1220,7 +1248,7 @@
         "status": "Status",
         "date": "Data"
       },
-      "draftQuote": "Wersja robocza oferty {{count}}",
+      "draftQuote": "Wersja robocza oferty {{quoteId}}",
       "empty": "Nie znaleziono ofert",
       "errors": {
         "loadFailed": "Nie udało się wczytać ofert"
@@ -1406,6 +1434,36 @@
     "roles": {
       "lastMspAdmin": "Organizacja musi zachować co najmniej jednego aktywnego użytkownika z rolą MSP Admin.",
       "lastRole": "Użytkownik musi zachować co najmniej jedną rolę. Najpierw przypisz inną rolę, a potem usuń tę."
+    },
+    "algapay": {
+      "notEnabled": "Usługa AlgaPay nie jest włączona dla tego konta.",
+      "unauthorized": "Brak autoryzacji",
+      "billingPermissionDenied": "Brak uprawnień dostępu do danych rozliczeniowych",
+      "invalidInput": "Nieprawidłowe żądanie.",
+      "invalidPolicy": "Nieprawidłowe ustawienia płatności automatycznej.",
+      "profileAccessDenied": "Nie masz dostępu do tego profilu rozliczeniowego.",
+      "unavailable": "Usługa AlgaPay jest obecnie niedostępna dla tego konta.",
+      "remote": "Nie udało się zrealizować żądania AlgaPay. Spróbuj ponownie.",
+      "failed": "Nie udało się zrealizować żądania płatności. Spróbuj ponownie.",
+      "notConfigured": "Usługa AlgaPay nie jest skonfigurowana dla tej instalacji.",
+      "profileNotFound": "Nie znaleziono profilu rozliczeniowego.",
+      "directMandateActive": "Ten profil rozliczeniowy korzysta z bezpośredniej zgody na płatność automatyczną. Nadal używaj dotychczasowych ustawień płatności bezpośrednich.",
+      "directMandateInUse": "Ten profil rozliczeniowy korzysta z bezpośredniej zgody na płatność automatyczną.",
+      "connectionNotReadyForPayer": "Połączenie z AlgaPay nie jest gotowe do samoobsługi płatnika.",
+      "noPaymentMethods": "Dla tego połączenia z AlgaPay nie włączono żadnych metod płatności online.",
+      "autopayNotEnabled": "Płatność automatyczna AlgaPay nie jest włączona dla tego połączenia sprzedawcy.",
+      "invalidSessionUrl": "AlgaPay zwrócił nieprawidłowy adres URL hostowanej sesji płatnika.",
+      "connectionNotReady": "Połączenie z AlgaPay nie jest gotowe.",
+      "authorizationMissing": "Dla tego profilu rozliczeniowego nie istnieje autoryzacja AlgaPay.",
+      "invoiceNotFound": "Nie znaleziono faktury.",
+      "invoiceProfileNotFound": "Nie znaleziono profilu rozliczeniowego dla faktury.",
+      "invoiceProfileAccessDenied": "Nie masz dostępu do profilu rozliczeniowego tej faktury.",
+      "invoiceNotApprovable": "Faktura nie kwalifikuje się do zatwierdzenia płatności automatycznej.",
+      "invoiceNoBalance": "Faktura nie ma dodatniego salda do pobrania.",
+      "invoiceNotDelegated": "Faktura nie jest obecnie delegowana do AlgaPay.",
+      "invoiceAuthorizationRequired": "Do zatwierdzenia tej faktury wymagana jest aktywna autoryzacja płatności automatycznej AlgaPay.",
+      "invoiceCurrencyMismatch": "Waluta faktury nie zgadza się z walutą autoryzacji płatności automatycznej.",
+      "capNotApplicable": "Ta faktura nie przekracza limitu zatwierdzania płatności automatycznych w profilu rozliczeniowym."
     }
   },
   "reports": {

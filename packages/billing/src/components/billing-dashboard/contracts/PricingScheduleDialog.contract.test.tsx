@@ -531,7 +531,7 @@ describe('PricingScheduleDialog scope', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Change the unit price on the line instead/)).toBeInTheDocument();
     expect(
-      (screen.getByText('Add Schedule').closest('button') as HTMLButtonElement)
+      (screen.getByText('Add schedule').closest('button') as HTMLButtonElement)
     ).toBeDisabled();
   });
 
@@ -552,7 +552,7 @@ describe('PricingScheduleDialog scope', () => {
     expect(linePicker()).toHaveDisplayValue('Managed Services');
     expect(screen.getByRole('option', { name: 'Managed Services' })).toBeDisabled();
     expect(
-      (screen.getByText('Update Schedule').closest('button') as HTMLButtonElement)
+      (screen.getByText('Update schedule').closest('button') as HTMLButtonElement)
     ).not.toBeDisabled();
 
     fireEvent.change(dateInput('effective-date'), { target: { value: '2026-02-01' } });

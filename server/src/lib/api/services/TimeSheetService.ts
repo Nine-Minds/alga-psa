@@ -56,10 +56,10 @@ import {
   resolveCalendarAccess,
   type CalendarAccess,
 } from '@alga-psa/scheduling/lib/calendarAccess';
-import { assertCanActOnBehalf } from '@alga-psa/scheduling/actions/timeEntryDelegationAuth';
+import { assertCanActOnBehalf, assertCanApproveSubject } from '@alga-psa/scheduling/actions/timeEntryDelegationAuth';
 import { loadVisibleCalendars } from '@alga-psa/scheduling/lib/visibleCalendars';
 import type { IVisibleCalendar } from '@alga-psa/types';
-import { findTransition, transitionTimeSheet } from './timeSheetStatus';
+import { assertContextCanActOnBehalf, findTransition, transitionTimeSheet } from './timeSheetStatus';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
 
 /**
@@ -817,7 +817,8 @@ export class TimeSheetService extends BaseService<any> {
     trx: Knex | Knex.Transaction,
     id: string,
     data: CreateTimeSheetCommentData,
-    context: ServiceContext
+    context: ServiceContext,
+    isApprover?: boolean
   ): Promise<any> {
     // time_sheet_comments columns: comment_id, time_sheet_id, user_id, comment, created_at, is_approver, tenant
     const [comment] = await tenantDb(trx, context.tenant).table('time_sheet_comments')
@@ -825,12 +826,38 @@ export class TimeSheetService extends BaseService<any> {
         time_sheet_id: id,
         comment: data.comment,
         user_id: context.userId,
-        is_approver: await this.canApproveTimeSheets(context),
+        is_approver: isApprover ?? await this.canApproveTimeSheets(context),
         tenant: context.tenant,
         created_at: new Date()
       })
       .returning('*');
     return comment;
+  }
+
+  /**
+   * Same rule as the addCommentToTimeSheet action: the owner always may; anyone else needs time_sheet:approve and
+   * the delegation rule. Returns whether the comment is an approver's, never true on one's own sheet.
+   */
+  private async authorizeCommenter(
+    trx: Knex.Transaction,
+    ownerUserId: string,
+    context: ServiceContext
+  ): Promise<boolean> {
+    if (ownerUserId === context.userId) return false;
+
+    const forbiddenMessage = 'Permission denied: Cannot add comments to this time sheet';
+    if (!await hasApiContextPermission(context, 'time_sheet', 'approve', trx)) {
+      throw new ForbiddenError(forbiddenMessage);
+    }
+    await assertContextCanActOnBehalf(trx, context, ownerUserId, forbiddenMessage);
+
+    try {
+      await assertCanApproveSubject(subjectFromServiceContext(context), context.tenant, ownerUserId, trx);
+      return true;
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Permission denied:')) return false;
+      throw error;
+    }
   }
 
   async addComment(id: string, data: CreateTimeSheetCommentData, context: ServiceContext): Promise<any> {
@@ -840,7 +867,13 @@ export class TimeSheetService extends BaseService<any> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
-        const comment = await this.insertComment(trx, id, data, context);
+        const timeSheet = await tenantDb(trx, context.tenant).table('time_sheets').where({ id }).first('user_id');
+        if (!timeSheet) {
+          throw new NotFoundError('Time sheet not found');
+        }
+
+        const isApprover = await this.authorizeCommenter(trx, timeSheet.user_id, context);
+        const comment = await this.insertComment(trx, id, data, context, isApprover);
   
         return {
           ...comment,
@@ -848,6 +881,20 @@ export class TimeSheetService extends BaseService<any> {
         };
       });
     }
+
+
+  /** Comments of one sheet for GET /time-sheets/{id}/comments: the sheet's owner, or a caller who may act for them. */
+  async getCommentsForCaller(id: string, context: ServiceContext): Promise<any[]> {
+    const timeSheet = await this.getById(id, context);
+    if (!timeSheet) {
+      throw new NotFoundError('Time sheet not found');
+    }
+    const { knex } = await this.getKnex();
+    await assertContextCanActOnBehalf(
+      knex, context, timeSheet.user_id, 'Permission denied: Cannot read comments of this time sheet'
+    );
+    return this.getTimeSheetComments(id, context);
+  }
 
 
   async getTimeSheetComments(timeSheetId: string, context: ServiceContext): Promise<any[]> {

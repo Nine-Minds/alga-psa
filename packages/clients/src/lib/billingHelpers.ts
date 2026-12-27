@@ -469,7 +469,7 @@ export const getPlanTypeDisplayAsync = withAuthCheck(async (
   return {
     Fixed: 'Fixed',
     Hourly: 'Hourly',
-    Usage: 'Usage Based',
+    Usage: 'Usage based',
   };
 });
 

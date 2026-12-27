@@ -197,7 +197,7 @@ describe('CreateTicketFromAssetButton board-scoped statuses', () => {
 
     renderButton();
 
-    await user.click(screen.getByRole('button', { name: 'Create Ticket' }));
+    await user.click(screen.getByRole('button', { name: 'Create ticket' }));
 
     const boardSelect = await screen.findByLabelText('Board');
     const statusSelect = await screen.findByLabelText('Status');
@@ -221,7 +221,7 @@ describe('CreateTicketFromAssetButton board-scoped statuses', () => {
     expect(screen.queryByRole('option', { name: 'In Progress' })).toBeNull();
 
     await user.selectOptions(prioritySelect, 'priority-1');
-    await user.click(screen.getAllByRole('button', { name: 'Create Ticket' })[1]!);
+    await user.click(screen.getAllByRole('button', { name: 'Create ticket' })[1]!);
 
     expect(mockCreateTicketFromAsset).toHaveBeenCalledWith({
       title: 'Issue with Router',
@@ -251,7 +251,7 @@ describe('CreateTicketFromAssetButton board-scoped statuses', () => {
 
     renderButton();
 
-    await user.click(screen.getByRole('button', { name: 'Create Ticket' }));
+    await user.click(screen.getByRole('button', { name: 'Create ticket' }));
 
     const contactSelect = await screen.findByLabelText('Contact');
     expect(screen.getByRole('option', { name: 'Dorothy Gale' })).toBeTruthy();
@@ -261,7 +261,7 @@ describe('CreateTicketFromAssetButton board-scoped statuses', () => {
 
     await user.selectOptions(contactSelect, 'contact-2');
     await user.selectOptions(await screen.findByLabelText('Priority'), 'priority-1');
-    await user.click(screen.getAllByRole('button', { name: 'Create Ticket' })[1]!);
+    await user.click(screen.getAllByRole('button', { name: 'Create ticket' })[1]!);
 
     expect(mockCreateTicketFromAsset).toHaveBeenCalledWith(
       expect.objectContaining({ contact_name_id: 'contact-2' })
@@ -278,13 +278,13 @@ describe('CreateTicketFromAssetButton board-scoped statuses', () => {
 
     renderButton();
 
-    await user.click(screen.getByRole('button', { name: 'Create Ticket' }));
+    await user.click(screen.getByRole('button', { name: 'Create ticket' }));
 
     const contactSelect = await screen.findByLabelText('Contact');
     await waitFor(() => expect((contactSelect as HTMLSelectElement).value).toBe('contact-9'));
 
     await user.selectOptions(await screen.findByLabelText('Priority'), 'priority-1');
-    await user.click(screen.getAllByRole('button', { name: 'Create Ticket' })[1]!);
+    await user.click(screen.getAllByRole('button', { name: 'Create ticket' })[1]!);
 
     expect(mockCreateTicketFromAsset).toHaveBeenCalledWith(
       expect.objectContaining({ contact_name_id: 'contact-9' })

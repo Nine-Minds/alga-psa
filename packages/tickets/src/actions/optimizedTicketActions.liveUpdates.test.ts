@@ -608,6 +608,16 @@ describe('updateTicketWithCache live updates', () => {
     );
   });
 
+  it('preserves the event author fallback when the user has no name or username', async () => {
+    currentUser = { ...currentUser, first_name: '', last_name: '', username: '' };
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', { title: 'Updated title' })).toBe('success');
+    expect(JSON.parse(publishRedisMock.mock.calls[0][1]).updatedBy).toEqual({
+      userId: 'user-1',
+      displayName: 'Unknown User',
+    });
+  });
+
   it.each([false, true])('drops a cleared principal unless a team is supplied (explicit team: %s)', async (explicitTeam) => {
     const resources = [{ ticket_id: 'ticket-1', assigned_to: 'old-user', additional_user_id: 'member-1', role: 'team_member' }];
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({

@@ -13,7 +13,7 @@ export function buildSlaCsv(
     filename: csvFilename(['sla-attainment', range]),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.sla.title', { defaultValue: 'SLA Attainment' }),
+        title: t('reportsPage.reportCatalog.sla.title', { defaultValue: 'SLA attainment' }),
         headers: [
           t('reportsPage.table.metric', { defaultValue: 'Metric' }),
           t('reportsPage.table.value', { defaultValue: 'Value' }),

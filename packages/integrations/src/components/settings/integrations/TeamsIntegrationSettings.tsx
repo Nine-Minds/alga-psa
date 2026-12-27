@@ -210,11 +210,11 @@ function getInstallStatusBadge(installStatus: TeamsIntegration['installStatus'],
     case 'active':
       return { label: t('integrations.teams.settings.installStatus.active', { defaultValue: 'Active' }), variant: 'success' as const };
     case 'install_pending':
-      return { label: t('integrations.teams.settings.installStatus.installPending', { defaultValue: 'Install Pending' }), variant: 'warning' as const };
+      return { label: t('integrations.teams.settings.installStatus.installPending', { defaultValue: 'Install pending' }), variant: 'warning' as const };
     case 'error':
       return { label: t('integrations.teams.settings.installStatus.error', { defaultValue: 'Error' }), variant: 'error' as const };
     default:
-      return { label: t('integrations.teams.settings.installStatus.notConfigured', { defaultValue: 'Not Configured' }), variant: 'secondary' as const };
+      return { label: t('integrations.teams.settings.installStatus.notConfigured', { defaultValue: 'Not configured' }), variant: 'secondary' as const };
   }
 }
 
@@ -1089,7 +1089,7 @@ export function TeamsIntegrationSettings() {
         return (
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-xs text-muted-foreground">
-              {t('integrations.teams.settings.wizard.step.package.hint', { defaultValue: 'Use the Teams Package card below to generate and download the app package.' })}
+              {t('integrations.teams.settings.wizard.step.package.hint', { defaultValue: 'Use the Teams package card below to generate and download the app package.' })}
             </span>
             <RunbookLink id="teams-wizard-runbook-package" section="package" label={viewGuideLabel} />
           </div>
@@ -1098,7 +1098,7 @@ export function TeamsIntegrationSettings() {
         return (
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-xs text-muted-foreground">
-              {t('integrations.teams.settings.wizard.step.sideload.body', { defaultValue: 'Upload the downloaded package to the Teams admin center (Manage apps → Upload new app) or sideload it from the Teams client.' })}
+              {t('integrations.teams.settings.wizard.step.sideload.body', { defaultValue: 'Upload the downloaded package to the Teams admin center (Manage apps then Upload new app) or sideload it from the Teams client.' })}
             </span>
             <RunbookLink id="teams-wizard-runbook-sideload" section="package" label={viewGuideLabel} />
           </div>
@@ -1107,7 +1107,7 @@ export function TeamsIntegrationSettings() {
         return (
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-xs text-muted-foreground">
-              {t('integrations.teams.settings.wizard.step.verify.hint', { defaultValue: 'Use the Diagnostics & Test Message card below to verify the setup end-to-end.' })}
+              {t('integrations.teams.settings.wizard.step.verify.hint', { defaultValue: 'Use the Diagnostics & test message card below to verify the setup end to end.' })}
             </span>
             <RunbookLink id="teams-wizard-runbook-verify" section="verify" label={viewGuideLabel} />
           </div>
@@ -1252,7 +1252,7 @@ export function TeamsIntegrationSettings() {
               <Label htmlFor="teams-profile">{t('integrations.teams.settings.profileLabel', { defaultValue: 'Microsoft profile' })}</Label>
               <select
                 id="teams-profile"
-                className="mt-2 flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                className="mt-2 flex h-control w-full rounded-md border bg-background px-3 text-sm"
                 value={formState.selectedProfileId}
                 onChange={(event) => {
                   setFormState((current) => ({
@@ -1296,7 +1296,7 @@ export function TeamsIntegrationSettings() {
                   </Label>
                   <input
                     id="teams-default-meeting-organizer-upn"
-                    className="mt-2 flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                    className="mt-2 flex h-control w-full rounded-md border bg-background px-3 text-sm"
                     value={formState.defaultMeetingOrganizerUpn}
                     onChange={(event) => {
                       setFormState((current) => ({
@@ -1499,7 +1499,7 @@ export function TeamsIntegrationSettings() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{t('integrations.teams.settings.package.title', { defaultValue: 'Teams Package' })}</CardTitle>
+          <CardTitle>{t('integrations.teams.settings.package.title', { defaultValue: 'Teams package' })}</CardTitle>
           <CardDescription>
             {t('integrations.teams.settings.package.description', { defaultValue: 'Generate the app manifest and installation links for the selected Microsoft profile.' })}
           </CardDescription>
@@ -1599,7 +1599,7 @@ export function TeamsIntegrationSettings() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{t('integrations.teams.settings.diagnostics.title', { defaultValue: 'Diagnostics & Test Message' })}</CardTitle>
+          <CardTitle>{t('integrations.teams.settings.diagnostics.title', { defaultValue: 'Diagnostics & test message' })}</CardTitle>
           <CardDescription>
             {t('integrations.teams.settings.diagnostics.description', { defaultValue: 'Verify the Teams setup and send a proactive test message to your Teams bot conversation.' })}
           </CardDescription>

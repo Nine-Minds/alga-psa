@@ -297,11 +297,20 @@
       "customTypeSearchPlaceholder": "Zoek of voer een aangepast e-mailtype in...",
       "customTypeEmpty": "Geen overeenkomende aangepaste e-mailtypen.",
       "customTypeUseValue": "Gebruik \"{{value}}\""
+    },
+    "validation": {
+      "enterEmail": "Voer een e-mailadres in.",
+      "enterValidEmail": "Voer een geldig e-mailadres in.",
+      "enterCustomLabel": "Voer een aangepast e-maillabel in.",
+      "useTypePicker": "Gebruik de standaard typekiezer voor dit label.",
+      "matchesPrimary": "Het extra e-mailadres mag niet gelijk zijn aan het primaire e-mailadres.",
+      "duplicate": "Extra e-mailadressen moeten uniek zijn.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {
     "title": "Telefoonnummers",
-    "description": "Telefoonnummer-editor met typebeheer, validatie, standaardwaarden en extensieondersteuning",
+    "description": "Voeg een of meer telefoonnummers toe en kies precies één standaardnummer.",
     "actions": {
       "addPhone": "Telefoon toevoegen"
     },
@@ -352,7 +361,7 @@
     "boardCount_one": "{{count}} bord",
     "boardCount_other": "{{count}} borden",
     "title": "Portaaltoegang",
-    "description": "Beheer van toegang tot het klantportaal voor een contact, inclusief uitnodigingen en rolupdates",
+    "description": "Beheer de toegang tot het klantportaal en de machtigingen voor deze contactpersoon",
     "loadingDescription": "Portaalinformatie laden...",
     "information": "Uitnodigingsmails worden verzonden via het e-mailsysteem van uw organisatie. Antwoorden gaan naar het standaard e-mailadres van de klantlocatie.",
     "activeAccess": "Portaaltoegang actief",

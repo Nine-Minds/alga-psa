@@ -119,7 +119,7 @@ describe('ClientLocations contact chip', () => {
     expect(hoisted.getAllCountries).not.toHaveBeenCalled();
     expect(hoisted.getTenantDefaultCountry).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Location' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
     await waitFor(() => {
       expect(hoisted.getActiveTaxRegions).toHaveBeenCalledTimes(1);
       expect(hoisted.getAllCountries).toHaveBeenCalledTimes(1);

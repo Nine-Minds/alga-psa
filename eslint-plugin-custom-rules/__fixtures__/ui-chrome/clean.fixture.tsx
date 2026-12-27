@@ -13,7 +13,7 @@ export function Clean({ t, dateNavigator }) {
       <ArrowLeft />
       <p>{t('common:backTo.exports')}</p>
       <ListPageHeading title="Tickets" />
-      <PageHeader title="Tickets" />
+      <PageHeader back={<BackNav href="/msp/tickets" backTo="tickets" />} title="Tickets" />
       <Button id="previous-page" aria-label="Previous page"><ChevronLeft /></Button>
       <Button id="background-picker"><ChevronLeft /></Button>
       <Button id="previous-period" onClick={dateNavigator.goBack} disabled={!dateNavigator.canGoBack}>

@@ -186,6 +186,18 @@ describe('Recurring unit schedule panel', () => {
     // The date inputs carry the ISO wire value (through the picker shim); no other raw ISO text remains.
     expect(panelText().replace(/D\(\d{4}-\d{2}-\d{2}\)/g, '')).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
+  it.each([
+    ['released', 'locked', false],
+    ['billed', 'billed', true],
+  ])('a %s period leaves Preview and Save disabled only when protected', async (_name, protectedLifecycle, periodProtected) => {
+    actions.read.mockResolvedValue({ quantity: 20, pricePolicy: 'override', unitRateCents: 12000,
+      resolvedUnitRateCents: 12000, catalogUnitRateCents: 10000, baselineQuantity: 20, baselineUnitRateCents: 10000,
+      currencyCode: 'USD', coveredStart: '2027-01-01', coveredEnd: '2027-02-01', protectedLifecycle, periodProtected });
+    await mount();
+    expect(Boolean(screen.queryByText(/This period is already/))).toBe(periodProtected);
+    expect((screen.getByRole('button', { name: 'Preview invoice impact' }) as HTMLButtonElement).disabled).toBe(periodProtected);
+    expect((screen.getByRole('button', { name: 'Schedule change' }) as HTMLButtonElement).disabled).toBe(periodProtected);
+  });
   it('shows preview errors without inventing a total', async () => {
     actions.preview.mockResolvedValue({ success: false, error: 'Prepare service periods in Billing.' });
     await mount();

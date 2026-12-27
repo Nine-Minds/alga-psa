@@ -32,7 +32,7 @@ describe('PrepaymentInvoices submission', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Choose client' }));
     fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '500' } });
-    const generate = screen.getByRole('button', { name: 'Generate Prepayment Invoice' }) as HTMLButtonElement;
+    const generate = screen.getByRole('button', { name: 'Generate prepayment invoice' }) as HTMLButtonElement;
     // Generating waits for the by-id client lookup that supplies the currency.
     await waitFor(() => expect(generate.disabled).toBe(false));
     fireEvent.click(generate);

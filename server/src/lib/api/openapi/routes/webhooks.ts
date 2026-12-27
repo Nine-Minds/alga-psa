@@ -1,4 +1,5 @@
 import type { ZodTypeAny } from 'zod';
+import { WRITE_ORIGIN_KINDS } from '@alga-psa/db/writeOrigin';
 import { WEBHOOK_EVENT_NAMES, webhookEventsForEntity } from '../../../webhooks/eventRegistry';
 import {
   EVENT_FILTER_DESCRIPTIONS,
@@ -96,7 +97,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       page: zOpenApi.string().optional(),
       limit: zOpenApi.string().optional(),
       status: zOpenApi
-        .enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned', 'rejected', 'skipped_access'])
+        .enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned', 'rejected', 'skipped_access', 'wait_expired'])
         .optional(),
       from_date: zOpenApi.string().datetime().optional(),
       to_date: zOpenApi.string().datetime().optional(),
@@ -351,7 +352,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       response_status_code: zOpenApi.number().int().nullable(),
       response_headers: zOpenApi.record(zOpenApi.string(), zOpenApi.string()).nullable(),
       response_body: zOpenApi.string().nullable(),
-      status: zOpenApi.enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned', 'rejected', 'skipped_access']),
+      status: zOpenApi.enum(['pending', 'delivered', 'failed', 'retrying', 'abandoned', 'rejected', 'skipped_access', 'wait_expired']),
       attempt_number: zOpenApi.number().int(),
       duration_ms: zOpenApi.number().int().nullable(),
       error_message: zOpenApi.string().nullable(),
@@ -427,7 +428,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       total_candidates: zOpenApi
         .number()
         .int()
-        .describe('All failed/abandoned non-test deliveries matching the filter, before the limit.'),
+        .describe('All failed, abandoned or wait_expired non-test deliveries matching the filter, before the limit.'),
       truncated: zOpenApi.boolean().describe('True when total_candidates exceeded the limit.'),
     }),
   );
@@ -765,6 +766,16 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       due_date: zOpenApi.string().nullable().optional(),
       ticket_origin: zOpenApi.string().nullable().optional(),
       source: zOpenApi.string().nullable().optional(),
+      origin: zOpenApi
+        .object({
+          kind: zOpenApi.enum(WRITE_ORIGIN_KINDS),
+          id: zOpenApi
+            .string()
+            .optional()
+            .describe('The API key, service principal, workflow, inbound webhook or email provider, where one applies.'),
+        })
+        .nullable()
+        .describe('Which door this change came through; null when unknown. Always present, whatever payload_fields or payload_mode says.'),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
       changes: zOpenApi
         .record(zOpenApi.string(), TicketChangeEntry)
@@ -1259,7 +1270,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       action: 'retry',
       summary: 'Retry failed deliveries',
       description:
-        'Re-queues every failed/abandoned non-test delivery of the webhook, oldest first, collapsing repeated attempts of the same event to a single enqueue. Accepts an optional since/limit body (default limit 500, max 1000) and never performs the HTTP calls in-band.',
+        'Re-queues every failed, abandoned or wait_expired non-test delivery of the webhook, oldest first, collapsing repeated attempts of the same event to a single enqueue. Accepts an optional since/limit body (default limit 500, max 1000) and never performs the HTTP calls in-band.',
       success: { description: 'Retries queued.', schema: WebhookRetryFailedEnvelope },
     },
     {

@@ -171,7 +171,7 @@
         "urgencyPlaceholder": "Urgentie selecteren",
         "priorityCalculated": "Prioriteit (berekend)",
         "selectImpactAndUrgency": "Selecteer impact en urgentie",
-        "priorityFormula": "{{label}} (Impact {{impact}} x Urgentie {{urgency}})",
+        "priorityFormula": "{{label}} (impact {{impact}} x urgentie {{urgency}})",
         "ticketSubject": "Onderwerp van het ticket",
         "ticketSubjectHelp": "Antwoorden worden ingevuld wanneer het verzoek wordt ingediend. Laat leeg om het eerste antwoord te gebruiken.",
         "insertField": "Veld invoegen",
@@ -292,18 +292,18 @@
         "visibilityProvider": "Zichtbaarheidsprovider"
       },
       "itilImpact": {
-        "1": "1 - Hoog (Kritieke bedrijfsfunctie getroffen)",
-        "2": "2 - Middelhoog (Belangrijke functie getroffen)",
-        "3": "3 - Gemiddeld (Ondergeschikte functie getroffen)",
-        "4": "4 - Middellaag (Minimale impact)",
-        "5": "5 - Laag (Geen bedrijfsimpact)"
+        "1": "1 - Hoog (kritieke bedrijfsfunctie getroffen)",
+        "2": "2 - Middelhoog (belangrijke functie getroffen)",
+        "3": "3 - Gemiddeld (ondergeschikte functie getroffen)",
+        "4": "4 - Middellaag (minimale impact)",
+        "5": "5 - Laag (geen bedrijfsimpact)"
       },
       "itilUrgency": {
-        "1": "1 - Hoog (Werk kan niet doorgaan)",
-        "2": "2 - Middelhoog (Werk ernstig belemmerd)",
-        "3": "3 - Gemiddeld (Werk gaat door met beperkingen)",
-        "4": "4 - Middellaag (Klein ongemak)",
-        "5": "5 - Laag (Werk gaat normaal door)"
+        "1": "1 - Hoog (werk kan niet doorgaan)",
+        "2": "2 - Middelhoog (werk ernstig belemmerd)",
+        "3": "3 - Gemiddeld (werk gaat door met beperkingen)",
+        "4": "4 - Middellaag (klein ongemak)",
+        "5": "5 - Laag (werk gaat normaal door)"
       }
     },
     "publishSection": {

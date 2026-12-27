@@ -15,6 +15,7 @@ const baseOptions = {
   categories: [],
   boards: [],
   onTicketClick: () => {},
+  t: (_key: string, fallback: string) => fallback,
 };
 
 const keysOf = (columns: ReturnType<typeof createTicketColumns>) =>

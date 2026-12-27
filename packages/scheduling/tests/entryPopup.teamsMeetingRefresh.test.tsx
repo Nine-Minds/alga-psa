@@ -312,7 +312,7 @@ describe('EntryPopup Teams meeting creation refreshes the calendar', () => {
     openEntry('entry-standalone');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Create Teams meeting' }));
-    await screen.findByRole('button', { name: 'Join Teams Meeting' });
+    await screen.findByRole('button', { name: 'Join Teams meeting' });
 
     // The refresh is not routed through onSave — no update was issued.
     expect(savedEntries).toHaveLength(0);
@@ -321,7 +321,7 @@ describe('EntryPopup Teams meeting creation refreshes the calendar', () => {
     openEntry('entry-standalone');
 
     // The reopened popup binds the refetched entry: persisted notes, Join not Create.
-    await screen.findByRole('button', { name: 'Join Teams Meeting' });
+    await screen.findByRole('button', { name: 'Join Teams meeting' });
     expect(screen.queryByRole('button', { name: 'Create Teams meeting' })).toBeNull();
     expect(notesField().value).toContain(JOIN_URL);
 
@@ -382,7 +382,7 @@ describe('EntryPopup Teams meeting creation refreshes the calendar', () => {
 
     // The reopened entry is a standalone one with the meeting attached — it
     // offers Join, never Create-again.
-    await screen.findByRole('button', { name: 'Join Teams Meeting' });
+    await screen.findByRole('button', { name: 'Join Teams meeting' });
     expect(screen.queryByRole('button', { name: 'Create Teams meeting' })).toBeNull();
     expect(notesField().value).toContain(JOIN_URL);
 

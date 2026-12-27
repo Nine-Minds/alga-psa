@@ -89,23 +89,23 @@ export default function CoManagedTicketHandbackComposer({ targets, idPrefix = 'c
             </p>
             <TextArea
               id={`${idPrefix}-note`}
-              label={t('coManaged.ticket.note', 'Shared IT note')}
+              label={t('coManaged.ticket.note', 'Handoff note')}
               value={note}
               required
               maxLength={10000}
               disabled={locked}
               onChange={event => setNote(event.target.value)}
             />
-            <p className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.ticket.noteAudience', 'This note is visible to the customer.')}</p>
+            <p className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.ticket.noteAudience', 'Visible to authorized IT staff in both organizations. This note is not sent to requesters.')}</p>
           </>
         )}
-        {uncertain && <p role="alert" className="text-destructive">{t('coManaged.ticket.uncertain', 'We could not confirm the result. Retry to confirm; the request will not be applied twice.')}</p>}
+        {uncertain && <p role="alert" className="text-destructive">{t('coManaged.ticket.uncertain', 'The result could not be confirmed. Retry the same request, or reload to check the current ticket before making another change.')}</p>}
         {outcome && (
           <ul id={`${idPrefix}-results`} role="status" className="space-y-1">
             {outcome.results.map(result => (
               <li key={result.index}>
                 {outcome.labels[result.index]}: {result.ok
-                  ? t('coManaged.queue.bulkHandback.returned', 'Returned')
+                  ? t('coManaged.queue.bulkHandback.returned', 'Returned to customer IT')
                   : t(`coManaged.queue.bulkHandback.${result.code}`)}
               </li>
             ))}
@@ -114,7 +114,7 @@ export default function CoManagedTicketHandbackComposer({ targets, idPrefix = 'c
         <div className="flex gap-2">
           {!outcome ? (
             <Button id={`${idPrefix}-submit`} type="submit" disabled={busy || !targets.length || (!uncertain && !note.trim())}>
-              {busy ? t('common:actions.saving') : uncertain ? t('coManaged.ticket.retry', 'Retry') : t('coManaged.ticket.handback', 'Return to customer IT')}
+              {busy ? t('common:actions.saving') : uncertain ? t('coManaged.ticket.retry', 'Retry') : t('coManaged.ticket.handback', 'Return to customer')}
             </Button>
           ) : (
             <Button id={`${idPrefix}-done`} type="button" onClick={onDone}>{t('coManaged.queue.bulkHandback.done', 'Done')}</Button>

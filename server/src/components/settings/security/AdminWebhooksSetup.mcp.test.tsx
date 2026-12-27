@@ -102,6 +102,22 @@ describe('MCP subscriptions on the Webhooks screen', () => {
     expect(byId('admin-webhooks-new')).not.toBeInTheDocument();
   });
 
+  it('says that the subscriptions are loading, also while the table is still empty', async () => {
+    let answer: (rows: unknown[]) => void = () => undefined;
+    actions.listWebhooks.mockImplementation(({ scope }) => (
+      scope === 'mcp' ? new Promise((resolve) => { answer = resolve; }) : Promise.resolve([ownWebhook])
+    ));
+    const user = userEvent.setup();
+    render(<AdminWebhooksSetup />);
+    await screen.findByText('Ticket feed');
+
+    await user.click(byId('webhooks-owner-scope-mcp')!);
+    expect(await screen.findByText(en.security.webhooks.list.loading)).toBeInTheDocument();
+    answer([subscription]);
+    await screen.findByText('https://client.example.org/callback');
+    expect(screen.queryByText(en.security.webhooks.list.loading)).not.toBeInTheDocument();
+  });
+
   it('opens on the subscriptions from the settings link and filters them by owner', async () => {
     nav.query = 'tab=webhooks&owner=mcp';
     const user = userEvent.setup();
@@ -143,6 +159,19 @@ describe('MCP subscriptions on the Webhooks screen', () => {
     for (const id of ['webhook-test', 'webhook-retry-failed', 'webhook-rotate-secret']) expect(byId(id), id).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(byId('mcp-subscription-summary')).not.toBeInTheDocument();
+  });
+
+  it('offers a retry for a delivery that waited too long and says why it was not sent', async () => {
+    actions.listWebhookDeliveries.mockResolvedValue({
+      data: [{ ...delivery, status: 'wait_expired', errorMessage: 'rate_limited' }], page: 1, limit: 10, total: 1,
+    });
+    render(<AdminWebhooksSetup />);
+    await openDetail('own');
+
+    expect(await screen.findByText('not sent, waited too long')).toBeInTheDocument();
+    expect(screen.getByText(en.security.webhooks.deliveries.waitReasons.rate_limited)).toBeInTheDocument();
+    expect(byId('retry-delivery-d1')).toBeInTheDocument();
+    expect(byId('webhook-retry-failed')).toBeEnabled();
   });
 
   it('has a plain text for every reason a delivery can be skipped for', async () => {

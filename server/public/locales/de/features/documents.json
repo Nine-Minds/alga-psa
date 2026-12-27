@@ -1,7 +1,20 @@
 {
   "templatesSettings": {
     "folderCount_one": "{{count}} Ordner",
-    "folderCount_other": "{{count}} Ordner"
+    "folderCount_other": "{{count}} Ordner",
+    "help": {
+      "visibleFolders": "Mit {{icon}} markierte Ordner sind im Kundenportal sichtbar.",
+      "title": "So funktionieren Standardordner",
+      "description": "Diese Ordner werden automatisch erstellt, wenn zum ersten Mal auf die Dokumente einer Entität zugegriffen wird (z. B. beim Öffnen der Dokumente eines Kunden). Jeder Kunde, jedes Ticket und jede andere Entität erhält eine eigene Kopie dieser Ordner — Dokumente sind immer nach Entität getrennt. Sie müssen keine Ordner wie „Kunde A / Rechnungen“ oder „Kunde B / Rechnungen“ anlegen — definieren Sie einfach einmal „/Rechnungen“, und jeder Kunde erhält einen eigenen Ordner."
+    },
+    "empty": "Noch keine Standardordner konfiguriert",
+    "loadSuggested": "Vorgeschlagene Standards laden",
+    "addEntityType": "Entitätstyp hinzufügen",
+    "noFolders": "Noch keine Ordner",
+    "visibleInPortal": "Im Kundenportal sichtbar",
+    "hiddenFromPortal": "Im Kundenportal ausgeblendet",
+    "folderPathPlaceholder": "{{folder}} oder {{nested}}",
+    "unsaved": "nicht gespeichert"
   },
   "title": "Dokumente",
   "noDocuments": "Keine Dokumente angehängt",
@@ -29,6 +42,7 @@
   "videoUnsupported": "Videoformat ({{mimeType}}) wird für die Wiedergabe im Browser nicht unterstützt",
   "videoTagUnsupported": "Ihr Browser unterstützt das Video-Tag nicht.",
   "unnamed": "Ohne Titel",
+  "untitledDocument": "Dokument ohne Titel",
   "videoDownloadInfo": "Das Video wird heruntergeladen und kann mit dem Standard-Videoplayer Ihres Systems abgespielt werden.",
   "previewUnavailableNoId": "Keine Vorschau verfügbar (keine Kennung)",
   "previewLoadFailed": "Vorschau konnte nicht geladen werden",
@@ -70,7 +84,9 @@
     "suggestedDefaultsLoadFailed": "Vorgeschlagene Standards konnten nicht geladen werden",
     "entityTypesAllConfigured": "Alle Entitätstypen haben bereits Standardordner konfiguriert",
     "defaultFoldersLoadFailed": "Standardordner konnten nicht geladen werden",
-    "parseContentFailed": "Dokumentinhalt konnte nicht analysiert werden"
+    "parseContentFailed": "Dokumentinhalt konnte nicht analysiert werden",
+    "openFailed": "Dokument konnte nicht geöffnet werden",
+    "visibilityToggleFailed": "Sichtbarkeit konnte nicht aktualisiert werden"
   },
   "validation": {
     "nameRequired": "Dokumentname ist erforderlich",
@@ -117,7 +133,10 @@
     "namePlaceholder": "Ordnernamen eingeben",
     "loading": "Ordner werden geladen...",
     "rootOption": "Stamm (kein Ordner)",
-    "empty": "Keine Ordner vorhanden. Dokumente werden im Stammverzeichnis gespeichert."
+    "empty": "Keine Ordner vorhanden. Dokumente werden im Stammverzeichnis gespeichert.",
+    "createTitle": "Neuen Ordner erstellen",
+    "showEntityFolders": "Zugehörige Ordner anzeigen",
+    "showAllFolders": "Alle Ordner anzeigen"
   },
   "filters": {
     "searchLabel": "Dokumente suchen",
@@ -248,7 +267,9 @@
     "no": "Nein",
     "feedbackThanks": "Vielen Dank für Ihr Feedback!",
     "feedbackError": "Fehler beim Senden des Feedbacks",
-    "filterByTags": "Nach Tags filtern..."
+    "filterByTags": "Nach Tags filtern...",
+    "showCategories": "Kategorien anzeigen",
+    "collapseCategories": "Kategorien einklappen"
   },
   "visibility": {
     "cascadeTitle": "Dokumentensichtbarkeit aktualisieren",
@@ -260,7 +281,8 @@
     "hiddenFromClients": "Für Kunden ausgeblendet"
   },
   "empty": {
-    "default": "Keine Dokumente gefunden"
+    "default": "Keine Dokumente gefunden",
+    "folder": "In diesem Ordner wurden keine Dokumente gefunden"
   },
   "shared": {
     "statusLabels": {
@@ -327,7 +349,8 @@
     "connection": {
       "connected": "Verbunden",
       "connecting": "Verbindung wird hergestellt",
-      "disconnected": "Getrennt"
+      "disconnected": "Getrennt",
+      "restoreFailed": "Die gemeinsame Bearbeitung konnte nicht wiederhergestellt werden. Prüfen Sie Ihre Verbindung und den Dokumentzugriff und laden Sie dann den Editor neu."
     },
     "presence": {
       "unknownUser": "Benutzer"
@@ -393,5 +416,30 @@
     "message": "Möchten Sie wirklich abbrechen? Alle ungespeicherten Änderungen gehen verloren.",
     "confirm": "Änderungen verwerfen",
     "cancel": "Weiter bearbeiten"
-  }
+  },
+  "shareLinks": {
+    "types": {
+      "public": "Öffentlich",
+      "passwordProtected": "Passwortgeschützt",
+      "portalUsers": "Portalbenutzer",
+      "password": "Passwort",
+      "portal": "Portal"
+    },
+    "title": "Freigabelink",
+    "description": "Freigabelinks für „{{name}}“ erstellen und verwalten",
+    "activeLinks": "Aktive Links",
+    "downloads": "{{used}}/{{max}} Downloads",
+    "created": "Erstellt am {{date}}",
+    "expires": "Läuft ab am {{date}}",
+    "typeLabel": "Freigabetyp",
+    "typePlaceholder": "Freigabetyp auswählen",
+    "passwordPlaceholder": "Passwort eingeben",
+    "setExpiration": "Ablaufdatum festlegen",
+    "expirationPlaceholder": "Ablaufdatum auswählen",
+    "limitDownloads": "Downloads begrenzen",
+    "maxDownloadsPlaceholder": "Max. Downloads",
+    "create": "Link erstellen",
+    "createNew": "Neuen Freigabelink erstellen"
+  },
+  "offlineManualSave": "Offline — manuelles Speichern"
 }

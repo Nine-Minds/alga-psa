@@ -256,6 +256,14 @@ describe('InvoicePreviewPanel', () => {
     expect(getEnrichedInvoiceViewModelMock).toHaveBeenCalledTimes(2);
   });
 
+  it('says the invoice was not found without a hard-coded English sentence', async () => {
+    getEnrichedInvoiceViewModelMock.mockResolvedValue(null);
+    render(<InvoicePreviewPanel invoiceId="inv-1" templates={defaultTemplates as any} selectedTemplateId={null} onTemplateChange={vi.fn()} isFinalized={false} />);
+
+    expect(await screen.findByText(/Invoice not found\./)).toBeTruthy();
+    expect(screen.queryByText(/Invoice data for ID/)).toBeNull();
+  });
+
   it('refreshes the parent DraftsTab summary after an adjustment save', async () => {
     const onDraftInvoiceUpdated = vi.fn(async () => {});
     render(<InvoicePreviewPanel

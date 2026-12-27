@@ -115,8 +115,8 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
   };
 
   const handlingOptions = [
-    { value: 'normal', label: t('clientZeroDollarInvoiceSettings.handling.normal', { defaultValue: 'Create as Draft' }) },
-    { value: 'finalized', label: t('clientZeroDollarInvoiceSettings.handling.finalized', { defaultValue: 'Create and Finalize' }) }
+    { value: 'normal', label: t('clientZeroDollarInvoiceSettings.handling.normal', { defaultValue: 'Create as draft' }) },
+    { value: 'finalized', label: t('clientZeroDollarInvoiceSettings.handling.finalized', { defaultValue: 'Create and finalize' }) }
   ];
 
   return (
@@ -133,7 +133,7 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
               onCheckedChange={handleUseDefaultChange}
             />
             <div className="space-y-1">
-              <Label htmlFor="use-default">{t('clientZeroDollarInvoiceSettings.useDefault', { defaultValue: 'Use Default Settings' })}</Label>
+              <Label htmlFor="use-default">{t('clientZeroDollarInvoiceSettings.useDefault', { defaultValue: 'Use default settings' })}</Label>
               <p className="text-sm text-muted-foreground">
                 {t('clientZeroDollarInvoiceSettings.useDefaultHelp', { defaultValue: 'Use the system-wide default settings for zero-dollar invoices' })}
               </p>
@@ -148,7 +148,7 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
                 value={settings?.zeroDollarInvoiceHandling || 'normal'}
                 onValueChange={handleHandlingChange}
                 placeholder={t('clientZeroDollarInvoiceSettings.selectHandling', { defaultValue: 'Select handling option' })}
-                label={t('clientZeroDollarInvoiceSettings.invoiceHandling', { defaultValue: 'Invoice Handling' })}
+                label={t('clientZeroDollarInvoiceSettings.invoiceHandling', { defaultValue: 'Invoice handling' })}
                 disabled={useDefault}
               />
               <p className="text-sm text-muted-foreground">
@@ -164,7 +164,7 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
                 disabled={useDefault}
               />
               <div className="space-y-1">
-                <Label htmlFor="suppress">{t('clientZeroDollarInvoiceSettings.suppressEmptyInvoices', { defaultValue: 'Suppress Empty Invoices' })}</Label>
+                <Label htmlFor="suppress">{t('clientZeroDollarInvoiceSettings.suppressEmptyInvoices', { defaultValue: 'Suppress empty invoices' })}</Label>
                 <p className="text-sm text-muted-foreground">
                   {t('clientZeroDollarInvoiceSettings.suppressEmptyHelp', { defaultValue: 'Skip creation of invoices with no line items' })}
                 </p>

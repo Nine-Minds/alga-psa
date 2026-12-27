@@ -31,6 +31,10 @@ import {
   persistPlannedEntraTransitionEffectsInTrx,
 } from './transitionEffectsLedger';
 import {
+  collectNormalizedIdentityEmails,
+  recordSuspectLegacyCoManagedSeatReviewsInTrx,
+} from './legacyCoManagedSeatReview';
+import {
   executeEntraContactTransferWithDb,
   type ExecuteEntraContactTransferResult,
 } from './contactTransferCommand';
@@ -39,11 +43,17 @@ import {
   isExclusionReasonDeactivatable,
   recordEntraContactLinkTransition,
 } from './contactTransitionHistory';
+import {
+  resolveMappingClientPortalPolicy,
+  type ResolvedMappingClientPortalPolicy,
+} from './clientPortalEntitlementResolution';
+import { buildPortalTransitionUserSnapshot } from './clientPortalTransitionEffect';
 import type {
   EntraDirectorySyncPlan,
   EntraPriorCanonicalLink,
   EntraSyncDepartureTransition,
   EntraSyncExclusionTransition,
+  EntraSyncPlannedMapping,
   EntraSyncReturnTransition,
   EntraSyncTransferTransition,
 } from './syncPlanner';
@@ -287,7 +297,13 @@ export async function applyEntraContactExclusionWithDb(
         contact_name_id: contactNameId,
         client_id: clientId,
       })
-      .first(['contact_name_id', 'is_inactive', 'entra_sync_status_reason']);
+      .first([
+        'contact_name_id',
+        'is_inactive',
+        'entra_sync_status_reason',
+        'email',
+        'entra_user_principal_name',
+      ]);
 
     if (!contactRow?.contact_name_id) {
       return { action: 'noop' as const, deactivated: false, discrepancySurfaced: false };
@@ -399,11 +415,46 @@ export async function applyEntraContactExclusionWithDb(
         snapshotId: input.snapshotId ?? null,
         snapshotRevision: input.snapshotRevision ?? null,
         syncRunId: input.syncRunId ?? null,
+        metadata: {
+          user: buildPortalTransitionUserSnapshot(transition.user),
+        },
       };
       const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
       const persistedEffects = await persistPlannedEntraTransitionEffectsInTrx(trx, {
         context: effectPlanContext,
         plannedEffects,
+      });
+
+      // S12 (F038): Surface suspect legacy co-managed seats (`contact_id IS NULL`)
+      // for manual review without revoking or mutating by email.
+      await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+        tenantId: input.tenantId,
+        managedTenantId: resolvedManagedTenantId,
+        entraTenantId: transition.identity.entraTenantId,
+        entraObjectId: transition.identity.entraObjectId,
+        triggerKind: 'exclusion',
+        clientIds: [clientId],
+        candidateEmails: collectNormalizedIdentityEmails({
+          email: transition.user.email,
+          userPrincipalName: transition.user.userPrincipalName,
+          contactEmails: [
+            contactRow.email ? String(contactRow.email) : null,
+            contactRow.entra_user_principal_name
+              ? String(contactRow.entra_user_principal_name)
+              : null,
+          ],
+        }),
+        transitionId,
+        linkId,
+        sourceClientId: clientId,
+        sourceContactNameId: contactNameId,
+        entraDisplayName: transition.user.displayName,
+        entraEmail: transition.user.email,
+        entraUserPrincipalName: transition.user.userPrincipalName,
+        snapshotId: input.snapshotId ?? null,
+        snapshotRevision: input.snapshotRevision ?? null,
+        syncRunId: input.syncRunId ?? null,
+        reason: transition.exclusionReason,
       });
 
       return {
@@ -783,6 +834,22 @@ export async function applyEntraContactDepartureWithDb(
       existingLink: linkRow,
     });
 
+    const snapshotFreshness: EntraSnapshotFreshnessGuard | undefined =
+      input.snapshotId !== undefined ||
+      input.snapshotRevision !== undefined ||
+      input.snapshotCollectedAt !== undefined ||
+      input.snapshotComplete !== undefined ||
+      input.maxSnapshotAgeMs !== undefined
+        ? {
+            snapshotId: input.snapshotId,
+            snapshotRevision: input.snapshotRevision,
+            snapshotCollectedAt: input.snapshotCollectedAt,
+            snapshotComplete: input.snapshotComplete,
+            maxSnapshotAgeMs: input.maxSnapshotAgeMs,
+            nowMs: input.nowMs,
+          }
+        : undefined;
+
     if (!linkRow?.link_id) {
       if (input.expectedSiblingMappings !== undefined && transition.priorOwner) {
         throw new EntraContactLinkGuardError(
@@ -793,6 +860,36 @@ export async function applyEntraContactDepartureWithDb(
             entraObjectId: transition.identity.entraObjectId,
           }
         );
+      }
+      assertSnapshotFreshness({
+        existingMetadata: null,
+        freshness: snapshotFreshness,
+        entraTenantId: transition.identity.entraTenantId,
+        entraObjectId: transition.identity.entraObjectId,
+      });
+      if (!(protectSharedMailboxes && transition.user.mailboxKind === 'shared')) {
+        await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+          tenantId: input.tenantId,
+          managedTenantId: resolvedManagedTenantId,
+          entraTenantId: transition.identity.entraTenantId,
+          entraObjectId: transition.identity.entraObjectId,
+          triggerKind: 'departure',
+          clientIds: [clientId],
+          candidateEmails: collectNormalizedIdentityEmails({
+            email: transition.user.email,
+            userPrincipalName: transition.user.userPrincipalName,
+          }),
+          linkId: null,
+          sourceClientId: clientId,
+          sourceContactNameId: null,
+          entraDisplayName: transition.user.displayName,
+          entraEmail: transition.user.email,
+          entraUserPrincipalName: transition.user.userPrincipalName,
+          snapshotId: input.snapshotId ?? null,
+          snapshotRevision: input.snapshotRevision ?? null,
+          syncRunId: input.syncRunId ?? null,
+          reason: statusReason,
+        });
       }
       return { action: 'noop' as const, deactivated: false };
     }
@@ -821,22 +918,6 @@ export async function applyEntraContactDepartureWithDb(
       );
     }
 
-    const snapshotFreshness: EntraSnapshotFreshnessGuard | undefined =
-      input.snapshotId !== undefined ||
-      input.snapshotRevision !== undefined ||
-      input.snapshotCollectedAt !== undefined ||
-      input.snapshotComplete !== undefined ||
-      input.maxSnapshotAgeMs !== undefined
-        ? {
-            snapshotId: input.snapshotId,
-            snapshotRevision: input.snapshotRevision,
-            snapshotCollectedAt: input.snapshotCollectedAt,
-            snapshotComplete: input.snapshotComplete,
-            maxSnapshotAgeMs: input.maxSnapshotAgeMs,
-            nowMs: input.nowMs,
-          }
-        : undefined;
-
     assertSnapshotFreshness({
       existingMetadata: linkRow.metadata,
       freshness: snapshotFreshness,
@@ -853,7 +934,14 @@ export async function applyEntraContactDepartureWithDb(
         contact_name_id: contactNameId,
         client_id: clientId,
       })
-      .first(['contact_name_id', 'is_inactive', 'contact_kind', 'entra_sync_status_reason']);
+      .first([
+        'contact_name_id',
+        'is_inactive',
+        'contact_kind',
+        'entra_sync_status_reason',
+        'email',
+        'entra_user_principal_name',
+      ]);
 
     if (!contactRow?.contact_name_id) {
       return { action: 'noop' as const, deactivated: false };
@@ -881,6 +969,34 @@ export async function applyEntraContactDepartureWithDb(
         clearedReason: statusReason,
         snapshotId: input.snapshotId,
         snapshotRevision: input.snapshotRevision,
+      });
+      await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+        tenantId: input.tenantId,
+        managedTenantId: resolvedManagedTenantId,
+        entraTenantId: transition.identity.entraTenantId,
+        entraObjectId: transition.identity.entraObjectId,
+        triggerKind: 'departure',
+        clientIds: [clientId],
+        candidateEmails: collectNormalizedIdentityEmails({
+          email: transition.user.email,
+          userPrincipalName: transition.user.userPrincipalName,
+          contactEmails: [
+            contactRow.email ? String(contactRow.email) : null,
+            contactRow.entra_user_principal_name
+              ? String(contactRow.entra_user_principal_name)
+              : null,
+          ],
+        }),
+        linkId,
+        sourceClientId: clientId,
+        sourceContactNameId: contactNameId,
+        entraDisplayName: transition.user.displayName,
+        entraEmail: transition.user.email,
+        entraUserPrincipalName: transition.user.userPrincipalName,
+        snapshotId: input.snapshotId ?? null,
+        snapshotRevision: input.snapshotRevision ?? null,
+        syncRunId: input.syncRunId ?? null,
+        reason: statusReason,
       });
       return {
         action: 'already_inactive' as const,
@@ -985,11 +1101,45 @@ export async function applyEntraContactDepartureWithDb(
       snapshotId: input.snapshotId ?? null,
       snapshotRevision: input.snapshotRevision ?? null,
       syncRunId: input.syncRunId ?? null,
+      metadata: {
+        user: buildPortalTransitionUserSnapshot(transition.user),
+        departureReason: transition.departureReason,
+      },
     };
     const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
     const persistedEffects = await persistPlannedEntraTransitionEffectsInTrx(trx, {
       context: effectPlanContext,
       plannedEffects,
+    });
+
+    await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+      tenantId: input.tenantId,
+      managedTenantId: resolvedManagedTenantId,
+      entraTenantId: transition.identity.entraTenantId,
+      entraObjectId: transition.identity.entraObjectId,
+      triggerKind: 'departure',
+      clientIds: [clientId],
+      candidateEmails: collectNormalizedIdentityEmails({
+        email: transition.user.email,
+        userPrincipalName: transition.user.userPrincipalName,
+        contactEmails: [
+          contactRow.email ? String(contactRow.email) : null,
+          contactRow.entra_user_principal_name
+            ? String(contactRow.entra_user_principal_name)
+            : null,
+        ],
+      }),
+      transitionId,
+      linkId,
+      sourceClientId: clientId,
+      sourceContactNameId: contactNameId,
+      entraDisplayName: transition.user.displayName,
+      entraEmail: transition.user.email,
+      entraUserPrincipalName: transition.user.userPrincipalName,
+      snapshotId: input.snapshotId ?? null,
+      snapshotRevision: input.snapshotRevision ?? null,
+      syncRunId: input.syncRunId ?? null,
+      reason: statusReason,
     });
 
     return {
@@ -1211,7 +1361,15 @@ export async function applyEntraContactReturnWithDb(
         contact_name_id: contactNameId,
         client_id: clientId,
       })
-      .first(['contact_name_id', 'client_id', 'is_inactive', 'entra_sync_status_reason', 'contact_kind']);
+      .first([
+        'contact_name_id',
+        'client_id',
+        'is_inactive',
+        'entra_sync_status_reason',
+        'contact_kind',
+        'email',
+        'entra_user_principal_name',
+      ]);
 
     if (!contactRow?.contact_name_id) {
       throw new EntraContactLinkGuardError(
@@ -1429,6 +1587,44 @@ export async function applyEntraContactReturnWithDb(
       plannedEffects,
     });
 
+    // S12 (F038): Surface suspect legacy co-managed seats (`contact_id IS NULL`)
+    // on the returning client or a sibling client in the same managed directory
+    // without auto-granting, restoring revoked seats, or backfilling `contact_id`.
+    const returnReviewClientIds = Array.from(
+      new Set([clientId, ...activeMappings.map((mapping) => mapping.clientId)])
+    );
+    await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+      tenantId: input.tenantId,
+      managedTenantId: resolvedManagedTenantId,
+      entraTenantId: input.user.entraTenantId,
+      entraObjectId: input.user.entraObjectId,
+      triggerKind: 'return',
+      clientIds: returnReviewClientIds,
+      candidateEmails: collectNormalizedIdentityEmails({
+        email: input.user.email,
+        userPrincipalName: input.user.userPrincipalName,
+        contactEmails: [
+          contactRow.email ? String(contactRow.email) : null,
+          contactRow.entra_user_principal_name
+            ? String(contactRow.entra_user_principal_name)
+            : null,
+        ],
+      }),
+      transitionId,
+      linkId,
+      sourceClientId: clientId,
+      sourceContactNameId: contactNameId,
+      destinationClientId: clientId,
+      destinationContactNameId: contactNameId,
+      entraDisplayName: input.user.displayName,
+      entraEmail: input.user.email,
+      entraUserPrincipalName: input.user.userPrincipalName,
+      snapshotId: input.snapshotId ?? null,
+      snapshotRevision: input.snapshotRevision ?? null,
+      syncRunId: input.syncRunId ?? null,
+      reason: previousReason ? `returned_from_${previousReason}` : 'returned',
+    });
+
     return {
       action: 'returned' as const,
       linkId,
@@ -1558,6 +1754,111 @@ function getOrCreateContribution(
   return map[clientId];
 }
 
+function extractPlannedMappingPortalPolicy(
+  mapping: EntraSyncPlannedMapping | undefined
+): ResolvedMappingClientPortalPolicy | null {
+  if (!mapping) {
+    return null;
+  }
+  const mode = mapping.clientPortalEntraProvisioningMode ?? 'disabled';
+  return resolveMappingClientPortalPolicy(
+    {
+      provisioningModeOverride: mapping.clientPortalEntraProvisioningModeOverride ?? mode,
+      entitlementGroupId: mapping.clientPortalEntitlementGroupId ?? null,
+      entitlementMembershipMode: mapping.clientPortalEntitlementMembershipMode ?? 'transitive',
+      defaultRoleNameOverride:
+        mapping.clientPortalDefaultRoleNameOverride ?? mapping.clientPortalDefaultRoleName ?? null,
+      workflowTarget: mapping.clientPortalWorkflowTarget ?? null,
+      workflowConfig: mapping.clientPortalWorkflowConfig ?? null,
+    },
+    {
+      defaultProvisioningMode: mode,
+      defaultRoleName: mapping.clientPortalDefaultRoleName ?? 'User',
+    }
+  );
+}
+
+async function resolveUserPortalEntitlementForPlan(params: {
+  plan: EntraDirectorySyncPlan;
+  policy: ResolvedMappingClientPortalPolicy | null;
+  user: EntraSyncUser;
+  resolvePortalEntitlementMembership?: (
+    groupId: string,
+    entraObjectId: string,
+    membershipMode: 'direct' | 'transitive'
+  ) => Promise<boolean | null>;
+}): Promise<EntraSyncUser> {
+  const { plan, policy, user, resolvePortalEntitlementMembership } = params;
+  if (!policy || policy.provisioningMode === 'disabled') {
+    return user;
+  }
+
+  const groupId = policy.entitlementGroupId;
+  const membershipMode = policy.entitlementMembershipMode;
+  if (!groupId) {
+    return {
+      ...user,
+      clientPortalEntitlement: {
+        groupId: null,
+        membershipMode,
+        isMember: null,
+      },
+    };
+  }
+
+  const normalizedGroupId = normalizeEntraId(groupId);
+  const existingUserGroup = normalizeEntraId(user.clientPortalEntitlement?.groupId ?? null);
+  if (
+    normalizedGroupId &&
+    existingUserGroup === normalizedGroupId &&
+    user.clientPortalEntitlement?.membershipMode === membershipMode &&
+    typeof user.clientPortalEntitlement?.isMember === 'boolean'
+  ) {
+    return user;
+  }
+
+  let isMember: boolean | null = null;
+  const snapshotMemberships = plan.snapshot?.groupMemberships ?? {};
+  let snapshotFact = normalizedGroupId ? snapshotMemberships[normalizedGroupId] : undefined;
+  if (!snapshotFact && normalizedGroupId) {
+    for (const [rawKey, fact] of Object.entries(snapshotMemberships)) {
+      if (normalizeEntraId(rawKey) === normalizedGroupId) {
+        snapshotFact = fact;
+        break;
+      }
+    }
+  }
+
+  const snapshotFactMode =
+    snapshotFact?.status === 'known'
+      ? ((snapshotFact as { membershipMode?: 'direct' | 'transitive' }).membershipMode ??
+          plan.snapshot?.membershipMode ??
+          'transitive')
+      : undefined;
+
+  if (snapshotFact?.status === 'known' && snapshotFactMode === membershipMode) {
+    const userKey = normalizeEntraId(user.entraObjectId);
+    isMember =
+      userKey !== null &&
+      snapshotFact.memberObjectIds.some((memberId) => normalizeEntraId(memberId) === userKey);
+  } else if (resolvePortalEntitlementMembership) {
+    isMember = await resolvePortalEntitlementMembership(
+      groupId,
+      user.entraObjectId,
+      membershipMode
+    );
+  }
+
+  return {
+    ...user,
+    clientPortalEntitlement: {
+      groupId,
+      membershipMode,
+      isMember,
+    },
+  };
+}
+
 /**
  * Executes planned cross-client transfer transitions at directory scope before
  * per-client slice execution so destination slices do not collide with
@@ -1579,6 +1880,11 @@ export async function reconcilePlannedDirectoryTransfersWithDb(
     nowMs?: number;
     effectRegistry?: EntraTransitionEffectRegistry;
     throwOnStaleTransitionError?: boolean;
+    resolvePortalEntitlementMembership?: (
+      groupId: string,
+      entraObjectId: string,
+      membershipMode: 'direct' | 'transitive'
+    ) => Promise<boolean | null>;
   }
 ): Promise<ReconcilePlannedDirectoryTransfersResult> {
   const contributionsByClientId: Record<string, DirectoryClientTransferContribution> = {};
@@ -1604,6 +1910,13 @@ export async function reconcilePlannedDirectoryTransfersWithDb(
       revision: options?.mappingRevisionByClientId?.[mapping.clientId] ?? mapping.revision,
     }));
 
+  const mappingById = new Map<string, EntraSyncPlannedMapping>();
+  const mappingByClientId = new Map<string, EntraSyncPlannedMapping>();
+  for (const mapping of plan.mappings ?? []) {
+    mappingById.set(mapping.mappingId, mapping);
+    mappingByClientId.set(mapping.clientId, mapping);
+  }
+
   let applied = 0;
   let ambiguous = 0;
   let failed = 0;
@@ -1618,7 +1931,22 @@ export async function reconcilePlannedDirectoryTransfersWithDb(
       options?.mappingRevisionByClientId?.[transition.fromClientId] ??
       transition.fromMappingRevision;
 
+    const sourceMapping =
+      (transition.fromMappingId ? mappingById.get(transition.fromMappingId) : undefined) ??
+      mappingByClientId.get(transition.fromClientId);
+    const destMapping =
+      mappingById.get(transition.toMappingId) ?? mappingByClientId.get(transition.toClientId);
+    const sourcePortalPolicy = extractPlannedMappingPortalPolicy(sourceMapping);
+    const destinationPortalPolicy = extractPlannedMappingPortalPolicy(destMapping);
+
     try {
+      const userWithDestinationEntitlement = await resolveUserPortalEntitlementForPlan({
+        plan,
+        policy: destinationPortalPolicy,
+        user: transition.user,
+        resolvePortalEntitlementMembership: options?.resolvePortalEntitlementMembership,
+      });
+
       const result = await executeEntraContactTransferWithDb(knex, {
         tenantId: plan.tenantId,
         managedTenantId: plan.managedTenantId,
@@ -1634,7 +1962,7 @@ export async function reconcilePlannedDirectoryTransfersWithDb(
         toMappingId: transition.toMappingId,
         expectedToMappingRevision: expectedToRevision,
         expectedSiblingMappings,
-        user: transition.user,
+        user: userWithDestinationEntitlement,
         fieldSyncConfig: options?.fieldSyncConfig,
         snapshotId: plan.snapshotId,
         snapshotRevision: plan.snapshotRevision,
@@ -1644,6 +1972,8 @@ export async function reconcilePlannedDirectoryTransfersWithDb(
         nowMs: options?.nowMs,
         syncRunId: options?.syncRunId ?? null,
         effectRegistry: options?.effectRegistry,
+        sourcePortalPolicy,
+        destinationPortalPolicy,
       });
 
       outcomes.push({ transition, result });

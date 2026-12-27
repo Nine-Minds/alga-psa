@@ -171,7 +171,7 @@
         "urgencyPlaceholder": "Wybierz pilność",
         "priorityCalculated": "Priorytet (obliczony)",
         "selectImpactAndUrgency": "Wybierz wpływ i pilność",
-        "priorityFormula": "{{label}} (Wpływ {{impact}} x Pilność {{urgency}})",
+        "priorityFormula": "{{label}} (wpływ {{impact}} x pilność {{urgency}})",
         "ticketSubject": "Temat zgłoszenia",
         "ticketSubjectHelp": "Odpowiedzi są wstawiane po przesłaniu wniosku. Pozostaw puste, aby użyć pierwszej odpowiedzi.",
         "insertField": "Wstaw pole",

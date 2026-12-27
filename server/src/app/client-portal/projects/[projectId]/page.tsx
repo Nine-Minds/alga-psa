@@ -29,7 +29,7 @@ interface ProjectPageProps {
 export async function generateMetadata({ params }: ProjectPageProps): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
   const fallbackTitle = t('clientPortal.projects.detail.fallbackTitle', {
-    defaultValue: 'Project Details',
+    defaultValue: 'Project details',
   });
 
   try {

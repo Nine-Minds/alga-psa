@@ -149,12 +149,12 @@ describe('ContractWizard template mode', () => {
     fireEvent.click(screen.getByText('fill-rate'));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('button', { name: 'Finish Setup' });
+    await screen.findByRole('button', { name: 'Finish setup' });
 
     // A later view refresh no longer matches the entered edit, so the amount is missing again.
     view.lines[0].template_line_id = 'l2';
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Finish Setup' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish setup' }));
     expect(await screen.findByText(MISSING)).toBeInTheDocument();
     expect(mocks.createClientContractFromWizard).not.toHaveBeenCalled();
   });

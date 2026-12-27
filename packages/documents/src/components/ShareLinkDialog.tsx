@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   createShareLink,
   getShareLinksForDocument,
@@ -45,12 +45,6 @@ interface ShareLinkDialogProps {
   documentName: string;
 }
 
-const SHARE_TYPE_OPTIONS = [
-  { value: 'public', label: 'Public' },
-  { value: 'password', label: 'Password Protected' },
-  { value: 'portal_authenticated', label: 'Portal Users' },
-];
-
 export default function ShareLinkDialog({
   isOpen,
   onClose,
@@ -58,6 +52,13 @@ export default function ShareLinkDialog({
   documentName,
 }: ShareLinkDialogProps) {
   const { t } = useTranslation('features/documents');
+  const { t: tCommon } = useTranslation('common');
+  const { formatDate } = useFormatters();
+  const shareTypeOptions = [
+    { value: 'public', label: t('shareLinks.types.public', { defaultValue: 'Public' }) },
+    { value: 'password', label: t('shareLinks.types.passwordProtected', { defaultValue: 'Password protected' }) },
+    { value: 'portal_authenticated', label: t('shareLinks.types.portalUsers', { defaultValue: 'Portal users' }) },
+  ];
   const [existingLinks, setExistingLinks] = useState<IDocumentShareLink[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
@@ -178,19 +179,22 @@ export default function ShareLinkDialog({
   const getShareTypeLabel = (type: ShareType) => {
     switch (type) {
       case 'public':
-        return 'Public';
+        return t('shareLinks.types.public', { defaultValue: 'Public' });
       case 'password':
-        return 'Password';
+        return t('shareLinks.types.password', { defaultValue: 'Password' });
       case 'portal_authenticated':
-        return 'Portal';
+        return t('shareLinks.types.portal', { defaultValue: 'Portal' });
     }
   };
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} title="Share Link">
+    <Dialog isOpen={isOpen} onClose={onClose} title={t('shareLinks.title', { defaultValue: 'Share link' })}>
       <DialogContent className="max-w-lg">
         <DialogDescription>
-          Create and manage share links for &ldquo;{documentName}&rdquo;
+          {t('shareLinks.description', {
+            name: documentName,
+            defaultValue: 'Create and manage share links for “{{name}}”',
+          })}
         </DialogDescription>
 
         <div className="space-y-4 py-4">
@@ -203,7 +207,9 @@ export default function ShareLinkDialog({
             <>
               {existingLinks.length > 0 && (
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">Active Links</Label>
+                  <Label className="text-sm font-medium">{t('shareLinks.activeLinks', {
+                    defaultValue: 'Active links',
+                  })}</Label>
                   <div className="space-y-2 max-h-48 overflow-auto">
                     {existingLinks.map((link) => (
                       <div
@@ -219,13 +225,22 @@ export default function ShareLinkDialog({
                               </Badge>
                               {link.max_downloads && (
                                 <span className="text-xs text-muted-foreground">
-                                  {link.download_count}/{link.max_downloads} downloads
+                                  {t('shareLinks.downloads', {
+                                    used: link.download_count, max: link.max_downloads,
+                                    defaultValue: '{{used}}/{{max}} downloads',
+                                  })}
                                 </span>
                               )}
                             </div>
                             <p className="text-xs text-muted-foreground truncate">
-                              Created {new Date(link.created_at).toLocaleDateString()}
-                              {link.expires_at && ` • Expires ${new Date(link.expires_at).toLocaleDateString()}`}
+                              {t('shareLinks.created', {
+                                date: formatDate(link.created_at),
+                                defaultValue: 'Created {{date}}',
+                              })}
+                              {link.expires_at && ` • ${t('shareLinks.expires', {
+                                date: formatDate(link.expires_at),
+                                defaultValue: 'Expires {{date}}',
+                              })}`}
                             </p>
                           </div>
                         </div>
@@ -272,27 +287,29 @@ export default function ShareLinkDialog({
               {showCreateForm ? (
                 <div className="space-y-4 border rounded-lg p-4">
                   <CustomSelect
-                    label="Share Type"
-                    options={SHARE_TYPE_OPTIONS}
+                    label={t('shareLinks.typeLabel', { defaultValue: 'Share type' })}
+                    options={shareTypeOptions}
                     value={shareType}
                     onValueChange={(v) => setShareType(v as ShareType)}
-                    placeholder="Select share type"
+                    placeholder={t('shareLinks.typePlaceholder', { defaultValue: 'Select share type' })}
                   />
 
                   {shareType === 'password' && (
                     <div className="space-y-2">
-                      <Label>Password</Label>
+                      <Label>{t('shareLinks.types.password', { defaultValue: 'Password' })}</Label>
                       <Input
                         type="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Enter a password"
+                        placeholder={t('shareLinks.passwordPlaceholder', { defaultValue: 'Enter a password' })}
                       />
                     </div>
                   )}
 
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="hasExpiry">Set Expiration Date</Label>
+                    <Label htmlFor="hasExpiry">{t('shareLinks.setExpiration', {
+                      defaultValue: 'Set expiration date',
+                    })}</Label>
                     <Switch
                       id="hasExpiry"
                       checked={hasExpiry}
@@ -307,12 +324,14 @@ export default function ShareLinkDialog({
                       onChange={setExpiryDate}
                       clearable
                       minDate={new Date()}
-                      placeholder="Select expiration date"
+                      placeholder={t('shareLinks.expirationPlaceholder', { defaultValue: 'Select expiration date' })}
                     />
                   )}
 
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="hasMaxDownloads">Limit Downloads</Label>
+                    <Label htmlFor="hasMaxDownloads">{t('shareLinks.limitDownloads', {
+                      defaultValue: 'Limit downloads',
+                    })}</Label>
                     <Switch
                       id="hasMaxDownloads"
                       checked={hasMaxDownloads}
@@ -326,7 +345,7 @@ export default function ShareLinkDialog({
                       min="1"
                       value={maxDownloads}
                       onChange={(e) => setMaxDownloads(e.target.value)}
-                      placeholder="Max downloads"
+                      placeholder={t('shareLinks.maxDownloadsPlaceholder', { defaultValue: 'Max downloads' })}
                     />
                   )}
 
@@ -338,7 +357,7 @@ export default function ShareLinkDialog({
                       onClick={resetForm}
                       disabled={isCreating}
                     >
-                      Cancel
+                      {tCommon('actions.cancel', { defaultValue: 'Cancel' })}
                     </Button>
                     <Button
                       id="share-create"
@@ -346,7 +365,9 @@ export default function ShareLinkDialog({
                       onClick={handleCreate}
                       disabled={isCreating || (shareType === 'password' && !password)}
                     >
-                      {isCreating ? 'Creating...' : 'Create Link'}
+                      {isCreating
+                        ? t('folderSelector.creating', { defaultValue: 'Creating...' })
+                        : t('shareLinks.create', { defaultValue: 'Create link' })}
                     </Button>
                   </div>
                 </div>
@@ -358,7 +379,7 @@ export default function ShareLinkDialog({
                   onClick={() => setShowCreateForm(true)}
                 >
                   <Plus className="w-4 h-4 mr-2" />
-                  Create New Share Link
+                  {t('shareLinks.createNew', { defaultValue: 'Create new share link' })}
                 </Button>
               )}
             </>
@@ -367,7 +388,7 @@ export default function ShareLinkDialog({
 
         <DialogFooter>
           <Button id="share-close" variant="outline" onClick={onClose}>
-            Close
+            {tCommon('actions.close', { defaultValue: 'Close' })}
           </Button>
         </DialogFooter>
       </DialogContent>
