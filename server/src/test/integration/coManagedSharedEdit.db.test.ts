@@ -289,6 +289,85 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
     }
   });
 
+  it.each(['update', 'read', 'relationship'])('denies implicit subcategory clearing under a %s redaction', async policy => {
+    const { board_id, client_id, priority_id } = await db('tickets').where({ tenant: customer, ticket_id: ticketId })
+      .first('board_id', 'client_id', 'priority_id');
+    const [id, category, subcategory, nextCategory, standardId, retainedCategory] = Array.from({ length: 6 }, () => randomUUID());
+    const target = { ...resource(), id };
+    await db('categories').insert([
+      { category_id: category, category_name: 'Computers', standard_category_id: standardId, parent_category: null },
+      { category_id: subcategory, category_name: 'Laptops', standard_category_id: null, parent_category: category },
+      { category_id: nextCategory, category_name: 'Networks', standard_category_id: null, parent_category: null },
+    ].map(row => ({ ...row, tenant: customer, board_id, created_by: admin.userId })));
+    await db('itil_category_remap').insert({ tenant: customer, remap_id: randomUUID(), kind: 'identity',
+      old_category_id: retainedCategory, standard_category_id: standardId });
+    await db('tickets').insert({ tenant: customer, ticket_id: id, ticket_number: id, title: 'Shared classification',
+      board_id, client_id, priority_id, status_id: openStatus, is_closed: false, entered_by: admin.userId,
+      category_id: category, subcategory_id: subcategory });
+    const relationship = db('co_management_relationships').where({ tenant: customer, relationship_id: relationshipId });
+    const { sponsor_client_id } = await relationship.clone().first('sponsor_client_id');
+    const tenant = msp, bundleId = randomUUID(), revisionId = randomUUID();
+    const assignment = db('authorization_bundle_assignments').where({ tenant, bundle_id: bundleId });
+    const subcategoryRedaction = ['tickets.subcategory_id'];
+    if (policy === 'relationship') {
+      await relationship.clone().update({ redacted_fields: subcategoryRedaction });
+    } else {
+      await db('authorization_bundles').insert({ tenant, bundle_id: bundleId, bundle_key: `subcategory-${policy}`,
+        name: `Shared classification ${policy} redaction`, is_system: false, status: 'active' });
+      await db('authorization_bundle_revisions').insert({ tenant, revision_id: revisionId, bundle_id: bundleId, revision_number: 1, lifecycle_state: 'published' });
+      await db('authorization_bundles').where({ tenant, bundle_id: bundleId }).update({ published_revision_id: revisionId });
+      await db('authorization_bundle_rules').insert({ tenant, bundle_id: bundleId, revision_id: revisionId,
+        resource_type: 'ticket', action: policy, position: 0, template_key: 'selected_clients',
+        constraint_key: 'hide_sensitive_fields', effect: 'narrow',
+        config: JSON.stringify({ selectedClientIds: [sponsor_client_id], redactedFields: subcategoryRedaction }),
+      });
+      await db('authorization_bundle_assignments').insert({ tenant, bundle_id: bundleId, target_type: 'user', target_id: tech.userId, status: 'active' });
+    }
+    const clearPolicy = async () => {
+      if (policy === 'relationship') await relationship.clone().update({ redacted_fields: [] });
+      else await assignment.clone().delete();
+    };
+
+    try {
+      const source = await sharedSaveSource(target);
+      const { saveSharedTicketEditAction } = await import('@/lib/actions/coManagedTicketEditActions');
+      const ticket = db('tickets').where({ tenant: customer, ticket_id: id });
+      const before = await ticket.clone().first();
+      await withCoManagedSharedWork(db, tech, target, 'update', async context => {
+        expect(context.readRedactedFields).toEqual(policy === 'update' ? [] : subcategoryRedaction);
+        expect(context.updateRedactedFields).toEqual(policy === 'read' ? [] : subcategoryRedaction);
+      });
+      const request = { operationId: randomUUID(), expected: { category_id: category, status_id: openStatus },
+        patch: { category_id: nextCategory, status_id: closedStatus } };
+      const preflight = await source.closeRules.checkTicketClosure(id, closedStatus, { category_id: nextCategory });
+      expect.soft(preflight).toMatchObject({ wouldClose: true, allowed: false, canOverride: false });
+      expect.soft(await saveSharedTicketEditAction(target, request)).toEqual({ ok: false, code: 'forbidden' });
+      expect.soft(await ticket.clone().first()).toEqual(before);
+      expect(await db('co_management_command_receipts').where({ tenant: customer, operation_id: request.operationId }).first()).toBeUndefined();
+
+      expect(await saveSharedTicketEditAction(target, { operationId: randomUUID(),
+        expected: { title: 'Shared classification' }, patch: { title: 'Retitled' },
+      })).toMatchObject({ ok: true });
+      // The retained standard ID resolves to the existing board copy, so there is no implicit clear.
+      expect(await source.closeRules.checkTicketClosure(id, closedStatus, { category_id: retainedCategory }))
+        .toMatchObject({ wouldClose: true, allowed: true });
+      expect(await saveSharedTicketEditAction(target, { operationId: randomUUID(),
+        expected: { category_id: category }, patch: { category_id: retainedCategory },
+      })).toMatchObject({ ok: true });
+      expect(await ticket.clone().first('category_id', 'subcategory_id', 'title'))
+        .toEqual({ category_id: category, subcategory_id: subcategory, title: 'Retitled' });
+
+      await clearPolicy();
+      expect(await source.closeRules.checkTicketClosure(id, closedStatus, { category_id: nextCategory }))
+        .toMatchObject({ wouldClose: true, allowed: true });
+      expect(await saveSharedTicketEditAction(target, request)).toMatchObject({ ok: true });
+      expect(await ticket.clone().first('category_id', 'subcategory_id', 'status_id'))
+        .toEqual({ category_id: nextCategory, subcategory_id: null, status_id: closedStatus });
+    } finally {
+      await clearPolicy();
+    }
+  });
+
   it('T014 rechecks a revocation in flight before replacing SLA priority mappings', async () => {
     const target = { customerTenant: customer, relationshipId };
     const manager = await actorFor(msp, [['co_management', 'manage']]);

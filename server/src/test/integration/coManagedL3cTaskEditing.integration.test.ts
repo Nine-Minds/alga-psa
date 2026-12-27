@@ -20,6 +20,7 @@ import { listCoManagedAssignedTasks, listCoManagedSharedProjectTasks, listCoMana
 import { isCoManagedSharedWorkError } from '@alga-psa/co-managed/sharedWorkIdentity';
 import { getCoManagedSharedWorkSummary } from '@alga-psa/co-managed/sharedWorkRead';
 import { getCoManagedSharedProjectScreen } from '../../../../packages/co-managed/src/projectScreenRead';
+import { loadCoManagedSharedProjectDataSource, type CoManagedProjectEditRequest } from '../../lib/co-managed/sharedProjectDataSource';
 import { writeCoManagedSharedTask } from '../../lib/co-managed/editProjectTask';
 
 let db: Knex;
@@ -275,6 +276,40 @@ describe('CM L3c task editing and assignment', () => {
     }
   });
 
+  it('projects confirmed absence and refuses unavailable task edit baselines in the native screen', async () => {
+    const project = await seedL3cProject(db, world, 'Task edit baselines', ['Assigned task', 'Unassigned task']);
+    await shareProject(db, world, project.projectId, true);
+    const [assigned, unassigned] = project.taskIds;
+    await openTask(assigned);
+    const target = { customerTenant: world.customer, relationshipId: world.relationshipId, projectId: project.projectId };
+    const load = () => getCoManagedSharedProjectScreen(db, actor(), target);
+    const edit = vi.fn();
+    const handle = (await loadCoManagedSharedProjectDataSource({ ...target, load, edit, backHref: '/back' }))!;
+    const rename = (taskId: string) => handle.source.editTask({ taskId, changes: { task_name: 'Changed' } });
+    expect(handle.baselineOf(unassigned)).toMatchObject({ isAssigned: false, revision: null });
+    expect(await rename(unassigned)).toMatchObject({ message: 'Assign this task to edit it' });
+    try {
+      const revisionField = 'co_managed_project_task_references.revision';
+      for (const [redactions, isAssigned] of [
+        [[revisionField], true],
+        [[revisionField, 'co_managed_project_task_references.has_assignment'], null],
+        [['co_managed_project_task_references.reference_id'], null],
+      ] as const) {
+        await changeRedactions([...redactions]);
+        expect(await handle.refresh()).toBe(true);
+        expect(handle.baselineOf(assigned)).toMatchObject({ isAssigned, revision: null });
+        expect(await rename(assigned)).toMatchObject({ ok: false, message: 'This task cannot be edited.' });
+        if (isAssigned === null) {
+          expect(handle.baselineOf(unassigned)).toMatchObject({ isAssigned: null, revision: null });
+          expect(await rename(unassigned)).toMatchObject({ ok: false, message: 'This task cannot be edited.' });
+        }
+      }
+      expect(edit).not.toHaveBeenCalled();
+    } finally {
+      await changeRedactions([]);
+    }
+  });
+
   it('serves only project-wide editor statuses and rejects hidden phase-local selections', async () => {
     const project = await seedL3cProject(db, world, 'Editor status projection', ['Scoped task', 'Default task']);
     await shareProject(db, world, project.projectId, true);
@@ -312,12 +347,39 @@ describe('CM L3c task editing and assignment', () => {
       }
       expect(write).not.toHaveBeenCalled();
       expect(await taskRow(scopedTask.id)).toMatchObject({ project_status_mapping_id: scoped });
-      const receipt = await edit({ project_status_mapping_id: global });
-      expect(receipt.revision).toBe(control.revision + 1);
-      expect((await getCoManagedProjectTaskSnapshot(db, actor(), scopedTask)).values.project_status_mapping_id).toBe(global);
+      const target = { customerTenant: world.customer, relationshipId: world.relationshipId, projectId: project.projectId };
+      const load = () => getCoManagedSharedProjectScreen(db, actor(), target);
+      const nativeEdit = vi.fn(async (taskId: string, request: CoManagedProjectEditRequest) => ({
+        success: true as const,
+        receipt: await editCoManagedProjectTask(db, actor(), resource(taskId), request, write),
+      }));
+      const loadNative = async () => (await loadCoManagedSharedProjectDataSource({
+        ...target, load, edit: nativeEdit, backHref: '/back', newOperationId: uuidv4,
+      }))!;
+      const screen = await load();
+      expect(screen.hiddenTaskFields).not.toContain('project_status_mapping_id');
+      expect(screen.tasks.find(task => task.taskId === scopedTask.id)?.statusMappingId).toBeNull();
+      const { source, baselineOf } = await loadNative();
+      expect(source.screen.hiddenFields).not.toContain('project_status_mapping_id');
+      expect(source.screen.frozenFields).not.toContain('project_status_mapping_id');
+      expect(await source.options.taskStatuses(project.projectId, project.phaseId))
+        .toMatchObject([{ project_status_mapping_id: global, name: 'Editor default' }]);
+      expect(await source.editTask({ taskId: scopedTask.id, changes: { project_status_mapping_id: global } }))
+        .toMatchObject({ ok: true, task: { project_status_mapping_id: global } });
+      expect(baselineOf(scopedTask.id)?.revision).toBe(control.revision + 1);
+      expect(await taskRow(scopedTask.id)).toMatchObject({ project_status_mapping_id: global });
+      const saved = await getCoManagedProjectTaskSnapshot(db, actor(), scopedTask);
+
+      await changeRedactions(['project_status_mappings']);
+      const restricted = await loadNative();
+      expect(restricted.source.screen.hiddenFields).toContain('project_status_mapping_id');
+      expect(await restricted.source.options.taskStatuses(project.projectId, project.phaseId)).toEqual([]);
+      expect(await restricted.source.editTask({ taskId: defaultTask.id, changes: { project_status_mapping_id: global } }))
+        .toMatchObject({ ok: false, code: 'refused' });
+      expect(nativeEdit).toHaveBeenCalledTimes(1);
 
       await changeRedactions([]);
-      await edit({ project_status_mapping_id: scoped }, receipt.revision, receipt.taskUpdatedAt);
+      await edit({ project_status_mapping_id: scoped }, saved.revision, saved.taskUpdatedAt);
       expect((await getCoManagedProjectTaskSnapshot(db, actor(), scopedTask)).values.project_status_mapping_id).toBe(scoped);
 
       // Read both directions under today's policy, including changes recorded before it tightened.

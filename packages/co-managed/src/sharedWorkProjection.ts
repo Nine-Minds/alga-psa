@@ -89,6 +89,8 @@ export const CO_MANAGED_PHASE_NAME_ALIASES = PHASE_NAME_ALIASES;
 const CO_MANAGED_NOTIFICATION_CONVERSATION_ALIASES = [...coManagedConversationBodySources, 'comments', 'comment', 'comment_content', 'comments.content', 'comment_threads', 'ticket_conversation'] as const;
 const CO_MANAGED_NOTIFICATION_AUTHOR_ALIASES = [...coManagedConversationAuthorSources, 'actor_organization_name', 'organization_name', 'author_name', 'comments.author'] as const;
 /** Source aliases belong to the value, so every composite inherits the same redactions. */
+export const CO_MANAGED_TICKET_SUBCATEGORY_ALIASES = ['subcategory', 'subcategory_id', 'subcategory_name', 'tickets.subcategory_id', 'subcategories'] as const;
+
 const CO_MANAGED_NOTIFICATION_SOURCES = {
   ticketTitle: ['title', 'ticket_title', 'tickets.title', 'ticket.title', 'tickets'],
   ticketNumber: ['ticket_number', 'tickets.ticket_number', 'tickets'],
@@ -107,7 +109,7 @@ const CO_MANAGED_NOTIFICATION_SOURCES = {
   status: ['status', 'status_id', 'status_name', 'tickets.status_id', 'statuses'],
   board: ['board', 'board_id', 'board_name', 'tickets.board_id', 'boards'],
   category: ['category', 'categories', 'category_id', 'category_name', 'tickets.category_id'],
-  subcategory: ['subcategory', 'subcategory_id', 'subcategory_name', 'tickets.subcategory_id', 'subcategories'],
+  subcategory: CO_MANAGED_TICKET_SUBCATEGORY_ALIASES,
   ticketUrl: ['tickets', 'ticket_id', 'tickets.ticket_id'],
   description: ['description', 'tickets.description', 'ticket_description', 'attributes.description', 'tickets.attributes.description'],
 } as const;

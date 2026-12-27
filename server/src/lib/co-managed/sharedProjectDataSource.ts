@@ -159,7 +159,10 @@ export function createCoManagedSharedProjectDataSource(deps: CoManagedSharedProj
     if (refusedFields.length) return { ok: false, code: 'refused', refusedFields };
     if (!Object.keys(changes).length) return { ok: true, task: toTask(row) as never };
     const baseline = baselines.get(request.taskId);
-    if (!baseline || baseline.revision === null) return { ok: false, code: 'not_found', message: 'Assign this task to edit it' };
+    if (!baseline || baseline.revision === null) {
+      if (row.reference?.isAssigned === false) return { ok: false, code: 'not_found', message: 'Assign this task to edit it' };
+      return { ok: false, code: 'failed', message: 'This task cannot be edited.' };
+    }
     if (baseline.taskUpdatedAt === null) return { ok: false, code: 'refused', refusedFields: Object.keys(changes) };
 
     const patch: Record<string, string | null> = {};

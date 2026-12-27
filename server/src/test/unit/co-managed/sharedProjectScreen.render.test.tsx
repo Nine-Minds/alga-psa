@@ -201,6 +201,29 @@ describe('shared project screen renders through the real provider stack', () => 
     expect(document.querySelector('[draggable="true"]')).not.toBeNull();
   });
 
+  it.each([false, true])('renames a task without selecting a replacement for a masked status (hidden control: %s)', async hideStatus => {
+    h.search = `taskId=${TASK_ID}`;
+    h.read.tasks[0].statusMappingId = null;
+    if (hideStatus) {
+      h.read.hiddenTaskFields = ['project_status_mapping_id'];
+      h.read.statuses = [];
+    }
+    h.edit = vi.fn(async () => ({ success: true, receipt: { revision: 2, taskUpdatedAt: '2026-10-02T10:00:00.000Z' } }));
+    await renderRoute();
+    const input = await screen.findByDisplayValue('Patch servers', {}, { timeout: 8000 });
+    const status = document.getElementById('task-status-select');
+    if (hideStatus) expect.soft(status).toBeNull();
+    else {
+      expect(status).toBeEnabled();
+      expect(status).toHaveTextContent('Select status');
+    }
+    fireEvent.change(input, { target: { value: 'Patch all servers' } });
+    fireEvent.click(document.getElementById('task-form-submit') ?? screen.getByRole('button', { name: /update|save/i }));
+    await waitFor(() => expect(h.edit).toHaveBeenCalledExactlyOnceWith('c', 'r', TASK_ID, expect.objectContaining({
+      patch: { task_name: 'Patch all servers' },
+    })));
+  });
+
   it('an admitted edit from the drawer reports success, shows the new name, and reaches no native action', async () => {
     h.search = `taskId=${TASK_ID}`;
     h.edit = vi.fn(async () => ({ success: true, receipt: { revision: 2, taskUpdatedAt: '2026-10-02T10:00:00.000Z' } }));

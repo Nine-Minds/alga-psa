@@ -42,8 +42,13 @@ export function projectCoManagedProjectTaskReference(redactions: readonly string
   }, [REFERENCE_RESOURCE]);
 }
 
-export function projectCoManagedProjectTaskReferenceSummary(redactions: readonly string[], row: CoManagedProjectTaskReference | undefined): CoManagedProjectTaskReferenceSummary | null {
-  const projected = projectCoManagedProjectTaskReference(redactions, row);
+export function projectCoManagedProjectTaskReferenceSummary(redactions: readonly string[], row: CoManagedProjectTaskReference | undefined,
+  { includeUnassigned = false }: { includeUnassigned?: boolean } = {}): CoManagedProjectTaskReferenceSummary | null {
+  const projected = !row && includeUnassigned
+    ? projectCoManagedRow(redactions, CO_MANAGED_TASK_REFERENCE_FIELDS, {
+      referenceId: null, revision: null, isAssigned: false, assigneeName: null, assignedToMe: null,
+    }, [REFERENCE_RESOURCE])
+    : projectCoManagedProjectTaskReference(redactions, row);
   if (!projected) return null;
   const { referenceId: _referenceId, ...summary } = projected;
   return summary;

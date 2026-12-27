@@ -5,6 +5,7 @@ import { assertCoManagedOperationalWrite, isCoManagedLifecycleError } from '@alg
 import { applyPriorityKindFilter, boardFieldKind, findBoardFieldProblems, loadBoard, translateStandardCategoryForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
 import { CoManagedSharedWorkError, isCoManagedUuid, snapshotCoManagedSessionActor, assertCoManagedSessionUnexpired, type CoManagedSessionActor } from './sharedWorkIdentity';
+import { CO_MANAGED_TICKET_SUBCATEGORY_ALIASES } from './sharedWorkProjection';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 import { ensureCoManagedActorReference } from './actorReferences';
 
@@ -50,13 +51,14 @@ export class CoManagedTicketEditError extends Error {
   }
 }
 const fields: CoManagedTicketEditField[] = ['title', 'url', 'status_id', 'priority_id', 'due_date', 'response_state', 'description', 'category_id'];
-const fieldSources: Record<CoManagedTicketEditField, string[]> = {
+const fieldSources: Record<CoManagedTicketEditField | 'subcategory_id', readonly string[]> = {
   title: ['title', 'tickets.title'], url: ['url', 'tickets.url'], due_date: ['due_date', 'tickets.due_date'],
   response_state: ['response_state', 'tickets.response_state'],
   status_id: ['status', 'status_id', 'status_name', 'tickets.status_id', 'statuses'],
   priority_id: ['priority', 'priority_id', 'priority_name', 'tickets.priority_id', 'priorities'],
   description: ['description', 'attributes', 'tickets.attributes', 'tickets.description'],
   category_id: ['category', 'category_id', 'category_name', 'tickets.category_id', 'categories'],
+  subcategory_id: CO_MANAGED_TICKET_SUBCATEGORY_ALIASES,
 };
 /** `description` is not a column: it lives inside the native `attributes` document. */
 function attributesDescription(attributes: unknown): string | null {
@@ -67,7 +69,7 @@ function attributesDescription(attributes: unknown): string | null {
 const fieldValue = (row: any, field: CoManagedTicketEditField): string | null =>
   field === 'description' ? attributesDescription(row.attributes) : normalizeValue(row[field]);
 const normalizeValue = (value: unknown): string | null => value == null ? null : value instanceof Date ? value.toISOString() : String(value);
-const hidden = (context: CoManagedSharedWorkContext, field: CoManagedTicketEditField) => isCoManagedReadFieldHidden(context.redactedFields, fieldSources[field]);
+const hidden = (context: CoManagedSharedWorkContext, field: keyof typeof fieldSources) => isCoManagedReadFieldHidden(context.redactedFields, fieldSources[field]);
 function ticketResource(input: CoManagedSharedResource): CoManagedSharedResource {
   if (!input || input.kind !== 'ticket' || ![input.tenant, input.relationshipId, input.id].every(isCoManagedUuid)) throw new CoManagedSharedWorkError();
   return { kind: 'ticket', tenant: input.tenant.toLowerCase(), relationshipId: input.relationshipId.toLowerCase(), id: input.id.toLowerCase() };
@@ -103,11 +105,18 @@ function snapshotRequest(input: CoManagedTicketEditRequest): CoManagedTicketEdit
  * the one locked for this edit, so the attributes merge cannot lose a concurrent
  * customer change (e.g. the watch list). Changing the category clears the
  * subcategory, which is only valid under the previous parent. */
-function toNativePatch(patch: CoManagedTicketEditPatch, row: any): CoManagedNativeTicketPatch {
+function toAuthorizedNativePatch(context: CoManagedSharedWorkContext, readContext: CoManagedSharedWorkContext,
+  patch: CoManagedTicketEditPatch, row: any): CoManagedNativeTicketPatch {
   const { description, category_id, ...rest } = patch;
   const native: CoManagedNativeTicketPatch = { ...rest };
   if (description !== undefined) native.attributes = { ...(row.attributes && typeof row.attributes === 'object' ? row.attributes : {}), description };
-  if (category_id !== undefined) { native.category_id = category_id; if (category_id !== row.category_id) native.subcategory_id = null; }
+  if (category_id !== undefined) {
+    native.category_id = category_id;
+    if (category_id !== row.category_id) {
+      if (hidden(context, 'subcategory_id') || hidden(readContext, 'subcategory_id')) throw new CoManagedSharedWorkError();
+      native.subcategory_id = null;
+    }
+  }
   return native;
 }
 
@@ -121,8 +130,7 @@ async function editableFields(context: CoManagedSharedWorkContext, readContext: 
   const settings = await tenantDb(context.trx, context.resource.tenant).table('ticket_bundle_settings')
     .where('master_ticket_id', context.resource.id).forShare().first('mode');
   // The editable fields are the intersection of the read and update decisions.
-  const redactedFields = [...context.redactedFields, ...readContext.redactedFields];
-  return fields.filter(field => !isCoManagedReadFieldHidden(redactedFields, fieldSources[field]) &&
+  return fields.filter(field => !hidden(context, field) && !hidden(readContext, field) &&
     (!['status_id', 'priority_id'].includes(field) || (!row.master_ticket_id && settings?.mode !== 'sync_updates')));
 }
 async function readEditor(context: CoManagedSharedWorkContext, editable: CoManagedTicketEditField[] = []): Promise<CoManagedTicketEditorState> {
@@ -258,7 +266,8 @@ export async function checkCoManagedTicketClosure<Result>(db: Knex, inputActor: 
       if (!target) throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
       const current = row.status_id && await tenantDb(context.trx, resource.tenant).table('statuses')
         .where({ status_id: row.status_id }).forShare().first('is_closed');
-      const effective = { ...row, ...toNativePatch(await normalizeBoardFields(context, row, patch), row) };
+      const normalizedPatch = await normalizeBoardFields(context, row, patch);
+      const effective = { ...row, ...toAuthorizedNativePatch(context, readContext, normalizedPatch, row) };
       const result = await evaluate(context, target.is_closed && !current?.is_closed ? {
         ticket_id: resource.id,
         board_id: row.board_id,
@@ -300,6 +309,7 @@ export async function editCoManagedTicket(db: Knex, inputActor: CoManagedSession
           throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
         }
         const normalizedPatch = await normalizeBoardFields(context, row, request.patch);
+        const nativePatch = toAuthorizedNativePatch(context, readContext, normalizedPatch, row);
         const actorReferenceId = await ensureCoManagedActorReference(context);
         const assertWriteAuthority = async (trx: Knex.Transaction) => {
           if (trx !== context.trx) throw new CoManagedSharedWorkError();
@@ -307,7 +317,7 @@ export async function editCoManagedTicket(db: Knex, inputActor: CoManagedSession
           await assertCoManagedOperationalWrite(trx, resource.tenant);
         };
         await assertWriteAuthority(context.trx);
-        await apply({ ...context, actorReferenceId, assertWriteAuthority }, toNativePatch(normalizedPatch, row));
+        await apply({ ...context, actorReferenceId, assertWriteAuthority }, nativePatch);
         // write-admission: exempt — append-only receipt of the edit, admitted by assertWriteAuthority above
         const [receipt] = await owner.table('co_management_command_receipts').insert({ tenant: resource.tenant, operation_id: request.operationId,
           relationship_id: resource.relationshipId, resource_type: 'ticket', resource_id: resource.id, actor_tenant: actor.tenant,

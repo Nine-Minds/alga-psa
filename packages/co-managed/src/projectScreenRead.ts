@@ -3,11 +3,11 @@ import { tenantDb } from '@alga-psa/db';
 import { withCoManagedSharedWork, type CoManagedSharedResource } from './sharedWork';
 import { snapshotCoManagedSessionActor, isCoManagedUuid, CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { isCoManagedTaskResourceHidden, coManagedTaskFieldAliases, CO_MANAGED_PROJECT_FIELD_SOURCE, CO_MANAGED_PHASE_FIELD_SOURCE,
+import { isCoManagedTaskResourceHidden, CO_MANAGED_PROJECT_FIELD_SOURCE, CO_MANAGED_PHASE_FIELD_SOURCE,
   CO_MANAGED_TASK_FIELD_SOURCE, projectCoManagedRow } from './sharedWorkProjection';
 import { CO_MANAGED_PROJECT_COLUMNS as projectColumns, CO_MANAGED_PHASE_COLUMNS as phaseColumns,
   CO_MANAGED_TASK_COLUMNS as taskColumns, CO_MANAGED_STATUS_MAPPING_COLUMNS as statusColumns,
-  canExposeCoManagedPhaseStatusMappings, projectCoManagedProjectCollaboration, coManagedHiddenColumns, coManagedProjectFamilyMask } from './projectFieldMask';
+  canExposeCoManagedPhaseStatusMappings, coManagedTaskChangeAliases, projectCoManagedProjectCollaboration, coManagedHiddenColumns, coManagedProjectFamilyMask } from './projectFieldMask';
 import { projectCoManagedProjectTaskReferenceSummary, readCoManagedProjectTaskReferences, type CoManagedProjectTaskReferenceSummary } from './projectTaskReference';
 import { readCoManagedCustomerOrganizationName } from './projectTaskQueue';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
@@ -50,12 +50,10 @@ export const CO_MANAGED_SCREEN_TASK_FIELDS = [
   'checklist_items', 'tags', 'resources', 'dependencies', 'ticket_links',
 ] as const;
 
-const fieldAliases = coManagedTaskFieldAliases;
-
 /** Task fields the reader's redactions hide. A hidden status hides `project_status_mapping_id`. */
 export function coManagedHiddenTaskFields(redactedFields: readonly string[]): string[] {
   if (isCoManagedTaskResourceHidden(redactedFields)) return [...CO_MANAGED_SCREEN_TASK_FIELDS];
-  return CO_MANAGED_SCREEN_TASK_FIELDS.filter(field => isCoManagedReadFieldHidden(redactedFields, fieldAliases(field)));
+  return CO_MANAGED_SCREEN_TASK_FIELDS.filter(field => isCoManagedReadFieldHidden(redactedFields, coManagedTaskChangeAliases(field)));
 }
 
 const iso = (value: unknown): string => value instanceof Date ? value.toISOString() : new Date(value as string).toISOString();
@@ -179,7 +177,7 @@ export async function getCoManagedSharedProjectScreen(db: Knex, inputActor: CoMa
           }, CO_MANAGED_TASK_FIELD_SOURCE.resource);
           if (!projected?.taskId || projected.taskName == null) continue;
           tasks.push({ ...projected, taskId: projected.taskId, taskName: projected.taskName,
-            reference: projectCoManagedProjectTaskReferenceSummary(context.redactedFields, reference),
+            reference: projectCoManagedProjectTaskReferenceSummary(redacted, reference, { includeUnassigned: true }),
           });
         }
         after = page[page.length - 1].task_id;

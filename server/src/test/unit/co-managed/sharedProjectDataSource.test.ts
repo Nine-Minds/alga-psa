@@ -196,9 +196,22 @@ describe('shared project editTask', () => {
     expect(edit).toHaveBeenLastCalledWith('t1', expect.objectContaining({ expectedRevision: 4, expectedTaskUpdatedAt: '2026-10-02T10:00:00.000Z' }));
   });
 
-  it('a task with no MSP reference is not editable', async () => {
-    const { source, edit } = build();
+  it.each([true, null])('refuses edits with a hidden revision when assignment presence is %s', async isAssigned => {
+    const data = read();
+    data.tasks[0].reference = { revision: null, isAssigned, assigneeName: null, assignedToMe: null };
+    const { source, edit } = build(data);
+    const result = await source.editTask({ taskId: 't1', changes: { task_name: 'New title' } });
+    expect(result).toMatchObject({ ok: false, code: 'failed', message: 'This task cannot be edited.' });
+    expect(await source.tasks.updateStatus('t1', 'm2')).toEqual({ actionError: 'This task cannot be edited.' });
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it('preserves the assignment prompt for a confirmed unassigned task', async () => {
+    const data = read();
+    data.tasks[1].reference = { revision: null, isAssigned: false, assigneeName: null, assignedToMe: null };
+    const { source, edit } = build(data);
     expect(await source.editTask({ taskId: 't2', changes: { task_name: 'x' } })).toEqual({ ok: false, code: 'not_found', message: 'Assign this task to edit it' });
+    expect(await source.tasks.updateStatus('t2', 'm2')).toEqual({ actionError: 'Assign this task to edit it' });
     expect(edit).not.toHaveBeenCalled();
   });
 
@@ -237,7 +250,9 @@ describe('shared project editTask', () => {
     const edit = vi.fn(async () => ({ success: true as const, receipt: { revision: 4, taskUpdatedAt: '2026-10-02T10:00:00.000Z' } }));
     const { source } = build({}, edit);
     const task = await source.tasks.updateStatus('t1', 'm2', null, null);
-    expect(edit).toHaveBeenCalledWith('t1', expect.objectContaining({ expectedRevision: 3, patch: { project_status_mapping_id: 'm2' } }));
+    expect(edit).toHaveBeenCalledExactlyOnceWith('t1', expect.objectContaining({
+      expectedRevision: 3, expectedTaskUpdatedAt: '2026-10-01T10:00:00.000Z', patch: { project_status_mapping_id: 'm2' },
+    }));
     expect(task).toMatchObject({ project_status_mapping_id: 'm2' });
     expect(nativeCalls.n).toBe(0);
   });
