@@ -2721,6 +2721,7 @@
         "description": "Voer hierdie werkruimte se rekords en lêers uit as ’n AMP-pakket, ’n CSV-ZIP of albei. Aflaaie verval ná sewe dae. Geheime word uitgesluit. Om na ’n nuwe werkruimte te trek, sluit lêers in en laai die AMP {{version}}-pakket daar op onder Instellings > Invoer/uitvoer.",
         "activeExplanation": "Net een uitvoer loop op ’n slag. Wag dat die huidige een klaarmaak, of kanselleer dit.",
         "progress": "{{entity}} · {{rows}} rekords · {{files}} lêers",
+        "progressPdfs": "Skep tans faktuur-PDF’s: {{done}} van {{total}}",
         "empty": {
           "title": "Nog geen uitvoere nie",
           "amp": "AMP is ’n gevalideerde argief van rekords en lêers. ’n Administrateur kan ’n AMP {{version}}-pakket met lêers in ’n nuwe werkruimte invoer. Die uitvoer sê wat sou agterbly.",
@@ -2768,6 +2769,7 @@
         "formatHelp": "Kies AMP {{version}} met lêers om die data in ’n nuwe werkruimte in te voer. CSV gee een sigblad per rekordtipe en kan nie weer ingevoer word nie.",
         "includeFilesLabel": "Sluit lêers in",
         "includeFilesHelp": "Die inhoud van dokumente en aanhegsels reis saam met die rekords. Skakel dit af vir ’n uitvoer van net die rekords.",
+        "invoicePdfs": "Gefinaliseerde fakture en kredietnotas sonder ’n gestoorde PDF: {{number}}. Die uitvoer skep vir elkeen ’n PDF en merk dit as geskep vir die uitvoer, wat ekstra tyd neem.",
         "start": "Begin uitvoer",
         "starting": "Begin tans…"
       },
@@ -2784,6 +2786,15 @@
         "exclusions": "Uit hierdie uitvoer gelaat",
         "downloads": "Aflaaigeskiedenis",
         "noDownloads": "Niemand het hierdie uitvoer nog afgelaai nie."
+      },
+      "invoicePdfs": {
+        "title": "PDF’s van gefinaliseerde fakture en kredietnotas",
+        "stored": "Die PDF wat saam met die faktuur gestoor is, onveranderd",
+        "rendered": "Op {{date}} vir hierdie uitvoer geskep, omdat geen gestoor was nie. Dit kan verskil van wat die kliënt ontvang het, en die lêernaam sê so.",
+        "missing": "Geen PDF: geen was gestoor nie, en geen kon geskep word nie. Voer weer uit om nog ’n keer te probeer.",
+        "missingList": "Sonder ’n PDF",
+        "showAll": "Wys al {{number}}",
+        "showFirst": "Wys net die eerste {{number}}"
       },
       "exclusionReasons": {
         "secret": "Geheime, nooit uitgevoer nie",
@@ -2833,6 +2844,8 @@
         "AUDIT_SECURITY_WITHHELD": "Ouditlogboekinskrywings wat om sekuriteitsredes uitgelaat is en nooit uitgevoer word nie ({{count}}): {{fields}}.",
         "AUDIT_ENTRIES_NOT_CARRIED": "Ouditlogboekinskrywings wat in die uitgevoerde werkruimte bly ({{count}}): {{fields}}.",
         "AUDIT_DETAILS_WITHHELD": "Ouditlogboekinskrywings wat sonder sommige van hul besonderhede saamreis ({{count}}): tegniese verwysings, vervangde faktuurlyne en velde met ’n naam wat op ’n geheim dui, bly agter.",
+        "INVOICE_PDFS_RENDERED": "Gefinaliseerde fakture en kredietnotas sonder ’n gestoorde PDF ({{count}}): die uitvoer bevat een wat daarvoor geskep is en wat kan verskil van wat die kliënt ontvang het.",
+        "INVOICE_PDF_MISSING": "’n Gefinaliseerde faktuur of kredietnota reis sonder ’n PDF: geen was gestoor nie, en geen kon geskep word nie.",
         "unknown": "Hierdie pakket rapporteer 'n uitsluiting wat hierdie weergawe nie beskryf nie: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: die rekords reis saam, maar sommige van hul faktureringsbesonderhede nie. Daardie besonderhede bly in die uitgevoerde werkruimte.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} dokumentvouer(s) van rekords wat geskrap is of nie in hierdie uitvoer is nie, is weggelaat."

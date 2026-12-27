@@ -2721,6 +2721,7 @@
         "description": "Exportera arbetsytans poster och filer som ett AMP-paket, en CSV-ZIP eller båda. Nedladdningar upphör att gälla efter sju dagar. Hemligheter undantas. Om du ska flytta till en ny arbetsyta tar du med filerna och laddar upp AMP {{version}}-paketet där under Inställningar > Import/export.",
         "activeExplanation": "En export körs i taget. Vänta tills den pågående är klar, eller avbryt den.",
         "progress": "{{entity}} · {{rows}} poster · {{files}} filer",
+        "progressPdfs": "Skapar PDF-filer för fakturor: {{done}} av {{total}}",
         "empty": {
           "title": "Inga exporter än",
           "amp": "AMP är ett validerat arkiv med poster och filer. En administratör kan importera ett AMP {{version}}-paket med filer till en ny arbetsyta. Exporten anger vad som skulle bli kvar.",
@@ -2768,6 +2769,7 @@
         "formatHelp": "Välj AMP {{version}} med filer för att importera data till en ny arbetsyta. CSV ger ett kalkylblad per posttyp och kan inte importeras igen.",
         "includeFilesLabel": "Ta med filer",
         "includeFilesHelp": "Innehållet i dokument och bilagor följer med posterna. Stäng av det här för en export med bara poster.",
+        "invoicePdfs": "Slutförda fakturor och kreditfakturor utan sparad PDF: {{number}}. Exporten skapar en PDF för var och en och märker den som skapad för exporten, vilket tar extra tid.",
         "start": "Starta export",
         "starting": "Startar…"
       },
@@ -2784,6 +2786,15 @@
         "exclusions": "Utanför den här exporten",
         "downloads": "Nedladdningshistorik",
         "noDownloads": "Ingen har laddat ner den här exporten än."
+      },
+      "invoicePdfs": {
+        "title": "PDF-filer för slutförda fakturor och kreditfakturor",
+        "stored": "PDF-filen som sparats med fakturan, oförändrad",
+        "rendered": "Skapad för den här exporten {{date}}, eftersom ingen var sparad. Den kan skilja sig från det som kunden fick, och filnamnet anger det.",
+        "missing": "Ingen PDF: ingen var sparad och ingen kunde skapas. Kör exporten igen för att göra ett nytt försök.",
+        "missingList": "Utan PDF",
+        "showAll": "Visa alla {{number}}",
+        "showFirst": "Visa bara de första {{number}}"
       },
       "exclusionReasons": {
         "secret": "Hemligheter, exporteras aldrig",
@@ -2833,6 +2844,8 @@
         "AUDIT_SECURITY_WITHHELD": "Poster i granskningsloggen som utelämnats av säkerhetsskäl och aldrig exporteras ({{count}}): {{fields}}.",
         "AUDIT_ENTRIES_NOT_CARRIED": "Poster i granskningsloggen som finns kvar i den exporterade arbetsytan ({{count}}): {{fields}}.",
         "AUDIT_DETAILS_WITHHELD": "Poster i granskningsloggen som följer med utan vissa uppgifter ({{count}}): tekniska referenser, ersatta fakturarader och fält vars namn tyder på en hemlighet utelämnas.",
+        "INVOICE_PDFS_RENDERED": "Slutförda fakturor och kreditfakturor utan sparad PDF ({{count}}): exporten innehåller en som skapats för den och som kan skilja sig från det som kunden fick.",
+        "INVOICE_PDF_MISSING": "En slutförd faktura eller kreditfaktura följer med utan PDF: ingen var sparad och ingen kunde skapas.",
         "unknown": "Det här paketet rapporterar en uteslutning som den här versionen inte beskriver: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: posterna följer med, men inte alla deras faktureringsuppgifter. De uppgifterna finns kvar i den exporterade arbetsytan.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} dokumentmapp(ar) för poster som har raderats eller inte finns i den här exporten utelämnades."

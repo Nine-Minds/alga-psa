@@ -24,6 +24,7 @@ import type {
   TenantExportExclusion,
   TenantExportFailureCode,
   TenantExportLimitOverage,
+  TenantExportProgress,
   TenantExportState,
   TenantImportBlocker,
   TenantImportFailedRecord,
@@ -1961,6 +1962,8 @@ export const EXPORT_EXCLUSION_COPY = {
   AUDIT_SECURITY_WITHHELD: 'Audit log entries left out for security, which are never exported ({{count}}): {{fields}}.',
   AUDIT_ENTRIES_NOT_CARRIED: 'Audit log entries that stay in the exported workspace ({{count}}): {{fields}}.',
   AUDIT_DETAILS_WITHHELD: 'Audit log entries that travel without some of their details ({{count}}): technical references, replaced invoice lines and fields named like a secret stay behind.',
+  INVOICE_PDFS_RENDERED: 'Finalized invoices and credit notes that had no stored PDF ({{count}}): the export holds one that was made for it and may differ from what the client received.',
+  INVOICE_PDF_MISSING: 'A finalized invoice or credit note travels without a PDF: none was stored, and none could be made.',
   FOLDER_OWNER_UNAVAILABLE: '{{count}} document folder(s) of records that are deleted or not in this export were left out.',
   PRODUCT_ARTIFACTS: 'Excluded {{count}} export or migration files.',
   MANAGED_ROLES: '{{count}} role(s) managed by the system were left out. The destination creates them when the feature that uses them is set up.',
@@ -1974,7 +1977,7 @@ export const EXPORT_EXCLUSION_COPY = {
 
 const ARRIVAL_CODES = ['ARRIVES_UNSCHEDULED', 'ARRIVES_CANCELLED', 'ARRIVES_ENDED', 'ARRIVES_OFF', 'ARRIVES_PAUSED', 'ARRIVES_AS_HISTORY', 'ARRIVES_AS_AUDIT_HISTORY'];
 const AUDIT_GROUP_CODES: ReadonlySet<string> = new Set(['AUDIT_SECURITY_WITHHELD', 'AUDIT_ENTRIES_NOT_CARRIED']);
-const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', 'PART_NOT_CARRIED', 'AUDIT_DETAILS_WITHHELD', ...AUDIT_GROUP_CODES, ...ARRIVAL_CODES]);
+const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', 'PART_NOT_CARRIED', 'AUDIT_DETAILS_WITHHELD', 'INVOICE_PDFS_RENDERED', ...AUDIT_GROUP_CODES, ...ARRIVAL_CODES]);
 const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'BILLING_DETAILS_NOT_CARRIED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'PART_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', ...ARRIVAL_CODES]);
 
 /** The statements that name a business area. An older export names some by a word that is a record type today. */
@@ -2144,6 +2147,24 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
   // records a missing record type leaves in the package.
   const number = code === 'DOMAIN_NOT_PROVISIONED' ? exclusion.count : (exclusion.occurrences ?? 1) > 1 ? exclusion.occurrences : undefined;
   return number ? `${message} (${number})` : message;
+}
+
+/** What a running export is doing right now, for the list and for its own page. */
+export function exportProgressMessage(progress: TenantExportProgress | null, translate: MigrationTranslate, locale: string): string | null {
+  if (!progress?.entity) return null;
+  if (progress.pdfs && progress.pdfs.done < progress.pdfs.total) {
+    return translate('importExport.export.home.progressPdfs', {
+      defaultValue: 'Making invoice PDFs: {{done}} of {{total}}',
+      done: formatMigrationCount(progress.pdfs.done, locale),
+      total: formatMigrationCount(progress.pdfs.total, locale),
+    });
+  }
+  return translate('importExport.export.home.progress', {
+    defaultValue: '{{entity}} · {{rows}} records · {{files}} files',
+    entity: migrationEntityLabel(progress.entity, translate),
+    rows: formatMigrationCount(progress.rows, locale),
+    files: formatMigrationCount(progress.files, locale),
+  });
 }
 
 /** Whether a finished export can be imported into another workspace, stated before anyone relies on it. */

@@ -2721,6 +2721,7 @@
         "description": "Export this workspace’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. To move to a new workspace, include files, then upload the AMP {{version}} package there under Settings > Import/export.",
         "activeExplanation": "One export runs at a time. Wait for the current one to finish, or cancel it.",
         "progress": "{{entity}} · {{rows}} records · {{files}} files",
+        "progressPdfs": "Making invoice PDFs: {{done}} of {{total}}",
         "empty": {
           "title": "No exports yet",
           "amp": "AMP is a validated archive of records and files. An administrator can import an AMP {{version}} package with files into a new workspace. The export says what would stay behind.",
@@ -2768,6 +2769,7 @@
         "formatHelp": "Choose AMP {{version}} with files to import the data into a new workspace. CSV provides one spreadsheet per record type and cannot be imported back.",
         "includeFilesLabel": "Include files",
         "includeFilesHelp": "Document and attachment bytes travel with the records. Turn this off for a records-only export.",
+        "invoicePdfs": "Finalized invoices and credit notes without a stored PDF: {{number}}. The export makes a PDF for each and marks it as made for the export, which takes extra time.",
         "start": "Start export",
         "starting": "Starting…"
       },
@@ -2784,6 +2786,15 @@
         "exclusions": "Left out of this export",
         "downloads": "Download history",
         "noDownloads": "No one has downloaded this export yet."
+      },
+      "invoicePdfs": {
+        "title": "PDFs of finalized invoices and credit notes",
+        "stored": "The PDF stored with the invoice, unchanged",
+        "rendered": "Made for this export on {{date}}, because none was stored. It may differ from what the client received, and its file name says so.",
+        "missing": "No PDF: none was stored, and none could be made. Run the export again to try once more.",
+        "missingList": "Without a PDF",
+        "showAll": "Show all {{number}}",
+        "showFirst": "Show the first {{number}} only"
       },
       "exclusionReasons": {
         "secret": "Secrets, never exported",
@@ -2833,6 +2844,8 @@
         "AUDIT_SECURITY_WITHHELD": "Audit log entries left out for security, which are never exported ({{count}}): {{fields}}.",
         "AUDIT_ENTRIES_NOT_CARRIED": "Audit log entries that stay in the exported workspace ({{count}}): {{fields}}.",
         "AUDIT_DETAILS_WITHHELD": "Audit log entries that travel without some of their details ({{count}}): technical references, replaced invoice lines and fields named like a secret stay behind.",
+        "INVOICE_PDFS_RENDERED": "Finalized invoices and credit notes that had no stored PDF ({{count}}): the export holds one that was made for it and may differ from what the client received.",
+        "INVOICE_PDF_MISSING": "A finalized invoice or credit note travels without a PDF: none was stored, and none could be made.",
         "unknown": "This package reports an exclusion this version does not describe: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: the records travel, but some of their billing details do not. Those details stay in the exported workspace.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} document folder(s) of records that are deleted or not in this export were left out."

@@ -2721,6 +2721,7 @@
         "description": "Exportieren Sie die Datensätze und Dateien dieses Arbeitsbereichs als AMP-Paket, als CSV-ZIP oder beides. Downloads laufen nach sieben Tagen ab. Geheimnisse sind ausgeschlossen. Für den Umzug in einen neuen Arbeitsbereich schließen Sie die Dateien ein und laden dort das AMP-{{version}}-Paket unter Einstellungen > Import/Export hoch.",
         "activeExplanation": "Es läuft immer nur ein Export. Warten Sie, bis der aktuelle fertig ist, oder brechen Sie ihn ab.",
         "progress": "{{entity}} · {{rows}} Datensätze · {{files}} Dateien",
+        "progressPdfs": "Rechnungs-PDFs werden erstellt: {{done}} von {{total}}",
         "empty": {
           "title": "Noch keine Exporte",
           "amp": "AMP ist ein geprüftes Archiv aus Datensätzen und Dateien. Ein Administrator kann ein AMP-{{version}}-Paket mit Dateien in einen neuen Arbeitsbereich importieren. Der Export nennt, was zurückbleiben würde.",
@@ -2768,6 +2769,7 @@
         "formatHelp": "Wählen Sie AMP {{version}} mit Dateien, um die Daten in einen neuen Arbeitsbereich zu importieren. CSV liefert eine Tabelle pro Datensatztyp und kann nicht wieder importiert werden.",
         "includeFilesLabel": "Dateien einschließen",
         "includeFilesHelp": "Dokument- und Anhangsinhalte reisen mit den Datensätzen. Schalten Sie dies aus, um nur Datensätze zu exportieren.",
+        "invoicePdfs": "Finalisierte Rechnungen und Gutschriften ohne gespeichertes PDF: {{number}}. Der Export erstellt für jede ein PDF und kennzeichnet es als für den Export erstellt. Das dauert zusätzlich.",
         "start": "Export starten",
         "starting": "Wird gestartet…"
       },
@@ -2784,6 +2786,15 @@
         "exclusions": "Aus diesem Export ausgenommen",
         "downloads": "Download-Verlauf",
         "noDownloads": "Dieser Export wurde noch nicht heruntergeladen."
+      },
+      "invoicePdfs": {
+        "title": "PDFs finalisierter Rechnungen und Gutschriften",
+        "stored": "Das mit der Rechnung gespeicherte PDF, unverändert",
+        "rendered": "Am {{date}} für diesen Export erstellt, weil keines gespeichert war. Es kann von dem abweichen, was der Kunde erhalten hat; der Dateiname weist darauf hin.",
+        "missing": "Kein PDF: Es war keines gespeichert, und es konnte keines erstellt werden. Führen Sie den Export erneut aus, um es noch einmal zu versuchen.",
+        "missingList": "Ohne PDF",
+        "showAll": "Alle {{number}} anzeigen",
+        "showFirst": "Nur die ersten {{number}} anzeigen"
       },
       "exclusionReasons": {
         "secret": "Geheimnisse, werden nie exportiert",
@@ -2833,6 +2844,8 @@
         "AUDIT_SECURITY_WITHHELD": "Aus Sicherheitsgründen ausgelassene Einträge im Prüfprotokoll, die nie exportiert werden ({{count}}): {{fields}}.",
         "AUDIT_ENTRIES_NOT_CARRIED": "Einträge im Prüfprotokoll, die im exportierten Arbeitsbereich bleiben ({{count}}): {{fields}}.",
         "AUDIT_DETAILS_WITHHELD": "Einträge im Prüfprotokoll, denen im Export einige Angaben fehlen ({{count}}): Technische Verweise, ersetzte Rechnungspositionen und Felder, deren Name auf ein Geheimnis hinweist, bleiben zurück.",
+        "INVOICE_PDFS_RENDERED": "Finalisierte Rechnungen und Gutschriften ohne gespeichertes PDF ({{count}}): Der Export enthält ein dafür erstelltes PDF, das von dem abweichen kann, was der Kunde erhalten hat.",
+        "INVOICE_PDF_MISSING": "Eine finalisierte Rechnung oder Gutschrift ist ohne PDF im Export: Es war keines gespeichert, und es konnte keines erstellt werden.",
         "unknown": "Dieses Paket meldet einen Ausschluss, den diese Version nicht beschreibt: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: Die Datensätze werden übertragen, einige ihrer Abrechnungsangaben jedoch nicht. Diese Angaben bleiben im exportierten Arbeitsbereich.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} Dokumentordner von Datensätzen, die gelöscht wurden oder nicht in diesem Export enthalten sind, wurden ausgelassen."

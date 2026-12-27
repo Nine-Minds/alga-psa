@@ -195,6 +195,14 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
               <p className="mt-1 text-xs text-muted-foreground">
                 {t('importExport.export.dialog.includeFilesHelp', { defaultValue: 'Document and attachment bytes travel with the records. Turn this off for a records-only export.' })}
               </p>
+              {includeFiles && (estimate?.invoicePdfsToRender ?? 0) > 0 && (
+                <p id="tenant-export-invoice-pdfs-note" className="mt-1 text-xs text-muted-foreground">
+                  {t('importExport.export.dialog.invoicePdfs', {
+                    defaultValue: 'Finalized invoices and credit notes without a stored PDF: {{number}}. The export makes a PDF for each and marks it as made for the export, which takes extra time.',
+                    number: formatMigrationCount(estimate!.invoicePdfsToRender, i18n.language),
+                  })}
+                </p>
+              )}
             </div>
             <Switch
               id="tenant-export-include-files-switch"
