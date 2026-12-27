@@ -1,6 +1,9 @@
+import { appendFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runWithTenant } from "@alga-psa/db";
 import { ContractLineServiceConfigurationService } from "@alga-psa/billing/services/contractLineServiceConfigurationService";
+import { ensureTemplateLineSnapshot } from "@alga-psa/billing/actions/contractLineMappingActions";
+import { cloneContractLineToContract, cloneTemplateLineToContract } from "@alga-psa/billing/repositories/contractLineRepository";
 import { BillingEngine } from "@alga-psa/billing/lib/billing/billingEngine";
 import {
   afterAll,
@@ -44,8 +47,8 @@ process.env.DB_PORT =
   process.env.DB_PORT === "6432" ? "5432" : process.env.DB_PORT;
 
 const { repairTenant: repairMemberships } = createRequire(import.meta.url)(
-  "../../../../../server/migrations/20261226000000_repair_contract_line_service_configurations.cjs",
-) as { repairTenant(db: Knex, tenant: string): Promise<{ repaired: number; skippedPoolUsage: number; hourlyWithoutCurrentPrice: number }> };
+  "../../../../../server/migrations/20261227000000_persist_usage_pool_only_configurations.cjs",
+) as { repairTenant(db: Knex, tenant: string): Promise<{ repaired: number; repairedPoolUsage: number; existingUsageWithPool: number; hourlyWithoutCurrentPrice: number }> };
 
 let authenticatedTenant = "";
 let authenticatedUser = "";
@@ -843,17 +846,22 @@ describe("Contract simulator – migrated-schema integration", () => {
 
   it("charges pool-only Usage once before and after membership repair", async () => {
     const { db, tenantId: tenant, clientId } = context;
+    const record = (stage: string, values: unknown) => {
+      const path = process.env.CONTRACT_LINE_POOL_FIXTURE_EVIDENCE;
+      if (path) appendFileSync(path, `${JSON.stringify({ stage, values })}\n`);
+    };
     if (process.env.TEST_DB_BACKEND === "citus") {
       const { rows } = await db.raw(`
         SELECT logicalrelid::text AS name
         FROM pg_dist_partition
         WHERE logicalrelid IN ('contract_line_buckets'::regclass, 'contract_line_bucket_services'::regclass,
-          'contract_line_services'::regclass, 'contract_line_service_configuration'::regclass)
+          'contract_line_services'::regclass, 'contract_line_service_configuration'::regclass, 'contract_line_service_usage_config'::regclass)
         AND partmethod = 'h'
       `);
+      record("distributed fixture tables", rows);
       expect(rows.map(({ name }: { name: string }) => name).sort()).toEqual([
         "contract_line_bucket_services", "contract_line_buckets",
-        "contract_line_service_configuration", "contract_line_services",
+        "contract_line_service_configuration", "contract_line_service_usage_config", "contract_line_services",
       ]);
     }
     // Repair any dev seed memberships before creating this fixture's orphan.
@@ -898,16 +906,16 @@ describe("Contract simulator – migrated-schema integration", () => {
       contractId, clientContractId,
     }));
 
-    const compare = async (stage: string, { pool = true, explicitRate = null as number | null } = {}) => {
+    const compare = async (stage: string, { pool = true, explicitRate = null as number | null, targetLineId = lineId } = {}) => {
       const scenario = await snapshotContractToScenario(db, tenant, {
         contractId, clientContractId,
       });
-      const line = scenario.lines.find((row) => row.key === lineId)!;
+      const line = scenario.lines.find((row) => row.key === targetLineId)!;
       scenario.lines = [pool ? line : { ...line, pools: [] }];
       expect(line.services.map((service) => service.service_id).sort()).toEqual([ordinary, covered].sort());
       scenario.horizon = { start_date: `${start}T00:00:00Z`, period_count: 2 };
-      scenario.assumptions[assumptionKey(lineId, ordinary)] = { flat: 0, overrides: { 1: 4 } };
-      scenario.assumptions[assumptionKey(lineId, covered)] = { flat: 0, overrides: { 1: 5 } };
+      scenario.assumptions[assumptionKey(targetLineId, ordinary)] = { flat: 0, overrides: { 1: 4 } };
+      scenario.assumptions[assumptionKey(targetLineId, covered)] = { flat: 0, overrides: { 1: 5 } };
 
       const timing = {
         duePosition: "arrears" as const, servicePeriodStart: start, servicePeriodEnd: end,
@@ -917,7 +925,7 @@ describe("Contract simulator – migrated-schema integration", () => {
       const input = {
         clientId, billingPeriod: { tenant, startDate: start, endDate: end },
         line: {
-          client_contract_line_id: lineId, contract_line_id: lineId, client_contract_id: clientContractId,
+          client_contract_line_id: targetLineId, contract_line_id: targetLineId, client_contract_id: clientContractId,
           client_id: clientId, contract_line_name: line.contract_line_name, contract_line_type: "Usage",
           currency_code: "USD", billing_timing: "arrears" as const, is_active: true, start_date: start, end_date: null,
         },
@@ -936,6 +944,7 @@ describe("Contract simulator – migrated-schema integration", () => {
         liveSubtotal: liveCharges.reduce((sum, charge) => sum + charge.total, 0),
         simulatedSubtotal: simulated.periods.reduce((sum, period) => sum + period.subtotal, 0),
       };
+      record(stage, actual);
       const expectedUsage = [[ordinary, 4, 200, 800]];
       if (explicitRate !== null) expectedUsage.push([covered, 5, explicitRate, 5 * explicitRate]);
       const subtotal = 800 + (pool ? 300 : 0) + (explicitRate === null ? 0 : 5 * explicitRate);
@@ -967,12 +976,13 @@ describe("Contract simulator – migrated-schema integration", () => {
             tenant,
             knex: trx,
             normalizedSelectorInputs: [buildContractCadenceDueSelectionInput({
-              clientId, contractId, contractLineId: lineId,
+              clientId, contractId, contractLineId: targetLineId,
               windowStart: "2025-02-15T00:00:00Z", windowEnd: "2025-03-15T00:00:00Z",
             })],
           });
           expect(invoice, stage).not.toBeNull();
           const persisted = await trx("invoices").where({ tenant, invoice_id: invoice!.invoice_id }).first();
+          record(`${stage} persisted invoice`, { subtotal: persisted.subtotal, tax: persisted.tax, total: persisted.total_amount });
           expect([Number(persisted.subtotal), Number(persisted.tax), Number(persisted.total_amount)], stage)
             .toEqual([subtotal, 0, subtotal]);
           expect(simulated.periods.reduce((sum, period) => sum + period.total, 0), stage)
@@ -983,31 +993,89 @@ describe("Contract simulator – migrated-schema integration", () => {
       }
     };
 
-    const expectPoolOnly = async () => {
-      expect(await db("contract_line_service_configuration").where(identity)).toEqual([]);
+    const readCoverage = async (stage: string, repaired: boolean) => {
+      const configs = await db("contract_line_service_configuration").where(identity);
+      const typed = configs.length === 0 ? [] : await db("contract_line_service_usage_config")
+        .where({ tenant, config_id: configs[0].config_id });
+      record(`${stage} configuration rows`, { configs, typed });
+      expect(configs).toEqual(repaired ? [
+        expect.objectContaining({ configuration_type: "Usage", usage_pool_only: true, custom_rate: null }),
+      ] : []);
+      expect(typed).toEqual(repaired ? [
+        expect.objectContaining({ measurement_mode: "additive", base_rate: null }),
+      ] : []);
       expect(await db("contract_line_services").where(identity)).toHaveLength(1);
       const usage = await db("bucket_usage").where({ tenant, client_id: clientId, bucket_id: poolId }).first();
       expect([Number(usage?.minutes_used), Number(usage?.overage_minutes)]).toEqual([5, 3]);
+      return { configs, typed };
     };
 
-    await expectPoolOnly();
+    await readCoverage("before repair", false);
     await compare("before repair");
-    expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 0, skippedPoolUsage: 1 });
-    await expectPoolOnly();
+    await compare("before repair with pools disabled", { pool: false });
+    const repair = await repairMemberships(db, tenant);
+    record("repair counts", repair);
+    expect(repair).toMatchObject({ repaired: 1, repairedPoolUsage: 1 });
+    const repaired = await readCoverage("after repair", true);
     await compare("after repair");
-    expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 0, skippedPoolUsage: 1 });
-    await expectPoolOnly();
+    const rerun = await repairMemberships(db, tenant);
+    record("rerun counts", rerun);
+    expect(rerun).toMatchObject({ repaired: 0, repairedPoolUsage: 0 });
+    expect(await readCoverage("after rerun", true)).toEqual(repaired);
     await compare("after rerun");
-    await compare("without pools and still unconfigured", { pool: false });
+    await compare("after repair with pools disabled", { pool: false });
+
+    // With no authored Usage on the line, pool-disabled membership fallback
+    // still resolves the covered service's dated catalog price.
+    await db("contract_line_service_configuration").where({ tenant, config_id: ordinaryConfig })
+      .update({ usage_pool_only: true });
+    await compare("pool disabled on a line with only fallback Usage", { pool: false, explicitRate: 400 });
+    await db("contract_line_service_configuration").where({ tenant, config_id: ordinaryConfig })
+      .update({ usage_pool_only: false });
+
+    const templateId = uuidv4();
+    await db("contract_templates").insert({ tenant, template_id: templateId, template_name: "Usage pool template", currency_code: "USD" });
+    await ensureTemplateLineSnapshot(db, tenant, templateId, lineId);
+    const templateLineId = lineId;
+    expect(await db("contract_template_line_service_configuration")
+      .where({ tenant, template_line_id: templateLineId, service_id: covered }).first())
+      .toMatchObject({ usage_pool_only: true });
+    const successors = [
+      ["renewal clone", await cloneContractLineToContract(db, tenant, lineId, contractId, { unitPricingEffectiveDate: start })],
+      ["template round trip", await cloneTemplateLineToContract(db, tenant, contractId, templateLineId, { currencyCode: "USD" })],
+    ] as const;
+    for (const [stage, clone] of successors) {
+      const targetLineId = clone.contract_line_id;
+      const cfg = await db("contract_line_service_configuration")
+        .where({ tenant, contract_line_id: targetLineId, service_id: covered }).first();
+      expect(cfg).toMatchObject({ usage_pool_only: true, custom_rate: null });
+      expect(await db("contract_line_service_usage_config").where({ tenant, config_id: cfg.config_id }).first())
+        .toMatchObject({ base_rate: null });
+      const coveredActivity = { ...activity, contract_line_id: targetLineId };
+      await insertSupportedRows(db, "usage_tracking", [
+        { ...coveredActivity, tenant, usage_id: uuidv4(), client_id: clientId, invoiced: false },
+        { ...coveredActivity, tenant, usage_id: uuidv4(), client_id: clientId, invoiced: false, service_id: ordinary, quantity: 4 },
+      ]);
+      await db.transaction(async (trx) => {
+        expect(await adjustQuantityDraw(trx, tenant, clientId, coveredActivity, 1)).toBe(5);
+      });
+      const scenario = await snapshotContractToScenario(db, tenant, { contractId, clientContractId });
+      await persistScenarioServicePeriods(context, {
+        ...scenario,
+        lines: scenario.lines.filter((line) => line.key === targetLineId),
+      });
+      await compare(stage, { targetLineId });
+    }
 
     // A deliberate Usage configuration on the same member retains additive
     // pricing, whether or not the pool is part of the calculation.
     const configurationService = new ContractLineServiceConfigurationService(db, tenant);
+    await runWithTenant(tenant, () => configurationService.deleteConfiguration(repaired.configs[0].config_id));
     const configId = await runWithTenant(tenant, () => configurationService.createConfiguration({
       ...identity, configuration_type: "Usage", custom_rate: 450,
     }, { unit_of_measure: "GB", base_rate: 450 }));
     expect(await db("contract_line_services").where(identity)).toHaveLength(1);
-    expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 0, skippedPoolUsage: 0 });
+    expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 0, repairedPoolUsage: 0, existingUsageWithPool: 1 });
     expect(await db("contract_line_service_configuration").where(identity))
       .toEqual([expect.objectContaining({ config_id: configId, configuration_type: "Usage" })]);
     await compare("authored additive pricing", { explicitRate: 450 });

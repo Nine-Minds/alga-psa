@@ -142,17 +142,29 @@ export function resolveHourlyServiceRate(
   return nonNegativeRate(hourlyRate) ?? readStoredHourlyRate(configurationRate) ?? nonNegativeRate(currencyRate);
 }
 
+type MeteredConfiguration = { configuration_type: string; usage_pool_only?: boolean };
+
+/** Pool-only Usage rows preserve the eligibility of the membership they represent. */
+export function isUsagePoolOnly(config: MeteredConfiguration): boolean {
+  return config.configuration_type === 'Usage' && config.usage_pool_only === true;
+}
+
+/** Authored Usage remains additive. Membership fallback yields to an applicable pool. */
+export function billsOrdinaryUsage(hasAuthoredUsage: boolean, hasPoolCoverage: boolean): boolean {
+  return hasAuthoredUsage || !hasPoolCoverage;
+}
+
 /** Bucket-only members retain eligibility when the first primary config is added. */
 export function selectMeteredMemberIds(
   primaryType: 'Hourly' | 'Usage',
   memberServiceIds: readonly string[],
-  configs: readonly { serviceId: string; baseConfig: { configuration_type: string } }[],
+  configs: readonly { serviceId: string; baseConfig: MeteredConfiguration }[],
 ): string[] {
   const members = new Set(memberServiceIds);
   const eligible = new Set<string>();
   let hasPrimary = false;
   for (const { serviceId, baseConfig } of configs) {
-    if (!members.has(serviceId)) continue;
+    if (!members.has(serviceId) || isUsagePoolOnly(baseConfig)) continue;
     if (baseConfig.configuration_type === primaryType) hasPrimary = true;
     if (baseConfig.configuration_type === primaryType || baseConfig.configuration_type === 'Bucket') {
       eligible.add(serviceId);

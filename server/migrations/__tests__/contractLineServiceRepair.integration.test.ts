@@ -11,6 +11,7 @@ const migration = createRequire(import.meta.url)('../20261226000000_repair_contr
   up: (knex: Knex) => Promise<void>;
   repairTenant: (knex: Knex, tenant: string) => Promise<unknown>;
 };
+const forward = createRequire(import.meta.url)('../20261227000000_persist_usage_pool_only_configurations.cjs') as typeof migration;
 const citus = process.env.TEST_DB_BACKEND === 'citus';
 const database = `line_roster_test_${randomUUID().replaceAll('-', '')}`;
 const tenant = randomUUID();
@@ -56,6 +57,7 @@ beforeAll(async () => {
     CREATE TABLE contract_line_service_hourly_configs (tenant uuid, config_id uuid, hourly_rate numeric NOT NULL,
       hourly_rate_explicit_zero boolean NOT NULL DEFAULT false,
       minimum_billable_time integer NOT NULL, round_up_to_nearest integer NOT NULL, PRIMARY KEY (tenant, config_id));
+    CREATE TABLE contract_template_line_service_configuration (tenant uuid, config_id uuid, PRIMARY KEY (tenant, config_id));
     CREATE TABLE contract_template_line_service_hourly_config (tenant uuid, config_id uuid, hourly_rate numeric, PRIMARY KEY (tenant, config_id));
     CREATE TABLE contract_line_service_fixed_config (tenant uuid, config_id uuid, pricing_basis text,
       base_rate numeric, PRIMARY KEY (tenant, config_id));
@@ -153,17 +155,29 @@ describe('contract line service membership repair', () => {
     try {
       await migration.up(db);
       expect(log).toHaveBeenLastCalledWith(expect.stringContaining('4 repaired, 1 repaired hourly memberships without a current catalog rate, 2 Usage memberships skipped for pool coverage'));
-      await migration.up(db);
-      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('0 repaired, 0 repaired hourly memberships without a current catalog rate, 2 Usage memberships skipped for pool coverage'));
+      // Simulate a database that already recorded the original migration.
+      await forward.up(db);
+      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('2 repaired (2 pool-only Usage)'));
+      const poolConfigs = await db('contract_line_service_configuration')
+        .where({ tenant, usage_pool_only: true }).orderBy('config_id');
+      await forward.up(db);
+      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('0 repaired (0 pool-only Usage)'));
+      expect(await db('contract_line_service_configuration')
+        .where({ tenant, usage_pool_only: true }).orderBy('config_id')).toEqual(poolConfigs);
     } finally {
       log.mockRestore();
     }
     for (const identity of [poolOnly, catchAllOrphan]) {
-      expect(await db('contract_line_service_configuration').where(identity)).toEqual([]);
+      const configs = await db('contract_line_service_configuration').where(identity);
+      expect(configs).toEqual([
+        expect.objectContaining({ configuration_type: 'Usage', usage_pool_only: true, custom_rate: null }),
+      ]);
+      expect(await db('contract_line_service_usage_config').where({ tenant, config_id: configs[0].config_id }))
+        .toEqual([expect.objectContaining({ measurement_mode: 'additive' })]);
       const usageRoster = await loadContractLineServiceRoster(db, tenant, identity.contract_line_id, 'Usage', 'CAD', '2026-12-26');
       expect(usageRoster).toContainEqual(expect.objectContaining({
         service: expect.objectContaining({ service_id: identity.service_id }),
-        configuration: null,
+        configuration: expect.objectContaining({ usage_pool_only: true }),
         bucketConfiguration: null,
       }));
     }
@@ -208,12 +222,26 @@ describe('contract line service membership repair', () => {
     await db('contract_line_services').insert(identity);
     await db.raw('ALTER TABLE contract_line_service_hourly_configs ADD CONSTRAINT no_repaired_catalog_rates CHECK (hourly_rate IS NOT NULL) NOT VALID');
     try {
-      await expect(migration.repairTenant(db, tenant)).rejects.toThrow(/hourly_rate|no_repaired_catalog_rates/);
+      await expect(forward.repairTenant(db, tenant)).rejects.toThrow(/hourly_rate|no_repaired_catalog_rates/);
       expect(await db('contract_line_service_configuration').where(identity).first()).toBeUndefined();
     } finally {
       await db.raw('ALTER TABLE contract_line_service_hourly_configs DROP CONSTRAINT no_repaired_catalog_rates');
       await db('contract_line_services').where(identity).delete();
     }
+
+    // A failed pool-only typed insert must also leave zero base rows.
+    const poolOnlyRetry = { tenant, contract_line_id: catchAllUsageLine, service_id: serviceId };
+    await db('contract_line_services').insert(poolOnlyRetry);
+    await db.raw('ALTER TABLE contract_line_service_usage_config ADD CONSTRAINT refuse_new_usage CHECK (measurement_mode IS NULL) NOT VALID');
+    try {
+      await expect(forward.repairTenant(db, tenant)).rejects.toThrow(/refuse_new_usage/);
+      expect(await db('contract_line_service_configuration').where(poolOnlyRetry).first()).toBeUndefined();
+    } finally {
+      await db.raw('ALTER TABLE contract_line_service_usage_config DROP CONSTRAINT refuse_new_usage');
+    }
+    expect(await forward.repairTenant(db, tenant)).toMatchObject({ repaired: 1, repairedPoolUsage: 1 });
+    expect(await db('contract_line_service_configuration').where(poolOnlyRetry).first())
+      .toMatchObject({ usage_pool_only: true });
 
     await db.transaction(attach);
     const config = await db('contract_line_service_configuration').where(identity).first();

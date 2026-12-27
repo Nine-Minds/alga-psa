@@ -272,7 +272,9 @@ export async function ensureTemplateLineSnapshot(
   const configs = await tenantScopedTable(knex, tenant, 'contract_line_service_configuration')
     .where({ contract_line_id: contractLineId });
 
+  const poolOnlyConfigIds = new Set<string>();
   for (const config of configs) {
+    if (config.usage_pool_only) poolOnlyConfigIds.add(config.config_id);
     await tenantScopedTable(knex, tenant, 'contract_template_line_service_configuration')
       .insert({
         tenant,
@@ -280,6 +282,7 @@ export async function ensureTemplateLineSnapshot(
         template_line_id: contractLineId,
         service_id: config.service_id,
         configuration_type: config.configuration_type,
+        ...(config.usage_pool_only ? { usage_pool_only: true } : {}),
         custom_rate: config.custom_rate ?? null,
         quantity: config.quantity ?? null,
         created_at: config.created_at ?? now,
@@ -290,6 +293,7 @@ export async function ensureTemplateLineSnapshot(
         template_line_id: contractLineId,
         service_id: config.service_id,
         configuration_type: config.configuration_type,
+        usage_pool_only: config.usage_pool_only ?? false,
         custom_rate: config.custom_rate ?? null,
         quantity: config.quantity ?? null,
         updated_at: now,
@@ -445,11 +449,15 @@ export async function ensureTemplateLineSnapshot(
       .whereIn('config_id', configIds);
 
     for (const usage of usageConfigs) {
+      const fallbackTerms = poolOnlyConfigIds.has(usage.config_id)
+        ? { base_rate: usage.base_rate, minimum_usage: usage.minimum_usage }
+        : {};
       await tenantScopedTable(knex, tenant, 'contract_template_line_service_usage_config')
         .insert({
           tenant,
           config_id: usage.config_id,
           unit_of_measure: usage.unit_of_measure,
+          ...fallbackTerms,
           enable_tiered_pricing: usage.enable_tiered_pricing,
           created_at: usage.created_at ?? now,
           updated_at: now,
@@ -457,6 +465,7 @@ export async function ensureTemplateLineSnapshot(
         .onConflict(['tenant', 'config_id'])
         .merge({
           unit_of_measure: usage.unit_of_measure,
+          ...fallbackTerms,
           enable_tiered_pricing: usage.enable_tiered_pricing,
           updated_at: now,
         });

@@ -1,4 +1,4 @@
-import { selectHourlyMemberIds, selectMeteredMemberIds } from '../contractLineServiceConfigPolicy';
+import { billsOrdinaryUsage, isUsagePoolOnly, selectHourlyMemberIds, selectMeteredMemberIds } from '../contractLineServiceConfigPolicy';
 import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
 import { applyProjectCapAdjustments } from './domain/projectCapAdjustments';
@@ -6822,9 +6822,12 @@ export class BillingEngine {
         ))
       : memberIds.filter((id) => serviceConfigMap.has(id));
     const pooled = new Set(pooledServiceIds);
-    // The line's pool settles membership fallback. Authored Usage can
-    // intentionally charge alongside a pool.
-    const usageBilledServiceIds = eligibleIds.filter((id) => serviceConfigMap.has(id) || !pooled.has(id));
+    const poolOnlyIds = new Set(clientServiceConfigs
+      .filter(({ baseConfig }) => isUsagePoolOnly(baseConfig))
+      .map(({ serviceId }) => serviceId));
+    const usageBilledServiceIds = eligibleIds.filter((id) =>
+      billsOrdinaryUsage(serviceConfigMap.has(id) && !poolOnlyIds.has(id), pooled.has(id)),
+    );
     if (usageBilledServiceIds.length === 0) return;
 
     const uniquelyAssignableServiceIds =

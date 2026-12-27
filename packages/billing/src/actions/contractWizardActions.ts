@@ -1521,6 +1521,13 @@ async function runClientContractWizardSave(
     }
 
     let baselineMonthlyCents: number | null = null;
+    const poolOnlyDraftMembers = new Set<string>();
+    const isPoolOnlyDraftMember = (service: ClientUsageServiceInput) =>
+      poolOnlyDraftMembers.has(`${service.source_contract_line_id}/${service.service_id}`);
+    const savedUsagePools = new Map<string, Array<{
+      pool: Parameters<typeof createBucketPoolInTransaction>[3];
+      members: Parameters<typeof createBucketPoolInTransaction>[4];
+    }>>();
 
     // LEVERAGE: friction wizard-delete-and-rebuild — the wizard deletes every line and rebuilds from its
     // own smaller model, so anything it cannot hold is lost (the monthly-value guard below is the safety net).
@@ -1542,9 +1549,31 @@ async function runClientContractWizardSave(
         .whereIn('contract_line_id', contractLineIds)
         .update({ contract_line_id: null });
 
-      const configIds = await tenantDb(trx, tenant).table('contract_line_service_configuration')
+      const configs = await tenantDb(trx, tenant).table('contract_line_service_configuration')
         .whereIn('contract_line_id', contractLineIds)
-        .pluck('config_id');
+        .select('config_id', 'contract_line_id', 'service_id', 'usage_pool_only');
+      const poolOnlyConfigs = configs.filter((config) => config.usage_pool_only);
+      for (const config of poolOnlyConfigs) {
+        poolOnlyDraftMembers.add(`${config.contract_line_id}/${config.service_id}`);
+      }
+      if (poolOnlyConfigs.length > 0) {
+        // The wizard rebuilds live lines and its resume form does not represent
+        // their stored weighted pools. Keep the pools with their source line.
+        const savedDb = tenantDb(trx, tenant);
+        const lineIds = [...new Set(poolOnlyConfigs.map((config) => config.contract_line_id))];
+        const pools = await savedDb.table('contract_line_buckets').whereIn('contract_line_id', lineIds);
+        const members = await savedDb.table('contract_line_bucket_services').whereIn('contract_line_id', lineIds);
+        for (const { tenant: _tenant, bucket_id, contract_line_id, ...pool } of pools) {
+          const group = savedUsagePools.get(contract_line_id) ?? [];
+          group.push({
+            pool,
+            members: members.filter((member) => member.contract_line_id === contract_line_id && member.bucket_id === bucket_id)
+              .map(({ service_id, burn_multiplier }) => ({ service_id, burn_multiplier: Number(burn_multiplier) })),
+          });
+          savedUsagePools.set(contract_line_id, group);
+        }
+      }
+      const configIds = configs.map((config) => config.config_id);
 
       if (configIds.length > 0) {
         await tenantDb(trx, tenant).table('contract_line_service_bucket_config')
@@ -1724,13 +1753,13 @@ async function runClientContractWizardSave(
       .filter((entry) => entry.services.length > 0);
     const prepaidBlockServices = prepaidBlockLineInputs.flatMap((entry) => entry.services);
 
-    const allServiceIds = [
+    const nonUsageServiceIds = [
       ...filteredFixedServices.map((s) => s.service_id),
       ...filteredProductServices.map((s) => s.service_id),
       ...filteredHourlyServices.map((s) => s.service_id),
-      ...filteredUsageServices.map((s) => s.service_id),
       ...prepaidBlockServices.map((s) => s.service_id),
     ];
+    const allServiceIds = [...nonUsageServiceIds, ...filteredUsageServices.map((s) => s.service_id)];
     const serviceCatalogById = new Map<string, any>();
     const contractCurrency = resolvedCurrencyCode || 'USD';
     let fixedModeDefaultsByServiceId = new Map<string, number>();
@@ -1862,7 +1891,10 @@ async function runClientContractWizardSave(
       });
 
       // Only check currency prices for services WITHOUT custom rates
-      const serviceIdsNeedingCurrencyCheck = allServiceIds.filter(
+      const serviceIdsNeedingCurrencyCheck = [
+        ...nonUsageServiceIds,
+        ...filteredUsageServices.filter((service) => !isPoolOnlyDraftMember(service)).map((s) => s.service_id),
+      ].filter(
         (id) =>
           !servicesWithCustomRates.has(id) ||
           (fixedUncoveredInSomeLine.has(id) &&
@@ -2393,11 +2425,19 @@ async function runClientContractWizardSave(
           service_id: service.service_id,
         });
 
-        await planServiceConfigService.upsertPlanServiceUsageConfiguration(usagePlanId, service.service_id, {
-          unit_of_measure: service.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label,
-          unit_rate: normalizedUnitRate,
-          enable_tiered_pricing: false,
-        }, user);
+        if (isPoolOnlyDraftMember(service)) {
+          const override = service.unit_rate === 0 ? 0 : firstPositiveRateInCents(service.unit_rate) ?? null;
+          await planServiceConfigService.createConfiguration({
+            tenant, contract_line_id: usagePlanId, service_id: service.service_id,
+            configuration_type: 'Usage', usage_pool_only: true, custom_rate: override,
+          }, { unit_of_measure: service.unit_of_measure, base_rate: override });
+        } else {
+          await planServiceConfigService.upsertPlanServiceUsageConfiguration(usagePlanId, service.service_id, {
+            unit_of_measure: service.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label,
+            unit_rate: normalizedUnitRate,
+            enable_tiered_pricing: false,
+          }, user);
+        }
 
         if (service.bucket_overlay) {
           await upsertBucketOverlayInTransaction(
@@ -2410,6 +2450,14 @@ async function runClientContractWizardSave(
             null,
             null
           );
+        }
+      }
+
+      const retainedServices = new Set(usageServices.map((service) => service.service_id));
+      for (const { pool, members } of savedUsagePools.get(usageServices[0].source_contract_line_id ?? '') ?? []) {
+        const retainedMembers = members.filter((member) => retainedServices.has(member.service_id));
+        if (pool.covers_all_services || retainedMembers.length > 0) {
+          await createBucketPoolInTransaction(trx, tenant, usagePlanId, pool, retainedMembers);
         }
       }
 
@@ -3411,6 +3459,17 @@ export const getDraftContractForResume = withAuth(async (
     contractCurrencyCode
   );
 
+  const resolveResumedUsageRate = ({ service, configuration, typeConfig }: LineServicesWithConfig[number]) => {
+    const usageConfig = isUsageConfig(typeConfig) ? typeConfig : null;
+    const storedRate = usageConfig?.base_rate ?? configuration?.custom_rate;
+    // A pool-only rate remains inherited unless it was overridden explicitly.
+    if (configuration?.usage_pool_only) return storedRate == null ? undefined : Number(storedRate);
+    return firstPositiveRateInCents(
+      usageConfig?.base_rate, configuration?.custom_rate,
+      usageModeDefaultsByServiceId.get(service.service_id), service.default_rate,
+    );
+  };
+
   // Cadence owner comes from the first non-fixed line when there is one, else the first fixed
   // line, instead of whichever line happens to be last. Billing timing uses the persisted
   // contract-wide default when stored, falling back to Fixed-first line inference for legacy drafts.
@@ -3506,12 +3565,7 @@ export const getDraftContractForResume = withAuth(async (
                 service.default_rate
               )
             : line.contract_line_type === 'Usage'
-              ? firstPositiveRateInCents(
-                  usageCfg?.base_rate,
-                  configuration?.custom_rate,
-                  usageModeDefaultsByServiceId.get(service.service_id),
-                  service.default_rate
-                )
+              ? resolveResumedUsageRate({ service, configuration, typeConfig, bucketConfig, effective_hourly_rate })
               : null;
         return {
           service_id: service.service_id,
@@ -3594,14 +3648,9 @@ export const getDraftContractForResume = withAuth(async (
         });
       });
     } else if (line.contract_line_type === 'Usage') {
-      servicesWithConfig.forEach(({ service, configuration, typeConfig, bucketConfig }) => {
+      servicesWithConfig.forEach((member) => {
+        const { service, typeConfig, bucketConfig } = member;
         const usageConfig = isUsageConfig(typeConfig) ? typeConfig : null;
-        const unitRateCents = firstPositiveRateInCents(
-          usageConfig?.base_rate,
-          configuration?.custom_rate,
-          usageModeDefaultsByServiceId.get(service.service_id),
-          service.default_rate
-        );
 
         usageServices.push({
           cadence_owner: line.cadence_owner,
@@ -3609,7 +3658,7 @@ export const getDraftContractForResume = withAuth(async (
           source_contract_line_id: line.contract_line_id,
           service_id: service.service_id,
           service_name: service.service_name,
-          unit_rate: unitRateCents,
+          unit_rate: resolveResumedUsageRate(member),
           unit_of_measure:
             usageConfig?.unit_of_measure ||
             service.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label,

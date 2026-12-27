@@ -217,6 +217,7 @@ interface ServiceConfiguration {
     service_id: string;
     contract_line_id: string;
     configuration_type: 'Fixed' | 'Hourly' | 'Usage' | 'Bucket';
+    usage_pool_only?: boolean;
     custom_rate?: number | null;
     quantity?: number;
   };
@@ -2344,10 +2345,12 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                               {serviceConfig.service.service_name || t('contractLines.services.unknown', { defaultValue: 'Unknown service' })}
                                             </p>
                                             <p className="text-xs text-muted-foreground">
-                                              {t('contractLines.services.typeLabel', {
-                                                defaultValue: '{{type}} service',
-                                                type: formatContractLineType(serviceConfig.configuration.configuration_type),
-                                              })}
+                                              {serviceConfig.configuration.usage_pool_only
+                                                ? t('contractLines.services.usagePoolOnly', { defaultValue: 'Pool-only Usage' })
+                                                : t('contractLines.services.typeLabel', {
+                                                  defaultValue: '{{type}} service',
+                                                  type: formatContractLineType(serviceConfig.configuration.configuration_type),
+                                                })}
                                             </p>
                                           </div>
                                           {/* Usage configs bill recorded usage, not a configured

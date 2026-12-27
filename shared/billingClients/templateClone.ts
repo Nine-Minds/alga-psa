@@ -504,6 +504,7 @@ async function cloneServices(
 }
 
 type TemplateServiceConfigurationRow = {
+  usage_pool_only?: boolean;
   config_id: string;
   configuration_type: string;
   custom_rate: number | string | null;
@@ -525,7 +526,7 @@ async function cloneServiceConfiguration(
   const configurations = await db.table<TemplateServiceConfigurationRow>('contract_template_line_service_configuration')
     .where('template_line_id', templateContractLineId)
     .where('service_id', serviceId)
-    .select('config_id', 'configuration_type', 'custom_rate', 'quantity');
+    .select('config_id', 'configuration_type', 'custom_rate', 'quantity', 'usage_pool_only');
 
   for (const configuration of configurations) {
     const newConfigId = uuidv4();
@@ -536,6 +537,7 @@ async function cloneServiceConfiguration(
       contract_line_id: contractLineId,
       service_id: serviceId,
       configuration_type: configuration.configuration_type,
+      ...(configuration.usage_pool_only ? { usage_pool_only: true } : {}),
       custom_rate: memberRate,
       quantity: configuration.quantity,
       created_at: trx.fn.now(),

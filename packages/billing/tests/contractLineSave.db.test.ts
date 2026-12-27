@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { describe, expect, it, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
@@ -261,6 +262,54 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
     expect(await stored()).toMatchObject({ hourly_rate_explicit_zero: true });
     expect(Number((await stored()).hourly_rate)).toBe(0);
     await assertRoster(0);
+  });
+
+  it('reopens a pool-only Usage edit and removes its configuration with the service', async () => {
+    const { lineId, newServiceId } = seed;
+    const { repairTenant } = createRequire(import.meta.url)('../../../server/migrations/20261227000000_persist_usage_pool_only_configurations.cjs');
+    const identity = { tenant, contract_line_id: lineId, service_id: newServiceId };
+    await db('contract_lines').where({ tenant, contract_line_id: lineId }).update({ contract_line_type: 'Usage' });
+    const poolId = crypto.randomUUID();
+    await db('contract_line_buckets').insert({
+      tenant, bucket_id: poolId, contract_line_id: lineId, bucket_name: 'Usage allowance',
+      total_minutes: 2, overage_rate: 100, billing_period: 'monthly', covers_all_services: false,
+    });
+    await db('contract_line_services').insert(identity);
+    await db('contract_line_bucket_services').insert({ ...identity, bucket_id: poolId, burn_multiplier: 1 });
+    expect(await repairTenant(db, tenant)).toMatchObject({ repairedPoolUsage: 1 });
+    const load = async () => {
+      const services = await getContractLineServicesWithConfigurations(lineId, 'live');
+      expect(Array.isArray(services)).toBe(true);
+      return Array.isArray(services) ? services.find((row) => row.service.service_id === newServiceId) : undefined;
+    };
+    const initial = await load();
+    expect(initial).toMatchObject({
+      configuration_missing: false, configuration: { configuration_type: 'Usage', usage_pool_only: true },
+    });
+    const configId = initial!.configuration.config_id;
+    expect(await saveContractLineEdit(lineId, draft(await version(), {
+      members: [{ service_id: newServiceId, config_id: configId, base_rate: 0 }],
+      bucket_overlays: [{
+        service_id: newServiceId,
+        overlay: { total_minutes: 3, overage_rate: 100, billing_period: 'monthly' },
+      }],
+    }))).toMatchObject({ status: 'saved' });
+    const reopened = await load();
+    expect(reopened?.configuration).toMatchObject({ config_id: configId, usage_pool_only: true });
+    expect(reopened?.typeConfig).toMatchObject({ base_rate: expect.anything() });
+    expect(Number((reopened?.typeConfig as { base_rate: number }).base_rate)).toBe(0);
+    const pool = await db('contract_line_buckets').where({ tenant, bucket_id: poolId }).first();
+    expect(Number(pool.total_minutes)).toBe(3);
+    expect(await db('contract_line_service_configuration').where(identity)).toHaveLength(1);
+
+    expect(await saveContractLineEdit(lineId, draft(await version(), {
+      removed_service_ids: [newServiceId],
+    }))).toMatchObject({ status: 'saved' });
+    expect(await load()).toBeUndefined();
+    expect(await db('contract_line_services').where(identity).first()).toBeUndefined();
+    expect(await db('contract_line_service_configuration').where(identity).first()).toBeUndefined();
+    expect(await db('contract_line_service_usage_config').where({ tenant, config_id: configId }).first()).toBeUndefined();
+    expect(await db('contract_line_bucket_services').where(identity).first()).toBeUndefined();
   });
 
   it('a failing bucket overlay after earlier writes leaves every table exactly as it was', async () => {

@@ -11,6 +11,7 @@
  * Pool definitions and per-window pool state (`bucket_usage`) are read here.
  */
 
+import { isUsagePoolOnly } from '../../contractLineServiceConfigPolicy';
 import type { Knex } from "knex";
 import { tenantDb } from "@alga-psa/db";
 import { toISODate, toPlainDate } from "@alga-psa/core";
@@ -344,12 +345,12 @@ export class DatabaseChargeSource implements ContractChargeSource {
         tenant: this.host.tenant,
         contract_line_id: this.input.clientContractLine.contract_line_id,
       })
-      .select("service_id", "configuration_type");
+      .select("service_id", "configuration_type", "usage_pool_only");
     this.loadedServices = rows.map((row) => ({
       serviceId: row.service_id as string,
       configurationType: (row.configuration_type as string | null) ?? null,
     }));
-    return Array.from(new Set(rows.map((row) => row.service_id as string)));
+    return Array.from(new Set(rows.filter((row) => !isUsagePoolOnly(row)).map((row) => row.service_id as string)));
   }
 
   /** Only what configuredServiceIds() already read; never a new query. */

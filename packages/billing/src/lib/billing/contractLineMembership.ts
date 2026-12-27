@@ -380,6 +380,10 @@ async function removeServiceFromLiveContractLine(
       await configurationService.deleteConfiguration(configuration.config_id);
     }
   }
+  // Detach pool coverage while retaining the pool and its historical usage.
+  await tenantScopedTable(trx, tenant, 'contract_line_bucket_services')
+    .where({ contract_line_id: contractLineId, service_id: serviceId })
+    .delete();
   await tenantScopedTable(trx, tenant, 'contract_line_services')
     .where({ contract_line_id: contractLineId, service_id: serviceId })
     .delete();

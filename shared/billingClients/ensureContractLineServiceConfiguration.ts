@@ -25,8 +25,25 @@ export async function ensureContractLineServiceConfiguration(
   const { configurationType } = resolveContractLineServiceConfig(
     line.contract_line_type, undefined, service, { hourly_rate: hourlyOverride }, 'catalog',
   );
+  let usagePoolOnly = false;
+  if (configurationType === 'Usage') {
+    const pools = db.table('contract_line_buckets as pool');
+    db.tenantJoin(pools, 'contract_line_bucket_services as member', 'pool.bucket_id', 'member.bucket_id', {
+      type: 'left',
+      on(join) {
+        join.andOn('pool.contract_line_id', '=', 'member.contract_line_id');
+      },
+    });
+    usagePoolOnly = Boolean(await pools.where('pool.contract_line_id', contractLineId)
+      .where(function () {
+        this.where('pool.covers_all_services', true).orWhere('member.service_id', serviceId);
+      }).first('pool.bucket_id'));
+  }
   const [{ config_id }] = await db.table('contract_line_service_configuration')
-    .insert({ tenant, ...identity, configuration_type: configurationType })
+    .insert({
+      tenant, ...identity, configuration_type: configurationType,
+      ...(usagePoolOnly ? { usage_pool_only: true } : {}),
+    })
     .returning<{ config_id: string }[]>('config_id');
 
   if (configurationType === 'Hourly') {

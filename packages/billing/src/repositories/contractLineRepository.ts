@@ -640,6 +640,7 @@ export interface ClonedServiceConfigurationSpec {
   contract_line_id: string;
   service_id: string;
   configuration_type: string;
+  usage_pool_only?: boolean;
   /** Configuration-row rate (Usage convention); Fixed/Hourly keep it null. */
   custom_rate: number | null;
   quantity: number | null;
@@ -695,6 +696,7 @@ async function writeClonedServiceConfiguration(
     contract_line_id: spec.contract_line_id,
     service_id: spec.service_id,
     configuration_type: spec.configuration_type,
+    ...(spec.usage_pool_only ? { usage_pool_only: true } : {}),
     custom_rate: spec.custom_rate,
     quantity: spec.quantity,
     created_at: spec.created_at ?? now,
@@ -1107,7 +1109,8 @@ export async function cloneTemplateLineToContract(
       template_line_id: templateLineId,
       service_id: service.service_id,
     });
-    const normalizeMemberRate = lineType === 'Hourly' ? nonNegativeCentsOrNull : positiveCentsOrNull;
+    const poolOnlyUsage = configuration?.usage_pool_only === true;
+    const normalizeMemberRate = lineType === 'Hourly' || poolOnlyUsage ? nonNegativeCentsOrNull : positiveCentsOrNull;
     const templateMemberRate = normalizeMemberRate(amounts.amountBySlot.get(memberSlotKey));
 
     let memberRate: number | null;
@@ -1135,7 +1138,7 @@ export async function cloneTemplateLineToContract(
     }
     // Mode-specific defaults are authoring values. A generic Hourly price
     // stays live and is resolved in the contract currency at billing time.
-    if (memberRate === null && !rateFromEdit && currencyRates) {
+    if (memberRate === null && !rateFromEdit && currencyRates && !poolOnlyUsage) {
       if (lineType === 'Fixed') memberRateBasis = 'per_unit';
       memberRate = currencyRates.modeDefaults.get(service.service_id)
         ?? (lineType === 'Usage' ? currencyRates.currentPrices.get(service.service_id) : null)
@@ -1143,7 +1146,7 @@ export async function cloneTemplateLineToContract(
     }
 
     const coveredByCatalog =
-      (lineType === 'Fixed' || lineType === 'Hourly') && (currencyRates?.pricedServiceIds.has(service.service_id) ?? false);
+      poolOnlyUsage || ((lineType === 'Fixed' || lineType === 'Hourly') && (currencyRates?.pricedServiceIds.has(service.service_id) ?? false));
     if (currencyRates && memberRate === null) {
       const coveredByLineRate = lineType === 'Fixed' && !isUnitMember && effectiveLineRate !== null;
       if (!coveredByLineRate && !coveredByCatalog) {
@@ -1244,6 +1247,7 @@ export async function cloneTemplateLineToContract(
         contract_line_id: newContractLineId,
         service_id: service.service_id,
         configuration_type: configurationType,
+        usage_pool_only: templateConfiguration.usage_pool_only,
         custom_rate: configurationType === 'Usage' ? memberRate : null,
         quantity,
         created_at: templateConfiguration.created_at ?? now,
@@ -1537,6 +1541,7 @@ async function cloneContractLineServiceRows(
       contract_line_id: params.targetContractLineId,
       service_id: configuration.service_id,
       configuration_type: configurationType,
+      usage_pool_only: configuration.usage_pool_only,
       custom_rate: usageState ? usageState.custom_rate : configuration.custom_rate ?? null,
       quantity: configuration.quantity ?? null,
       created_at: configuration.created_at ?? now,

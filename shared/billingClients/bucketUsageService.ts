@@ -36,6 +36,7 @@
  * plus an optional after-hours schedule rule, combined max-wins (never
  * compounded) by `computeWeightedMinutes` in `./weightedBurn`.
  */
+import { isUsagePoolOnly } from './contractLineServiceConfigPolicy';
 import { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
 import { commercialTimeEntrySql } from '@alga-psa/types';
@@ -174,8 +175,8 @@ async function loadLineConfiguredServiceIds(
     const db = tenantDb(trx, tenant);
     const rows = await db.table('contract_line_service_configuration')
         .where({ tenant, contract_line_id: contractLineId })
-        .select('service_id');
-    return new Set(rows.map((row) => row.service_id));
+        .select('service_id', 'configuration_type', 'usage_pool_only');
+    return new Set(rows.filter((row) => !isUsagePoolOnly(row)).map((row) => row.service_id));
 }
 
 /**
@@ -1443,10 +1444,7 @@ export async function computePoolContributionsByService(
             .whereNot('bucket_id', opts.bucketId)
             .select('service_id');
         servicesClaimedByOtherBuckets = new Set(otherMembers.map((m) => m.service_id));
-        const configuredRows = await db.table('contract_line_service_configuration')
-            .where({ tenant, contract_line_id: opts.contractLineId })
-            .select('service_id');
-        lineConfiguredServices = new Set(configuredRows.map((row) => row.service_id));
+        lineConfiguredServices = await loadLineConfiguredServiceIds(connection, tenant, opts.contractLineId);
     }
 
     const afterHoursRule = await loadAfterHoursRuleForBucket(connection as Knex.Transaction, tenant, opts.bucketId);

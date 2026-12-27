@@ -220,6 +220,21 @@ async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean
     { tenant, tier_id: uuidv4(), config_id: usageConfigId, min_quantity: 101, max_quantity: null, rate: 450 },
   ]);
 
+  // A second Usage member is covered exclusively by the line's pool.
+  const poolOnlyConfigId = uuidv4();
+  const usagePoolId = uuidv4();
+  const poolOnlyMember = { tenant, contract_line_id: usageLineId, service_id: otherServiceId };
+  await db('contract_line_services').insert(poolOnlyMember);
+  await db('contract_line_service_configuration').insert({
+    ...poolOnlyMember, config_id: poolOnlyConfigId, configuration_type: 'Usage', usage_pool_only: true,
+  });
+  await db('contract_line_service_usage_config').insert({ tenant, config_id: poolOnlyConfigId, unit_code: 'C62' });
+  await db('contract_line_buckets').insert({
+    tenant, bucket_id: usagePoolId, contract_line_id: usageLineId, bucket_name: 'Usage pool',
+    total_minutes: 2, overage_rate: 100, allow_rollover: false, billing_period: 'monthly', covers_all_services: false,
+  });
+  await db('contract_line_bucket_services').insert({ ...poolOnlyMember, bucket_id: usagePoolId, burn_multiplier: 1 });
+
   if (opts.usageModeRevision) {
     // The mode (and its pricing) can live on a dated revision instead of the config
     // row: the state in force on the successor's first day is what must carry over.
@@ -538,7 +553,7 @@ describe.runIf(enabled)('renewal draft content', () => {
     expect(draftUsageLine.billing_profile_id).toBe(w.profileId);
 
     const draftUsageConfig = await db('contract_line_service_configuration')
-      .where({ tenant, contract_line_id: draftUsageLine.contract_line_id }).first();
+      .where({ tenant, contract_line_id: draftUsageLine.contract_line_id, service_id: w.usageServiceId }).first();
     expect(Number(draftUsageConfig.custom_rate)).toBe(600);
 
     const draftUsage = await db('contract_line_service_usage_config')
@@ -576,7 +591,7 @@ describe.runIf(enabled)('renewal draft content', () => {
     const draftUsageLine = await db('contract_lines')
       .where({ tenant, contract_id: result.created_draft_contract_id, contract_line_name: 'Backup Storage' }).first();
     const draftUsageConfig = await db('contract_line_service_configuration')
-      .where({ tenant, contract_line_id: draftUsageLine.contract_line_id }).first();
+      .where({ tenant, contract_line_id: draftUsageLine.contract_line_id, service_id: w.usageServiceId }).first();
     const draftUsage = await db('contract_line_service_usage_config')
       .where({ tenant, config_id: draftUsageConfig.config_id }).first();
 

@@ -37,6 +37,7 @@ type DbNumeric = number | string;
 type ContractLineConfigJoinRow = {
   config_id: string;
   configuration_type: IContractLineServiceConfiguration['configuration_type'];
+  usage_pool_only: boolean;
   custom_rate: DbNumeric | null;
   quantity: DbNumeric | null;
   created_at: Date;
@@ -145,6 +146,7 @@ export class ClientContractServiceConfigurationService {
       .select<ContractLineConfigJoinRow[]>(
         'clsc.config_id as config_id',
         'clsc.configuration_type as configuration_type',
+        'clsc.usage_pool_only',
         'clsc.custom_rate as custom_rate',
         'clsc.quantity as quantity',
         'clsc.created_at as created_at',
@@ -161,6 +163,7 @@ export class ClientContractServiceConfigurationService {
         contract_line_id: clientContractLineId,
         service_id: row.service_id,
         configuration_type: row.configuration_type,
+        usage_pool_only: row.usage_pool_only,
         custom_rate: row.custom_rate != null ? Number(row.custom_rate) : undefined,
         quantity: row.quantity != null ? Number(row.quantity) : undefined,
         instance_name: undefined,
@@ -204,6 +207,7 @@ export class ClientContractServiceConfigurationService {
       .select<ContractLineConfigJoinRow[]>(
         'clsc.config_id as config_id',
         'clsc.configuration_type as configuration_type',
+        'clsc.usage_pool_only',
         'clsc.custom_rate as custom_rate',
         'clsc.quantity as quantity',
         'clsc.created_at as created_at',
@@ -222,6 +226,7 @@ export class ClientContractServiceConfigurationService {
       contract_line_id: clientContractLineId,
       service_id: row.service_id,
       configuration_type: row.configuration_type,
+      usage_pool_only: row.usage_pool_only,
       custom_rate: row.custom_rate != null ? Number(row.custom_rate) : undefined,
       quantity: row.quantity != null ? Number(row.quantity) : undefined,
       instance_name: undefined,

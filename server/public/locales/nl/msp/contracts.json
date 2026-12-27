@@ -711,6 +711,7 @@
       "shareOfLineFee": "Aandeel in het regeltarief",
       "title": "Services ({{count}})",
       "typeLabel": "{{type}}-service",
+      "usagePoolOnly": "Gebruik alleen via bundel",
       "unitOfMeasure": "Meeteenheid",
       "unitPlaceholder": "eenheid",
       "unitRate": "Tarief per eenheid",

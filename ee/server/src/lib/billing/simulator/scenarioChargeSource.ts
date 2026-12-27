@@ -49,7 +49,7 @@ import {
   type TimingRequest,
   type TimingResolution,
 } from "@alga-psa/billing/lib/billing/chargeResolution";
-import { selectMeteredMemberIds } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
+import { billsOrdinaryUsage, selectMeteredMemberIds } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
 import { toPlainDate } from "@alga-psa/core";
 import { selectActivePricingSchedule } from "@alga-psa/billing/lib/billing/pricing/resolveFixedLineRate";
 import {
@@ -727,8 +727,8 @@ export class ScenarioChargeSource implements ContractChargeSource {
     ));
     const usageServices = services
       .filter((service) => service.configuration.configuration_type === "Usage" &&
-        (!service.usage_membership_fallback ||
-          (fallbackEligible.has(service.service_id) && !pooled.has(service.service_id))))
+        (!service.usage_membership_fallback || fallbackEligible.has(service.service_id)) &&
+        billsOrdinaryUsage(!service.usage_membership_fallback, pooled.has(service.service_id)))
       .map((service) => service.usage_catalog_prices ? {
         ...service,
         default_rate: service.usage_catalog_prices.find(

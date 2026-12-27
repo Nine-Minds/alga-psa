@@ -1,6 +1,6 @@
 import { getEffectiveTenantDefaultCurrency } from "@alga-psa/billing/lib/catalog/tenantDefaultCurrency";
 import { loadPublishedCatalogRates, publishedServicePriceRows } from "@alga-psa/billing/lib/catalog/publishedPriceBookRows";
-import { readStoredHourlyRate, selectHourlyMemberIds, selectMeteredMemberIds } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
+import { isUsagePoolOnly, readStoredHourlyRate, selectHourlyMemberIds, selectMeteredMemberIds } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
 /**
  * Loads a live contract's full billing configuration into an in-memory
  * ContractScenario the simulator workspace can mutate freely. Strictly
@@ -102,6 +102,7 @@ interface ContractLineServiceRow {
 }
 
 interface TemplateServiceConfigRow {
+  usage_pool_only?: boolean;
   config_id: string;
   template_line_id: string;
   service_id: string;
@@ -464,6 +465,7 @@ export async function snapshotContractToScenario(
           "template_line_id",
           "service_id",
           "configuration_type",
+          "usage_pool_only",
           "quantity",
           "custom_rate",
         )) as TemplateServiceConfigRow[])
@@ -761,6 +763,7 @@ async function buildScenarioLine(
 
       return {
         configuration_id: configDetails.baseConfig.config_id,
+        ...(isUsagePoolOnly(configDetails.baseConfig) ? { usage_membership_fallback: true } : {}),
         service_id: configDetails.serviceId,
         service_name: catalog.service_name,
         quantity: Math.max(
@@ -912,6 +915,7 @@ function buildTemplateScenarioLine(
       configs.find((candidate) => candidate.service_id === membership.service_id) ??
       null;
     const configurationType = config?.configuration_type ?? lineType;
+    const poolOnlyUsage = config && isUsagePoolOnly(config);
     const configurationId =
       config?.config_id ??
       `template-${lineRow.contract_line_id}-${membership.service_id}-${configurationType}`;
@@ -956,6 +960,7 @@ function buildTemplateScenarioLine(
           templatePoolRows,
           poolMembersByBucket,
           membership.service_id,
+          !poolOnlyUsage,
         ) ?? {}),
       };
     } else if (configurationType === "Bucket") {
@@ -998,6 +1003,7 @@ function buildTemplateScenarioLine(
 
     const primary: ScenarioLineService = {
       configuration_id: configurationId,
+      ...(poolOnlyUsage ? { usage_membership_fallback: true } : {}),
       service_id: membership.service_id,
       service_name: catalog.service_name,
       quantity: Math.max(
@@ -1144,6 +1150,7 @@ async function buildScenarioServiceConfig(
           poolContext.poolRowsByLine.get(poolContext.contractLineId) ?? [],
           poolContext.poolMembersByBucket,
           configDetails.serviceId,
+          !isUsagePoolOnly(configDetails.baseConfig),
         ) ?? {}),
       };
     }

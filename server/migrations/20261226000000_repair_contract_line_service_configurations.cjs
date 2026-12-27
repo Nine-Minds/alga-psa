@@ -35,9 +35,10 @@ exports.up = async function up(knex) {
   console.log(`Contract line service configuration repair: ${repaired} repaired, ${hourlyWithoutCurrentPrice} repaired hourly memberships without a current catalog rate, ${skippedPoolUsage} Usage memberships skipped for pool coverage, unresolved by reason ${JSON.stringify(unresolved)}`);
 };
 
-async function repairTenant(knex, tenant) {
+async function repairTenant(knex, tenant, { repairPoolUsage = false } = {}) {
   let repaired = 0;
   let skippedPoolUsage = 0;
+  let repairedPoolUsage = 0;
   let hourlyWithoutCurrentPrice = 0;
   const unresolved = {};
   let cursor = null;
@@ -123,11 +124,11 @@ async function repairTenant(knex, tenant) {
           continue;
         }
 
-        // A pool-backed Usage membership is an exception to the backfill.
-        // An explicit pool already settles it, and adding a configuration
-        // would also opt an orphan into a line's catch-all pool.
-        if (type === 'Usage' && (catchAllLines.has(row.contract_line_id) ||
-            poolMembers.has(`${row.contract_line_id}/${row.service_id}`))) {
+        const poolOnly = type === 'Usage' && (catchAllLines.has(row.contract_line_id) ||
+          poolMembers.has(`${row.contract_line_id}/${row.service_id}`));
+        // This migration also runs on fresh installs before the forward repair
+        // has introduced the flag. Never write additive Usage for these rows.
+        if (poolOnly && !repairPoolUsage) {
           skippedPoolUsage += 1;
           continue;
         }
@@ -136,6 +137,7 @@ async function repairTenant(knex, tenant) {
         await db.table('contract_line_service_configuration').insert({
           tenant, config_id, contract_line_id: row.contract_line_id, service_id: row.service_id,
           configuration_type: type,
+          ...(poolOnly ? { usage_pool_only: true } : {}),
         });
         if (type === 'Hourly') {
           // Before repair an all-orphan line applies the line's terms with zero
@@ -149,11 +151,12 @@ async function repairTenant(knex, tenant) {
           await db.table('contract_line_service_usage_config').insert({ tenant, config_id });
         }
         repaired += 1;
+        if (poolOnly) repairedPoolUsage += 1;
       }
       return rows.length;
     });
   } while (batchSize === batchLimit);
-  return { repaired, skippedPoolUsage, hourlyWithoutCurrentPrice, unresolved };
+  return { repaired, repairedPoolUsage, skippedPoolUsage, hourlyWithoutCurrentPrice, unresolved };
 }
 
 exports.repairTenant = repairTenant;

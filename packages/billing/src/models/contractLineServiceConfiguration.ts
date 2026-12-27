@@ -104,6 +104,7 @@ export default class ContractLineServiceConfiguration {
       contract_line_id: data.contract_line_id,
       service_id: data.service_id,
       configuration_type: data.configuration_type,
+      ...(data.usage_pool_only ? { usage_pool_only: true } : {}),
       custom_rate: data.custom_rate,
       quantity: data.quantity,
       tenant: this.tenant,
