@@ -78,3 +78,35 @@ it('reproduces the published CE and EE MCP registries from the OpenAPI artifacts
     fs.rmSync(temporaryRoot, { recursive: true, force: true });
   }
 });
+
+it.each(['ce', 'ee'])('publishes the supported team hierarchy contract in %s', (edition) => {
+  const spec = JSON.parse(fs.readFileSync(
+    path.join(repoRoot, 'sdk/docs/openapi', `alga-openapi.${edition}.json`), 'utf8',
+  ));
+  const collection = spec.paths['/api/v1/teams/hierarchy'].get;
+  const detail = spec.paths['/api/v1/teams/{id}/hierarchy'];
+  const collectionResponse = collection.responses['200'].content['application/json'].schema;
+  expect(collectionResponse.$ref).toBe('#/components/schemas/AccessTeamHierarchyCollectionV1');
+  const roots = spec.components.schemas.AccessTeamHierarchyCollectionV1.properties.data;
+  expect(roots).toMatchObject({
+    type: 'array',
+    items: {
+      properties: {
+        manager_name: { type: ['string', 'null'] },
+        member_count: { type: 'integer', minimum: 0 },
+        parent_team_id: { type: 'null' },
+        level: { enum: [0] },
+        subteams: { type: 'array', maxItems: 0 },
+      },
+    },
+  });
+  expect(detail.get.responses).toHaveProperty('200');
+  expect(detail.get.responses).toHaveProperty('400');
+  expect(detail.get.responses).toHaveProperty('404');
+  expect(detail.post).not.toHaveProperty('requestBody');
+  expect(detail.post.responses).not.toHaveProperty('201');
+  expect(detail.delete.responses).not.toHaveProperty('204');
+  for (const method of ['post', 'delete']) {
+    expect(detail[method].responses).toHaveProperty('501');
+  }
+});
