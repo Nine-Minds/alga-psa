@@ -258,7 +258,6 @@ export function CustodyQueue() {
       <ListPageHeading title={t('custody.queue.title', { defaultValue: 'Equipment in custody' })} />
 
       <CustomTabs
-        tabStyles={{ root: 'mb-head' }}
         idPrefix="custody-queue-tabs"
         tabs={tabs}
         value={tab}

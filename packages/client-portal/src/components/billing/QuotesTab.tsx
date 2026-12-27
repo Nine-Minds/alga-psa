@@ -10,7 +10,6 @@ import { getClientQuotes, type ClientQuoteListItem } from '@alga-psa/client-port
 import { useRouter } from 'next/navigation';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import {  } from '@alga-psa/ui/components/ListToolbar';
 
 interface QuotesTabProps {
   formatCurrency: (amount: number, currencyCode?: string) => string;
