@@ -1499,12 +1499,13 @@ describe('T012: private revisioned drafts', () => {
       .resolves.toMatchObject({ commentId: expect.any(String), threadId: expect.any(String) });
   });
 
-  it('consumes only a matching native comment and keeps a newer main-stream draft on replay', async () => {
+  it('consumes serialized and edited native comments and keeps a newer main-stream draft on replay', async () => {
     const { owner, tech, tenant, clientId } = await world();
     const draft = draftInput(0, 'Prepared note');
-    const nativeComment = (ticketId = owner.ownerId, userId = tech.userId, note = draft.payload.content) =>
+    const nativeComment = (ticketId = owner.ownerId, userId = tech.userId, text = draft.payload.content) =>
       Comment.insert(db, tenant, {
-        ticket_id: ticketId, user_id: userId, note, author_type: 'internal', is_internal: true, is_resolution: false,
+        ticket_id: ticketId, user_id: userId, author_type: 'internal', is_internal: true, is_resolution: false,
+        note: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text, styles: {} }] }]),
       });
     const oldComment = await nativeComment();
     await saveConversationDraft(appDb, tech, owner, null, draft);
@@ -1513,7 +1514,7 @@ describe('T012: private revisioned drafts', () => {
     const otherTicket = await createTicket(tenant, clientId);
     const colleague = await createUser(tenant);
     for (const commentId of [oldComment, named.commentId, await nativeComment(otherTicket.ownerId),
-      await nativeComment(owner.ownerId, colleague.userId), await nativeComment(owner.ownerId, tech.userId, 'Unrelated note')]) {
+      await nativeComment(owner.ownerId, colleague.userId)]) {
       await expect(consumePreparedConversationDraft(appDb, tech, owner, { revision: 1, commentId }))
         .rejects.toMatchObject({ code: 'CONVERSATION_DRAFT_COMMENT_NOT_FOUND' });
     }
@@ -1530,5 +1531,14 @@ describe('T012: private revisioned drafts', () => {
       .rejects.toMatchObject({ code: 'CONVERSATION_DRAFT_COMMENT_NOT_FOUND' });
     expect(await getConversationDraft(appDb, tech, owner, null))
       .toEqual({ revision: 3, payload: draftInput(2, 'New prepared draft').payload });
+
+    const editedCommentId = await nativeComment(owner.ownerId, tech.userId, 'Edited before posting');
+    await expect(consumePreparedConversationDraft(appDb, tech, owner, { revision: 1, commentId: editedCommentId }))
+      .rejects.toMatchObject(draftConflict);
+    const consumeEdited = () => consumePreparedTicketConversationDraft(owner.ownerId, { revision: 3, commentId: editedCommentId });
+    expect(await consumeEdited()).toEqual({ ok: true, result: null });
+    expect(await consumeEdited()).toEqual({ ok: true, result: null });
+    expect(await db('conversation_drafts').where({ tenant, owner_id: owner.ownerId }).whereNull('conversation_id').first())
+      .toMatchObject({ revision: 4, consumed_revision: 3, consumed_comment_id: editedCommentId, content: null });
   });
 });

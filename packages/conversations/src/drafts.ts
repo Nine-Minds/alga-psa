@@ -212,12 +212,12 @@ export async function consumePreparedConversationDraft(
     if (draft.consumed_comment_id === commentId) throw new ConversationError('CONVERSATION_DRAFT_COMMENT_NOT_FOUND');
 
     const scoped = tenantDb(trx, owner.tenant);
-    // The native writer has no draft marker. Require the exact saved body and reply target
-    // in a published main-stream comment by this author, created at or after this revision.
+    // The native editor can serialize or edit the prepared text before publishing.
+    // Match the published comment by its identity, author, destination, reply target and age.
     const comments = scoped.table('comments as message').where({
       'message.ticket_id': owner.ownerId, 'message.comment_id': commentId, 'message.user_id': actor.userId,
       'message.author_type': 'internal', 'message.publish_state': 'published', 'message.is_system_generated': false,
-      'message.parent_comment_id': draft.parent_comment_id, 'message.note': draft.content,
+      'message.parent_comment_id': draft.parent_comment_id,
     }).whereNull('message.deleted_at').where('message.created_at', '>=', draft.updated_at);
     const comment = await scoped.tenantJoin(comments, 'comment_threads as thread', 'message.thread_id', 'thread.thread_id', {
       on: (join) => join.andOn('message.ticket_id', '=', 'thread.ticket_id'),

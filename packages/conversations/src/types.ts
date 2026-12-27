@@ -107,7 +107,7 @@ export interface PublishConversationDraftInput {
   operationId: string;
 }
 
-/** A native publication of the saved main-stream body and reply target. */
+/** The published native comment that consumes this prepared main-stream revision. */
 export interface ConsumePreparedConversationDraftInput {
   revision: number;
   commentId: string;
