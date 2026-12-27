@@ -12,18 +12,18 @@ import {
   setAdHocActivityDoneForApi,
   getAdHocActivityAsActivityForApi,
 } from '@alga-psa/user-activities/server/activity-actions';
-import { runWithTenant } from '@/lib/db';
 import { createSuccessResponse, handleApiError } from '@/lib/api/middleware/apiMiddleware';
 import { setAdHocActivityDoneSchema } from '@/lib/api/schemas/activitySchemas';
-import { resolveActivityAuthContext, classifyActivityError } from '../../../utils';
+import { resolveActivityAuthContext, runWithActivityAuth, classifyActivityError } from '../../../utils';
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const { tenant, user } = await resolveActivityAuthContext(req);
+    const auth = await resolveActivityAuthContext(req);
+    const { tenant, user } = auth;
     const body = setAdHocActivityDoneSchema.parse(await req.json().catch(() => ({})));
 
-    const updated = await runWithTenant(tenant, async () => {
+    const updated = await runWithActivityAuth(auth, async () => {
       await setAdHocActivityDoneForApi(user, tenant, id, body.done);
       return getAdHocActivityAsActivityForApi(tenant, id);
     });
