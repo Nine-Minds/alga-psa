@@ -150,7 +150,7 @@ export function InvoiceCopyRecipientsField({
       return;
     }
     const fill = planInvoiceCopyGroupFill(recipients, group.members);
-    if (!fill.fits) {
+    if (fill.fits === false) {
       setError(t('invoiceCopyRecipients.groupDoesNotFit', {
         count: fill.wouldAdd,
         free: fill.free,
