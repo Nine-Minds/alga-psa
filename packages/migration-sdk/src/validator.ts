@@ -16,6 +16,7 @@ import {
   AMP_28_TABLES,
   AMP_29_TABLES,
   AMP_211_TABLES,
+  AMP_212_TABLES,
   AMP_SOURCE_REFERENCES,
   ampContentFields,
   parseAmpContentUri,
@@ -30,6 +31,7 @@ import {
   tablesRequiringAmp29,
   tablesRequiringAmp210,
   tablesRequiringAmp211,
+  tablesRequiringAmp212,
   unsupportedVersionReason,
   type AmpEntityType,
   type AmpErrorCode,
@@ -296,6 +298,7 @@ export function validateAmpPackage(
             ['2.9.0', 'AMP_29_REQUIRED', tablesRequiringAmp29(manifest.format_version)],
             ['2.10.0', 'AMP_210_REQUIRED', tablesRequiringAmp210(manifest.format_version)],
             ['2.11.0', 'AMP_211_REQUIRED', tablesRequiringAmp211(manifest.format_version)],
+            ['2.12.0', 'AMP_212_REQUIRED', tablesRequiringAmp212(manifest.format_version)],
           ] as const) {
             for (const table of tables) {
               if (presentTables.includes(table)) diagnostics.push({
@@ -655,9 +658,9 @@ function validateEntityRow(
     // that uses it. A table whose own spec declares the field as `number`
     // means it: a billing line's `quantity` is a measure (1.5 hours, half a
     // unit), not the count of discrete items `product_stock.quantity` is.
-    // The records of 2.8, 2.9 and 2.11 are a tenant's own history and setup, not an import list: a landed
+    // The records of 2.8, 2.9, 2.11 and 2.12 are a tenant's own history and setup, not an import list: a landed
     // cost is a movement of zero items and a usage total can be zero. Only the kind was checked above.
-    if (declared[field]?.kind === 'number' || ([...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_211_TABLES] as readonly string[]).includes(table)) {
+    if (declared[field]?.kind === 'number' || ([...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_211_TABLES, ...AMP_212_TABLES] as readonly string[]).includes(table)) {
       continue;
     }
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < range.min || value > range.max) {
