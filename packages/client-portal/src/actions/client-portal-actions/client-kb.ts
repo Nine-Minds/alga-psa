@@ -78,7 +78,7 @@ export const getClientKBArticles = withAuth(
       throw new Error('Insufficient permissions to view knowledge base');
     }
 
-      return withTransaction(db, async (trx: Knex.Transaction) => {
+      return await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       // The reader's client comes from the session, never from the browser.
       const readerClientId = await getAuthenticatedClientId(trx, user.user_id, tenant);
@@ -197,7 +197,7 @@ export const getClientKBArticle = withAuth(
       throw new Error('Insufficient permissions to view knowledge base');
     }
 
-      return withTransaction(db, async (trx: Knex.Transaction) => {
+      return await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       const readerClientId = await getAuthenticatedClientId(trx, user.user_id, tenant);
 
@@ -284,7 +284,7 @@ export const recordClientKBFeedback = withAuth(
 
     const db = await getConnection(tenant);
 
-      return withTransaction(db, async (trx: Knex.Transaction) => {
+      return await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       const readerClientId = await getAuthenticatedClientId(trx, user.user_id, tenant);
 
@@ -335,7 +335,7 @@ export const getClientKBCategories = withAuth(
 
     const db = await getConnection(tenant);
 
-      return withTransaction(db, async (trx: Knex.Transaction) => {
+      return await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       const readerClientId = await getAuthenticatedClientId(trx, user.user_id, tenant);
 
@@ -386,7 +386,7 @@ export const getClientKBTags = withAuth(
 
     const db = await getConnection(tenant);
 
-      return withTransaction(db, async (trx: Knex.Transaction) => {
+      return await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       const readerClientId = await getAuthenticatedClientId(trx, user.user_id, tenant);
       const tagMappingsQuery = scopedDb.table('tag_mappings as tm')

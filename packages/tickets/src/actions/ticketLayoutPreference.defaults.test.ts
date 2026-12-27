@@ -31,17 +31,20 @@ vi.mock('@alga-psa/db', () => ({
   },
 }));
 
-vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
-  actionError: (message: string) => ({ error: message }),
-  permissionError: (message: string) => ({ error: message }),
-}));
-
 const { getTicketLayoutPreference } = await import('./ticketLayoutPreference');
 
 describe('getTicketLayoutPreference defaults', () => {
   beforeEach(() => {
     currentUser = { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' };
     userPreferencesGetMock.mockReset();
+  });
+
+  it('returns a permission error when the transaction rejects a preference read', async () => {
+    userPreferencesGetMock.mockRejectedValueOnce(new Error('Permission denied: Cannot read ticket preferences'));
+
+    await expect(getTicketLayoutPreference()).resolves.toEqual({
+      permissionError: 'Permission denied: Cannot read ticket preferences',
+    });
   });
 
   it('defaults to the Grid layout when the user has never chosen one', async () => {

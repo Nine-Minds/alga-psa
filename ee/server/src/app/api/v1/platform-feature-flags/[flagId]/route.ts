@@ -77,15 +77,15 @@ export async function POST(request: NextRequest, context: RouteContext): Promise
         headers: request.headers,
         body: JSON.stringify(updateData),
       });
-      return handlePatch(patchRequest, context);
+      return await handlePatch(patchRequest, context);
     }
 
     if (body.__method === 'DELETE') {
-      return handleDelete(request, context);
+      return await handleDelete(request, context);
     }
 
     // Default: treat as GET
-    return GET(request, context);
+    return await GET(request, context);
   } catch (error) {
     return errorResponse(error, 'POST');
   }

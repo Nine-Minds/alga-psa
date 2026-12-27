@@ -183,7 +183,7 @@ export const getEmailSettings = withAuth(async (
         updatedAt: new Date()
       };
       
-      return toEmailSettingsView(defaultSettings, knex, tenant || '');
+      return await toEmailSettingsView(defaultSettings, knex, tenant || '');
     }
 
     // Secret values, aliases, references, and fingerprints stay server-side.
@@ -192,7 +192,7 @@ export const getEmailSettings = withAuth(async (
       providerConfigs: redactProviderConfigs(settings.providerConfigs),
     };
 
-    return toEmailSettingsView(sanitizedSettings, knex, tenant || '');
+    return await toEmailSettingsView(sanitizedSettings, knex, tenant || '');
   } catch (error: any) {
     console.error('Error fetching email settings:', error);
     return actionError('Failed to fetch email settings', 'msp/email-providers:errors.settings.fetchFailed');

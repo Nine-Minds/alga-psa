@@ -418,9 +418,9 @@ This indicates a problem with the OAuth token saving process.`;
    * List Gmail message IDs added since a given historyId
    */
   async listMessagesSince(startHistoryId: string): Promise<string[]> {
+    const messageIds: string[] = [];
     try {
       await this.ensureValidToken();
-      const messageIds: string[] = [];
 
       let pageToken: string | undefined = undefined;
       let lastHistoryId = startHistoryId;
@@ -459,8 +459,6 @@ This indicates a problem with the OAuth token saving process.`;
         }
         this.config.provider_config.history_id = newHistoryId;
       } while (pageToken);
-
-      return this.keepMessagesInMonitoredLabels(Array.from(new Set(messageIds)));
     } catch (error) {
       const gmailNotFound = this.isHistoryIdNotFoundError(error);
       if (gmailNotFound) {
@@ -479,6 +477,7 @@ This indicates a problem with the OAuth token saving process.`;
       }
       throw this.handleError(error, 'listMessagesSince');
     }
+    return this.keepMessagesInMonitoredLabels(Array.from(new Set(messageIds)));
   }
 
   /**

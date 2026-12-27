@@ -1662,7 +1662,7 @@ export class BillingEngine {
         `Consistent billing period: ${billingPeriod.startDate} to ${billingPeriod.endDate}`,
       );
 
-      return this.calculateBillingForPreparedPeriod(
+      return await this.calculateBillingForPreparedPeriod(
         clientId,
         billingPeriod,
         client,

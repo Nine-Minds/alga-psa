@@ -1662,7 +1662,7 @@ export const getClientPortalVisibilityGroupsForContact = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
 
       const groups = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
@@ -1725,7 +1725,7 @@ export const getContactReportCount = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
 
       const edges = await tenantScopedTable(trx, 'contacts', tenant)
@@ -1753,7 +1753,7 @@ export const getClientPortalVisibilityBoardsByClient = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
 
       return tenantScopedTable(trx, 'boards', tenant)
@@ -1779,7 +1779,7 @@ export const getClientPortalVisibilityGroupById = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
 
       const group = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)

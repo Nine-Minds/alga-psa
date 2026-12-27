@@ -329,7 +329,7 @@ export const updateFormStatusAction = withAuth(async (
 
     const formRegistry = getFormRegistry();
 
-    return formRegistry.updateStatus(knex, tenant, formId, version, status);
+    return await formRegistry.updateStatus(knex, tenant, formId, version, status);
   } catch (error) {
     console.error(`Error updating status for form ${formId}:`, error);
     throw error;
@@ -437,7 +437,7 @@ export const getAllVersionsAction = withAuth(async (
 
     const formRegistry = getFormRegistry();
 
-    return formRegistry.getAllVersions(knex, tenant, formId);
+    return await formRegistry.getAllVersions(knex, tenant, formId);
   } catch (error) {
     console.error(`Error getting versions for form ${formId}:`, error);
     throw error;
@@ -460,7 +460,7 @@ export const getAllCategoriesAction = withAuth(async (
 
     const formRegistry = getFormRegistry();
 
-    return formRegistry.getAllCategories(knex, tenant);
+    return await formRegistry.getAllCategories(knex, tenant);
   } catch (error) {
     console.error('Error getting form categories:', error);
     throw error;
@@ -499,7 +499,7 @@ export const validateFormDataAction = withAuth(async (
 
     const formRegistry = getFormRegistry();
 
-    return formRegistry.validateFormData(knex, tenant, formId, data, version);
+    return await formRegistry.validateFormData(knex, tenant, formId, data, version);
   } catch (error) {
     console.error(`Error validating form data for ${formId}:`, error);
     throw error;

@@ -1358,7 +1358,7 @@ export const getScheduleEntryById = withAuth(async (
       return permissionError('Permission denied to view schedule entries.');
     }
     const canUpdate = await hasPermission(user, 'user_schedule', 'update', db);
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant) as any;
 
       // Get the schedule entry

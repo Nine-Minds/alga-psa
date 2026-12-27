@@ -1,0 +1,60 @@
+# Scratchpad: await returned promises inside try blocks
+
+## Origin
+- Found during S7 review (PR #4293, card pl-7e177ec5-S7). Fixed there for assets in 64f1132505 (getAssetDetailBundle, getAvailableAssetFacts) with a source-contract test in packages/assets/src/actions/assetAuthorization.contract.test.ts.
+- Symptom: denied asset detail page showed generic "An error occurred. Please try again later." (server/src/app/msp/assets/[asset_id]/page.tsx catch-all) while the log showed "Permission denied: Cannot read assets".
+
+## Scan
+- AST scan (TypeScript compiler API, non-test .ts/.tsx under packages, server/src, ee/server/src, ee/packages, shared, services): async function -> return of a CallExpression inside try with catch/finally.
+- 1,653 hits for any call; 43 match /transaction/i, 42 after excluding verifyTransactionJws (server/src/lib/iap/appStoreServer.ts:238, likely sync — verify).
+- Syntactic scan cannot tell thenable from sync; that is why the guard should be typed if affordable.
+
+## Constraints
+- eslint.config.js runs without typed linting (comment: OOM on large workspace); type-aware rules are off.
+- Facts from S7: tsc for server/ee-server OOMs even with 12 GB heap; package-level tsc is fine. Vitest runs from server/.
+- Custom ESLint rules live in eslint-plugin-custom-rules/ (index.js exports rules; migration-filename.test.js shows rule test style).
+
+## Notes
+- This plan folder was drafted outside the repo (~/alga-plans/...); copy it into ee/docs/plans/ on the card's branch.
+
+## Implementation on the Seattle branch
+
+Wire Up passed in run `a56d63f7-647e-4375-9792-3589abea1aec`. During Draft Implementation, the existing `dev-server` returned HTTP 200 from `/api/readyz` with database and Redis ready. Draft Implementation started from `ecd1fe7b1a`. The earlier asset-detail and visibility-group fixes were already in its history.
+
+| Historical inventory | Already awaited | Corrected here |
+|---|---:|---:|
+| Billing | 7 | 7 |
+| Client portal | 0 | 11 |
+| Clients | 0 | 4 |
+| Tickets | 5 | 6 |
+| Projects | 0 | 1 |
+| Scheduling | 0 | 1 |
+| Total | 12 | 30 |
+
+The already-awaited sites are `addContractLine`, six contract-line service actions, and the five ticket Bento returns in the PRD. `verifyTransactionJws` returns a decoded payload synchronously.
+
+The typed scan surfaced 60 additional promise return sites in 31 files across CE, EE, and shared code. Four downstream calls now run outside the handlers for authentication, validation, permission checking, and Gmail cursor recovery so downstream failures retain their own error handling. The Temporal appliance status reader now waits for the workflow result before closing the connection. Other changes await within the existing handlers, which continue to return mapped errors or defaults, log and rethrow, or wrap the error as before. The `withAuth` follow-up is recorded next to `actionError` in `packages/ui/src/lib/errorHandling.ts`.
+
+### CI enforcement deferred
+
+The captain deferred F001, F002, T001, and T002 after GitHub rejected the workflow change because the workspace token lacked workflow scope. The branch drops the workflow job, typed scanner, inline test fixtures, and direct scanner dependency.
+
+The application fixes include the additional sites from the historical typed scan. The NinjaOne retry runs outside the token refresh handler so a retry failure propagates the original API error. Its regression test checks that a successful refresh followed by a 503 retry logs the API error and propagates the same error object.
+
+### Historical guard verification
+
+The removed scanner used each file's nearest tsconfig for type resolution and scanned at most two projects at once. The server-only probe took 61.17 seconds and peaked at 3,102,064 KiB RSS with a 4 GiB V8 heap limit. The scan skipped unresolved types, `any`, `unknown`, tests, and declaration files.
+
+- The guard fixture exercised try/catch, try/finally, catch/finally, nested handling scopes, and valid returns. Temporarily reverting the await in `getClientAssetById` produced a diagnostic at `client-assets.ts:313:12` and exit 1. The awaited source was restored.
+- The full scan passed over 10,732 production TypeScript files in 93 projects in 303.96 seconds locally.
+
+### Initial application verification before the repair
+
+- From `server/`, `vitest run --maxWorkers=2 renewalsQueueActions.createDraftBehavior client-assets.groupAuthorization ticketLayoutPreference.defaults` passed 12 tests. The tests exercise expected asynchronous rejections, successful results, and unexpected rejection propagation.
+- From `server/`, `TEST_DB_NAME=return_await_draft_test TEST_DB_PORT=5432 vitest run --maxWorkers=1 clientPortalAssetReturnAwait.db` passed against migrated Postgres after supplying the schema-required fixture asset tags. The real visibility query returns the authorized asset and `null` for another client's asset. A session without portal contact scope returns the mapped permission error. The latter two outcomes preserve the action's existing scope contract.
+- From `server/`, `vitest run --config vitest.workspace-unit.config.ts --maxWorkers=1 workflowClient.test` passed. The workflow result settled before the Temporal connection closed.
+- From `server/`, `vitest run --maxWorkers=2 ticketBentoActions ticketBundleActions ticketCategoryActions.copy scheduleActions.permissions slaPauseService.test GmailAdapter.listMessagesSince GmailAdapter.monitoredLabels client-assets.contract visibilityGroupActions.test contractLineServiceActions.templateNonFixed` passed 143 tests in 14 files.
+- `npm run build -w @alga-psa/<package>` passed for billing, clients, and projects. The client-portal, scheduling, and tickets npm scripts report `No input files` because those packages have no tsup entry configuration. Their supported Nx build targets are no-ops. `nx run-many -t build --projects=@alga-psa/client-portal,@alga-psa/tickets,@alga-psa/scheduling --parallel=1` passed, including 52 dependency tasks.
+- `npm run typecheck -w @alga-psa/<package>` passed for billing, client-portal, clients, tickets, projects, and scheduling.
+- `NODE_OPTIONS=--max-old-space-size=8192 npm run typecheck -w server` exhausted the V8 heap before reporting diagnostics. This is separate from the targeted server guard probe and the six completed package typechecks.
+- `git diff --check` and `git diff --cached --check` passed.

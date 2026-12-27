@@ -31,7 +31,7 @@ export async function parseEmailBodyWithFallback(
     })) as ParseEmailResult;
 
     if (!parseResult?.success || !parseResult.parsed) {
-      return createFallback(params, ['parser-unavailable']);
+      return await createFallback(params, ['parser-unavailable']);
     }
 
     const parsed = parseResult.parsed;

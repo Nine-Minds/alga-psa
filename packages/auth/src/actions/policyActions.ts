@@ -805,7 +805,7 @@ export const getRolePermissions = withAuth(async (_user, { tenant }, roleId: str
                 })
                 .select('permissions.permission_id', 'permissions.resource', 'permissions.action', 'permissions.tenant', 'permissions.msp', 'permissions.client', 'permissions.description');
         });
-        return filterPermissionsByServedCapabilities(tenant, granted);
+        return await filterPermissionsByServedCapabilities(tenant, granted);
     } catch (error) {
         console.error('Error fetching role permissions:', error);
         throw error;
@@ -820,7 +820,7 @@ export const getPermissions = withAuth(async (_user, { tenant }): Promise<IPermi
                 .select('permission_id', 'resource', 'action', 'tenant', 'msp', 'client', 'description');
         });
         // The role editor never lists a capability the tenant is not served for.
-        return filterPermissionsByServedCapabilities(tenant, permissions);
+        return await filterPermissionsByServedCapabilities(tenant, permissions);
     } catch (error) {
         console.error('Error fetching permissions:', error);
         throw error;

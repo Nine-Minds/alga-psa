@@ -54,8 +54,6 @@ export function withPermission(
             'FORBIDDEN'
           );
         }
-
-        return next(request);
       } catch (error) {
         console.error('Permission check error:', error);
         return createErrorResponse(
@@ -64,6 +62,7 @@ export function withPermission(
           'INTERNAL_ERROR'
         );
       }
+      return next(request);
     };
   };
 }

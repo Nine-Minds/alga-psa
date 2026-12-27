@@ -300,7 +300,7 @@ export async function resolveInvoiceCollectionOwner(
       // Pinned to direct: callers that build links need the provider service,
       // so probe it exactly as an undelegated direct invoice would be.
       if (autopay || input.skipProviderProbe) return { owner: 'direct', reason: 'pinned-direct' };
-      return probeDirectProvider(deps, tenantId, 'pinned-direct');
+      return await probeDirectProvider(deps, tenantId, 'pinned-direct');
     }
 
     if (autopay) {
@@ -331,7 +331,7 @@ export async function resolveInvoiceCollectionOwner(
 
     if (input.skipProviderProbe) return { owner: 'direct', reason: 'direct-assumed' };
 
-    return probeDirectProvider(deps, tenantId, 'direct-provider');
+    return await probeDirectProvider(deps, tenantId, 'direct-provider');
   } catch (error) {
     logger.error('[billing/invoiceCollectionOwner] unexpected failure; resolving none', { tenantId, invoiceId, error });
     return { owner: 'none', reason: 'provider-error', providerError: error };

@@ -213,7 +213,7 @@ export class CalendarProviderService {
       );
 
       const includeSecrets = options.includeSecrets ?? true;
-      return this.buildProviderConfig(provider, vendorConfig, { includeSecrets });
+      return await this.buildProviderConfig(provider, vendorConfig, { includeSecrets });
     } catch (error: any) {
       console.error(`Error fetching calendar provider ${providerId}:`, error);
       throw new Error(`Failed to fetch calendar provider: ${error.message}`);

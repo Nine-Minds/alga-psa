@@ -194,7 +194,7 @@ export const listClientAssets = withAuth(async (
     const sortField = SORT_FIELDS[params.sort_by ?? 'updated_at'];
     const sortDirection = params.sort_direction === 'asc' ? 'asc' : 'desc';
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const visibility = await resolveAssetVisibility(trx, user, tenant);
 
       const baseQuery = () => {
@@ -282,7 +282,7 @@ export const getClientAssets = withAuth(async (
 ): Promise<Asset[] | ClientPortalActionError> => {
   try {
     const { knex } = await createTenantKnex();
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const visibility = await resolveAssetVisibility(trx, user, tenant);
       const assets = await withAssigneeName(trx, tenant, scopedAssets(trx, tenant, visibility))
         .orderBy('assets.updated_at', 'desc');
@@ -310,7 +310,7 @@ export const getClientAssetById = withAuth(async (
 ): Promise<Asset | null | ClientPortalActionError> => {
   try {
     const { knex } = await createTenantKnex();
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const visibility = await resolveAssetVisibility(trx, user, tenant);
       const row = await withAssigneeName(trx, tenant, scopedAssets(trx, tenant, visibility))
         .where('assets.asset_id', assetId)

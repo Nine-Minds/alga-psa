@@ -566,7 +566,7 @@ export class CalendarWebhookProcessor {
         return null;
       }
 
-      return this.providerService.getProvider(row.provider_id, row.provider_tenant);
+      return await this.providerService.getProvider(row.provider_id, row.provider_tenant);
     } catch (error: any) {
       console.error('Failed to get provider by Google subscription:', error);
       return null;
@@ -598,7 +598,7 @@ export class CalendarWebhookProcessor {
         return null;
       }
 
-      return this.providerService.getProvider(row.provider_id, row.provider_tenant, { includeSecrets: true });
+      return await this.providerService.getProvider(row.provider_id, row.provider_tenant, { includeSecrets: true });
     } catch (error: any) {
       console.error('Failed to get provider by Google channel ID:', error);
       return null;
@@ -633,7 +633,7 @@ export class CalendarWebhookProcessor {
         return null;
       }
 
-      return this.providerService.getProvider(row.provider_id, row.provider_tenant);
+      return await this.providerService.getProvider(row.provider_id, row.provider_tenant);
     } catch (error: any) {
       console.error('Failed to get provider by Microsoft subscription:', error);
       return null;
