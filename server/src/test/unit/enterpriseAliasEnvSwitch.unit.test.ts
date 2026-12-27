@@ -8,6 +8,7 @@ type Snapshot = {
   turbo: string | null;
   turboSlash: string | null;
   webpack: string | null;
+  emailRegistration: string | null;
 };
 
 function getAliasSnapshot(env: Record<string, string | undefined>): Snapshot {
@@ -22,6 +23,9 @@ function getAliasSnapshot(env: Record<string, string | undefined>): Snapshot {
       '-e',
       `
         import nextConfig from './next.config.mjs';
+        import { createRequire } from 'node:module';
+        const require = createRequire(import.meta.url);
+        const request = '@enterprise/lib/conversations/registerEmailConversationKind';
 
         const turbo = nextConfig?.turbopack?.resolveAlias?.['@enterprise'] ?? null;
         const turboSlash = nextConfig?.turbopack?.resolveAlias?.['@enterprise/'] ?? null;
@@ -34,14 +38,20 @@ function getAliasSnapshot(env: Record<string, string | undefined>): Snapshot {
         };
 
         let webpackAlias = null;
+        let emailRegistration = null;
         try {
           const configured = await nextConfig.webpack(baseConfig, { isServer: true, dev: false });
           webpackAlias = configured?.resolve?.alias?.['@enterprise'] ?? null;
+          const resolve = require('enhanced-resolve').create.sync({
+            alias: configured.resolve.alias,
+            extensions: ['.ts', '.js'],
+          });
+          emailRegistration = resolve(process.cwd(), request);
         } catch {}
 
         const isEE = process.env.EDITION === 'ee' || process.env.EDITION === 'enterprise' || process.env.NEXT_PUBLIC_EDITION === 'enterprise';
 
-        console.log(${JSON.stringify(marker)} + JSON.stringify({ isEE, turbo, turboSlash, webpack: webpackAlias }));
+        console.log(${JSON.stringify(marker)} + JSON.stringify({ isEE, turbo, turboSlash, webpack: webpackAlias, emailRegistration }));
       `,
     ],
     {
@@ -68,6 +78,7 @@ describe('@enterprise alias selection is deterministic', () => {
     expect(snapshot.turbo).toBe('../packages/ee/src');
     expect(snapshot.turboSlash).toBe('../packages/ee/src/');
     expect(snapshot.webpack).toMatch(/packages[\\\/]ee[\\\/]src$/);
+    expect(snapshot.emailRegistration).toMatch(/packages[\\\/]ee[\\\/]src[\\\/]lib[\\\/]conversations[\\\/]registerEmailConversationKind\.ts$/);
   });
 
   it('selects EE sources when EDITION=ee', () => {
@@ -77,6 +88,7 @@ describe('@enterprise alias selection is deterministic', () => {
     expect(snapshot.turbo).toBe('../ee/server/src');
     expect(snapshot.turboSlash).toBe('../ee/server/src/');
     expect(snapshot.webpack).toMatch(/ee[\\\/]server[\\\/]src$/);
+    expect(snapshot.emailRegistration).toMatch(/ee[\\\/]server[\\\/]src[\\\/]lib[\\\/]conversations[\\\/]registerEmailConversationKind\.ts$/);
   });
 });
 
