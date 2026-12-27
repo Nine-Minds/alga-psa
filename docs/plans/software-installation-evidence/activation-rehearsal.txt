@@ -1,0 +1,49 @@
+Software installation migration rehearsal
+2026-12-27, Seattle DEV, isolated loopback containers
+Each engine ran --fresh, the 120,000-row upgrade, then --early-deployment.
+
+pgvector/pgvector:0.8.7-pg15-bookworm on port 15436
+PostgreSQL 15.20 (Debian 15.20-1.pgdg12+1)
+Expansion (fresh): 0 rows, 118 ms including migration runner, backfill, DDL and commit
+{"phase":"initial activation","result":"committed","lockWaitMs":2,"lockHeldMs":27.2,"transactionMs":34}
+{"phase":"repeat activation","result":"committed","lockWaitMs":0.7,"lockHeldMs":5.4,"transactionMs":8.5}
+PASS: software migration and activation checks
+PostgreSQL 15.20 (Debian 15.20-1.pgdg12+1)
+   - "v_asset_software_details" is not a view
+Expansion lock contention failed safely after 5037 ms
+Expansion (upgrade): 120000 rows, 1828 ms including migration runner, backfill, DDL and commit
+{"phase":"activation contention","result":"55P03","lockWaitMs":5001.4,"lockHeldMs":null,"transactionMs":5006.8}
+{"phase":"initial activation","result":"committed","lockWaitMs":1.5,"lockHeldMs":260.8,"transactionMs":267.9}
+{"phase":"repeat activation","result":"committed","lockWaitMs":0.4,"lockHeldMs":4,"transactionMs":6.5}
+PASS: software migration and activation checks
+PostgreSQL 15.20 (Debian 15.20-1.pgdg12+1)
+   - "v_asset_software_details" is not a view
+Expansion lock contention failed safely after 5033 ms
+Expansion (upgrade): 120000 rows, 1514 ms including migration runner, backfill, DDL and commit
+{"phase":"early deployment guard activation","result":"committed","lockWaitMs":0.3,"lockHeldMs":7.4,"transactionMs":10}
+{"phase":"repeat activation","result":"committed","lockWaitMs":0.4,"lockHeldMs":4.7,"transactionMs":7.6}
+PASS: software migration and activation checks
+
+citusdata/citus:12.1.6 on port 15437
+PostgreSQL 16.6 (Debian 16.6-1.pgdg120+1), Citus 12.1-1
+Expansion (fresh): 0 rows, 1109 ms including migration runner, backfill, DDL and commit
+{"phase":"initial activation","result":"committed","lockWaitMs":0.4,"lockHeldMs":163.8,"transactionMs":167.3}
+{"phase":"repeat activation","result":"committed","lockWaitMs":0.6,"lockHeldMs":5,"transactionMs":8.7}
+PASS: software migration and activation checks
+PostgreSQL 16.6 (Debian 16.6-1.pgdg120+1), Citus 12.1-1
+Stale coordinator heap: 16662528 bytes
+   - "v_asset_software_details" is not a view
+Expansion lock contention failed safely after 5043 ms
+Expansion (upgrade): 120000 rows, 5103 ms including migration runner, backfill, DDL and commit
+{"phase":"activation contention","result":"55P03","lockWaitMs":5001.1,"lockHeldMs":null,"transactionMs":5006.2}
+{"phase":"initial activation","result":"committed","lockWaitMs":0.5,"lockHeldMs":1028.5,"transactionMs":1032}
+{"phase":"repeat activation","result":"committed","lockWaitMs":1.2,"lockHeldMs":5.7,"transactionMs":13}
+PASS: software migration and activation checks
+PostgreSQL 16.6 (Debian 16.6-1.pgdg120+1), Citus 12.1-1
+Stale coordinator heap: 16662528 bytes
+   - "v_asset_software_details" is not a view
+Expansion lock contention failed safely after 5048 ms
+Expansion (upgrade): 120000 rows, 4151 ms including migration runner, backfill, DDL and commit
+{"phase":"early deployment guard activation","result":"committed","lockWaitMs":0.2,"lockHeldMs":16.5,"transactionMs":18.7}
+{"phase":"repeat activation","result":"committed","lockWaitMs":0.2,"lockHeldMs":3.5,"transactionMs":12.4}
+PASS: software migration and activation checks

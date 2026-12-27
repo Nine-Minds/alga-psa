@@ -11,7 +11,7 @@ The asset-row lock covers both the installation pre-image and the timestamp of t
 - Capture a restorable snapshot of the coordinator and shards. Record the row totals by tenant and status, the catalog totals, the old columns, and the view definition and grants.
 - Inspect inbound foreign keys and dependent views. Compare both composite cascade keys and the five secondary index definitions on the coordinator and shards. Check that `asset_software`, `software_catalog`, and `assets` are hash distributed by `tenant` and colocated on Citus.
 - Read `pg_relation_size('public.asset_software')` on the coordinator. Citus routes normal queries to shards even if stale rows remain in the parent heap. The candidate migration uses DDL defaults to populate both copies. The disposable Citus upgrade reproduced a 16.7 MB stale heap and passed without invoking the Citus truncation helper.
-- Size the window using the row count and observed lock duration on representative hardware. The UUID default rewrites the table and index builds occur in the same transaction. The migration bounds lock acquisition to five seconds. It holds acquired locks until commit.
+- Budget for locks during expansion as well as during activation. Expansion rewrites the table for the UUID default and builds indexes in one transaction. Both phases set a five-second lock timeout and hold acquired locks until the transaction ends.
 
 ## Writer cutover
 
@@ -36,6 +36,15 @@ A failed expansion rolls back the columns and constraints together. A failed act
 Use fresh, disposable local database clusters listening on non-default loopback ports. The harness creates and drops its own database, uses Knex to run the historical software schema and distribution migrations followed by the candidate, and leaves the shared application database alone.
 
 ```sh
+docker run -d --rm --name software-rehearsal-pg -p 127.0.0.1:15436:5432 \
+  -e POSTGRES_HOST_AUTH_METHOD=trust pgvector/pgvector:0.8.7-pg15-bookworm
+docker run -d --rm --name software-rehearsal-citus -p 127.0.0.1:15437:5432 \
+  -e POSTGRES_HOST_AUTH_METHOD=trust citusdata/citus:12.1.6
+```
+
+After both clusters accept connections, run the fixtures serially for each engine.
+
+```sh
 SOFTWARE_TEST_PORT=15436 node docs/plans/software-installation-evidence/verify-migration.cjs --fresh
 SOFTWARE_TEST_PORT=15436 node docs/plans/software-installation-evidence/verify-migration.cjs
 SOFTWARE_TEST_PORT=15436 node docs/plans/software-installation-evidence/verify-migration.cjs --early-deployment
@@ -44,9 +53,26 @@ SOFTWARE_TEST_PORT=15437 node docs/plans/software-installation-evidence/verify-m
 SOFTWARE_TEST_PORT=15437 node docs/plans/software-installation-evidence/verify-migration.cjs --citus --early-deployment
 ```
 
+Remove the disposable clusters with `docker stop software-rehearsal-pg software-rehearsal-citus`.
+
 The upgrade fixture has 120,000 installs across 12 tenants, 40 assets per tenant and 250 titles per asset. It reuses logical asset and software UUIDs across tenants and includes inactive rows with nullable publisher, version and path. It checks bidirectional `EXCEPT ALL`, catalog and tenant/status totals, view grants and dependencies, duplicate keys, foreign keys, cascades, and Citus shard-side definitions. It forces late DDL failure on both databases by replacing the target view name with a table, then checks that the pre-migration state survived. Both database runs hold a reader lock and verify lock-timeout recovery.
 
-The plain 120,000-row cutover took 2.1 seconds. The equivalent Citus cutover with the stale heap took 5.9 seconds on the final run. Both lock-contention probes aborted in 5.0 seconds. These are disposable workspace measurements. The separate full CE Knex replay passed 1,525 migrations on PostgreSQL 15.20. Full from-empty replay with Citus 12.1.6 stopped at the existing `20260604120000_create_workflow_data_store_tables.cjs` because its `workflow_runs` colocation target was undistributed. The targeted Citus harness uses PostgreSQL 16.6 with a single coordinator, colocated tenant shards, and the actual software migrations. It verifies the software cutover independently of the earlier workflow schema.
+### 120,000-row upgrade results
+
+Times are in milliseconds. Each initial activation followed a successful Knex expansion and a deliberately blocked activation attempt. The harness released the reader, verified the expanded constraints and installation identities, then retried.
+
+| Engine | Expansion | Initial lock wait | Initial lock held | Initial activation | Repeat activation | Expansion contention | Activation contention |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| PostgreSQL 15.20 | 1,828 | 1.5 | 260.8 | 267.9 | 6.5 | 5,037 | 5,006.8 |
+| PostgreSQL 16.6 / Citus 12.1.6 | 5,103 | 0.5 | 1,028.5 | 1,032.0 | 13.0 | 5,043 | 5,006.2 |
+
+Both activation contention probes returned SQLSTATE `55P03` from the exclusive lock request after about 5,001 ms. Both subsequent activations committed. Citus used 16 colocated shards on a single coordinator and a 16,662,528-byte stale coordinator heap. Fresh schema and early deployment guard activation also passed on both engines. The earlier 2.1-second and 5.9-second figures measured expansion. [Rehearsal output](activation-rehearsal.txt)
+
+The harness uses a client-side monotonic clock. Expansion covers Knex's migration runner, backfill, DDL and commit. Activation runs the same transaction helper as the `--writers-drained` command. Lock wait spans the explicit coordinator `LOCK TABLE` request and its acknowledgment. Lock held spans that acknowledgment and transaction completion, including the commit acknowledgment. Total activation spans submission of `BEGIN` through transaction completion. These intervals include client scheduling and query round trips. The lock acknowledgment approximates the start of the hold. Any later wait for shard locks during Citus DDL is included in the hold and total. Repeat activation checks the enabled guard under lock and commits without rebuilding the primary key.
+
+Budget the writer pause from the start of draining until the new writers resume. Add the time to drain in-flight work, run post-activation checks and resume writers to the database activation estimate. Rehearse on the target topology and representative hardware before scheduling that pause.
+
+For the human review walkthrough, show the upgrade table alongside the `initial activation`, `repeat activation` and `activation contention` records. Show the expansion and writer-drained activation steps separately. Use the two upgrade commands above to reproduce the rehearsal. [Rehearsal output](activation-rehearsal.txt)
 
 ## Export and deletion checks
 

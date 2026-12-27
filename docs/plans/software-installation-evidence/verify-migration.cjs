@@ -51,14 +51,61 @@ const summary = async () => (await db.raw(`
   SELECT tenant, is_current, count(*)::int FROM asset_software GROUP BY 1, 2 ORDER BY 1, 2
 `)).rows;
 
+// Observe the same SQL and transaction boundaries used by the production
+// command. Knex resolves the transaction promise after COMMIT or ROLLBACK.
+async function measureActivation(label, expectedError) {
+  const lockSql = 'LOCK TABLE public.asset_software IN ACCESS EXCLUSIVE MODE';
+  let began;
+  let lockRequested;
+  let lockAcknowledged;
+  let lockFailed;
+  const onQuery = ({ sql }) => {
+    if (sql === 'BEGIN;') began = performance.now();
+    if (sql === lockSql) lockRequested = performance.now();
+  };
+  const onResponse = (_response, { sql }) => {
+    if (sql === lockSql) lockAcknowledged = performance.now();
+  };
+  const onError = (_error, { sql }) => {
+    if (sql === lockSql) lockFailed = performance.now();
+  };
+  db.on('query', onQuery);
+  db.on('query-response', onResponse);
+  db.on('query-error', onError);
+  try {
+    const activation = cutoverSoftwareInstallations(db);
+    if (expectedError) await assert.rejects(activation, { code: expectedError });
+    else await activation;
+    const finished = performance.now();
+    assert.ok(began <= lockRequested);
+    assert.ok(expectedError ? lockFailed >= lockRequested && lockAcknowledged === undefined
+      : lockAcknowledged >= lockRequested && lockFailed === undefined);
+    console.log(JSON.stringify({
+      phase: label,
+      result: expectedError ?? 'committed',
+      lockWaitMs: Number(((lockFailed ?? lockAcknowledged) - lockRequested).toFixed(1)),
+      lockHeldMs: expectedError ? null : Number((finished - lockAcknowledged).toFixed(1)),
+      transactionMs: Number((finished - began).toFixed(1)),
+    }));
+  } finally {
+    db.removeListener('query', onQuery);
+    db.removeListener('query-response', onResponse);
+    db.removeListener('query-error', onError);
+  }
+}
+
 async function run() {
   await admin.raw('CREATE DATABASE ??', [name]);
   try {
+    const { rows: [{ server_version }] } = await db.raw('SHOW server_version');
     if (citus) {
       await db.raw('CREATE EXTENSION IF NOT EXISTS citus');
+      const { rows: [{ extversion }] } = await db.raw("SELECT extversion FROM pg_extension WHERE extname = 'citus'");
+      console.log(`PostgreSQL ${server_version}, Citus ${extversion}`);
       await db.raw("SELECT citus_set_coordinator_host('localhost', 5432)");
       await db.raw("SELECT citus_set_node_property('localhost', 5432, 'shouldhaveshards', true)");
     }
+    if (!citus) console.log(`PostgreSQL ${server_version}`);
     await db.raw(`
       CREATE TABLE tenants (tenant uuid PRIMARY KEY);
       CREATE TABLE clients (tenant uuid, client_id uuid, client_name text, PRIMARY KEY (tenant, client_id));
@@ -111,6 +158,7 @@ async function run() {
       for (const key of foreignKeys) await db.raw(`ALTER TABLE asset_software ADD CONSTRAINT ?? ${key.definition}`, [key.conname]);
       const { rows: [{ bytes }] } = await db.raw("SELECT pg_relation_size('asset_software') AS bytes");
       assert.ok(Number(bytes) > 0);
+      console.log(`Stale coordinator heap: ${bytes} bytes`);
     }
 
     await db.raw('GRANT SELECT ON v_asset_software_details TO software_fixture_reader');
@@ -151,7 +199,7 @@ async function run() {
         await blocker.raw('SELECT 1 FROM asset_software LIMIT 1');
         const blockedAt = performance.now();
         await assert.rejects(migrate([original, distribute, candidate]), /lock timeout/);
-        console.log(`Lock contention failed safely after ${Math.round(performance.now() - blockedAt)} ms`);
+        console.log(`Expansion lock contention failed safely after ${Math.round(performance.now() - blockedAt)} ms`);
       } finally {
         await blocker.rollback();
       }
@@ -159,7 +207,7 @@ async function run() {
 
     const start = performance.now();
     await migrate([original, distribute, candidate]);
-    console.log(`${citus ? 'Citus' : 'PostgreSQL'} ${fresh ? 'fresh' : 'upgrade'}: ${beforeCount} rows, ${Math.round(performance.now() - start)} ms including migration runner and DDL`);
+    console.log(`Expansion (${fresh ? 'fresh' : 'upgrade'}): ${beforeCount} rows, ${Math.round(performance.now() - start)} ms including migration runner, backfill, DDL and commit`);
     assert.ok((await constraints()).some(row => row.definition === 'PRIMARY KEY (tenant, asset_id, software_id)'));
     if (!fresh) {
       const { tenant, asset_id, software_id } = await db('asset_software').first();
@@ -192,14 +240,39 @@ async function run() {
       const before = await slot.clone().orderBy('install_id');
       assert.equal(before.length, 2);
       assert.deepEqual((await migrate([original, distribute, candidate]))[1], []);
-      await cutoverSoftwareInstallations(db);
+      await measureActivation('early deployment guard activation');
       assert.deepEqual(await slot.clone().orderBy('install_id'),
         before.map(row => ({ ...row, installation_write_toggle: false })));
       await assert.rejects(slot.clone().update({ version: 'legacy overwrite' }), { code: '55000' });
       await db('asset_software').where(sibling).delete();
     }
-    await cutoverSoftwareInstallations(db);
-    await cutoverSoftwareInstallations(db);
+    await db.raw(`CREATE TABLE software_fixture_expanded AS
+      SELECT tenant, asset_id, software_id, install_id, install_key FROM asset_software`);
+    const assertExpandedIdentities = async () => {
+      const identities = 'SELECT tenant, asset_id, software_id, install_id, install_key FROM asset_software';
+      const saved = 'SELECT * FROM software_fixture_expanded';
+      for (const [left, right] of [[identities, saved], [saved, identities]]) {
+        const { rows } = await db.raw(`SELECT count(*)::int AS changed FROM (${left} EXCEPT ALL ${right}) delta`);
+        assert.equal(rows[0].changed, 0);
+      }
+    };
+
+    if (!fresh && !earlyDeployment) {
+      const expandedConstraints = await constraints();
+      const blocker = await db.transaction();
+      try {
+        await blocker.raw('LOCK TABLE public.asset_software IN ACCESS SHARE MODE');
+        await measureActivation('activation contention', '55P03');
+      } finally {
+        await blocker.rollback();
+      }
+      assert.deepEqual(await constraints(), expandedConstraints);
+      await assertExpandedIdentities();
+    }
+
+    if (!earlyDeployment) await measureActivation('initial activation');
+    await measureActivation('repeat activation');
+    await assertExpandedIdentities();
     const afterConstraints = await constraints();
     assert.deepEqual(afterConstraints.filter(row => row.definition.startsWith('FOREIGN KEY')),
       beforeConstraints.filter(row => row.definition.startsWith('FOREIGN KEY')));
@@ -265,6 +338,7 @@ async function run() {
       assert.equal(await db('asset_software').where({ tenant, software_id }).first(), undefined);
       assert.equal((await db('asset_software').where({ software_id }).whereNot({ tenant }).count('* as total').first()).total, '440');
     }
+    console.log('PASS: software migration and activation checks');
   } finally {
     await db.destroy();
     await admin.raw('DROP DATABASE ??', [name]);
