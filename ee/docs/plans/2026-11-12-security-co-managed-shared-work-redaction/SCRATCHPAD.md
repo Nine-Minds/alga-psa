@@ -157,7 +157,7 @@ The final passing project rerun covers a qualified `projects.start_date` redacti
 
 The task WBS prefix comes from its parent phase (`shared/lib/projects/projectTaskWriteCore.ts:163-176`). A qualified phase WBS redaction therefore also masks task WBS values. The focused T004 rerun passed with that qualifier. The staged server typecheck also passed.
 
-The full Enterprise webpack build also failed in this guest. Its compile worker reached the 8 GiB V8 heap limit and exited with SIGABRT before emitting the bundle. The authorization and projects package builds, scoped tests and server typecheck passed independently. Full Enterprise build verification remains open.
+The full Enterprise webpack build also failed in this guest. Its compile worker reached the 8 GiB V8 heap limit and exited with SIGABRT before emitting the bundle. The authorization and projects package builds, scoped tests and server typecheck passed independently. The final verification below supersedes these build attempts.
 
 ## Review repair
 
@@ -185,3 +185,11 @@ The PostgreSQL test in `coManagedL3cTaskEditing.integration.test.ts` reproduced 
 History now uses the task admission mask and the same status sources as the editor. When phase associations are hidden, one tenant-scoped query checks historical IDs against project-wide mappings for the task's current project. The reader omits the entire status change if either endpoint is hidden or missing. Other changes and authorized project-wide transitions remain visible. A hidden task identifier denies history access.
 
 The regression checks both directions of a transition, an authorized transition between two project defaults, and denial under a hidden task identifier. All 170 targeted tests across eight server suites passed. The co-managed package passed 818 tests with four configured skips. The co-managed and server typechecks passed.
+
+## Final build verification
+
+The full Enterprise webpack build passed for the source in `3015b31677` with the app server stopped. It generated all 78 static pages and finished build tracing. The tenant secret permissions were unchanged.
+
+```sh
+EDITION=enterprise NEXT_PUBLIC_EDITION=enterprise NEXT_TELEMETRY_DISABLED=1 NEXT_BUILD_CPUS=2 NODE_OPTIONS=--max-old-space-size=18432 npm -w server run build:enterprise
+```
