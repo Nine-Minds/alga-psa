@@ -4488,12 +4488,10 @@
       "body": "Wenn aktiviert, können neu hinzugefügte MSP-Benutzer sich mit Google oder Microsoft über ihre geschäftliche E-Mail-Adresse anmelden. Sie müssen ihr Konto nicht manuell verknüpfen.",
       "clientBody": "Wenn diese Option aktiviert ist, werden passende Kundenportalbenutzer bei der Anmeldung automatisch mit ihren SSO-Identitäten verknüpft.",
       "clientTitle": "Kundenportalbenutzer automatisch verknüpfen",
-      "clientToggleLabel": "Automatische Verknüpfung von Kundenportalbenutzern umschalten",
       "description": "Aktivieren Sie diese Option, um jedem neuen Mitarbeiterkonto sofort Ihren Unternehmens-SSO-Anbieter zuzuweisen, sodass eine passwortbasierte Anmeldung nicht erforderlich ist.",
       "disabledInfo": "Aktivieren Sie diese Option, damit neue und bestehende Mitarbeiter den „SSO verbinden“-Vorgang überspringen können, wenn ihre E-Mail-Adresse bereits mit einem konfigurierten Anbieter übereinstimmt. Wir protokollieren weiterhin jede automatische Verknüpfung.",
       "internalBody": "Wenn diese Option aktiviert ist, werden passende MSP- bzw. interne Benutzer bei der Anmeldung automatisch mit ihren SSO-Identitäten verknüpft.",
       "internalTitle": "Interne Benutzer automatisch verknüpfen",
-      "internalToggleLabel": "Automatische Verknüpfung interner Benutzer umschalten",
       "title": "SSO für neue interne Benutzer automatisch einrichten",
       "toggleLabel": "Automatischen SSO-Abgleich umschalten"
     },
@@ -4594,15 +4592,12 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "Wenn diese Option aktiviert ist, werden durch die Entra-Bereitstellung verwaltete Benutzer deaktiviert, sobald ihre Zugriffsgruppenberechtigung entfernt wird.",
-      "deactivateLabel": "Deaktivierung beim Entfernen der Berechtigung umschalten",
       "deactivateTitle": "Von Entra verwaltete Benutzer beim Entfernen der Berechtigung deaktivieren",
       "defaultRoleBody": "Wird im integrierten Modus für neu bereitgestellte Kundenportalbenutzer verwendet, wenn die Kundenzuordnung die Rolle nicht überschreibt.",
-      "defaultRoleLabel": "Standardrolle des Kundenportals im MSP-Arbeitsbereich",
       "defaultRoleTitle": "Standardrolle des Kundenportals im MSP-Arbeitsbereich",
       "modeBody": "Wählen Sie, ob der Kundenportalzugriff aus der Entra-Synchronisierung deaktiviert, durch die integrierte Bereitstellung verarbeitet oder an Workflows delegiert wird.",
       "modeBuiltIn": "Integriert",
       "modeDisabled": "Deaktiviert",
-      "modeLabel": "Entra-Bereitstellungsmodus für das Kundenportal",
       "modeTitle": "Entra-Bereitstellungsmodus für das Kundenportal",
       "modeWorkflowManaged": "Workflow-gesteuert",
       "workflowManagedInfo": "Im Workflow-gesteuerten Modus werden nur Entra-Zugriffsereignisse veröffentlicht. Der ausgewählte Workflow ist für die Bereitstellung von Kundenportalbenutzern, Rollenzuweisungen, Einladungen und Lebenszyklusänderungen verantwortlich."

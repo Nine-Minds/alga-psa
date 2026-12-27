@@ -4502,12 +4502,10 @@
       "body": "Po włączeniu nowo dodani użytkownicy MSP mogą logować się przez Google lub Microsoft, używając swojego służbowego adresu email. Nie będą musieli ręcznie łączyć swojego konta.",
       "clientBody": "Po włączeniu pasujący użytkownicy portalu klienta są automatycznie łączeni ze swoimi tożsamościami SSO podczas logowania.",
       "clientTitle": "Automatycznie łącz użytkowników portalu klienta",
-      "clientToggleLabel": "Przełącz automatyczne łączenie klientów",
       "description": "Włącz tę opcję, aby każde nowe konto pracownika było od razu powiązane z firmowym dostawcą SSO i nie wymagało logowania hasłem.",
       "disabledInfo": "Włącz ten przełącznik, aby nowi i obecni pracownicy mogli pominąć proces „Połącz SSO”, gdy ich email pasuje już do skonfigurowanego dostawcy. Każde automatyczne powiązanie nadal będzie rejestrowane.",
       "internalBody": "Po włączeniu pasujący użytkownicy MSP/wewnętrzni są automatycznie łączeni ze swoimi tożsamościami SSO podczas logowania.",
       "internalTitle": "Automatycznie łącz użytkowników wewnętrznych",
-      "internalToggleLabel": "Przełącz automatyczne łączenie użytkowników wewnętrznych",
       "title": "Automatyczne konfigurowanie SSO dla nowych użytkowników wewnętrznych",
       "toggleLabel": "Przełącz automatyczne dopasowywanie SSO"
     },
@@ -4608,15 +4606,12 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "Po włączeniu użytkownicy zarządzani przez inicjowanie obsługi Entra są dezaktywowani po odebraniu uprawnienia grupy dostępu.",
-      "deactivateLabel": "Przełącz dezaktywację po odebraniu uprawnienia",
       "deactivateTitle": "Dezaktywuj użytkowników zarządzanych przez Entra po odebraniu uprawnienia",
       "defaultRoleBody": "Używana dla nowo inicjowanych użytkowników portalu klienta w trybie wbudowanym, gdy mapowanie klienta nie zastępuje tej roli.",
-      "defaultRoleLabel": "Domyślna rola portalu klienta w obszarze roboczym MSP",
       "defaultRoleTitle": "Domyślna rola portalu klienta w obszarze roboczym MSP",
       "modeBody": "Wybierz, czy dostęp do portalu klienta z synchronizacji Entra ma być wyłączony, obsługiwany przez wbudowane tworzenie kont, czy przekazany workflow.",
       "modeBuiltIn": "Wbudowany",
       "modeDisabled": "Wyłączony",
-      "modeLabel": "Tryb inicjowania obsługi Entra dla portalu klienta",
       "modeTitle": "Tryb inicjowania obsługi Entra dla portalu klienta",
       "modeWorkflowManaged": "Zarządzany przez workflow",
       "workflowManagedInfo": "Tryb zarządzany przez workflow publikuje tylko zdarzenia dostępu z Entra. Wybrany workflow odpowiada za tworzenie użytkowników portalu klienta, przypisywanie ról, zaproszenia i zmiany w cyklu życia."

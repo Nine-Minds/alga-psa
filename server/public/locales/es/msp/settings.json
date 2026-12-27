@@ -4488,12 +4488,10 @@
       "body": "Cuando está habilitado, los nuevos usuarios MSP añadidos pueden iniciar sesión con Google o Microsoft utilizando su correo electrónico de trabajo. No tendrán que vincular su cuenta manualmente.",
       "clientBody": "Cuando se habilita, los usuarios coincidentes del portal del cliente se vinculan automáticamente con sus identidades de SSO al iniciar sesión.",
       "clientTitle": "Vincular automáticamente a los usuarios del portal del cliente",
-      "clientToggleLabel": "Activar o desactivar la vinculación automática de clientes",
       "description": "Active esta opción para aprovisionar cada nueva cuenta de personal con su proveedor SSO corporativo de inmediato, de modo que nunca necesiten un inicio de sesión basado en contraseña.",
       "disabledInfo": "Active este interruptor para permitir que el personal nuevo y existente omita el flujo de \"Conectar SSO\" cuando su correo electrónico ya coincide con un proveedor configurado. Aún registraremos cada vínculo automático.",
       "internalBody": "Cuando se habilita, los usuarios internos o del MSP coincidentes se vinculan automáticamente con sus identidades de SSO al iniciar sesión.",
       "internalTitle": "Vincular automáticamente a los usuarios internos",
-      "internalToggleLabel": "Activar o desactivar la vinculación automática de usuarios internos",
       "title": "Configurar SSO automáticamente para nuevos usuarios internos",
       "toggleLabel": "Alternar coincidencia automática de SSO"
     },
@@ -4594,15 +4592,12 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "Cuando se habilita, los usuarios administrados mediante el aprovisionamiento de Entra se desactivan cuando se elimina el derecho de acceso del grupo.",
-      "deactivateLabel": "Activar o desactivar la desactivación al eliminar el derecho de acceso",
       "deactivateTitle": "Desactivar a los usuarios administrados por Entra al eliminar el derecho de acceso",
       "defaultRoleBody": "Se usa para los nuevos usuarios aprovisionados del portal del cliente en el modo integrado cuando una asignación de cliente no reemplaza el rol.",
-      "defaultRoleLabel": "Rol predeterminado del portal del cliente para el espacio de trabajo MSP",
       "defaultRoleTitle": "Rol predeterminado del portal del cliente para el espacio de trabajo MSP",
       "modeBody": "Elija si el acceso al portal del cliente mediante la sincronización de Entra está deshabilitado, se gestiona con el aprovisionamiento integrado o se delega a flujos de trabajo.",
       "modeBuiltIn": "Integrado",
       "modeDisabled": "Deshabilitado",
-      "modeLabel": "Modo de aprovisionamiento de Entra para el portal del cliente",
       "modeTitle": "Modo de aprovisionamiento de Entra para el portal del cliente",
       "modeWorkflowManaged": "Administrado por flujo de trabajo",
       "workflowManagedInfo": "El modo administrado por flujo de trabajo solo publica eventos de acceso de Entra. El flujo de trabajo seleccionado se encarga del aprovisionamiento de usuarios del portal del cliente, la asignación de roles, las invitaciones y los cambios del ciclo de vida."

@@ -4488,12 +4488,10 @@
       "body": "As dit geaktiveer is, kan nuwe MSP-gebruikers met hul werk-e-posadres via Google of Microsoft aanmeld. Hulle hoef nie hul rekening handmatig te koppel nie.",
       "clientBody": "As dit geaktiveer is, word ooreenstemmende gebruikers van die kliënteportaal by aanmelding outomaties aan hul SSO-identiteite gekoppel.",
       "clientTitle": "Koppel gebruikers van die kliënteportaal outomaties",
-      "clientToggleLabel": "Skakel outomatiese kliëntkoppeling aan of af",
       "description": "Skakel dit aan om elke nuwe personeelrekening dadelik by u organisasie se SSO-verskaffer op te stel. Personeel hoef dan nooit met ’n wagwoord aan te meld nie.",
       "disabledInfo": "Aktiveer hierdie opsie sodat nuwe en bestaande personeel die “Koppel SSO”-proses kan oorslaan as hul e-posadres reeds met ’n opgestelde verskaffer ooreenstem. Ons teken steeds elke outomatiese koppeling aan.",
       "internalBody": "As dit geaktiveer is, word ooreenstemmende MSP- of interne gebruikers by aanmelding outomaties aan hul SSO-identiteite gekoppel.",
       "internalTitle": "Koppel interne gebruikers outomaties",
-      "internalToggleLabel": "Skakel outomatiese interne koppeling aan of af",
       "title": "Stel SSO outomaties vir nuwe interne gebruikers op",
       "toggleLabel": "Skakel outomatiese SSO-passing aan of af"
     },
@@ -4594,15 +4592,12 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "As dit geaktiveer is, word gebruikers wat deur Entra-voorsiening bestuur word, gedeaktiveer wanneer hul reg op toegang via die groep verval.",
-      "deactivateLabel": "Skakel deaktivering by die verwydering van toegangsregte aan of af",
       "deactivateTitle": "Deaktiveer gebruikers onder Entra-bestuur wanneer toegangsregte verwyder word",
       "defaultRoleBody": "Word in ingeboude modus vir nuwe gebruikers van die kliënteportaal gebruik tensy ’n kliëntkartering die rol vervang.",
-      "defaultRoleLabel": "Verstekrol vir die kliënteportaal in die MSP-werkruimte",
       "defaultRoleTitle": "Verstekrol vir die kliënteportaal in die MSP-werkruimte",
       "modeBody": "Kies of toegang tot die kliënteportaal via Entra-sinchronisasie gedeaktiveer, deur ingeboude voorsiening bestuur of aan werkvloeie gedelegeer word.",
       "modeBuiltIn": "Ingebou",
       "modeDisabled": "Gedeaktiveer",
-      "modeLabel": "Entra-voorsieningsmodus vir die kliënteportaal",
       "modeTitle": "Entra-voorsieningsmodus vir die kliënteportaal",
       "modeWorkflowManaged": "Deur werkvloei bestuur",
       "workflowManagedInfo": "In hierdie modus word slegs Entra-toegangsgebeurtenisse gepubliseer. Die gekose werkvloei hanteer die voorsiening van gebruikers vir die kliënteportaal, roltoewysing, uitnodigings en lewensikluswysigings."
