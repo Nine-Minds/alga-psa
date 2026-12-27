@@ -12,11 +12,11 @@ const source = loadSystemTemplates('en').find((template) => template.name === 't
 const SYSTEM = { id: 1, name: 'ticket-created', language_code: 'en', subject: source.subject, html_content: source.html, text_content: source.text };
 
 // An untouched derivation resolved in its own stored palette (stock here), as the actions hand it over.
-const stockStamped = { id: 10, ...SYSTEM, derived_palette: STOCK_EMAIL_PALETTE };
+const stockStamped = { ...SYSTEM, id: 10, derived_palette: STOCK_EMAIL_PALETTE };
 const brandStamped = {
-  id: 10, ...SYSTEM, html_content: applyEmailPalette(SYSTEM.html_content, STOCK_EMAIL_PALETTE, BRAND), derived_palette: BRAND,
+  ...SYSTEM, id: 10, html_content: applyEmailPalette(SYSTEM.html_content, STOCK_EMAIL_PALETTE, BRAND), derived_palette: BRAND,
 };
-const handEdited = { id: 10, ...SYSTEM, html_content: SYSTEM.html_content.replace('<body', '<!-- typed --><body') };
+const handEdited = { ...SYSTEM, id: 10, html_content: SYSTEM.html_content.replace('<body', '<!-- typed --><body') };
 
 const scope = { names: ['ticket-created'], languages: ['en'] };
 const input = (tenantRow: any) => ({
