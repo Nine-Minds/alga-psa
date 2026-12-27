@@ -46,6 +46,7 @@ export const createTicketTemplateSchema = z.object({
   priority_id: uuidSchema.nullable().optional(),
   itil_impact: z.number().int().min(1).max(5).nullable().optional(),
   itil_urgency: z.number().int().min(1).max(5).nullable().optional(),
+  tag_definition_ids: z.array(z.string().guid()).max(50).optional(),
   tags: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
   custom_fields: z.record(z.string(), z.unknown()).optional(),
   /** Whether the template is offered in the new-ticket picker. Defaults to true on create. */

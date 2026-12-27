@@ -5,7 +5,7 @@ import { createHash } from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
 import type { Knex } from 'knex';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { preCheckDeletion } from '@alga-psa/auth';
 import { withAuth, hasPermission, getCurrentUser } from '@alga-psa/auth';
@@ -43,6 +43,9 @@ import {
 import { createTenantSecretProvider } from '@alga-psa/workflows/secrets';
 import {
   WorkflowActionInvocationModelV2,
+  WORKFLOW_DRAFT_TAG_REFERRER,
+  WORKFLOW_VERSION_TAG_REFERRER,
+  writeWorkflowTagReferences,
   WorkflowDataStoreModel,
   WorkflowDefinitionModelV2,
   WorkflowDefinitionVersionModelV2,
@@ -1447,6 +1450,9 @@ export const listWorkflowDefinitionsPagedAction = withAuth(async (user, { tenant
     .select(knex.raw('pv.version as published_version'))
     .select(knex.raw(
       `case when pv.version is null then null
+        when pv.legacy_tag_bindings ->> 'draft_comparison_digest' is not null then
+          md5((wd.draft_definition - 'id' - 'version')::text) is distinct from
+            (pv.legacy_tag_bindings ->> 'draft_comparison_digest')
         else (wd.draft_definition - 'id' - 'version') is distinct from (pv.definition_json - 'id' - 'version')
       end as has_unpublished_changes`
     ));
@@ -1596,12 +1602,12 @@ export const createWorkflowDefinitionAction = withAuth(async (user, { tenant }, 
     details: {
       draftVersion: definition.version,
       trigger: definition.trigger ?? null,
-      definitionHash: hashDefinition(definition as Record<string, unknown>)
+      definitionHash: hashDefinition(record.draft_definition)
     },
     source: 'api'
   });
 
-  return { workflowId: record.workflow_id, draftVersion: Number(record.draft_version) };
+  return { workflowId: record.workflow_id, draftVersion: Number(record.draft_version), definition: record.draft_definition };
 });
 
 export const validateWorkflowDefinitionDraftAction = withAuth(async (user, { tenant }, input: unknown) => {
@@ -2056,7 +2062,7 @@ export const updateWorkflowDefinitionDraftAction = withAuth(async (user, { tenan
       draftVersion: definition.version
     },
     details: {
-      definitionHash: hashDefinition(definition as Record<string, unknown>)
+      definitionHash: hashDefinition(updated.draft_definition)
     },
     source: 'api'
   });
@@ -2260,9 +2266,14 @@ export const deleteWorkflowDefinitionAction = withAuth(async (
       await db.table('workflow_runs').whereIn('run_id', runIds).del();
     }
 
-    await db.table('workflow_definition_versions')
+    await db.table('workflow_definitions').where({ workflow_id: parsed.workflowId }).forUpdate().first();
+    const versions = await db.table('workflow_definition_versions')
       .where({ workflow_id: parsed.workflowId })
-      .del();
+      .del().returning('version_id');
+    for (const { version_id } of versions) {
+      await writeWorkflowTagReferences(trx, tenant, WORKFLOW_VERSION_TAG_REFERRER, version_id, null);
+    }
+    await writeWorkflowTagReferences(trx, tenant, WORKFLOW_DRAFT_TAG_REFERRER, parsed.workflowId, null);
 
     await db.table('tenant_workflow_schedule')
       .where({ workflow_id: parsed.workflowId })
@@ -2415,48 +2426,56 @@ export const publishWorkflowDefinitionAction = withAuth(async (user, { tenant },
   }
   const responseWarnings = latestEventWarning ? [...validation.warnings, latestEventWarning] : validation.warnings;
 
+  const nextDraftVersion = versionToPublish + 1;
   let record: WorkflowDefinitionVersionRecord;
   try {
-    record = await WorkflowDefinitionVersionModelV2.create(knex, {
-      workflow_id: parsed.workflowId,
-      tenant: workflow.tenant ?? tenant ?? null,
-      version: versionToPublish,
-      definition_json: definition,
-      payload_schema_json: payloadSchemaJson as Record<string, unknown> | null,
-      validation_status: validation.status,
-      validation_errors: validation.errors,
-      validation_warnings: validation.warnings,
-      validated_at: new Date().toISOString(),
-      published_by: user.user_id,
-      published_at: new Date().toISOString()
+    record = await withTransaction(knex, async (trx) => {
+      const current = await tenantDb(trx, tenant).table('workflow_definitions')
+        .where({ workflow_id: parsed.workflowId }).forUpdate().first('draft_version', 'draft_definition');
+      if (!current || Number(current.draft_version) !== Number(workflow.draft_version)
+        || JSON.stringify(current.draft_definition) !== JSON.stringify(workflow.draft_definition)) {
+        return throwHttpError(409, 'The workflow draft changed. Refresh and retry.');
+      }
+      const published = await WorkflowDefinitionVersionModelV2.create(trx, {
+        workflow_id: parsed.workflowId,
+        tenant: workflow.tenant ?? tenant ?? null,
+        version: versionToPublish,
+        definition_json: definition,
+        payload_schema_json: payloadSchemaJson as Record<string, unknown> | null,
+        validation_status: validation.status,
+        validation_errors: validation.errors,
+        validation_warnings: validation.warnings,
+        validated_at: new Date().toISOString(),
+        published_by: user.user_id,
+        published_at: new Date().toISOString()
+      });
+      const nextDraftDefinition = { ...published.definition_json, version: nextDraftVersion };
+      await WorkflowDefinitionModelV2.update(trx, tenant, parsed.workflowId, {
+        status: 'published',
+        draft_definition: nextDraftDefinition,
+        draft_version: nextDraftVersion,
+        name: definition.name,
+        description: definition.description ?? null,
+        trigger: definition.trigger ?? null,
+        payload_schema_ref: definition.payloadSchemaRef,
+        pinned_payload_schema_ref: (workflow as any).pinned_payload_schema_ref,
+        payload_schema_provenance: payloadSchemaProvenance,
+        validation_status: validation.status,
+        validation_errors: validation.errors,
+        validation_warnings: validation.warnings,
+        validation_context_json: (validation as any).contextJson ?? null,
+        validation_payload_schema_hash: (validation as any).payloadSchemaHash ?? null,
+        validated_at: new Date().toISOString(),
+        updated_by: user.user_id
+      });
+      return published;
     });
   } catch (err: any) {
-    if (err?.code === '23505' && err?.constraint === 'workflow_definition_versions_workflow_version_unique') {
+    if (err?.code === '23505' && /^workflow_definition_versions_workflow_version_unique(?:_\d+)?$/.test(err?.constraint)) {
       return throwHttpError(409, `Workflow version ${versionToPublish} already exists. Refresh and retry.`);
     }
     throw err;
   }
-
-  const nextDraftVersion = versionToPublish + 1;
-  const nextDraftDefinition = { ...definition, version: nextDraftVersion };
-  await WorkflowDefinitionModelV2.update(knex, tenant, parsed.workflowId, {
-    status: 'published',
-    draft_definition: nextDraftDefinition,
-    draft_version: nextDraftVersion,
-    name: definition.name,
-    description: definition.description ?? null,
-    trigger: definition.trigger ?? null,
-    payload_schema_ref: definition.payloadSchemaRef,
-    pinned_payload_schema_ref: (workflow as any).pinned_payload_schema_ref,
-    payload_schema_provenance: payloadSchemaProvenance,
-    validation_status: validation.status,
-    validation_errors: validation.errors,
-    validation_warnings: validation.warnings,
-    validation_context_json: (validation as any).contextJson ?? null,
-    validation_payload_schema_hash: (validation as any).payloadSchemaHash ?? null,
-    validated_at: new Date().toISOString(),
-    updated_by: user.user_id
-  });
 
   if (tenant && await hasWorkflowScheduleTable(knex)) {
     const nextTriggerIsTimeTrigger = isWorkflowTimeTrigger((definition as any)?.trigger);
@@ -2503,7 +2522,7 @@ export const publishWorkflowDefinitionAction = withAuth(async (user, { tenant },
       status: 'published'
     },
     details: {
-      definitionHash: hashDefinition(definition as Record<string, unknown>),
+      definitionHash: hashDefinition(record.definition_json),
       payloadSchemaRef: definition.payloadSchemaRef,
       payloadSchemaMode: payloadSchemaMode,
       payloadSchemaProvenance,
@@ -2513,7 +2532,7 @@ export const publishWorkflowDefinitionAction = withAuth(async (user, { tenant },
     source: 'api'
   });
 
-  return { ok: true, publishedVersion: record.version, errors: [], warnings: responseWarnings };
+  return { ok: true, publishedVersion: record.version, definition: record.definition_json, errors: [], warnings: responseWarnings };
 });
 
 export type StartWorkflowRunResult = {

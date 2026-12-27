@@ -810,7 +810,7 @@ describe('contact workflow runtime DB-backed action handlers', () => {
   });
 
   it('T008: contacts.add_tag creates/reuses definitions and mappings and remains idempotent', async () => {
-    const contactId = await createContactRaw(db, runtimeState.tenantId, { client_id: null });
+    const contactId = await createContactRaw(db, runtimeState.tenantId, { client_id: null, full_name: 'Stable Search Contact' });
 
     const first = await invokeAction('contacts.add_tag', {
       contact_id: contactId,
@@ -819,9 +819,13 @@ describe('contact workflow runtime DB-backed action handlers', () => {
     expect(first.added_count).toBe(2);
     expect(first.existing_count).toBe(0);
 
+    const definition = first.added.find((tag: { tag_text: string }) => tag.tag_text === 'priority');
+    await tenantTable(db, runtimeState.tenantId, 'tag_definitions').where({ tag_id: definition.tag_id })
+      .update({ tag_text: 'escalated' });
+    const tags = [{ tag_ids: { contact: definition.tag_id } }];
     const second = await invokeAction('contacts.add_tag', {
       contact_id: contactId,
-      tags: ['priority'],
+      tags,
     });
     expect(second.added_count).toBe(0);
     expect(second.existing_count).toBe(1);
@@ -834,8 +838,15 @@ describe('contact workflow runtime DB-backed action handlers', () => {
       })
       .select('td.tag_text');
 
-    expect(mappings.map((row) => (row as unknown as { tag_text: string }).tag_text).sort()).toEqual(['managed', 'priority']);
+    expect(mappings.map((row) => (row as unknown as { tag_text: string }).tag_text).sort()).toEqual(['escalated', 'managed']);
     expect(mappings.length).toBe(2);
+    const search = await invokeAction('contacts.search', { query: 'Stable Search', filters: { tags } });
+    expect(search.total).toBe(1);
+    expect(search.contacts[0].contact_name_id).toBe(contactId);
+    const legacy = await invokeAction('contacts.search', {
+      query: 'Stable Search', filters: { tags: ['escalated'] },
+    });
+    expect(legacy.contacts[0].contact_name_id).toBe(contactId);
   });
 
   it('T009: contacts.duplicate requires new email, supports overrides and tag copy, and excludes historical relationships', async () => {

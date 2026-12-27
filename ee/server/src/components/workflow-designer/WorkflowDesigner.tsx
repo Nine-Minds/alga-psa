@@ -3051,6 +3051,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
   const handleSaveDefinition = async () => {
     if (!activeDefinition) return;
     const normalizedDefinition = normalizeDesignerDefinition(activeDefinition);
+    let savedDefinition = normalizedDefinition;
     let createdWorkflowId: string | null = null;
     setIsSaving(true);
     try {
@@ -3067,7 +3068,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
         });
         createdWorkflowId = data.workflowId;
         setActiveWorkflowId(data.workflowId);
-        setActiveDefinition({ ...normalizedDefinition, id: data.workflowId });
+        savedDefinition = normalizeDesignerDefinition((data.definition as WorkflowDefinition | undefined) ?? { ...normalizedDefinition, id: data.workflowId });
 
         // Update the address without navigating: moving from the /new route to /[workflowId] would
         // remount the designer and drop the selected step and other editing state. The workflow on
@@ -3078,17 +3079,24 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
         toast.success(t('designer.toasts.created', { defaultValue: 'Workflow created' }));
       } else {
         await persistMetadataDraft(activeWorkflowId);
-        await updateWorkflowDefinitionDraftAction({
+        const saved = await updateWorkflowDefinitionDraftAction({
           workflowId: activeWorkflowId,
           definition: normalizedDefinition,
           payloadSchemaMode: payloadSchemaModeDraft,
           pinnedPayloadSchemaRef: pinnedPayloadSchemaRefDraft ? pinnedPayloadSchemaRefDraft : undefined
         });
+        if (saved?.draft_definition) savedDefinition = normalizeDesignerDefinition(saved.draft_definition as WorkflowDefinition);
         toast.success(t('designer.toasts.saved', { defaultValue: 'Workflow saved' }));
       }
+      setActiveDefinition((current) => {
+        if (!current || areStructurallyEqual(normalizeDesignerDefinition(current), normalizedDefinition)) {
+          return savedDefinition;
+        }
+        return createdWorkflowId ? { ...current, id: createdWorkflowId } : current;
+      });
       lastSavedRef.current = {
         workflowId: activeWorkflowId ?? createdWorkflowId ?? '',
-        definition: activeWorkflowId ? normalizedDefinition : { ...normalizedDefinition, id: createdWorkflowId ?? normalizedDefinition.id },
+        definition: savedDefinition,
       };
       setLastSavedAt(Date.now());
       // The saved draft now holds these edits; drop the local backup copies.
@@ -3298,7 +3306,13 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
       }));
       if (typeof (data as any)?.publishedVersion === 'number') {
         const nextDraftVersion = ((data as any).publishedVersion as number) + 1;
-        setActiveDefinition((prev) => (prev ? { ...prev, version: nextDraftVersion } : prev));
+        setActiveDefinition((prev) => {
+          if (!prev) return prev;
+          const saved = areStructurallyEqual(normalizeDesignerDefinition(prev), normalizedDefinition)
+            ? (data.definition as WorkflowDefinition | undefined) ?? prev
+            : prev;
+          return normalizeDesignerDefinition({ ...saved, version: nextDraftVersion });
+        });
       }
       void loadDefinitions();
     } catch (error) {

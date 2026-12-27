@@ -45,3 +45,5 @@ export { default as WorkflowTaskModel } from './workflowTaskModel';
 export type { TaskDetails } from './taskInboxInterfaces';
 export { WorkflowTaskStatus } from './workflowTaskStatus';
 export { listPublishedWorkflowDefinitions } from './publishedWorkflowLookup';
+
+export { WORKFLOW_DRAFT_TAG_REFERRER, WORKFLOW_VERSION_TAG_REFERRER, writeWorkflowTagReferences, exportWorkflowTagSelections } from './workflowTagReferences';

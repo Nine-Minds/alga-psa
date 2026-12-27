@@ -1,6 +1,8 @@
 'use server'
 
 import type { Knex } from 'knex';
+import { deleteTagReferences } from '@alga-psa/tags/lib/tagReferences';
+import TagDefinition from '@alga-psa/tags/models/tagDefinition';
 import { v4 as uuidv4 } from 'uuid';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { hasPermission, withAuth } from '@alga-psa/auth';
@@ -199,6 +201,16 @@ function throwIfProblems(problems: { message: string }[]): void {
   if (problems.length === 0) return;
   const joined = problems.map((problem) => problem.message).join('; ');
   throw new RecurringTicketError(joined, 'INVALID_REFERENCES', { problems: joined });
+}
+
+// The linked template supplies tags for all new schedules. Clear the legacy
+// snapshot and its references when that template is replaced or the schedule is archived.
+async function releaseLegacyScheduleTags(trx: Knex.Transaction, tenant: string, definitionId: string) {
+  const type = 'recurring_ticket_definition';
+  const ids = await tenantDb(trx, tenant).table('tag_references')
+    .where({ referrer_type: type, referrer_id: definitionId }).pluck<string>('tag_id');
+  await deleteTagReferences(trx, tenant, type, definitionId);
+  await TagDefinition.deleteOrphaned(trx, tenant, ids);
 }
 
 /** The definition, locked for the duration of the transaction. Archived definitions are read-only. */
@@ -483,9 +495,14 @@ export const updateRecurringTicketDefinition = withAuth(async (
       const now = new Date();
       await db.table(DEFINITIONS).where({ definition_id: definitionId }).update({
         ...definitionColumns(input),
+        ...(input.ticket_template_id !== existing.ticket_template_id ? { tags: '[]' } : {}),
         updated_by: user.user_id,
         updated_at: now,
       });
+
+      if (input.ticket_template_id !== existing.ticket_template_id) {
+        await releaseLegacyScheduleTags(trx, tenant, definitionId);
+      }
 
       // Turning a paused definition back on through the edit form is a resume: no backfill.
       if (!existing.is_active && input.is_active) {
@@ -553,10 +570,12 @@ export const archiveRecurringTicketDefinition = withAuth(async (
       const now = new Date();
       await tenantDb(trx, tenant).table(DEFINITIONS).where({ definition_id: definitionId }).update({
         archived_at: now,
+        tags: '[]',
         is_active: false,
         updated_by: user.user_id,
         updated_at: now,
       });
+      await releaseLegacyScheduleTags(trx, tenant, definitionId);
       return { definition_id: definitionId };
     });
   } catch (error) {

@@ -87,6 +87,7 @@ export async function applyTagsToEntity(
         tagText,
         entityType,
         {
+          created_by: userId,
           background_color: backgroundColor,
           text_color: textColor
         }

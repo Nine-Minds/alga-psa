@@ -34,3 +34,14 @@ export async function fetchTagTextsForEntity(
   const tags = await TagMapping.getByEntity(knex, tenantId, taggedId, taggedType);
   return tags.map((tag) => tag.tag_text).filter((text): text is string => Boolean(text));
 }
+
+/** Current definition IDs carried by the entity. */
+export async function fetchTagIdsForEntity(
+  knex: Knex,
+  tenantId: string,
+  taggedId: string,
+  taggedType: TaggedEntityType,
+): Promise<string[]> {
+  const tags = await TagMapping.getByEntity(knex, tenantId, taggedId, taggedType);
+  return tags.map((tag) => tag.tag_id);
+}

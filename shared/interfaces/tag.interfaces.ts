@@ -16,10 +16,11 @@ export interface TagDefinition {
   tag_id: string;
   tenant?: string;
   tag_text: string;
-  tagged_type: TaggedEntityType;
+  tagged_type: TaggedEntityType | 'project';
   board_id?: string | null;
   background_color?: string | null;
   text_color?: string | null;
+  created_by?: string | null;
   created_at: string;
 }
 

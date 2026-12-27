@@ -190,13 +190,36 @@ export class TagModel {
   /**
    * Get or create tag definition
    */
+  static async getDefinitionsByIds(
+    trx: Knex.Transaction,
+    tenant: string,
+    taggedType: TagDefinition['tagged_type'],
+    ids: readonly string[],
+    lock = false,
+  ): Promise<TagDefinition[]> {
+    const unique = [...new Set(ids.map((id) => z.string().guid().parse(id).toLowerCase()))];
+    if (!unique.length) return [];
+    const query = tenantDb(trx, tenant).table<TagDefinition>('tag_definitions')
+      .where({ tagged_type: taggedType })
+      .whereIn('tag_id', unique)
+      .orderBy('tag_id');
+    const rows = await (lock ? query.forUpdate() : query);
+    const byId = new Map(rows.map((row) => [row.tag_id, row]));
+    return unique.map((id) => {
+      const definition = byId.get(id);
+      if (!definition) throw new Error(`Invalid ${taggedType} tag definition ID`);
+      return definition;
+    });
+  }
+
   static async getOrCreateTagDefinition(
     tagText: string,
-    taggedType: TaggedEntityType,
+    taggedType: TagDefinition['tagged_type'],
     tenant: string,
     trx: Knex.Transaction,
     options?: {
       board_id?: string;
+      created_by?: string | null;
       background_color?: string | null;
       text_color?: string | null;
     }
@@ -236,6 +259,7 @@ export class TagModel {
       board_id: options?.board_id || null,
       background_color: backgroundColor,
       text_color: textColor,
+      ...(options?.created_by ? { created_by: options.created_by } : {}),
       created_at: now
     };
 

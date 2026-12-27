@@ -74,6 +74,7 @@ export const ticketTemplateInputSchema = z
     itil_impact: z.number().int().min(1).max(5).nullable().default(null),
     itil_urgency: z.number().int().min(1).max(5).nullable().default(null),
     tags: z.array(z.string().trim().min(1).max(100)).max(50).default([]),
+    tag_definition_ids: z.array(z.string().guid()).max(50).default([]),
     custom_fields: z
       .record(z.string(), z.unknown())
       .refine((fields) => Object.keys(fields).length <= 100, 'At most 100 custom fields')

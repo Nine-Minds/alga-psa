@@ -6,3 +6,5 @@ export {
   workflowClockTriggerPayloadSchema,
 } from '@alga-psa/event-schemas';
 export type { EmptyWorkflowPayload, WorkflowClockTriggerPayload } from '@alga-psa/event-schemas';
+
+export { workflowTagTypes, type WorkflowTagType } from './actions/workflowTagMappings';

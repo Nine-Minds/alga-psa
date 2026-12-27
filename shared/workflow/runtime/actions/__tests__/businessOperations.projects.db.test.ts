@@ -1673,9 +1673,11 @@ describe('project business operation db actions', () => {
     expect(first.added_count).toBe(2);
     expect(first.existing_count).toBe(0);
 
+    await tenantTable(db, runtimeState.tenantId, 'tag_definitions')
+      .where({ tag_id: first.added[0].tag_id }).update({ tag_text: 'Renamed tag' });
     const second = await invokeAction('projects.add_tag', {
       project_id: projectId,
-      tags: ['Alpha', 'Beta'],
+      tags: first.added.map((tag: { tag_id: string }) => ({ tag_ids: { project: tag.tag_id } })),
       idempotency_key: 'project-tag-2',
     });
     expect(second.added_count).toBe(0);
@@ -1710,9 +1712,11 @@ describe('project business operation db actions', () => {
     expect(first.added_count).toBe(2);
     expect(first.existing_count).toBe(0);
 
+    await tenantTable(db, runtimeState.tenantId, 'tag_definitions')
+      .where({ tag_id: first.added[0].tag_id }).update({ tag_text: 'Renamed tag' });
     const second = await invokeAction('projects.add_task_tag', {
       task_id: taskId,
-      tags: ['Gamma', 'Delta'],
+      tags: first.added.map((tag: { tag_id: string }) => ({ tag_ids: { project_task: tag.tag_id } })),
       idempotency_key: 'task-tag-2',
     });
     expect(second.added_count).toBe(0);

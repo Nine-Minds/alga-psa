@@ -1,3 +1,4 @@
+import { resolveWorkflowTags, workflowRequiredTagSchema, type WorkflowTagValue } from '../workflowTagValues';
 import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '../../../../billingClients/paymentTermRules';
 import { lockTenantBilling } from '../../../../billingClients/billingMutationLock';
 import { INVOICE_COPY_RECIPIENTS_TABLE } from '../../../../billingClients/invoiceCopyRecipients';
@@ -541,13 +542,14 @@ async function upsertDefaultClientLocation(
 async function ensureClientTagMappings(
   tx: TenantTxContext,
   clientId: string,
-  tags: string[]
+  tags: WorkflowTagValue[]
 ): Promise<{
   added: Array<z.infer<typeof tagResultSchema>>;
   existing: Array<z.infer<typeof tagResultSchema>>;
 }> {
-  const normalizedTags = uniqueNormalizedTags(tags);
-  if (normalizedTags.length === 0) {
+  const selected = await resolveWorkflowTags(tx.trx, tx.tenantId, 'client', tags, true);
+  const normalizedTags = uniqueNormalizedTags(selected.texts);
+  if (normalizedTags.length === 0 && selected.definitions.length === 0) {
     return { added: [], existing: [] };
   }
 
@@ -556,6 +558,7 @@ async function ensureClientTagMappings(
   const tagDefinitionColumns = await getTableColumns(tx, 'tag_definitions');
   const tagMappingColumns = await getTableColumns(tx, 'tag_mappings');
 
+  const definitions = [...selected.definitions];
   for (const tagText of normalizedTags) {
     const { backgroundColor, textColor } = generateTagColors(tagText);
 
@@ -567,6 +570,7 @@ async function ensureClientTagMappings(
         tagged_type: 'client',
         background_color: backgroundColor,
         text_color: textColor,
+        created_by: tx.actorUserId,
         created_at: new Date().toISOString(),
       },
       tagDefinitionColumns,
@@ -577,6 +581,7 @@ async function ensureClientTagMappings(
         'tagged_type',
         'background_color',
         'text_color',
+        'created_by',
         'created_at',
       ])
     );
@@ -593,10 +598,14 @@ async function ensureClientTagMappings(
       })
       .first();
 
-    if (!definition?.tag_id) {
-      throw new Error(`Failed to resolve tag definition for \"${tagText}\"`);
-    }
+    if (!definition?.tag_id) throw new Error('Failed to resolve tag definition');
+    definitions.push(definition);
+  }
 
+  const mappedIds = new Set<string>();
+  for (const definition of definitions) {
+    if (mappedIds.has(definition.tag_id)) continue;
+    mappedIds.add(definition.tag_id);
     const mappingId = uuidv4();
     const mappingRow = pickExistingFields(
       {
@@ -1953,7 +1962,7 @@ export function registerClientActions(): void {
     version: 1,
     inputSchema: z.object({
       client_id: withWorkflowPicker(uuidSchema, 'Client id', 'client'),
-      tags: z.array(z.string().min(1)).min(1).describe('One or more tags to attach to the client'),
+      tags: z.array(workflowRequiredTagSchema).min(1).describe('One or more tags to attach to the client'),
       idempotency_key: z.string().optional().describe('Optional external idempotency key'),
     }),
     outputSchema: z.object({

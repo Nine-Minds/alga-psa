@@ -1,3 +1,4 @@
+import { resolveWorkflowTags, workflowRequiredTagSchema, type WorkflowTagValue } from '../workflowTagValues';
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import type { IUser } from '@alga-psa/types';
@@ -329,7 +330,7 @@ const linkTicketToTaskResultSchema = z.object({
 
 const addTagInputSchema = z.object({
   project_id: withWorkflowPicker(uuidSchema, 'Project id', 'project'),
-  tags: z.array(z.string().min(1)).min(1).describe('One or more tags to attach to the project'),
+  tags: z.array(workflowRequiredTagSchema).min(1).describe('One or more tags to attach to the project'),
   idempotency_key: z.string().optional().describe('Optional external idempotency key'),
 });
 
@@ -337,7 +338,7 @@ const addTaskTagInputSchema = z.object({
   project_id: withWorkflowPicker(uuidSchema.optional(), 'Optional project id for task picker scope', 'project'),
   phase_id: withWorkflowPicker(uuidSchema.optional(), 'Optional phase id for task picker scope', 'project-phase', ['project_id']),
   task_id: withWorkflowPicker(uuidSchema, 'Project task id', 'project-task', ['project_id', 'phase_id']),
-  tags: z.array(z.string().min(1)).min(1).describe('One or more tags to attach to the project task'),
+  tags: z.array(workflowRequiredTagSchema).min(1).describe('One or more tags to attach to the project task'),
   idempotency_key: z.string().optional().describe('Optional external idempotency key'),
 });
 
@@ -954,10 +955,11 @@ function pickExistingFields(
 
 async function ensureTagMappings(
   tx: TenantTxContext,
-  params: { taggedType: 'project' | 'project_task'; taggedId: string; tags: string[] }
+  params: { taggedType: 'project' | 'project_task'; taggedId: string; tags: WorkflowTagValue[] }
 ): Promise<{ added: Array<z.infer<typeof tagResultSchema>>; existing: Array<z.infer<typeof tagResultSchema>> }> {
-  const normalizedTags = uniqueNormalizedTags(params.tags);
-  if (normalizedTags.length === 0) {
+  const selected = await resolveWorkflowTags(tx.trx, tx.tenantId, params.taggedType, params.tags, true);
+  const normalizedTags = uniqueNormalizedTags(selected.texts);
+  if (normalizedTags.length === 0 && selected.definitions.length === 0) {
     return { added: [], existing: [] };
   }
 
@@ -966,6 +968,7 @@ async function ensureTagMappings(
   const tagDefinitionColumns = await getTableColumns(tx, 'tag_definitions');
   const tagMappingColumns = await getTableColumns(tx, 'tag_mappings');
 
+  const definitions = [...selected.definitions];
   for (const tagText of normalizedTags) {
     const { backgroundColor, textColor } = generateTagColors(tagText);
 
@@ -977,10 +980,11 @@ async function ensureTagMappings(
         tagged_type: params.taggedType,
         background_color: backgroundColor,
         text_color: textColor,
+        created_by: tx.actorUserId,
         created_at: new Date().toISOString(),
       },
       tagDefinitionColumns,
-      new Set(['tenant', 'tag_id', 'tag_text', 'tagged_type', 'background_color', 'text_color', 'created_at'])
+      new Set(['tenant', 'tag_id', 'tag_text', 'tagged_type', 'background_color', 'text_color', 'created_by', 'created_at'])
     );
 
     await tenantScopedTable(tx, 'tag_definitions')
@@ -991,10 +995,14 @@ async function ensureTagMappings(
     const definition = await tenantScopedTable(tx, 'tag_definitions')
       .where({ tag_text: tagText, tagged_type: params.taggedType })
       .first();
-    if (!definition?.tag_id) {
-      throw new Error(`Failed to resolve tag definition for "${tagText}"`);
-    }
+    if (!definition?.tag_id) throw new Error('Failed to resolve tag definition');
+    definitions.push(definition);
+  }
 
+  const mappedIds = new Set<string>();
+  for (const definition of definitions) {
+    if (mappedIds.has(definition.tag_id)) continue;
+    mappedIds.add(definition.tag_id);
     const mappingId = uuidv4();
     const mappingRow = pickExistingFields(
       {

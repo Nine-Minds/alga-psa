@@ -6,7 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Plus, X } from 'lucide-react';
 import type { TaggedEntityType, ITag, PendingTag } from '@alga-psa/types';
 import { generateEntityColor } from '@alga-psa/ui/lib/colorUtils';
-import { getAllTags, isTagActionError } from '../actions';
+import { findAllTagsByType, getAllTags, isTagActionError } from '../actions';
 import { useTags } from '../context/TagContext';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -14,6 +14,7 @@ interface QuickAddTagPickerProps {
   id?: string;
   entityType: TaggedEntityType;
   pendingTags: PendingTag[];
+  useDefinitionIds?: boolean;
   onPendingTagsChange: (tags: PendingTag[]) => void;
   placeholder?: string;
   className?: string;
@@ -35,6 +36,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
   entityType,
   pendingTags,
   onPendingTagsChange,
+  useDefinitionIds = false,
   placeholder,
   className = '',
   disabled = false,
@@ -50,20 +52,20 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Use context if available, otherwise fetch locally (unless seeded or deferred).
-  const tagContext = useTags(!skipAutoLoad && initialTags === undefined);
+  const tagContext = useTags(!useDefinitionIds && !skipAutoLoad && initialTags === undefined);
   const [localTags, setLocalTags] = useState<ITag[]>([]);
-  const existingTags = initialTags ?? (tagContext?.tagsLoaded ? tagContext.tags : localTags);
+  const existingTags = initialTags ?? (!useDefinitionIds && tagContext?.tagsLoaded ? tagContext.tags : localTags);
 
   // Fetch existing tags for this entity type when component mounts
   useEffect(() => {
     // Skip local fetch while parent bootstrap is loading, when seeded, or when TagContext manages tags.
-    if (skipAutoLoad || initialTags !== undefined || tagContext) return;
+    if (skipAutoLoad || initialTags !== undefined || (!useDefinitionIds && tagContext)) return;
 
     const fetchTags = async () => {
       if (isLoadingTags) return;
       setIsLoadingTags(true);
       try {
-        const tags = await getAllTags();
+        const tags = await (useDefinitionIds ? findAllTagsByType(entityType) : getAllTags());
         if (isTagActionError(tags)) {
           console.error('Failed to load existing tags:', tags);
           return;
@@ -76,7 +78,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
       }
     };
     fetchTags();
-  }, [entityType, skipAutoLoad, initialTags, tagContext]);
+  }, [entityType, skipAutoLoad, initialTags, tagContext, useDefinitionIds]);
 
   useEffect(() => {
     if (isEditing && inputRef.current) {

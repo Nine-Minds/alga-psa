@@ -10,11 +10,13 @@ const dbState = vi.hoisted(() => ({
       const chain: any = {
         where: () => chain,
         first: async () => dbState.storedRow,
-        del: async () => 1,
+        del: () => chain,
+        returning: async () => dbState.storedRow ? [dbState.storedRow] : [],
       };
       return chain;
     }
     (knex as any).fn = { now: () => 'NOW()' };
+    (knex as any).transaction = async (callback: (trx: typeof knex) => unknown) => callback(knex);
     return knex;
   }),
 }));

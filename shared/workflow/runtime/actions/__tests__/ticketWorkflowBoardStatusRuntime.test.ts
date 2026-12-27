@@ -159,6 +159,10 @@ class FakeQueryBuilder {
     return this;
   }
 
+  forUpdate(): this {
+    return this;
+  }
+
   whereNotNull(column: string): this {
     this.nonNullColumns.push(column);
     return this;
@@ -782,7 +786,9 @@ describe('ticket workflow runtime board-scoped statuses', () => {
   });
 
   it('T040: tickets.create hands tags to the creation service and preserves mirrored attributes.tags', async () => {
+    const tagId = '11111111-1111-4111-8111-111111111111';
     const tables: TableMap = {
+      tag_definitions: [{ tenant: 'tenant-1', tag_id: tagId, tagged_type: 'ticket', tag_text: 'Renamed tag' }],
       statuses: [],
       tickets: [{ tenant: 'tenant-1', ticket_id: 'ticket-1', status_id: 'status-board-a-open', entered_at: '2026-03-14T00:00:00.000Z' }],
     };
@@ -798,7 +804,7 @@ describe('ticket workflow runtime board-scoped statuses', () => {
         description: 'Created from workflow',
         board_id: 'board-a',
         priority_id: 'priority-1',
-        tags: ['Look at the spaces'],
+        tags: ['Look at the spaces', { tag_ids: { ticket: tagId } }],
       },
       createActionContext()
     );
@@ -807,9 +813,10 @@ describe('ticket workflow runtime board-scoped statuses', () => {
     const [, tenant, serviceInput] = runtimeState.createWithEffectsMock.mock.calls[0];
     expect(tenant).toBe('tenant-1');
     expect(serviceInput.tags).toEqual(['Look at the spaces']);
-    expect(serviceInput.ticket.attributes).toEqual(expect.objectContaining({ tags: ['Look at the spaces'] }));
+    expect(serviceInput.tagDefinitionIds).toEqual([tagId]);
+    expect(serviceInput.ticket.attributes).toEqual(expect.objectContaining({ tags: ['Look at the spaces', 'Renamed tag'] }));
     // Definitions and mappings are written by the service (TagModel), not by the action.
-    expect(tables.tag_definitions).toBeUndefined();
+    expect(tables.tag_definitions).toHaveLength(1);
     expect(tables.tag_mappings).toBeUndefined();
   });
 

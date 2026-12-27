@@ -19,7 +19,7 @@ import {
 import { applyPayloadAllowlist, webhookEntityForEventType } from '../../webhooks/payloadFields';
 import { matchesEventFilter } from '../../webhooks/eventFilter';
 import { buildIdsOnlyPayload } from '../../webhooks/idsOnlyPayload';
-import { fetchTagTextsForEntity } from '../../webhooks/entityTags';
+import { fetchTagIdsForEntity, fetchTagTextsForEntity } from '../../webhooks/entityTags';
 import { webhookModel } from '../../webhooks/webhookModel';
 import { WebhookDeliveryQueue } from '../../webhooks/WebhookDeliveryQueue';
 
@@ -122,6 +122,7 @@ export async function handleProjectEvent(event: unknown): Promise<void> {
       return tagsPromise;
     };
 
+    let tagIdsPromise: Promise<string[]> | undefined;
     for (const publicEventType of publicEvents) {
       const subscribers = await webhookModel.listForEventType(tenantId, publicEventType);
       if (subscribers.length === 0) {
@@ -138,6 +139,10 @@ export async function handleProjectEvent(event: unknown): Promise<void> {
           candidateIds: [entityId],
           payload: basePayload,
           getTags: resolveTagsForFilter,
+          taggedType: taskEvent ? 'project_task' : 'project',
+          getTagIds: () => tagIdsPromise ??= fetchTagIdsForEntity(
+            knex, tenantId, entityId, taskEvent ? 'project_task' : 'project',
+          ),
         });
         if (matches) {
           matchingSubscribers.push(subscriber);

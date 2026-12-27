@@ -786,7 +786,13 @@ describe('client workflow runtime DB-backed action handlers', () => {
     expect(first.added_count).toBe(2);
     expect(first.existing_count).toBe(0);
 
-    const second = await invokeAction('clients.add_tag', { client_id: clientId, tags: ['priority'] });
+    const definition = first.added.find((tag: { tag_text: string }) => tag.tag_text === 'priority');
+    await tenantTable(db, runtimeState.tenantId, 'tag_definitions').where({ tag_id: definition.tag_id })
+      .update({ tag_text: 'escalated' });
+    const second = await invokeAction('clients.add_tag', {
+      client_id: clientId, tags: [{ tag_ids: { client: definition.tag_id } }],
+    });
+    expect(second.existing[0]).toMatchObject({ tag_id: definition.tag_id, tag_text: 'escalated' });
     expect(second.added_count).toBe(0);
     expect(second.existing_count).toBe(1);
 
@@ -798,7 +804,7 @@ describe('client workflow runtime DB-backed action handlers', () => {
       })
       .select('td.tag_text');
 
-    expect(mappings.map((row) => (row as unknown as { tag_text: string }).tag_text).sort()).toEqual(['managed', 'priority']);
+    expect(mappings.map((row) => (row as unknown as { tag_text: string }).tag_text).sort()).toEqual(['escalated', 'managed']);
     expect(mappings.length).toBe(2);
   });
 

@@ -355,6 +355,15 @@ describe('recurring tickets on ticket templates (integration)', () => {
       expect(templateItems.map((row: any) => [row.item_name, row.is_required, row.order_number, row.checklist_template_id]))
         .toEqual([['Snapshot VM', true, 0, checklistId], ['Reboot', false, 1, checklistId]]);
 
+      const importedTagIds = [];
+      for (const tag_text of template.tags) {
+        const tag_id = uuidv4();
+        await scoped.table('tag_definitions').insert({ tenant: f.tenant, tag_id, tag_text, tagged_type: 'ticket' });
+        importedTagIds.push(tag_id);
+      }
+      await scoped.table('ticket_templates').whereIn('template_id', defs.map((row) => row.ticket_template_id))
+        .update({ tags: JSON.stringify(importedTagIds) });
+
       const summary = await sweep(f, '2026-03-01T14:00:00Z');
       expect(summary).toMatchObject({ created: 3, failed: 0 });
 

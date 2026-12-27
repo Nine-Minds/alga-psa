@@ -43,7 +43,7 @@ export interface TemplateForInstantiation {
   priority_id: string | null;
   itil_impact: number | null;
   itil_urgency: number | null;
-  tags: string[];
+  tagDefinitionIds: string[];
   custom_fields: Record<string, unknown>;
   checklist: { item_name: string; description: string | null; is_required: boolean; checklist_template_id: string | null }[];
   /** Documentation links, in order. Copied onto every created ticket as `reference` external links. */
@@ -86,7 +86,7 @@ export async function loadTemplateForInstantiation(
     priority_id: row.priority_id ?? null,
     itil_impact: row.itil_impact ?? null,
     itil_urgency: row.itil_urgency ?? null,
-    tags: asJsonColumn<string[]>(row.tags ?? []),
+    tagDefinitionIds: asJsonColumn<string[]>(row.tags ?? []),
     custom_fields: asJsonColumn<Record<string, unknown>>(row.custom_fields ?? {}),
     checklist: items,
     links: links.map((link) => ({
@@ -239,7 +239,7 @@ export async function instantiateTicketTemplate(
     },
     teamId: fields.assigned_team_id,
     additionalAgentIds: fields.additional_agent_ids,
-    tags: template.tags,
+    tagDefinitionIds: template.tagDefinitionIds,
     assetIds,
     notificationSuppression: input.suppression,
     ...(input.origin.recurrence ? { eventPayload: { recurrence: input.origin.recurrence } } : {}),

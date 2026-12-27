@@ -9,6 +9,7 @@ import {
   mergeDependencySummariesV1
 } from '@alga-psa/workflows/bundle';
 import {
+  exportWorkflowTagSelections,
   WorkflowDefinitionModelV2,
   WorkflowDefinitionVersionModelV2,
 } from '@alga-psa/workflows/persistence';
@@ -30,16 +31,17 @@ export const exportWorkflowBundleV1ForWorkflowId = async (knex: Knex, tenantId: 
   assertWorkflowBundleWorkflowKey(key);
 
   const versions = await WorkflowDefinitionVersionModelV2.listByWorkflow(knex, workflowId, tenantId);
-  const publishedVersions = versions
-    .map((row) => ({
+  const draftDefinition = await exportWorkflowTagSelections(knex, tenantId, record.draft_definition);
+  const publishedVersions = (await Promise.all(versions
+    .map(async (row) => ({
       version: row.version,
-      definition: row.definition_json,
+      definition: await exportWorkflowTagSelections(knex, tenantId, row.definition_json, row.legacy_tag_bindings?.by_literal),
       payloadSchemaJson: row.payload_schema_json ?? null
-    }))
+    }))))
     .sort((a, b) => a.version - b.version);
 
   const dependencySummary = mergeDependencySummariesV1([
-    collectWorkflowDefinitionDependencySummaryV1(record.draft_definition),
+    collectWorkflowDefinitionDependencySummaryV1(draftDefinition),
     ...publishedVersions.map((v) => collectWorkflowDefinitionDependencySummaryV1(v.definition))
   ]);
   const schemaRefs = new Set(dependencySummary.schemaRefs);
@@ -70,7 +72,7 @@ export const exportWorkflowBundleV1ForWorkflowId = async (knex: Knex, tenantId: 
     },
     draft: {
       draftVersion: record.draft_version,
-      definition: record.draft_definition
+      definition: draftDefinition
     },
     publishedVersions
   };
@@ -102,30 +104,31 @@ export const exportWorkflowBundleV1ForWorkflowIds = async (knex: Knex, tenantId:
   }
 
   const versionRows = await db.table('workflow_definition_versions')
-    .select('workflow_id', 'version', 'definition_json', 'payload_schema_json')
+    .select('workflow_id', 'version', 'definition_json', 'payload_schema_json', 'legacy_tag_bindings')
     .whereIn('workflow_id', uniqueIds);
 
-  const versionsByWorkflowId = new Map<string, Array<{ version: number; definition_json: any; payload_schema_json: any }>>();
+  const versionsByWorkflowId = new Map<string, Array<{ version: number; definition_json: any; payload_schema_json: any; legacy_tag_bindings: any }>>();
   for (const row of versionRows as any[]) {
     const list = versionsByWorkflowId.get(row.workflow_id) ?? [];
     list.push(row);
     versionsByWorkflowId.set(row.workflow_id, list);
   }
 
-  const workflows: WorkflowBundleWorkflowV1[] = records.map((record: any) => {
+  const workflows: WorkflowBundleWorkflowV1[] = await Promise.all(records.map(async (record) => {
     const key = record.key;
     assertWorkflowBundleWorkflowKey(key);
 
-    const publishedVersions = (versionsByWorkflowId.get(record.workflow_id) ?? [])
-      .map((row) => ({
+    const draftDefinition = await exportWorkflowTagSelections(knex, tenantId, record.draft_definition);
+    const publishedVersions = (await Promise.all((versionsByWorkflowId.get(record.workflow_id) ?? [])
+      .map(async (row) => ({
         version: Number(row.version),
-        definition: row.definition_json,
+        definition: await exportWorkflowTagSelections(knex, tenantId, row.definition_json, row.legacy_tag_bindings?.by_literal),
         payloadSchemaJson: row.payload_schema_json ?? null
-      }))
+      }))))
       .sort((a, b) => a.version - b.version);
 
     const dependencySummary = mergeDependencySummariesV1([
-      collectWorkflowDefinitionDependencySummaryV1(record.draft_definition),
+      collectWorkflowDefinitionDependencySummaryV1(draftDefinition),
       ...publishedVersions.map((v) => collectWorkflowDefinitionDependencySummaryV1(v.definition))
     ]);
     const schemaRefs = new Set(dependencySummary.schemaRefs);
@@ -156,11 +159,11 @@ export const exportWorkflowBundleV1ForWorkflowIds = async (knex: Knex, tenantId:
       },
       draft: {
         draftVersion: record.draft_version,
-        definition: record.draft_definition
+        definition: draftDefinition
       },
       publishedVersions
     };
-  });
+  }));
 
   workflows.sort((a, b) => a.key.localeCompare(b.key));
 

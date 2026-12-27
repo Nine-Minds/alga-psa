@@ -138,6 +138,7 @@ interface TemplateLike {
   itil_impact: number | null;
   itil_urgency: number | null;
   tags: string[];
+  tag_definitions?: import('@alga-psa/types').IDisplayTag[];
   custom_fields: Record<string, unknown>;
   checklist: Array<{ item_name: string; description: string | null; is_required: boolean; checklist_template_id: string | null }>;
   links?: Array<{ system: string; external_id: string; realm: string | null; url: string | null; title: string | null; metadata: Record<string, unknown> | null }>;
@@ -157,7 +158,9 @@ function formFromTemplate(template: TemplateLike): FormState {
     priority_id: template.priority_id ?? '',
     itil_impact: template.itil_impact,
     itil_urgency: template.itil_urgency,
-    tags: template.tags.map((tag) => ({ tag_text: tag, isNew: false })),
+    tags: template.tag_definitions
+      ? template.tag_definitions.map((tag) => ({ ...tag, isNew: false }))
+      : template.tags.map((tag) => ({ tag_text: tag, isNew: true })),
     checklist: template.checklist.map((item) => ({
       key: nextKey(),
       item_name: item.item_name,
@@ -206,7 +209,8 @@ function toInput(form: FormState) {
     priority_id: form.priority_id || null,
     itil_impact: form.itil_impact,
     itil_urgency: form.itil_urgency,
-    tags: form.tags.map((tag) => tag.tag_text),
+    tags: form.tags.filter((tag) => !tag.tag_id).map((tag) => tag.tag_text),
+    tag_definition_ids: form.tags.flatMap((tag) => tag.tag_id ? [tag.tag_id] : []),
     custom_fields: customFields,
     checklist: form.checklist
       .filter((row) => row.item_name.trim())
@@ -702,6 +706,7 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
           id={`${ID}-tags`}
           entityType="ticket"
           pendingTags={form.tags}
+          useDefinitionIds
           onPendingTagsChange={(tags) => patch({ tags })}
           disabled={readOnly}
         />

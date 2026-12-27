@@ -122,6 +122,7 @@ export default defineConfig({
     'models/kbArticleModel': 'models/kbArticleModel.ts',
     'models/scheduleEntry': 'models/scheduleEntry.ts',
     'models/tagModel': 'models/tagModel.ts',
+    'models/tagReferences': 'models/tagReferences.ts',
     'models/ticketModel': 'models/ticketModel.ts',
     'models/userModel': 'models/userModel.ts',
     'utils/recurrenceUtils': 'utils/recurrenceUtils.ts',
