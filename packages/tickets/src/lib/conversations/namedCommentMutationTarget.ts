@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { getConversation, isConversationUuid } from '@alga-psa/conversations/server';
+import { getConversation, isConversationUuid, type Conversation } from '@alga-psa/conversations/server';
 import type { IComment } from '@alga-psa/types';
 import './registerTicketConversationAccess';
 
@@ -11,7 +11,7 @@ export async function resolveNamedCommentMutationTarget(
   tenant: string,
   user: { user_id: string },
   commentId: string,
-): Promise<IComment | undefined> {
+): Promise<{ comment: IComment; conversation: Conversation } | undefined> {
   if (!isConversationUuid(commentId)) return;
   const db = tenantDb(trx, tenant);
   const query = db.table('comments as c').where({
@@ -31,5 +31,5 @@ export async function resolveNamedCommentMutationTarget(
   const { conversation_id, thread_audience, ...comment } = target;
   const conversation = await getConversation(trx, { tenant, userId: user.user_id },
     { tenant, ownerType: 'ticket', ownerId: target.ticket_id }, conversation_id);
-  if (conversation && conversation.audience === thread_audience) return comment;
+  if (conversation && conversation.audience === thread_audience) return { comment, conversation };
 }

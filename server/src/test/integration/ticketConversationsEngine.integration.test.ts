@@ -1319,6 +1319,33 @@ describe('T010: named message mutations', () => {
     await expect(toggleCommentReaction(commentId, emoji)).rejects.toThrow('Permission denied: Cannot access ticket');
   }
 
+  it('applies posting mention visibility rules when editing a named message', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const { ownerId } = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const reader = await createUser(tenant, ['read']);
+    signIn(tech);
+    const { conversationId } = await createViaAction(ownerId);
+    const { commentId } = published(await postTicketConversationMessage(ownerId, conversationId, messageInput()));
+    const storedMessage = () => comments(tenant).where('comment_id', commentId).first();
+    const before = await storedMessage();
+
+    const nestedMention = JSON.stringify([{ type: 'table', content: {
+      type: 'tableContent', rows: [{ cells: [[{ type: 'mention', props: { userId: seat.userId } }]] }],
+    } }]);
+    for (const invalidNote of [mention(seat.userId), mention('@everyone'), nestedMention]) {
+      await expect(updateComment(commentId, { note: invalidNote })).rejects.toMatchObject({
+        code: 'CONVERSATION_MENTION_NOT_ALLOWED',
+      });
+      expect(await storedMessage()).toEqual(before);
+    }
+
+    const authorizedMention = mention(reader.userId);
+    expect(await updateComment(commentId, { note: authorizedMention })).toBeUndefined();
+    expect(await storedMessage()).toMatchObject({ note: authorizedMention });
+  });
+
   it('edits, reacts and deletes with ordinary ownership and no native ticket side effects', async () => {
     const { tenant, owner, tech } = await world();
     const user = await createUser(tenant, ['read', 'update', 'delete']);

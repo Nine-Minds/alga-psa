@@ -38,7 +38,7 @@ import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuth
 import { attachCommentTimeEntries } from '../../lib/commentTimeEntryLinks';
 import { projectCommentsForPrincipal, type CommentThreadVisibility } from '../../lib/commentVisibility';
 import { ticketActionErrorFrom, type TicketActionError } from '../ticketActionErrors';
-import { isConversationUuid } from '@alga-psa/conversations/server';
+import { assertMentionsReadable, isConversationUuid } from '@alga-psa/conversations/server';
 import { resolveNamedCommentMutationTarget } from '../../lib/conversations/namedCommentMutationTarget';
 import { scheduleJobAt as scheduleBackgroundJobAt, cancelScheduledJob } from '@alga-psa/core';
 
@@ -768,7 +768,8 @@ export const updateComment = withAuth(async (user, { tenant }, id: string, reque
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
       const nativeComment = isConversationUuid(id) ? await Comment.get(trx, commentTenant, id) : undefined;
-      const existingComment = nativeComment ?? await resolveNamedCommentMutationTarget(trx, commentTenant, user, id);
+      const namedTarget = nativeComment ? undefined : await resolveNamedCommentMutationTarget(trx, commentTenant, user, id);
+      const existingComment = nativeComment ?? namedTarget?.comment;
       if (!existingComment) {
         console.error(`[updateComment] Comment with ID ${id} not found`);
         throw new Error(`Comment with id ${id} not found`);
@@ -777,7 +778,7 @@ export const updateComment = withAuth(async (user, { tenant }, id: string, reque
         throw new Error('This comment is system-generated and cannot be edited.');
       }
       await assertMayChangeComment(trx, user, existingComment, commentTenant, 'update');
-      if (!nativeComment) {
+      if (namedTarget) {
         // Named messages only carry editable text. Native flags and attachment reconciliation
         // are part of the main-stream write path.
         if (requested.is_internal === false) throw new Error('Named messages must remain internal');
@@ -786,6 +787,7 @@ export const updateComment = withAuth(async (user, { tenant }, id: string, reque
             requested.note.includes('\0') || /\p{Surrogate}/u.test(requested.note)) {
           throw new Error('Invalid conversation message');
         }
+        await assertMentionsReadable(trx, namedTarget.conversation, requested.note);
       }
 
       // Only the text and its two flags are editable; authorship, timestamps,
@@ -982,7 +984,7 @@ export const deleteComment = withAuth(async (user, _ctx, id: string) => {
       }
 
       const nativeComment = isConversationUuid(id) ? await Comment.get(trx, tenant, id) : undefined;
-      const existingComment = nativeComment ?? await resolveNamedCommentMutationTarget(trx, tenant, user, id);
+      const existingComment = nativeComment ?? (await resolveNamedCommentMutationTarget(trx, tenant, user, id))?.comment;
       if (!existingComment) throw new Error(`Comment with id ${id} not found`);
       if (existingComment.is_system_generated) {
         throw new Error('This comment is system-generated and cannot be deleted.');

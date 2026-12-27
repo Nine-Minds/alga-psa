@@ -73,7 +73,7 @@ export async function resolveReactionTargets(
     const nativeIds = new Set(rows.map((row) => row.comment_id));
     for (const id of validIds) {
       if (nativeIds.has(id)) continue;
-      const comment = await resolveNamedCommentMutationTarget(trx as Knex.Transaction, tenant, user, id);
+      const comment = (await resolveNamedCommentMutationTarget(trx as Knex.Transaction, tenant, user, id))?.comment;
       if (comment?.ticket_id) {
         rows.push({
           comment_id: id, ticket_id: comment.ticket_id, thread_id: comment.thread_id ?? null,

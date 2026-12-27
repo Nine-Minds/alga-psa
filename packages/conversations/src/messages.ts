@@ -35,13 +35,15 @@ async function resolveReplyThread(trx: Knex.Transaction, destination: Conversati
   return parent.thread_id;
 }
 
-async function assertMentionsReadable(trx: Knex.Transaction, owner: ConversationOwnerRef, conversation: Conversation, content: string) {
+export async function assertMentionsReadable(trx: Knex.Transaction, conversation: Conversation, content: string): Promise<void> {
+  const { tenant, ownerType, ownerId, audience } = conversation;
+  const owner = { tenant, ownerType, ownerId };
   const mentions = extractMentionUserIds(content, { includeNestedContent: true });
   for (const userId of new Set(mentions.map((id) => id.toLowerCase()))) {
     // Broadcast mentions have no individual reader whose access can be checked.
     if (!isConversationUuid(userId)) throw new ConversationError('CONVERSATION_MENTION_NOT_ALLOWED');
-    const access = await resolveConversationAccess(owner, { tenant: owner.tenant, userId }, { db: trx });
-    if (access.status !== 'allowed' || !access.audiences.includes(conversation.audience)) {
+    const access = await resolveConversationAccess(owner, { tenant, userId }, { db: trx });
+    if (access.status !== 'allowed' || !access.audiences.includes(audience)) {
       throw new ConversationError('CONVERSATION_MENTION_NOT_ALLOWED');
     }
   }
@@ -107,7 +109,7 @@ export async function publishConversationMessage(
     }
 
     const threadId = parentId === null ? randomUUID() : await resolveReplyThread(trx, conversation, parentId);
-    await assertMentionsReadable(trx, owner, conversation, content);
+    await assertMentionsReadable(trx, conversation, content);
 
     if (parentId === null) {
       await scoped.table('comment_threads').insert({
