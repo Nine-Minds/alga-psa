@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/interactionType';
 import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_BILLING_TABLES, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { templateAmountSlotKey } from '@alga-psa/shared/billingClients/templateAmounts';
 import { projectInsertWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
@@ -52,6 +53,10 @@ async function settleLogo(own: ReturnType<typeof tenantDb>, native: Record<strin
   if (native.entity_type === 'user') native.is_entity_logo = false;
   else await current().update({ is_entity_logo: false });
 }
+
+/** The key a template price is found by, made of the ids its line, service and bucket have here. */
+export const restoredSlotKey = (native: Record<string, any>): string =>
+  templateAmountSlotKey(native.slot_kind, native as Parameters<typeof templateAmountSlotKey>[1]);
 
 /** Rows whose `revision_id` may be a revision of either kind, or of none any more. */
 export const NAMES_A_REVISION: ReadonlySet<string> = new Set<AmpWorkspaceEntity>(['unit_pricing_revision_history', 'unit_adjustments', 'unit_adjustment_segments']);
@@ -231,6 +236,11 @@ class WorkspaceApplier implements EntityApplier {
     // Spaces run together, as when a label is typed on a contact.
     if (this.entityType === 'contact_phone_labels' || this.entityType === 'contact_email_labels') native.normalized_label = String(native.label).trim().replace(/\s+/g, ' ').toLowerCase();
     if (this.entityType === 'recurring_periods') native.schedule_key = recurringSchedule(context.tenant, native);
+    if (this.entityType === 'contract_template_lines' && payload.shared_line_package_record_id != null) {
+      native.template_line_id = await context.resolveReference(trx, 'contract_lines', String(payload.shared_line_package_record_id));
+      if (!native.template_line_id) throw new Error('Unapplied dependency: contract_template_lines.shared_line_package_record_id');
+    }
+    if (this.entityType === 'contract_template_prices') native.slot_key = restoredSlotKey(native);
     if (this.entityType === 'services') native.billing_method ??= 'fixed';
     // The revision was deleted at the source, and the column takes no empty value: the row names itself, as `reconcileTransfer` expects.
     if (NAMES_A_REVISION.has(this.entityType)) native.revision_id ??= id;
