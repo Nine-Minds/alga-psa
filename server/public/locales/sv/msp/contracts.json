@@ -801,6 +801,7 @@
       "subtitleLabel": "Fakturarubrik (undertitel)"
     },
     "frequencyMismatch": "Angiven som {{frequency}} – faktureras varje {{cycle}} period",
+    "inactive": "Inaktiv",
     "marketplaceBinding": {
       "openPanel": "Marknadsplatskoppling, prisregler och konsekvensförhandsgranskning"
     }
@@ -2987,7 +2988,8 @@
       "invalidTemplateCurrency": "\"{{currency}}\" är inte en giltig ISO 4217-valutakod",
       "templateCurrencyHasPriceSet": "Den här mallen har redan en prislista i {{currency}}. Ta bort den innan {{currency}} blir basvaluta.",
       "standingTerms": "Det här utkastet har löpande rabattvillkor. Redigera flikarna Rader och Rabatter för att bevara villkoren.",
-      "renewalDraftNotResumable": "Det här förnyelseutkastet kopierades från avtalet det förnyar, så konfigurationsguiden kan inte ändra det utan att bygga om dess avtalsrader. Granska och aktivera det på avtalssidan."
+      "renewalDraftNotResumable": "Det här förnyelseutkastet kopierades från avtalet det förnyar, så konfigurationsguiden kan inte ändra det utan att bygga om dess avtalsrader. Granska och aktivera det på avtalssidan.",
+      "templateDraftLineRemoved": "En avtalsrad har tagits bort från det här utkastet. Konfigurationsguiden bygger om utkastet från dess avtalsmall och skulle lägga till raden igen. Granska och aktivera utkastet på avtalssidan."
     },
     "pricingSchedule": {
       "endAfterEffective": "Slutdatum måste vara efter datumet då ändringen börjar gälla",

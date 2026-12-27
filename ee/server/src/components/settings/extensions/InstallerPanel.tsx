@@ -39,6 +39,15 @@ type ApiError = {
 
 const DEFAULT_CONTENT_TYPE = 'application/octet-stream';
 
+/** Refusals the user can act on, in the user's language; the server's own message is English. */
+const REFUSAL_MESSAGE_KEYS: Record<string, string> = {
+  EXTENSION_VERSION_ALREADY_EXISTS: 'installer.errors.versionExists',
+  EXTENSION_ENTRY_UNASSIGNED: 'installer.errors.entryUnassigned',
+  EXTENSION_PUBLISHER_REQUIRED: 'installer.errors.publisherRequired',
+  EXTENSION_BUNDLE_NOT_AVAILABLE: 'installer.errors.packageMissing',
+  EXTENSION_BUNDLE_CHECK_FAILED: 'installer.errors.packageCheckFailed',
+};
+
 export default function InstallerPanel() {
   const { t } = useTranslation('msp/extensions');
   const { formatNumber } = useFormatters();
@@ -62,6 +71,30 @@ export default function InstallerPanel() {
 
   // Legacy: only shown if extraction fails
   const [needsManifest, setNeedsManifest] = useState(false);
+
+  const refusalMessage = useCallback((code?: string, details?: unknown): string | undefined => {
+    const key = code ? REFUSAL_MESSAGE_KEYS[code] : undefined;
+    return key && t(key, { version: (details as { version?: string } | undefined)?.version ?? '' });
+  }, [t]);
+
+  /** Install a finalized version; false when it was refused or failed and the error is on screen. */
+  const installFinalized = useCallback(async (fin: FinalizeSuccess): Promise<boolean> => {
+    try {
+      const result = await installExtensionForCurrentTenantV2({
+        registryId: fin.extension.id,
+        version: fin.version.version,
+      });
+      if (result?.success) return true;
+      setError({ error: refusalMessage(result?.code) ?? t('installer.installCompleteError'), code: result?.code });
+    } catch (installErr: any) {
+      setError({
+        error: installErr?.message ?? t('installer.installCompleteError'),
+        code: installErr?.code,
+        details: installErr?.details,
+      });
+    }
+    return false;
+  }, [refusalMessage, t]);
 
   const handleManifestFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -167,7 +200,7 @@ export default function InstallerPanel() {
             setNeedsManifest(true);
           }
           setError({
-            error: message || (manifestIssue ? t('installer.manifestMissing') : t('installer.finalizeError')),
+            error: refusalMessage(code, details) || message || (manifestIssue ? t('installer.manifestMissing') : t('installer.finalizeError')),
             code,
             details,
           });
@@ -176,20 +209,7 @@ export default function InstallerPanel() {
         }
 
         const fin = finalizeResponse.data;
-        try {
-          const installResult = await installExtensionForCurrentTenantV2({
-            registryId: fin.extension.id,
-            version: fin.version.version,
-          });
-          if (!installResult?.success) {
-            throw new Error(t('installer.installCompleteError'));
-          }
-        } catch (installErr: any) {
-          setError({
-            error: installErr?.message ?? t('installer.installCompleteError'),
-            code: installErr?.code,
-            details: installErr?.details,
-          });
+        if (!(await installFinalized(fin))) {
           setInstalling(false);
           return;
         }
@@ -207,7 +227,7 @@ export default function InstallerPanel() {
       setError({ error: err?.message ?? t('installer.installUnexpected'), details: err });
       setInstalling(false);
     }
-  }, [file, manifestJson, t]);
+  }, [file, installFinalized, manifestJson, refusalMessage, t]);
 
   // Secondary finalize step if manifest is required
   const handleFinalizeWithManifest = useCallback(async () => {
@@ -236,7 +256,7 @@ export default function InstallerPanel() {
       if (!finalizeResponse.success) {
         const { message, code, details } = (finalizeResponse as { success: false; error: { message: string; code?: string; details?: unknown } }).error;
         setError({
-          error: message || t('installer.finalizeProvidedFailed'),
+          error: refusalMessage(code, details) || message || t('installer.finalizeProvidedFailed'),
           code,
           details,
         });
@@ -244,26 +264,7 @@ export default function InstallerPanel() {
       }
 
       const fin = finalizeResponse.data;
-      try {
-        const installResult = await installExtensionForCurrentTenantV2({
-          registryId: fin.extension.id,
-          version: fin.version.version,
-        });
-        if (!installResult?.success) {
-          throw new Error(t('installer.installCompleteError', {
-            defaultValue: 'Extension finalized, but install did not complete',
-          }));
-        }
-      } catch (installErr: any) {
-        setError({
-          error: installErr?.message ?? t('installer.installCompleteError', {
-            defaultValue: 'Extension finalized, but install did not complete',
-          }),
-          code: installErr?.code,
-          details: installErr?.details,
-        });
-        return;
-      }
+      if (!(await installFinalized(fin))) return;
 
       setSuccess(fin);
       setNeedsManifest(false);
@@ -276,7 +277,7 @@ export default function InstallerPanel() {
     } finally {
       setInstalling(false);
     }
-  }, [manifestJson, file?.size, t]);
+  }, [manifestJson, file?.size, installFinalized, refusalMessage, t]);
 
   // Build the dynamic action buttons shown in a sticky 2x grid
   const renderActionButtons = () => {

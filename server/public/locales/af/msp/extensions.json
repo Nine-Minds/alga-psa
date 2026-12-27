@@ -323,6 +323,13 @@
     "installUnexpected": "’n Onverwagse fout het tydens die installasie voorgekom.",
     "finalizeRequireManifest": "Plak die manifes in JSON-formaat voordat u die uitbreiding finaliseer.",
     "finalizeProvidedFailed": "Die uitbreiding kon nie met die verskafte manifes gefinaliseer word nie.",
+    "errors": {
+      "versionExists": "Weergawe “{{version}}” van hierdie uitbreiding bestaan reeds. Publiseer ’n nuwe weergawe en probeer weer.",
+      "entryUnassigned": "Hierdie uitbreiding is nie aan u werkruimte toegewys nie, en daarom kan u nie nuwe weergawes daarvan oplaai nie. Kontak ondersteuning om dit aan u werkruimte te laat toewys.",
+      "publisherRequired": "U werkruimte het meer as een uitbreiding met hierdie naam. Voeg ’n uitgewer by die manifes en probeer weer.",
+      "packageMissing": "Die uitbreiding is nie geïnstalleer nie omdat u werkruimte nie ’n kopie van die bundel vir hierdie weergawe het nie. Laai die bundel weer as ’n nuwe weergawe op.",
+      "packageCheckFailed": "Die uitbreiding is nie geïnstalleer nie omdat die bundel nie in die berging nagegaan kon word nie. As dit aanhou gebeur, kontak ondersteuning."
+    },
     "pro": {
       "title": "Uitbreidings (Pro)",
       "description": "U kan uitbreidings in AlgaPSA Pro installeer en bestuur.",
