@@ -97,6 +97,10 @@
       "types": "./src/lib/billing/reconcileContractChangeAdjustments.ts",
       "import": "./dist/lib/billing/reconcileContractChangeAdjustments.mjs"
     },
+    "./lib/billing/contractLineMembership": {
+      "import": "./dist/lib/billing/contractLineMembership.js",
+      "types": "./src/lib/billing/contractLineMembership.ts"
+    },
     "./lib/billing/billingMutationLock": {
       "types": "./src/lib/billing/billingMutationLock.ts",
       "import": "./dist/lib/billing/billingMutationLock.mjs"

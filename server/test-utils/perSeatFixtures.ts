@@ -50,6 +50,27 @@ export async function ensureFixtureTenant(connection: Knex): Promise<string> {
   return newTenantId;
 }
 
+/** A persisted MSP identity with the permissions used by the contract-line API suites. */
+export async function createContractLineApiUser(db: Knex, tenant: string): Promise<string> {
+  const { createUser } = await import('./testDataFactory');
+  const userId = await createUser(db, tenant);
+  const roleId = uuidv4();
+  await tenantTable(db, tenant, 'roles').insert({
+    tenant, role_id: roleId, role_name: `Contract line test ${roleId}`, msp: true, client: false,
+  });
+  await tenantTable(db, tenant, 'user_roles').insert({ tenant, user_id: userId, role_id: roleId });
+  for (const action of ['create', 'update', 'delete']) {
+    const permissionId = uuidv4();
+    await tenantTable(db, tenant, 'permissions').insert({
+      tenant, permission_id: permissionId, resource: 'billing', action, msp: true, client: false,
+    });
+    await tenantTable(db, tenant, 'role_permissions').insert({
+      tenant, role_id: roleId, permission_id: permissionId,
+    });
+  }
+  return userId;
+}
+
 export interface SeatClient {
   clientId: string;
   /** Adds a monthly billing cycle that invoices the service month before `periodStart`. */

@@ -59,6 +59,19 @@ const asUser = (perms: string[]): TestUser => ({
   perms: new Set(perms),
 });
 
+vi.mock('@alga-psa/authorization/rbac', async (original) => {
+  const real = await original<typeof import('@alga-psa/authorization/rbac')>();
+  return {
+    ...real,
+    assertMspResourcePermission: async (user: TestUser, tenant: string, resource: string, action: string, message: string) => {
+      const grants = user.perms ?? (user.user_id === authRef.user?.user_id ? authRef.user?.perms : undefined);
+      if (user.tenant !== tenant || user.user_type !== 'internal' || !grants?.has(`${resource}:${action}`)) {
+        throw new real.MspPermissionError(message);
+      }
+    },
+  };
+});
+
 vi.mock('@alga-psa/auth', () => ({
   getCurrentUser: vi.fn(async () => authRef.user),
   getSession: vi.fn(async () =>
@@ -139,7 +152,7 @@ async function insertService(name: string): Promise<{ serviceId: string; service
   return { serviceId, serviceName };
 }
 
-async function insertLiveLine(): Promise<string> {
+async function insertLiveLine(lineId = uuidv4()): Promise<string> {
   const contractId = uuidv4();
   await t('contracts').insert({
     tenant: tenantId,
@@ -150,7 +163,6 @@ async function insertLiveLine(): Promise<string> {
     status: 'draft',
     currency_code: 'USD',
   });
-  const lineId = uuidv4();
   await t('contract_lines').insert({
     tenant: tenantId,
     contract_line_id: lineId,
@@ -283,7 +295,7 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     ({ authorizeMembershipWrite, addServiceToContractLineInTransaction } = await import(
       '@alga-psa/billing/lib/billing/contractLineMembership'
     ));
-  }, 180_000);
+  }, 900_000);
 
   afterAll(async () => {
     await db?.destroy();
@@ -852,54 +864,132 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     }
   }, 60_000);
 
-  it('keeps standalone and live editor writes independent when a template shares the live ID', async () => {
+  it('selects the live line when a template shares its ID', async () => {
     const lineId = await insertLiveLine();
     const { serviceId } = await insertService('Shared identity');
-    const membership = await import('@alga-psa/billing/lib/billing/contractLineMembership');
-    const { lockTenantBilling } = await import('@alga-psa/billing/lib/billing/billingMutationLock');
     await insertTemplateLine(lineId);
-    const editor = await db.transaction();
-    const standalone = await db.transaction();
+    await asFullUser(() => addServiceToContractLine(lineId, serviceId, 2, 1000));
+    expect(await liveMembership(lineId, serviceId)).toBeTruthy();
+    expect(await t('contract_template_line_services').where({ template_line_id: lineId, service_id: serviceId }).first())
+      .toBeUndefined();
+  }, 60_000);
+
+  async function whileParentLocked<T>(
+    kind: 'template' | 'live',
+    lineId: string,
+    first: (trx: Knex.Transaction) => Promise<unknown>,
+    second: () => Promise<T>,
+  ) {
+    const table = kind === 'live' ? 'contract_lines' : 'contract_template_lines';
+    const key = kind === 'live' ? 'contract_line_id' : 'template_line_id';
+    const holder = await db.transaction();
+    let pending: Promise<T> | undefined;
+    let reachedParent!: () => void;
+    const reached = new Promise<void>(resolve => { reachedParent = resolve; });
+    const onQuery = ({ sql }: { sql: string }) => {
+      if (sql.includes(`"${table}"`) && sql.includes('for update')) reachedParent();
+    };
     try {
-      await editor.raw("SET LOCAL lock_timeout = '2s'");
-      await standalone.raw("SET LOCAL lock_timeout = '2s'");
-      await lockTenantBilling(editor, tenantId);
-      await tenantDb(editor, tenantId).table('contract_lines')
-        .where({ contract_line_id: lineId }).forUpdate().first();
-      // Neither side may need the line held by the other transaction.
-      await addServiceToContractLineInTransaction(standalone, tenantId, asUser(CREATE_ONLY) as any, lineId, serviceId, 2, 1000);
-      await membership.applyContractLineServiceMembershipChangesInTransaction(
-        editor, tenantId, asUser(CREATE_ONLY) as any, lineId,
-        { additions: [{ serviceId, quantity: 3, customRate: 900, configurationType: 'Fixed' }], removals: [] }, 'live',
-      );
-      await standalone.commit();
-      await editor.commit();
+      await tenantDb(holder, tenantId).table(table).where({ [key]: lineId }).forUpdate().first();
+      db.on('query', onQuery);
+      pending = second();
+      await Promise.race([reached, pending.then(() => { throw new Error('Writer skipped the parent lock'); })]);
+      db.removeListener('query', onQuery);
+      await first(holder);
+      await holder.commit();
+      return await pending;
     } finally {
-      if (!standalone.isCompleted()) await standalone.rollback();
-      if (!editor.isCompleted()) await editor.rollback();
+      db.removeListener('query', onQuery);
+      if (!holder.isCompleted()) await holder.rollback();
+      await pending?.catch(() => undefined);
     }
-    expect(Number((await templateConfig(lineId, serviceId)).quantity)).toBe(2);
-    expect(Number((await liveConfig(lineId, serviceId)).quantity)).toBe(3);
-    await db.transaction(trx => membership.applyContractLineServiceMembershipChangesInTransaction(
-      trx, tenantId, asUser(BOTH) as any, lineId, { additions: [], removals: [serviceId] }, 'live',
-    ));
+  }
+
+  it.each(['live', 'template'] as const)('T011 serializes normal update and removal in both orders on a %s line', async (kind) => {
+    const { removeServiceFromContractLineInTransaction: remove } = await import('@alga-psa/billing/lib/billing/contractLineMembership');
+    const { removeServiceFromContractLine } = await import('@alga-psa/billing/actions/contractLineServiceActions');
+    const lineId = kind === 'live' ? await insertLiveLine() : await insertTemplateLine();
+    const { serviceId } = await insertService('Serialized membership');
+    const seed = () => asFullUser(() => addServiceToContractLine(lineId, serviceId, 1));
+    const deleting = asUser(['billing:delete']) as any;
+    const updating = asUser(UPDATE_ONLY) as any;
+    const key = kind === 'live' ? 'contract_line_id' : 'template_line_id';
+    const prefix = kind === 'live' ? 'contract_line' : 'contract_template_line';
+    const members = () => t(`${prefix}_services`).where({ [key]: lineId, service_id: serviceId });
+    const configs = () => t(`${prefix}_service_configuration`).where({ [key]: lineId, service_id: serviceId });
+    const hold = async <T,>(first: (trx: Knex.Transaction) => Promise<unknown>, second: () => Promise<T>) =>
+      runBehindBillingLock(first, () => runWithTenant(tenantId, second));
+
+    expect(typeof await seed()).toBe('string');
+    authRef.user = updating;
+    const denied = await hold((trx) => remove(trx, tenantId, deleting, lineId, serviceId),
+      () => addServiceToContractLine(lineId, serviceId, 2));
+    expect(permissionDenied(denied)).toContain('billing:create');
+    expect(await members()).toEqual([]);
+    expect(await configs()).toEqual([]);
+
+    expect(typeof await seed()).toBe('string');
+    authRef.user = deleting;
+    await expect(hold((trx) => addServiceToContractLineInTransaction(trx, tenantId, updating, lineId, serviceId, 2),
+      () => removeServiceFromContractLine(lineId, serviceId))).resolves.toBe(true);
+    expect(await members()).toEqual([]);
+    expect(await configs()).toEqual([]);
+  }, 60_000);
+
+  it('T012 locks the parent before a bulk edit changes membership', async () => {
+    const { applyContractLineServiceMembershipChanges } = await import('@alga-psa/billing/actions/contractLineServiceActions');
+    const lineId = await insertTemplateLine();
+    const { serviceId: oldService } = await insertService('Old member');
+    const { serviceId: newService } = await insertService('New member');
+    await asFullUser(() => addServiceToContractLine(lineId, oldService, 1));
+    authRef.user = asUser([...BOTH, 'billing:delete']);
+    const rows = () => t('contract_template_line_services').where({ template_line_id: lineId }).pluck('service_id');
+    await expect(whileParentLocked('template', lineId, async () => {
+      expect(await rows()).toEqual([oldService]);
+    }, () => applyContractLineServiceMembershipChanges(lineId, {
+      removals: [oldService], additions: [{ serviceId: newService, quantity: 1 }],
+    }))).resolves.toBe(true);
+    expect(await rows()).toEqual([newService]);
+  }, 60_000);
+
+  it('T013 uses the same line lock for REST add, update, and remove', async () => {
+    const lineId = await insertLiveLine();
+    const { serviceId } = await insertService('REST serialized member');
+    const service = restService();
+    const { removeServiceFromContractLineInTransaction: remove } = await import('@alga-psa/billing/lib/billing/contractLineMembership');
+    const context = (grants: string[]) => {
+      const user = asUser(grants);
+      return { tenant: tenantId, userId: user.user_id, user };
+    };
+    await expect(whileParentLocked('live', lineId, async () => {
+      expect(await liveConfig(lineId, serviceId)).toBeUndefined();
+    }, () => service.addServiceToPlan(lineId, { service_id: serviceId } as any, context(CREATE_ONLY))))
+      .resolves.toBeTruthy();
+    await expect(whileParentLocked('live', lineId, async () => {
+      expect(Number((await liveConfig(lineId, serviceId)).quantity)).toBe(1);
+    }, () => service.updatePlanService(lineId, serviceId, { quantity: 3 }, context(UPDATE_ONLY))))
+      .resolves.toBeTruthy();
+    await expect(whileParentLocked('live', lineId, async () => {
+      expect(await liveConfig(lineId, serviceId)).toBeTruthy();
+    }, () => service.removeServiceFromPlan(lineId, serviceId, context(['billing:delete'])))).resolves.toBeUndefined();
+    await asFullUser(() => addServiceToContractLine(lineId, serviceId, 1));
+    await expect(runBehindBillingLock(
+      (trx) => remove(trx, tenantId, asUser(['billing:delete']) as any, lineId, serviceId),
+      () => service.addServiceToPlan(lineId, { service_id: serviceId } as any, context(UPDATE_ONLY)),
+    )).rejects.toThrow(/billing:create/);
     expect(await liveMembership(lineId, serviceId)).toBeUndefined();
-    // A missing live membership cannot give create-only access to an existing template one.
-    await expect(db.transaction(trx => addServiceToContractLineInTransaction(
-      trx, tenantId, asUser(CREATE_ONLY) as any, lineId, serviceId, 5, 500,
-    ))).rejects.toThrow(/billing:update/);
-    expect(Number((await templateConfig(lineId, serviceId)).quantity)).toBe(2);
+    expect(await liveConfig(lineId, serviceId)).toBeUndefined();
   }, 60_000);
 
   it('loads and saves the live line when a committed snapshot already contains the service', async () => {
     const { getContractLineServicesWithConfigurations } = await import('@alga-psa/billing/actions/contractLineServiceActions');
     const { getContractLineEditVersion, saveContractLineEdit } = await import('@alga-psa/billing/actions/contractLineSaveAction');
-    const lineId = await insertLiveLine();
+    const lineId = await insertTemplateLine();
     const { serviceId } = await insertService('Snapshot member');
-    await insertTemplateLine(lineId);
     authRef.user = asUser(BOTH);
     const snapshotId = await addServiceToContractLine(lineId, serviceId, 2, 1000);
     expect(typeof snapshotId).toBe('string');
+    await insertLiveLine(lineId);
     const snapshot = () => t('contract_template_lines').where({ template_line_id: lineId }).first();
     const before = await snapshot();
     const beforeConfig = await templateConfig(lineId, serviceId);

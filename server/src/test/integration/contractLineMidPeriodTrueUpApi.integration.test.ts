@@ -6,6 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../test-utils/testMocks';
 import {
+  createContractLineApiUser,
   createSeatCatalog,
   createSeatClient,
   ensureFixtureTenant,
@@ -45,7 +46,6 @@ vi.mock('@alga-psa/db', async () => {
       (knexOrTrx as Knex).transaction((trx) => callback(trx)),
     ),
     requireTenantId: vi.fn(async () => tenantId),
-    runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn()),
   };
 });
 
@@ -174,7 +174,7 @@ describe('contract line API: mid-period quantity true-ups', () => {
     await db.migrate.latest();
     tenantId = await ensureFixtureTenant(db);
     setupCommonMocks({ tenantId, userId: 'per-seat-test-user', permissionCheck: () => true });
-    apiContext = { tenant: tenantId, userId: uuidv4() };
+    apiContext = { tenant: tenantId, userId: await createContractLineApiUser(db, tenantId) };
     ({ createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions'));
     ({ syncRecurringServicePeriodsForContractLine } = await import('@alga-psa/billing/actions/recurringServicePeriodSync'));
     ({ ContractLineService } = await import('../../lib/api/services/ContractLineService'));

@@ -23,6 +23,7 @@ export default defineConfig({
     'lib/billing/timeEntryWorkContext': 'src/lib/billing/timeEntryWorkContext.ts',
     'lib/billing/seatRevisions': 'src/lib/billing/seatRevisions.ts',
     'lib/billing/reconcileContractChangeAdjustments': 'src/lib/billing/reconcileContractChangeAdjustments.ts',
+    'lib/billing/contractLineMembership': 'src/lib/billing/contractLineMembership.ts',
     'lib/billing/billingMutationLock': 'src/lib/billing/billingMutationLock.ts',
     'lib/payments/invoicePaymentUrls': 'src/lib/payments/invoicePaymentUrls.ts',
     'lib/invoiceAdjustmentAllocation': 'src/lib/invoiceAdjustmentAllocation.ts',

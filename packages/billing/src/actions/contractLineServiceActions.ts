@@ -1,6 +1,6 @@
 'use server';
 
-import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { assertMspResourcePermission } from '@alga-psa/authorization/rbac';
 import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -20,6 +20,7 @@ import {
   removeServiceFromContractLineInTransaction,
   tenantScopedTable,
   findTemplateLine,
+  lockMembershipTarget,
 } from '../lib/billing/contractLineMembership';
 import { deleteTemplateServicePrices } from '@alga-psa/shared/billingClients/templateAmounts';
 import { fetchCurrencyCatalogRates } from '../repositories/contractLineRepository';
@@ -288,18 +289,16 @@ export const updateContractLineService = withAuth(async (
   rateTiers?: IContractLineServiceRateTier[] // Add rateTiers here
 ): Promise<boolean | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'update')) {
-      return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
-    }
     const { knex: db } = await createTenantKnex();
     if (!tenant) {
       throw new Error('tenant context not found');
     }
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-      await lockTenantBilling(trx, tenant);
+      const target = await lockMembershipTarget(trx, tenant, contractLineId);
+      await assertMspResourcePermission(user, tenant, 'billing', 'update', 'Permission denied: billing update required', trx, false);
       await assertContractLineClientScope(trx, tenant, user, contractLineId);
       // LEVERAGE: pattern template-vs-live-branch — template lines write to contract_template_* tables.
-      if (await findTemplateLine(trx, tenant, contractLineId)) {
+      if (target.kind === 'template') {
         if (rateTiers && rateTiers.length > 0) {
           // Return the expected authoring refusal without attempting a template update.
           return actionError(TEMPLATE_RATE_TIERS_UNSUPPORTED);
@@ -324,7 +323,8 @@ export const updateContractLineService = withAuth(async (
         return true;
       }
 
-      const config = await planServiceConfigActions.getConfigurationForService(contractLineId, serviceId);
+      const txService = new ContractLineServiceConfigurationService(trx, tenant);
+      const config = await txService.getConfigurationForService(contractLineId, serviceId, 'live');
       if (isReturnedActionError(config)) {
         return config;
       }
@@ -351,7 +351,6 @@ export const updateContractLineService = withAuth(async (
         await assertLiveContractLineIsAuthorable(trx, tenant, contractLineId);
       }
 
-      const txService = new ContractLineServiceConfigurationService(trx, tenant);
       await txService.updateConfiguration(config.config_id,
         Object.keys(baseUpdates).length > 0 ? baseUpdates : undefined, updates.typeConfig, rateTiers);
 
@@ -388,15 +387,12 @@ export const removeServiceFromContractLine = withAuth(async (
   serviceId: string
 ): Promise<boolean | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'delete')) {
-      return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
-    }
     const { knex: db } = await createTenantKnex();
     if (!tenant) {
       throw new Error('tenant context not found');
     }
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-      await removeServiceFromContractLineInTransaction(trx, tenant, contractLineId, serviceId);
+      await removeServiceFromContractLineInTransaction(trx, tenant, user, contractLineId, serviceId);
       return true;
     });
   } catch (error) {
@@ -421,12 +417,6 @@ export const applyContractLineServiceMembershipChanges = withAuth(async (
   changes: ContractLineServiceMembershipChanges,
 ): Promise<boolean | ContractLineServiceActionError> => {
   try {
-    if (changes.additions.length > 0 && !await hasPermission(user, 'billing', 'create')) {
-      return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
-    }
-    if (changes.removals.length > 0 && !await hasPermission(user, 'billing', 'delete')) {
-      return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
-    }
     if (!tenant) {
       throw new Error('tenant context not found');
     }
