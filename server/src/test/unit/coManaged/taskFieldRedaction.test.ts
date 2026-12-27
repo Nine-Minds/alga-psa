@@ -81,11 +81,11 @@ describe('task field policy across reads and writes', () => {
     expect(writer).not.toHaveBeenCalled();
   });
 
-  it.each(['tasks.*', 'project_tasks.*', 'fields.tasks.*', 'values.*', '*.*'])('refuses editor snapshots and edits when %s also hides the identifier', async redaction => {
+  it.each(['tasks.*', 'project_tasks.*', 'fields.tasks.*', 'values.*', '*.*'])('refuses snapshots, history and edits when %s hides the identifier', async redaction => {
     policy.redactedFields = [redaction];
     expect(isCoManagedTaskResourceHidden([redaction])).toBe(false);
     await expect(getCoManagedProjectTaskSnapshot(fixture.db, actor, resource)).rejects.toBeInstanceOf(CoManagedSharedWorkError);
-    expect((await listCoManagedProjectTaskHistory(fixture.db, actor, resource))[0].changes).toEqual({});
+    await expect(listCoManagedProjectTaskHistory(fixture.db, actor, resource)).rejects.toBeInstanceOf(CoManagedSharedWorkError);
     for (const field of CO_MANAGED_TASK_EDIT_FIELDS) {
       await expect(editCoManagedProjectTask(fixture.db, actor, resource, request(field), writer)).rejects.toBeInstanceOf(CoManagedSharedWorkError);
     }

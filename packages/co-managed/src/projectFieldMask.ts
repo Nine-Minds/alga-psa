@@ -130,6 +130,14 @@ export const CO_MANAGED_STATUS_MAPPING_COLUMNS: CoManagedColumnSpec = {
   icon: coManagedColumn('project_status_mappings', 'icon', ['statuses.icon']),
 };
 
+// Match concrete mapping sources so a phase association redaction leaves project-wide statuses visible.
+const taskStatusAliases = [
+  ...coManagedFieldAliases(CO_MANAGED_STATUS_MAPPING_COLUMNS.name),
+  ...coManagedTaskFieldAliases('project_status_mapping_id').filter(alias => alias.split('.').at(-1) !== 'project_status_mappings'),
+];
+export const coManagedTaskChangeAliases = (field: string) =>
+  field === 'project_status_mapping_id' ? taskStatusAliases : coManagedTaskFieldAliases(field);
+
 export function canExposeCoManagedPhaseStatusMappings(redactedFields: readonly string[]): boolean {
   return !coManagedProjectFamilyMask(redactedFields, 'project_phase').dropRow
     && !isCoManagedReadFieldHidden(redactedFields, coManagedFieldAliases(CO_MANAGED_STATUS_MAPPING_COLUMNS.phase_id));

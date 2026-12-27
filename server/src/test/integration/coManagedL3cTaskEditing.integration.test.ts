@@ -319,6 +319,30 @@ describe('CM L3c task editing and assignment', () => {
       await changeRedactions([]);
       await edit({ project_status_mapping_id: scoped }, receipt.revision, receipt.taskUpdatedAt);
       expect((await getCoManagedProjectTaskSnapshot(db, actor(), scopedTask)).values.project_status_mapping_id).toBe(scoped);
+
+      // Read both directions under today's policy, including changes recorded before it tightened.
+      const history = () => listCoManagedProjectTaskHistory(db, actor(), scopedTask);
+      const nextGlobal = uuidv4();
+      await db('project_status_mappings').insert({ tenant: world.customer, project_status_mapping_id: nextGlobal,
+        project_id: project.projectId, status_id: world.statusId, custom_name: 'Next default', is_standard: false, display_order: 3, is_visible: true });
+      await editCoManagedProjectTask(db, actor(), defaultTask, {
+        expectedRevision: defaults.revision!, expectedTaskUpdatedAt: defaults.taskUpdatedAt!, patch: { project_status_mapping_id: nextGlobal },
+      }, write);
+      const visible = await history();
+      expect(visible.map(entry => entry.changes.project_status_mapping_id)).toEqual(expect.arrayContaining([
+        { from: scoped, to: global }, { from: global, to: scoped },
+      ]));
+      for (const field of ['project_tasks.phase_id', 'project_status_mappings.phase_id', 'project_phases']) {
+        await changeRedactions([field]);
+        const masked = await history();
+        expect(masked).toHaveLength(visible.length);
+        expect(JSON.stringify(masked)).not.toContain(scoped);
+        expect(masked.every(entry => !Object.hasOwn(entry.changes, 'project_status_mapping_id'))).toBe(true);
+        const globalHistory = await listCoManagedProjectTaskHistory(db, actor(), defaultTask);
+        expect(globalHistory.map(entry => entry.changes.project_status_mapping_id)).toContainEqual({ from: global, to: nextGlobal });
+      }
+      await changeRedactions(['project_tasks.task_id']);
+      await expect(history()).rejects.toSatisfy(isCoManagedSharedWorkError);
     } finally {
       await changeRedactions([]);
     }

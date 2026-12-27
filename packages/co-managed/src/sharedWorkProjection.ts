@@ -177,8 +177,9 @@ export function coManagedAuditFieldAliases(field: string): readonly string[] {
  * Applies the reader's redactions to an audit `changed_data` record. A hidden change is OMITTED, never nulled: a null in a
  * change record reads as "set to nothing", which would be a lie.
  */
-export function projectCoManagedChanges(redactedFields: readonly string[], changedData: Record<string, unknown> | null | undefined): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(changedData ?? {}).filter(([field]) => !isCoManagedReadFieldHidden(redactedFields, coManagedAuditFieldAliases(field))));
+export function projectCoManagedChanges(redactedFields: readonly string[], changedData: Record<string, unknown> | null | undefined,
+  aliasesFor = coManagedAuditFieldAliases): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(changedData ?? {}).filter(([field]) => !isCoManagedReadFieldHidden(redactedFields, aliasesFor(field))));
 }
 
 /** Hide cached audit author labels under the reader's CURRENT policy, retaining the history header shape. */

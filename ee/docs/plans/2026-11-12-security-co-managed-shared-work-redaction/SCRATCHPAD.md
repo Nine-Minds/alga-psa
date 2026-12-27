@@ -174,6 +174,14 @@ The review rerun passed 162 tests across seven server suites, including the Post
 - PostgreSQL coverage includes policy changes between pages, skipped and trailing denied references, both conflict reasons, rejected phase-local writes, and authorized writes to project-wide and phase-local mappings.
 - A read-only PSA check confirmed the existing card link and one internal Development started comment. The ticket's primary assignee still matches the Dev Team lead.
 
-Review the separate task history reader next. `packages/co-managed/src/projectTaskAudit.ts:60-65` can return a stored status-change ID without checking the mapping phase under `project_tasks.phase_id`. The history component resolves names from the filtered status choices, but the history action still serializes the stored values.
+Review identified a separate history path in `projectTaskAudit.ts` that still returned stored phase-local status IDs. The repair below closes that path.
 
 Verification passed for 170 server tests across eight suites and 818 co-managed package tests with four configured skips. Server and co-managed typechecks passed. The Compose server remained stopped and PostgreSQL stayed available.
+
+## Task history repair
+
+The PostgreSQL test in `coManagedL3cTaskEditing.integration.test.ts` reproduced the disclosure on `c4e9ea762e`. After changing the policy to hide `project_tasks.phase_id`, the history response still included the old phase-local mapping ID.
+
+History now uses the task admission mask and the same status sources as the editor. When phase associations are hidden, one tenant-scoped query checks historical IDs against project-wide mappings for the task's current project. The reader omits the entire status change if either endpoint is hidden or missing. Other changes and authorized project-wide transitions remain visible. A hidden task identifier denies history access.
+
+The regression checks both directions of a transition, an authorized transition between two project defaults, and denial under a hidden task identifier. All 170 targeted tests across eight server suites passed. The co-managed package passed 818 tests with four configured skips. The co-managed and server typechecks passed.

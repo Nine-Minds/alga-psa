@@ -4,8 +4,8 @@ import { tenantDb } from '@alga-psa/db';
 import { coManagedReadWriteRedactions, withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
 import { snapshotCoManagedSessionActor, isCoManagedUuid, CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { coManagedFieldAliases, coManagedTaskFieldAliases, projectCoManagedRow } from './sharedWorkProjection';
-import { CO_MANAGED_TASK_COLUMNS, CO_MANAGED_STATUS_MAPPING_COLUMNS, canExposeCoManagedPhaseStatusMappings, coManagedHiddenColumns, coManagedProjectFamilyMask } from './projectFieldMask';
+import { projectCoManagedRow } from './sharedWorkProjection';
+import { CO_MANAGED_TASK_COLUMNS, CO_MANAGED_STATUS_MAPPING_COLUMNS, canExposeCoManagedPhaseStatusMappings, coManagedTaskChangeAliases, coManagedHiddenColumns, coManagedProjectFamilyMask } from './projectFieldMask';
 import { CO_MANAGED_TASK_REFERENCE_FIELDS, projectCoManagedProjectTaskReferenceSummary, readCoManagedProjectTaskReferences, type CoManagedProjectTaskReference } from './projectTaskReference';
 import { readCoManagedCustomerOrganizationName } from './projectTaskQueue';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
@@ -45,13 +45,8 @@ export class CoManagedTaskEditError extends Error {
 export type CoManagedTaskWriter = (trx: Knex.Transaction, customerTenant: string, taskId: string, patch: CoManagedTaskEditPatch) => Promise<void>;
 
 const iso = (value: unknown): string => value instanceof Date ? value.toISOString() : new Date(value as string).toISOString();
-// Match concrete mapping sources so a phase association redaction leaves project-wide statuses visible.
-const editorStatusAliases = [
-  ...coManagedFieldAliases(CO_MANAGED_STATUS_MAPPING_COLUMNS.name),
-  ...coManagedTaskFieldAliases('project_status_mapping_id').filter(alias => alias.split('.').at(-1) !== 'project_status_mappings'),
-];
-const fieldHidden = (redacted: readonly string[], field: CoManagedTaskEditField) => isCoManagedReadFieldHidden(redacted,
-  field === 'project_status_mapping_id' ? editorStatusAliases : coManagedTaskFieldAliases(field));
+const fieldHidden = (redacted: readonly string[], field: CoManagedTaskEditField) =>
+  isCoManagedReadFieldHidden(redacted, coManagedTaskChangeAliases(field));
 
 const TASK_EDIT_BASELINE_FIELDS = {
   revision: CO_MANAGED_TASK_REFERENCE_FIELDS.revision,
