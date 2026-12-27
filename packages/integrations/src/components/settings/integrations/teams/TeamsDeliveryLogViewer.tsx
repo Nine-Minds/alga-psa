@@ -113,7 +113,7 @@ export function TeamsDeliveryLogViewer() {
                 </Label>
                 <select
                   id="teams-delivery-status-filter"
-                  className="mt-2 flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  className="mt-2 flex h-control w-full rounded-md border bg-background px-3 text-sm"
                   value={statusFilter}
                   onChange={(event) => setStatusFilter(event.target.value)}
                 >
@@ -132,7 +132,7 @@ export function TeamsDeliveryLogViewer() {
                 </Label>
                 <select
                   id="teams-delivery-category-filter"
-                  className="mt-2 flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  className="mt-2 flex h-control w-full rounded-md border bg-background px-3 text-sm"
                   value={categoryFilter}
                   onChange={(event) => setCategoryFilter(event.target.value)}
                 >

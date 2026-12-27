@@ -80,6 +80,27 @@ export const WEBHOOK_EVENT_REGISTRY = [
   }),
   def({ name: 'project.task.assigned', entity: 'project', sourceEvents: ['PROJECT_TASK_ASSIGNED'], entityIdKeys: ['task_id'] }),
   def({ name: 'project.task.completed', entity: 'project', sourceEvents: ['PROJECT_TASK_COMPLETED'], entityIdKeys: ['task_id'] }),
+  def({ name: 'project.task.unassigned', entity: 'project', sourceEvents: ['PROJECT_TASK_UNASSIGNED'], entityIdKeys: ['task_id'] }),
+  def({ name: 'project.task.deleted', entity: 'project', sourceEvents: ['PROJECT_TASK_DELETED'], entityIdKeys: ['task_id'] }),
+  // The bus also carries TASK_COMMENT_* for the same writes; only this family is mapped, so nothing is delivered twice.
+  def({
+    name: 'project.task.comment.added',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_COMMENT_CREATED'],
+    entityIdKeys: ['task_id'],
+  }),
+  def({
+    name: 'project.task.comment.updated',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_COMMENT_UPDATED'],
+    entityIdKeys: ['task_id'],
+  }),
+  def({
+    name: 'project.task.comment.deleted',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_COMMENT_DELETED'],
+    entityIdKeys: ['task_id'],
+  }),
 
   // ---- client ------------------------------------------------------------
   def({ name: 'client.created', entity: 'client', sourceEvents: ['CLIENT_CREATED'], entityIdKeys: ['client_id'] }),

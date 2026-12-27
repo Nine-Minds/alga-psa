@@ -2577,6 +2577,39 @@
       "message": "Mensaje"
     }
   },
+  "csvFile": {
+    "format": {
+      "encoding": "Codificación del texto",
+      "delimiter": "Separador de columnas",
+      "decimalMark": "Separador decimal",
+      "comma": "Coma (,)",
+      "semicolon": "Punto y coma (;)",
+      "tab": "Tabulador",
+      "pipe": "Barra vertical (|)",
+      "decimalPoint": "Punto (12.50)",
+      "decimalComma": "Coma (12,50)",
+      "detected": "{{name}} – detectado",
+      "help": "Cambie estos valores si las letras se ven mal o las columnas no coinciden.",
+      "sample": "Fila de ejemplo:"
+    },
+    "unevenRows": {
+      "heading": "Filas con un número de columnas incorrecto, que se omitirán: {{rows}}",
+      "none": "Ninguna fila tiene tantas columnas como la fila de encabezados, así que no se puede importar nada. Revise el separador de columnas o corrija el archivo.",
+      "more": "…y {{rows}} más"
+    },
+    "values": {
+      "ambiguousNumber": "{{column}}: \"{{value}}\" puede ser un número decimal o miles, por lo que no se importa. Cambie el separador decimal o corrija el archivo.",
+      "unusableAmount": "{{column}}: \"{{value}}\" no es un importe que se pueda usar, por lo que no se importa. Compruebe el separador decimal o corrija el archivo.",
+      "ambiguousDate": "{{column}}: \"{{value}}\" no indica qué número es el día y cuál el mes, por lo que no se importa. Escríbalo como 2026-12-24 o 24.12.2026."
+    },
+    "errors": {
+      "empty": "Este archivo está vacío o no tiene filas debajo de la fila de encabezados.",
+      "noHeader": "Este archivo no tiene fila de encabezados. La primera fila debe contener los nombres de las columnas.",
+      "columnCount": "La fila {{row}} tiene un número de columnas incorrecto: {{found}} en lugar de {{expected}}.",
+      "unclosedQuote": "Unas comillas de la fila {{row}} no están bien cerradas.",
+      "encoding": "No se pudo leer la codificación del texto de este archivo. Guárdelo como \"CSV UTF-8\" e inténtelo de nuevo."
+    }
+  },
   "backTo": {
     "previous": "Atrás",
     "tickets": "Volver a los tickets",

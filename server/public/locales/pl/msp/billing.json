@@ -1092,6 +1092,15 @@
       "openDisputeBlocksRefund": "Nie można zwrócić płatności, gdy trwa otwarty spór.",
       "refundExceedsRemaining": "Kwota zwrotu przekracza pozostałe saldo możliwe do zwrotu dla tej płatności."
     },
+    "adjustments": {
+      "permissionDenied": "Nie masz uprawnień do wykonania tej korekty AlgaPay.",
+      "sourceUnavailable": "Ta rozliczona płatność AlgaPay jest niedostępna lub wymaga weryfikacji.",
+      "invalidInput": "Sprawdź dane korekty i podaj prawidłowy powód przy żądaniu podglądu.",
+      "disabled": "Korekty AlgaPay są wyłączone dla tego konta.",
+      "noCapacity": "W tej płatności nie ma kwoty dostępnej dla wybranej opcji.",
+      "mappingRequired": "Sprawdź pozycję korekty oraz przypisania przychodów i podatków przed wyświetleniem podglądu.",
+      "capacityExceeded": "Zmniejsz korektę do pozostałej dopuszczalnej kwoty."
+    },
     "alerts": {
       "openReviewQueue": "Otwórz kolejkę weryfikacji",
       "viewPayouts": "Zobacz wypłaty",

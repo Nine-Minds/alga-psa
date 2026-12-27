@@ -297,7 +297,7 @@ export const ContactPicker = ({
                 autoComplete="off"
                 autoFocus
               />
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
+              <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             </div>
           </div>
           <div
@@ -481,7 +481,7 @@ export const ContactPicker = ({
             aria-controls={`${id || 'contact-picker'}-listbox`}
             className={`
               inline-flex items-center justify-between
-              rounded-lg p-2 h-10
+              rounded-lg px-3 h-control
               text-sm font-medium transition-colors
               bg-[rgb(var(--color-card))] cursor-pointer
               border border-[rgb(var(--color-border-400))] text-[rgb(var(--color-text-700))]

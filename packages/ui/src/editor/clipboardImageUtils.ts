@@ -82,21 +82,35 @@ export function renameClipboardImageForUpload(params: {
   });
 }
 
+export interface ClipboardImageValidation {
+  valid: boolean;
+  /** Why the file was rejected, for callers that show a translated message. */
+  reason?: 'notAnImage' | 'tooLarge';
+  /** Upload limit in whole megabytes, set when `reason` is `tooLarge`. */
+  limitMb?: number;
+  /** English message, for logs and callers without a translator. */
+  error?: string;
+}
+
 export function validateClipboardImageFile(
   file: Pick<File, 'type' | 'size'>,
   maxBytes = DEFAULT_MAX_CLIPBOARD_IMAGE_BYTES
-): { valid: boolean; error?: string } {
+): ClipboardImageValidation {
   if (!isClipboardImageMimeType(file.type)) {
     return {
       valid: false,
+      reason: 'notAnImage',
       error: 'Only image clipboard content can be attached to ticket comments.',
     };
   }
 
   if (file.size > maxBytes) {
+    const limitMb = Math.floor(maxBytes / (1024 * 1024));
     return {
       valid: false,
-      error: `Clipboard image exceeds the ${Math.floor(maxBytes / (1024 * 1024))}MB upload limit.`,
+      reason: 'tooLarge',
+      limitMb,
+      error: `Clipboard image exceeds the ${limitMb}MB upload limit.`,
     };
   }
 

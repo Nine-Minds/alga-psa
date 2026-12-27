@@ -6,6 +6,7 @@ import { tenantDb } from '@alga-psa/db';
 import { addDays } from 'date-fns';
 import ProjectModel from '../models/project';
 import ProjectTaskModel from '../models/projectTask';
+import { createProjectTask } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { SharedNumberingService } from '@shared/services/numberingService';
 import { validateData } from '@alga-psa/validation';
 import { applyTemplateSchema } from '../schemas/projectTemplate.schemas';
@@ -366,21 +367,6 @@ export async function applyProjectTemplate(
 
       if (!phase) continue;
 
-      // Get next task number for WBS
-      const existingTasks = await tenantScopedTable(trx, 'project_tasks', tenant)
-        .where({ phase_id: newPhaseId })
-        .select('wbs_code') as WbsCodeRow[];
-
-      const taskNumbers = existingTasks
-        .map((task) => {
-          const parts = task.wbs_code.split('.');
-          return parseInt(parts[parts.length - 1]);
-        })
-        .filter(num => !isNaN(num));
-
-      const maxTaskNumber = taskNumbers.length > 0 ? Math.max(...taskNumbers) : 0;
-      const newWbsCode = `${phase.wbs_code}.${maxTaskNumber + 1}`;
-
       // Both template counts are measured from the phase start.
       const { start_date: startDate, due_date: dueDate } = templateTaskDates({
         phaseStart: phase.start_date,
@@ -430,29 +416,25 @@ export async function applyProjectTemplate(
       // If assignmentOption is 'none', both remain null
 
       try {
-        const taskInsertData = {
-          tenant,
-          phase_id: newPhaseId,
-          task_name: templateTask.task_name,
-          description: templateTask.description,
-          description_rich_text: templateTask.description_rich_text,
-          estimated_hours: templateTask.estimated_hours,
-          task_type_key: templateTask.task_type_key || 'task',
-          priority_id: templateTask.priority_id,
-          order_key: templateTask.order_key,
-          wbs_code: newWbsCode,
-          project_status_mapping_id: taskStatusMappingId,
-          assigned_to: taskAssignedTo,
-          assigned_team_id: taskAssignedTeamId,
-          start_date: startDate,
-          due_date: dueDate,
-          service_id: options.copyServices ? (templateTask.service_id || null) : null
-        };
-        console.log(`[applyTemplate] Inserting task:`, JSON.stringify(taskInsertData, null, 2));
-
-        const [newTask] = await tenantScopedTable(trx, 'project_tasks', tenant)
-          .insert(taskInsertData)
-          .returning('*');
+        // One template can assign many tasks at once, so the new project sends no assignment notices.
+        const newTask = await createProjectTask(trx, tenant, user ? { userId: user.user_id } : null, {
+          phaseId: newPhaseId,
+          data: {
+            task_name: templateTask.task_name,
+            description: templateTask.description,
+            description_rich_text: templateTask.description_rich_text,
+            estimated_hours: templateTask.estimated_hours,
+            task_type_key: templateTask.task_type_key || 'task',
+            priority_id: templateTask.priority_id,
+            order_key: templateTask.order_key,
+            project_status_mapping_id: taskStatusMappingId ?? null,
+            assigned_to: taskAssignedTo,
+            assigned_team_id: taskAssignedTeamId,
+            start_date: startDate,
+            due_date: dueDate,
+            service_id: options.copyServices ? (templateTask.service_id || null) : null
+          }
+        }, { assignment: 'none', skipAssigneeGuard: true });
 
         await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, templateTask, undefined, undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
         taskMap.set(templateTask.template_task_id, newTask.task_id);

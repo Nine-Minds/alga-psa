@@ -11,7 +11,12 @@ export type ProjectWebhookPublicEvent =
   | 'project.task.updated'
   | 'project.task.status_changed'
   | 'project.task.assigned'
-  | 'project.task.completed';
+  | 'project.task.completed'
+  | 'project.task.unassigned'
+  | 'project.task.deleted'
+  | 'project.task.comment.added'
+  | 'project.task.comment.updated'
+  | 'project.task.comment.deleted';
 
 export type ProjectWebhookInternalEvent =
   | 'PROJECT_CREATED'
@@ -23,7 +28,12 @@ export type ProjectWebhookInternalEvent =
   | 'PROJECT_TASK_UPDATED'
   | 'PROJECT_TASK_STATUS_CHANGED'
   | 'PROJECT_TASK_ASSIGNED'
-  | 'PROJECT_TASK_COMPLETED';
+  | 'PROJECT_TASK_COMPLETED'
+  | 'PROJECT_TASK_UNASSIGNED'
+  | 'PROJECT_TASK_DELETED'
+  | 'PROJECT_TASK_COMMENT_CREATED'
+  | 'PROJECT_TASK_COMMENT_UPDATED'
+  | 'PROJECT_TASK_COMMENT_DELETED';
 
 export const PROJECT_INTERNAL_TO_PUBLIC = {
   PROJECT_CREATED: ['project.created'],
@@ -36,6 +46,11 @@ export const PROJECT_INTERNAL_TO_PUBLIC = {
   PROJECT_TASK_STATUS_CHANGED: ['project.task.status_changed'],
   PROJECT_TASK_ASSIGNED: ['project.task.assigned'],
   PROJECT_TASK_COMPLETED: ['project.task.completed'],
+  PROJECT_TASK_UNASSIGNED: ['project.task.unassigned'],
+  PROJECT_TASK_DELETED: ['project.task.deleted'],
+  PROJECT_TASK_COMMENT_CREATED: ['project.task.comment.added'],
+  PROJECT_TASK_COMMENT_UPDATED: ['project.task.comment.updated'],
+  PROJECT_TASK_COMMENT_DELETED: ['project.task.comment.deleted'],
 } as const satisfies Partial<Record<EventType, readonly ProjectWebhookPublicEvent[]>>;
 
 const PROJECT_TASK_INTERNAL_EVENTS = new Set<ProjectWebhookInternalEvent>([
@@ -44,6 +59,11 @@ const PROJECT_TASK_INTERNAL_EVENTS = new Set<ProjectWebhookInternalEvent>([
   'PROJECT_TASK_STATUS_CHANGED',
   'PROJECT_TASK_ASSIGNED',
   'PROJECT_TASK_COMPLETED',
+  'PROJECT_TASK_UNASSIGNED',
+  'PROJECT_TASK_DELETED',
+  'PROJECT_TASK_COMMENT_CREATED',
+  'PROJECT_TASK_COMMENT_UPDATED',
+  'PROJECT_TASK_COMMENT_DELETED',
 ]);
 
 export function publicEventsForProject(eventType: EventType | string): ProjectWebhookPublicEvent[] {

@@ -2577,6 +2577,39 @@
       "message": "Meddelande"
     }
   },
+  "csvFile": {
+    "format": {
+      "encoding": "Textkodning",
+      "delimiter": "Kolumnavgränsare",
+      "decimalMark": "Decimaltecken",
+      "comma": "Komma (,)",
+      "semicolon": "Semikolon (;)",
+      "tab": "Tabb",
+      "pipe": "Lodstreck (|)",
+      "decimalPoint": "Punkt (12.50)",
+      "decimalComma": "Komma (12,50)",
+      "detected": "{{name}} – identifierat",
+      "help": "Ändra detta om bokstäver ser fel ut eller om kolumnerna inte stämmer.",
+      "sample": "Exempelrad:"
+    },
+    "unevenRows": {
+      "heading": "Rader med fel antal kolumner, som utelämnas: {{rows}}",
+      "none": "Ingen rad har lika många kolumner som rubrikraden, så inget kan importeras. Kontrollera kolumnavgränsaren eller rätta filen.",
+      "more": "…och {{rows}} till"
+    },
+    "values": {
+      "ambiguousNumber": "{{column}}: ”{{value}}” kan betyda ett decimaltal eller tusental och importeras därför inte. Ändra decimaltecknet eller rätta filen.",
+      "unusableAmount": "{{column}}: ”{{value}}” är inget belopp som kan användas och importeras därför inte. Kontrollera decimaltecknet eller rätta filen.",
+      "ambiguousDate": "{{column}}: av ”{{value}}” framgår inte vilket tal som är dag och vilket som är månad. Värdet importeras därför inte. Skriv det som 2026-12-24 eller 24.12.2026."
+    },
+    "errors": {
+      "empty": "Den här filen är tom eller har inga rader under rubrikraden.",
+      "noHeader": "Den här filen har ingen rubrikrad. Den första raden måste innehålla kolumnnamnen.",
+      "columnCount": "Rad {{row}} har fel antal kolumner: {{found}} i stället för {{expected}}.",
+      "unclosedQuote": "Ett citattecken på rad {{row}} är inte korrekt avslutat.",
+      "encoding": "Det gick inte att läsa filens textkodning. Spara den som ”CSV UTF-8” och försök igen."
+    }
+  },
   "backTo": {
     "previous": "Tillbaka",
     "tickets": "Tillbaka till ärenden",

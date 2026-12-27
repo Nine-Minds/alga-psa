@@ -1822,6 +1822,7 @@ export class TicketModel {
           parent_created_at: historical ? trx.raw('parent.created_at::text') : 'parent.created_at',
           thread_is_internal: 'thread.is_internal',
           thread_audience: 'thread.collaboration_audience',
+          thread_conversation_id: 'thread.conversation_id',
         })
         .first()) as unknown as
         | {
@@ -1831,10 +1832,13 @@ export class TicketModel {
             thread_id: string;
             thread_is_internal?: boolean | null;
             thread_audience?: string | null;
+            thread_conversation_id?: string | null;
           }
         | undefined;
 
-      if (!parent) {
+      // A named conversation's thread is refused as if the parent did not exist. This must stay
+      // ahead of the client re-root below, which would otherwise publish the reply.
+      if (!parent || parent.thread_conversation_id) {
         throw new Error('Parent comment not found');
       }
 
