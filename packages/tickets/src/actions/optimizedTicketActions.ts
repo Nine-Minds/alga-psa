@@ -1,5 +1,6 @@
 'use server';
 
+import { mainStreamCommentCondition, mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { restrictTicketOriginSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
 import { contactCommentEmailEnabled } from '@alga-psa/shared/lib/tickets/ticketEmailNotificationGate';
@@ -1398,6 +1399,7 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
           }
           return commentsQuery
             .where('c.is_internal', false)
+            .whereRaw('?', [mainStreamCommentSql(trx, 'c')])
             .andWhere('t.master_ticket_id', ticketId)
             .orderBy('c.created_at', 'desc')
             .limit(200);
@@ -2218,6 +2220,7 @@ async function attachLatestActivityActors(
        FROM comments
       WHERE tenant = ? AND ticket_id = ANY(?)
         AND deleted_at IS NULL AND publish_state = 'published'
+        AND ${mainStreamCommentCondition('comments')}
       ORDER BY ticket_id, created_at DESC`,
     [tenant, ticketIds]
   )).rows;
@@ -2632,6 +2635,7 @@ export const getTicketChangeCounts = withAuth(async (
       const commentRows = await tenantDb(trx, tenant).table('comments')
         .where('created_at', '>', new Date(recoverySince))
         .andWhere('created_at', '<=', new Date(asOf))
+        .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
         .select('ticket_id', 'user_id', 'created_at');
       const activityRows = await tenantDb(trx, tenant).table('ticket_audit_logs')
         .where('occurred_at', '>', new Date(recoverySince))

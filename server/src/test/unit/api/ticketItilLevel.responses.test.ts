@@ -86,7 +86,8 @@ describe('T290: ticket responses derive ITIL level from the tenant priority', ()
         is_google_user integer, reports_to text, last_login_at text, last_login_method text);
       CREATE TABLE ticket_templates (tenant text, template_id text, name text);
       CREATE TABLE ticket_resources (tenant text, ticket_id text);
-      CREATE TABLE comments (tenant text, ticket_id text, created_at text, deleted_at text, publish_state text);
+      CREATE TABLE comments (tenant text, ticket_id text, thread_id text, created_at text, deleted_at text, publish_state text);
+      CREATE TABLE comment_threads (tenant text, thread_id text, conversation_id text);
       CREATE TABLE client_locations (tenant text, client_id text, location_id text, is_default integer,
         location_name text, address_line1 text, address_line2 text, city text, state_province text,
         postal_code text, country_name text, email text, phone text);

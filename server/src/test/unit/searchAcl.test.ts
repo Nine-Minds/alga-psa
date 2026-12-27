@@ -253,6 +253,7 @@ describe('search ACL SQL predicate', () => {
         select: vi.fn(() => query),
         where: vi.fn(() => query),
         whereNull: vi.fn(() => query),
+        whereRaw: vi.fn(() => query),
         first: vi.fn(() => query),
         andWhere: vi.fn(() => query),
         then: (
@@ -264,12 +265,13 @@ describe('search ACL SQL predicate', () => {
     };
     const commentQuery = makeQuery({ ticket_id: 'ticket-1', is_internal: true });
     const ticketQuery = makeQuery({ ticket_id: 'ticket-1' });
-    const knex = vi.fn((table: string) => {
+    const knex: any = vi.fn((table: string) => {
       if (table === 'comments') return commentQuery;
       if (table === 'tickets') return ticketQuery;
       throw new Error(`Unexpected table ${table}`);
     });
     const rows = [{ type: 'ticket_comment' as const, id: 'comment-1' }];
+    Object.assign(knex, { raw: (sql: string) => sql });
 
     await expect(verifyResultVisibility(
       knex as never,
@@ -291,6 +293,7 @@ describe('search ACL SQL predicate', () => {
       select: vi.fn(() => commentQuery),
       where: vi.fn(() => commentQuery),
       whereNull: vi.fn(() => commentQuery),
+      whereRaw: vi.fn(() => commentQuery),
       first: vi.fn(() => commentQuery),
       andWhere: vi.fn(() => commentQuery),
       then: (
@@ -298,10 +301,11 @@ describe('search ACL SQL predicate', () => {
         reject: (reason?: unknown) => unknown,
       ) => Promise.resolve({ ticket_id: 'ticket-1', is_internal: true }).then(resolve, reject),
     };
-    const knex = vi.fn((table: string) => {
+    const knex: any = vi.fn((table: string) => {
       if (table === 'comments') return commentQuery;
       throw new Error(`Unexpected table ${table}`);
     });
+    Object.assign(knex, { raw: (sql: string) => sql });
 
     await expect(verifyResultVisibility(
       knex as never,
@@ -323,7 +327,7 @@ describe('search ACL SQL predicate', () => {
       const comment = { ticket_id: 'ticket-1', is_internal: false };
       const makeQuery = (row: unknown) => {
         const q: any = {
-          select: () => q, where: () => q, whereNull: () => q, first: () => q, join: () => q, leftJoin: () => q,
+          select: () => q, where: () => q, whereNull: () => q, whereRaw: () => q, first: () => q, join: () => q, leftJoin: () => q,
           then: (res: any, rej: any) => Promise.resolve(row).then(res, rej),
         };
         return q;
@@ -373,6 +377,8 @@ describe('search ACL SQL predicate', () => {
         return query;
       },
       join: () => query,
+      // The main-stream predicate: the fixture rows are all main stream.
+      whereRaw: () => query,
       then: (resolve: (v: unknown) => unknown, reject: (e?: unknown) => unknown) =>
         Promise.resolve(conditions.every((c) => c(row)) ? row : undefined).then(resolve, reject),
     };
@@ -394,6 +400,7 @@ describe('search ACL SQL predicate', () => {
         if (table === 'tickets') return ticketQuery;
         throw new Error(`Unexpected table ${table}`);
       });
+      Object.assign(knex, { raw: (sql: string) => sql });
       return verifyResultVisibility(knex as never, internalUser, [{ type: 'ticket_comment' as const, id: 'comment-1' }]);
     };
 
@@ -594,7 +601,7 @@ describe('search ACL SQL predicate', () => {
     });
     const makeQuery = (row: unknown) => {
       const q: any = {
-        select: () => q, where: () => q, whereNull: () => q, first: () => q, join: () => q, leftJoin: () => q,
+        select: () => q, where: () => q, whereNull: () => q, whereRaw: () => q, first: () => q, join: () => q, leftJoin: () => q,
         then: (res: any, rej: any) => Promise.resolve(row).then(res, rej),
       };
       return q;
