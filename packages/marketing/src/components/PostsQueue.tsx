@@ -8,7 +8,14 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { Share2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type {
@@ -177,82 +184,83 @@ export function PostsQueue({
   ];
 
   return (
-    <div className="p-6">
-      <PageHeader
-        className="mb-4"
+    <ListPage>
+      <ListPageHeading
         title={t('marketing.posts.title', 'Posts')}
         actions={
-          <Button id="marketing-posts-new" type="button" size="sm" onClick={() => setCreateOpen(true)}>
+          <Button id="marketing-posts-new" type="button" onClick={() => setCreateOpen(true)}>
             {t('marketing.posts.new', 'New post')}
           </Button>
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <CustomSelect
-          id="marketing-posts-filter-status"
-          label={t('marketing.posts.filters.status', 'Status')}
-          options={STATUS_OPTIONS.map((value) => ({
-            value,
-            label: t(`marketing.posts.status.${value}`, value),
-          }))}
-          value={status}
-          onValueChange={setStatus}
-          placeholder={t('marketing.posts.filters.all', 'All')}
-          allowClear
-          size="sm"
-        />
-        <CustomSelect
-          id="marketing-posts-filter-channel"
-          label={t('marketing.posts.filters.channel', 'Channel')}
-          options={channels.map((channel) => ({ value: channel.channel_id, label: channel.name }))}
-          value={channelId}
-          onValueChange={setChannelId}
-          placeholder={t('marketing.posts.filters.all', 'All')}
-          allowClear
-          size="sm"
-        />
-        <CustomSelect
-          id="marketing-posts-filter-campaign"
-          label={t('marketing.posts.filters.campaign', 'Campaign')}
-          options={campaigns.map((campaign) => ({ value: campaign.campaign_id, label: campaign.name }))}
-          value={campaignId}
-          onValueChange={setCampaignId}
-          placeholder={t('marketing.posts.filters.all', 'All')}
-          allowClear
-          size="sm"
-        />
-        <DatePicker
-          id="marketing-posts-filter-date-from"
-          label={t('marketing.posts.filters.dateFrom', 'Scheduled from')}
-          value={dateFrom}
-          onChange={(date?: Date) => setDateFrom(date)}
-        />
-        <DatePicker
-          id="marketing-posts-filter-date-to"
-          label={t('marketing.posts.filters.dateTo', 'Scheduled to')}
-          value={dateTo}
-          onChange={(date?: Date) => setDateTo(date)}
-        />
-      </div>
-
-      {items.length === 0 ? (
-        <EmptyState
-          icon={<Share2 className="h-6 w-6" />}
-          title={t('marketing.posts.emptyTitle', 'No posts yet')}
-          description={t(
-            'marketing.posts.emptyBody',
-            'Create a post from your content library and it will appear in this queue.'
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow className="items-end">
+            <CustomSelect
+              id="marketing-posts-filter-status"
+              label={t('marketing.posts.filters.status', 'Status')}
+              options={STATUS_OPTIONS.map((value) => ({
+                value,
+                label: t(`marketing.posts.status.${value}`, value),
+              }))}
+              value={status}
+              onValueChange={setStatus}
+              placeholder={t('marketing.posts.filters.all', 'All')}
+              allowClear
+            />
+            <CustomSelect
+              id="marketing-posts-filter-channel"
+              label={t('marketing.posts.filters.channel', 'Channel')}
+              options={channels.map((channel) => ({ value: channel.channel_id, label: channel.name }))}
+              value={channelId}
+              onValueChange={setChannelId}
+              placeholder={t('marketing.posts.filters.all', 'All')}
+              allowClear
+            />
+            <CustomSelect
+              id="marketing-posts-filter-campaign"
+              label={t('marketing.posts.filters.campaign', 'Campaign')}
+              options={campaigns.map((campaign) => ({ value: campaign.campaign_id, label: campaign.name }))}
+              value={campaignId}
+              onValueChange={setCampaignId}
+              placeholder={t('marketing.posts.filters.all', 'All')}
+              allowClear
+            />
+            <DatePicker
+              id="marketing-posts-filter-date-from"
+              label={t('marketing.posts.filters.dateFrom', 'Scheduled from')}
+              value={dateFrom}
+              onChange={(date?: Date) => setDateFrom(date)}
+            />
+            <DatePicker
+              id="marketing-posts-filter-date-to"
+              label={t('marketing.posts.filters.dateTo', 'Scheduled to')}
+              value={dateTo}
+              onChange={(date?: Date) => setDateTo(date)}
+            />
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          {items.length === 0 ? (
+            <EmptyState
+              icon={<Share2 className="h-6 w-6" />}
+              title={t('marketing.posts.emptyTitle', 'No posts yet')}
+              description={t(
+                'marketing.posts.emptyBody',
+                'Create a post from your content library and it will appear in this queue.'
+              )}
+              action={
+                <Button id="marketing-posts-empty-new" type="button" size="sm" onClick={() => setCreateOpen(true)}>
+                  {t('marketing.posts.new', 'New post')}
+                </Button>
+              }
+            />
+          ) : (
+            <DataTable data={items} columns={columns} pagination={false} />
           )}
-          action={
-            <Button id="marketing-posts-empty-new" type="button" size="sm" onClick={() => setCreateOpen(true)}>
-              {t('marketing.posts.new', 'New post')}
-            </Button>
-          }
-        />
-      ) : (
-        <DataTable data={items} columns={columns} pagination={false} />
-      )}
+        </ListCardBody>
+      </ListCard>
 
       <CreatePostDialog
         isOpen={createOpen}
@@ -283,6 +291,6 @@ export function PostsQueue({
         onClose={() => setMarkFor(null)}
         onCompleted={() => void refresh()}
       />
-    </div>
+    </ListPage>
   );
 }

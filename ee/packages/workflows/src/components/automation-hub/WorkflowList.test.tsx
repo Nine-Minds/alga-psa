@@ -43,6 +43,9 @@ vi.mock('@radix-ui/react-dropdown-menu', () => {
   const Pass = ({ children }: { children?: React.ReactNode }) => <>{children}</>;
   return {
     Root: Pass,
+    Group: Pass,
+    Sub: Pass,
+    RadioGroup: Pass,
     Trigger: Pass,
     Portal: Pass,
     Content: ({ children }: { children?: React.ReactNode }) => <div role="menu">{children}</div>,

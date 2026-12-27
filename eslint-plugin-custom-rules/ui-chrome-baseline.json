@@ -15,9 +15,11 @@
     "ui-raw-button": 1
   },
   "ee/packages/workflows/src/components/automation-hub/Schedules.tsx": {
+    "ui-list-spacing": 17,
     "ui-raw-button": 1
   },
   "ee/packages/workflows/src/components/automation-hub/WorkflowList.tsx": {
+    "ui-list-spacing": 62,
     "ui-raw-button": 5
   },
   "ee/packages/workflows/src/components/automation-hub/WorkflowScheduleDialog.tsx": {
@@ -76,7 +78,10 @@
     "ui-raw-button": 1
   },
   "ee/server/src/components/credentials/CredentialAuditScreen.tsx": {
-    "ui-page-heading": 1
+    "ui-list-spacing": 4
+  },
+  "ee/server/src/components/credentials/CredentialsScreen.tsx": {
+    "ui-list-spacing": 15
   },
   "ee/server/src/components/credentials/EntityCredentialsSection.tsx": {
     "ui-raw-button": 2
@@ -301,6 +306,7 @@
     "ui-raw-button": 10
   },
   "packages/assets/src/components/AssetDashboardClient.tsx": {
+    "ui-list-spacing": 38,
     "ui-raw-button": 2
   },
   "packages/assets/src/components/AssetDetailDrawerClient.tsx": {
@@ -317,12 +323,14 @@
     "ui-raw-button": 1
   },
   "packages/assets/src/components/MaintenanceCommandCenter.tsx": {
+    "ui-list-spacing": 134,
     "ui-raw-button": 17
   },
   "packages/assets/src/components/audits/AssetAuditDetail.tsx": {
     "ui-raw-button": 2
   },
   "packages/assets/src/components/audits/AssetAuditsList.tsx": {
+    "ui-list-spacing": 1,
     "ui-raw-button": 2
   },
   "packages/assets/src/components/checkouts/AssetCheckoutsPanel.tsx": {
@@ -330,6 +338,9 @@
   },
   "packages/assets/src/components/checkouts/CheckoutHolderChip.tsx": {
     "ui-raw-button": 2
+  },
+  "packages/assets/src/components/checkouts/CheckoutLedger.tsx": {
+    "ui-list-spacing": 2
   },
   "packages/assets/src/components/checkouts/HolderPicker.tsx": {
     "ui-raw-button": 2
@@ -341,10 +352,14 @@
     "ui-raw-button": 2
   },
   "packages/assets/src/components/custody/CustodyQueue.tsx": {
+    "ui-list-spacing": 4,
     "ui-raw-button": 1
   },
   "packages/assets/src/components/equipment/HolderEquipmentSection.tsx": {
     "ui-raw-button": 2
+  },
+  "packages/assets/src/components/licenses/LicensesList.tsx": {
+    "ui-list-spacing": 2
   },
   "packages/assets/src/components/panels/AssetInfoPanel.tsx": {
     "ui-raw-button": 1
@@ -673,6 +688,9 @@
   "packages/documents/src/components/DocumentsPage.tsx": {
     "ui-raw-button": 2
   },
+  "packages/documents/src/components/DocumentsPageSkeleton.tsx": {
+    "ui-list-spacing": 12
+  },
   "packages/documents/src/components/EditorToolbar.tsx": {
     "ui-raw-button": 1
   },
@@ -693,6 +711,9 @@
   },
   "packages/documents/src/components/kb/KBImportDialog.tsx": {
     "ui-raw-button": 1
+  },
+  "packages/documents/src/components/kb/KnowledgeBasePage.tsx": {
+    "ui-list-spacing": 4
   },
   "packages/documents/src/components/settings/DocumentTemplatesSettings.tsx": {
     "ui-raw-button": 3
@@ -880,6 +901,24 @@
   "packages/list-views/src/components/ListViewPicker.tsx": {
     "ui-raw-button": 2
   },
+  "packages/marketing/src/components/CampaignsList.tsx": {
+    "ui-list-spacing": 3
+  },
+  "packages/marketing/src/components/CaptureFormsList.tsx": {
+    "ui-list-spacing": 4
+  },
+  "packages/marketing/src/components/ChannelsList.tsx": {
+    "ui-list-spacing": 3
+  },
+  "packages/marketing/src/components/ContentLibrary.tsx": {
+    "ui-list-spacing": 1
+  },
+  "packages/marketing/src/components/PostsQueue.tsx": {
+    "ui-list-spacing": 1
+  },
+  "packages/marketing/src/components/SequencesView.tsx": {
+    "ui-list-spacing": 8
+  },
   "packages/msp-composition/src/assets/CustodyEventPhotos.tsx": {
     "ui-raw-button": 1
   },
@@ -984,6 +1023,9 @@
   "packages/projects/src/components/TicketLinkedTasksBadge.tsx": {
     "ui-raw-button": 1
   },
+  "packages/projects/src/components/project-templates/ProjectTemplatesList.tsx": {
+    "ui-list-spacing": 4
+  },
   "packages/projects/src/components/project-templates/TemplateEditor.tsx": {
     "ui-raw-button": 1
   },
@@ -1010,6 +1052,12 @@
   },
   "packages/scheduling/src/components/technician-dispatch/WorkItemListPanel.tsx": {
     "ui-raw-button": 2
+  },
+  "packages/scheduling/src/components/time-management/approvals/ManagerApprovalDashboard.tsx": {
+    "ui-list-spacing": 2
+  },
+  "packages/scheduling/src/components/time-management/time-entry/TimePeriodList.tsx": {
+    "ui-list-spacing": 4
   },
   "packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeSheetHeader.tsx": {
     "ui-raw-button": 2
@@ -1058,12 +1106,21 @@
     "ui-list-spacing": 44,
     "ui-raw-button": 4
   },
+  "packages/tickets/src/components/cannedResponses/CannedResponsesPage.tsx": {
+    "ui-list-spacing": 6
+  },
+  "packages/tickets/src/components/recurring/RecurringTicketsPage.tsx": {
+    "ui-list-spacing": 1
+  },
   "packages/tickets/src/components/settings/BoardNotificationRuleCard.tsx": {
     "ui-raw-button": 1
   },
   "packages/tickets/src/components/settings/BoardsSettings.tsx": {
     "ui-raw-button": 4,
     "ui-settings-group": 3
+  },
+  "packages/tickets/src/components/templates/TicketTemplatesPage.tsx": {
+    "ui-list-spacing": 6
   },
   "packages/tickets/src/components/ticket/TicketChecklistSection.tsx": {
     "ui-raw-button": 1
@@ -1175,6 +1232,9 @@
   "server/src/app/msp/MspLayoutClient.tsx": {
     "ui-page-heading": 1
   },
+  "server/src/app/msp/email-logs/EmailLogsClient.tsx": {
+    "ui-list-spacing": 7
+  },
   "server/src/app/msp/extensions/[id]/debug/page.tsx": {
     "ui-page-heading": 1,
     "ui-raw-button": 3
@@ -1184,6 +1244,9 @@
   },
   "server/src/app/msp/service-requests/ServiceRequestIconPicker.tsx": {
     "ui-raw-button": 2
+  },
+  "server/src/app/msp/service-requests/ServiceRequestsManagementPage.tsx": {
+    "ui-list-spacing": 7
   },
   "server/src/app/msp/settings/sla/page.tsx": {
     "ui-settings-group": 1
@@ -1223,6 +1286,9 @@
   },
   "server/src/app/teams/tab/page.tsx": {
     "ui-page-heading": 1
+  },
+  "server/src/components/co-managed/CoManagedArchive.tsx": {
+    "ui-list-spacing": 24
   },
   "server/src/components/co-managed/CoManagedCustomerShell.tsx": {
     "ui-raw-button": 1

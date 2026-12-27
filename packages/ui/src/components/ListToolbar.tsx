@@ -218,8 +218,8 @@ export function ListPageActions({ id, controls, secondary = [], primary }: {
 }
 
 /** The raised card that holds a list's toolbar and results. */
-export function ListCard({ children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className="bg-[rgb(var(--color-card))] shadow rounded-lg" {...rest}>{children}</div>;
+export function ListCard({ className, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn('bg-[rgb(var(--color-card))] shadow rounded-lg', className)} {...rest} />;
 }
 
 /**
