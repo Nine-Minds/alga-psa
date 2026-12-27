@@ -143,16 +143,14 @@ async function run() {
       await db.raw('DROP TABLE v_asset_software_details');
       await db.raw('ALTER VIEW software_fixture_original_view RENAME TO v_asset_software_details');
 
-      if (!citus) {
-        const blocker = await db.transaction();
-        try {
-          await blocker.raw('SELECT 1 FROM asset_software LIMIT 1');
-          const blockedAt = performance.now();
-          await assert.rejects(migrate([original, distribute, candidate]), /lock timeout/);
-          console.log(`Lock contention failed safely after ${Math.round(performance.now() - blockedAt)} ms`);
-        } finally {
-          await blocker.rollback();
-        }
+      const blocker = await db.transaction();
+      try {
+        await blocker.raw('SELECT 1 FROM asset_software LIMIT 1');
+        const blockedAt = performance.now();
+        await assert.rejects(migrate([original, distribute, candidate]), /lock timeout/);
+        console.log(`Lock contention failed safely after ${Math.round(performance.now() - blockedAt)} ms`);
+      } finally {
+        await blocker.rollback();
       }
     }
 

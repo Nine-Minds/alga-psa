@@ -224,6 +224,17 @@ it('ingests a complete Datto listing and commits its audit stamp with the invent
   expect(mapping.metadata.softwareIngestedAuditDate).toBe('1');
 });
 
+it('aborts a digest match when the stored tuple differs', async () => {
+  const list = [{ name: 'Example Runtime', publisher: 'Example Org', version: '1.0', installPath: '/real/path' }];
+  const options = { source: 'ninjaone' } as const;
+  await syncAssetSoftwareList(trx, tenant, assetId, list, snapshotAt(1), options);
+  await trx('asset_software').where({ tenant, asset_id: assetId }).update({ install_path: '/conflicting/path' });
+  const preimage = await installs();
+  await expect(syncAssetSoftwareList(trx, tenant, assetId, list, snapshotAt(2), options))
+    .rejects.toThrow('Software installation key matches a different identity tuple');
+  expect(await installs()).toEqual(preimage);
+});
+
 it('imports portable installation rows independently even with identical version and path', async () => {
   const { WORKSPACE_APPLIERS } = await import('../../../../../packages/jobs/src/lib/migrations/apply/workspaceAppliers');
   const imported = WORKSPACE_APPLIERS.software_installations;

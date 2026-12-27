@@ -1067,7 +1067,7 @@ export const getClientSoftwareSummary = withAuth(async (
     const mapped: ClientSoftwareSummaryRow[] = rows.map((row: any) => ({
       software_id: String(row.software_id),
       title: String(row.title),
-      versions: ((row.versions ?? []) as string[]).slice().sort(),
+      versions: ((row.versions ?? []) as string[]).filter(version => version.trim()).sort(),
       asset_count: parseInt(String(row.asset_count), 10),
       install_count: parseInt(String(row.install_count), 10),
       assets: ((row.assets ?? []) as Array<[string, string]>).map(([name, asset_id]) => ({ asset_id, name })),

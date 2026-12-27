@@ -130,7 +130,6 @@ export async function runDattoRmmSoftwareIngest(args: {
       return audited !== auditStamp((metadata as any).softwareIngestedAuditDate);
     });
 
-    const syncTs = new Date();
     let processed = 0;
     let installed = 0;
     let updatedAssets = 0;
@@ -142,6 +141,7 @@ export async function runDattoRmmSoftwareIngest(args: {
       const deviceUid = String(mapping.external_entity_id);
       handled += 1;
       try {
+        const syncTs = new Date();
         const software = await client.listDeviceSoftware(deviceUid);
         const softwareList = software.map(item => {
           if (typeof item?.name !== 'string' || !item.name.trim()) {

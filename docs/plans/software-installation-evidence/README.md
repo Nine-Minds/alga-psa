@@ -9,7 +9,7 @@ Run `node docs/plans/software-installation-evidence/measure.mjs` with Node 22 to
 | NinjaOne | 5 / 9 | 55.6% | 7 | six pairs, one triple | 1 | 1 | 1 |
 | Tactical | 5 / 9 | 55.6% | 7 | six pairs, one triple | 1 | 1 | 1 |
 
-For each provider, missing fields across 16 primary observations were version 3 (18.75%), path 10 (62.5%), reported architecture 14 (87.5%), and stable vendor install ID 16 (100%). One observation had a blank publisher (6.25%). One otherwise unreported architecture could be inferred from a path (6.25%). Inferred values do not enter identity.
+For each provider, missing fields across 16 primary observations were version 3 (18.75%), path 10 (62.5%), reported architecture 14 (87.5%), and stable vendor install ID 16 (100%). One observation had a blank publisher (6.25%). No observations omitted the publisher field. One otherwise unreported architecture could be inferred from a path (6.25%). Inferred values do not enter identity.
 
 Each provider's five deliberately distinct groups separate by version alone in three cases, path alone in one, architecture alone in one, and vendor ID alone in none. Version plus path and version plus architecture each separate four. Path plus architecture separates two. Version, path and reported architecture together separate all five. Two distinct versions can share a path, and two installations can share a version and path while reporting different architectures. The normalization and non-identity metadata cases are classified separately based on how the fixtures were constructed.
 

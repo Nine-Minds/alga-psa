@@ -13,7 +13,7 @@
     "architecture": 14,
     "vendorId": 16
   },
-  "unknownPublisher": 1,
+  "unknownPublisher": 0,
   "blankPublisher": 1,
   "inferredOnlyArchitecture": 1,
   "adjacentChecked": 4,
@@ -169,7 +169,7 @@
     "architecture": 14,
     "vendorId": 16
   },
-  "unknownPublisher": 1,
+  "unknownPublisher": 0,
   "blankPublisher": 1,
   "inferredOnlyArchitecture": 1,
   "adjacentChecked": 4,
