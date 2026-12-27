@@ -810,7 +810,7 @@ export const upsertAssetSoftwareEntry = withAuth(async (
           publisher: emptyToNull(input.publisher),
         });
 
-      const adding = input.intent === 'add';
+      const adding: boolean = input.intent === 'add';
       const existing = adding ? undefined : await findInstallForMutation(trx, tenant, assetId, softwareId, input.install_id);
       if (input.install_id && !existing) throw softwareInputError('Installation not found on this asset');
 
