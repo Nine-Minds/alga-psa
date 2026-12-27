@@ -24,6 +24,8 @@ import {
   updateListView,
 } from '../actions/listViewActions';
 import { LIST_VIEW_URL_PARAM } from '../lib/registry';
+import { DroppedReferenceCollector } from '../lib/adapterHelpers';
+import { useDroppedReferenceToast } from './useDroppedReferenceToast';
 
 /**
  * Everything a list screen needs to support named views, so that screens
@@ -187,6 +189,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
 
   const liveRef = useRef(live);
   liveRef.current = live;
+  const notifyDropped = useDroppedReferenceToast();
   const onApplyRef = useRef(onApply);
   onApplyRef.current = onApply;
   const adapterRef = useRef(adapter);
@@ -261,19 +264,15 @@ export function useListViews<TLive, F = Record<string, unknown>>({
       return;
     }
     const { settings, dropped } = currentAdapter.sanitize(view.settings);
-    if (dropped.length > 0) {
-      const fields = dropped.map((entry) => entry.field).join(', ');
-      toast(t('listViews.toasts.droppedReferences', {
-        defaultValue: 'Some items in "{{name}}" no longer exist and were skipped: {{fields}}',
-        name: view.name,
-        fields,
-      }));
-    }
+    const collector = new DroppedReferenceCollector();
+    collector.add(view.migrationDropped ?? []);
+    collector.add(dropped);
+    notifyDropped(view.name, collector.dropped);
     onApplyRef.current(currentAdapter.apply(settings, liveRef.current), { viewId: view.view_id });
     setActiveViewId(view.view_id);
     setAppliedSettings(settings);
     if (!listWritesUrl) writeViewParam(view.view_id);
-  }, [t]);
+  }, [notifyDropped]);
 
   useEffect(() => {
     const seed = initialRef.current;
@@ -328,7 +327,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     const seeded = seededViewToCheckRef.current;
     if (!seeded || !ready) return;
     seededViewToCheckRef.current = null;
-    if (adapterRef.current.sanitize(seeded.settings).dropped.length === 0) return;
+    if (!seeded.migrationDropped?.length && adapterRef.current.sanitize(seeded.settings).dropped.length === 0) return;
     applySummary(seeded);
   }, [ready, applySummary]);
 
@@ -344,6 +343,8 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     () => (activeViewId !== null && appliedSettings !== null ? adapter.differs(live, appliedSettings) : false),
     [adapter, live, activeViewId, appliedSettings]
   );
+
+  const canSaveMigratedSettings = Boolean(activeView?.settingsMigrated && activeView.canEdit);
 
   const keeps = useMemo(() => {
     const captured = adapter.capture(live);
@@ -468,7 +469,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     activeView,
     defaultViewId: collection?.defaultViewId ?? null,
     canShare: collection?.canShare ?? false,
-    isDirty,
+    isDirty: isDirty || canSaveMigratedSettings,
     isSaving,
     currentSearch: searchText.trim(),
     keeps,

@@ -26,6 +26,10 @@
       "import": "./src/hooks/index.ts",
       "types": "./src/hooks/index.ts"
     },
+    "./hooks/useDroppedReferenceToast": {
+      "import": "./src/hooks/useDroppedReferenceToast.ts",
+      "types": "./src/hooks/useDroppedReferenceToast.ts"
+    },
     "./lib/*": {
       "import": "./src/lib/*.ts",
       "types": "./src/lib/*.ts"

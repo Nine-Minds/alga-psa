@@ -134,6 +134,60 @@ describe('named list views', () => {
     await db?.destroy();
   }, HOOK_TIMEOUT);
 
+  it('migrates project tag text within its tenant and entity type, then saves and reopens IDs', async () => {
+    const trx = await db.transaction();
+    dbRef.knex = trx;
+    try {
+      actAs(userA);
+      const tenant = dbRef.tenant;
+      const otherTenant = uuidv4();
+      const scoped = tenantDb(trx, tenant);
+      const other = tenantDb(trx, otherTenant);
+      await other.table('tenants').insert({
+        tenant: otherTenant,
+        client_name: 'Project tag migration test',
+        email: `${otherTenant}@example.test`,
+      });
+      const sharedText = `shared-${uuidv4()}`;
+      const foreignOnly = `foreign-${uuidv4()}`;
+      const ticketOnly = `ticket-${uuidv4()}`;
+      const tagId = uuidv4();
+      await scoped.table('tag_definitions').insert([
+        { tenant, tag_id: tagId, tagged_type: 'project', tag_text: sharedText },
+        { tenant, tag_id: uuidv4(), tagged_type: 'ticket', tag_text: sharedText },
+        { tenant, tag_id: uuidv4(), tagged_type: 'ticket', tag_text: ticketOnly },
+      ]);
+      await other.table('tag_definitions').insert([
+        { tenant: otherTenant, tag_id: uuidv4(), tagged_type: 'project', tag_text: sharedText },
+        { tenant: otherTenant, tag_id: uuidv4(), tagged_type: 'project', tag_text: foreignOnly },
+      ]);
+      const clientId = uuidv4();
+      const { filters: _, density: __, ...otherSettings } = sampleSettings;
+      const viewId = await ListViewModel.insert(trx, tenant, {
+        list_key: 'projects',
+        name: 'Legacy project tags',
+        owner_user_id: userA.user_id,
+        visibility: 'private',
+        settings: { ...otherSettings, filters: { clientId, status: 'all', tags: [sharedText, foreignOnly, ticketOnly] } },
+        schema_version: 1,
+      });
+
+      const migrated = expectOk(await listListViews('projects')).views.find((view) => view.view_id === viewId)!;
+      const settings = { ...otherSettings, filters: { clientId, status: 'all', tagIds: [tagId] } };
+      expect(migrated.settings).toEqual(settings);
+      expect(migrated.migrationDropped).toEqual([{ field: 'tags', count: 2 }]);
+      expect(migrated.settingsMigrated).toBe(true);
+
+      expectOk(await updateListView(viewId, { settings }));
+      expect(expectOk(await getListView(viewId))).toMatchObject({ schema_version: 2, settings });
+      expect(expectOk(await getListView(viewId)).migrationDropped).toBeUndefined();
+      expect(await scoped.table('tag_references').where('tag_id', tagId).first()).toBeUndefined();
+    } finally {
+      dbRef.knex = db;
+      await trx.rollback();
+    }
+  });
+
   it('T001: never returns another user\'s private view, and hides it exactly like a missing one', async () => {
     actAs(userA, ['list_view:share']);
     const privateView = expectOk(await createListView('tickets', { name: 'My overdue P1s', visibility: 'private', settings: sampleSettings }));

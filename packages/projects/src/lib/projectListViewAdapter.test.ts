@@ -2,13 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildListViewSettingsSchema, projectListViewFiltersSchema } from '@alga-psa/list-views';
 import { collectViewClientIds, createProjectListViewAdapter, pickProjectViewFilters, resolveKnownClientIds } from './projectListViewAdapter';
 
+const TAG = 'a0000000-0000-4000-8000-000000000001';
+const DELETED_TAG = 'a0000000-0000-4000-8000-000000000002';
 const CLIENT = 'c0000000-0000-4000-8000-000000000001';
 
 const adapter = createProjectListViewAdapter({
   defaultFilters: { status: 'active', projectStatus: 'open' },
   defaultSort: { by: 'created_at', direction: 'desc' },
   defaultPageSize: 10,
-  known: { clientIds: new Set([CLIENT]) },
+  known: { clientIds: new Set([CLIENT]), missingTagIds: new Set([DELETED_TAG]) },
 });
 const schema = buildListViewSettingsSchema(projectListViewFiltersSchema);
 
@@ -20,7 +22,7 @@ describe('project list view adapter', () => {
 
   it('round-trips filters, sort and page size; differs flags drift', () => {
     const live = {
-      filters: { status: 'all' as const, projectStatus: 'closed', clientId: CLIENT, tags: ['migration'], deadlineType: 'before' as const, deadlineDate: '2026-10-01' },
+      filters: { status: 'all' as const, projectStatus: 'closed', clientId: CLIENT, tagIds: [TAG], deadlineType: 'before' as const, deadlineDate: '2026-10-01' },
       sort: { by: 'project_name', direction: 'asc' as const },
       pageSize: 25,
       columnSizing: { project_name: 300 },
@@ -34,6 +36,23 @@ describe('project list view adapter', () => {
     expect(applied.pageSize).toBe(25);
     expect(adapter.differs(applied, captured)).toBe(false);
     expect(adapter.differs({ ...applied, filters: { ...applied.filters, managerId: 'u1' } }, captured)).toBe(true);
+  });
+
+  it('prunes only verified missing tag ids and combines the result with dropped clients', () => {
+    const result = adapter.sanitize({
+      filters: { clientId: 'c-deleted', status: 'all', tagIds: [TAG, DELETED_TAG] },
+    });
+    expect(result.settings.filters).toEqual({ status: 'all', tagIds: [TAG] });
+    expect(result.dropped).toEqual([{ field: 'clientId', count: 1 }, { field: 'tags', count: 1 }]);
+
+    const valid = { filters: { clientId: CLIENT, tagIds: [TAG] } };
+    expect(adapter.sanitize(valid)).toEqual({ settings: valid, dropped: [] });
+  });
+
+  it('clears the tag restriction when its last id is missing', () => {
+    const { settings } = adapter.sanitize({ filters: { status: 'all', tagIds: [DELETED_TAG] } });
+    const live = { filters: {}, sort: { by: 'project_name', direction: 'asc' as const }, pageSize: 10 };
+    expect(adapter.apply(settings, live).filters).toEqual({ status: 'all', projectStatus: 'open' });
   });
 
   it('drops a client that no longer exists', () => {

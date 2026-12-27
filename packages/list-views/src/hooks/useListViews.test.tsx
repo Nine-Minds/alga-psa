@@ -207,6 +207,30 @@ describe('useListViews', () => {
     expect(result.current.isDirty).toBe(false);
   });
 
+  it('combines migration and hydration warnings and permits a migrated view to be saved', async () => {
+    const settings = { filters: { status: 'all', tags: ['vip', 'retired-tag'] } };
+    actions.listListViews.mockResolvedValue(collection({
+      views: [view(VIEW_A, settings, {
+        settingsMigrated: true,
+        migrationDropped: [{ field: 'clientId', count: 1 }, { field: 'tags', count: 1 }],
+      })],
+    }));
+    const { result } = renderListViews({ initialLive: { status: 'all', tags: ['vip'] } });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    act(() => result.current.applyView(VIEW_A));
+    expect(toastMock).toHaveBeenCalledTimes(1);
+    expect(toastMock).toHaveBeenCalledWith(expect.stringMatching(/clientId, tags$/));
+    expect(result.current.isDirty).toBe(true);
+
+    const saved = view(VIEW_A, { filters: { status: 'all', tags: ['vip'] } }, { schema_version: 2 });
+    actions.updateListView.mockResolvedValue(saved);
+    actions.listListViews.mockResolvedValue(collection({ views: [saved] }));
+    await act(async () => { await result.current.saveChanges(); });
+    expect(result.current.isDirty).toBe(false);
+    act(() => result.current.applyView(VIEW_A));
+    expect(toastMock).toHaveBeenCalledTimes(1);
+  });
+
   it('returns to the baseline when the applied view is deleted', async () => {
     actions.listListViews.mockResolvedValue(collection());
     actions.deleteListView.mockResolvedValue({ deleted: true });

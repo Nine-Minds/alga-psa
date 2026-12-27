@@ -64,11 +64,16 @@ vi.mock('../context/ClientIntegrationContext', () => ({ useClientIntegration: ()
   renderQuickAddContact: () => null,
   renderClientDetails: () => null,
 }) }));
-vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({ views: [], isLoading: false }) }));
+vi.mock('@alga-psa/list-views/hooks', () => {
+  const views: [] = [];
+  return { useListViews: () => ({ views, isLoading: false }) };
+});
 vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
 vi.mock('@enterprise/components/smartSearch/SmartSearchResults', () => ({ SmartSearchResults: () => null }));
 
 import Projects from './Projects';
+import { findTagsByEntityIds } from '@alga-psa/tags/actions';
+import type { ITag } from '@alga-psa/types';
 import { searchProjectListIds } from '../actions/projectActions';
 
 afterEach(cleanup);
@@ -91,6 +96,28 @@ describe('Projects consumer with redacted project records', () => {
     expect(links.map((link) => link.textContent)).toEqual(['Project name hidden', 'Visible project']);
     expect(links[0].getAttribute('href')).toBe('/msp/projects/p2');
     expect(document.body.textContent).not.toContain('Secret project name');
+  });
+
+  it('filters on the definition id and a same-text replacement does not match', () => {
+    const original = 'a0000000-0000-4000-8000-000000000001';
+    const replacement = 'a0000000-0000-4000-8000-000000000002';
+    const projects = [
+      { project_id: 'p1', project_name: 'Original tag', is_inactive: false } as IProject,
+      { project_id: 'p2', project_name: 'Replacement tag', is_inactive: false } as IProject,
+    ];
+    const tags: ITag[] = [
+      { tag_id: 'mapping-1', definition_tag_id: original, tag_text: 'Priority', tagged_id: 'p1', tagged_type: 'project' },
+      { tag_id: 'mapping-2', definition_tag_id: replacement, tag_text: 'Priority', tagged_id: 'p2', tagged_type: 'project' },
+    ];
+    vi.mocked(findTagsByEntityIds).mockResolvedValueOnce(tags);
+    render(<Projects
+      initialProjects={projects}
+      initialFilters={{ tagIds: [original] }}
+      initialProjectTags={{ p1: [tags[0]], p2: [tags[1]] }}
+    />);
+
+    expect(screen.getByText('Original tag')).toBeTruthy();
+    expect(screen.queryByText('Replacement tag')).toBeNull();
   });
 
   it('renders no row for a hidden-name search result and preserves visible project-number search', async () => {

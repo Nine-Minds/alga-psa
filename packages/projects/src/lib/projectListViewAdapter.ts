@@ -22,7 +22,7 @@ const PROJECT_VIEW_FILTER_KEYS: readonly (keyof ProjectListViewFilters)[] = [
   'clientId',
   'contactId',
   'managerId',
-  'tags',
+  'tagIds',
   'deadlineType',
   'deadlineDate',
   'deadlineEndDate',
@@ -37,8 +37,9 @@ export function createProjectListViewAdapter(context: {
   defaultFilters: ProjectListViewFilters;
   defaultSort: ListViewSort;
   defaultPageSize: number;
-  known: { clientIds?: ReadonlySet<string> };
+  known: { clientIds?: ReadonlySet<string>; missingTagIds?: ReadonlySet<string> };
 }): ListViewAdapter<ProjectListLiveState, ProjectListViewFilters> {
+  const { clientIds, missingTagIds } = context.known;
   return createTableListViewAdapter<ProjectListViewFilters>({
     listKey: 'projects',
     filterKeys: PROJECT_VIEW_FILTER_KEYS,
@@ -48,10 +49,12 @@ export function createProjectListViewAdapter(context: {
       pageSize: context.defaultPageSize,
     },
     // Contacts and managers load lazily and project statuses come from the
-    // loaded projects, so only clients can be checked; the others are kept.
+    // loaded projects. Only clients and verified missing tag IDs are pruned.
     sanitizeFilters: (filters, collector) => ({
       ...filters,
-      clientId: collector.keepScalar('clientId', filters.clientId, context.known.clientIds),
+      clientId: collector.keepScalar('clientId', filters.clientId, clientIds),
+      tagIds: collector.keepList('tags', filters.tagIds, missingTagIds
+        && new Set(filters.tagIds?.filter((id) => !missingTagIds.has(id)))),
     }),
   });
 }

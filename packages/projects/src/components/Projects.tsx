@@ -14,7 +14,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import ProjectQuickAdd from './ProjectQuickAdd';
 import { deleteProject, loadProjectListItemsByIds, searchProjectListIds } from '../actions/projectActions';
 import { findUserById } from '@alga-psa/user-composition/actions';
-import { findTagsByEntityIds, findAllTagsByType, isTagActionError } from '@alga-psa/tags/actions';
+import { findTagsByEntityIds, findAllTagsByType, findExistingSavedFilterTagIds, isTagActionError } from '@alga-psa/tags/actions';
 import { TagFilter } from '@alga-psa/ui/components';
 import { TagManager } from '@alga-psa/tags/components';
 import { useTagPermissions } from '@alga-psa/tags/hooks';
@@ -31,6 +31,7 @@ import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { SmartSearchResultsProps } from '@alga-psa/ui/components/SmartSearchResults';
+import type { ListViewSummary } from '@alga-psa/types';
 import type { ProjectSmartSearchRowMetadata, ProjectSmartSearchScope } from '../lib/smartProjectSearch/types';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { DeadlineFilter, DeadlineFilterValue } from './DeadlineFilter';
@@ -44,7 +45,7 @@ import { useClientIntegration } from '../context/ClientIntegrationContext';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
-import { LIST_VIEW_URL_PARAM } from '@alga-psa/list-views';
+import { LIST_VIEW_URL_PARAM, type ProjectListViewFilters } from '@alga-psa/list-views';
 import { useListViews } from '@alga-psa/list-views/hooks';
 import { getListView } from '@alga-psa/list-views/actions';
 import { ListViewPicker } from '@alga-psa/list-views/components';
@@ -84,7 +85,9 @@ export interface ProjectListFilters {
   clientId?: string;
   contactId?: string;
   managerId?: string;
+  /** Legacy text filters from bookmarks. Named views only store tagIds. */
   tags?: string[];
+  tagIds?: string[];
   deadlineType?: 'before' | 'after' | 'on' | 'between';
   deadlineDate?: string; // ISO date string
   deadlineEndDate?: string; // ISO date string for 'between'
@@ -101,6 +104,7 @@ function buildURLFromFilters(filters: ProjectListFilters): string {
   if (filters.clientId) params.set('clientId', filters.clientId);
   if (filters.contactId) params.set('contactId', filters.contactId);
   if (filters.managerId) params.set('managerId', filters.managerId);
+  if (filters.tagIds?.length) params.set('tagIds', filters.tagIds.join(','));
   if (filters.tags && filters.tags.length > 0) {
     const encodedTags = filters.tags.map(tag => encodeURIComponent(String(tag)));
     params.set('tags', encodedTags.join(','));
@@ -139,6 +143,9 @@ function parseFiltersFromSearch(search: string): ProjectListFilters {
 
   const managerId = params.get('managerId');
   if (managerId) filters.managerId = managerId;
+
+  const tagIds = params.get('tagIds')?.split(',').filter(Boolean);
+  if (tagIds?.length) filters.tagIds = tagIds;
 
   const tagsRaw = params.get('tags');
   if (tagsRaw) {
@@ -180,7 +187,7 @@ interface ProjectsProps {
 
 /** URL params that state the list's filters; their presence suppresses the personal default view. */
 const PROJECT_FILTER_URL_PARAMS = [
-  'searchQuery', 'status', 'projectStatus', 'clientId', 'contactId', 'managerId', 'tags', 'deadlineType',
+  'searchQuery', 'status', 'projectStatus', 'clientId', 'contactId', 'managerId', 'tags', 'tagIds', 'deadlineType',
 ] as const;
 
 const DEFAULT_PROJECT_SORT = { by: 'created_at', direction: 'desc' as const };
@@ -405,26 +412,34 @@ export default function Projects({ initialProjects, initialFilters, initialProje
       && PROJECT_FILTER_URL_PARAMS.some((param) => new URLSearchParams(window.location.search).has(param))
   );
 
+  const selectedTagIds = useMemo(() => activeFilters.tagIds ?? allUniqueTags
+    .filter((tag) => activeFilters.tags?.includes(tag.tag_text))
+    .map((tag) => tag.tag_id), [activeFilters.tagIds, activeFilters.tags, allUniqueTags]);
+  const selectedTagTexts = allUniqueTags.filter((tag) => selectedTagIds.includes(tag.tag_id)).map((tag) => tag.tag_text);
+  const hasTagFilter = Boolean(activeFilters.tagIds?.length || activeFilters.tags?.length);
+
   const listViewLive = useMemo<ProjectListLiveState>(() => ({
-    filters: pickProjectViewFilters(activeFilters as Record<string, unknown>),
+    filters: pickProjectViewFilters({ ...activeFilters, tagIds: selectedTagIds }),
     sort: tableSort,
     pageSize: activeFilters.pageSize ?? DEFAULT_PROJECT_FILTERS.pageSize ?? 10,
     columnSizing,
-  }), [activeFilters, tableSort, columnSizing]);
+  }), [activeFilters, selectedTagIds, tableSort, columnSizing]);
 
-  // Saved views are checked against only the clients they reference (never the whole
-  // client table). Until that lookup has run for the loaded views, `ready` holds the
-  // hook back from applying one, so a view is never sanitised against an unchecked set.
-  const [knownClientIds, setKnownClientIds] = useState<ReadonlySet<string>>(() => new Set());
-  const [savedViewClientsChecked, setSavedViewClientsChecked] = useState(false);
+  // Validate only references used by saved views. An unavailable tag lookup
+  // leaves the missing-id set undefined, even if the tag picker has loaded.
+  const [knownClientIds, setKnownClientIds] = useState<ReadonlySet<string>>();
+  const [missingTagIds, setMissingTagIds] = useState<ReadonlySet<string>>();
+  const [checkedViews, setCheckedViews] = useState<ListViewSummary<ProjectListViewFilters>[]>();
+  const [tagEditsVersion, setTagEditsVersion] = useState(0);
+  const [checkedTagEditsVersion, setCheckedTagEditsVersion] = useState(-1);
   const checkedViewClientIdsRef = useRef<Set<string>>(new Set());
 
   const projectListViewAdapter = useMemo(() => createProjectListViewAdapter({
     defaultFilters: pickProjectViewFilters(DEFAULT_PROJECT_FILTERS as Record<string, unknown>),
     defaultSort: DEFAULT_PROJECT_SORT,
     defaultPageSize: DEFAULT_PROJECT_FILTERS.pageSize ?? 10,
-    known: { clientIds: knownClientIds },
-  }), [knownClientIds]);
+    known: { clientIds: knownClientIds, missingTagIds },
+  }), [knownClientIds, missingTagIds]);
 
   const handleListViewApply = useCallback((next: ProjectListLiveState, meta: { viewId: string | null }) => {
     if (filterUpdateTimeoutRef.current) {
@@ -455,7 +470,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     urlHasExplicitState: entryUrlHasFilters.current,
     // Projects mirror their filters into the URL, so they own the single write.
     ownsUrl: true,
-    ready: savedViewClientsChecked,
+    ready: checkedViews !== undefined,
   });
 
   const savedViews = listViews.views;
@@ -465,6 +480,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     let cancelled = false;
     void (async () => {
       const referenced = new Set(collectViewClientIds(savedViews));
+      const tagIds = new Set(savedViews.flatMap((view) => view.settings.filters?.tagIds ?? []));
       // A `?view=` link can open a view the list does not include; its client counts too.
       const requestedViewId = new URLSearchParams(window.location.search).get(LIST_VIEW_URL_PARAM);
       if (requestedViewId && !savedViews.some((view) => view.view_id === requestedViewId)) {
@@ -473,34 +489,45 @@ export default function Projects({ initialProjects, initialFilters, initialProje
           if (requested && !('actionError' in requested) && !('permissionError' in requested)) {
             collectViewClientIds([requested as { settings: { filters?: { clientId?: string } | null } }])
               .forEach((id) => referenced.add(id));
+            if (requested.list_key === 'projects') {
+              const requestedFilters = requested.settings.filters as ProjectListViewFilters | undefined;
+              requestedFilters?.tagIds?.forEach((id) => tagIds.add(id));
+            }
           }
         } catch (error) {
           console.error('[projects] failed to load requested view', error);
         }
       }
       const unchecked = Array.from(referenced).filter((id) => !checkedViewClientIdsRef.current.has(id));
-      if (unchecked.length > 0) {
-        const existing = await resolveKnownClientIds(unchecked, getExistingClientIds);
-        if (cancelled) return;
+      const [existingClients, existingTags] = await Promise.all([
+        unchecked.length > 0 ? resolveKnownClientIds(unchecked, getExistingClientIds) : undefined,
+        tagIds.size > 0 ? findExistingSavedFilterTagIds({ project: [...tagIds] }).catch((error) => {
+          console.error('[projects] failed to verify saved-view tags', error);
+          return undefined;
+        }) : undefined,
+      ]);
+      if (cancelled) return;
+      if (existingClients) {
         unchecked.forEach((id) => checkedViewClientIdsRef.current.add(id));
-        setKnownClientIds((previous) => new Set([...previous, ...existing]));
+        setKnownClientIds((previous) => new Set([...(previous ?? []), ...existingClients]));
       }
-      if (!cancelled) setSavedViewClientsChecked(true);
+      const verified = existingTags && !isTagActionError(existingTags) && Array.isArray(existingTags.project)
+        ? new Set(existingTags.project) : undefined;
+      setMissingTagIds(verified && new Set([...tagIds].filter((id) => !verified.has(id))));
+      setCheckedViews(savedViews);
+      setCheckedTagEditsVersion(tagEditsVersion);
     })();
     return () => {
       cancelled = true;
     };
-  }, [savedViews, savedViewsLoading, getExistingClientIds]);
+  }, [savedViews, savedViewsLoading, getExistingClientIds, tagEditsVersion]);
 
   const handleTagsChange = (projectId: string, tags: ITag[]) => {
     projectTagsRef.current[projectId] = tags;
     
-    // Update unique tags list if needed
-    setAllUniqueTags(current => {
-      const currentTagTexts = new Set(current.map(t => t.tag_text));
-      const newTags = tags.filter(tag => !currentTagTexts.has(tag.tag_text));
-      return [...current, ...newTags];
-    });
+    setTagsVersion((version) => version + 1);
+    setTagEditsVersion((version) => version + 1);
+    void refreshTagChoices();
   };
 
   // Fetch project-specific tags when projects change
@@ -536,23 +563,24 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     fetchTags();
   }, [projects]);
 
-  // Fetch all unique tags only once on mount
-  useEffect(() => {
-    const fetchAllTags = async () => {
-      try {
-        const allTags = await findAllTagsByType('project');
-        if (isTagActionError(allTags)) {
-          console.error('Error fetching all tags:', allTags);
-          setAllUniqueTags([]);
-          return;
-        }
+  const tagChoicesRequest = useRef(0);
+  const refreshTagChoices = useCallback(async () => {
+    const request = ++tagChoicesRequest.current;
+    try {
+      const allTags = await findAllTagsByType('project');
+      if (isTagActionError(allTags)) {
+        console.error('Error fetching all tags:', allTags);
+      } else if (request === tagChoicesRequest.current) {
         setAllUniqueTags(allTags);
-      } catch (error) {
-        console.error('Error fetching all tags:', error);
       }
-    };
-    fetchAllTags();
+    } catch (error) {
+      console.error('Error fetching all tags:', error);
+    }
   }, []);
+  useEffect(() => {
+    void refreshTagChoices();
+    return () => { tagChoicesRequest.current += 1; };
+  }, [refreshTagChoices]);
 
   // Fetch contacts and users
   useEffect(() => {
@@ -608,7 +636,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
   // The chips alone. This is the list smart search scores; the keyword filter
   // is applied on top of it below for the ordinary table.
   const chipFilteredProjects = useMemo(() => {
-    const { status, projectStatus, tags, clientId, contactId, managerId } = activeFilters;
+    const { status, projectStatus, tags, tagIds, clientId, contactId, managerId } = activeFilters;
 
     let filtered = projects.filter(project =>
       status === 'all' ||
@@ -626,11 +654,12 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     }
 
     // Apply tag filter if tags are selected
-    if (tags && tags.length > 0) {
+    if (tagIds?.length || tags?.length) {
       filtered = filtered.filter(project => {
         const projectTags = projectTagsRef.current[project.project_id || ''] || [];
-        const projectTagTexts = projectTags.map(tag => tag.tag_text);
-        return tags.some(selectedTag => projectTagTexts.includes(selectedTag));
+        return projectTags.some((tag) => tagIds?.length
+          ? Boolean(tag.definition_tag_id && tagIds.includes(tag.definition_tag_id))
+          : tags?.includes(tag.tag_text));
       });
     }
 
@@ -1022,15 +1051,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
       if (newProject.project_id && newProject.tags && newProject.tags.length > 0) {
         projectTagsRef.current[newProject.project_id] = newProject.tags;
 
-        // Update unique tags list with any new tags
-        setAllUniqueTags(prevTags => {
-          const currentTagTexts = new Set(prevTags.map(t => t.tag_text));
-          const newUniqueTags = newProject.tags!.filter(tag => !currentTagTexts.has(tag.tag_text));
-          if (newUniqueTags.length > 0) {
-            return [...prevTags, ...newUniqueTags];
-          }
-          return prevTags;
-        });
+        void refreshTagChoices();
       }
 
       // Create a new object with additional properties
@@ -1257,15 +1278,16 @@ export default function Projects({ initialProjects, initialFilters, initialProje
           {/* Tag filter */}
           <TagFilter
             tags={allUniqueTags}
-            selectedTags={activeFilters.tags || []}
-            onToggleTag={(tag) => {
-              const currentTags = activeFilters.tags || [];
-              const newTags = currentTags.includes(tag)
-                ? currentTags.filter(t => t !== tag)
-                : [...currentTags, tag];
-              handleFilterChange({ tags: newTags.length > 0 ? newTags : undefined });
+            selectedTags={selectedTagTexts}
+            onToggleTag={(text) => {
+              const id = allUniqueTags.find((tag) => tag.tag_text === text)?.tag_id;
+              if (!id) return;
+              const next = selectedTagIds.includes(id)
+                ? selectedTagIds.filter((selected) => selected !== id)
+                : [...selectedTagIds, id];
+              handleFilterChange({ tags: undefined, tagIds: next.length > 0 ? next : undefined });
             }}
-            onClearTags={() => handleFilterChange({ tags: undefined })}
+            onClearTags={() => handleFilterChange({ tags: undefined, tagIds: undefined })}
             triggerClassName="bg-white dark:bg-[rgb(var(--color-card))]"
           />
 
@@ -1281,6 +1303,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
                 contactId: undefined,
                 managerId: undefined,
                 tags: undefined,
+                tagIds: undefined,
                 deadlineType: undefined,
                 deadlineDate: undefined,
                 deadlineEndDate: undefined,
@@ -1288,14 +1311,16 @@ export default function Projects({ initialProjects, initialFilters, initialProje
               setClientFilterState('all');
               setClientClientTypeFilter('all');
             }}
-            className={`shrink-0 flex items-center gap-1 ${(activeFilters.searchQuery || activeFilters.status !== 'active' || (activeFilters.tags && activeFilters.tags.length > 0) || activeFilters.clientId || activeFilters.contactId || activeFilters.managerId || activeFilters.deadlineType) ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
-            disabled={!(activeFilters.searchQuery || activeFilters.status !== 'active' || (activeFilters.tags && activeFilters.tags.length > 0) || activeFilters.clientId || activeFilters.contactId || activeFilters.managerId || activeFilters.deadlineType)}
+            className={`shrink-0 flex items-center gap-1 ${(activeFilters.searchQuery || activeFilters.status !== 'active' || hasTagFilter || activeFilters.clientId || activeFilters.contactId || activeFilters.managerId || activeFilters.deadlineType) ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
+            disabled={!(activeFilters.searchQuery || activeFilters.status !== 'active' || hasTagFilter || activeFilters.clientId || activeFilters.contactId || activeFilters.managerId || activeFilters.deadlineType)}
           >
             <XCircle className="h-4 w-4" />
             {t('resetFilters', 'Reset')}
           </Button>
           <div className="ml-auto shrink-0">
-            <ListViewPicker id="projects-view-picker" controller={listViews} />
+            {checkedViews === savedViews && checkedTagEditsVersion === tagEditsVersion && (
+              <ListViewPicker id="projects-view-picker" controller={listViews} />
+            )}
           </div>
       </div>
 

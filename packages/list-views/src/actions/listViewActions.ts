@@ -1,7 +1,7 @@
 'use server';
 
 import type { Knex } from 'knex';
-import { createTenantKnex, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission, checkMultiplePermissions } from '@alga-psa/auth';
 import logger from '@alga-psa/core/logger';
 import {
@@ -25,6 +25,7 @@ import {
   type ListViewDefinition,
   type ListViewMigrationContext,
 } from '../lib/registry';
+import { DroppedReferenceCollector } from '../lib/adapterHelpers';
 import { normalizeListViewName } from '../lib/settingsSchema';
 import { ListViewModel, type ListViewRowWithOwner } from '../models/listViewModel';
 
@@ -168,16 +169,18 @@ async function loadMigrationContext(
   if (!definition.prepareMigration) return undefined;
   const stale = rows.filter((row) => row.schema_version < definition.schemaVersion);
   if (stale.length === 0) return undefined;
+  const tagIdsByText = async (type: 'ticket' | 'project', texts: string[]) => {
+    const found = await tenantDb(trx, tenant).table('tag_definitions')
+      .where('tagged_type', type)
+      .whereIn('tag_text', texts)
+      .select('tag_text', 'tag_id');
+    return new Map<string, string>(found.map((r: { tag_text: string; tag_id: string }) => [r.tag_text, r.tag_id]));
+  };
   return definition.prepareMigration(
     stale.map((row) => (row.settings ?? {}) as ListViewSettings),
     {
-      ticketTagIdsByText: async (texts) => {
-        const found = await trx('tag_definitions')
-          .where({ tenant, tagged_type: 'ticket' })
-          .whereIn('tag_text', texts)
-          .select('tag_text', 'tag_id');
-        return new Map<string, string>(found.map((r: { tag_text: string; tag_id: string }) => [r.tag_text, r.tag_id]));
-      },
+      ticketTagIdsByText: (texts) => tagIdsByText('ticket', texts),
+      projectTagIdsByText: (texts) => tagIdsByText('project', texts),
     },
   );
 }
@@ -190,6 +193,9 @@ function toSummary(
   defaultViewId: string | null,
   migration?: ListViewMigrationContext,
 ): ListViewSummary {
+  const migrationDropped = new DroppedReferenceCollector();
+  const stored = row.settings ?? {};
+  const settings = migrateListViewSettings(definition, stored, row.schema_version, migration, migrationDropped);
   return {
     view_id: row.view_id,
     list_key: row.list_key,
@@ -197,7 +203,9 @@ function toSummary(
     visibility: row.visibility,
     owner_user_id: row.owner_user_id,
     owner_name: ownerName(row),
-    settings: migrateListViewSettings(definition, row.settings ?? {}, row.schema_version, migration),
+    settings,
+    ...(definition.listKey === 'projects' && settings !== stored ? { settingsMigrated: true } : {}),
+    ...(migrationDropped.dropped.length > 0 ? { migrationDropped: migrationDropped.dropped } : {}),
     schema_version: row.schema_version,
     created_at: toIso(row.created_at),
     updated_at: toIso(row.updated_at),

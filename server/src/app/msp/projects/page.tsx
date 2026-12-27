@@ -96,6 +96,9 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
   if (params?.managerId && typeof params.managerId === 'string') {
     initialFilters.managerId = params.managerId;
   }
+  if (typeof params?.tagIds === 'string') {
+    initialFilters.tagIds = params.tagIds.split(',').filter(Boolean);
+  }
   if (params?.tags) {
     const normalizeTags = (raw: string | string[]) => {
       const values = Array.isArray(raw) ? raw : raw.split(',');
