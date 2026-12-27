@@ -921,20 +921,57 @@
   "packages/integrations/src/components/settings/integrations/telephony/ZoomPhoneIntegrationSettings.tsx": {
     "ui-settings-group": 2
   },
+  "packages/inventory/src/components/CycleCountsManager.tsx": {
+    "ui-list-spacing": 13
+  },
+  "packages/inventory/src/components/GhostUsageReport.tsx": {
+    "ui-list-spacing": 3
+  },
   "packages/inventory/src/components/ImportOpeningBalances.tsx": {
     "ui-raw-button": 1
   },
+  "packages/inventory/src/components/InventoryValueReport.tsx": {
+    "ui-list-spacing": 1
+  },
   "packages/inventory/src/components/KitManager.tsx": {
+    "ui-list-spacing": 25,
     "ui-raw-button": 1
   },
+  "packages/inventory/src/components/LoanersManager.tsx": {
+    "ui-list-spacing": 20
+  },
+  "packages/inventory/src/components/MarginReport.tsx": {
+    "ui-list-spacing": 1
+  },
+  "packages/inventory/src/components/PurchaseOrdersManager.tsx": {
+    "ui-list-spacing": 22
+  },
+  "packages/inventory/src/components/RmaManager.tsx": {
+    "ui-list-spacing": 22
+  },
   "packages/inventory/src/components/SalesOrdersManager.tsx": {
+    "ui-list-spacing": 31,
     "ui-raw-button": 1
   },
   "packages/inventory/src/components/StockLocationsManager.tsx": {
+    "ui-list-spacing": 12,
     "ui-raw-button": 1
   },
+  "packages/inventory/src/components/StockOverview.tsx": {
+    "ui-list-spacing": 13
+  },
+  "packages/inventory/src/components/StockUnitsManager.tsx": {
+    "ui-list-spacing": 7
+  },
+  "packages/inventory/src/components/TransfersManager.tsx": {
+    "ui-list-spacing": 36
+  },
   "packages/inventory/src/components/VendorBillsManager.tsx": {
+    "ui-list-spacing": 27,
     "ui-raw-button": 1
+  },
+  "packages/inventory/src/components/VendorsManager.tsx": {
+    "ui-list-spacing": 4
   },
   "packages/inventory/src/components/dashboard/AttentionStream.tsx": {
     "ui-raw-button": 1
