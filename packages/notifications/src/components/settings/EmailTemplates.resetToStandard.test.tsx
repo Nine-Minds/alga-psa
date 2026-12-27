@@ -111,7 +111,7 @@ describe('Reset to standard', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/wasn't reset and still has your edits/);
-    expect(alert.textContent).toMatch(/Use Standard/);
+    expect(alert.textContent).toMatch(/Use standard/);
   });
 
   it('points to applying branding or Use Standard when no palette is saved', async () => {
@@ -123,6 +123,6 @@ describe('Reset to standard', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/no brand palette is saved/);
     expect(alert.textContent).toMatch(/Apply email branding first/);
-    expect(alert.textContent).toMatch(/Use Standard/);
+    expect(alert.textContent).toMatch(/Use standard/);
   });
 });

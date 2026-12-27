@@ -12,8 +12,8 @@
  * marked in tenant_settings (settings.emailTemplateProvenanceBackfill) and skipped on a re-run.
  *
  * Run after BOTH migrations, inside a server pod:
- *   20261123090000_add_derived_provenance_to_tenant_email_templates (provenance columns)
- *   20261123121500_add_derived_decoration_to_tenant_email_templates (derived_decoration) Dry run first:
+ *   20261227090000_add_derived_provenance_to_tenant_email_templates (provenance columns)
+ *   20261227121500_add_derived_decoration_to_tenant_email_templates (derived_decoration) Dry run first:
  *   npx tsx scripts/backfill-derived-email-templates.ts --dry-run [--tenant <id>]
  *   npx tsx scripts/backfill-derived-email-templates.ts [--tenant <id>] [--force]
  *

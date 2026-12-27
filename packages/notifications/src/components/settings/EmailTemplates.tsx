@@ -274,11 +274,11 @@ function EmailTemplatesContent() {
   const handleResetToStandard = async ({ name, language }: { name: string; language: string }) => {
     const noPalette = t(
       'notifications.emailTemplatesUi.resetToStandard.errorNoPalette',
-      "This template wasn't reset because no brand palette is saved. Apply email branding first, or choose Use Standard to switch back to the standard template."
+      "This template wasn't reset because no brand palette is saved. Apply email branding first, or choose “Use standard” to switch back to the standard template."
     );
     const failedGeneric = t(
       'notifications.emailTemplatesUi.resetToStandard.error',
-      "This template wasn't reset and still has your edits. Try again, or choose Use Standard to switch back to the standard template."
+      "This template wasn't reset and still has your edits. Try again, or choose “Use standard” to switch back to the standard template."
     );
     setResetError(null);
     setIsResetting(true);
