@@ -2048,6 +2048,7 @@
     "emptyWarning": "Kies minstens een segment of skakel die beperking af om almal te wys."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Kon nie die gestoorde kaart laai nie.",
     "saved": "Instellings vir die faktureringsprofiel gestoor",
     "inherited": "Oorgeërf: {{value}}",
     "notSet": "Nie ingestel nie",

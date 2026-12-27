@@ -2048,6 +2048,7 @@
     "emptyWarning": "Selecteer minstens één segment, of zet de beperking uit om ze allemaal te tonen."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "De opgeslagen kaart kon niet worden geladen.",
     "saved": "Instellingen facturatieprofiel opgeslagen",
     "inherited": "Geërfd: {{value}}",
     "notSet": "Niet ingesteld",

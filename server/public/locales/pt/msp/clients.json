@@ -2002,6 +2002,7 @@
     "emptyWarning": "Selecione ao menos um segmento, ou desative a restrição para mostrar todos."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Não foi possível carregar o cartão salvo.",
     "saved": "Configurações do perfil de faturamento salvas",
     "inherited": "Herdado: {{value}}",
     "notSet": "Não definido",

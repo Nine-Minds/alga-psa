@@ -2002,6 +2002,7 @@
     "emptyWarning": "Seleccione al menos un segmento, o desactive la restricción para mostrarlos todos."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "No se pudo cargar la tarjeta guardada.",
     "saved": "Configuración del perfil de facturación guardada",
     "inherited": "Heredado: {{value}}",
     "notSet": "Sin definir",

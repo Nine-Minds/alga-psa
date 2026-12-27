@@ -1,5 +1,6 @@
 import type { AutopayOverviewResult } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
+import { isMissingEnterprisePaymentsModule } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
 import { ownerPermitsDirectAutopay, resolveInvoiceCollectionOwner } from './invoiceCollectionOwner';
 
@@ -21,6 +22,13 @@ async function loadEnterpriseAutopay(): Promise<{ AutopayService?: any; SavedPay
     AutopayService: mod.AutopayService,
     SavedPaymentMethodService: mod.SavedPaymentMethodService,
   };
+}
+
+function loadAutopayForDisplay() {
+  return loadEnterpriseAutopay().catch((error: unknown) => {
+    if (isMissingEnterprisePaymentsModule(error)) return null;
+    throw error;
+  });
 }
 
 export type InvoiceAutopayContext = { scheduledFor: string; brand: string | null; last4: string; status: string };
@@ -57,7 +65,7 @@ export async function removeSavedPaymentMethod(tenantId: string, paymentMethodId
 }
 
 export async function getAutopayProfileOverview(tenantId: string, billingProfileId: string): Promise<AutopayOverviewResult | null> {
-  const ee = await loadEnterpriseAutopay();
+  const ee = await loadAutopayForDisplay();
   if (!ee?.AutopayService) return { enabled: false, status: 'unavailable' };
   const service: { getProfileOverview(id: string): Promise<AutopayOverviewResult | null> } = await ee.AutopayService.create(tenantId);
   return service.getProfileOverview(billingProfileId);
@@ -80,7 +88,7 @@ export async function disableBillingProfileAutopay(tenantId: string, billingProf
 /** Caller must already have restricted invoiceIds to what the user may see. */
 export async function getInvoiceAutopayContextsForTenant(tenantId: string, invoiceIds: string[]): Promise<Record<string, InvoiceAutopayContext>> {
   if (invoiceIds.length === 0) return {};
-  const ee = await loadEnterpriseAutopay();
+  const ee = await loadAutopayForDisplay();
   if (!ee?.AutopayService) return {};
   return (await ee.AutopayService.create(tenantId)).getInvoiceAutopayContexts(invoiceIds);
 }

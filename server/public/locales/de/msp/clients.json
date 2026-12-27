@@ -2048,6 +2048,7 @@
     "emptyWarning": "Wählen Sie mindestens ein Segment aus oder deaktivieren Sie die Einschränkung, um alle anzuzeigen."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Die gespeicherte Karte konnte nicht geladen werden.",
     "saved": "Einstellungen des Abrechnungsprofils gespeichert",
     "inherited": "Geerbt: {{value}}",
     "notSet": "Nicht gesetzt",

@@ -2002,6 +2002,7 @@
     "emptyWarning": "Sélectionnez au moins un segment, ou désactivez la restriction pour tous les afficher."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Impossible de charger la carte enregistrée.",
     "saved": "Paramètres du profil de facturation enregistrés",
     "inherited": "Hérité : {{value}}",
     "notSet": "Non défini",

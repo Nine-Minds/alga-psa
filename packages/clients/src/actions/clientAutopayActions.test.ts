@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   table: vi.fn(),
   tenantDb: vi.fn(),
   overview: vi.fn(),
+  listPaymentMethods: vi.fn(),
   logError: vi.fn(),
 }));
 
@@ -18,24 +19,30 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
   tenantDb: mocks.tenantDb,
+  withTransaction: (knex: unknown, callback: (trx: unknown) => unknown) => callback(knex),
 }));
 vi.mock('../lib/autopayBridge', () => ({
   getAutopayProfileOverview: mocks.overview,
 }));
 vi.mock('@alga-psa/core/logger', () => ({ default: { error: mocks.logError } }));
 
-import { getClientAutopaySettings } from './clientBillingProfileActions';
+vi.mock('@alga-psa/shared/billingClients/billingProfilePayments', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/shared/billingClients/billingProfilePayments')>(),
+  listPaymentMethods: mocks.listPaymentMethods,
+}));
+
+import { getClientAutopaySettings, getClientBillingProfileCardOnFile } from './clientBillingProfileActions';
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.hasPermission.mockResolvedValue(true);
+  mocks.tenantDb.mockReturnValue({ table: mocks.table });
+  mocks.table.mockReturnValue({ where: mocks.where });
+  mocks.where.mockReturnValue({ first: mocks.profile });
+  mocks.profile.mockResolvedValue({ billing_profile_id: 'profile-1' });
+});
 
 describe('getClientAutopaySettings', () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    mocks.hasPermission.mockResolvedValue(true);
-    mocks.tenantDb.mockReturnValue({ table: mocks.table });
-    mocks.table.mockReturnValue({ where: mocks.where });
-    mocks.where.mockReturnValue({ first: mocks.profile });
-    mocks.profile.mockResolvedValue({ billing_profile_id: 'profile-1' });
-  });
-
   it('returns a permission error before reading the profile or availability', async () => {
     mocks.hasPermission.mockResolvedValue(false);
 
@@ -75,5 +82,34 @@ describe('getClientAutopaySettings', () => {
       messageKey: 'msp/clients:clientAutopay.loadError',
     });
     expect(mocks.logError).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ error }));
+  });
+});
+
+describe('getClientBillingProfileCardOnFile', () => {
+  const input = { clientId: 'client-1', billingProfileId: 'profile-1' };
+
+  it('returns quietly when the payment methods table is missing', async () => {
+    mocks.listPaymentMethods.mockRejectedValue(Object.assign(new Error('relation "payment_methods" does not exist'), { code: '42P01' }));
+
+    await expect(getClientBillingProfileCardOnFile(input)).resolves.toBeNull();
+    expect(mocks.logError).not.toHaveBeenCalled();
+  });
+
+  it('logs genuine failures and returns a safe action error', async () => {
+    const error = Object.assign(new Error('Permission denied for table payment_methods'), { code: '42501' });
+    mocks.listPaymentMethods.mockRejectedValue(error);
+
+    await expect(getClientBillingProfileCardOnFile(input)).resolves.toMatchObject({
+      actionError: 'Could not load the saved card.',
+      messageKey: 'msp/clients:clientBillingProfileSettings.cardLoadError',
+    });
+    expect(mocks.logError).toHaveBeenCalledWith(expect.any(String), { tenant: 'tenant-1', ...input, error });
+  });
+
+  it('returns a permission error before reading the profile', async () => {
+    mocks.hasPermission.mockResolvedValue(false);
+
+    await expect(getClientBillingProfileCardOnFile(input)).resolves.toMatchObject({ permissionError: expect.any(String) });
+    expect(mocks.tenantDb).not.toHaveBeenCalled();
   });
 });

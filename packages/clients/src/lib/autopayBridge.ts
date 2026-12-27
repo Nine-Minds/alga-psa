@@ -12,6 +12,7 @@
  */
 
 import type { AutopayOverviewResult } from '@alga-psa/types';
+import { isMissingEnterprisePaymentsModule } from '@alga-psa/shared/billingClients/billingProfilePayments';
 
 function isEnterpriseBuild(): boolean {
   return process.env.EDITION === 'ee' || process.env.NEXT_PUBLIC_EDITION === 'enterprise';
@@ -37,14 +38,7 @@ export async function startSavedPaymentMethodSetup(tenantId: string, clientId: s
 
 export async function getAutopayProfileOverview(tenantId: string, billingProfileId: string): Promise<AutopayOverviewResult | null> {
   const ee = await loadEnterpriseAutopay().catch((error: unknown) => {
-    const loaderError = error as { code?: string; message?: string } | null;
-    // A failed import inside the EE module is a load failure, not an absent module.
-    if (
-      (loaderError?.code === 'MODULE_NOT_FOUND' || loaderError?.code === 'ERR_MODULE_NOT_FOUND') &&
-      /^Cannot find (?:module|package) ['"]@enterprise\/lib\/payments['"](?:\s|$)/.test(loaderError.message ?? '')
-    ) {
-      return null;
-    }
+    if (isMissingEnterprisePaymentsModule(error)) return null;
     throw error;
   });
   if (!ee?.AutopayService) return { enabled: false, status: 'unavailable' };

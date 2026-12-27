@@ -2064,6 +2064,7 @@
     "emptyWarning": "Wybierz co najmniej jeden segment albo wyłącz ograniczenie, aby pokazać wszystkie."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Nie udało się wczytać zapisanej karty.",
     "saved": "Zapisano ustawienia profilu rozliczeniowego",
     "inherited": "Dziedziczone: {{value}}",
     "notSet": "Nie ustawiono",

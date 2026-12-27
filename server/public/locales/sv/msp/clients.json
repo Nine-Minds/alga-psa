@@ -2039,6 +2039,7 @@
     "emptyWarning": "Välj minst ett segment eller stäng av begränsningen för att visa alla."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Det gick inte att läsa in det sparade kortet.",
     "saved": "Faktureringsprofilens inställningar har sparats",
     "inherited": "Ärvt: {{value}}",
     "notSet": "Inte angivet",

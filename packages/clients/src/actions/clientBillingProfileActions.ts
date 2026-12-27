@@ -829,7 +829,9 @@ export const getClientBillingProfileCardOnFile = withAuth(async (
   input: { clientId: string; billingProfileId: string },
 ): Promise<ClientBillingProfileCardOnFile | null | ClientBillingProfileActionError> => {
   try {
-    await assertCanRead(user);
+    if (!await hasMspPermission(user, 'client', 'read')) {
+      return permissionError('Permission denied: Cannot read clients', 'msp/clients:errors.permissions.readClients');
+    }
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const profile = await tenantDb(trx, tenant)
@@ -854,8 +856,7 @@ export const getClientBillingProfileCardOnFile = withAuth(async (
     });
   } catch (error) {
     if (isMissingPaymentRelation(error, PAYMENT_METHODS_TABLE)) return null;
-    const expected = billingProfileActionErrorFrom(error);
-    if (expected) return expected;
-    throw error;
+    logger.error('[ClientBillingProfiles] Failed to load the saved card', { tenant, ...input, error });
+    return actionError('Could not load the saved card.', 'msp/clients:clientBillingProfileSettings.cardLoadError');
   }
 });
