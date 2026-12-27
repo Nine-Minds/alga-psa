@@ -236,7 +236,7 @@ describe('IntegrationsSettingsPage communication sub-navigation', () => {
     fireEvent.click(screen.getByText('Telephony', { selector: 'button *, button' }));
 
     expect(container.querySelector('#integration-subsection-communication-telephony')).not.toHaveAttribute('hidden');
-    expect(screen.getByTestId('telephony-integration-settings-shell')).toBeInTheDocument();
+    expect(await screen.findByTestId('telephony-integration-settings-shell')).toBeInTheDocument();
   });
 
   it('T005: CE lands on Inbound Email and never mounts the telephony settings', async () => {

@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -572,8 +573,8 @@ export function AccountingMappingBulkGrid({
 
   return (
     <div className="space-y-3" data-testid={`${idPrefix}-grid`}>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-64">
+      <SettingsRow>
+        <div className="w-64 max-w-full">
           <SearchInput
             id={`${idPrefix}-search`}
             value={search}
@@ -582,17 +583,14 @@ export function AccountingMappingBulkGrid({
             placeholder={t('integrations.accounting.bulk.searchPlaceholder', {
               defaultValue: 'Search services and targets...'
             })}
-            className="w-full h-9 text-sm"
           />
         </div>
-        <div className="w-40">
-          <CustomSelect
-            id={`${idPrefix}-filter`}
-            options={filterOptions}
-            value={filter}
-            onValueChange={(value: string) => setFilter((value as MappedFilter) || 'unmapped')}
-          />
-        </div>
+        <CustomSelect
+          id={`${idPrefix}-filter`}
+          options={filterOptions}
+          value={filter}
+          onValueChange={(value: string) => setFilter((value as MappedFilter) || 'unmapped')}
+        />
         <Checkbox
           id={`${idPrefix}-select-all`}
           label={t('integrations.accounting.bulk.selectAll', { defaultValue: 'Select all' })}
@@ -636,7 +634,7 @@ export function AccountingMappingBulkGrid({
               : t('integrations.accounting.bulk.saveAll', { defaultValue: 'Save all' })}
           </Button>
         </div>
-      </div>
+      </SettingsRow>
 
       {manualEntry ? (
         <p className="text-xs text-muted-foreground" id={`${idPrefix}-manual-entry-help`}>

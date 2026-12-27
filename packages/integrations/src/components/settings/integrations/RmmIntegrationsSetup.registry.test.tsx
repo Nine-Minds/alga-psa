@@ -80,7 +80,7 @@ describe('RmmIntegrationsSetup registry rendering', () => {
   it('T002: clicking a row opens the provider detail view and back returns to the list', () => {
     render(<RmmIntegrationsSetup />);
 
-    fireEvent.click(screen.getByText('Registry Tactical'));
+    fireEvent.click(screen.getByRole('button', { name: /Registry Tactical/ }));
 
     expect(screen.getByTestId('tactical-settings')).toBeInTheDocument();
     expect(replaceMock).toHaveBeenCalledWith('/msp/settings?rmmProvider=tacticalrmm', { scroll: false });
