@@ -1091,7 +1091,12 @@
       "disabled": "Los ajustes de AlgaPay están desactivados para esta cuenta.",
       "noCapacity": "No hay ningún importe elegible para esta opción en el pago liquidado.",
       "mappingRequired": "Revisa el artículo de ajuste y las asignaciones de ingresos e impuestos antes de solicitar una vista previa.",
-      "capacityExceeded": "Reduce el ajuste al importe elegible restante."
+      "capacityExceeded": "Reduce el ajuste al importe elegible restante.",
+      "cashUnavailable": "Este pago de AlgaPay no se puede reembolsar en este momento.",
+      "invalidSubmission": "Revise los datos del ajuste e indique un motivo válido.",
+      "staleQuote": "La vista previa del ajuste ha cambiado. Actualícela y revise los importes.",
+      "submissionConflict": "Esta clave de envío ya se utilizó para otro ajuste.",
+      "submissionFailed": "No se pudo reservar el ajuste. Vuelva a intentarlo con la misma clave de envío."
     },
     "alerts": {
       "openReviewQueue": "Abrir cola de revisión",

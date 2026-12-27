@@ -1,7 +1,20 @@
 import { badRequest, conflict, dynamic, ok, parseJsonBody, runtime } from '../../_responses';
 import { requireEntraAccess } from '../../_guards';
+import { entraRouteErrorMessage } from '../../_errors';
 import { createTenantKnex, runWithTenant } from '@ee/lib/db';
 import { tenantDb, withTransaction } from '@alga-psa/db';
+import {
+  inspectEntraMappingAffectedLinks,
+  unmapEntraMapping,
+  type EntraUnmapLinkReconciliation,
+} from '@ee/lib/integrations/entra/mapping/mappingLifecycleCommands';
+import { isEntraSharedDirectoryWritesEnabled } from '@ee/lib/integrations/entra/mapping/sharedDirectoryCapability';
+import {
+  isEntraMappingConflictError,
+  isEntraMappingReconciliationRequiredError,
+  isEntraMappingValidationError,
+} from '@ee/lib/integrations/entra/mapping/validation';
+import { isEntraContactLinkGuardError } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
 
 export { dynamic, runtime };
 
@@ -12,7 +25,78 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const body = await parseJsonBody(request);
-  const managedTenantId = typeof body.managedTenantId === 'string' ? body.managedTenantId.trim() : '';
+  const managedTenantId =
+    typeof body.managedTenantId === 'string' ? body.managedTenantId.trim() : '';
+  const mappingId =
+    typeof body.mappingId === 'string'
+      ? body.mappingId.trim()
+      : typeof body.mapping_id === 'string'
+        ? body.mapping_id.trim()
+        : '';
+  const inspectOnly = body.inspectOnly === true || body.dryRun === true;
+
+  if (mappingId) {
+    try {
+      if (inspectOnly) {
+        const inspection = await inspectEntraMappingAffectedLinks({
+          tenant: accessGate.tenantId,
+          mappingId,
+          managedTenantId: managedTenantId || null,
+        });
+        return ok(inspection);
+      }
+
+      const rawExpectedRevision =
+        body.expectedRevision !== undefined
+          ? body.expectedRevision
+          : body.expected_revision !== undefined
+            ? body.expected_revision
+            : body.revision;
+
+      const result = await unmapEntraMapping({
+        tenant: accessGate.tenantId,
+        userId: accessGate.userId,
+        mappingId,
+        managedTenantId: managedTenantId || null,
+        expectedRevision:
+          rawExpectedRevision === undefined
+            ? undefined
+            : (rawExpectedRevision as number | null),
+        linkReconciliation:
+          body.linkReconciliation === undefined
+            ? undefined
+            : (body.linkReconciliation as EntraUnmapLinkReconciliation | null),
+        allowSharedDirectoryWrites: isEntraSharedDirectoryWritesEnabled(),
+      });
+
+      return ok(result);
+    } catch (error: unknown) {
+      if (isEntraMappingReconciliationRequiredError(error)) {
+        return conflict(error.message, error.code, {
+          mappingId: error.mappingId,
+          managedTenantId: error.managedTenantId,
+          clientId: error.clientId,
+          affectedLinkCount: error.affectedLinkCount,
+          affectedLinks: error.affectedLinks,
+        });
+      }
+      if (isEntraMappingConflictError(error)) {
+        return conflict(error.message, error.code);
+      }
+      if (isEntraContactLinkGuardError(error) && error.code === 'PENDING_RECONCILIATION') {
+        return conflict(error.message, error.code);
+      }
+      if (isEntraMappingValidationError(error)) {
+        if (error.code === 'SHARED_DIRECTORY_WRITES_DISABLED') {
+          return conflict(error.message, error.code);
+        }
+        return badRequest(error.message);
+      }
+      return badRequest(
+        entraRouteErrorMessage(error, 'Failed to unmap Entra tenant mapping.')
+      );
+    }
+  }
 
   if (!managedTenantId) {
     return badRequest('managedTenantId is required.');

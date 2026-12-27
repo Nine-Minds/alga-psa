@@ -97,7 +97,7 @@
       "F046"
     ],
     "description": "In the EE UI map four clients to one simulated directory, save and reload. Verify display names and counts. Compare dry run, initial, targeted and scheduled sync results and sign in a Microsoft user from each client.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T009",

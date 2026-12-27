@@ -13,6 +13,7 @@ import {
   getClientQuotes,
   getClientExternalCreditNotice,
   getCurrentUsage,
+  type CurrentUsageService,
   getClientPortalAutopayProfile,
   getClientPortalAlgaPayOverviewAction,
   type ClientQuoteListItem,
@@ -32,7 +33,6 @@ import { format, subDays } from 'date-fns';
 import {
   IClientContractLine,
   IBucketUsage,
-  IService
 } from '@alga-psa/types';
 import { getInvoiceForRendering } from '@alga-psa/billing/actions/invoiceQueries';
 import type { InvoiceViewModel } from '@alga-psa/types';
@@ -157,7 +157,7 @@ export default function BillingOverview() {
   const [contractLine, setContractLine] = useState<IClientContractLine | null>(null);
   const [invoices, setInvoices] = useState<InvoiceViewModel[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const [usage, setUsage] = useState<{ bucketUsage: IBucketUsage | null; services: IService[] }>({
+  const [usage, setUsage] = useState<{ bucketUsage: IBucketUsage | null; services: CurrentUsageService[] }>({
     bucketUsage: null,
     services: []
   });

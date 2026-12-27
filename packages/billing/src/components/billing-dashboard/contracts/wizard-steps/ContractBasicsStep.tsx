@@ -379,25 +379,36 @@ export function ContractBasicsStep({
         </div>
       )}
 
-      <div className="space-y-2">
-        <Label htmlFor="contract-basics-billing-timing" className="flex items-center gap-2">
-          <Repeat className="h-4 w-4" />
-          {t('wizardBasics.billingTiming.label', { defaultValue: 'Billing timing' })}
-        </Label>
-        <BillingTimingField
-          id="contract-basics-billing-timing"
-          lineType="Fixed"
-          value={data.billing_timing ?? 'arrears'}
-          onChange={(value) => updateData({ billing_timing: value })}
-          hideHelp
-        />
+      {data.template_id ? (
         <p className="text-xs text-[rgb(var(--color-text-400))]">
-          {t('billingTimingField.contractDefaultHelp', {
+          {t('wizardBasics.billingTiming.templateHelp', {
             defaultValue:
-              'Default for fixed lines, which can bill in advance. Hourly and usage lines always bill in arrears, whatever you choose here.',
+              'Each line keeps the billing timing set in the template. You can review it in {{templateLines}} and {{reviewCreate}}.',
+            templateLines: t('wizard.steps.templateLines', { defaultValue: 'Template lines' }),
+            reviewCreate: t('wizard.steps.reviewCreate', { defaultValue: 'Review & create' }),
           })}
         </p>
-      </div>
+      ) : (
+        <div className="space-y-2">
+          <Label htmlFor="contract-basics-billing-timing" className="flex items-center gap-2">
+            <Repeat className="h-4 w-4" />
+            {t('wizardBasics.billingTiming.label', { defaultValue: 'Billing timing' })}
+          </Label>
+          <BillingTimingField
+            id="contract-basics-billing-timing"
+            lineType="Fixed"
+            value={data.billing_timing ?? 'arrears'}
+            onChange={(value) => updateData({ billing_timing: value })}
+            hideHelp
+          />
+          <p className="text-xs text-[rgb(var(--color-text-400))]">
+            {t('billingTimingField.contractDefaultHelp', {
+              defaultValue:
+                'Default for fixed lines, which can bill in advance. Hourly and usage lines always bill in arrears, whatever you choose here.',
+            })}
+          </p>
+        </div>
+      )}
 
       <div className="space-y-3 border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-[rgb(var(--color-border-50))]">
         <div>

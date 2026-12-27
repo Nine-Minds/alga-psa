@@ -1091,7 +1091,12 @@
       "disabled": "AlgaPay-justeringar är inaktiverade för det här kontot.",
       "noCapacity": "Betalningen har inget tillgängligt belopp för det här alternativet.",
       "mappingRequired": "Kontrollera justeringsartikeln och kopplingarna för intäkter och skatt innan du begär en förhandsgranskning.",
-      "capacityExceeded": "Minska justeringen till det återstående tillgängliga beloppet."
+      "capacityExceeded": "Minska justeringen till det återstående tillgängliga beloppet.",
+      "cashUnavailable": "Den här AlgaPay-betalningen kan inte återbetalas just nu.",
+      "invalidSubmission": "Kontrollera justeringens uppgifter och ange en giltig anledning.",
+      "staleQuote": "Förhandsvisningen av justeringen har ändrats. Uppdatera den och kontrollera de nya beloppen.",
+      "submissionConflict": "Den här inskickningsnyckeln har redan använts för en annan justering.",
+      "submissionFailed": "Det gick inte att reservera justeringen. Försök igen med samma inskickningsnyckel."
     },
     "alerts": {
       "openReviewQueue": "Öppna granskningskö",

@@ -1,4 +1,4 @@
-"use server";
+import 'server-only';
 
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';

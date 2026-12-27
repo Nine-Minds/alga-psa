@@ -50,7 +50,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['ee/server/src/components/settings/extensions/ExtensionDetailsModal.tsx', 29],
   ['ee/server/src/components/settings/extensions/InstallExtensionSimple.tsx', 2],
   ['ee/server/src/components/settings/integrations/EntraCippConnectDialog.tsx', 1],
-  ['ee/server/src/components/settings/integrations/EntraTenantMappingTable.tsx', 1],
   ['ee/server/src/components/settings/integrations/HuntressIntegrationSettings.tsx', 1],
   ['ee/server/src/components/settings/integrations/NinjaOneComplianceDashboard.tsx', 8],
   ['ee/server/src/components/settings/integrations/NinjaOneIntegrationSettings.tsx', 6],

@@ -310,6 +310,7 @@
     "content_reports",
     "conversation_file_publications",
     "conversation_files",
+    "conversation_message_publications",
     "date_trigger_emissions",
     "document_system_entries",
     "document_upload_sessions",

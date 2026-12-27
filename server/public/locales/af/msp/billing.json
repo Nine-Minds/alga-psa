@@ -1091,7 +1091,12 @@
       "disabled": "AlgaPay-aanpassings is vir hierdie rekening gedeaktiveer.",
       "noCapacity": "Die vereffening het geen beskikbare bedrag vir hierdie keuse nie.",
       "mappingRequired": "Kontroleer die aanpassingsitem en die toewysings vir inkomste en belasting voordat jy ’n kwotasie aanvra.",
-      "capacityExceeded": "Verminder die aanpassing tot die oorblywende beskikbare bedrag."
+      "capacityExceeded": "Verminder die aanpassing tot die oorblywende beskikbare bedrag.",
+      "cashUnavailable": "Hierdie AlgaPay-betaling kan nie nou terugbetaal word nie.",
+      "invalidSubmission": "Kontroleer die aansuiwering se besonderhede en gee ’n geldige rede.",
+      "staleQuote": "Die aansuiweringskwotasie het verander. Verfris dit en gaan die nuwe bedrae na.",
+      "submissionConflict": "Hierdie indieningsleutel is reeds vir ’n ander aansuiwering gebruik.",
+      "submissionFailed": "Die aansuiwering kon nie gereserveer word nie. Probeer weer met dieselfde indieningsleutel."
     },
     "alerts": {
       "openReviewQueue": "Maak hersieningsry oop",

@@ -1091,7 +1091,12 @@
       "disabled": "Le rettifiche AlgaPay sono disattivate per questo account.",
       "noCapacity": "Questo pagamento non ha un importo idoneo per l’opzione selezionata.",
       "mappingRequired": "Verifica l’articolo di rettifica e le associazioni di ricavi e imposte prima di richiedere un’anteprima.",
-      "capacityExceeded": "Riduci la rettifica all’importo residuo idoneo."
+      "capacityExceeded": "Riduci la rettifica all’importo residuo idoneo.",
+      "cashUnavailable": "Al momento non è possibile rimborsare questo pagamento AlgaPay.",
+      "invalidSubmission": "Controlla i dati della rettifica e inserisci un motivo valido.",
+      "staleQuote": "L’anteprima della rettifica è cambiata. Aggiornala e verifica i nuovi importi.",
+      "submissionConflict": "Questa chiave di invio è già stata usata per un’altra rettifica.",
+      "submissionFailed": "Non è stato possibile riservare la rettifica. Riprova con la stessa chiave di invio."
     },
     "alerts": {
       "openReviewQueue": "Apri coda di revisione",

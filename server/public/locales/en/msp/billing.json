@@ -1091,7 +1091,12 @@
       "disabled": "AlgaPay adjustments are disabled for this account.",
       "noCapacity": "The settlement has no eligible amount for this choice.",
       "mappingRequired": "Resolve the adjustment item, revenue and tax mappings before quoting.",
-      "capacityExceeded": "Reduce the adjustment to the remaining eligible amount."
+      "capacityExceeded": "Reduce the adjustment to the remaining eligible amount.",
+      "cashUnavailable": "This AlgaPay settlement cannot be refunded right now.",
+      "invalidSubmission": "Check the adjustment details and provide a valid reason.",
+      "staleQuote": "The adjustment quote has changed. Refresh it and review the updated amounts.",
+      "submissionConflict": "This submission key was already used for a different adjustment.",
+      "submissionFailed": "The adjustment could not be reserved. Try again with the same submission key."
     },
     "alerts": {
       "openReviewQueue": "Open review queue",

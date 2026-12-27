@@ -1091,7 +1091,12 @@
       "disabled": "AlgaPay-Anpassungen sind für dieses Konto deaktiviert.",
       "noCapacity": "Für diese Auswahl steht bei dieser Zahlung kein anpassbarer Betrag zur Verfügung.",
       "mappingRequired": "Klären Sie den Anpassungsartikel sowie die Erlös- und Steuerzuordnungen, bevor Sie eine Vorschau anfordern.",
-      "capacityExceeded": "Reduzieren Sie die Anpassung auf den verbleibenden zulässigen Betrag."
+      "capacityExceeded": "Reduzieren Sie die Anpassung auf den verbleibenden zulässigen Betrag.",
+      "cashUnavailable": "Diese AlgaPay-Zahlung kann derzeit nicht erstattet werden.",
+      "invalidSubmission": "Prüfen Sie die Angaben zur Korrektur und geben Sie einen gültigen Grund an.",
+      "staleQuote": "Die Vorschau der Korrektur hat sich geändert. Aktualisieren Sie sie und prüfen Sie die neuen Beträge.",
+      "submissionConflict": "Dieser Einreichungsschlüssel wurde bereits für eine andere Korrektur verwendet.",
+      "submissionFailed": "Die Korrektur konnte nicht reserviert werden. Versuchen Sie es erneut mit demselben Einreichungsschlüssel."
     },
     "alerts": {
       "openReviewQueue": "Prüfwarteschlange öffnen",

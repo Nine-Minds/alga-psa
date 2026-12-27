@@ -171,9 +171,24 @@ function violations(found: Scope[], allowances: Allowance[]): string[] {
 
 /**
  * Readers that show named conversations on purpose, having applied the conversation's own access
- * rule. Empty: later slices add theirs here, never to the exemptions below.
+ * rule.
  */
-const CONVERSATION_AWARE_READERS: Allowance[] = [];
+const CONVERSATION_AWARE_READERS: Allowance[] = [
+  {
+    file: 'packages/conversations/src/messages.ts',
+    scope: 'resolveReplyThread',
+    reads: 2,
+    guards: 0,
+    reason: 'Validates a published parent against the authorized named conversation, ticket and thread audience.',
+  },
+  {
+    file: 'packages/tickets/src/actions/ticketConversationActions.ts',
+    scope: 'getTicketConversation',
+    reads: 3,
+    guards: 0,
+    reason: 'Loads messages and their parents only after conversation access is resolved, under the authorized ticket and thread.',
+  },
+];
 
 // Why a read may see a named thread.
 const ONE_QUERY = 'One main-stream predicate covers the single query; the other names are its thread and root joins.';

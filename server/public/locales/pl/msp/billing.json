@@ -1091,7 +1091,12 @@
       "disabled": "Korekty AlgaPay są wyłączone dla tego konta.",
       "noCapacity": "W tej płatności nie ma kwoty dostępnej dla wybranej opcji.",
       "mappingRequired": "Sprawdź pozycję korekty oraz przypisania przychodów i podatków przed wyświetleniem podglądu.",
-      "capacityExceeded": "Zmniejsz korektę do pozostałej dopuszczalnej kwoty."
+      "capacityExceeded": "Zmniejsz korektę do pozostałej dopuszczalnej kwoty.",
+      "cashUnavailable": "Nie można teraz zwrócić tej płatności AlgaPay.",
+      "invalidSubmission": "Sprawdź dane korekty i podaj prawidłowy powód.",
+      "staleQuote": "Podgląd korekty uległ zmianie. Odśwież go i sprawdź nowe kwoty.",
+      "submissionConflict": "Tego klucza zgłoszenia użyto już w innej korekcie.",
+      "submissionFailed": "Nie udało się zarezerwować korekty. Spróbuj ponownie z tym samym kluczem zgłoszenia."
     },
     "alerts": {
       "openReviewQueue": "Otwórz kolejkę weryfikacji",
