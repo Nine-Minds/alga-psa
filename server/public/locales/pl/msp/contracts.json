@@ -1976,6 +1976,7 @@
       "enterHourlyRate": "Wprowadź stawkę godzinową",
       "hourlyRate": "Stawka godzinowa",
       "hourlyRatePerHour": "{{rate}}/godz.",
+      "inheritCatalogRate": "Pozostaw puste, aby użyć ceny katalogowej w walucie {{currency}}.",
       "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Usługi godzinowe",
       "selectServicePlaceholder": "Wybierz usługę",

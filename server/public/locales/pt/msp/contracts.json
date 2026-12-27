@@ -1972,6 +1972,7 @@
       "enterHourlyRate": "Insira a taxa horária",
       "hourlyRate": "Taxa horária",
       "hourlyRatePerHour": "{{rate}}/hora",
+      "inheritCatalogRate": "Deixe em branco para usar o preço do catálogo em {{currency}}.",
       "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Serviços por hora",
       "selectServicePlaceholder": "Selecione um serviço",

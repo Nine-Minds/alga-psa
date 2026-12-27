@@ -1972,6 +1972,7 @@
       "enterHourlyRate": "Ange timtaxan",
       "hourlyRate": "Timtaxa",
       "hourlyRatePerHour": "{{rate}}/timme",
+      "inheritCatalogRate": "Lämna tomt för att använda katalogpriset i {{currency}}.",
       "hourlyRatePlaceholder": "0,00",
       "hourlyServices": "Timdebiterade tjänster",
       "selectServicePlaceholder": "Välj en tjänst",

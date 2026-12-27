@@ -1972,6 +1972,7 @@
       "enterHourlyRate": "Stundensatz eingeben",
       "hourlyRate": "Stundensatz",
       "hourlyRatePerHour": "{{rate}}/Stunde",
+      "inheritCatalogRate": "Leer lassen, um den Katalogpreis in {{currency}} zu verwenden.",
       "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Stunden-Services",
       "selectServicePlaceholder": "Service auswählen",

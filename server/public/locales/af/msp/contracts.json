@@ -1972,6 +1972,7 @@
       "enterHourlyRate": "Voer die uurtarief in",
       "hourlyRate": "Uurtarief",
       "hourlyRatePerHour": "{{rate}}/uur",
+      "inheritCatalogRate": "Laat leeg om die katalogusprys in {{currency}} te gebruik.",
       "hourlyRatePlaceholder": "0,00",
       "hourlyServices": "Dienste per uur",
       "selectServicePlaceholder": "Kies ’n diens",
