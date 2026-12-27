@@ -19,7 +19,7 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { randomUUID } from 'node:crypto';
 import { cloneTemplateContractLine } from '@alga-psa/shared/billingClients/templateClone';
 import { resolveTemplateAmounts } from '@alga-psa/shared/billingClients/templateAmounts';
-import { ensureTemplateLineSnapshot } from '@alga-psa/billing/actions/contractLineMappingActions';
+import { ensureTemplateLineSnapshot } from '@alga-psa/billing/lib/billing/contractLineMappingSnapshot';
 
 
 let db: Knex;

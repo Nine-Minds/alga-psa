@@ -26,7 +26,7 @@ import ContractLineFixedConfig from '../models/contractLineFixedConfig';
 import ContractLinePreset from '../models/contractLinePreset';
 import ContractLinePresetFixedConfig from '../models/contractLinePresetFixedConfig';
 import ContractLinePresetService from '../models/contractLinePresetService';
-import { upsertBucketOverlayInTransaction } from '../actions/bucketOverlayActions';
+import { upsertBucketOverlayInTransaction } from '../lib/billing/bucketOverlayWrites';
 import { syncRecurringServicePeriodsForContractLine } from '../actions/recurringServicePeriodSync';
 import { copyPresetPrepaidBlockToLine } from './prepaidBlockConfigService';
 import { syncPrepaidBlockIssuancesForContractLine } from './prepaidBlockIssuanceSync';

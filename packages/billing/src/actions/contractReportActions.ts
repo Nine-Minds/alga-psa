@@ -1,8 +1,9 @@
-'use server'
+'use server';
+
+import { hasMspBillingPermission } from '../lib/billing/contractAuthorization';
 
 import { createTenantKnex, type TenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import type { RenewalWorkItemStatus } from '@alga-psa/types';
 import { blockOwnerAtDate } from '@alga-psa/shared/billingClients/hourBlockService';
 import { normalizeClientContract } from '@alga-psa/shared/billingClients/clientContracts';
@@ -251,7 +252,7 @@ const mapAssignmentStatusToRevenueStatus = (
  * Shows monthly recurring revenue and year-to-date billing by contract
  */
 export const getContractRevenueReport = withAuth(async (user, { tenant }): Promise<ContractRevenue[] | ActionPermissionError | ActionMessageError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {
@@ -362,7 +363,7 @@ export const getContractRevenueReport = withAuth(async (user, { tenant }): Promi
  * Track upcoming contract expirations and renewal opportunities
  */
 export const getContractExpirationReport = withAuth(async (user, { tenant }): Promise<ContractExpiration[] | ActionPermissionError | ActionMessageError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {
@@ -494,7 +495,7 @@ export const getContractExpirationReport = withAuth(async (user, { tenant }): Pr
  * Monitor bucket hours usage and identify overage situations
  */
 export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<BucketUsage[] | ActionPermissionError | ActionMessageError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {
@@ -650,7 +651,7 @@ export interface HourBlockUsage {
  * the report does not accumulate every block the tenant ever bought.
  */
 export const getHourBlockUsageReport = withAuth(async (user, { tenant }): Promise<HourBlockUsage[] | ActionPermissionError | ActionMessageError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {
@@ -723,7 +724,7 @@ export const getHourBlockUsageReport = withAuth(async (user, { tenant }): Promis
  * Get contract report summary statistics
  */
 export const getContractReportSummary = withAuth(async (user, { tenant }): Promise<ContractReportSummary | ActionPermissionError | ActionMessageError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {

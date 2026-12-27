@@ -9,7 +9,7 @@
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { hasPermission } from '@/lib/auth/rbac';
+import { hasApiContextPermission } from '@/lib/api/middleware/apiContextPermission';
 import { createTenantKnex } from '@/lib/db';
 import { withApiKeyAuth } from '@/lib/api/middleware/apiAuthMiddleware';
 import {
@@ -47,7 +47,7 @@ export async function PUT(
     if (!req.context?.user) throw new ForbiddenError('User context required');
 
     const { knex, tenant } = await createTenantKnex(req.context.tenant);
-    if (!(await hasPermission(req.context.user, 'system_settings', 'update', knex))) {
+    if (!(await hasApiContextPermission(req.context, 'system_settings', 'update', knex))) {
       throw new ForbiddenError('Permission denied: Cannot update RMM integrations');
     }
 

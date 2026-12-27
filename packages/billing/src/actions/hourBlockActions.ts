@@ -1,10 +1,11 @@
-'use server'
+'use server';
+
+import { hasMspBillingPermission } from '../lib/billing/contractAuthorization';
 
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { createTenantKnex, tenantDb, withTransaction, resolveTenantToday } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import type {
   IHourBlock,
   IHourBlockAllocation,
@@ -25,12 +26,9 @@ import {
 import { toCalendarDateString } from '@alga-psa/core';
 import { settleManualExpirationDate } from '../lib/hourBlockExpiration';
 import { generateInvoiceNumber } from './invoiceGeneration';
-import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
-import { resolveInvoiceBillingTerms, type InvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
+import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
+import { createHourBlockPurchaseInvoiceInternal } from '../services/hourBlockPurchaseInvoice';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
-import * as invoiceService from '../services/invoiceService';
-import { TaxService } from '../services/taxService';
-import { createPendingHourBlockForInvoiceCharge } from '../services/pendingHourBlockService';
 import {
   actionError,
   getErrorMessage,
@@ -173,127 +171,6 @@ function assertReason(reason: string | undefined, message: string): void {
   }
 }
 
-export interface CreateHourBlockPurchaseInvoiceInternalInput {
-  trx: Knex.Transaction;
-  tenant: string;
-  clientId: string;
-  serviceId: string;
-  hours: number;
-  hourlyRate: number;
-  expirationDate?: string | Date | null;
-  scopeServiceIds?: string[];
-  notes?: string | null;
-  client: DbRow;
-  service: DbRow;
-  currencyCode: string;
-  dueDate: string;
-  billingTerms?: InvoiceBillingTerms;
-  /**
-   * Invoice date (YYYY-MM-DD) the due date was derived from. When absent, the
-   * tenant-local today is resolved inside the transaction.
-   */
-  invoiceDate?: string;
-  taxSource: unknown;
-  invoiceNumber: string;
-  createdBy: string | null;
-  replenishmentBucketUsageId?: string | null;
-}
-
-/**
- * Shared invoice-backed hour-block core. Authenticated purchase actions and
- * system replenishment both use this so the pending-block lifecycle, tax,
- * source-line linkage, and audit inputs cannot drift apart.
- */
-export async function createHourBlockPurchaseInvoiceInternal(
-  input: CreateHourBlockPurchaseInvoiceInternalInput,
-): Promise<{ invoiceId: string; blockId: string; invoiceNumber: string }> {
-  const {
-    trx,
-    tenant,
-    clientId,
-    serviceId,
-    hours,
-    hourlyRate,
-    expirationDate,
-    scopeServiceIds,
-    notes,
-    client,
-    service,
-    currencyCode,
-    dueDate,
-    invoiceDate,
-    taxSource,
-    invoiceNumber,
-    createdBy,
-    replenishmentBucketUsageId,
-  } = input;
-  const sessionLike = { user: { id: createdBy } };
-  const invoiceId = uuidv4();
-  const totalMinutes = Math.round(hours * 60);
-  const purchaseAmount = Math.round(hours * hourlyRate);
-  const invoice = {
-    invoice_id: invoiceId,
-    tenant,
-    client_id: clientId,
-    invoice_date: invoiceDate ?? (await resolveTenantToday(trx, tenant)).toString(),
-    ...(input.billingTerms ? invoiceTermSnapshot(input.billingTerms) : { due_date: dueDate }),
-    invoice_number: invoiceNumber,
-    status: 'draft',
-    currency_code: currencyCode,
-    subtotal: 0,
-    tax: 0,
-    total_amount: 0,
-    credit_applied: 0,
-    is_manual: true,
-    is_prepayment: false,
-    credit_expiration_date: null,
-    tax_source: taxSource,
-  };
-  await tenantScopedTable(trx, tenant, 'invoices').insert(invoice);
-
-  await invoiceService.persistManualInvoiceCharges(
-    trx,
-    invoiceId,
-    [{
-      service_id: serviceId,
-      quantity: hours,
-      rate: hourlyRate,
-      description: `Prepaid hour block — ${service.service_name}`,
-      is_discount: false,
-    }],
-    client,
-    sessionLike as any,
-    tenant,
-  );
-
-  await invoiceService.calculateAndDistributeTax(trx, invoiceId, client, new TaxService(), tenant);
-  await invoiceService.updateInvoiceTotalsAndRecordTransaction(trx, invoiceId, client, tenant, invoiceNumber);
-
-  const purchaseLine = await tenantScopedTable(trx, tenant, 'invoice_charges')
-    .where({ invoice_id: invoiceId, tenant, service_id: serviceId })
-    .first();
-  if (!purchaseLine) throw new Error('Purchase invoice line not found after creation');
-
-  const { blockId } = await createPendingHourBlockForInvoiceCharge(trx, {
-    tenant,
-    clientId,
-    serviceId,
-    minutes: totalMinutes,
-    hourlyRate,
-    purchaseAmount,
-    currencyCode,
-    invoiceId,
-    invoiceChargeId: purchaseLine.item_id,
-    expirationDate,
-    scopeServiceIds,
-    sourceType: 'purchase',
-    replenishmentBucketUsageId,
-    createdBy,
-    notes,
-  });
-  return { invoiceId, blockId, invoiceNumber };
-}
-
 /**
  * Creates a draft purchase invoice for an hour block plus the linked `pending`
  * hour_blocks row. Finalizing the invoice flips the block to `active` and mints
@@ -307,7 +184,7 @@ export const createHourBlockPurchaseInvoice = withAuth(async (
   input: IHourBlockPurchaseInput,
 ): Promise<{ invoiceId: string; blockId: string; invoiceNumber: string } | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'create')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'create')) {
       throw new Error('Permission denied: Cannot create hour block purchase invoices');
     }
     const { clientId, serviceId, hours, hourlyRate, expirationDate, scopeServiceIds, notes } = input;
@@ -382,7 +259,7 @@ export const grantHourBlock = withAuth(async (
   input: IHourBlockGrantInput,
 ): Promise<IHourBlock | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'create')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'create')) {
       throw new Error('Permission denied: Cannot grant hour blocks');
     }
     const { clientId, serviceId, hours, hourlyRate, expirationDate, scopeServiceIds, reason, notes } = input;
@@ -467,7 +344,7 @@ export const adjustHourBlockRemaining = withAuth(async (
   reason: string,
 ): Promise<IHourBlock | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
       throw new Error('Permission denied: Cannot adjust hour blocks');
     }
     assertReason(reason, 'Reason is required for this operation');
@@ -524,7 +401,7 @@ export const updateHourBlockExpiration = withAuth(async (
   newDate: string | null,
 ): Promise<IHourBlock | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
       throw new Error('Permission denied: Cannot update hour block expiration');
     }
 
@@ -577,7 +454,7 @@ export const manuallyExpireHourBlock = withAuth(async (
   reason: string,
 ): Promise<IHourBlock | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
       throw new Error('Permission denied: Cannot expire hour blocks');
     }
     assertReason(reason, 'Reason is required for this operation');
@@ -649,7 +526,7 @@ export const voidHourBlock = withAuth(async (
   reason: string,
 ): Promise<IHourBlock | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
       throw new Error('Permission denied: Cannot void hour blocks');
     }
     assertReason(reason, 'Reason is required for this operation');
@@ -737,7 +614,7 @@ export const getHourBlockContractCoverage = withAuth(async (
   input: { clientId: string; serviceId: string; scopeServiceIds: string[]; expirationDate: string | null },
 ): Promise<{ unscoped: boolean; services: ServiceContractLineCoverage[] } | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       throw new Error('Permission denied: Cannot read hour blocks');
     }
     const { knex } = await createTenantKnex();
@@ -762,7 +639,7 @@ export const listHourBlocks = withAuth(async (
   clientId: string,
 ): Promise<IHourBlock[] | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       throw new Error('Permission denied: Cannot read hour blocks');
     }
 
@@ -873,7 +750,7 @@ export const getHourBlockDetail = withAuth(async (
   audit: IHourBlockAuditEntry[];
 } | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       throw new Error('Permission denied: Cannot read hour blocks');
     }
 
@@ -986,7 +863,7 @@ export const getAvailableHourBlockMinutesForClient = withAuth(async (
   serviceId?: string,
 ): Promise<number | HourBlockActionError> => {
   return withHourBlockActionErrors(async () => {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
       throw new Error('Permission denied: Cannot read hour blocks');
     }
     const { knex } = await createTenantKnex();

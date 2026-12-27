@@ -1,5 +1,7 @@
 'use server';
 
+import { hasMspBillingPermission } from '../lib/billing/contractAuthorization';
+
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { wizardLineBillingFrequency } from '../lib/wizardLineBillingFrequency';
 
@@ -94,9 +96,9 @@ import {
   IUserWithRoles,
 } from '@alga-psa/types';
 import {
-  BucketOverlayInput,
   upsertBucketOverlayInTransaction
-} from './bucketOverlayActions';
+} from '../lib/billing/bucketOverlayWrites';
+import type { BucketOverlayInput } from './bucketOverlayActions';
 import {
   captureCopiedLineAnalytics,
   ContractLinePresetCopyFailure,
@@ -109,7 +111,7 @@ import {
   assertMspContractBillingPermission,
   ContractScopeError,
 } from '../lib/billing/contractAuthorization';
-import { createBucketPoolInTransaction } from './bucketPoolActions';
+import { createBucketPoolInTransaction } from '../lib/billing/bucketPoolWrites';
 import { syncRecurringServicePeriodsForContract } from './recurringServicePeriodSync';
 import { syncPrepaidBlockIssuancesForContract } from '../services/prepaidBlockIssuanceSync';
 import { completeRenewalActivation } from '../services/renewalActivationService';
@@ -709,14 +711,11 @@ export const createContractTemplateFromWizard = withAuth(async (
   options?: { isDraft?: boolean }
 ): Promise<ContractWizardResult | ContractWizardActionError> => {
   const isDraft = options?.isDraft ?? false;
-  const isBypass = process.env.E2E_AUTH_BYPASS === 'true';
 
-  if (!isBypass) {
-    const canCreateBilling = await hasPermission(user, 'billing', 'create');
-    const canUpdateBilling = await hasPermission(user, 'billing', 'update');
-    if (!canCreateBilling || !canUpdateBilling) {
-      return permissionError('Permission denied: Cannot create billing templates', 'msp/contracts:errors.wizard.permissions.createTemplates');
-    }
+  const canCreateBilling = await hasMspBillingPermission(user, tenant, 'billing', 'create');
+  const canUpdateBilling = await hasMspBillingPermission(user, tenant, 'billing', 'update');
+  if (!canCreateBilling || !canUpdateBilling) {
+    return permissionError('Permission denied: Cannot create billing templates', 'msp/contracts:errors.wizard.permissions.createTemplates');
   }
 
   if (typeof submission.currency_code !== 'string' || !/^[A-Z]{3}$/.test(submission.currency_code) || !isSupportedCurrency(submission.currency_code)) {
@@ -2035,7 +2034,7 @@ async function runClientContractWizardSave(
       const templateAmounts = await resolveTemplateAmounts(trx, tenant, templateId, contractCurrency);
 
       const saveTemplateAmounts = submission.save_template_amounts === true && templateAmounts.source !== 'base';
-      if (saveTemplateAmounts && !(await hasPermission(user, 'billing', 'update', trx))) {
+      if (saveTemplateAmounts && !(await hasMspBillingPermission(user, tenant, 'billing', 'update', trx))) {
         throw new Error('Permission denied: Cannot save amounts to the contract template');
       }
 
@@ -2985,6 +2984,7 @@ export const checkTemplateNameExists = withAuth(async (
   { tenant },
   templateName: string
 ): Promise<boolean> => {
+  await assertMspContractBillingPermission(user, tenant, 'read', 'check contract template names');
   const { knex } = await createTenantKnex();
 
   const existingTemplate = await tenantDb(knex, tenant).table('contract_templates')
@@ -3002,7 +3002,7 @@ export const listContractTemplatesForWizard = withAuth(async (
   user,
   { tenant }
 ): Promise<TemplateOption[] | ContractWizardActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: Cannot list contract templates', 'msp/contracts:errors.wizard.permissions.listTemplates');
   }
   const { knex } = await createTenantKnex();
@@ -3136,7 +3136,7 @@ export const getContractTemplateLinesForClientWizard = withAuth(async (
   templateId: string,
   clientId?: string
 ): Promise<ClientTemplateLinesView | ContractWizardActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
     return permissionError('Permission denied: Cannot view contract template snapshot', 'msp/contracts:errors.wizard.permissions.viewSnapshot');
   }
   const { knex } = await createTenantKnex();
@@ -3176,7 +3176,7 @@ export const getContractTemplateLinesForClientWizard = withAuth(async (
     client_billing_cycle: clientBillingCycle,
     template_currency: amounts.template_currency,
     amount_source: amounts.source,
-    can_save_template_amounts: await hasPermission(user, 'billing', 'update'),
+    can_save_template_amounts: await hasMspBillingPermission(user, tenant, 'billing', 'update'),
     lines,
   };
 });
@@ -3286,12 +3286,10 @@ export const getDraftContractForResume = withAuth(async (
 ): Promise<DraftContractWizardData | ContractWizardActionError> => {
   const isBypass = process.env.E2E_AUTH_BYPASS === 'true';
 
-  if (!isBypass) {
-    const canCreateBilling = await hasPermission(user, 'billing', 'create');
-    const canUpdateBilling = await hasPermission(user, 'billing', 'update');
-    if (!canCreateBilling || !canUpdateBilling) {
-      return permissionError('Permission denied: Cannot resume billing contracts', 'msp/contracts:errors.wizard.permissions.resumeContracts');
-    }
+  const canCreateBilling = await hasMspBillingPermission(user, tenant, 'billing', 'create');
+  const canUpdateBilling = await hasMspBillingPermission(user, tenant, 'billing', 'update');
+  if (!canCreateBilling || !canUpdateBilling) {
+    return permissionError('Permission denied: Cannot resume billing contracts', 'msp/contracts:errors.wizard.permissions.resumeContracts');
   }
 
   const { knex } = await createTenantKnex();

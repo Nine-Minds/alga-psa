@@ -26,6 +26,7 @@ const makeBuilder = (table: string) => {
   });
   builder.select = vi.fn(() => table === 'client_contracts' ? Promise.resolve([]) : builder);
   builder.forUpdate = vi.fn(() => builder);
+  builder.forShare = vi.fn(() => builder);
   builder.first = vi.fn(async () => {
     if (table === 'contract_template_lines') return undefined;
     if (table === 'contract_lines') {
@@ -70,11 +71,15 @@ vi.mock('@alga-psa/db', () => ({
   withTransaction: (...args: unknown[]) => mocks.withTransaction(...args),
 }));
 
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: vi.fn(async () => ({ permits: async () => true })),
+}));
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: any) =>
     (...args: unknown[]) =>
-      fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      fn({ user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({

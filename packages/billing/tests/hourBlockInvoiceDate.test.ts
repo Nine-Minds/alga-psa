@@ -43,7 +43,7 @@ function makeTrx() {
   }) as any;
 }
 
-import { createHourBlockPurchaseInvoiceInternal } from '../src/actions/hourBlockActions';
+import { createHourBlockPurchaseInvoiceInternal } from '../src/services/hourBlockPurchaseInvoice';
 
 const baseInput = () => ({
   trx: makeTrx(),

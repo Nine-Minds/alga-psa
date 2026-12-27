@@ -172,7 +172,7 @@ export const NAMED_PERMISSION_GATES: ReadonlySet<string> = new Set([
   'assertTicketReadAllowed', 'assertQuoteReadAllowed', 'assertQuoteReadAllowedForMutation', 'assertRecordCreateAllowed',
   'assertProjectCreateAllowed', 'assertManualProductAccess', 'assertProductApiAccess', 'assertInternalReadAccess',
   'assertPsaOnlyTenantAccess', 'assertAccess', 'assertTierAccess', 'assertCanActOnBehalf', 'assertCanApproveSubject',
-  'withPermission', 'withAuthorizedAssetGroup',
+  'withPermission', 'withAuthorizedAssetGroup', 'mspBillingPermissionError',
 ]);
 
 export function isPermissionCheck(name: string): boolean {

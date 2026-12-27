@@ -7,14 +7,15 @@ const state = vi.hoisted(() => ({
   authorize: vi.fn(), periods: vi.fn(), blocks: vi.fn(),
 }));
 vi.mock('@alga-psa/auth/withAuth', () => ({
-  withAuth: (action: any) => (...args: any[]) => action({ user_id: 'user', tenant: 'tenant' }, { tenant: 'tenant' }, ...args),
+  withAuth: (action: any) => (...args: any[]) => action({ user_id: 'user', tenant: 'tenant', user_type: 'internal' }, { tenant: 'tenant' }, ...args),
 }));
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (action: any) => (...args: any[]) => action({ user_id: 'user', tenant: 'tenant' }, { tenant: 'tenant' }, ...args),
+  withAuth: (action: any) => (...args: any[]) => action({ user_id: 'user', tenant: 'tenant', user_type: 'internal' }, { tenant: 'tenant' }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
-vi.mock('../src/lib/billing/contractAuthorization', () => ({
+vi.mock('../src/lib/billing/contractAuthorization', async (original) => ({
+  ...await original<typeof import('../src/lib/billing/contractAuthorization')>(),
   assertContractLineMutationAuthorized: state.authorize,
   ContractScopeError: class extends Error {},
 }));

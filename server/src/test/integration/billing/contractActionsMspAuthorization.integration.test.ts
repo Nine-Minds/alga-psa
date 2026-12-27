@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { NextRequest } from 'next/server';
 
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../../test-utils/testMocks';
@@ -8,6 +9,7 @@ import { createSeatCatalog, createSeatClient, ensureFixtureTenant, tenantTable }
 
 const authState = vi.hoisted(() => ({
   userType: 'internal',
+  userId: '',
   tenantId: '',
   principalTenantId: '',
   clientId: '',
@@ -15,6 +17,7 @@ const authState = vi.hoisted(() => ({
   canCreate: true,
   canUpdate: true,
   canDelete: true,
+  billingSettings: true,
 }));
 
 let db: Knex;
@@ -30,7 +33,7 @@ let createClientContractFromWizard: typeof import('@alga-psa/billing/actions/con
 
 const withAuthMock = vi.hoisted(() => (action: (...args: any[]) => Promise<unknown>) => (...args: any[]) => action(
     {
-      user_id: 'contract-authz-test-user',
+      user_id: authState.userId,
       tenant: authState.principalTenantId || authState.tenantId,
       user_type: authState.userType,
       clientId: authState.clientId,
@@ -48,6 +51,7 @@ vi.mock('@alga-psa/auth', async () => {
 
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async (_user: unknown, _resource: string, action: string) => {
+    if (_resource === 'billing_settings' && !authState.billingSettings) return false;
     if (action === 'read') return authState.canRead;
     if (action === 'create') return authState.canCreate;
     if (action === 'update') return authState.canUpdate;
@@ -72,9 +76,13 @@ vi.mock('@alga-psa/db', async () => {
     ...actual,
     createTenantKnex: vi.fn(async () => ({ knex: db, tenant: authState.tenantId })),
     requireTenantId: vi.fn(async () => authState.tenantId),
-    runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn()),
   };
 });
+
+vi.mock('server/src/lib/db/db', async (original) => ({
+  ...await original<typeof import('server/src/lib/db/db')>(),
+  getConnection: async () => db,
+}));
 
 vi.mock('server/src/lib/tenant', () => ({
   getTenantForCurrentRequest: vi.fn(async () => authState.tenantId || null),
@@ -89,7 +97,13 @@ describe('MSP contract actions authorization boundary', () => {
     await db.migrate.latest();
     tenantId = await ensureFixtureTenant(db);
     authState.tenantId = tenantId;
-    setupCommonMocks({ tenantId, userId: 'contract-authz-test-user', permissionCheck: () => true });
+    const { createUser } = await import('../../../../test-utils/testDataFactory');
+    authState.userId = await createUser(db, tenantId);
+    setupCommonMocks({
+      tenantId,
+      userId: authState.userId,
+      permissionCheck: (_user, resource) => resource !== 'billing_settings' || authState.billingSettings,
+    });
     process.env.E2E_AUTH_BYPASS = 'false';
     const [service] = await createSeatCatalog(db, tenantId, [{ name: 'Contract Authz Service', rateCents: 12500 }]);
     serviceId = service.serviceId;
@@ -109,20 +123,25 @@ describe('MSP contract actions authorization boundary', () => {
     authState.userType = 'internal';
     authState.principalTenantId = tenantId;
     authState.clientId = clientId;
+    authState.billingSettings = true;
     authState.canRead = authState.canCreate = authState.canUpdate = authState.canDelete = true;
     process.env.E2E_AUTH_BYPASS = 'false';
-    setupCommonMocks({ tenantId, userId: 'contract-authz-test-user', permissionCheck: () => true });
+    setupCommonMocks({
+      tenantId,
+      userId: authState.userId,
+      permissionCheck: (_user, resource) => resource !== 'billing_settings' || authState.billingSettings,
+    });
   });
 
   afterAll(async () => {
     await db?.destroy();
   }, 180_000);
 
-  async function seedContract() {
+  async function seedContract(targetClientId = clientId) {
     authState.userType = 'internal';
     const result = await createClientContractFromWizard({
       contract_name: `Contract authz ${uuidv4().slice(0, 8)}`,
-      client_id: clientId,
+      client_id: targetClientId,
       start_date: '2025-02-01',
       end_date: '2026-12-31',
       billing_frequency: 'monthly',
@@ -193,13 +212,13 @@ describe('MSP contract actions authorization boundary', () => {
   it.each(rateMutations)('$name requires billing:update and permits a tenant-matched MSP', async ({ mutate }) => {
     const { contractId, lineId } = await seedContract();
     const before = await lineState(lineId);
-    setupCommonMocks({ tenantId, userId: 'contract-authz-test-user', permissionCheck: () => false });
+    setupCommonMocks({ tenantId, userId: authState.userId, permissionCheck: () => false });
     authState.canUpdate = false;
     expect(await mutate(contractId, lineId, 1)).toHaveProperty('permissionError');
     expect(await lineState(lineId)).toEqual(before);
 
     authState.canUpdate = true;
-    setupCommonMocks({ tenantId, userId: 'contract-authz-test-user', permissionCheck: () => true });
+    setupCommonMocks({ tenantId, userId: authState.userId, permissionCheck: () => true });
     const allowed = await mutate(contractId, lineId, 14900);
     if (allowed !== undefined) {
       expect(allowed).not.toHaveProperty('permissionError');
@@ -292,14 +311,14 @@ describe('MSP contract actions authorization boundary', () => {
     expect((contracts as any[]).some((contract) => contract.contract_id === contractId)).toBe(true);
 
     authState.canUpdate = false;
-    setupCommonMocks({ tenantId, userId: 'contract-authz-test-user', permissionCheck: (_user, _resource, action) => action !== 'update' });
+    setupCommonMocks({ tenantId, userId: authState.userId, permissionCheck: (_user, _resource, action) => action !== 'update' });
     const { hasPermission } = await import('@alga-psa/auth/rbac');
     expect(await hasPermission({} as any, 'billing', 'update')).toBe(false);
     expect(await updateContractLineRate(contractId, lineId, 13800)).toHaveProperty('permissionError');
     expect(await lineState(lineId)).toEqual(before);
 
     authState.canUpdate = true;
-    setupCommonMocks({ tenantId, userId: 'contract-authz-test-user', permissionCheck: () => true });
+    setupCommonMocks({ tenantId, userId: authState.userId, permissionCheck: () => true });
     const updated = await updateContractLineRate(contractId, lineId, 13800, 'arrears', 'Authorized update');
     expect(updated).toBeUndefined();
     const updatedLine = await lineState(lineId);
@@ -318,4 +337,149 @@ describe('MSP contract actions authorization boundary', () => {
     expect(await mutate(contractA.contractId, uuidv4(), 1)).toHaveProperty('actionError');
     expect(await lineState(contractB.lineId)).toEqual(before);
   }, 180_000);
+  it('blocks portal users from reading lines and all five tenant-wide reports', async () => {
+    await seedContract();
+    const { getContractLines } = await import('@alga-psa/billing/actions/contractLineAction');
+    const reports = await import('@alga-psa/billing/actions/contractReportActions');
+    const readers = [
+      getContractLines, reports.getContractRevenueReport, reports.getContractExpirationReport,
+      reports.getBucketUsageReport, reports.getHourBlockUsageReport, reports.getContractReportSummary,
+    ];
+    for (const canUpdate of [true, false]) {
+      authState.userType = 'client';
+      authState.canUpdate = canUpdate;
+      for (const read of readers) expect(await read()).toHaveProperty('permissionError');
+    }
+    authState.userType = 'service';
+    expect(await getContractLines()).toEqual(expect.arrayContaining([expect.objectContaining({ custom_rate: expect.anything() })]));
+    authState.userType = 'internal';
+    for (const read of readers.slice(1)) {
+      const result = await read();
+      expect(result).not.toHaveProperty('permissionError');
+      expect(result).not.toHaveProperty('actionError');
+    }
+  });
+
+  it('protects custom line creation and presets before any rows are written', async () => {
+    const { contractId } = await seedContract();
+    const presets = await import('@alga-psa/billing/actions/contractLinePresetActions');
+    const preset = await presets.createContractLinePreset({
+      preset_name: 'Protected preset',
+      contract_line_type: 'Fixed',
+      billing_frequency: 'monthly',
+    } as any);
+    expect(preset).toHaveProperty('preset_id');
+    const presetId = (preset as { preset_id: string }).preset_id;
+    await presets.updateContractLinePresetServices(presetId, [{ preset_id: presetId, service_id: serviceId, quantity: 1 } as any]);
+    const custom = {
+      contract_line_name: 'Custom line',
+      contract_line_type: 'Fixed' as const,
+      billing_frequency: 'monthly',
+      services: [{ service_id: serviceId, quantity: 1 }],
+    };
+    const snapshot = () => Promise.all([
+      'contract_lines', 'contract_line_services', 'contract_line_service_configuration', 'contract_line_presets',
+    ].map((table) => tenantTable(db, tenantId, table).count('* as count').first()));
+    const before = await snapshot();
+    authState.userType = 'client';
+    authState.clientId = (await createSeatClient(db, tenantId)).clientId;
+    expect(await presets.createCustomContractLine(contractId, custom)).toHaveProperty('permissionError');
+    expect(await presets.copyPresetToContractLine(contractId, presetId)).toHaveProperty('permissionError');
+    expect(await presets.getContractLinePresets()).toHaveProperty('permissionError');
+    expect(await presets.getContractLinePresetById(presetId)).toHaveProperty('permissionError');
+    expect(await snapshot()).toEqual(before);
+
+    authState.userType = 'internal';
+    authState.canRead = authState.canUpdate = authState.canDelete = false;
+    expect(await presets.copyPresetToContractLine(contractId, presetId)).toEqual(expect.any(String));
+    expect(await presets.createCustomContractLine(contractId, custom)).toEqual(expect.any(String));
+    expect(await snapshot()).not.toEqual(before);
+  });
+
+  it('keeps the client billing calendar and recurring periods intact on a portal denial', async () => {
+    const { clientId: cycleClientId } = await createSeatClient(db, tenantId);
+    await seedContract(cycleClientId);
+    const cycles = await import('@alga-psa/billing/actions/billingCycleActions');
+    const snapshot = () => Promise.all([
+      tenantTable(db, tenantId, 'clients').where({ client_id: cycleClientId }).first('billing_cycle'),
+      ...['client_billing_settings', 'client_billing_cycles', 'recurring_service_periods'].map(
+        (table) => tenantTable(db, tenantId, table).select(),
+      ),
+    ]);
+    const before = await snapshot();
+    authState.userType = 'client';
+    expect(await cycles.updateBillingCycle(cycleClientId, 'quarterly')).toHaveProperty('permissionError');
+    expect(await cycles.getBillingCycle(cycleClientId)).toHaveProperty('permissionError');
+    expect(await cycles.getAllBillingCycles()).toHaveProperty('permissionError');
+    expect(await cycles.createNextBillingCycle(cycleClientId)).toHaveProperty('permissionError');
+    expect(await snapshot()).toEqual(before);
+
+    authState.userType = 'internal';
+    expect(await cycles.updateBillingCycle(cycleClientId, 'quarterly')).toBeUndefined();
+    expect(await cycles.getBillingCycle(cycleClientId)).toBe('quarterly');
+  });
+
+  it('requires billing settings permissions for every document template action', async () => {
+    const actions = await import('@alga-psa/billing/actions/documentTemplateActions');
+    const type = 'sales-order';
+    const templateAst = { root: { id: 'root', type: 'document', children: [] } } as any;
+    const saved = await actions.saveDocumentTemplate(type, { name: 'Protected template', templateAst });
+    expect(saved).toHaveProperty('success', true);
+    const templateId = (saved as { template_id: string }).template_id;
+    const snapshot = () => Promise.all(['document_templates', 'document_template_assignments'].map(
+      (table) => db(table).where({ tenant: tenantId }).select(),
+    ));
+    const before = await snapshot();
+    for (const [userType, billingSettings] of [['client', true], ['internal', false]] as const) {
+      authState.userType = userType;
+      authState.billingSettings = billingSettings;
+      const denied = [
+        await actions.getDocumentTemplates(type),
+        await actions.saveDocumentTemplate(type, { template_id: templateId, name: 'Changed', templateAst }),
+        await actions.setDefaultDocumentTemplate(type, { templateSource: 'custom', templateId }),
+        await actions.clearClientDocumentTemplate(type, clientId),
+        await actions.deleteDocumentTemplate(type, templateId),
+        await actions.listExistingDocumentsForPreview(type),
+        await actions.runAuthoritativeTemplatePreview(type, templateAst),
+      ];
+      for (const result of denied) expect(result).toHaveProperty('permissionError');
+      expect(await snapshot()).toEqual(before);
+    }
+    authState.billingSettings = true;
+    expect(await actions.getDocumentTemplates(type)).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'Protected template' })]));
+  });
+
+
+  it('returns 403 for a restricted API-key context and preserves database state', async () => {
+    const { lineId, contractId } = await seedContract();
+    const { createUser } = await import('../../../../test-utils/testDataFactory');
+    const owner = await createUser(db, tenantId);
+    setupCommonMocks({
+      tenantId,
+      userId: owner,
+      permissionCheck: (subject) => subject.user_id !== owner,
+    });
+    const { ApiContractLineController } = await import('@/lib/api/controllers/ApiContractLineController');
+    const { handleApiError } = await import('@/lib/api/middleware/apiMiddleware');
+    const { setRequestContext } = await import('@/lib/api/utils/requestContext');
+    const controller = new ApiContractLineController();
+    const snapshot = () => Promise.all([
+      'contracts', 'contract_lines', 'contract_line_services', 'contract_line_service_configuration',
+    ].map((table) => tenantTable(db, tenantId, table).select()));
+    const before = await snapshot();
+    const params = Promise.resolve({ id: lineId, contractId, contractLineId: lineId, serviceId });
+
+    for (const [method, operation, body] of [
+      ['PUT', controller.update(), { is_active: false }],
+      ['DELETE', controller.bulkDeleteContractLines(), { contract_line_ids: [lineId] }],
+      ['DELETE', controller.bulkRemoveServicesFromContractLine(), { contract_line_id: lineId, service_ids: [serviceId] }],
+      ['PUT', controller.updateContractLineService(), { custom_rate: 77 }],
+    ] as const) {
+      const req = new NextRequest('http://localhost/api/v1/contract-lines', { method, body: JSON.stringify(body) });
+      setRequestContext(req, { tenant: tenantId, userId: owner, user: { user_id: owner, user_type: 'internal' } } as any);
+      expect((await operation(req, { params }).catch(handleApiError)).status).toBe(403);
+    }
+    expect(await snapshot()).toEqual(before);
+  });
+
 });

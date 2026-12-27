@@ -1,5 +1,7 @@
 'use server';
 
+import { hasMspBillingPermission, lockContractLineOwner } from '../lib/billing/contractAuthorization';
+
 /**
  * Rate review: the assisted reclassification pass for legacy `unreviewed`
  * contract-line rates (plan §1.4).
@@ -16,7 +18,6 @@ import { createTenantKnex } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   actionError,
   permissionError,
@@ -146,7 +147,7 @@ export const previewRateReclassification = withAuth(
     { tenant },
     options: { period?: RateReviewPeriod } = {},
   ): Promise<RateReviewPreview | RateReviewActionError> => {
-    if (!(await hasPermission(user, 'billing', 'read'))) {
+    if (!(await hasMspBillingPermission(user, tenant, 'billing', 'read'))) {
       return permissionError(
         'Permission denied: Cannot review contract rates',
         'msp/billing:errors.permissions.billingRead',
@@ -238,7 +239,7 @@ export const applyRateReclassification = withAuth(
     decisions: RateReviewDecision[],
     options: { period?: RateReviewPeriod } = {},
   ): Promise<RateReviewApplyResult | RateReviewActionError> => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
+    if (!(await hasMspBillingPermission(user, tenant, 'billing', 'update'))) {
       return permissionError(
         'Permission denied: Cannot reclassify contract rates',
         'msp/billing:errors.permissions.billingUpdate',
@@ -293,6 +294,7 @@ export const applyRateReclassification = withAuth(
             continue;
           }
 
+          await lockContractLineOwner(trx, tenant, bundle.contractLineId, 'live');
           if (decision.target === 'inherited') {
             await trx('contract_lines')
               .where({ tenant, contract_line_id: bundle.contractLineId })
@@ -340,7 +342,7 @@ export const previewContractLineRateReset = withAuth(
     contractLineId: string,
     options: { period?: RateReviewPeriod } = {},
   ): Promise<ContractLineRateResetPreview | RateReviewActionError> => {
-    if (!(await hasPermission(user, 'billing', 'read'))) {
+    if (!(await hasMspBillingPermission(user, tenant, 'billing', 'read'))) {
       return permissionError(
         'Permission denied: Cannot inspect contract rates',
         'msp/billing:errors.permissions.billingRead',
@@ -415,7 +417,7 @@ export const resetContractLineRateToStandard = withAuth(
     contractLineId: string,
     options: { period?: RateReviewPeriod } = {},
   ): Promise<RateReviewApplyResult | RateReviewActionError> => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
+    if (!(await hasMspBillingPermission(user, tenant, 'billing', 'update'))) {
       return permissionError(
         'Permission denied: Cannot reset contract rates',
         'msp/billing:errors.permissions.billingUpdate',
@@ -491,6 +493,7 @@ export const resetContractLineRateToStandard = withAuth(
           };
         }
 
+        await lockContractLineOwner(trx, tenant, contractLineId, 'live');
         await trx('contract_lines')
           .where({ tenant, contract_line_id: contractLineId })
           .update({ custom_rate: null, rate_provenance: 'inherited' });

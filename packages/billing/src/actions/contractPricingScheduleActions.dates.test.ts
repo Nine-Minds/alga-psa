@@ -41,7 +41,7 @@ const INVALID_DATE_ERROR = {
   messageKey: 'msp/contracts:errors.pricingSchedule.invalidDate',
 };
 
-const user = { user_id: 'user-1' };
+const user = { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' };
 const ctx = { tenant: 'tenant-1' };
 
 const storedRow = {

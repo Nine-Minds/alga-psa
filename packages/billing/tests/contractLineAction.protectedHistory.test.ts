@@ -14,8 +14,8 @@ vi.mock('@alga-psa/db', () => {
     const q: any = {
       where: vi.fn().mockReturnThis(), andWhere: vi.fn().mockReturnThis(), whereIn: vi.fn().mockReturnThis(),
       whereNot: vi.fn().mockReturnThis(),
-      whereNotNull: vi.fn().mockReturnThis(), forUpdate: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(), first: vi.fn(async () => table === 'contract_lines' ? state.currentLine : undefined),
+      whereNotNull: vi.fn().mockReturnThis(), forUpdate: vi.fn().mockReturnThis(), forShare: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(), first: vi.fn(async () => table === 'contract_lines' ? state.currentLine : table === 'contracts' ? { contract_id: 'contract-1' } : undefined),
       update: vi.fn((data: any) => ({
         returning: vi.fn(async () => {
           state.persisted(data);
@@ -55,7 +55,7 @@ vi.mock('@alga-psa/core/server', () => ({ deleteEntityWithValidation: vi.fn() })
 import { updateContractLine } from '../src/actions/contractLineAction';
 
 const invoke = updateContractLine as any;
-const user = { user_id: 'user-1' };
+const user = { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' };
 const ctx = { tenant: 'tenant-1' };
 const claimedPeriod = {
   lifecycle_state: 'locked', start: new Date('2026-06-01T00:00:00.000Z'), end: new Date('2026-07-01T00:00:00.000Z'),

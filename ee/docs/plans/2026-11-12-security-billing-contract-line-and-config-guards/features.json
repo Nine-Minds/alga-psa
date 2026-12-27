@@ -1,0 +1,500 @@
+[
+  {
+    "description": "Generalize the existing MSP contract-billing guard into one reusable MSP-principal permission guard: a tenant-matched internal/service principal holding the named MSP-audience permission (billing or billing_settings, any action); assertMspContractBillingPermission becomes a thin wrapper; add an action-layer adapter that maps the guard refusal to the standard permission action-error shape so actions that return (not throw) permission errors can use it.",
+    "prdRefs": [
+      "Shared mechanism > M1"
+    ],
+    "sourceCardId": null,
+    "category": "infrastructure",
+    "severity": "high",
+    "location": "packages/billing/src/lib/billing/contractAuthorization.ts: assertMspContractBillingPermission",
+    "suggestedFix": "Single guard module in the billing package: reject when user is missing, user.tenant != tenant, or !isMspPrincipalUserType(user.user_type); then require hasPermission(user, resource, action, trx). E2E_AUTH_BYPASS may skip only the permission lookup, never the principal/tenant check. Keep assertMspContractBillingPermission exported with the same behavior so contractActions.ts is unchanged.",
+    "id": "F001",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "Add a transactional contract-line write authorizer for actions that receive only a line id: under a row lock resolve the line (live contract line or template line) and its owning contract/template, require the MSP guard with the requested action, and fail with a not-found/permission refusal that does not reveal whether the id exists in another tenant.",
+    "prdRefs": [
+      "Shared mechanism > M2"
+    ],
+    "sourceCardId": null,
+    "category": "infrastructure",
+    "severity": "high",
+    "location": "packages/billing/src/lib/billing/contractAuthorization.ts (new export beside assertContractLineMutationAuthorized)",
+    "suggestedFix": "Generalize assertContractLineMutationAuthorized (which takes contractId + lineId and is used only by contractActions/contractLineMappingActions) into a variant that resolves the owner from the line id alone, using forShare on the owner and forUpdate on the line, for live and template lines; require tenant-matched MSP principal with billing:<action> before any write.",
+    "id": "F002",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "Extend the membership/configuration write classifier so one transactional function decides create vs update from existing rows under the line lock AND enforces the MSP-principal guard; export it for every configuration upsert action (usage, hourly, bucket, user-type rates, generic create/update) so none re-derives the permission from a pre-transaction read.",
+    "prdRefs": [
+      "Shared mechanism > M2"
+    ],
+    "sourceCardId": null,
+    "category": "infrastructure",
+    "severity": "high",
+    "location": "packages/billing/src/lib/billing/contractLineMembership.ts: authorizeMembershipWrite",
+    "suggestedFix": "authorizeMembershipWrite currently checks hasPermission only (no principal check). Call the shared MSP guard inside it, and add a sibling classifier for configuration-only upserts (existing config row => billing:update, absent => billing:create) that all upsert actions call inside their write transaction after the FOR UPDATE on the line.",
+    "id": "F003",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "Add a declarative operation-to-permission guard for ApiContractLineController: one helper wraps each handler with the required billing action (read/create/update/delete) using hasApiContextPermission (effective user AND via-principal must hold it), runs before body parsing/validation, and returns 403 through the standard ForbiddenError path.",
+    "prdRefs": [
+      "Shared mechanism > M3"
+    ],
+    "sourceCardId": null,
+    "category": "infrastructure",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiContractLineController.ts: requireBillingPermission and every handler factory",
+    "suggestedFix": "Replace the private requireBillingPermission (hasPermission(context.user)) with a guard built on hasApiContextPermission from server/src/lib/api/middleware/apiContextPermission.ts; expose a wrapper e.g. guarded(\"update\", handler) so each public operation declares its action once and aliases (legacy v1 names) inherit by delegation.",
+    "id": "F004",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "createCustomContractLine: require a tenant-matched MSP principal with billing:create, authorized inside the creation transaction before any row is inserted (line, contract attachment, service and rate configurations).",
+    "prdRefs": [
+      "Per-area > A. Contract-line authoring actions"
+    ],
+    "sourceCardId": "32e5e8c3-5e2d-5fc9-b92e-791f01494753",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "packages/billing/src/actions/contractLinePresetActions.ts#createCustomContractLine",
+    "location": "packages/billing/src/actions/contractLinePresetActions.ts:857 createCustomContractLine (permission check at ~869; ContractLine.create at ~935; contract attach ~956; service/rate configs ~981)",
+    "suggestedFix": "Authorize the target contract inside the creation transaction before inserting anything, requiring a tenant-matched MSP principal with billing:create. Centralize contract-line creation and attachment behind the same contract ownership boundary used for mutations.",
+    "id": "F005",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "updateContractLineService: authorize the parent line and its owning contract/template transactionally with the shared MSP contract-line authorizer before resolving or updating any service configuration (template and live branches); apply the same boundary to every service-membership and configuration mutation.",
+    "prdRefs": [
+      "Per-area > A. Contract-line authoring actions"
+    ],
+    "sourceCardId": "d01cc4c8-343a-571e-806e-ef0ac45d04b5",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "packages/billing/src/actions/contractLineServiceActions.ts#updateContractLineService",
+    "location": "packages/billing/src/actions/contractLineServiceActions.ts:321 updateContractLineService (sole check ~334; template write ~343-365; live write ~368-387)",
+    "suggestedFix": "Before resolving or updating a service configuration, transactionally authorize the parent line and its owning contract with the shared MSP contract-line authorizer. Apply the same boundary to every service-membership and configuration mutation.",
+    "id": "F006",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "getContractLines: make the tenant-wide line listing require a tenant-matched MSP principal with billing:read through the shared contract authorization layer; client-portal users must not enumerate lines, ids, rates or billing metadata. If client users need line data, provide a separate client-bound action (see the client-capability feature).",
+    "prdRefs": [
+      "Per-area > A. Contract-line authoring actions"
+    ],
+    "sourceCardId": "093ff06e-420c-55e7-ab97-f0a2c36e83ab",
+    "category": "tenant-scoping",
+    "severity": "high",
+    "fingerprint": "packages/billing/src/actions/contractLineAction.ts#getContractLines",
+    "location": "packages/billing/src/actions/contractLineAction.ts:55 getContractLines (check ~68; ContractLine.getAll ~72; model selects every contract_lines row in the tenant)",
+    "suggestedFix": "Make the tenant-wide action require a tenant-matched MSP principal through the shared contract authorization layer. If client users need line data, expose a separate action whose query joins client_contracts and enforces client_id = user.clientId.",
+    "id": "F007",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "updateContractLine: route the line-level mutation through one transactional authorizer that resolves the owning contract or template, verifies exact line membership, and requires a tenant-matched MSP principal with billing:update before any write (custom_rate and other fields).",
+    "prdRefs": [
+      "Per-area > A. Contract-line authoring actions"
+    ],
+    "sourceCardId": "093ff06e-420c-55e7-ab97-f0a2c36e83ab",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "packages/billing/src/actions/contractLineAction.ts#updateContractLine",
+    "location": "packages/billing/src/actions/contractLineAction.ts:213 updateContractLine (check ~226; updateContractLineInTransaction in lib/billing/contractLineUpdate.ts has only the system-managed-default guard)",
+    "suggestedFix": "Route every line-level mutation through one transactional authorizer that resolves the owning contract or template, verifies exact line membership, and requires a tenant-matched MSP principal with billing:update before any write.",
+    "id": "F008",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "updateBillingCycle: require an internal principal with the MSP-audience billing:update permission via the shared MSP action guard before reading client billing settings or invoking the cadence-change engine; any portal billing-schedule capability must be a separate action bound to the authenticated contact's client.",
+    "prdRefs": [
+      "Per-area > B. Billing cycle actions"
+    ],
+    "sourceCardId": "f8a5c452-9193-5dd9-9396-a1b4eec106ee",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "packages/billing/src/actions/billingCycleActions.ts#updateBillingCycle",
+    "location": "packages/billing/src/actions/billingCycleActions.ts:90 updateBillingCycle (check ~96; applyClientCadenceChange in shared/billingClients/applyClientCadenceChange.ts)",
+    "suggestedFix": "Require an internal principal with the MSP-audience billing:update permission through the shared MSP action guard. Keep any portal billing-schedule capability in a separate action bound to the authenticated contact's client.",
+    "id": "F009",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "getContractRevenueReport: make the report explicitly MSP-only through the shared principal-aware MSP guard; a client-facing report, if ever needed, is a separate action that derives the client from the authenticated contact and enforces it in every query.",
+    "prdRefs": [
+      "Per-area > C. Contract reports"
+    ],
+    "sourceCardId": "c1cef12b-44ae-51d5-8caf-713edf0dee58",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "packages/billing/src/actions/contractReportActions.ts#getContractRevenueReport",
+    "location": "packages/billing/src/actions/contractReportActions.ts:250 getContractRevenueReport (check ~251; unscoped client_contracts/contracts/clients/invoice query ~255-284)",
+    "suggestedFix": "Make this report explicitly MSP-only using the shared principal-aware MSP permission guard. If a client-facing report is needed, expose a separate action that derives the client's identity from the authenticated contact and enforces it in every query.",
+    "id": "F010",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "listCostRates: require an internal MSP principal holding MSP-audience billing:read through the shared MSP guard so a client permission of the same name is never accepted; applies to all cost-rate read and mutation actions.",
+    "prdRefs": [
+      "Per-area > D. Cost rates"
+    ],
+    "sourceCardId": "ac23ff52-69c7-5c36-be86-5275eb5ebb12",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "packages/billing/src/actions/costRateActions.ts#listCostRates",
+    "location": "packages/billing/src/actions/costRateActions.ts:105 listCostRates (check ~110; returns every internal user id/username/name/email/current rate/history)",
+    "suggestedFix": "Route MSP-side server actions through a reusable principal-aware authorization boundary that requires an internal user and an MSP-audience permission, rather than accepting a same-named client permission. Apply it to all cost-rate read and mutation actions.",
+    "id": "F011",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "upsertCostRate: require an internal principal holding MSP-audience billing:update through the shared MSP action guard; apply the same boundary to deleteCostRate and the cost-rate impact action so the whole mutation family is unreachable via client permissions.",
+    "prdRefs": [
+      "Per-area > D. Cost rates"
+    ],
+    "sourceCardId": "ac23ff52-69c7-5c36-be86-5275eb5ebb12",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "packages/billing/src/actions/costRateActions.ts#upsertCostRate",
+    "location": "packages/billing/src/actions/costRateActions.ts:157 upsertCostRate (check ~163; UserCostRate.upsert in models/userCostRate.ts:179-238)",
+    "suggestedFix": "Require an internal principal holding the MSP-audience billing:update permission through a shared MSP action guard. Apply the same boundary to deleteCostRate and the cost-rate impact action so the mutation family cannot be reached through client permissions.",
+    "id": "F012",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "ApiContractLineController.updatePlanService (PUT /contract-lines/{id}/services/{serviceId} and its legacy alias): enforce billing:update through the API-context guard before validating or delegating, so a key whose owner lacks billing:update gets 403 and the configuration is unchanged.",
+    "prdRefs": [
+      "Per-area > E. REST contract-line controller"
+    ],
+    "sourceCardId": "374cb5b3-7f8a-533b-8956-cbb0590c906b",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "server/src/lib/api/controllers/ApiContractLineController.ts#updatePlanService",
+    "location": "server/src/lib/api/controllers/ApiContractLineController.ts:329 updatePlanService (service writes via ContractLineService.updateConfiguration, services/ContractLineService.ts)",
+    "suggestedFix": "Apply API-context RBAC before every contract-line controller operation, using read/create/update/delete according to the mutation rather than authentication alone. Prefer a declarative route-to-permission wrapper using hasApiContextPermission so delegated-principal checks are preserved consistently. Add behavioral API tests proving a key whose owner lacks billing:update receives 403 and leaves the configuration unchanged.",
+    "id": "F013",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "bulkDeletePlans (DELETE|POST /contract-lines/bulk/delete and legacy alias bulkDeleteContractLines): require hasApiContextPermission(context, \"billing\", \"delete\") before validating or processing any line id, placed in the shared controller operation so every HTTP alias inherits it.",
+    "prdRefs": [
+      "Per-area > E. REST contract-line controller"
+    ],
+    "sourceCardId": "bc304885-7b30-5658-810c-898faee7a1bf",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "server/src/lib/api/controllers/ApiContractLineController.ts#bulkDeletePlans",
+    "location": "server/src/lib/api/controllers/ApiContractLineController.ts:912 (source card :925) bulkDeletePlans (service: ContractLineService.bulkDeleteContractLines deletes services, links and eligible lines)",
+    "suggestedFix": "Require hasApiContextPermission(context, \"billing\", \"delete\") before validating or processing line IDs, and place the permission requirement in the shared controller operation used by every HTTP alias.",
+    "id": "F014",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "bulkRemoveServicesFromPlan (DELETE|POST /contract-lines/bulk/remove-services and legacy alias): enforce billing:update through hasApiContextPermission before processing any requested removal, in the shared controller operation; the guard must sit outside the per-item try/catch so a denial is a 403, not a per-item error entry.",
+    "prdRefs": [
+      "Per-area > E. REST contract-line controller"
+    ],
+    "sourceCardId": "bc304885-7b30-5658-810c-898faee7a1bf",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "server/src/lib/api/controllers/ApiContractLineController.ts#bulkRemoveServicesFromPlan",
+    "location": "server/src/lib/api/controllers/ApiContractLineController.ts:973 (source card :989) bulkRemoveServicesFromPlan (per-item loop swallows errors into results[])",
+    "suggestedFix": "Enforce billing:update through hasApiContextPermission before processing any requested removal, with the guard in the shared controller operation so all route aliases inherit it.",
+    "id": "F015",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "upsertPlanServiceConfiguration: classify create vs update inside the write transaction under the contract-line lock; require billing:update when a configuration already exists and billing:create when it does not, so a create-only user cannot overwrite existing usage pricing, measurement mode or tiers; reuse the shared classifier across all configuration upsert actions.",
+    "prdRefs": [
+      "Per-area > A. Contract-line authoring actions"
+    ],
+    "sourceCardId": "3e63617c-05ca-528e-947b-73b9aaf1370d",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "packages/billing/src/actions/contractLineServiceConfigurationActions.ts#upsertPlanServiceConfiguration",
+    "location": "packages/billing/src/actions/contractLineServiceConfigurationActions.ts:439 (source card :415) upsertPlanServiceConfiguration (create-only check ~445; existing read ~451; updateConfiguration in the existing branch)",
+    "suggestedFix": "Move classification and authorization into the write transaction under the contract-line lock. Require billing:update when the configuration exists and billing:create when it does not. Reuse this shared classifier across all configuration upsert actions, with behavioral tests for create-only and update-only users.",
+    "id": "F016",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "ApiContractLineController.listContracts (GET /contracts): call the billing read guard before querying so an API-key owner without billing:read receives 403 and an authorized owner still succeeds.",
+    "prdRefs": [
+      "Per-area > E. REST contract-line controller"
+    ],
+    "sourceCardId": "cb3f78cd-a3b3-56ae-92e0-31d39c815926",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "server/src/lib/api/controllers/ApiContractLineController.ts#ApiContractLineController.listContracts",
+    "location": "server/src/lib/api/controllers/ApiContractLineController.ts:494 listContracts (no guard; getContract at ~607 does check billing:read)",
+    "suggestedFix": "Call requireBillingPermission(context, 'read') in listContracts before querying, and add a behavioral API test proving an authenticated API-key owner without billing:read receives 403 while an authorized owner succeeds.",
+    "id": "F017",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "ApiContractLineController.create and its sibling mutations (update, delete, add/remove contract line on a contract, activation, copy, template create, assign/unassign): enforce billing create/update/delete centrally per operation so no route can omit the check; verify no DB mutation after the 403.",
+    "prdRefs": [
+      "Per-area > E. REST contract-line controller"
+    ],
+    "sourceCardId": "cb3f78cd-a3b3-56ae-92e0-31d39c815926",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "server/src/lib/api/controllers/ApiContractLineController.ts#ApiContractLineController.create",
+    "location": "server/src/lib/api/controllers/ApiContractLineController.ts:233 create; also update/delete ~256-287 and addContractLine/removeContractLine ~547-580",
+    "suggestedFix": "Enforce billing read/create/update/delete centrally for every ApiContractLineController operation, mapping each HTTP action to the matching permission so individual routes cannot omit the check. Add behavioral API tests using an API-key owner without each permission and verify that no database mutation occurs after the 403.",
+    "id": "F018",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "ApiContractLineController as a whole: central RBAC after API-key authentication for every operation (billing:read for reads, create for creation/assignment, update for updates/activation/unassignment, delete for deletion), covering the client-contract-line, contract, template, bulk, service-configuration and analytics aliases backed by this controller, with an explicit policy for service principals; behavioral tests prove restricted keys get 403 and authorized users keep access.",
+    "prdRefs": [
+      "Per-area > E. REST contract-line controller",
+      "Shared mechanism > M3"
+    ],
+    "sourceCardId": "0b1ef23b-ac1f-570e-bc26-667fa0b673a5",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "server/src/lib/api/controllers/ApiContractLineController.ts#ApiContractLineController",
+    "location": "server/src/lib/api/controllers/ApiContractLineController.ts:101 (source card :86) class ApiContractLineController (routes under server/src/app/api/v1/contract-lines, contracts, client-contract-lines, company-contract-lines, contract-line-templates use only withApiKeyRouteAuth)",
+    "suggestedFix": "Enforce RBAC centrally for every ApiContractLineController operation after API-key authentication: billing:read for reads, billing:create for creation/assignment, billing:update for updates/activation/unassignment, and billing:delete for deletion. Apply the same mapping to client-contract-line, contract, template, bulk, service-configuration, and analytics aliases backed by this controller, including an explicit authorization policy for service principals. Add behavioral API tests proving restricted API-key users receive 403 and appropriately authorized users retain access.",
+    "id": "F019",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "saveDocumentTemplate: require an MSP principal plus an MSP-only permission (billing_settings, which has no client-portal grant) instead of billing:update; same boundary for every template list, save, default, clear and delete action.",
+    "prdRefs": [
+      "Per-area > F. Document templates"
+    ],
+    "sourceCardId": "48655113-fbf3-51fe-9db4-d55d7ff23e1a",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "packages/billing/src/actions/documentTemplateActions.ts#saveDocumentTemplate",
+    "location": "packages/billing/src/actions/documentTemplateActions.ts:102 saveDocumentTemplate (check ~109; upsert in lib/document-templates/storage.ts:104-129; default selection lib/sales-order-template-ast/templateSelection.ts:29-43)",
+    "suggestedFix": "Require an MSP principal plus a dedicated MSP-only document-template or billing-settings permission for every template list, save, default, clear, and delete action. Do not reuse billing permissions that intentionally exist in the client portal.",
+    "id": "F020",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "ApiContractLineController.requireBillingPermission: replace hasPermission(context.user, ...) with the context-aware hasApiContextPermission so the impersonated human and the via service principal must both hold the billing permission; migrate every caller of the helper (contract get/update/delete, assignments) and add a test where the impersonated administrator has the permission but the principal does not (403).",
+    "prdRefs": [
+      "Shared mechanism > M3",
+      "Per-area > E. REST contract-line controller"
+    ],
+    "sourceCardId": "f03373e5-240c-5afa-b3b0-a0bd26a4066e",
+    "category": "authz",
+    "severity": "high",
+    "fingerprint": "server/src/lib/api/controllers/ApiContractLineController.ts#requireBillingPermission",
+    "location": "server/src/lib/api/controllers/ApiContractLineController.ts:587-597 requireBillingPermission (imports hasPermission from ../../auth/rbac); callers at ~530 and ~603-735",
+    "suggestedFix": "Replace every API-layer hasPermission(context.user, ...) call with one context-aware authorization function that always intersects the effective user and via principal. Migrate the listed handlers together and add behavioral coverage where the impersonated administrator has permission but the principal does not; each operation must return 403.",
+    "id": "F021",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "Cost-rate action family: apply the MSP guard to deleteCostRate and checkCostRateWorkedTimeImpact (and any other exported cost-rate action) so no action in the file accepts a client-audience permission.",
+    "prdRefs": [
+      "Per-area > D. Cost rates"
+    ],
+    "sourceCardId": "ac23ff52-69c7-5c36-be86-5275eb5ebb12",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/costRateActions.ts:186 deleteCostRate, :216 checkCostRateWorkedTimeImpact",
+    "suggestedFix": "Apply the same boundary to deleteCostRate and the cost-rate impact action so the mutation family cannot be reached through client permissions.",
+    "id": "F022",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "Contract report family: apply the MSP guard to getContractExpirationReport, getBucketUsageReport, getHourBlockUsageReport and getContractReportSummary, which share the unscoped billing:read check and tenant-wide queries of the revenue report.",
+    "prdRefs": [
+      "Per-area > C. Contract reports"
+    ],
+    "sourceCardId": "c1cef12b-44ae-51d5-8caf-713edf0dee58",
+    "category": "authz",
+    "severity": "high",
+    "verifyFirst": true,
+    "location": "packages/billing/src/actions/contractReportActions.ts:360, :496, :623, :690 (each checks only billing:read)",
+    "suggestedFix": "Make these reports explicitly MSP-only using the shared principal-aware MSP permission guard, as for getContractRevenueReport; confirm by reading each query that it is tenant-wide.",
+    "id": "F023",
+    "implemented": true
+  },
+  {
+    "description": "Billing-cycle action family: apply the MSP guard to the remaining billing-cycle actions (getBillingCycle, canCreateNextBillingCycle, getNextBillingCycleStatusForClients, createNextBillingCycle, removeBillingCycle, hardDeleteBillingCycle, reverseRecurringInvoice, hardDeleteRecurringInvoice, invoiced-cycle and recurring-history readers, getAllBillingCycles) after confirming none is reached from the client portal.",
+    "prdRefs": [
+      "Per-area > B. Billing cycle actions"
+    ],
+    "sourceCardId": "f8a5c452-9193-5dd9-9396-a1b4eec106ee",
+    "category": "authz",
+    "severity": "high",
+    "verifyFirst": true,
+    "location": "packages/billing/src/actions/billingCycleActions.ts (billing:read/create/delete checks at ~72, 138, 195, 261, 379, 419, 709, 724, 744, 941, 955, 972)",
+    "suggestedFix": "Require an internal principal with the MSP-audience permission through the shared MSP action guard for every MSP billing action; keep any portal billing-schedule capability in a separate action bound to the authenticated contact's client.",
+    "id": "F024",
+    "implemented": true
+  },
+  {
+    "description": "Document-template action family: apply the MSP principal + billing_settings guard to getDocumentTemplates, setDefaultDocumentTemplate, clearClientDocumentTemplate, deleteDocumentTemplate, listExistingDocumentsForPreview and runAuthoritativeTemplatePreview (keeping their additional sales_order read checks).",
+    "prdRefs": [
+      "Per-area > F. Document templates"
+    ],
+    "sourceCardId": "48655113-fbf3-51fe-9db4-d55d7ff23e1a",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/documentTemplateActions.ts:70, :139, :217, :234, :261, :319",
+    "suggestedFix": "Require an MSP principal plus a dedicated MSP-only document-template or billing-settings permission for every template list, save, default, clear, and delete action. Do not reuse billing permissions that intentionally exist in the client portal.",
+    "id": "F025",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "Contract-line action family (contractLineAction.ts): apply the MSP guard and the transactional line authorizer to createContractLine, deleteContractLine, upsertContractLineTerms, hasContractLineProtectedHistory, getContractLineById, getCombinedFixedPlanConfiguration, getContractLineFixedConfig and updateContractLineFixedConfig, so no line-level read or write accepts client-scoped billing grants.",
+    "prdRefs": [
+      "Per-area > A. Contract-line authoring actions"
+    ],
+    "sourceCardId": "093ff06e-420c-55e7-ab97-f0a2c36e83ab",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/contractLineAction.ts:45, :88, :153, :270, :323, :402, :475, :511",
+    "suggestedFix": "Route every line-level mutation through one transactional authorizer that resolves the owning contract or template, verifies exact line membership, and requires a tenant-matched MSP principal with billing:update before any write; make reads MSP-only.",
+    "id": "F026",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "Contract-line preset actions: require the MSP guard on every preset action (list, get, create, update, delete, services, counts, fixed config) and authorize the target contract transactionally in copyPresetToContractLine before any insert, matching createCustomContractLine.",
+    "prdRefs": [
+      "Per-area > A. Contract-line authoring actions"
+    ],
+    "sourceCardId": "32e5e8c3-5e2d-5fc9-b92e-791f01494753",
+    "category": "authz",
+    "severity": "high",
+    "verifyFirst": true,
+    "location": "packages/billing/src/actions/contractLinePresetActions.ts:122-515 (billing checks via hasPermission only; copyPresetToContractLine:492 takes a caller-supplied contractId)",
+    "suggestedFix": "Authorize the target contract inside the creation transaction before inserting anything, requiring a tenant-matched MSP principal with billing:create; centralize creation and attachment behind the same ownership boundary.",
+    "id": "F027",
+    "implemented": true
+  },
+  {
+    "description": "Service-membership actions (contractLineServiceActions.ts): apply the MSP guard and transactional line authorizer to addServiceToContractLine (inside authorizeMembershipWrite), removeServiceFromContractLine, applyContractLineServiceMembershipChanges and the read actions that return line rates (getContractLineServices*, getContractLineService, getContractLineServicesWithConfigurations, getTemplateLineServicesWithConfigurations).",
+    "prdRefs": [
+      "Per-area > A. Contract-line authoring actions"
+    ],
+    "sourceCardId": "d01cc4c8-343a-571e-806e-ef0ac45d04b5",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/contractLineServiceActions.ts:141, :187, :226, :275, :425, :458, :505, :679",
+    "suggestedFix": "Apply the same boundary to every service-membership and configuration mutation.",
+    "id": "F028",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "Service-configuration actions (contractLineServiceConfigurationActions.ts): apply the MSP guard plus the shared create-vs-update classifier to createConfiguration, updateConfiguration, rebindConfiguration, deleteConfiguration, upsertPlanServiceHourlyConfiguration, upsertPlanServiceBucketConfigurationAction, upsertUserTypeRatesForConfig and the configuration readers; every upsert decides create/update inside the transaction.",
+    "prdRefs": [
+      "Per-area > A. Contract-line authoring actions"
+    ],
+    "sourceCardId": "3e63617c-05ca-528e-947b-73b9aaf1370d",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/contractLineServiceConfigurationActions.ts:136-568 (hourly/bucket/user-type upserts at ~326, ~354, ~548 also check create only)",
+    "suggestedFix": "Reuse this shared classifier across all configuration upsert actions, with behavioral tests for create-only and update-only users.",
+    "id": "F029",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "Sibling billing configuration actions: audit contractLineSaveAction, contractLineMappingActions (reads), contractLineUnitPricingActions, contractPricingScheduleActions, contractTemplatePriceSetActions, rateReviewActions, serviceRateTierActions, bucketOverlayActions, bucketPoolActions, hourBlockActions, prepaidBlockActions and contractWizardActions for the same client-grantable billing:* gap; guard those that edit or reveal contract-line rates/config (MSP-only) and record in the scratchpad any that are legitimately client-reachable and why.",
+    "prdRefs": [
+      "Per-area > A. Contract-line authoring actions",
+      "Risks"
+    ],
+    "sourceCardId": "093ff06e-420c-55e7-ab97-f0a2c36e83ab",
+    "category": "authz",
+    "severity": "high",
+    "verifyFirst": true,
+    "location": "packages/billing/src/actions/{contractLineSaveAction,contractLineMappingActions,contractLineUnitPricingActions,contractPricingScheduleActions,contractTemplatePriceSetActions,rateReviewActions,serviceRateTierActions,bucketOverlayActions,bucketPoolActions,hourBlockActions,prepaidBlockActions,contractWizardActions}.ts",
+    "suggestedFix": "Apply the same MSP-principal boundary to every line-level and rate/configuration action: one transactional authorizer for line mutations and an MSP guard for tenant-wide reads, so the family cannot be reached through client permissions.",
+    "id": "F030",
+    "implemented": true
+  },
+  {
+    "description": "Route-to-permission completeness check for the REST controller: every public operation factory on ApiContractLineController (including legacy alias methods) is registered in the operation-to-permission map; a contract test fails if a new operation is added without a declared permission.",
+    "prdRefs": [
+      "Shared mechanism > M3"
+    ],
+    "sourceCardId": "0b1ef23b-ac1f-570e-bc26-667fa0b673a5",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiContractLineController.ts (all operation factories ~153-1078) and server/src/app/api/v1/{contract-lines,contracts,client-contract-lines,company-contract-lines,contract-line-templates}/**/route.ts",
+    "suggestedFix": "Enforce RBAC centrally for every ApiContractLineController operation so individual routes cannot omit the check; apply the same mapping to every alias backed by this controller.",
+    "id": "F031",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "Other handlers named in the principal-intersection finding (ApiAssetAuditController.requireAssetPermission, ApiAssetCustodyController.requirePermission, ApiDocumentController.attach, RMM sync and device-sync routes): confirm whether the sibling security plans have migrated them to the context-aware permission helper; if not, migrate them with the same helper in this change and add the impersonated-admin/principal-lacks-permission test.",
+    "prdRefs": [
+      "Per-area > E. REST contract-line controller",
+      "Cross-plan coordination"
+    ],
+    "sourceCardId": "f03373e5-240c-5afa-b3b0-a0bd26a4066e",
+    "category": "authz",
+    "severity": "high",
+    "verifyFirst": true,
+    "location": "server/src/lib/api/controllers/ApiAssetAuditController.ts:44-56; ApiAssetCustodyController.ts:77-84; ApiDocumentController.ts:41-77; server/src/app/api/v1/integrations/rmm/[provider]/sync/route.ts:37-59; .../device-sync/route.ts:46-63",
+    "suggestedFix": "Replace every API-layer hasPermission(context.user, ...) call with one context-aware authorization function that always intersects the effective user and via principal. Migrate the listed handlers together and add behavioral coverage where the impersonated administrator has permission but the principal does not; each operation must return 403.",
+    "id": "F032",
+    "implemented": true
+  },
+  {
+    "description": "Existing unit/contract tests and fixtures for the guarded actions carry an internal user_type and a tenant-matching user so legitimate MSP callers still pass; no currently green MSP-path test is weakened to pass.",
+    "prdRefs": [
+      "Risks / ordering / rollout"
+    ],
+    "sourceCardId": null,
+    "category": "infrastructure",
+    "severity": "medium",
+    "location": "packages/billing/src/actions/costRateActions.test.ts; server/src/test/unit/{billingContractLineAction,billingCycleActions,contractReportActions.*}.test.ts; packages/billing/tests/*",
+    "suggestedFix": "Update mocked users to {user_type: \"internal\", tenant} where a guard now reads them; keep assertions on behavior.",
+    "id": "F033",
+    "implemented": true,
+    "verifyFirst": false
+  },
+  {
+    "description": "Client-portal capability check: confirm no client-portal surface consumes the now-MSP-only actions (grep found no consumer outside packages/billing); if one exists, replace it with a separate client-bound action that derives clientId from the authenticated contact and filters every query by it, and record the decision.",
+    "prdRefs": [
+      "Non-goals",
+      "Per-area"
+    ],
+    "sourceCardId": "093ff06e-420c-55e7-ab97-f0a2c36e83ab",
+    "category": "authz",
+    "severity": "medium",
+    "verifyFirst": true,
+    "location": "packages/client-portal/src/**; packages/clients/src/**; packages/billing/src/components/**",
+    "suggestedFix": "If client users need line data, expose a separate action whose query joins client_contracts and enforces client_id = user.clientId.",
+    "id": "F034",
+    "implemented": true
+  }
+]

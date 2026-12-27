@@ -46,8 +46,12 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: (...args: unknown[]) => mockHasPermission(...args),
 }));
 
-vi.mock('../src/actions/bucketOverlayActions', () => ({
-  upsertBucketOverlayInTransaction: (...args: unknown[]) => mockUpsertBucketOverlayInTransaction(...args),
+vi.mock('../src/lib/billing/contractLineMembership', () => ({
+  authorizeConfigurationUpsert: vi.fn(async () => ({ kind: 'live' })),
+}));
+
+vi.mock('../src/lib/billing/bucketOverlayWrites', () => ({
+  writeBucketOverlayInTransaction: (...args: unknown[]) => mockUpsertBucketOverlayInTransaction(...args),
 }));
 
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
@@ -57,7 +61,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 
 import { upsertPlanServiceBucketConfigurationAction } from '../src/actions/contractLineServiceConfigurationActions';
 
-const user = { user_id: 'user-1' };
+const user = { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' };
 
 describe('upsertPlanServiceBucketConfigurationAction success contract', () => {
   beforeEach(() => {
@@ -78,7 +82,6 @@ describe('upsertPlanServiceBucketConfigurationAction success contract', () => {
     expect(mockUpsertBucketOverlayInTransaction).toHaveBeenCalledWith(
       expect.anything(),
       'tenant-1',
-      user,
       'line-1',
       'service-1',
       {
@@ -89,6 +92,7 @@ describe('upsertPlanServiceBucketConfigurationAction success contract', () => {
       },
       null,
       null,
+      'configuration',
     );
   });
 

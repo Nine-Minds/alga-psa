@@ -248,7 +248,7 @@ async function asFullUser<T>(fn: () => Promise<T>): Promise<T> {
 describe('addServiceToContractLine authorizes against the rows it writes', () => {
   beforeAll(async () => {
     process.env.APP_ENV = process.env.APP_ENV || 'test';
-    process.env.E2E_AUTH_BYPASS = 'true';
+    process.env.E2E_AUTH_BYPASS = 'false';
 
     // This suite creates its own tenants. Avoid truncating every shard for unrelated dev seeds.
     db = await createTestDbConnection({ runSeeds: false });
@@ -363,7 +363,7 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
 
     // The same line id under another tenant is invisible: not found, not a classification.
     await expect(
-      db.transaction((trx) => authorizeMembershipWrite(trx, otherTenantId, createUser as any, lineId, serviceId)),
+      db.transaction((trx) => authorizeMembershipWrite(trx, otherTenantId, { ...createUser, tenant: otherTenantId } as any, lineId, serviceId)),
     ).rejects.toThrow(/not found/);
   }, 60_000);
 
@@ -881,7 +881,7 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     expect(Number((await templateConfig(lineId, serviceId)).quantity)).toBe(2);
     expect(Number((await liveConfig(lineId, serviceId)).quantity)).toBe(3);
     await db.transaction(trx => membership.applyContractLineServiceMembershipChangesInTransaction(
-      trx, tenantId, asUser(BOTH) as any, lineId, { additions: [], removals: [serviceId] }, 'live',
+      trx, tenantId, asUser([...BOTH, 'billing:delete']) as any, lineId, { additions: [], removals: [serviceId] }, 'live',
     ));
     expect(await liveMembership(lineId, serviceId)).toBeUndefined();
     // A missing live membership cannot give create-only access to an existing template one.
@@ -973,6 +973,131 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
       expect(sql.findIndex(statement => /contract_lines.*for update/i.test(statement))).toBeGreaterThan(billing);
     }
   }, 60_000);
+
+  it('resolves live and template ownership and gives foreign and missing ids the same refusal', async () => {
+    const { assertContractLineMutationById } = await import('@alga-psa/billing/lib/billing/contractAuthorization');
+    const live = await insertLiveLine();
+    const template = await insertTemplateLine();
+    const actor = asUser(UPDATE_ONLY) as any;
+    const foreignLineId = uuidv4();
+    await tenantDb(db, otherTenantId).table('contract_lines').insert({
+      tenant: otherTenantId, contract_line_id: foreignLineId, contract_line_name: 'Other tenant',
+      contract_line_type: 'Fixed', billing_frequency: 'monthly',
+    });
+    const authorize = (id: string, user = actor) => db.transaction((trx) =>
+      assertContractLineMutationById(trx, user, tenantId, id, 'update'));
+    await expect(authorize(live)).resolves.toMatchObject({ kind: 'live' });
+    await expect(authorize(template)).resolves.toMatchObject({ kind: 'template' });
+    for (const id of [uuidv4(), foreignLineId]) {
+      await expect(authorize(id)).rejects.toThrow('Contract line not found.');
+    }
+    await expect(authorize(live, { ...actor, user_type: 'client' })).rejects.toThrow('Permission denied');
+  });
+
+  it('refuses client rate and configuration writes and preserves their rows', async () => {
+    const lineId = await insertLiveLine();
+    const { serviceId } = await insertService('Protected service');
+    await asFullUser(() => addServiceToContractLine(lineId, serviceId, 1, 1500));
+    const { updateContractLine } = await import('@alga-psa/billing/actions/contractLineAction');
+    const { updateContractLineService, removeServiceFromContractLine } = await import('@alga-psa/billing/actions/contractLineServiceActions');
+    const configs = await import('@alga-psa/billing/actions/contractLineServiceConfigurationActions');
+    const config = await liveConfig(lineId, serviceId);
+    const snapshot = async () => [
+      await t('contract_lines').where({ contract_line_id: lineId }).first(),
+      await liveMembership(lineId, serviceId),
+      await liveConfig(lineId, serviceId),
+      await t('contract_line_service_fixed_config').where({ config_id: config.config_id }).first(),
+      await t('contract_line_service_rate_tiers').where({ config_id: config.config_id }).select(),
+    ];
+    const before = await snapshot();
+    authRef.user = { ...asUser([...BOTH, 'billing:delete']), user_type: 'client' };
+    for (const result of [
+      await updateContractLine(lineId, { custom_rate: 100 }),
+      await updateContractLineService(lineId, serviceId, { quantity: 9, customRate: 100 }),
+      await removeServiceFromContractLine(lineId, serviceId),
+      await configs.updateConfiguration(config.config_id, { quantity: 7 }),
+      await configs.deleteConfiguration(config.config_id),
+    ]) expect(result).toHaveProperty('permissionError');
+    expect(await snapshot()).toEqual(before);
+
+    authRef.user = asUser(['billing:update']);
+    expect(await updateContractLineService(lineId, serviceId, { quantity: 2, customRate: 1400 })).toBe(true);
+    expect(Number((await liveConfig(lineId, serviceId)).quantity)).toBe(2);
+  });
+
+  it.each(['usage', 'hourly', 'bucket'] as const)('classifies %s upserts from committed configuration state', async (kind) => {
+    const lineId = await insertLiveLine();
+    await t('contract_lines').where({ contract_line_id: lineId }).update({
+      contract_line_type: kind === 'usage' ? 'Usage' : 'Hourly',
+    });
+    const { serviceId } = await insertService(`New ${kind} configuration`);
+    const { serviceId: freshServiceId } = await insertService(`Second ${kind} configuration`);
+    const configs = await import('@alga-psa/billing/actions/contractLineServiceConfigurationActions');
+    const upsert = (id: string, rate: number) => runWithTenant(tenantId, async () => {
+      if (kind === 'usage') return configs.upsertPlanServiceConfiguration({
+        contractLineId: lineId,
+        serviceId: id,
+        base_rate: rate,
+        measurement_mode: rate === 2000 ? 'period_total' : undefined,
+        enable_tiered_pricing: true,
+        tiers: [{ min_quantity: 1, rate }],
+      });
+      if (kind === 'hourly') return configs.upsertPlanServiceHourlyConfiguration(lineId, id, { hourly_rate: rate });
+      return configs.upsertPlanServiceBucketConfigurationAction(lineId, id, { total_minutes: 60, overage_rate: rate });
+    });
+    const lineConfigs = () => t('contract_line_service_configuration')
+      .where({ contract_line_id: lineId }).select('config_id');
+    const snapshot = async () => {
+      if (kind === 'bucket') return t('contract_line_buckets').where({ contract_line_id: lineId }).select();
+      const configs = await t(kind === 'usage' ? 'contract_line_service_usage_config' : 'contract_line_service_hourly_configs')
+        .whereIn('config_id', lineConfigs()).select();
+      if (kind !== 'usage') return configs;
+      const tiers = await t('contract_line_service_rate_tiers').whereIn('config_id', lineConfigs()).select();
+      return configs.map((config) => ({ ...config, tiers: tiers.filter((tier) => tier.config_id === config.config_id) }));
+    };
+
+    authRef.user = asUser(['billing:create']);
+    const created = await upsert(serviceId, 1000);
+    expect(created).toEqual(kind === 'bucket' ? { configId: expect.any(String) } : expect.any(String));
+    const before = await snapshot();
+    expect(before).toHaveLength(1);
+    expect(await upsert(serviceId, 2000)).toHaveProperty('permissionError');
+    expect(await snapshot()).toEqual(before);
+
+    authRef.user = asUser(['billing:update']);
+    expect(await upsert(freshServiceId, 2000)).toHaveProperty('permissionError');
+    expect(await snapshot()).toEqual(before);
+    expect(await upsert(serviceId, 3000)).not.toHaveProperty('permissionError');
+    expect(await snapshot()).not.toEqual(before);
+  });
+
+  it('classifies replacement of stored user-type rates under the live line lock', async () => {
+    const lineId = await insertLiveLine();
+    await t('contract_lines').where({ contract_line_id: lineId }).update({ contract_line_type: 'Hourly' });
+    const { serviceId } = await insertService('Tiered labor');
+    const { serviceId: secondService } = await insertService('Other labor');
+    const configs = await import('@alga-psa/billing/actions/contractLineServiceConfigurationActions');
+    authRef.user = asUser(['billing:create']);
+    const create = (id: string) => runWithTenant(tenantId, () =>
+      configs.upsertPlanServiceHourlyConfiguration(lineId, id, { hourly_rate: 1250 }));
+    const configId = await create(serviceId) as string;
+    const secondConfig = await create(secondService) as string;
+    expect(configId).toEqual(expect.any(String));
+    expect(secondConfig).toEqual(expect.any(String));
+    const snapshot = () => t('user_type_rates').where({ config_id: configId }).select();
+    const rate = { user_type: 'internal', rate: 8000 } as any;
+    const setRates = (id: string, rates: typeof rate[]) => runWithTenant(tenantId, () =>
+      configs.upsertUserTypeRatesForConfig(id, rates));
+    expect(await setRates(configId, [rate])).toBeUndefined();
+    const before = await snapshot();
+    expect(before).toHaveLength(1);
+    expect(await setRates(configId, [])).toHaveProperty('permissionError');
+    expect(await snapshot()).toEqual(before);
+    authRef.user = asUser(['billing:update']);
+    expect(await setRates(secondConfig, [rate])).toHaveProperty('permissionError');
+    expect(await setRates(configId, [])).toBeUndefined();
+    expect(await snapshot()).toEqual([]);
+  });
 
   it('7. template line: a create-only user cannot rewrite an existing template configuration', async () => {
     const lineId = await insertTemplateLine();

@@ -18,7 +18,7 @@ function makeBuilder(table: string) {
   builder.orderByRaw = () => builder;
   builder.forUpdate = () => builder;
   builder.select = () => builder;
-  builder.forUpdate = () => builder;
+  builder.forShare = () => builder;
   builder.first = async () => matching()[0];
   builder.insert = async (row: Row) => {
     rows().push({ ...row });
@@ -50,7 +50,7 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: any) =>
     (...args: unknown[]) =>
-      fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      fn({ user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('../src/actions/contractLineServiceConfigurationActions', () => ({}));
@@ -59,8 +59,9 @@ const TENANT = 'tenant-1';
 
 function seed(lineType: string, service: Row = {}) {
   mocks.tables = {
+    contract_templates: [{ tenant: TENANT, template_id: 'template-1' }],
     contract_template_lines: [
-      { tenant: TENANT, template_line_id: 'tl-1', line_type: lineType, billing_frequency: 'monthly' },
+      { tenant: TENANT, template_line_id: 'tl-1', template_id: 'template-1', line_type: lineType, billing_frequency: 'monthly' },
     ],
     service_catalog: [
       { tenant: TENANT, service_id: 'svc-1', service_name: 'Svc', is_active: true, item_kind: 'service', default_rate: 12500, ...service },

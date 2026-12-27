@@ -22,7 +22,7 @@ const connection = {
 
 const hoisted = vi.hoisted(() => {
   const state = { db: null as any, tenant: '' };
-  const withAuthMock = (fn: any) => (...args: any[]) => fn({ user_id: 'u1', user_type: 'internal' }, { tenant: state.tenant }, ...args);
+  const withAuthMock = (fn: any) => (...args: any[]) => fn({ user_id: 'u1', user_type: 'internal', tenant: state.tenant }, { tenant: state.tenant }, ...args);
   return Object.assign(state, { withAuthMock });
 });
 const withAuthMock = hoisted.withAuthMock;

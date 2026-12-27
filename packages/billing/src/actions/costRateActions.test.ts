@@ -94,11 +94,27 @@ describe('cost rate actions', () => {
     seedTableMock([]);
   });
 
+  it.each(['Admin', 'Finance'])('refuses client %s even when client billing permissions are granted', async () => {
+    vi.mocked(hasPermission).mockResolvedValue(true);
+    const client = { user_id: 'contact-user', user_type: 'client', tenant: 'tenant-1' };
+    const context = { tenant: 'tenant-1' };
+    const input = { user_id: null, cost_rate: 5000, effective_from: '2026-01-01' };
+    for (const result of [
+      await callListCostRates(client, context),
+      await callUpsertCostRate(client, context, input),
+      await callDeleteCostRate(client, context, 'rate-1'),
+      await callCheckCostRateWorkedTimeImpact(client, context, input),
+    ]) expect(result).toHaveProperty('code', 'permission_denied');
+    expect(tableMock).not.toHaveBeenCalled();
+    expect(UserCostRate.upsert).not.toHaveBeenCalled();
+    expect(UserCostRate.delete).not.toHaveBeenCalled();
+  });
+
   it('requires billing.read to list cost rates', async () => {
     vi.mocked(hasPermission).mockResolvedValue(false);
 
     // Expected failures return typed errors since 4af6e76070 (#2892).
-    await expect(callListCostRates({ user_id: 'u1' }, { tenant: 'tenant-1' })).resolves.toEqual({
+    await expect(callListCostRates({ user_id: 'u1', tenant: 'tenant-1', user_type: 'internal' }, { tenant: 'tenant-1' })).resolves.toEqual({
       code: 'permission_denied',
       message: 'Permission denied: billing read required',
     });
@@ -108,7 +124,7 @@ describe('cost rate actions', () => {
     vi.mocked(hasPermission).mockResolvedValue(false);
 
     await expect(callUpsertCostRate(
-      { user_id: 'u1' },
+      { user_id: 'u1', tenant: 'tenant-1', user_type: 'internal' },
       { tenant: 'tenant-1' },
       { user_id: null, cost_rate: 5000, effective_from: '2026-01-01' }
     )).resolves.toEqual({
@@ -116,7 +132,7 @@ describe('cost rate actions', () => {
       message: 'Permission denied: billing update required',
     });
 
-    await expect(callDeleteCostRate({ user_id: 'u1' }, { tenant: 'tenant-1' }, 'rate-1')).resolves.toEqual({
+    await expect(callDeleteCostRate({ user_id: 'u1', tenant: 'tenant-1', user_type: 'internal' }, { tenant: 'tenant-1' }, 'rate-1')).resolves.toEqual({
       code: 'permission_denied',
       message: 'Permission denied: billing update required',
     });
@@ -135,7 +151,7 @@ describe('cost rate actions', () => {
       },
     ], 'EUR');
 
-    const result = await callListCostRates({ user_id: 'u1' }, { tenant: 'tenant-1' });
+    const result = await callListCostRates({ user_id: 'u1', tenant: 'tenant-1', user_type: 'internal' }, { tenant: 'tenant-1' });
 
     expect(tableMock).toHaveBeenCalledWith('users');
     const query = tableMock.mock.results[0]?.value;
@@ -160,7 +176,7 @@ describe('cost rate actions', () => {
     vi.mocked(UserCostRate.coversWorkedTime).mockResolvedValue(true);
 
     const result = await callCheckCostRateWorkedTimeImpact(
-      { user_id: 'u1' },
+      { user_id: 'u1', tenant: 'tenant-1', user_type: 'internal' },
       { tenant: 'tenant-1' },
       { user_id: 'user-1', effective_from: '2026-01-01', effective_to: '2026-01-31' }
     );

@@ -37,7 +37,7 @@ const CUSTOM_RATE_ERROR = {
   actionError: "Custom rate must be a non-negative integer amount in the currency's minor units",
 };
 
-const user = { user_id: 'user-1' };
+const user = { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' };
 const ctx = { tenant: 'tenant-1' };
 
 const existingSchedule = {

@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'u1' }, { tenant: 't1' }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'u1', tenant: 't1', user_type: 'internal' }, { tenant: 't1' }, ...args),
   getSession: vi.fn(),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));

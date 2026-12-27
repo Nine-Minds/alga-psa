@@ -1,0 +1,167 @@
+[
+  {
+    "id": "T001",
+    "description": "Unit: the shared MSP guard refuses a client user, a service/internal user from another tenant, and a missing user even when hasPermission would return true; allows internal and service principals holding the permission; E2E_AUTH_BYPASS skips only the permission lookup, never the principal/tenant check; the action-layer adapter maps refusals to the standard permission error shape.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB-backed: a client-portal Admin (client user holding client-scoped billing:create/read/update) calling createCustomContractLine against another client's contract is denied and leaves zero new contract_lines, contract_line_services and configuration rows; an MSP user with billing:create succeeds. Fails without the guard.",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F027"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB-backed: the transactional line authorizer resolves live and template lines under lock, refuses client principals, refuses ids from another tenant without revealing existence, and allows an MSP principal with the matching action.",
+    "implemented": true,
+    "featureIds": [
+      "F002"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "DB-backed: updateContractLineService, updateContractLine and the other line/service/config mutations called by a client Admin leave custom_rate, quantity, tiers and typeConfig unchanged and return the permission error; an MSP update-only user can still update.",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F008",
+      "F026",
+      "F028"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "DB-backed: upsertPlanServiceConfiguration (and the hourly/bucket/user-type upserts) with a create-only MSP user cannot change an existing configuration (rates, measurement mode, tiers unchanged) but can create a new one; an update-only user can modify an existing one but not create; the check happens under the line lock.",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F016",
+      "F029"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Action test: getContractLines returns the permission error (no rows, no ids, no rates) for a client Admin and a client Finance user and the full list for an MSP billing:read user.",
+    "implemented": true,
+    "featureIds": [
+      "F007"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB-backed: updateBillingCycle and the rest of the billing-cycle family called by a client Admin are denied; client_billing_settings, billing cycles and recurring_service_periods are unchanged; an MSP billing:update user succeeds.",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F024"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "Action tests: getContractRevenueReport and the expiration/bucket/hour-block/summary reports return the permission error for client Finance/Admin users (no client names, MRR or YTD totals) and data for MSP readers.",
+    "implemented": true,
+    "featureIds": [
+      "F010",
+      "F023"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Action tests: listCostRates, upsertCostRate, deleteCostRate and checkCostRateWorkedTimeImpact are denied for client principals holding client-scoped billing grants (no internal user emails/rates returned, no rows written/deleted) and still work for an MSP principal; the existing costRateActions tests keep passing with internal fixtures.",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F012",
+      "F022"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "Action tests: every document-template action (list, save, set default, clear, delete, preview helpers) denies a client Admin and an MSP user holding billing:update but not billing_settings; document_templates rows and the tenant default are unchanged; an MSP user with billing_settings succeeds.",
+    "implemented": true,
+    "featureIds": [
+      "F020",
+      "F025"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "API behavioral: table-driven over every ApiContractLineController operation, a key whose owner has no billing permissions gets 403 (read=GET, create=POST, update=PUT/activation/unassign, delete=DELETE/bulk) and no DB row changes; an owner with the matching permission keeps access (200/201). Covers listContracts, create, updatePlanService, contract and assignment routes.",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F013",
+      "F017",
+      "F018",
+      "F019"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "API behavioral: bulk delete and bulk remove-services return 403 for a key without billing:delete / billing:update on every alias (DELETE, POST, legacy contract-line-named routes) before the body is parsed, and nothing is deleted or removed; the guard is outside the per-item try/catch so it is not reported as a per-item failure.",
+    "implemented": true,
+    "featureIds": [
+      "F014",
+      "F015"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "API behavioral: with a service-principal key acting as an administrator who holds billing permissions but where the principal lacks them, contract get/update/delete and assignment operations return 403; when both hold the permission the operation succeeds.",
+    "implemented": true,
+    "featureIds": [
+      "F021"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Contract test: every operation factory on ApiContractLineController appears in the operation-to-permission map and every route file under the contract-line route directories calls a controller operation that is in the map; adding an unmapped operation fails the test.",
+    "implemented": true,
+    "featureIds": [
+      "F031"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Contract test: every exported server action in the guarded billing action files either invokes the MSP guard (directly or via the transactional authorizers) or is on an explicit, justified allowlist; covers preset, service-membership, configuration and sibling configuration action files.",
+    "implemented": true,
+    "featureIds": [
+      "F026",
+      "F027",
+      "F028",
+      "F029",
+      "F030"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "DB-backed: preset actions and copyPresetToContractLine called by a client Admin are denied with no contract_lines rows created and no preset exposed; an MSP user with billing:create can copy a preset onto a contract.",
+    "implemented": true,
+    "featureIds": [
+      "F027"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "Static/contract: no client-portal or client-facing package imports the now-MSP-only billing actions; existing MSP billing UI/unit tests pass with internal fixtures (no weakened assertions).",
+    "implemented": true,
+    "featureIds": [
+      "F033",
+      "F034"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "API behavioral for the sibling handlers named in the principal-intersection finding (ApiAssetAuditController.requireAssetPermission, ApiAssetCustodyController.requirePermission, ApiDocumentController.attach, RMM sync route and device-sync route): with a service-principal key acting as an administrator who holds the permission while the principal lacks it, each operation returns 403; when both hold it the operation succeeds. If a sibling plan has already migrated a handler to the context-aware helper, the test still runs against it to prove the migration (verify-first), and any handler not yet migrated is migrated in this change.",
+    "implemented": true,
+    "featureIds": [
+      "F032"
+    ]
+  }
+]

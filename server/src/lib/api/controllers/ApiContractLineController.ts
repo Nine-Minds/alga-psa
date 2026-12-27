@@ -86,10 +86,12 @@ import { z } from 'zod';
 import { createApiResponse, createErrorResponse, createPaginatedResponse } from '../utils/response';
 import { getHateoasLinks } from '../utils/hateoas';
 import { requireRequestContext } from '../utils/requestContext';
-import { hasPermission } from '../../auth/rbac';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { getConnection } from '../../db/db';
 import { ForbiddenError, NotFoundError, UnauthorizedError } from '../middleware/apiMiddleware';
+
+const BILLING_ACTIONS = ['read', 'create', 'update', 'delete'] as const;
+type BillingAction = typeof BILLING_ACTIONS[number];
 
 /** Reads a repeatable, comma-separated id list from the query string. */
 function idListParam(params: URLSearchParams, name: string): string[] | null {
@@ -106,6 +108,10 @@ export class ApiContractLineController {
 
   constructor() {
     this.contractLineService = new ContractLineService();
+  }
+
+  getPermissionRequirements(): Array<{ resource: string; action: BillingAction }> {
+    return BILLING_ACTIONS.map((action) => ({ resource: 'billing', action }));
   }
 
   /**
@@ -154,7 +160,7 @@ export class ApiContractLineController {
    * GET /api/v2/contract-lines - List contract lines
    */
   list() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('read', async (req: NextRequest): Promise<NextResponse> => {
       const query = Object.fromEntries(new URL(req.url).searchParams.entries());
       const context = requireRequestContext(req);
       
@@ -198,14 +204,14 @@ export class ApiContractLineController {
         limit: listOptions.limit,
         total: result.total
       });
-    };
+    });
   }
 
   /**
    * GET /api/v2/contract-lines/{id} - Get contract line details
    */
   getById() {
-    return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+    return this.guarded('read', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
       const url = new URL(req.url);
@@ -227,14 +233,14 @@ export class ApiContractLineController {
         ...plan,
         _links: getHateoasLinks('contract-line', plan.contract_line_id!)
       });
-    };
+    });
   }
 
   /**
    * POST /api/v2/contract-lines - Create new contract line
    */
   create() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('create', async (req: NextRequest): Promise<NextResponse> => {
       const data = await req.json();
       const context = requireRequestContext(req);
       
@@ -250,14 +256,14 @@ export class ApiContractLineController {
         ...plan,
         _links: getHateoasLinks('contract-line', plan.contract_line_id!)
       }, 201);
-    };
+    });
   }
 
   /**
    * PUT /api/v2/contract-lines/{id} - Update contract line
    */
   update() {
-    return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+    return this.guarded('update', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const data = await req.json();
       const requestContext = requireRequestContext(req);
@@ -274,42 +280,42 @@ export class ApiContractLineController {
         ...plan,
         _links: getHateoasLinks('contract-line', plan.contract_line_id!)
       });
-    };
+    });
   }
 
   /**
    * DELETE /api/v2/contract-lines/{id} - Delete contract line
    */
   delete() {
-    return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+    return this.guarded('delete', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
       
       await this.contractLineService.delete(params.id, requestContext);
       
       return new NextResponse(null, { status: 204 });
-    };
+    });
   }
 
   /**
    * GET /api/v2/contract-lines/{id}/services - Get plan services
    */
   getPlanServices() {
-    return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+    return this.guarded('read', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
       
       const services = await this.contractLineService.getPlanServices(params.id, requestContext);
       
       return createApiResponse(services);
-    };
+    });
   }
 
   /**
    * POST /api/v2/contract-lines/{id}/services - Add service to plan
    */
   addServiceToPlan() {
-    return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+    return this.guarded('create', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const data = await req.json();
       const requestContext = requireRequestContext(req);
@@ -323,14 +329,14 @@ export class ApiContractLineController {
       const serviceConfig = await this.contractLineService.addServiceToPlan(params.id, validation.data, requestContext);
       
       return createApiResponse(serviceConfig, 201);
-    };
+    });
   }
 
   /**
    * PUT /api/v2/contract-lines/{contractLineId}/services/{serviceId} - Update service in plan
    */
   updatePlanService() {
-    return async (req: NextRequest, context: { params: Promise<{ contractLineId: string; serviceId: string }> }): Promise<NextResponse> => {
+    return this.guarded('update', async (req: NextRequest, context: { params: Promise<{ contractLineId: string; serviceId: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const data = await req.json();
       const requestContext = requireRequestContext(req);
@@ -344,28 +350,28 @@ export class ApiContractLineController {
       const serviceConfig = await this.contractLineService.updatePlanService(params.contractLineId, params.serviceId, validation.data, requestContext);
       
       return createApiResponse(serviceConfig);
-    };
+    });
   }
 
   /**
    * DELETE /api/v2/contract-lines/{contractLineId}/services/{serviceId} - Remove service from plan
    */
   removeServiceFromPlan() {
-    return async (req: NextRequest, context: { params: Promise<{ contractLineId: string; serviceId: string }> }): Promise<NextResponse> => {
+    return this.guarded('delete', async (req: NextRequest, context: { params: Promise<{ contractLineId: string; serviceId: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
       
       await this.contractLineService.removeServiceFromPlan(params.contractLineId, params.serviceId, requestContext);
       
       return new NextResponse(null, { status: 204 });
-    };
+    });
   }
 
   /**
    * GET /api/v2/contract-lines/{id}/fixed-config - Get fixed plan configuration
    */
   getFixedPlanConfig() {
-    return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+    return this.guarded('read', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
       
@@ -376,14 +382,14 @@ export class ApiContractLineController {
       }
 
       return createApiResponse(config);
-    };
+    });
   }
 
   /**
    * PUT /api/v2/contract-lines/{id}/fixed-config - Update fixed plan configuration
    */
   upsertFixedPlanConfig() {
-    return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+    return this.guarded('create', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const data = await req.json();
       const requestContext = requireRequestContext(req);
@@ -397,28 +403,28 @@ export class ApiContractLineController {
       const config = await this.contractLineService.upsertFixedPlanConfig(params.id, validation.data, requestContext);
       
       return createApiResponse(config);
-    };
+    });
   }
 
   /**
    * GET /api/v2/contract-lines/{contractLineId}/services/{serviceId}/config - Get combined configuration
    */
   getCombinedFixedPlanConfig() {
-    return async (req: NextRequest, context: { params: Promise<{ contractLineId: string; serviceId: string }> }): Promise<NextResponse> => {
+    return this.guarded('read', async (req: NextRequest, context: { params: Promise<{ contractLineId: string; serviceId: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
       
       const config = await this.contractLineService.getCombinedFixedPlanConfig(params.contractLineId, params.serviceId, requestContext);
       
       return createApiResponse(config);
-    };
+    });
   }
 
   /**
    * PUT /api/v2/contract-lines/{id}/activation - Activate/deactivate plan
    */
   setPlanActivation() {
-    return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+    return this.guarded('update', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const data = await req.json();
       const requestContext = requireRequestContext(req);
@@ -432,14 +438,14 @@ export class ApiContractLineController {
       const plan = await this.contractLineService.setPlanActivation(params.id, validation.data, requestContext);
       
       return createApiResponse(plan);
-    };
+    });
   }
 
   /**
    * POST /api/v2/contract-lines/{id}/copy - Copy existing plan
    */
   copyPlan() {
-    return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+    return this.guarded('create', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const data = await req.json();
       const requestContext = requireRequestContext(req);
@@ -456,28 +462,28 @@ export class ApiContractLineController {
         ...newPlan,
         _links: getHateoasLinks('contract-line', newPlan.contract_line_id!)
       }, 201);
-    };
+    });
   }
 
   /**
    * GET /api/v2/contract-lines/{id}/analytics - Get plan analytics
    */
   getPlanAnalytics() {
-    return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+    return this.guarded('read', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
       
       const analytics = await this.contractLineService.getPlanAnalytics(params.id, requestContext);
       
       return createApiResponse(analytics);
-    };
+    });
   }
 
   /**
    * GET /api/v2/contract-lines/{id}/usage-metrics - Get usage metrics
    */
   getUsageMetrics() {
-    return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+    return this.guarded('read', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
       const url = new URL(req.url);
@@ -488,14 +494,14 @@ export class ApiContractLineController {
       const metrics = await this.contractLineService.getUsageMetrics(params.id, periodStart, periodEnd, requestContext);
       
       return createApiResponse(metrics);
-    };
+    });
   }
 
   /**
    * GET /api/v2/contracts - List client-owned contract headers
    */
   listContracts() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('read', async (req: NextRequest): Promise<NextResponse> => {
       const query = Object.fromEntries(new URL(req.url).searchParams.entries());
       const context = requireRequestContext(req);
       
@@ -520,17 +526,16 @@ export class ApiContractLineController {
         limit: listOptions.limit,
         total: result.total
       });
-    };
+    });
   }
 
   /**
    * POST /api/v2/contracts - Create a client-owned contract header
    */
   createContract() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('create', async (req: NextRequest): Promise<NextResponse> => {
       const data = await req.json();
       const context = requireRequestContext(req);
-      await this.requireBillingPermission(context, 'create');
       
       // Validate request body
       const validation = createContractSchema.safeParse(data);
@@ -541,14 +546,14 @@ export class ApiContractLineController {
       const contract = await this.contractLineService.createContract(validation.data, context);
       
       return createApiResponse(contract, 201);
-    };
+    });
   }
 
   /**
    * POST /api/v2/contracts/{contractId}/contract-lines - Add contract line
    */
   addContractLine() {
-    return async (req: NextRequest, context: { params: Promise<{ contractId: string }> }): Promise<NextResponse> => {
+    return this.guarded('create', async (req: NextRequest, context: { params: Promise<{ contractId: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const data = await req.json();
       const requestContext = requireRequestContext(req);
@@ -568,20 +573,30 @@ export class ApiContractLineController {
       );
       
       return createApiResponse(contractLineMapping, 201);
-    };
+    });
   }
 
   /**
    * DELETE /api/v2/contracts/{contractId}/contract-lines/{contractLineId} - Remove contract line
    */
   removeContractLine() {
-    return async (req: NextRequest, context: { params: Promise<{ contractId: string; contractLineId: string }> }): Promise<NextResponse> => {
+    return this.guarded('delete', async (req: NextRequest, context: { params: Promise<{ contractId: string; contractLineId: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
       
       await this.contractLineService.removeContractLine(params.contractId, params.contractLineId, requestContext);
       
       return new NextResponse(null, { status: 204 });
+    });
+  }
+
+  private guarded<Args extends unknown[]>(
+    action: BillingAction,
+    handler: (req: NextRequest, ...args: Args) => Promise<NextResponse>,
+  ) {
+    return async (req: NextRequest, ...args: Args): Promise<NextResponse> => {
+      await this.requireBillingPermission(requireRequestContext(req), action);
+      return handler(req, ...args);
     };
   }
 
@@ -590,7 +605,7 @@ export class ApiContractLineController {
    */
   private async requireBillingPermission(
     context: ReturnType<typeof requireRequestContext>,
-    action: 'read' | 'create' | 'update' | 'delete'
+    action: BillingAction
   ): Promise<void> {
     if (!context.user) {
       throw new UnauthorizedError('User context required');
@@ -605,9 +620,8 @@ export class ApiContractLineController {
    * GET /api/v1/contract-templates
    */
   listContractTemplates() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('read', async (req: NextRequest): Promise<NextResponse> => {
       const requestContext = requireRequestContext(req);
-      await this.requireBillingPermission(requestContext, 'read');
 
       const query = Object.fromEntries(new URL(req.url).searchParams.entries());
       const validation = contractTemplateListQuerySchema.safeParse(query);
@@ -621,37 +635,35 @@ export class ApiContractLineController {
         limit: validation.data.limit,
         total: result.total,
       });
-    };
+    });
   }
 
   /**
    * GET /api/v1/contract-templates/{templateId}
    */
   getContractTemplate() {
-    return async (
+    return this.guarded('read', async (
       req: NextRequest,
       context: { params: Promise<{ templateId: string }> },
     ): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
-      await this.requireBillingPermission(requestContext, 'read');
 
       const template = await this.contractLineService.getContractTemplate(params.templateId, requestContext);
       return createApiResponse(template);
-    };
+    });
   }
 
   /**
    * GET /api/v1/contract-templates/{templateId}/lines/{templateLineId}
    */
   getContractTemplateLine() {
-    return async (
+    return this.guarded('read', async (
       req: NextRequest,
       context: { params: Promise<{ templateId: string; templateLineId: string }> },
     ): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
-      await this.requireBillingPermission(requestContext, 'read');
 
       const line = await this.contractLineService.getContractTemplateLine(
         params.templateId,
@@ -659,20 +671,19 @@ export class ApiContractLineController {
         requestContext,
       );
       return createApiResponse(line);
-    };
+    });
   }
 
   /**
    * PUT|PATCH /api/v1/contract-templates/{templateId}/lines/{templateLineId}
    */
   updateContractTemplateLine() {
-    return async (
+    return this.guarded('update', async (
       req: NextRequest,
       context: { params: Promise<{ templateId: string; templateLineId: string }> },
     ): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
-      await this.requireBillingPermission(requestContext, 'update');
 
       const validation = updateContractTemplateLineSchema.safeParse(await req.json());
       if (!validation.success) {
@@ -686,73 +697,68 @@ export class ApiContractLineController {
         requestContext,
       );
       return createApiResponse(line);
-    };
+    });
   }
 
   /**
    * GET /api/v1/contracts/{contractId}
    */
   getContract() {
-    return async (req: NextRequest, context: { params: Promise<{ contractId: string }> }): Promise<NextResponse> => {
+    return this.guarded('read', async (req: NextRequest, context: { params: Promise<{ contractId: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
-      await this.requireBillingPermission(requestContext, 'read');
       const contract = await this.contractLineService.getContract(params.contractId, requestContext);
       return createApiResponse(contract);
-    };
+    });
   }
 
   /**
    * PUT|PATCH /api/v1/contracts/{contractId}
    */
   updateContract() {
-    return async (req: NextRequest, context: { params: Promise<{ contractId: string }> }): Promise<NextResponse> => {
+    return this.guarded('update', async (req: NextRequest, context: { params: Promise<{ contractId: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
-      await this.requireBillingPermission(requestContext, 'update');
       const validation = updateContractSchema.safeParse(await req.json());
       if (!validation.success) {
         return createErrorResponse('Invalid request data', 400, 'VALIDATION_ERROR', validation.error.issues);
       }
       const contract = await this.contractLineService.updateContract(params.contractId, validation.data, requestContext);
       return createApiResponse(contract);
-    };
+    });
   }
 
   /**
    * DELETE /api/v1/contracts/{contractId}
    */
   deleteContract() {
-    return async (req: NextRequest, context: { params: Promise<{ contractId: string }> }): Promise<NextResponse> => {
+    return this.guarded('delete', async (req: NextRequest, context: { params: Promise<{ contractId: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
-      await this.requireBillingPermission(requestContext, 'delete');
       await this.contractLineService.deleteContract(params.contractId, requestContext);
       return new NextResponse(null, { status: 204 });
-    };
+    });
   }
 
   /**
    * GET /api/v1/contracts/{contractId}/assignments
    */
   listContractAssignments() {
-    return async (req: NextRequest, context: { params: Promise<{ contractId: string }> }): Promise<NextResponse> => {
+    return this.guarded('read', async (req: NextRequest, context: { params: Promise<{ contractId: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
-      await this.requireBillingPermission(requestContext, 'read');
       const assignments = await this.contractLineService.listContractAssignments(params.contractId, requestContext);
       return createApiResponse(assignments);
-    };
+    });
   }
 
   /**
    * POST /api/v1/contracts/{contractId}/assignments
    */
   createContractAssignment() {
-    return async (req: NextRequest, context: { params: Promise<{ contractId: string }> }): Promise<NextResponse> => {
+    return this.guarded('create', async (req: NextRequest, context: { params: Promise<{ contractId: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
-      await this.requireBillingPermission(requestContext, 'create');
       const validation = createContractAssignmentSchema.safeParse(await req.json());
       if (!validation.success) {
         return createErrorResponse('Invalid request data', 400, 'VALIDATION_ERROR', validation.error.issues);
@@ -763,40 +769,38 @@ export class ApiContractLineController {
         requestContext
       );
       return createApiResponse(assignment, 201);
-    };
+    });
   }
 
   /**
    * GET /api/v1/contracts/{contractId}/assignments/{clientContractId}
    */
   getContractAssignment() {
-    return async (
+    return this.guarded('read', async (
       req: NextRequest,
       context: { params: Promise<{ contractId: string; clientContractId: string }> }
     ): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
-      await this.requireBillingPermission(requestContext, 'read');
       const assignments = await this.contractLineService.listContractAssignments(params.contractId, requestContext);
       const assignment = assignments.find((a) => a.client_contract_id === params.clientContractId);
       if (!assignment) {
         throw new NotFoundError('Client contract assignment not found');
       }
       return createApiResponse(assignment);
-    };
+    });
   }
 
   /**
    * PUT|PATCH /api/v1/contracts/{contractId}/assignments/{clientContractId}
    */
   updateContractAssignment() {
-    return async (
+    return this.guarded('update', async (
       req: NextRequest,
       context: { params: Promise<{ contractId: string; clientContractId: string }> }
     ): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
-      await this.requireBillingPermission(requestContext, 'update');
       const validation = updateContractAssignmentSchema.safeParse(await req.json());
       if (!validation.success) {
         return createErrorResponse('Invalid request data', 400, 'VALIDATION_ERROR', validation.error.issues);
@@ -808,30 +812,29 @@ export class ApiContractLineController {
         requestContext
       );
       return createApiResponse(assignment);
-    };
+    });
   }
 
   /**
    * DELETE /api/v1/contracts/{contractId}/assignments/{clientContractId}
    */
   deleteContractAssignment() {
-    return async (
+    return this.guarded('delete', async (
       req: NextRequest,
       context: { params: Promise<{ contractId: string; clientContractId: string }> }
     ): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
-      await this.requireBillingPermission(requestContext, 'delete');
       await this.contractLineService.deleteContractAssignment(params.contractId, params.clientContractId, requestContext);
       return new NextResponse(null, { status: 204 });
-    };
+    });
   }
 
   /**
    * GET /api/v2/client-contract-lines - List client contract line assignments
    */
   listClientContractLines() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('read', async (req: NextRequest): Promise<NextResponse> => {
       const query = Object.fromEntries(new URL(req.url).searchParams.entries());
       const context = requireRequestContext(req);
       
@@ -857,14 +860,14 @@ export class ApiContractLineController {
         limit: listOptions.limit,
         total: result.total
       });
-    };
+    });
   }
 
   /**
    * POST /api/v2/client-contract-lines - Assign plan to client
    */
   assignPlanToClient() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('create', async (req: NextRequest): Promise<NextResponse> => {
       const data = await req.json();
       const context = requireRequestContext(req);
       
@@ -877,28 +880,28 @@ export class ApiContractLineController {
       const assignment = await this.contractLineService.assignPlanToClient(validation.data, context);
       
       return createApiResponse(assignment, 201);
-    };
+    });
   }
 
   /**
    * DELETE /api/v2/client-contract-lines/{id} - Unassign plan from client
    */
   unassignPlanFromClient() {
-    return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+    return this.guarded('update', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
       
       await this.contractLineService.unassignPlanFromClient(params.id, requestContext);
       
       return new NextResponse(null, { status: 204 });
-    };
+    });
   }
 
   /**
    * POST /api/v2/plan-templates - Create plan template
    */
   createTemplate() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('create', async (req: NextRequest): Promise<NextResponse> => {
       const data = await req.json();
       const context = requireRequestContext(req);
       
@@ -911,14 +914,14 @@ export class ApiContractLineController {
       const template = await this.contractLineService.createTemplate(validation.data, context);
       
       return createApiResponse(template, 201);
-    };
+    });
   }
 
   /**
    * POST /api/v2/plan-templates/{id}/create-plan - Create plan from template
    */
   createFromTemplate() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('create', async (req: NextRequest): Promise<NextResponse> => {
       const requestContext = requireRequestContext(req);
       // The template id comes from the {id} path param (set by the route auth
       // wrapper) and takes precedence over any template_id in the body.
@@ -942,27 +945,27 @@ export class ApiContractLineController {
         ...plan,
         _links: getHateoasLinks('contract-line', plan.contract_line_id!)
       }, 201);
-    };
+    });
   }
 
   /**
    * GET /api/v2/billing-analytics/overview - Get billing overview analytics
    */
   getBillingOverviewAnalytics() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('read', async (req: NextRequest): Promise<NextResponse> => {
       const context = requireRequestContext(req);
       
       const analytics = await this.contractLineService.getBillingOverviewAnalytics(context);
       
       return createApiResponse(analytics);
-    };
+    });
   }
 
   /**
    * POST /api/v2/contract-lines/bulk/create - Bulk create plans
    */
   bulkCreatePlans() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('create', async (req: NextRequest): Promise<NextResponse> => {
       const data = await req.json();
       const context = requireRequestContext(req);
       
@@ -975,14 +978,14 @@ export class ApiContractLineController {
       const plans = await this.contractLineService.bulkCreateContractLines(validation.data, context);
       
       return createApiResponse(plans, 201, { count: plans.length });
-    };
+    });
   }
 
   /**
    * PUT /api/v2/contract-lines/bulk/update - Bulk update plans
    */
   bulkUpdatePlans() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('update', async (req: NextRequest): Promise<NextResponse> => {
       const data = await req.json();
       const context = requireRequestContext(req);
       
@@ -995,14 +998,14 @@ export class ApiContractLineController {
       const plans = await this.contractLineService.bulkUpdateContractLines(validation.data, context);
       
       return createApiResponse(plans, 200, { count: plans.length });
-    };
+    });
   }
 
   /**
    * DELETE|POST /api/v2/contract-lines/bulk/delete - Bulk delete plans
    */
   bulkDeletePlans() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('delete', async (req: NextRequest): Promise<NextResponse> => {
       const body = await this.readBulkBody(
         req,
         '{ "contract_line_ids": ["<uuid>", ...] } (a DELETE may instead pass ?contract_line_ids=<uuid>,<uuid>)',
@@ -1028,14 +1031,14 @@ export class ApiContractLineController {
         message: 'Plans deleted successfully',
         count: validation.data.contract_line_ids.length
       });
-    };
+    });
   }
 
   /**
    * POST /api/v2/contract-lines/bulk/add-services - Bulk add services to plan
    */
   bulkAddServicesToPlan() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('create', async (req: NextRequest): Promise<NextResponse> => {
       const data = await req.json();
       const context = requireRequestContext(req);
       
@@ -1056,14 +1059,14 @@ export class ApiContractLineController {
       }
       
       return createApiResponse(results, 200, { total: results.length });
-    };
+    });
   }
 
   /**
    * DELETE|POST /api/v2/contract-lines/bulk/remove-services - Bulk remove services from plan
    */
   bulkRemoveServicesFromPlan() {
-    return async (req: NextRequest): Promise<NextResponse> => {
+    return this.guarded('update', async (req: NextRequest): Promise<NextResponse> => {
       const body = await this.readBulkBody(
         req,
         '{ "contract_line_id": "<uuid>", "service_ids": ["<uuid>", ...] } (a DELETE may instead pass ?contract_line_id=<uuid>&service_ids=<uuid>,<uuid>)',
@@ -1097,7 +1100,7 @@ export class ApiContractLineController {
       }
       
       return createApiResponse(results, 200, { total: results.length });
-    };
+    });
   }
 
   // ---------------------------------------------------------------------------

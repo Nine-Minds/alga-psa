@@ -34,7 +34,7 @@ const legacyShared = enabled ? await import('@alga-psa/shared/billingClients/tem
 // The legacy clones take their amounts from the resolver instead of copying
 // template amount columns, so every caller resolves them for the target contract.
 const templateAmounts = enabled ? await import('@alga-psa/shared/billingClients/templateAmounts') : (null as any);
-const mappingActions = enabled ? await import('../src/actions/contractLineMappingActions') : (null as any);
+const mappingSnapshot = enabled ? await import('../src/lib/billing/contractLineMappingSnapshot') : (null as any);
 const configService = enabled ? await import('../src/services/prepaidBlockConfigService') : (null as any);
 
 const BLOCK = {
@@ -224,7 +224,7 @@ describe.runIf(enabled)('Prepaid Block config through template clone and snapsho
   it('ensureTemplateLineSnapshot (contractLineMappingActions copy) carries the block config', async () => {
     const lineId = await seedBlockLine();
     const templateId = await newTemplate();
-    await db.transaction((trx) => mappingActions.ensureTemplateLineSnapshot(trx, tenant, templateId, lineId));
+    await db.transaction((trx) => mappingSnapshot.ensureTemplateLineSnapshot(trx, tenant, templateId, lineId));
     const row = await db('contract_template_line_prepaid_blocks').where({ tenant, template_line_id: lineId }).first();
     expectCarried(row);
   });
@@ -241,7 +241,7 @@ describe.runIf(enabled)('Prepaid Block config through template clone and snapsho
     const lineId = await seedBlockLine();
     const templateId = await newTemplate();
     // The actions copy also snapshots the services, so the clone can resolve the sold-as service.
-    await db.transaction((trx) => mappingActions.ensureTemplateLineSnapshot(trx, tenant, templateId, lineId));
+    await db.transaction((trx) => mappingSnapshot.ensureTemplateLineSnapshot(trx, tenant, templateId, lineId));
     const templateLineId = lineId;
     const contractId = await newContract('GBP');
     const cloned = await db.transaction((trx) =>
