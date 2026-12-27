@@ -9,11 +9,11 @@ const helperSection = source.slice(
 );
 const assignmentHelperSection = source.slice(
   source.indexOf('async function generateTaskWbsCode'),
-  source.indexOf('async function canReadTickets')
+  source.indexOf('async function deleteFromTableIfExists')
 );
 const tagAuthHelperSection = source.slice(
   source.indexOf('async function ensureTagMappings'),
-  source.indexOf('async function createProjectReadAuthorizer')
+  source.indexOf('type WorkflowRecordAuthorizer')
 );
 const createTaskSection = source.slice(
   source.indexOf("id: 'projects.create_task'"),
@@ -94,16 +94,16 @@ describe('project workflow business operations tenant-scoped query contract', ()
   it('uses structural tenant scoping for tag and authorization helper roots', () => {
     expect(tagAuthHelperSection).toContain("tenantScopedTable(tx, 'tag_definitions')");
     expect(tagAuthHelperSection).toContain("tenantScopedTable(tx, 'tag_mappings')");
-    expect(tagAuthHelperSection).toContain("tenantScopedTable(tx, 'users')");
-    expect(tagAuthHelperSection).toContain("tenantScopedTable(tx, 'user_roles')");
-    expect(tagAuthHelperSection).toContain("tenantScopedTable(tx, 'team_members')");
+    expect(tagAuthHelperSection).toContain("tenantScopedTable(tx, 'users as u')");
+    expect(tagAuthHelperSection).toContain("tenantJoin(tx, users, 'contacts as c'");
+    expect(tagAuthHelperSection).toContain('resolveAuthorizationSubject(tx.trx');
     expect(tagAuthHelperSection).not.toContain(".where({ tenant: tx.tenantId");
     expect(tagAuthHelperSection).not.toContain("tx.trx('user_roles')");
     expect(tagAuthHelperSection).not.toContain("tx.trx('team_members')");
   });
 
   it('uses structural tenant scoping for create-task validation roots', () => {
-    expect(createTaskSection).toContain("tenantScopedTable(tx, 'projects')");
+    expect(createTaskSection).toContain('ensureProjectExists(ctx, tx, input.project_id)');
     expect(createTaskSection).toContain("tenantScopedTable(tx, 'project_phases')");
     expect(createTaskSection).toContain("tenantScopedTable(tx, 'teams')");
     expect(createTaskSection).toContain("tenantScopedTable(tx, 'users')");
@@ -170,7 +170,7 @@ describe('project workflow business operations tenant-scoped query contract', ()
     expect(duplicateTaskSection).toContain("tenantScopedTable(tx, 'task_checklist_items')");
     expect(duplicateTaskSection).toContain("tenantScopedTable(tx, 'task_resources')");
     expect(duplicateTaskSection).toContain("tenantScopedTable(tx, 'project_ticket_links')");
-    expect(duplicateTaskSection).toContain("tenantScopedTable(tx, 'tickets')");
+    expect(duplicateTaskSection).toContain('assertTicketLinksWritable(ctx, tx,');
     expect(duplicateTaskSection).not.toContain(".where({ tenant: tx.tenantId");
     expect(duplicateTaskSection).not.toContain("tx.trx('tickets').where({ tenant: tx.tenantId");
   });

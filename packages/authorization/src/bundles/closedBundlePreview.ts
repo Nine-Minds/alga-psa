@@ -1,5 +1,5 @@
 import { closedSourcesNotNaming } from '../kernel/closedBaseline';
-import { BUNDLE_RULE_RESOURCE_TYPES } from './catalog';
+import { BUNDLE_RULE_RESOURCE_TYPES, bundleRuleActionsForResource, type BundleRuleAction } from './catalog';
 
 /**
  * What a closed bundle will deny, for the editor's pre-publish preview.
@@ -10,9 +10,7 @@ import { BUNDLE_RULE_RESOURCE_TYPES } from './catalog';
  * `update` rule, for instance).
  */
 
-/** The actions a closed bundle is previewed over. `approve` is excluded: it exists only where a rule names it. */
-export const CLOSED_PREVIEW_ACTIONS = ['read', 'create', 'update', 'delete'] as const;
-export type ClosedPreviewAction = (typeof CLOSED_PREVIEW_ACTIONS)[number];
+export type ClosedPreviewAction = Exclude<BundleRuleAction, 'approve'>;
 
 export interface ClosedBundleDenialPreviewEntry {
   resourceType: string;
@@ -41,8 +39,9 @@ export function computeClosedBundleDenialPreview(
 
   const entries: ClosedBundleDenialPreviewEntry[] = [];
   for (const resourceType of catalog) {
-    const deniedActions = CLOSED_PREVIEW_ACTIONS.filter(
-      (action) => closedSourcesNotNaming([source], resourceType, action).length > 0
+    const deniedActions = bundleRuleActionsForResource(resourceType).filter(
+      (action): action is ClosedPreviewAction => action !== 'approve' &&
+        closedSourcesNotNaming([source], resourceType, action).length > 0
     );
     if (deniedActions.length === 0) continue;
     entries.push({

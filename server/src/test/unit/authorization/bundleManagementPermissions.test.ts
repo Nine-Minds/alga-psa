@@ -87,6 +87,16 @@ describe('authorization bundle management permission guards', () => {
     serviceMocks.listBundleRulesForRevision.mockResolvedValue([]);
   });
 
+  it('lets an administrator author task creation scope on projects', async () => {
+    const rule = { bundleId: 'bundle-1', resourceType: 'project', action: 'create_task', templateKey: 'selected_clients' };
+    await upsertAuthorizationBundleDraftRuleAction(rule);
+    expect(serviceMocks.upsertBundleRule).toHaveBeenCalledWith({}, expect.objectContaining(rule));
+    await expect(upsertAuthorizationBundleDraftRuleAction({ ...rule, resourceType: 'ticket' })).rejects.toThrow(
+      'This action is unavailable for the selected policy resource.'
+    );
+    expect(serviceMocks.upsertBundleRule).toHaveBeenCalledTimes(1);
+  });
+
   it('T026: blocks create/edit/publish/assignment/simulator actions when system_settings permission is missing', async () => {
     hasPermissionMock.mockResolvedValue(false);
 
