@@ -1,3 +1,4 @@
+import { catalogCostPolicyForApi } from './catalogCostPolicy';
 import type { IService } from '@/interfaces/billing.interfaces';
 import { normalizeGtin } from '@alga-psa/core';
 import { BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
@@ -169,12 +170,13 @@ export class ProductCatalogService extends BaseService<IService> {
     // Current price per currency in `prices`; future-dated rows in
     // `scheduled_prices` (same split as the service catalog and the model read
     // paths) so an API consumer cannot read a not-yet-effective rate.
+    const costPolicy = await catalogCostPolicyForApi(context, knex);
     let products = productsData.map((service: any) => {
       const { current, scheduled } = splitServicePricesByEffectiveDate(
         pricesByService[service.service_id] || [],
       );
       const primary = current.find((price: any) => Number(price.display_order ?? 0) === 0);
-      return { ...service, ...(primary ? { default_rate: Number(primary.rate) } : {}), prices: current, scheduled_prices: scheduled };
+      return costPolicy.project({ ...service, ...(primary ? { default_rate: Number(primary.rate) } : {}), prices: current, scheduled_prices: scheduled });
     });
 
     // Post-filter by is_license if specified
@@ -215,7 +217,8 @@ export class ProductCatalogService extends BaseService<IService> {
 
     const { current, scheduled } = splitServicePricesByEffectiveDate(prices);
     const primary = current.find((price: any) => Number(price.display_order ?? 0) === 0);
-    return { ...product, ...(primary ? { default_rate: Number(primary.rate) } : {}), prices: current, scheduled_prices: scheduled } as IService;
+    const costPolicy = await catalogCostPolicyForApi(context, knex);
+    return costPolicy.project({ ...product, ...(primary ? { default_rate: Number(primary.rate) } : {}), prices: current, scheduled_prices: scheduled } as IService);
   }
 
   async create(data: Partial<IService>, context: ServiceContext): Promise<IService> {

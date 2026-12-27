@@ -1,3 +1,4 @@
+import { catalogCostPolicyForApi } from './catalogCostPolicy';
 import type { IService } from '@/interfaces/billing.interfaces';
 import { BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
 import { resolveCatalogUnitForCreate, resolveCatalogUnitForUpdate } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
@@ -228,11 +229,12 @@ export class ServiceCatalogService extends BaseService<IService> {
     // future-dated rows are returned separately as `scheduled_prices` so a
     // consumer reading `prices[0]` cannot take an increase that has not
     // started yet.
+    const costPolicy = await catalogCostPolicyForApi(context, knex);
     const data = servicesData.map((service: any) => {
       const { current, scheduled } = splitServicePricesByEffectiveDate(
         pricesByService[service.service_id] || [],
       );
-      return { ...service, prices: current, scheduled_prices: scheduled };
+      return costPolicy.project({ ...service, prices: current, scheduled_prices: scheduled });
     });
 
     return { data, total };
@@ -262,7 +264,8 @@ export class ServiceCatalogService extends BaseService<IService> {
       .orderBy([{ column: 'display_order' }, { column: 'currency_code' }]);
 
     const { current, scheduled } = splitServicePricesByEffectiveDate(prices);
-    return { ...service, prices: current, scheduled_prices: scheduled } as IService;
+    const costPolicy = await catalogCostPolicyForApi(context, knex);
+    return costPolicy.project({ ...service, prices: current, scheduled_prices: scheduled } as IService);
   }
 
   async create(data: Partial<IService>, context: ServiceContext): Promise<IService> {
