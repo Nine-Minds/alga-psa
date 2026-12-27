@@ -694,11 +694,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Painel de controle do fluxo de trabalho",
-      "controlPanelDescription": "Gerencie programações, execuções, eventos e o catálogo de eventos.",
       "designerTitle": "Designer de fluxo de trabalho",
       "designerDescription": "Crie e mantenha automações de fluxo de trabalho.",
-      "editorTitle": "Editor de fluxo de trabalho",
-      "editorDescription": "Escolha um fluxo de trabalho para editar ou crie um novo fluxo de trabalho."
+      "editorTitle": "Editor de fluxo de trabalho"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +707,14 @@
         "deadLetter": "Carta morta"
       },
       "quota": {
-        "consumedLabel": "Consumido",
         "consumedUnit": "consumido",
         "loading": "Carregando...",
         "planLimit": "Limite {{limit}}",
-        "remainingLabel": "Restante",
         "remainingUnit": "restante",
         "resetsOn": "Reinicia {{date}}",
         "title": "Ações de fluxo de trabalho",
         "unavailable": "Indisponível",
         "unlimitedPlan": "Plano ilimitado",
-        "unlimitedRemaining": "Ilimitado",
         "unlimited": "Ilimitado"
       }
     },
@@ -3173,9 +3168,7 @@
       "entityName": "agendar"
     },
     "heading": {
-      "reflectionLabel": "Cronogramas de fluxo de trabalho",
-      "title": "Horários",
-      "description": "Gerencie agendas de fluxo de trabalho reutilizáveis ​​e suas cargas salvas."
+      "reflectionLabel": "Cronogramas de fluxo de trabalho"
     },
     "actions": {
       "new": "Nova programação",

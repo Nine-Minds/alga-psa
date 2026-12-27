@@ -1325,7 +1325,6 @@
         "renewing": "En renouvellement",
         "snoozed": "Reporté"
       },
-      "title": "Renouvellements à venir",
       "type": {
         "evergreen": "Reconduction tacite",
         "fixedTerm": "À durée déterminée"

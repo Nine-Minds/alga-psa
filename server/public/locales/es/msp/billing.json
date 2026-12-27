@@ -30,7 +30,6 @@
       "description": "Nuestro sistema de facturación renovado se encuentra actualmente en versión beta. Es posible que encuentre problemas o funciones incompletas. Agradecemos su paciencia mientras continuamos mejorando la experiencia."
     },
     "errorPrefix": "Error:",
-    "quoteTemplatesHeading": "Plantillas de cotización",
     "tabs": {
       "quotes": "Cotizaciones",
       "quoteLayouts": "Diseños de cotización",
@@ -143,7 +142,6 @@
     "bucketHoursOverview": "Resumen de las bolsas de horas",
     "bucketLoadError": "No se pudieron cargar los saldos de las bolsas de horas. Vuelva a intentarlo para ver los saldos actuales.",
     "retryBucketBalances": "Volver a cargar los saldos de horas",
-    "usageRecords": "Registros de uso",
     "actions": {
       "addUsage": "Agregar uso",
       "updateUsage": "Actualizar uso",
@@ -396,7 +394,6 @@
     }
   },
   "accountingExports": {
-    "title": "Exportaciones contables",
     "description": "Cree lotes de exportación, valide asignaciones y entregue archivos para importarlos manualmente a su sistema de contabilidad.",
     "table": {
       "batch": "Lote",
@@ -842,11 +839,6 @@
     "more": "y {{count}} más"
   },
   "payments": {
-    "header": {
-      "title": "Pagos de AlgaPay",
-      "description": "Supervise cobros, liquidaciones, estado de sincronización y conflictos de revisión, y gestione su conexión comercial de AlgaPay.",
-      "staffDescription": "Supervise cobros, liquidaciones, estado de sincronización y conflictos de conciliación de AlgaPay."
-    },
     "tabs": {
       "collections": "Cobros",
       "payouts": "Liquidaciones",
@@ -1500,7 +1492,6 @@
       "unmappedSubjects": "Elementos sin asignar o ambiguos",
       "expectedUnusedCapacity": "Capacidad no utilizada esperada"
     },
-    "title": "Cola de incidencias de facturación del marketplace",
     "varianceCodes": {
       "expected_pool_residual": "Remanente de grupo esperado",
       "expected_contracted_commitment": "Compromiso contractual esperado",

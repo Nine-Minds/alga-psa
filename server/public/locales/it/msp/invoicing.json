@@ -673,7 +673,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Periodi di servizio ricorrenti",
     "description": "Esamina le finestre ricorrenti di copertura delle fatture per una riga di contratto del cliente, risolvi i problemi relativi al motivo per cui il lavoro è o non è dovuto e controlla la cronologia fatturata collegata alle righe dei dettagli della fattura.",
     "fields": {
       "scheduleSelect": "Scegli un programma",
@@ -817,8 +816,6 @@
     }
   },
   "billingCycles": {
-    "title": "Cicli di fatturazione",
-    "tooltip": "Configura le pianificazioni di fatturazione dei clienti e visualizza in anteprima le finestre di fatturazione create per i servizi ricorrenti in base alla cadenza del cliente.",
     "description": "Le pianificazioni di fatturazione cliente definiscono le finestre di fatturazione per le righe ricorrenti che fatturano in base alla pianificazione di fatturazione cliente. Le linee contratto-anniversario possono seguire la propria cadenza e non sono qui previste in anteprima.",
     "searchPlaceholder": "Cerca clienti...",
     "dateRange": "Intervallo di date del ciclo di fatturazione",
@@ -1139,7 +1136,6 @@
     }
   },
   "templates": {
-    "title": "Layout fattura",
     "columns": {
       "templateName": "Nome del modello",
       "type": "Tipo",
@@ -1461,7 +1457,6 @@
     }
   },
   "hub": {
-    "title": "Fatturazione",
     "tabs": {
       "generate": "Generare",
       "drafts": "Bozze",
@@ -3677,7 +3672,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Documento",
     "title": "Layout per {{type}}",
-    "description": "Progetta i layout usati per generare i PDF e le anteprime di {{type}}.",
     "availableLayouts": "Layout disponibili",
     "actions": {
       "newLayout": "Nuovo layout",

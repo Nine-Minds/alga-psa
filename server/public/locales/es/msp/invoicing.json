@@ -710,7 +710,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Períodos de servicio recurrentes",
     "description": "Revise las ventanas de cobertura de facturas recurrentes para una línea de contrato de cliente, solucione problemas por los cuales el trabajo vence o no e inspeccione el historial facturado vinculado a las filas de detalles de la factura.",
     "fields": {
       "scheduleSelect": "Elija un horario",
@@ -854,8 +853,6 @@
     }
   },
   "billingCycles": {
-    "title": "Ciclos de facturación",
-    "tooltip": "Configure los programas de facturación de los clientes y obtenga una vista previa de las ventanas de facturación que crean para los servicios recurrentes de cadencia del cliente.",
     "description": "Los cronogramas de facturación del cliente definen ventanas de facturación para líneas recurrentes que facturan en el cronograma de facturación del cliente. Las líneas de aniversario de contrato pueden seguir su propia cadencia y no se muestran aquí.",
     "searchPlaceholder": "Buscar clientes...",
     "dateRange": "Intervalo de fechas del ciclo de facturación",
@@ -1176,7 +1173,6 @@
     }
   },
   "templates": {
-    "title": "Diseños de factura",
     "columns": {
       "templateName": "Nombre de la plantilla",
       "type": "Tipo",
@@ -1498,7 +1494,6 @@
     }
   },
   "hub": {
-    "title": "Facturación",
     "tabs": {
       "generate": "Generar",
       "drafts": "Borradores",
@@ -3714,7 +3709,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Documento",
     "title": "Diseños de {{type}}",
-    "description": "Configure los diseños utilizados para generar los PDF y las vistas previas de {{type}}.",
     "availableLayouts": "Diseños disponibles",
     "actions": {
       "newLayout": "Nuevo diseño",

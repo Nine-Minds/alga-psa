@@ -1325,7 +1325,6 @@
         "renewing": "Verlängernd",
         "snoozed": "Zurückgestellt"
       },
-      "title": "Bevorstehende Verlängerungen",
       "type": {
         "evergreen": "Fortlaufend",
         "fixedTerm": "Befristet"

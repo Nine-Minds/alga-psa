@@ -694,11 +694,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Kontrollpanel för arbetsflöden",
-      "controlPanelDescription": "Hantera scheman, körningar, händelser och händelsekatalogen.",
       "designerTitle": "Arbetsflödesdesigner",
       "designerDescription": "Skapa och underhåll automatiserade arbetsflöden.",
-      "editorTitle": "Arbetsflödesredigerare",
-      "editorDescription": "Välj ett arbetsflöde att redigera eller skapa ett nytt."
+      "editorTitle": "Arbetsflödesredigerare"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +707,14 @@
         "deadLetter": "Felkö"
       },
       "quota": {
-        "consumedLabel": "Förbrukat",
         "consumedUnit": "förbrukade",
         "loading": "Läser in…",
         "planLimit": "Gräns: {{limit}}",
-        "remainingLabel": "Återstående",
         "remainingUnit": "återstående",
         "resetsOn": "Återställs {{date}}",
         "title": "Arbetsflödesåtgärder",
         "unavailable": "Inte tillgängligt",
         "unlimitedPlan": "Obegränsat abonnemang",
-        "unlimitedRemaining": "Obegränsat",
         "unlimited": "Obegränsat"
       }
     },
@@ -3173,9 +3168,7 @@
       "entityName": "schema"
     },
     "heading": {
-      "reflectionLabel": "Arbetsflödesscheman",
-      "title": "Scheman",
-      "description": "Hantera återanvändbara arbetsflödesscheman och deras sparade nyttolaster."
+      "reflectionLabel": "Arbetsflödesscheman"
     },
     "actions": {
       "new": "Nytt schema",

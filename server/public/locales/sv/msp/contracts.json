@@ -1325,7 +1325,6 @@
         "renewing": "Förnyas",
         "snoozed": "Uppskjuten"
       },
-      "title": "Kommande förnyelser",
       "type": {
         "evergreen": "Tillsvidare",
         "fixedTerm": "Tidsbegränsat"

@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Tjänsteförfrågningar",
-    "description": "Hantera utkast samt publicerade och arkiverade definitioner av tjänsteförfrågningar.",
     "showArchived": "Visa arkiverade",
     "showArchivedWithCount": "Visa arkiverade ({{count}})",
     "createBlank": "Skapa tom definition",

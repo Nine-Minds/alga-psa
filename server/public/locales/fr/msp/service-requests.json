@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Demandes de service",
-    "description": "Gérez les définitions de demandes de service en brouillon, publiées et archivées.",
     "showArchived": "Afficher les archivées",
     "showArchivedWithCount": "Afficher les archivées ({{count}})",
     "createBlank": "Créer un modèle vierge",

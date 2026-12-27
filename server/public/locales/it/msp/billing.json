@@ -30,7 +30,6 @@
       "description": "Il nostro sistema di fatturazione rinnovato è attualmente in versione beta. Potresti riscontrare problemi o funzionalità incomplete. Apprezziamo la tua pazienza mentre continuiamo a migliorare l'esperienza."
     },
     "errorPrefix": "Errore:",
-    "quoteTemplatesHeading": "Modelli di preventivo",
     "tabs": {
       "quotes": "Preventivi",
       "quoteLayouts": "Layout di preventivo",
@@ -143,7 +142,6 @@
     "bucketHoursOverview": "Panoramica dei pacchetti ore",
     "bucketLoadError": "Impossibile caricare i saldi dei pacchetti ore. Riprova per visualizzare i saldi attuali.",
     "retryBucketBalances": "Ricarica i saldi dei pacchetti ore",
-    "usageRecords": "Registrazioni di utilizzo",
     "actions": {
       "addUsage": "Aggiungi utilizzo",
       "updateUsage": "Aggiorna utilizzo",
@@ -396,7 +394,6 @@
     }
   },
   "accountingExports": {
-    "title": "Esportazioni contabili",
     "description": "Crea batch di esportazione, convalida le mappature e consegna file per l'importazione manuale nel tuo sistema contabile.",
     "table": {
       "batch": "Lotto",
@@ -842,11 +839,6 @@
     "more": "e altre {{count}}"
   },
   "payments": {
-    "header": {
-      "title": "Pagamenti AlgaPay",
-      "description": "Monitora incassi, accrediti, stato di sincronizzazione e conflitti di revisione, e gestisci la tua connessione esercente AlgaPay.",
-      "staffDescription": "Monitora incassi, accrediti, stato di sincronizzazione e conflitti di riconciliazione AlgaPay."
-    },
     "tabs": {
       "collections": "Incassi",
       "payouts": "Accrediti",
@@ -1500,7 +1492,6 @@
       "unmappedSubjects": "Elementi non mappati / ambigui",
       "expectedUnusedCapacity": "Capacità inutilizzata attesa"
     },
-    "title": "Coda anomalie di fatturazione marketplace",
     "varianceCodes": {
       "expected_pool_residual": "Residuo del pool atteso",
       "expected_contracted_commitment": "Impegno contrattuale atteso",

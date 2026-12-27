@@ -1325,7 +1325,6 @@
         "renewing": "Renovando",
         "snoozed": "Adiado"
       },
-      "title": "Próximas renovações",
       "type": {
         "evergreen": "Sempre-viva",
         "fixedTerm": "Prazo fixo"

@@ -694,11 +694,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Panel de control de flujos de trabajo",
-      "controlPanelDescription": "Gestione programaciones, ejecuciones, eventos y el catálogo de eventos.",
       "designerTitle": "Diseñador de flujos de trabajo",
       "designerDescription": "Cree y mantenga automatizaciones de flujos de trabajo.",
-      "editorTitle": "Editor de flujos de trabajo",
-      "editorDescription": "Elija un flujo de trabajo para editar o cree uno nuevo."
+      "editorTitle": "Editor de flujos de trabajo"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +707,14 @@
         "deadLetter": "Carta muerta"
       },
       "quota": {
-        "consumedLabel": "Consumidas",
         "consumedUnit": "consumidas",
         "loading": "Cargando...",
         "planLimit": "Límite de {{limit}}",
-        "remainingLabel": "Restantes",
         "remainingUnit": "restantes",
         "resetsOn": "Se restablece el {{date}}",
         "title": "Acciones del flujo de trabajo",
         "unavailable": "No disponible",
         "unlimitedPlan": "Plan ilimitado",
-        "unlimitedRemaining": "Ilimitado",
         "unlimited": "Ilimitado"
       }
     },
@@ -3295,9 +3290,7 @@
       "entityName": "programación"
     },
     "heading": {
-      "reflectionLabel": "Programaciones de flujo de trabajo",
-      "title": "Programaciones",
-      "description": "Gestione programaciones reutilizables y sus cargas útiles guardadas."
+      "reflectionLabel": "Programaciones de flujo de trabajo"
     },
     "actions": {
       "new": "Nueva programación",

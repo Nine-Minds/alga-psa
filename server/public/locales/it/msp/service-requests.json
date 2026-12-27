@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Richieste di servizio",
-    "description": "Gestisci le definizioni delle richieste di servizio in stato di bozza, pubblicate e archiviate.",
     "showArchived": "Mostra archiviate",
     "showArchivedWithCount": "Mostra archiviate ({{count}})",
     "createBlank": "Crea vuota",

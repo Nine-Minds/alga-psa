@@ -1325,7 +1325,6 @@
         "renewing": "Odnawiające",
         "snoozed": "Odłożone"
       },
-      "title": "Nadchodzące odnowienia",
       "type": {
         "evergreen": "Bezterminowa",
         "fixedTerm": "Terminowa"

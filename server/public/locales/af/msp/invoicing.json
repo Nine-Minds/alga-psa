@@ -673,7 +673,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Herhalende dienstydperke",
     "description": "Gaan die tydperke na wat herhalende fakture vir ’n kliëntkontrakreël dek. Bepaal waarom werk nou gefaktureer kan word of nog moet wag, en ondersoek die faktureringsgeskiedenis wat aan die faktuur se detailrye gekoppel is.",
     "fields": {
       "scheduleSelect": "Kies ’n skedule",
@@ -817,8 +816,6 @@
     }
   },
   "billingCycles": {
-    "title": "Faktureringsiklusse",
-    "tooltip": "Stel elke kliënt se faktureringskedule op. Bekyk dan die faktureringsvensters vir herhalende dienste wat dié skedule volg.",
     "description": "Die kliënt se faktureringskedule bepaal die faktureringsvensters vir herhalende reëls wat volgens dié skedule gefaktureer word. Reëls wat die kontrak se begindatum volg, kan hul eie frekwensie hê en verskyn nie in hierdie voorskou nie.",
     "searchPlaceholder": "Soek kliënte…",
     "dateRange": "Datumreeks van faktureringsiklus",
@@ -1139,7 +1136,6 @@
     }
   },
   "templates": {
-    "title": "Faktuuruitlegte",
     "columns": {
       "templateName": "Sjabloonnaam",
       "type": "Tipe",
@@ -1461,7 +1457,6 @@
     }
   },
   "hub": {
-    "title": "Fakturering",
     "tabs": {
       "generate": "Genereer",
       "drafts": "Konsepte",
@@ -3677,7 +3672,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Dokument",
     "title": "Uitlegte vir {{type}}",
-    "description": "Ontwerp die uitlegte vir PDF’s en voorskoue van die tipe {{type}}.",
     "availableLayouts": "Beskikbare uitlegte",
     "actions": {
       "newLayout": "Nuwe uitleg",

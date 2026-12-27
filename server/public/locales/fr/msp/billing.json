@@ -30,7 +30,6 @@
       "description": "Notre système de facturation remanié est actuellement en version bêta. Vous pouvez rencontrer des problèmes ou des fonctionnalités incomplètes. Nous apprécions votre patience alors que nous continuons à améliorer l’expérience."
     },
     "errorPrefix": "Erreur:",
-    "quoteTemplatesHeading": "Modèles de devis",
     "tabs": {
       "quotes": "Devis",
       "quoteLayouts": "Mises en page des devis",
@@ -143,7 +142,6 @@
     "bucketHoursOverview": "Aperçu du forfait d'heures",
     "bucketLoadError": "Impossible de charger les soldes des forfaits d’heures. Réessayez pour afficher les soldes actuels.",
     "retryBucketBalances": "Recharger les soldes des forfaits",
-    "usageRecords": "Enregistrements d'utilisation",
     "actions": {
       "addUsage": "Ajouter une utilisation",
       "updateUsage": "Mettre à jour l'utilisation",
@@ -396,7 +394,6 @@
     }
   },
   "accountingExports": {
-    "title": "Exportations comptables",
     "description": "Créez des lots d'exportation, validez les mappages et fournissez des fichiers pour une importation manuelle dans votre système comptable.",
     "table": {
       "batch": "Lot",
@@ -842,11 +839,6 @@
     "more": "et {{count}} de plus"
   },
   "payments": {
-    "header": {
-      "title": "Paiements AlgaPay",
-      "description": "Suivez les encaissements, les versements, l'état de synchronisation et les conflits à examiner, et gérez votre connexion marchand AlgaPay.",
-      "staffDescription": "Suivez les encaissements, les versements, l'état de synchronisation et les conflits de rapprochement AlgaPay."
-    },
     "tabs": {
       "collections": "Encaissements",
       "payouts": "Versements",
@@ -1500,7 +1492,6 @@
       "unmappedSubjects": "Éléments non mappés / ambigus",
       "expectedUnusedCapacity": "Capacité inutilisée attendue"
     },
-    "title": "File d’anomalies de facturation marketplace",
     "varianceCodes": {
       "expected_pool_residual": "Reliquat de pool attendu",
       "expected_contracted_commitment": "Engagement contractuel attendu",

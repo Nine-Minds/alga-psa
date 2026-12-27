@@ -1325,7 +1325,6 @@
         "renewing": "Word hernu",
         "snoozed": "Uitgestel"
       },
-      "title": "Komende hernuwings",
       "type": {
         "evergreen": "Deurlopend sonder einddatum",
         "fixedTerm": "Vaste termyn"

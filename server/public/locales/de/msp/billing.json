@@ -30,7 +30,6 @@
       "description": "Unser überarbeitetes Abrechnungssystem befindet sich derzeit in der Betaphase. Möglicherweise stoßen Sie auf Probleme oder unvollständige Funktionen. Wir bedanken uns für Ihre Geduld, während wir das Erlebnis weiter verbessern."
     },
     "errorPrefix": "Fehler:",
-    "quoteTemplatesHeading": "Angebotsvorlagen",
     "tabs": {
       "quotes": "Angebote",
       "quoteLayouts": "Angebotslayouts",
@@ -143,7 +142,6 @@
     "bucketHoursOverview": "Übersicht über Stundenkontingente",
     "bucketLoadError": "Die Reststunden der Stundenkontingente konnten nicht geladen werden. Versuchen Sie es erneut, um die aktuellen Reststunden anzuzeigen.",
     "retryBucketBalances": "Reststunden erneut laden",
-    "usageRecords": "Nutzungsaufzeichnungen",
     "actions": {
       "addUsage": "Nutzung hinzufügen",
       "updateUsage": "Nutzung aktualisieren",
@@ -396,7 +394,6 @@
     }
   },
   "accountingExports": {
-    "title": "Buchhaltungsexporte",
     "description": "Erstellen Sie Exportstapel, validieren Sie Zuordnungen und liefern Sie Dateien für den manuellen Import in Ihr Buchhaltungssystem.",
     "table": {
       "batch": "Charge",
@@ -842,11 +839,6 @@
     "more": "und {{count}} weitere"
   },
   "payments": {
-    "header": {
-      "title": "AlgaPay-Zahlungen",
-      "description": "Überwachen Sie Einzüge, Auszahlungen, Synchronisierungsstatus und Prüfkonflikte und verwalten Sie Ihre AlgaPay-Händlerverbindung.",
-      "staffDescription": "Überwachen Sie AlgaPay-Einzüge, Auszahlungen, Synchronisierungsstatus und Abstimmungskonflikte."
-    },
     "tabs": {
       "collections": "Einzüge",
       "payouts": "Auszahlungen",
@@ -1500,7 +1492,6 @@
       "unmappedSubjects": "Nicht zugeordnete / mehrdeutige Objekte",
       "expectedUnusedCapacity": "Erwartete ungenutzte Kapazität"
     },
-    "title": "Marktplatz-Abrechnungsproblemwarteschlange",
     "varianceCodes": {
       "expected_pool_residual": "Erwartete Poolrestmenge",
       "expected_contracted_commitment": "Erwartete vertragliche Mindestabnahme",

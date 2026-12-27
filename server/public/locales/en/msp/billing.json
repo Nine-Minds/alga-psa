@@ -30,7 +30,6 @@
       "description": "Our revamped billing system is currently in beta. You may encounter issues or incomplete features. We appreciate your patience as we continue to improve the experience."
     },
     "errorPrefix": "Error:",
-    "quoteTemplatesHeading": "Quote templates",
     "tabs": {
       "quotes": "Quotes",
       "quoteLayouts": "Quote layouts",
@@ -143,7 +142,6 @@
     "bucketLoadError": "Bucket balances could not be loaded. Retry to see the current balances.",
     "retryBucketBalances": "Retry bucket balances",
     "bucketHoursOverview": "Bucket hours overview",
-    "usageRecords": "Usage records",
     "actions": {
       "addUsage": "Add usage",
       "updateUsage": "Update usage",
@@ -396,7 +394,6 @@
     }
   },
   "accountingExports": {
-    "title": "Accounting exports",
     "description": "Create export batches, validate mappings, and deliver files for manual import into your accounting system.",
     "table": {
       "batch": "Batch",
@@ -842,11 +839,6 @@
     "more": "and {{count}} more"
   },
   "payments": {
-    "header": {
-      "title": "AlgaPay payments",
-      "description": "Monitor collections, payouts, sync health, and review conflicts, and manage your AlgaPay merchant connection.",
-      "staffDescription": "Monitor AlgaPay collections, payouts, sync health, and reconciliation conflicts."
-    },
     "tabs": {
       "collections": "Collections",
       "payouts": "Payouts",
@@ -1500,7 +1492,6 @@
       "unmappedSubjects": "Unmapped / ambiguous subjects",
       "expectedUnusedCapacity": "Expected unused capacity"
     },
-    "title": "Marketplace billing issue queue",
     "varianceCodes": {
       "expected_pool_residual": "Expected pool residual",
       "expected_contracted_commitment": "Expected contracted commitment",

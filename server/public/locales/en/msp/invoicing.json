@@ -673,7 +673,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Recurring service periods",
     "description": "Review recurring invoice coverage windows for a client contract line, troubleshoot why work is or is not due, and inspect billed history linked to invoice detail rows.",
     "fields": {
       "scheduleSelect": "Choose a schedule",
@@ -817,8 +816,6 @@
     }
   },
   "billingCycles": {
-    "title": "Billing cycles",
-    "tooltip": "Configure client billing schedules and preview the invoice windows they create for client-cadence recurring services.",
     "description": "Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. Contract-anniversary lines can follow their own cadence and are not previewed here.",
     "searchPlaceholder": "Search clients...",
     "dateRange": "Billing cycle date range",
@@ -1139,7 +1136,6 @@
     }
   },
   "templates": {
-    "title": "Invoice layouts",
     "columns": {
       "templateName": "Template name",
       "type": "Type",
@@ -1461,7 +1457,6 @@
     }
   },
   "hub": {
-    "title": "Invoicing",
     "tabs": {
       "generate": "Generate",
       "drafts": "Drafts",
@@ -3677,7 +3672,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Document",
     "title": "{{type}} layouts",
-    "description": "Design the layouts used to render {{type}} PDFs and previews.",
     "availableLayouts": "Available layouts",
     "actions": {
       "newLayout": "New layout",

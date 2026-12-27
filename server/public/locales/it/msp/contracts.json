@@ -1325,7 +1325,6 @@
         "renewing": "In rinnovo",
         "snoozed": "Rinviato"
       },
-      "title": "Rinnovi imminenti",
       "type": {
         "evergreen": "Sempreverde",
         "fixedTerm": "A termine fisso"

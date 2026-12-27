@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Service requests",
-    "description": "Manage draft, published, and archived service request definitions.",
     "showArchived": "Show archived",
     "showArchivedWithCount": "Show archived ({{count}})",
     "createBlank": "Create blank",

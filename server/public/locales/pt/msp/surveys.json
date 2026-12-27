@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Pesquisas de satisfação do cliente",
-    "description": "Monitore a qualidade das respostas, analise tendências de satisfação e acompanhe o feedback.",
-    "badge": "Informações de satisfação",
     "nav": {
       "dashboard": "Painel",
       "responses": "Respostas",
@@ -269,7 +267,6 @@
       }
     },
     "page": {
-      "filterTitle": "Filtrar respostas",
       "loading": "Respostas atualizadas...",
       "error": "Não foi possível carregar as respostas da pesquisa. Por favor, tente novamente.",
       "pageSizeOptions": {

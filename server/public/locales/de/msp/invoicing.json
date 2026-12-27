@@ -673,7 +673,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Wiederkehrende Servicezeiträume",
     "description": "Überprüfen Sie wiederkehrende Rechnungsdeckungsfenster für eine Kundenvertragsposition, ermitteln Sie, warum Arbeiten fällig sind oder nicht, und überprüfen Sie den mit Rechnungsdetailzeilen verknüpften Rechnungsverlauf.",
     "fields": {
       "scheduleSelect": "Wählen Sie einen Zeitplan",
@@ -817,8 +816,6 @@
     }
   },
   "billingCycles": {
-    "title": "Abrechnungszyklen",
-    "tooltip": "Konfigurieren Sie Kundenabrechnungspläne und zeigen Sie eine Vorschau der Rechnungsfenster an, die sie für wiederkehrende Dienste im Kundenrhythmus erstellen.",
     "description": "Kundenabrechnungspläne definieren Rechnungsfenster für wiederkehrende Zeilen, die nach dem Kundenabrechnungsplan fakturieren. Vertragsjubiläumszeilen können ihrem eigenen Rhythmus folgen und werden hier nicht in der Vorschau angezeigt.",
     "searchPlaceholder": "Kunden suchen...",
     "dateRange": "Datumsbereich des Abrechnungszyklus",
@@ -1139,7 +1136,6 @@
     }
   },
   "templates": {
-    "title": "Rechnungslayouts",
     "columns": {
       "templateName": "Vorlagenname",
       "type": "Typ",
@@ -1461,7 +1457,6 @@
     }
   },
   "hub": {
-    "title": "Rechnungsstellung",
     "tabs": {
       "generate": "Erzeugen",
       "drafts": "Entwürfe",
@@ -3677,7 +3672,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Dokument",
     "title": "Layouts für {{type}}",
-    "description": "Entwerfen Sie die Layouts, die zum Rendern von {{type}}-PDFs und -Vorschauen verwendet werden.",
     "availableLayouts": "Verfügbare Layouts",
     "actions": {
       "newLayout": "Neues Layout",

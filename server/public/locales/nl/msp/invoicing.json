@@ -673,7 +673,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Terugkerende serviceperioden",
     "description": "Bekijk de periodieke factuurdekkingsperioden voor een klantcontractregel, los op waarom werk wel of niet moet worden gedaan, en inspecteer de factuurgeschiedenis die is gekoppeld aan factuurdetailrijen.",
     "fields": {
       "scheduleSelect": "Kies een schema",
@@ -817,8 +816,6 @@
     }
   },
   "billingCycles": {
-    "title": "Factureringscycli",
-    "tooltip": "Configureer factureringsschema's voor klanten en bekijk een voorbeeld van de factuurvensters die ze creëren voor terugkerende services op basis van klantfrequentie.",
     "description": "Factureringsschema's voor klanten definiëren factuurvensters voor terugkerende regels die factureren volgens het factureringsschema van de klant. Contractverjaardagslijnen kunnen hun eigen cadans volgen en worden hier niet weergegeven.",
     "searchPlaceholder": "Klanten zoeken...",
     "dateRange": "Datumbereik van de factureringscyclus",
@@ -1139,7 +1136,6 @@
     }
   },
   "templates": {
-    "title": "Factuurlay-outs",
     "columns": {
       "templateName": "Sjabloonnaam",
       "type": "Type",
@@ -1461,7 +1457,6 @@
     }
   },
   "hub": {
-    "title": "Facturatie",
     "tabs": {
       "generate": "Genereer",
       "drafts": "Concepten",
@@ -3677,7 +3672,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Document",
     "title": "Indelingen voor {{type}}",
-    "description": "Ontwerp de indelingen waarmee pdf’s en voorbeelden voor {{type}} worden weergegeven.",
     "availableLayouts": "Beschikbare indelingen",
     "actions": {
       "newLayout": "Nieuwe indeling",

@@ -30,7 +30,6 @@
       "description": "Ons opgeknapte stelsel vir rekeningadministrasie is tans in die betafase. U kan probleme ondervind en sommige funksies is dalk nog onvolledig. Ons waardeer u geduld terwyl ons die stelsel verder verbeter."
     },
     "errorPrefix": "Fout:",
-    "quoteTemplatesHeading": "Kwotasiesjablone",
     "tabs": {
       "quotes": "Kwotasies",
       "quoteLayouts": "Kwotasie-uitlegte",
@@ -143,7 +142,6 @@
     "bucketLoadError": "Die urepoelsaldo’s kon nie gelaai word nie. Probeer weer om die huidige saldo’s te sien.",
     "retryBucketBalances": "Laai urepoelsaldo’s weer",
     "bucketHoursOverview": "Oorsig van urepoele",
-    "usageRecords": "Verbruiksrekords",
     "actions": {
       "addUsage": "Voeg verbruik by",
       "updateUsage": "Werk verbruik by",
@@ -396,7 +394,6 @@
     }
   },
   "accountingExports": {
-    "title": "Uitvoer van rekeningkundige data",
     "description": "Skep uitvoerbondels, valideer karterings en lewer lêers af wat u handmatig in u rekeningkundige stelsel kan invoer.",
     "table": {
       "batch": "Bondel",
@@ -842,11 +839,6 @@
     "more": "Laai meer ({{count}} oor)"
   },
   "payments": {
-    "header": {
-      "title": "AlgaPay-betalings",
-      "description": "Monitor invorderings, uitbetalings, sinchronisasiegesondheid en hersieningskonflikte, en bestuur u AlgaPay-handelaarsverbinding.",
-      "staffDescription": "Monitor AlgaPay-invorderings, uitbetalings, sinchronisasiegesondheid en rekonsiliasiekonflikte."
-    },
     "tabs": {
       "collections": "Invorderings",
       "payouts": "Uitbetalings",
@@ -1500,7 +1492,6 @@
       "unmappedSubjects": "Ongekoppelde / dubbelsinnige onderwerpe",
       "expectedUnusedCapacity": "Verwagte ongebruikte kapasiteit"
     },
-    "title": "Markplek-fakturering-kwessiewaglys",
     "varianceCodes": {
       "expected_pool_residual": "Verwagte ongebruikte poelkapasiteit",
       "expected_contracted_commitment": "Verwagte kontrakverbintenis",
