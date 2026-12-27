@@ -167,6 +167,7 @@ describe('project workflow business operations tenant-scoped query contract', ()
   it('uses structural tenant scoping for duplicate-task read roots', () => {
     expect(duplicateTaskSection).toContain("tenantScopedTable(tx, 'project_tasks')");
     expect(duplicateTaskSection).toContain('createProjectTask(tx.trx, tx.tenantId, ');
+    expect(duplicateTaskSection).toContain('addProjectTaskChecklistItems(tx.trx, tx.tenantId, ');
     expect(duplicateTaskSection).toContain("tenantScopedTable(tx, 'task_checklist_items')");
     expect(duplicateTaskSection).toContain("tenantScopedTable(tx, 'task_resources')");
     expect(duplicateTaskSection).toContain("tenantScopedTable(tx, 'project_ticket_links')");
@@ -202,7 +203,6 @@ describe('project workflow business operations tenant-scoped query contract', ()
 
     expect(source).toMatch(/tenantScopedTable\(tx, 'project_status_mappings'\)[\s\S]{0,80}\.insert/);
     expect(source).toMatch(/tenantScopedTable\(tx, 'project_ticket_links'\)[\s\S]{0,80}\.insert/);
-    expect(source).toMatch(/tenantScopedTable\(tx, 'task_checklist_items'\)[\s\S]{0,80}\.insert/);
     expect(source).toMatch(/tenantScopedTable\(tx, 'task_resources'\)[\s\S]{0,80}\.insert/);
     expect(source).toMatch(/tenantScopedTable\(tx, 'ticket_entity_links'\)[\s\S]{0,80}\.insert/);
     expect(source).not.toMatch(directRootPattern);

@@ -192,6 +192,41 @@ delivers only tickets that customers opened themselves. The workflow
 `tickets.find` action now also returns `source` and `assigned_team_id` for each
 ticket.
 
+### Change Origin
+
+`origin` says which door the change behind the delivery came through. It is on
+every `ticket.*` and `project.task.*` delivery, as an object with `kind` and,
+where one applies, `id`:
+
+| `kind` | The change was made | `id` |
+| --- | --- | --- |
+| `ui` | on a screen of the app or the client portal | none |
+| `api_key` | through the REST API with a user's API key; the mobile app and MCP clients signed in as a user count as this | the API key |
+| `service_principal` | through the REST API or an MCP client as a service principal, also when it acts for a user | the service principal |
+| `workflow` | by a workflow step, whatever started the workflow | the workflow |
+| `inbound_webhook` | directly by an inbound webhook | the inbound webhook |
+| `inbound_email` | by an email that created or updated a ticket | the email provider |
+| `integration` | by an integration connection; reserved, not sent yet | the connection |
+| `system` | by a scheduled job or as a follow-up of another event | none |
+
+`origin` is `null` when the event does not say where it came from. Accept
+kinds you do not recognize.
+
+An integration that both writes to AlgaPSA and listens to its webhooks can skip
+the deliveries its own writes caused, by comparing `origin.id` with the id of the
+API key it writes with. To learn that id, change a ticket with the key and read
+`origin.id` in the delivery. It is an identifier, not the key itself.
+
+`origin` describes this change; `ticket_origin` and `source` describe how the
+ticket was first created and stay the same for its whole life. A ticket from the
+client portal that a technician edits is delivered with `ticket_origin`
+`client_portal` and `origin.kind` `ui`. Who made the change is not part of
+`origin`.
+
+`origin` is delivered with every `payload_fields` setting and with `payload_mode`
+`ids_only`. It is not a `payload_fields` value and cannot be used in an
+`event_filter`.
+
 ### Delivery Envelope
 
 Every outbound webhook is delivered as JSON:
@@ -229,6 +264,7 @@ Every outbound webhook is delivered as JSON:
     "due_date": null,
     "ticket_origin": "client_portal",
     "source": "client_portal",
+    "origin": { "kind": "ui" },
     "tags": ["printer", "onsite"],
     "suppress_contact_notifications": false,
     "suppress_internal_notifications": false,
@@ -257,7 +293,8 @@ Every outbound webhook is delivered as JSON:
     "tags": [],
     "suppress_contact_notifications": false,
     "suppress_internal_notifications": false,
-    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222"
+    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222",
+    "origin": { "kind": "ui" }
   }
 }
 ```
@@ -277,6 +314,7 @@ Every outbound webhook is delivered as JSON:
     "status_name": "Open",
     "tags": ["printer"],
     "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222",
+    "origin": { "kind": "api_key", "id": "13131313-1313-1313-1313-131313131313" },
     "suppress_contact_notifications": false,
     "suppress_internal_notifications": false,
     "changes": {
@@ -305,7 +343,8 @@ Every outbound webhook is delivered as JSON:
     "previous_status_id": "33333333-3333-3333-3333-333333333333",
     "previous_status_name": "Open",
     "tags": [],
-    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222"
+    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222",
+    "origin": { "kind": "workflow", "id": "14141414-1414-1414-1414-141414141414" }
   }
 }
 ```
@@ -326,7 +365,8 @@ Every outbound webhook is delivered as JSON:
     "tags": [],
     "suppress_contact_notifications": false,
     "suppress_internal_notifications": false,
-    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222"
+    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222",
+    "origin": { "kind": "ui" }
   }
 }
 ```
@@ -347,7 +387,8 @@ Every outbound webhook is delivered as JSON:
     "tags": [],
     "suppress_contact_notifications": false,
     "suppress_internal_notifications": false,
-    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222"
+    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222",
+    "origin": { "kind": "ui" }
   }
 }
 ```
@@ -366,6 +407,7 @@ Every outbound webhook is delivered as JSON:
     "status_name": "In Progress",
     "tags": [],
     "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222",
+    "origin": { "kind": "inbound_email", "id": "15151515-1515-1515-1515-151515151515" },
     "comment": {
       "text": "Scheduled onsite visit for 3 PM.",
       "author": "Pat Lee",
@@ -401,7 +443,8 @@ Comment payloads never include attachments.
     "new_priority_id": "44444444-4444-4444-4444-444444444445",
     "new_priority_name": "Urgent",
     "tags": [],
-    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222"
+    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222",
+    "origin": { "kind": "ui" }
   }
 }
 ```
@@ -422,7 +465,8 @@ Comment payloads never include attachments.
     "previous_assigned_to": "77777777-7777-7777-7777-777777777777",
     "previous_assigned_to_name": "Pat Lee",
     "tags": [],
-    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222"
+    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222",
+    "origin": { "kind": "ui" }
   }
 }
 ```
@@ -444,7 +488,8 @@ Comment payloads never include attachments.
     "previous_status_id": "33333333-3333-3333-3333-333333333335",
     "previous_status_name": "Closed",
     "tags": [],
-    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222"
+    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222",
+    "origin": { "kind": "ui" }
   }
 }
 ```
@@ -470,7 +515,8 @@ Comment payloads never include attachments.
     "sla_breached_at": "2026-05-07T11:30:00.000Z",
     "sla_overdue_seconds": 5400,
     "tags": [],
-    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222"
+    "url": "https://algapsa.com/msp/tickets/22222222-2222-2222-2222-222222222222",
+    "origin": { "kind": "ui" }
   }
 }
 ```
@@ -494,6 +540,7 @@ Project webhooks fire for both project-level and project-task lifecycle changes:
 - `project.task.completed`
 - `project.task.unassigned`
 - `project.task.deleted`
+- `project.task.checklist.updated`
 - `project.task.comment.added`
 - `project.task.comment.updated`
 - `project.task.comment.deleted`
@@ -506,12 +553,13 @@ Task events fire for every way a task can change: the project screens, My Activi
 
 Project-level and task-level events share a **single `project` allowlist** in the `payload_fields` configuration; you cannot allowlist task fields independently of project fields.
 
-Two keys are always retained regardless of the allowlist:
+These keys are always retained regardless of the allowlist:
 
 - `project_id` — present on every project-family delivery.
 - `task_id` — additionally retained on every `project.task.*` delivery.
+- `origin` — additionally retained on every `project.task.*` delivery; see [Change Origin](#change-origin). Project-level events do not carry it.
 
-Comment events also carry `comment` and `comment_id`; both can be left out through the allowlist.
+Comment events also carry `comment` and `comment_id`, and checklist events carry `checklist` and `checklist_items`; all of them can be left out through the allowlist.
 
 The supported allowlist values are documented inline in `payload_fields` on the `POST /api/v1/webhooks` request schema (and in the source of truth at `server/src/lib/webhooks/payloadFields.ts`).
 
@@ -577,6 +625,7 @@ Project-task envelope (`project.task.*` events) carries a flattened task record 
     "priority_name": "High",
     "wbs_code": "01.02.03.01",
     "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333?taskId=99999999-9999-9999-9999-999999999999",
+    "origin": { "kind": "service_principal", "id": "12121212-1212-1212-1212-121212121212" },
     "tags": ["onboarding"]
   }
 }
@@ -692,6 +741,7 @@ Same payload as `project.closed`, with `event_type` set to `project.completed`. 
     "phase_name": "Discovery",
     "status_name": "Not Started",
     "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333?taskId=99999999-9999-9999-9999-999999999999",
+    "origin": { "kind": "ui" },
     "tags": []
   }
 }
@@ -710,6 +760,7 @@ Same payload as `project.closed`, with `event_type` set to `project.completed`. 
     "task_id": "99999999-9999-9999-9999-999999999999",
     "due_date": "2026-05-22",
     "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333?taskId=99999999-9999-9999-9999-999999999999",
+    "origin": { "kind": "api_key", "id": "13131313-1313-1313-1313-131313131313" },
     "tags": ["onboarding"],
     "changes": {
       "due_date": { "previous": "2026-05-20", "new": "2026-05-22" },
@@ -737,6 +788,7 @@ When `changes.tags` is present it carries the **authoritative post-change tag se
     "previous_status_id": "55555555-5555-5555-5555-555555555551",
     "previous_status_name": "Not Started",
     "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333?taskId=99999999-9999-9999-9999-999999999999",
+    "origin": { "kind": "inbound_webhook", "id": "16161616-1616-1616-1616-161616161616" },
     "tags": ["onboarding"]
   }
 }
@@ -762,6 +814,7 @@ See the project-task [Delivery Envelope](#delivery-envelope-1) example above.
     "status_name": "Done",
     "is_closed": true,
     "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333?taskId=99999999-9999-9999-9999-999999999999",
+    "origin": { "kind": "ui" },
     "tags": ["onboarding"]
   }
 }
@@ -785,6 +838,7 @@ Fires when a task is left with nobody assigned. `previous_assigned_to` is the us
     "assigned_to_name": null,
     "previous_assigned_to": "88888888-8888-8888-8888-888888888888",
     "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333?taskId=99999999-9999-9999-9999-999999999999",
+    "origin": { "kind": "ui" },
     "tags": ["onboarding"]
   }
 }
@@ -809,7 +863,63 @@ Carries the task as it was just before it was deleted, in the project-task envel
     "task_name": "Inventory legacy mailboxes",
     "status_name": "In Progress",
     "is_closed": false,
-    "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333"
+    "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333",
+    "origin": { "kind": "ui" }
+  }
+}
+```
+
+#### `project.task.checklist.updated`
+
+Fires once per save that changes the task's checklist, wherever the change was made. A task created with a checklist, duplicated with it, or made from a template sends it after `project.task.created`, with its items in `added`. Checklist changes never send `project.task.updated`.
+
+`checklist` names the items the save touched:
+
+- `added`: new items, also when they are added already done.
+- `changed`: existing items whose text, description, assignee, done state, due date or position changed.
+- `completed`: the items in `changed` that went from not done to done. An item that was unticked is only in `changed`.
+- `removed`: deleted items.
+
+`checklist_items` is the whole checklist at the time of delivery, in order. Item ids are stable: an item keeps its `checklist_item_id` until it is removed. Endpoints with `payload_mode` `ids_only` receive `task_id`, `checklist` and `origin`.
+
+```json
+{
+  "event_id": "abc12300-aaaa-bbbb-cccc-d00000000000",
+  "event_type": "project.task.checklist.updated",
+  "occurred_at": "2026-05-20T08:30:00.000Z",
+  "tenant_id": "11111111-1111-1111-1111-111111111111",
+  "data": {
+    "project_id": "33333333-3333-3333-3333-333333333333",
+    "task_id": "99999999-9999-9999-9999-999999999999",
+    "task_name": "Inventory legacy mailboxes",
+    "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333?taskId=99999999-9999-9999-9999-999999999999",
+    "origin": { "kind": "ui" },
+    "checklist": {
+      "added": ["eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee2"],
+      "changed": ["eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1"],
+      "completed": ["eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1"],
+      "removed": []
+    },
+    "checklist_items": [
+      {
+        "checklist_item_id": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1",
+        "item_name": "Export the mailbox list",
+        "description": null,
+        "assigned_to": null,
+        "completed": true,
+        "due_date": null,
+        "order_number": 1
+      },
+      {
+        "checklist_item_id": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee2",
+        "item_name": "Confirm shared mailboxes",
+        "description": null,
+        "assigned_to": null,
+        "completed": false,
+        "due_date": null,
+        "order_number": 2
+      }
+    ]
   }
 }
 ```
@@ -829,6 +939,7 @@ The project-task envelope plus the comment. `text` is Markdown.
     "task_id": "99999999-9999-9999-9999-999999999999",
     "task_name": "Inventory legacy mailboxes",
     "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333?taskId=99999999-9999-9999-9999-999999999999",
+    "origin": { "kind": "ui" },
     "comment_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
     "comment": {
       "comment_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",

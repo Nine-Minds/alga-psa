@@ -10,12 +10,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Knex } from 'knex';
 import { createTenantKnex, runWithTenant } from '@alga-psa/db';
+import { runWithWriteOrigin, type WriteOrigin } from '@alga-psa/db/writeOrigin';
 import type { IUser } from '@alga-psa/types';
 import { AuthenticationError, withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import { recordsImportDefinition } from '@alga-psa/jobs/lib/migrations/recordsImport/registry';
 import { ApiKeyServiceForApi } from '@/lib/services/apiKeyServiceForApi';
 import { buildAuthenticatedApiContext, handleApiError, TooManyRequestsError, type AuthenticatedApiContext } from '@/lib/api/middleware/apiMiddleware';
+import { apiWriteOrigin } from '@/lib/api/middleware/apiWriteOrigin';
 import { enforceApiRateLimit } from '@/lib/api/rateLimit/enforce';
 import { BadRequestError, PayloadTooLargeError } from '@/lib/api/middleware/apiErrors';
 import { readBoundedJson } from '@/lib/api/utils/boundedJson';
@@ -95,10 +97,11 @@ async function authenticated(
     // Refuse before any read while the workspace awaits co-managed acceptance (session and API key alike).
     const denial = await coManagedWorkspaceDenial(principal.tenant);
     if (denial) return denial;
-    return await runWithTenant(principal.tenant, async () => {
+    const origin: WriteOrigin = principal.kind === 'api-key' ? apiWriteOrigin(principal.context) : { kind: 'ui' };
+    return await runWithWriteOrigin(origin, () => runWithTenant(principal.tenant, async () => {
       const { knex } = await createTenantKnex(principal.tenant);
       return run({ tenant: principal.tenant, user: principal.user, knex });
-    });
+    }));
   } catch (error) {
     if (error instanceof UploadSessionError) {
       return errorResponse(error.status, error.code, error.message, error.headers, error.details);
