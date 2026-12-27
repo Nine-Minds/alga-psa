@@ -19,9 +19,11 @@ export function isLegacyMaintenanceSchedule(scheduleId: string): boolean {
 export async function deleteLegacyMaintenanceSchedules(
   client: Client,
   warn: (scheduleId: string, error: unknown) => void,
+  signal?: AbortSignal,
 ): Promise<Set<string>> {
   const failures = new Set<string>();
   for await (const { scheduleId } of client.schedule.list()) {
+    signal?.throwIfAborted();
     if (!isLegacyMaintenanceSchedule(scheduleId)) continue;
     try {
       await client.withDeadline(Date.now() + 10_000, () => client.schedule.getHandle(scheduleId).delete());
@@ -159,9 +161,10 @@ async function finalizeTracker(knex: Knex, tracker: Tracker): Promise<boolean> {
 export async function reconcileLegacyMaintenanceTrackers(
   knex: Knex,
   client: Client,
-  { apply, failedDeletions = new Set<string>(), warn }: {
+  { apply, failedDeletions = new Set<string>(), signal, warn }: {
     apply: boolean;
     failedDeletions?: ReadonlySet<string>;
+    signal?: AbortSignal;
     warn: (scheduleId: string, error: unknown) => void;
   },
 ) {
@@ -169,6 +172,7 @@ export async function reconcileLegacyMaintenanceTrackers(
   let cursor: Tracker | undefined;
   const batchSize = 100;
   for (;;) {
+    signal?.throwIfAborted();
     const query = tenantDb(knex, '__legacy_maintenance_trackers__')
       .unscoped<Tracker>('jobs', 'find retired legacy Temporal schedule trackers across tenants');
     const trackers = await eligibleTrackers(query)
@@ -180,6 +184,7 @@ export async function reconcileLegacyMaintenanceTrackers(
       .limit(batchSize);
 
     for (const tracker of trackers) {
+      signal?.throwIfAborted();
       const scheduleId = `${tracker.type}:${tracker.tenant}`;
       if (failedDeletions.has(scheduleId)) {
         counts.failed++;
@@ -193,6 +198,7 @@ export async function reconcileLegacyMaintenanceTrackers(
         });
         counts[result]++;
         if (result === 'eligible' && apply) {
+          signal?.throwIfAborted();
           const changed = await finalizeTracker(knex, tracker);
           if (changed) counts.retired++;
           else counts.changed++;

@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { Client, Connection, ScheduleOverlapPolicy } from '@temporalio/client';
 import { createLogger, format, transports } from 'winston';
 import { tenantDb } from '@alga-psa/db';
@@ -349,42 +350,64 @@ async function loadEntraScheduleConfigs(): Promise<EntraScheduleConfigRow[]> {
   return configs.filter((config): config is EntraScheduleConfigRow => config !== null);
 }
 
-async function retireLegacyMaintenanceSchedules(client: Client): Promise<void> {
-  const apply = process.env[LEGACY_TRACKER_RETIREMENT_ENABLED] === 'true';
+const LEGACY_RETIREMENT_INTERVAL_MS = 60 * 60 * 1000;
+
+async function retireLegacyMaintenanceSchedules(client: Client, signal: AbortSignal): Promise<void> {
   const warn = (scheduleId: string, error: unknown) => {
-    logger.warn('Legacy maintenance schedule retirement deferred', { scheduleId, error });
+    if (!signal.aborted) logger.warn('Legacy maintenance schedule retirement deferred', { scheduleId, error });
   };
 
-  try {
-    const failedDeletions = await deleteLegacyMaintenanceSchedules(client, warn);
-    if (!apply) return;
+  while (!signal.aborted) {
+    try {
+      const counts = await client.withAbortSignal(signal, async () => {
+        const knex = await getAdminConnection();
+        const failedDeletions = await deleteLegacyMaintenanceSchedules(client, warn, signal);
+        return reconcileLegacyMaintenanceTrackers(knex, client, {
+          apply: true,
+          failedDeletions,
+          signal,
+          warn,
+        });
+      });
+      logger.info('Legacy maintenance tracker reconciliation completed', counts);
+    } catch (error) {
+      if (!signal.aborted) logger.warn('Legacy maintenance schedule retirement will retry', { error });
+    }
 
-    const counts = await reconcileLegacyMaintenanceTrackers(await getAdminConnection(), client, {
-      apply,
-      failedDeletions,
-      warn,
-    });
-    logger.info('Legacy maintenance tracker reconciliation completed', counts);
-    if (!failedDeletions.size && !counts.failed && !counts.undrained && !counts.present && !counts.changed) return;
-  } catch (error) {
-    if (!apply) throw error;
-    logger.warn('Legacy maintenance schedule retirement will retry', { error });
+    // Revisit deferred work and schedules that become absent after a clean pass.
+    await delay(LEGACY_RETIREMENT_INTERVAL_MS, undefined, { signal, ref: false });
   }
-
-  // A workflow can outlive its schedule. Retry on the running worker so the
-  // next deploy is not required to close a tracker once work has drained.
-  setTimeout(() => void retireLegacyMaintenanceSchedules(client), 60 * 60 * 1000).unref();
 }
 
-export async function setupSchedules() {
+export async function setupSchedules(signal = new AbortController().signal): Promise<void> {
+  const retireTrackers = process.env[LEGACY_TRACKER_RETIREMENT_ENABLED] === 'true';
+  try {
+    while (!signal.aborted) {
+      try {
+        await configureSchedules(retireTrackers, signal);
+        return;
+      } catch (error) {
+        if (signal.aborted) return;
+        logger.error('Failed to set up Temporal schedules', error);
+        if (!retireTrackers) return;
+      }
+      await delay(LEGACY_RETIREMENT_INTERVAL_MS, undefined, { signal, ref: false });
+    }
+  } catch (error) {
+    if (!signal.aborted) throw error;
+  }
+}
+
+async function configureSchedules(retireTrackers: boolean, signal: AbortSignal): Promise<void> {
   const temporalAddress = process.env.TEMPORAL_ADDRESS || 'temporal-frontend.temporal.svc.cluster.local:7233';
   const temporalNamespace = process.env.TEMPORAL_NAMESPACE || 'default';
 
   logger.info('Initializing Temporal Schedules...', { temporalAddress, temporalNamespace });
 
+  let connection: Connection | undefined;
   try {
     // LEVERAGE: pattern temporal-client-connect
-    const connection = await Connection.connect({ address: temporalAddress });
+    connection = await Connection.connect({ address: temporalAddress });
     const client = new Client({ connection, namespace: temporalNamespace });
 
     const scheduleId = 'email-webhook-maintenance-schedule';
@@ -577,9 +600,11 @@ export async function setupSchedules() {
     // legacy prefixes cannot match the new marketing-fanout:* or
     // maintenance-fanout:* IDs.
     await deleteSchedulesWithPrefixes(client, 'Legacy marketing', LEGACY_MARKETING_SCHEDULE_PREFIXES);
-    await retireLegacyMaintenanceSchedules(client);
+    if (retireTrackers) {
+      await retireLegacyMaintenanceSchedules(client, signal);
+    }
 
-  } catch (error) {
-    logger.error('Failed to connect to Temporal for schedule setup', error);
+  } finally {
+    await connection?.close();
   }
 }

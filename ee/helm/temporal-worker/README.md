@@ -59,6 +59,36 @@ The following table lists the configurable parameters and their default values.
 | `temporal.maxConcurrentActivityExecutions` | Max concurrent activities | `10` |
 | `temporal.maxConcurrentWorkflowTaskExecutions` | Max concurrent workflow tasks | `10` |
 
+### Legacy maintenance tracker retirement
+
+`maintenanceTrackerRetirement.enabled` defaults to `false`. The worker leaves the old maintenance schedules and their trackers alone until the deployment opts in. Global fan-out schedules converge in either setting.
+
+1. Use an authorized read-only PostgreSQL connection to the hosted deployment. For the reported tenant, compare the count and timestamps with the reported 12 rows from September 28–30, 2026. Check that each candidate has runner `temporal`, a JSON boolean `recurring`, and a singleton key equal to `<type>:<tenant>`. Queued rows must have that same external ID. Pending rows may also have a null external ID. Both require a null external run ID. Keep the deployment value off if the row shape differs.
+
+   ```sql
+   BEGIN READ ONLY;
+   SELECT job_id, tenant, type, status, runner_type, external_id, external_run_id,
+          metadata->'recurring' AS recurring, metadata->>'singletonKey' AS singleton_key,
+          metadata->>'workflowId' AS workflow_id,
+          metadata->'serverExecution'->>'status' AS forwarded_status, created_at, updated_at
+   FROM jobs
+   WHERE tenant = :'hosted_tenant'::uuid
+     AND runner_type = 'temporal'
+     AND status IN ('queued', 'pending')
+   ORDER BY created_at;
+   ROLLBACK;
+   ```
+
+   Pass the tenant UUID as `psql -v hosted_tenant=<uuid>`.
+
+2. Confirm the worker connects to the same Temporal namespace and PostgreSQL database that owned the legacy schedules, that legacy schedule writers are stopped, and that global fan-out is healthy. Check a representative legacy key using Temporal Schedule Describe. For an absent schedule, check the associated scheduler workflow close time and list running executions matching `TemporalScheduledById`. Inspect any tracker workflow ID by direct Describe and check the forwarded status separately. Confirm normal, continuous scheduler history retention of more than three hours, with any namespace resets or manual history removal accounted for. Verify that scheduler start, legacy run, and bookkeeping timeouts fit the three-hour drain window. Keep the value off if the namespace or drainage evidence is ambiguous.
+
+3. From the built worker with the deployment's database and Temporal settings, run `npm run migrate:legacy-maintenance-trackers` to preview all-tenant counts. Set `DB_NAME_SERVER`, `TEMPORAL_ADDRESS` and `TEMPORAL_NAMESPACE` explicitly. Compare the preview with the hosted sample and investigate unexpected counts or failures. Present and undrained schedules are deferred by the preview.
+
+4. In the release values used by Helm or GitOps, set `maintenanceTrackerRetirement.enabled: true` and roll out the worker. Standalone deployments set `ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS=true` in the worker container environment. The worker starts polling, converges global fan-out, then runs legacy deletion and the historical repair automatically. Watch for `Legacy maintenance tracker reconciliation completed` and check `retired`, `undrained` and `failed`. The worker makes another pass hourly, including after a clean pass, to catch schedules that become absent and executions that finish later.
+
+5. To pause retirement, set the release value to `false` and roll out again. Already retired rows retain their history and marker.
+
 ### Database Configuration
 
 | Parameter | Description | Default |

@@ -43,6 +43,10 @@ temporal:
   # Maximum concurrent workflow task executions
   maxConcurrentWorkflowTaskExecutions: 10
 
+maintenanceTrackerRetirement:
+  # Enable only after verifying hosted tracker rows and the Temporal namespace.
+  enabled: false
+
 # NM Store configuration
 nm_store:
   baseUrl: ""  # Set to your NM Store service URL
