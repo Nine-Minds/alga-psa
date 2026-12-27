@@ -673,6 +673,7 @@ async function buildFixture(db: Knex, product: Product): Promise<Fixture> {
     provider_type: 'google',
     provider_name: 'Hot Path Inbound Provider',
     mailbox: inboundProviderMailbox,
+    conversation_reply_accepted_at: null,
     is_active: true,
     status: 'connected',
     inbound_ticket_defaults_id: defaultsId,

@@ -175,7 +175,7 @@
   {
     "id": "T019",
     "description": "Query budget: ticket open, comment add, portal ticket view and inbound reply counts are unchanged for tenants with no named conversations",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F039",
       "F065"
