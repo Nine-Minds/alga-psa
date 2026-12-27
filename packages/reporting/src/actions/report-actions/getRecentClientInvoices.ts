@@ -6,11 +6,9 @@ import type { IInvoice } from '@alga-psa/types';
 import { z } from 'zod';
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
-import { tenantDb } from '@alga-psa/db';
-import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { whereSettledPayment } from '@alga-psa/shared/billingClients/billingProfileAr';
 import { isArNonReceivableStatus, isArPaidStatus } from '@alga-psa/shared/billingClients/arAgingReport';
-import { clientOutOfScopeError, reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
+import { clientReportAccessError, reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
 // Removed safe-action import as it's not the standard pattern here
 // Define the schema for the input parameters
 const InputSchema = z.object({
@@ -49,27 +47,7 @@ export const getRecentClientInvoices = withAuth(async (
 
   const { knex } = await createTenantKnex();
 
-  // Client portal users may only see their own client's invoices: the
-  // caller-supplied clientId is never trusted — resolve the client from the
-  // session contact and require it to match.
-  if (user.user_type === 'client') {
-    let portalClientId = typeof user.clientId === 'string' && user.clientId.length > 0
-      ? user.clientId
-      : null;
-    if (!portalClientId && user.contact_id) {
-      const contact = await tenantDb(knex, tenant).table('contacts')
-        .where({ contact_name_id: user.contact_id })
-        .select('client_id')
-        .first<{ client_id: string | null }>();
-      portalClientId = contact?.client_id ?? null;
-    }
-    if (!portalClientId || portalClientId !== clientId) {
-      return permissionError('Permission denied: cannot access invoices for another client', 'msp/invoicing:errors.permissions.otherClientInvoices');
-    }
-  }
-
-  // A client-restricted internal user gets no invoices of a client outside their scope.
-  const outOfScope = await clientOutOfScopeError(knex, tenant, user, clientId);
+  const outOfScope = await clientReportAccessError(knex, tenant, user, clientId, 'billing');
   if (outOfScope) return outOfScope;
 
   console.log(`Fetching recent invoices for client ${clientId} in tenant ${tenant}, limit ${limit}`);
@@ -107,6 +85,9 @@ export const getRecentClientInvoices = withAuth(async (
         .where({
           'i.client_id': clientId,
           'i.tenant': tenant,
+        })
+        .modify((query) => {
+          if (user.user_type === 'client') query.whereNot('i.status', 'draft');
         })
         .orderBy('i.invoice_date', 'desc')
         .limit(limit);

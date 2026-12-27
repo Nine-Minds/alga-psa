@@ -87,7 +87,13 @@ export const getProjectHoursReport = withAuth(
     try {
       const { knex } = await createTenantKnex();
       await assertReportAccess(user, tenant, 'project-hours', knex);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'project.hours', passthrough: [] });
+      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'project.hours',
+        dataResources: {
+          projects: ['project'],
+          project_phases: ['project'],
+          project_tasks: ['project'],
+          time_entries: ['project', 'time_entry'],
+        } });
 
       // A task is closed when the status it maps to says so. Tenant mappings
       // point at `statuses`, seeded ones at the global `standard_statuses`, so

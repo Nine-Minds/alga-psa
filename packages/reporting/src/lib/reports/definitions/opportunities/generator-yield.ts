@@ -6,6 +6,10 @@ export const opportunityGeneratorYieldReport: ReportDefinition = {
   description: 'Suggestion creation, acceptance, and won opportunity yield by generator and currency',
   category: 'analytics',
   version: '1.0.0',
+  dataResources: {
+    opportunities: ['opportunities'],
+    opportunity_suggestions: ['opportunities'],
+  },
   permissions: {
     roles: ['admin', 'account_manager'],
     resources: ['opportunities.read'],

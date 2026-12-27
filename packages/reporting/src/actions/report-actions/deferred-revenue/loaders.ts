@@ -5,7 +5,7 @@
  */
 
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, type TenantDb } from '@alga-psa/db';
 import { toCalendarDateString } from '@alga-psa/core';
 // The schedule-selection semantics live in one place now (plan §0.5 / §2.3):
 // the deferred-revenue report and the billing engine cannot disagree about
@@ -120,9 +120,8 @@ function toNumber(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export async function loadClients(conn: Knex | Knex.Transaction, tenant: string): Promise<LoadedClient[]> {
-  const rows = await tenantDb(conn, tenant)
-    .table('clients')
+export async function loadClients(conn: Knex | Knex.Transaction, tenant: string, db = tenantDb(conn, tenant)): Promise<LoadedClient[]> {
+  const rows = await db.table('clients')
     .select('client_id', 'client_name', 'default_currency_code')
     .where('is_inactive', false);
   return rows.map((row) => ({
@@ -135,8 +134,9 @@ export async function loadClients(conn: Knex | Knex.Transaction, tenant: string)
 export async function loadCreditTransactions(
   conn: Knex | Knex.Transaction,
   tenant: string,
+  scopedDb?: TenantDb,
 ): Promise<CreditTransactionRow[]> {
-  const rows = await tenantDb(conn, tenant)
+  const rows = await (scopedDb ?? tenantDb(conn, tenant))
     .table('transactions')
     .whereIn('type', CREDIT_TRANSACTION_TYPES)
     .select(
@@ -164,10 +164,14 @@ export async function loadCreditTransactions(
 export async function loadCreditTrackingDetails(
   conn: Knex | Knex.Transaction,
   tenant: string,
+  scopedDb?: TenantDb,
 ): Promise<CreditTrackingDetailRow[]> {
   const db = tenantDb(conn, tenant);
-  const query = db.table('credit_tracking as ct');
-  db.tenantJoin(query, 'transactions as t', 'ct.transaction_id', 't.transaction_id', { type: 'left' });
+  const query = (scopedDb ?? db).table('credit_tracking as ct');
+  db.tenantJoin(query, 'transactions as t', 'ct.transaction_id', 't.transaction_id', {
+    type: 'left',
+    on: (join) => join.andOn('ct.client_id', '=', 't.client_id'),
+  });
 
   const rows = await query.select(
     'ct.credit_id',
@@ -206,12 +210,13 @@ export async function loadCreditInvoices(
   conn: Knex | Knex.Transaction,
   tenant: string,
   invoiceIds: Array<string | null>,
+  scopedDb?: TenantDb,
 ): Promise<Map<string, CreditSourceInvoice>> {
   const distinct = Array.from(new Set(invoiceIds.filter((id): id is string => Boolean(id))));
   const result = new Map<string, CreditSourceInvoice>();
   if (distinct.length === 0) return result;
 
-  const rows = await tenantDb(conn, tenant)
+  const rows = await (scopedDb ?? tenantDb(conn, tenant))
     .table('invoices')
     .whereIn('invoice_id', distinct)
     .select('invoice_id', 'invoice_number', 'is_prepayment', 'invoice_type');
@@ -236,9 +241,10 @@ export async function loadCreditInvoices(
 export async function loadHourBlocks(
   conn: Knex | Knex.Transaction,
   tenant: string,
+  scopedDb?: TenantDb,
 ): Promise<RawHourBlockRow[]> {
   const db = tenantDb(conn, tenant);
-  const query = db.table('hour_blocks as hb');
+  const query = (scopedDb ?? db).table('hour_blocks as hb');
   db.tenantJoin(query, 'service_catalog as sc', 'hb.service_id', 'sc.service_id', { type: 'left' });
   db.tenantJoin(query, 'contract_lines as cl', 'hb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
   db.tenantJoin(query, 'contracts as ct', 'cl.contract_id', 'ct.contract_id', { type: 'left' });
@@ -270,7 +276,14 @@ export async function loadHourBlocks(
     // nightly reconcile deletes/re-creates rows for uninvoiced time; the
     // time entry's work_date is the stable economic event date.
     const allocationQuery = db.table('hour_block_time_allocations as hba');
-    db.tenantJoin(allocationQuery, 'time_entries as te', 'te.entry_id', 'hba.time_entry_id', { type: 'left' });
+    if (scopedDb) {
+      db.tenantJoinSubquery(allocationQuery, scopedDb.table('time_entries').select('tenant', 'entry_id', 'work_date').as('te'),
+        'hba.time_entry_id', 'te.entry_id',
+        { type: 'left', rootTenantColumn: 'hba.tenant', joinedTenantColumn: 'te.tenant' });
+      allocationQuery.where((query) => query.whereNull('hba.time_entry_id').orWhereNotNull('te.entry_id'));
+    } else {
+      db.tenantJoin(allocationQuery, 'time_entries as te', 'te.entry_id', 'hba.time_entry_id', { type: 'left' });
+    }
     const allocationRows = await allocationQuery
       .whereIn('hba.block_id', blockIds)
       .select('hba.block_id', 'hba.minutes', 'hba.created_at', 'te.work_date');
@@ -339,9 +352,10 @@ export async function loadHourBlocks(
 export async function loadBucketPeriods(
   conn: Knex | Knex.Transaction,
   tenant: string,
+  scopedDb?: TenantDb,
 ): Promise<RawBucketPeriodRow[]> {
   const db = tenantDb(conn, tenant);
-  const query = db.table('bucket_usage as bu');
+  const query = (scopedDb ?? db).table('bucket_usage as bu');
   // Weighted-burn pool keying: usage rows point at the pool.
   db.tenantJoin(query, 'contract_line_buckets as clb', 'bu.bucket_id', 'clb.bucket_id');
   db.tenantJoin(query, 'contract_lines as cl', 'clb.contract_line_id', 'cl.contract_line_id');
@@ -490,12 +504,18 @@ export function resolvePricingScheduleRate(
 export async function loadBilledBucketFees(
   conn: Knex | Knex.Transaction,
   tenant: string,
+  scopedDb?: TenantDb,
 ): Promise<BilledFeeCandidate[]> {
   const db = tenantDb(conn, tenant);
   const query = db.table('invoice_charge_details as iid');
   db.tenantJoin(query, 'contract_line_service_configuration as clsc', 'iid.config_id', 'clsc.config_id');
   db.tenantJoin(query, 'invoice_charges as ic', 'iid.item_id', 'ic.item_id');
-  db.tenantJoin(query, 'invoices as inv', 'ic.invoice_id', 'inv.invoice_id');
+  if (scopedDb) {
+    db.tenantJoinSubquery(query, scopedDb.table('invoices').select('tenant', 'invoice_id', 'status').as('inv'),
+      'ic.invoice_id', 'inv.invoice_id', { rootTenantColumn: 'ic.tenant', joinedTenantColumn: 'inv.tenant' });
+  } else {
+    db.tenantJoin(query, 'invoices as inv', 'ic.invoice_id', 'inv.invoice_id');
+  }
 
   const rows = await query
     .where('clsc.configuration_type', 'Fixed')
@@ -587,15 +607,16 @@ export interface BuildDeferredRevenueInput {
 export async function loadDeferredRevenueData(
   conn: Knex | Knex.Transaction,
   tenant: string,
+  scopedDb?: TenantDb,
 ): Promise<BuildDeferredRevenueInput> {
   const [clients, creditTransactions, creditTracking, bucketPeriods, hourBlocks, billedFees, fixedConfigBaseRates] =
     await Promise.all([
-      loadClients(conn, tenant),
-      loadCreditTransactions(conn, tenant),
-      loadCreditTrackingDetails(conn, tenant),
-      loadBucketPeriods(conn, tenant),
-      loadHourBlocks(conn, tenant),
-      loadBilledBucketFees(conn, tenant),
+      loadClients(conn, tenant, scopedDb),
+      loadCreditTransactions(conn, tenant, scopedDb),
+      loadCreditTrackingDetails(conn, tenant, scopedDb),
+      loadBucketPeriods(conn, tenant, scopedDb),
+      loadHourBlocks(conn, tenant, scopedDb),
+      loadBilledBucketFees(conn, tenant, scopedDb),
       loadFixedConfigBaseRates(conn, tenant),
     ]);
 
@@ -614,7 +635,7 @@ export async function loadDeferredRevenueData(
     ),
   ].filter((id): id is string => typeof id === 'string' && id.length > 0);
 
-  const creditInvoices = await loadCreditInvoices(conn, tenant, invoiceIds);
+  const creditInvoices = await loadCreditInvoices(conn, tenant, invoiceIds, scopedDb);
 
   return {
     clients,

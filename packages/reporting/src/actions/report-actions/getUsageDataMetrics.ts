@@ -5,7 +5,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import type { IUsageRecord } from '@alga-psa/types';
 import { Knex } from 'knex'; // Import Knex type
-import { clientOutOfScopeError, reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
+import { clientReportAccessError, reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 
 // Define the schema for the input parameters
@@ -49,7 +49,7 @@ export const getUsageDataMetrics = withAuth(async (
   const { knex } = await createTenantKnex();
 
   // A client-restricted user gets no report about a client outside their scope.
-  const outOfScope = await clientOutOfScopeError(knex, tenant, user, clientId);
+  const outOfScope = await clientReportAccessError(knex, tenant, user, clientId, 'billing');
   if (outOfScope) return outOfScope;
 
   console.log(`Fetching usage metrics for client ${clientId} in tenant ${tenant} from ${startDate} to ${endDate}`);

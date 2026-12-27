@@ -6,6 +6,9 @@ export const opportunityWinLossReport: ReportDefinition = {
   description: 'Closed opportunity outcomes with loss reason and competitor detail',
   category: 'analytics',
   version: '1.0.0',
+  dataResources: {
+    opportunities: ['opportunities'],
+  },
   permissions: {
     roles: ['admin', 'account_manager'],
     resources: ['opportunities.read'],

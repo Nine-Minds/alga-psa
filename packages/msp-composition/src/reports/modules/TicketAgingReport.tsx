@@ -68,7 +68,7 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
       header: t('reportsPage.table.ticket', { defaultValue: 'Ticket' }),
       render: (row) => (
         <>
-          <div style={{ fontWeight: 600 }}>{row.ticketNumber}: {row.title}</div>
+          <div style={{ fontWeight: 600 }}>{[row.ticketNumber, row.title].filter(Boolean).join(': ')}</div>
           <div style={{ fontSize: '8pt', color: 'rgb(var(--color-text-500))' }}>{row.clientName}</div>
         </>
       ),
@@ -81,7 +81,7 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
     {
       key: 'age',
       header: t('reportsPage.table.age', { defaultValue: 'Age' }),
-      render: (row) => t('reportsPage.units.daysWithCount', { defaultValue: '{{count}} days', count: row.ageDays }),
+      render: (row) => row.ageDays === undefined ? '' : t('reportsPage.units.daysWithCount', { defaultValue: '{{count}} days', count: row.ageDays }),
     },
   ];
 
@@ -122,7 +122,7 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
                 <div key={ticket.ticketId} className="grid gap-2 p-4 text-sm md:grid-cols-[1fr_160px_90px]">
                   <div>
                     <Link className="font-medium text-[rgb(var(--color-primary-600))] hover:underline" href={`/msp/tickets/${ticket.ticketId}`}>
-                      {ticket.ticketNumber}: {ticket.title}
+                      {[ticket.ticketNumber, ticket.title].filter(Boolean).join(': ')}
                     </Link>
                     <p className="mt-1 text-[rgb(var(--color-text-500))]">{ticket.clientName}</p>
                   </div>
@@ -130,7 +130,7 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
                     {ticket.enteredAt ? new Date(ticket.enteredAt).toLocaleDateString() : t('reportsPage.empty.noDate', { defaultValue: 'No date' })}
                   </span>
                   <span className="font-medium text-[rgb(var(--color-text-900))]">
-                    {t('reportsPage.units.daysWithCount', { defaultValue: '{{count}} days', count: ticket.ageDays })}
+                    {ticket.ageDays !== undefined && t('reportsPage.units.daysWithCount', { defaultValue: '{{count}} days', count: ticket.ageDays })}
                   </span>
                 </div>
               ))

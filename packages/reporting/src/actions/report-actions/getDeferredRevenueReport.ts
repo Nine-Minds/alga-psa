@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex } from '@alga-psa/db';
 
+import { clientScopedTenantDb } from '../../lib/reports/clientScope';
 import { assertReportAccess } from '../../catalog/assertReportAccess';
 import { reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
 import { buildDeferredRevenueReport } from './deferred-revenue/compose';
@@ -37,9 +38,7 @@ export type GetDeferredRevenueReportInput = z.infer<typeof InputSchema>;
  * snapshot tables.
  *
  * Enforced independently of the page, from the one catalog entry: internal users holding both
- * `reports.read` and `billing.read`, at or above the entry's tier. That entry also declares the report
- * `unrestricted-only`, so a client-restricted viewer is refused with the catalogued reason rather than
- * shown a liability total that silently covers only some of the clients it rolls up.
+ * `reports:read`, `billing:read` and `time_entry:read` apply to the ledger and burn attribution.
  */
 export const getDeferredRevenueReport = withAuth(
   async (
@@ -55,7 +54,19 @@ export const getDeferredRevenueReport = withAuth(
     try {
       const { knex } = await createTenantKnex();
       await assertReportAccess(user, tenant, 'deferred-revenue', knex);
-      return await buildDeferredRevenueReport(knex, tenant, validationResult.data.month);
+      const scopedDb = await clientScopedTenantDb(knex, tenant, user, {
+        reportId: 'deferred-revenue',
+        dataResources: {
+          clients: ['billing'],
+          transactions: ['billing'],
+          credit_tracking: ['billing'],
+          bucket_usage: ['billing'],
+          hour_blocks: ['billing'],
+          invoices: ['billing'],
+          time_entries: ['time_entry'],
+        },
+      });
+      return await buildDeferredRevenueReport(knex, tenant, validationResult.data.month, scopedDb);
     } catch (error) {
       const expected = reportingActionErrorFrom(error);
       if (expected) return expected;

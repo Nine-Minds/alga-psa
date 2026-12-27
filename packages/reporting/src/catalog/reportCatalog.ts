@@ -165,7 +165,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'bar-chart',
     products: ['psa', 'algadesk'],
     minimumTier: 'solo',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
     rangeMode: 'days',
     // Tickets are client-owned; already narrowed through clientScopedTenantDb.
     clientScope: 'narrowed',
@@ -181,7 +181,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'timer',
     products: ['psa', 'algadesk'],
     minimumTier: 'solo',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
     rangeMode: 'days',
     clientScope: 'narrowed',
     employeeScope: 'none',
@@ -196,7 +196,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'mail',
     products: ['psa', 'algadesk'],
     minimumTier: 'solo',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
     rangeMode: 'days',
     // Tickets are narrowed; the mailbox roster itself is configuration and passes through.
     clientScope: 'narrowed',
@@ -212,7 +212,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'clock',
     products: ['psa'],
     minimumTier: 'solo',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, { resource: 'time_entry', action: 'read' }],
     rangeMode: 'days',
     clientScope: 'narrowed',
     // Per-person hours are other people's timesheet data, so they follow the rule that governs seeing
@@ -230,7 +230,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'users',
     products: ['psa'],
     minimumTier: 'pro',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
     rangeMode: 'days',
     clientScope: 'narrowed',
     employeeScope: 'roster-or-self',
@@ -245,7 +245,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'gauge',
     products: ['psa'],
     minimumTier: 'pro',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, { resource: 'time_entry', action: 'read' }],
     rangeMode: 'days',
     clientScope: 'narrowed',
     employeeScope: 'roster-or-self',
@@ -260,7 +260,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'target',
     products: ['psa'],
     minimumTier: 'pro',
-    requiredPermissions: [READ_REPORTS],
+    requiredPermissions: [READ_REPORTS, { resource: 'project', action: 'read' }, { resource: 'time_entry', action: 'read' }],
     // Life-to-date against the estimate: no window narrows it.
     rangeMode: 'none',
     fixedWindowKey: 'reportsPage.dateRange.allActiveProjects',
@@ -440,11 +440,9 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'hand-coins',
     products: ['psa'],
     minimumTier: 'pro',
-    requiredPermissions: [READ_REPORTS, READ_BILLING],
+    requiredPermissions: [READ_REPORTS, READ_BILLING, { resource: 'time_entry', action: 'read' }],
     rangeMode: 'monthly',
-    // A roll-up of every client's ledger into one liability figure: there is no per-row client limit that
-    // leaves the number meaning anything, so a narrowed viewer is refused rather than shown a partial total.
-    clientScope: { mode: 'unrestricted-only', reason: 'unnarrowable_report' },
+    clientScope: 'narrowed',
     employeeScope: 'none',
   },
   {

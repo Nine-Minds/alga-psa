@@ -1,5 +1,9 @@
 'use server';
 
+import { createTicketAuthorizationContext, toTicketAuthorizationRecord, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { probeTenantAuthorizationScope } from '@alga-psa/authorization/subject';
+import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { withAuth } from '@alga-psa/auth';
 import { getReportExecutionClock } from '../lib/reportExecutionClock';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
@@ -68,11 +72,11 @@ export interface TicketAgingReport extends ReportRangeEcho {
   byResponseState: ReportBucket[];
   oldestOpenTickets: Array<{
     ticketId: string;
-    ticketNumber: string;
-    title: string;
-    clientName: string;
-    enteredAt: string;
-    ageDays: number;
+    ticketNumber?: string;
+    title?: string;
+    clientName?: string;
+    enteredAt?: string;
+    ageDays?: number;
   }>;
 }
 
@@ -236,7 +240,7 @@ export const getTicketWorkloadReport = withAuth(
       const { knex } = await createTenantKnex();
       await assertReportAccess(user, tenant, 'ticket-workload', knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.ticket_workload', passthrough: [] });
+      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.ticket_workload', dataResources: { tickets: ['ticket'] } });
       const withStatus = (query: Knex.QueryBuilder) =>
         scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id');
       const withPriority = (query: Knex.QueryBuilder) =>
@@ -336,7 +340,7 @@ export const getTimeUtilizationReport = withAuth(
       const ownRows = rosterFilter(roster, 'user_id');
       const ownAliasedRows = rosterFilter(roster, 'te.user_id');
       const { reportWindow } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.time_utilization', passthrough: [] });
+      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.time_utilization', dataResources: { time_entries: ['time_entry'] } });
       const withUser = (query: Knex.QueryBuilder) =>
         scopedDb.tenantJoin(query, 'users as u', 'te.user_id', 'u.user_id', { type: 'left' });
       const withService = (query: Knex.QueryBuilder) =>
@@ -428,7 +432,7 @@ export const getTeamPerformanceReport = withAuth(
       // assigned to them are counted — including in the summary aggregate.
       const ownAssigned = rosterFilter(roster, 't.assigned_to');
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.team_performance', passthrough: [] });
+      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.team_performance', dataResources: { tickets: ['ticket'] } });
       const withAssignee = (query: Knex.QueryBuilder) =>
         scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
       const withStatus = (query: Knex.QueryBuilder, type: 'inner' | 'left' = 'inner') =>
@@ -557,19 +561,20 @@ export const getEmailChannelHealthReport = withAuth(
       const { knex } = await createTenantKnex();
       await assertReportAccess(user, tenant, 'email-channel-health', knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.email_channel_health', passthrough: ['email_providers'] });
+      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.email_channel_health', dataResources: { email_processed_messages: ['ticket'], email_providers: [] } });
       const withTicketFromProcessedMessage = (query: Knex.QueryBuilder) =>
         scopedDb.tenantJoin(query, 'tickets as t', 'epm.ticket_id', 't.ticket_id', { type: 'left' });
       // A left join keeps channels with no traffic, so the window has to ride
       // along as a join condition instead of a where clause.
       const processedInRange = rangeConditionSql('epm.processed_at', reportWindow, timeZone);
       const withRecentProcessedMessages = (query: Knex.QueryBuilder) =>
-        scopedDb.tenantJoin(query, 'email_processed_messages as epm', 'ep.id', 'epm.provider_id', {
-          type: 'left',
-          on: (join) => {
-            join.andOn(knex.raw(processedInRange.sql, processedInRange.bindings));
-          },
-        });
+        scopedDb.tenantJoinSubquery(
+          query,
+          scopedDb.table('email_processed_messages as epm').whereRaw(processedInRange.sql, processedInRange.bindings).select('epm.*').as('epm'),
+          'ep.id',
+          'epm.provider_id',
+          { type: 'left', rootTenantColumn: 'ep.tenant', joinedTenantColumn: 'epm.tenant' },
+        );
 
     const [providerRows, summaryRow, statusRows, channelRows] = await Promise.all([
       scopedDb.table('email_providers')
@@ -674,7 +679,12 @@ export const getTicketAgingReport = withAuth(
       const { knex } = await createTenantKnex();
       await assertReportAccess(user, tenant, 'ticket-aging', knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.ticket_aging', passthrough: [] });
+      const requestCache = new RequestLocalAuthorizationCache();
+      const scopedDb = await clientScopedTenantDb(knex, tenant, user, {
+        reportId: 'helpdesk.ticket_aging',
+        dataResources: { tickets: ['ticket'] },
+        requestCache,
+      });
       const withStatus = (query: Knex.QueryBuilder) =>
         scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id');
       const withClient = (query: Knex.QueryBuilder) =>
@@ -704,6 +714,8 @@ export const getTicketAgingReport = withAuth(
       withinRange(withClient(withStatus(scopedDb.table('tickets as t'))).where('s.is_closed', false), 't.entered_at', reportWindow, timeZone)
         .select(
           't.ticket_id',
+          't.client_id', 't.board_id', 't.assigned_to', 't.assigned_team_id',
+          't.entered_by', 't.contact_name_id', 't.billing_profile_id', 't.attributes',
           't.ticket_number',
           't.title',
           't.entered_at',
@@ -728,7 +740,7 @@ export const getTicketAgingReport = withAuth(
       { label: '8 to 30 days', count: toCount(aging?.days_8_to_30) },
       { label: 'Over 30 days', count: toCount(aging?.over_30_days) },
     ];
-    const typedOldestRows = oldestRows as Array<{
+    const typedOldestRows = oldestRows as Array<TicketRecordRow & {
       ticket_id: string;
       ticket_number: string | number | null;
       title: string | null;
@@ -736,6 +748,25 @@ export const getTicketAgingReport = withAuth(
       entered_at: Date | string | null;
       age_days: number | string | null;
     }>;
+
+    const tenantScope = await probeTenantAuthorizationScope(knex, tenant, requestCache);
+    let projectedOldestRows = typedOldestRows;
+    if (typedOldestRows.length && (tenantScope.publishedAssignments || tenantScope.resolverSubjects)) {
+      const context = await createTicketAuthorizationContext(knex, tenant, user);
+      const readable = await Promise.all(typedOldestRows.map(async (row) => {
+        const decision = await context.authorizationKernel.authorizeResource({
+          subject: context.authorizationSubject,
+          resource: { type: 'ticket', action: 'read', id: row.ticket_id },
+          record: toTicketAuthorizationRecord(row),
+          requestCache: context.requestCache,
+          selectedBoardIds: context.selectedBoardIds,
+          contactVisibility: context.contactVisibility,
+          knex,
+        });
+        return decision.allowed ? projectReadableRecord('ticket', row, decision.redactedFields ?? []) : null;
+      }));
+      projectedOldestRows = readable.filter((row) => row !== null);
+    }
 
       return {
         rangeDays: reportWindow.rangeDays,
@@ -752,13 +783,13 @@ export const getTicketAgingReport = withAuth(
           label: row.label,
           count: toCount(row.count),
         })),
-        oldestOpenTickets: typedOldestRows.map((row) => ({
+        oldestOpenTickets: projectedOldestRows.map((row) => ({
           ticketId: row.ticket_id,
-          ticketNumber: String(row.ticket_number ?? ''),
-          title: row.title ?? '',
-          clientName: row.client_name ?? '',
-          enteredAt: toIsoString(row.entered_at),
-          ageDays: toCount(row.age_days),
+          ...('ticket_number' in row ? { ticketNumber: String(row.ticket_number ?? '') } : {}),
+          ...('title' in row ? { title: row.title ?? '' } : {}),
+          ...('client_name' in row ? { clientName: row.client_name ?? '' } : {}),
+          ...('entered_at' in row ? { enteredAt: toIsoString(row.entered_at) } : {}),
+          ...('entered_at' in row && 'age_days' in row ? { ageDays: toCount(row.age_days) } : {}),
         })),
       };
     } catch (error) {
@@ -791,7 +822,7 @@ export const getEmployeeUtilizationReport = withAuth(
       const roster = await resolveRosterScope(user, knex);
       const ownRows = rosterFilter(roster, 'user_id');
       const { reportWindow } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.employee_utilization', passthrough: ['users', 'resources', 'user_work_schedules'] });
+      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.employee_utilization', dataResources: { time_entries: ['time_entry'], users: [], resources: [], user_work_schedules: [] } });
 
       // work_date is the canonical calendar day of the entry (NOT NULL since the
       // work_date migration), so the window matches the whole-day capacity

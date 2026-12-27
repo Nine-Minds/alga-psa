@@ -48,7 +48,11 @@ async function validateReportAccess(
   }
 
   const hasAllRequiredPermissions = await Promise.all(
-    definition.permissions.resources.map(resourcePermission => {
+    [...new Set([
+      'reports.read',
+      ...definition.permissions.resources,
+      ...Object.values(definition.dataResources ?? {}).flat().map((resource) => `${resource}.read`),
+    ])].map(resourcePermission => {
       const separatorIndex = resourcePermission.lastIndexOf('.');
       const resource = resourcePermission.slice(0, separatorIndex);
       const action = resourcePermission.slice(separatorIndex + 1);

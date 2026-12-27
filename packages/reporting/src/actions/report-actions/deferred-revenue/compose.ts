@@ -1,3 +1,4 @@
+import type { TenantDb } from '@alga-psa/db';
 /**
  * Composition of the deferred-revenue report: merge the credits and hours
  * rollforwards per client×currency, add tenant-level totals per currency, and
@@ -298,8 +299,9 @@ export async function buildDeferredRevenueReport(
   conn: Knex | Knex.Transaction,
   tenant: string,
   month: string,
+  scopedDb?: TenantDb,
 ): Promise<DeferredRevenueReport> {
   monthRange(month); // validate before touching the database
-  const data = await loadDeferredRevenueData(conn, tenant);
+  const data = await loadDeferredRevenueData(conn, tenant, scopedDb);
   return buildDeferredRevenueReportFromData(data, month);
 }
