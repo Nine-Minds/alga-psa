@@ -5809,9 +5809,6 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
     <span
       id="workflow-control-quota-summary"
       className="inline-flex flex-wrap items-center gap-x-toolbar"
-      title={workflowStepQuotaStatus === 'loaded' && workflowStepQuotaReset
-        ? t('designer.controlPanel.quota.resetsOn', { defaultValue: 'Resets {{date}}', date: workflowStepQuotaReset })
-        : undefined}
     >
       <Zap className="h-4 w-4 text-primary-600" aria-hidden="true" />
       <span>{t('designer.controlPanel.quota.title', { defaultValue: 'Workflow actions' })}</span>
@@ -5839,6 +5836,11 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   limit: formatWorkflowQuotaNumber(workflowStepQuotaLimit, t),
                 })}
           </span>
+          {workflowStepQuotaReset && (
+            <span>
+              {t('designer.controlPanel.quota.resetsOn', { defaultValue: 'Resets {{date}}', date: workflowStepQuotaReset })}
+            </span>
+          )}
         </>
       )}
       {workflowStepQuotaPercent != null && (

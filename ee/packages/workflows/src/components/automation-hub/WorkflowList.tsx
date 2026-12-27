@@ -51,53 +51,44 @@ import { useRouter, useSearchParams } from 'next/navigation';
 // Skeleton loading component
 function WorkflowListSkeleton() {
   return (
-    <div className="animate-pulse">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <div className="h-7 w-24 bg-[rgb(var(--color-border-200))] rounded" />
+    <ListPage className="animate-pulse">
+      {/* Heading row */}
+      <div className="flex items-center justify-between mb-page-head">
+        <div className="flex items-center gap-block">
+          <div className="h-control w-40 bg-[rgb(var(--color-border-200))] rounded" />
           <div className="h-5 w-48 bg-[rgb(var(--color-border-200))] rounded" />
         </div>
-        <div className="h-10 w-36 bg-[rgb(var(--color-border-200))] rounded" />
+        <div className="h-control w-36 bg-[rgb(var(--color-border-200))] rounded" />
       </div>
 
-      {/* Filters */}
-      <div className="flex items-center gap-3 mb-4">
-        <div className="h-10 w-64 bg-[rgb(var(--color-border-200))] rounded" />
-        <div className="h-10 w-40 bg-[rgb(var(--color-border-200))] rounded" />
-        <div className="h-10 w-40 bg-[rgb(var(--color-border-200))] rounded" />
-      </div>
+      <ListCard>
+        {/* Filters */}
+        <ListToolbarSurface>
+          <ListToolbarRow>
+            <div className="h-control w-64 bg-[rgb(var(--color-border-200))] rounded" />
+            <div className="h-control w-40 bg-[rgb(var(--color-border-200))] rounded" />
+            <div className="h-control w-40 bg-[rgb(var(--color-border-200))] rounded" />
+          </ListToolbarRow>
+        </ListToolbarSurface>
 
-      {/* Table */}
-      <div className="bg-white rounded-lg border border-[rgb(var(--color-border-200))]">
-        {/* Table header */}
-        <div className="h-12 bg-[rgb(var(--color-border-50))] border-b border-[rgb(var(--color-border-200))] px-6 flex items-center gap-8">
-          <div className="h-4 w-32 bg-[rgb(var(--color-border-200))] rounded" />
-          <div className="h-4 w-20 bg-[rgb(var(--color-border-200))] rounded" />
-          <div className="h-4 w-20 bg-[rgb(var(--color-border-200))] rounded" />
-          <div className="h-4 w-20 bg-[rgb(var(--color-border-200))] rounded" />
-          <div className="h-4 w-28 bg-[rgb(var(--color-border-200))] rounded" />
-        </div>
-        {/* Table rows */}
-        {[...Array(5)].map((_, i) => (
-          <div
-            key={i}
-            className={`h-16 px-6 flex items-center gap-8 border-b border-[rgb(var(--color-border-100))] ${
-              i % 2 === 0 ? 'bg-[rgb(var(--color-border-50))]' : 'bg-white'
-            }`}
-          >
-            <div className="flex flex-col gap-1.5">
-              <div className="h-4 w-40 bg-[rgb(var(--color-border-200))] rounded" />
-              <div className="h-3 w-56 bg-[rgb(var(--color-border-100))] rounded" />
-            </div>
-            <div className="h-6 w-16 bg-[rgb(var(--color-border-200))] rounded-full" />
-            <div className="h-4 w-12 bg-[rgb(var(--color-border-200))] rounded" />
-            <div className="h-4 w-16 bg-[rgb(var(--color-border-200))] rounded" />
-            <div className="h-4 w-24 bg-[rgb(var(--color-border-200))] rounded" />
+        {/* Table */}
+        <ListCardBody>
+          <div className="rounded-lg border border-[rgb(var(--color-border-200))]">
+            {[...Array(6)].map((_, i) => (
+              <div
+                key={i}
+                className="flex items-center gap-block px-list-x py-list-y border-b border-[rgb(var(--color-border-100))] last:border-b-0"
+              >
+                <div className="h-4 w-40 bg-[rgb(var(--color-border-200))] rounded" />
+                <div className="h-4 w-16 bg-[rgb(var(--color-border-200))] rounded" />
+                <div className="h-4 w-16 bg-[rgb(var(--color-border-200))] rounded" />
+                <div className="h-4 w-24 bg-[rgb(var(--color-border-200))] rounded" />
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-    </div>
+        </ListCardBody>
+      </ListCard>
+    </ListPage>
   );
 }
 
