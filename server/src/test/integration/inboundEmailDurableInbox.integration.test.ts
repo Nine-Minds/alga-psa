@@ -562,6 +562,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
       const newMail = await deliver();
       createdTicketIds.push(newMail.ticketId);
       expect((await deliver({ inReplyTo: nativeId }, 'replied')).ticketId).toBe(ticketId);
+      expect((await deliver({ inReplyTo: nativeId, html: '<div>&#1114112;</div>' }, 'replied')).ticketId).toBe(ticketId);
       // Old tickets have no source digest, so changed MIME with the same ID
       // can still hit native ticket dedupe. Check its query and admission paths.
       await tenantTable('tickets').where({ ticket_id: ticketId }).update({
@@ -620,12 +621,18 @@ describeDb('Inbound email durable inbox (integration)', () => {
         '[ALGA-REPLY-TOKEN&nbsp;tc1:abcdefgh1234]',
         '[ALGA-REPLY-TOKEN <span>tc1:abcdefgh1234</span>]',
         '<div data-alga-reply-token=tc1:abcdefgh1234>Quoted message</div>',
+        '<div data-alga-reply-token="tc1&#58;abcdefgh1234"></div>',
+        '<div>&#1114112;</div>[ALGA-REPLY-TOKEN&nbsp;tc1:abcdefgh1234]',
       ]) {
         await hold({ html, inReplyTo: nativeId });
       }
       await hold({ html: '[ALGA-REPLY-TOKEN&nbsp;tc1:duplicate]', messageId: ordinaryMessageId });
       await hold({ references: ['alga-tc1.fake@example.com'] });
-      await hold({ inReplyTo: nativeId, references: ['alga-tc1.conflict@example.com'] });
+      await hold({
+        inReplyTo: nativeId,
+        references: ['alga-tc1.conflict@example.com'],
+        html: '<div>&#1114112;</div>',
+      });
       await hold({ inReplyTo: namedId }, 'reply_to_named_conversation');
 
       registerTicketConversationsParticipation();
@@ -651,10 +658,10 @@ describeDb('Inbound email durable inbox (integration)', () => {
 
       expect(await nativeState()).toEqual(before);
       const rows = await tenantTable('inbound_email_quarantine').where({ provider_id: providerId });
-      expect(rows).toHaveLength(10);
-      expect(rows.filter((row) => row.ticket_id === null && row.matched_by === null)).toHaveLength(9);
-      expect(message.mock.calls.map(([entry]) => entry.outcome)).toEqual(Array(11).fill('quarantined'));
-      expect(storageProviderMock.upload.mock.calls.length - sourceWrites).toBe(path === 'durable' ? 11 : 0);
+      expect(rows).toHaveLength(12);
+      expect(rows.filter((row) => row.ticket_id === null && row.matched_by === null)).toHaveLength(11);
+      expect(message.mock.calls.map(([entry]) => entry.outcome)).toEqual(Array(13).fill('quarantined'));
+      expect(storageProviderMock.upload.mock.calls.length - sourceWrites).toBe(path === 'durable' ? 13 : 0);
     } finally {
       resetInboundEmailMetricsSinkForTests();
       restoreCapability();

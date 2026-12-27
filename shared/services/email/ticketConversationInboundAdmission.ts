@@ -55,12 +55,25 @@ function hasConversationReference(value?: string): boolean {
 const conversationTokenMarker = /(?:\[ALGA-REPLY-TOKEN[\s>]+|ALGA-REPLY-TOKEN:\s*|data-alga-reply-token\s*=\s*(?:["']\s*)?|<!--\s*alga:reply-token:\s*)tc1:/i;
 const standaloneConversationToken = /^[\t ]*(?:>[\t ]*)*tc1:\S*[\t ]*$/im;
 
-function hasHtmlConversationToken(html: string | undefined): boolean {
+const htmlTokenAttribute = /\bdata-alga-reply-token\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi;
+const numericHtmlReference = /&#(x?)([0-9a-f]+);/gi;
+
+async function hasHtmlConversationToken(html: string | undefined): Promise<boolean> {
   if (!html) return false;
   // Hidden attributes and comments disappear from visible text. Check both forms
   // so multipart messages cannot mask HTML evidence with an ordinary text part.
   if (conversationTokenMarker.test(html)) return true;
-  const visibleText = htmlToVisibleText(html);
+  for (const [attribute] of html.matchAll(htmlTokenAttribute)) {
+    if (!attribute.includes('&')) continue;
+    const { JSDOM } = await import('jsdom');
+    const element = JSDOM.fragment(`<div ${attribute}></div>`).firstElementChild;
+    if (isTicketConversationReplyToken(element?.getAttribute('data-alga-reply-token') ?? undefined)) return true;
+  }
+
+  // The legacy projection uses String.fromCodePoint. Replace out-of-range
+  // references in the admission copy so later markers remain discoverable.
+  const visibleText = htmlToVisibleText(html.replace(numericHtmlReference, (reference, hex, digits) =>
+    parseInt(digits, hex ? 16 : 10) > 0x10FFFF ? '\uFFFD' : reference));
   return conversationTokenMarker.test(visibleText) || standaloneConversationToken.test(visibleText);
 }
 
@@ -71,11 +84,11 @@ export async function admitTicketConversationInbound(input: AdmissionInput): Pro
     || isTicketConversationReplyToken(replyToken)
     || conversationTokenMarker.test(text)
     || standaloneConversationToken.test(text)
-    || hasHtmlConversationToken(emailData.body?.html)
     || hasConversationReference(emailData.inReplyTo)
     || emailData.references?.some(hasConversationReference)
     || Object.entries(emailData.headers ?? {}).some(([name, value]) =>
-      /^(in-reply-to|references)$/i.test(name) && hasConversationReference(value));
+      /^(in-reply-to|references)$/i.test(name) && hasConversationReference(value))
+    || await hasHtmlConversationToken(emailData.body?.html);
 
   if (!hasEvidence) return { outcome: 'not_ours' };
 
