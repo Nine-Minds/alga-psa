@@ -37,6 +37,7 @@ const resolverRateLimiter = new RateLimiterMemory({
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function getRequestIp(request: NextRequest): string {
+  // LEVERAGE: pattern trusted-client-ip
   const forwardedFor = request.headers.get('x-forwarded-for');
   if (forwardedFor) {
     const first = forwardedFor.split(',')[0]?.trim();

@@ -19,7 +19,7 @@ vi.mock('../inboundEmailDurableStore', () => ({
 }));
 vi.mock('../inboundEmailSourceStager', () => ({
   readStagedSourceMime: async () => Buffer.from(''),
-  parseStagedMimeIntoEmailDetails: async () => ({ emailData: { id: 'm1' } }),
+  parseStagedMimeIntoEmailDetails: async () => ({ emailData: { id: 'm1', from: { email: 'support@example.test' } } }),
 }));
 vi.mock('../inboundAuthTrust', () => ({ resolveInboundAuthTrust: async () => null }));
 vi.mock('../processInboundEmailInApp', () => ({ processInboundEmailInApp: async () => state.result }));

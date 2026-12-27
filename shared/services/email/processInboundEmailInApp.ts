@@ -6,7 +6,11 @@ import { readNotificationAudience, resolveInboundReplyAudience } from '../../lib
 import type { TenantDb } from '@alga-psa/db';
 import { htmlToVisibleText } from '../../lib/email/replyParser';
 import type { EmailMessageDetails } from '../../interfaces/inbound-email.interfaces';
-import type { IEventPublisher } from '@alga-psa/types';
+import { hasPermission } from '@alga-psa/authorization/rbac';
+import {
+  authorizeTicketRecordAccess, TicketRecordAccessDeniedError, TicketRecordNotFoundError,
+} from '@alga-psa/authorization/ticketRecordAuthorization';
+import type { IEventPublisher, IUserWithRoles } from '@alga-psa/types';
 import type { InboundEmailExecutionOptions } from '../../workflow/actions/emailWorkflowActions';
 import { createHash, randomUUID } from 'node:crypto';
 import { ticketStatusClockPatch } from '../../lib/ticketStatusClock';
@@ -62,15 +66,14 @@ import {
   type NotificationLoopDetectionResult,
 } from './notificationLoopDetection';
 import {
-  contactDkimAlignedFromEvidence,
   trustedAuthBlocksFromEvidence,
+  contactDkimAlignedFromEvidence,
   isMicrosoftIntraOrgSender,
   allowsInternalSenderAttribution,
   senderAuthResultsFromEvidence,
 } from '../../lib/email/senderAuthVerification';
 import {
   evaluateContactAttribution,
-  parseArcAuthenticationResults,
   type ArcSealVerdict,
   type InboundAuthTrustPolicy,
 } from '../../lib/email/authResultsChain';
@@ -87,6 +90,8 @@ export interface ProcessInboundEmailInAppInput {
   inboundAuthTrust?: {
     policy: InboundAuthTrustPolicy;
     arcSeal?: ArcSealVerdict | null;
+    /** Verified by the ingestion layer from original MIME and the configured gateway policy. */
+    verifiedContactEmail?: string;
   };
 }
 
@@ -261,8 +266,8 @@ type ProcessInboundEmailInAppBaseResult =
   | {
       outcome: 'quarantined';
       reason: QuarantineReason;
-      ticketId: string;
-      matchedBy: 'thread_headers' | 'reply_token';
+      ticketId: string | null;
+      matchedBy: 'thread_headers' | 'reply_token' | null;
     };
 
 export type ProcessInboundEmailInAppResult = ProcessInboundEmailInAppBaseResult & {
@@ -291,7 +296,7 @@ function getReplyTokenFingerprint(token?: string): {
 
 type InboundReplyReopenPolicyContext = {
   ticketId: string;
-  boardId: string;
+  boardId: string | null;
   statusId: string | null;
   statusIsClosed: boolean;
   ticketIsClosed: boolean;
@@ -421,8 +426,8 @@ function withDiagnostics<T extends ProcessInboundEmailInAppBaseResult>(
               }
             : {
                 kind: result.outcome,
-                ticketId: result.ticketId,
-                matchedBy: result.matchedBy,
+                ticketId: result.ticketId ?? undefined,
+                matchedBy: result.matchedBy ?? undefined,
               };
 
   return {
@@ -515,7 +520,7 @@ async function loadInboundReplyPolicyContext(params: {
       .where('ticket_id', params.ticketId)
       .first();
 
-    if (!ticket?.ticket_id || !ticket?.board_id) {
+    if (!ticket?.ticket_id) {
       return null;
     }
 
@@ -528,7 +533,7 @@ async function loadInboundReplyPolicyContext(params: {
           .first()
       : null;
 
-    const board = await db.table('boards')
+    const board = ticket.board_id ? await db.table('boards')
       .select(
         'inbound_reply_reopen_enabled',
         'inbound_reply_reopen_cutoff_hours',
@@ -538,7 +543,7 @@ async function loadInboundReplyPolicyContext(params: {
       .where({
         board_id: ticket.board_id,
       })
-      .first();
+      .first() : null;
 
     const statusIsClosed = Boolean(status?.is_closed);
     const ticketIsClosed = ticket.is_closed === null || ticket.is_closed === undefined
@@ -547,7 +552,7 @@ async function loadInboundReplyPolicyContext(params: {
 
     return {
       ticketId: ticket.ticket_id,
-      boardId: ticket.board_id,
+      boardId: ticket.board_id ?? null,
       statusId: ticket.status_id ?? null,
       statusIsClosed,
       ticketIsClosed,
@@ -1151,31 +1156,20 @@ export async function processInboundEmailInApp(
   // Authentication-Results text in emailData.headers is diagnostics and is never parsed
   // here; missing or untrusted evidence is null results (fail closed).
   const senderAuthResults = senderAuthResultsFromEvidence(emailData.senderAuth, senderEmail);
-  const headerValue = (name: string) =>
-    Object.entries(emailData.headers ?? {}).find(([key]) => key.toLowerCase() === name)?.[1];
-  // Trusted-gateway policy: the receiving-MTA block comes from ingestion evidence only
-  // (never re-parsed from raw headers). ARC sets are seal-verified (arc-sealed) or vouched
-  // for by that trusted block's arc=pass (mta-arc-pass), so they are not a forgeable
-  // Authentication-Results source.
   const contactAttribution = evaluateContactAttribution({
     blocks: trustedAuthBlocksFromEvidence(emailData.senderAuth, senderEmail),
-    arcSets: parseArcAuthenticationResults(
-      { authenticationResults: headerValue('arc-authentication-results'), seal: headerValue('arc-seal') },
-      senderEmail
-    ),
-    arcSeal: input.inboundAuthTrust?.arcSeal ?? null,
-    policy: input.inboundAuthTrust?.policy ?? null,
+    arcSets: [],
   });
-  const isVerifiedListRewrite = Boolean(emailData.headers?.['x-resolved-original-sender']);
-  // Same-M365-tenant mail has no Authentication-Results; Exchange's internal-auth stamp
-  // stands in for aligned SPF/DKIM for both contact and internal-user attribution.
-  const isTrustedIntraOrgSender = isMicrosoftIntraOrgSender(emailData.provider, emailData.headers);
-  // Independent raw-MIME DKIM (IMAP only) widens CONTACT attribution and nothing else: the
-  // internal-user gate and cm2 internalAttributionTrusted below read senderAuthResults only.
-  const contactSenderTrusted = contactAttribution.trusted
-    || contactDkimAlignedFromEvidence(emailData.senderAuth, senderEmail)
-    || isVerifiedListRewrite
-    || isTrustedIntraOrgSender;
+  const isVerifiedListRewrite = Boolean(senderEmail && emailData.verifiedListRewrite?.senderEmail === senderEmail);
+  const isTrustedIntraOrgSender = isMicrosoftIntraOrgSender(emailData.senderAuth, senderEmail);
+  const receiverTrusted = emailData.provider !== 'imap' || emailData.senderAuth?.source === 'imap-trusted-authserv';
+  const internalSenderTrusted = receiverTrusted && !isVerifiedListRewrite && (
+    emailData.provider === 'microsoft' ? isTrustedIntraOrgSender : allowsInternalSenderAttribution(senderAuthResults)
+  );
+  const contactSenderTrusted = Boolean(receiverTrusted &&
+    (contactAttribution.trusted || isVerifiedListRewrite || isTrustedIntraOrgSender ||
+      contactDkimAlignedFromEvidence(emailData.senderAuth, senderEmail) ||
+      (senderEmail && input.inboundAuthTrust?.verifiedContactEmail === senderEmail)));
   // Set when a known contact matched the From address but authentication did not vouch
   // for it; such an unverified address must not be added as a watcher (and so mailed).
   let contactMatchDroppedForAuth = false;
@@ -1270,10 +1264,11 @@ export async function processInboundEmailInApp(
     if (!matched) return null;
 
     if (matched.user_type === 'internal') {
-      if (allowsInternalSenderAttribution(senderAuthResults) || isTrustedIntraOrgSender) return matched;
+      if (matched.is_inactive === false && internalSenderTrusted) return matched;
       // A list rewrite may be trusted for contact matching, but never grants an internal
       // identity: only authentication aligned to the original From, or Exchange's
       // intra-org stamp on a Microsoft provider, can.
+      contactMatchDroppedForAuth = true;
       console.warn('SECURITY_EVENT inbound_email_internal_sender_auth_failed', {
         tenantId, providerId, emailId: emailData.id, senderEmail,
         authResults: senderAuthResults,
@@ -1283,7 +1278,7 @@ export async function processInboundEmailInApp(
       });
       return null;
     }
-    if (contactSenderTrusted) return matched;
+    if (matched.is_inactive === false && contactSenderTrusted) return matched;
     contactMatchDroppedForAuth = true;
     console.warn('processInboundEmailInApp: sender auth not aligned; discarding contact match', {
       tenantId, providerId, emailId: emailData.id, senderEmail,
@@ -1608,13 +1603,13 @@ export async function processInboundEmailInApp(
    */
   const quarantined = async (params: {
     reason: QuarantineReason;
-    ticketId: string;
-    matchedBy: 'thread_headers' | 'reply_token';
+    ticketId?: string;
+    matchedBy?: 'thread_headers' | 'reply_token';
     /** Overrides the generic security log line for sites that already had a specific one. */
     securityEvent?: { name: string; details: Record<string, unknown> };
   }): Promise<ProcessInboundEmailInAppResult> => {
     if (diagnostics) diagnostics.threading.failureReason = 'quarantined';
-    console.warn(`security_event: ${params.securityEvent?.name ?? 'inbound_quarantined'}`, params.securityEvent?.details ?? {
+    console.warn(`SECURITY_EVENT ${params.securityEvent?.name ?? 'inbound_quarantined'}`, params.securityEvent?.details ?? {
       tenantId,
       providerId,
       ticketId: params.ticketId,
@@ -1630,14 +1625,14 @@ export async function processInboundEmailInApp(
       subject: emailData.subject ?? null,
       receivedAt: emailData.receivedAt ?? null,
       reason: params.reason,
-      matchedBy: params.matchedBy,
-      ticketId: params.ticketId,
+      matchedBy: params.matchedBy ?? null,
+      ticketId: params.ticketId ?? null,
     });
     return withDiagnostics({
       outcome: 'quarantined',
       reason: params.reason,
-      ticketId: params.ticketId,
-      matchedBy: params.matchedBy,
+      ticketId: params.ticketId ?? null,
+      matchedBy: params.matchedBy ?? null,
     }, diagnostics);
   };
 
@@ -1855,57 +1850,67 @@ export async function processInboundEmailInApp(
         return withDiagnostics({ outcome: 'skipped', reason: 'notification_loop' }, diagnostics);
       }
 
-      const senderIsTicketClientContact = Boolean(
-        senderContact
-        && !matchedSenderIsInternalUser
-        && policyContext?.clientId
-        && senderContact?.client_id === policyContext.clientId
-      );
-      const senderIsActiveWatcher = Boolean(
-        senderEmail && policyContext && getActiveWatchListEmails(policyContext.attributes).includes(senderEmail)
-      );
-      // An agent explicitly Cc'd or Bcc'd this address on a comment of this
-      // ticket, so it is an allowed sender here exactly like an active watcher.
-      const senderIsOneOffRecipient = Boolean(
-        senderEmail && oneOffRecipients.has(normalizeEmailAddress(senderEmail) ?? '')
-      );
+    }
 
-      if (
-        !senderIsTicketClientContact
-        && !authorIsInternal
-        && !senderIsActiveWatcher
-        && !senderIsOneOffRecipient
-      ) {
-        // Keep this a structured security log rather than creating a ticket by default.
-        // Operations can route this event through their log/audit pipeline without giving
-        // an untrusted sender another ticket-creation side effect.
-        return quarantined({
-          reason: 'unauthorized_thread_header_sender',
-          ticketId: params.ticketId,
-          matchedBy: 'thread_headers',
-          securityEvent: {
-            name: 'inbound_thread_header_sender_quarantined',
-            details: {
-              tenantId,
-              providerId,
+    const senderIsTicketClientContact = Boolean(
+      senderContact && !matchedSenderIsInternalUser && policyContext?.clientId &&
+        senderContact.client_id === policyContext.clientId
+    );
+    const senderIsListed = Boolean(senderEmail && policyContext && (
+      getActiveWatchListEmails(policyContext.attributes).includes(senderEmail) || oneOffRecipients.has(senderEmail)
+    ));
+
+    let admitted = contactSenderTrusted && (senderIsTicketClientContact || senderIsListed || Boolean(params.authorizedRequesterContactId));
+    if (authorIsInternal) {
+      // A mailbox-origin proof may identify the shared mailbox itself. A reply
+      // attributed to a user always requires current record access.
+      admitted = isOwnerReply && !senderContact?.user_id;
+      if (senderContact?.user_id) {
+        try {
+          admitted = await withTenantAdminTransaction(tenantId, async (trx, db) => {
+            const user = await db.table('users').where({
+              user_id: senderContact.user_id, user_type: 'internal', is_inactive: false,
+            }).first() as IUserWithRoles | undefined;
+            if (!user || !(await hasPermission(user, 'ticket', 'read', trx)) ||
+                !(await hasPermission(user, 'ticket', 'update', trx))) return false;
+            for (const action of ['read', 'update'] as const) {
+              await authorizeTicketRecordAccess({ trx, tenant: tenantId, user, ticketId: params.ticketId, action });
+            }
+            const delivery = await coManagedDeliverySeam.resolve(tenantId);
+            if (!delivery) {
+              const { serves } = await import('@alga-psa/core/capability');
+              const capability = await serves('co-managed', tenantId);
+              if (capability.served) return false;
+              const workspace = await db.table('tenants').first('product_code');
+              return workspace?.product_code !== 'co_managed';
+            }
+            return Boolean(await delivery.authorizeInboundInternalReply?.(trx, {
+              tenant: tenantId,
               ticketId: params.ticketId,
-              senderEmail: senderEmail ?? null,
-              matchedMessageId: emailData.inReplyTo ?? emailData.references?.at(-1) ?? null,
-              emailId: emailData.id,
-              matchedContactId: matchedSenderContactId ?? null,
-              ticketClientId: policyContext?.clientId ?? null,
-              authorization: {
-                senderIsTicketClientContact,
-                senderIsInternalUser: Boolean(matchedSenderIsInternalUser),
-                senderIsActiveWatcher,
-                senderIsOneOffRecipient,
-              },
-              securityBoardTicketHookEnabled:
-                process.env.INBOUND_THREAD_HEADER_QUARANTINE_CREATE_SECURITY_TICKET === 'true',
-            },
-          },
-        });
+              userId: user.user_id,
+              operationId: coManagedInboundOperationId(tenantId, params.ticketId, emailData.id),
+            }));
+          }, durableExecution?.trx);
+        } catch (error) {
+          if (!(error instanceof TicketRecordAccessDeniedError || error instanceof TicketRecordNotFoundError)) {
+            throw new InboundRetryLaterError('could not check current ticket permissions');
+          }
+          admitted = false;
+        }
       }
+    }
+    if (!admitted || contactMatchDroppedForAuth) {
+      return quarantined({
+        reason: params.matchedBy === 'thread_headers' ? 'unauthorized_thread_header_sender' : 'unauthorized_reply_token_sender',
+        ticketId: params.ticketId,
+        matchedBy: params.matchedBy,
+        securityEvent: {
+          name: params.matchedBy === 'thread_headers'
+            ? 'inbound_thread_header_sender_quarantined'
+            : 'inbound_reply_token_sender_quarantined',
+          details: { tenantId, providerId, ticketId: params.ticketId, emailId: emailData.id, matchedBy: params.matchedBy },
+        },
+      });
     }
 
     const aiSuppressionDefault: InboundReplyDecisionMetadata['aiSuppression'] = {
@@ -1940,7 +1945,7 @@ export async function processInboundEmailInApp(
     // The reopen policy is for a client asking for more work. The mailbox owner's own answer is
     // recorded on the closed ticket as it is: no reopen and no reroute to a new ticket.
     if (policyContext?.ticketIsClosed && !isOwnerReply) {
-      if (!policyContext.inboundReplyReopenEnabled) {
+      if (!policyContext.inboundReplyReopenEnabled || !policyContext.boardId) {
         decisionMetadata.action = 'comment_only';
       } else {
         const cutoffExceeded = isClosedTicketBeyondReopenCutoff({
@@ -2013,7 +2018,7 @@ export async function processInboundEmailInApp(
       }
     }
 
-    if (shouldReopen && policyContext?.ticketIsClosed) {
+    if (shouldReopen && policyContext?.ticketIsClosed && policyContext.boardId) {
       // RFC 5230 backstop: cap inbound-triggered reopens per ticket per window so that an
       // auto-responder which slips past the auto-reply header detection cannot drive a
       // runaway reopen loop. Only consulted on the reopen path so ordinary comment-only
@@ -2210,8 +2215,10 @@ export async function processInboundEmailInApp(
 
   const token = conversationToken;
   if (token) {
+    let matchedTicket = false;
     try {
       const match = await findTicketByReplyToken(String(token), tenantId);
+      matchedTicket = Boolean(match?.ticketId);
       const tokenClass = classifyReplyToken(String(token));
       if (match?.ticketId && match.expiryValid === false && tokenClass === 'cm2') {
         // A known expired cm2 bearer credential is terminal. Do this
@@ -2268,7 +2275,7 @@ export async function processInboundEmailInApp(
         const admission = provider
           ? await provider.admitReplyToken(tenantId, String(token), match.metadata, {
               email: senderEmail ?? null,
-              internalAttributionTrusted: allowsInternalSenderAttribution(senderAuthResults),
+              internalAttributionTrusted: internalSenderTrusted,
               contactAttributionTrusted: contactSenderTrusted,
             })
           : null;
@@ -2368,6 +2375,7 @@ export async function processInboundEmailInApp(
       }
     } catch (error) {
       if (isInboundRetryLaterError(error)) throw error;
+      if (matchedTicket) throw new InboundRetryLaterError('matched reply could not be processed safely');
       const errorMessage = error instanceof Error ? error.message : String(error);
       console.warn('processInboundEmailInApp: reply-token threading failed (continuing)', {
         tenantId,
@@ -2479,6 +2487,10 @@ export async function processInboundEmailInApp(
 
   // The mailbox owner's reply never opens a ticket.
   if (isOwnerReply) return skipOwnMailboxMessage('no_ticket_match');
+
+  if (emailData.provider === 'imap' && emailData.senderAuth?.source !== 'imap-trusted-authserv') {
+    return quarantined({ reason: 'imap_sender_unauthenticated' });
+  }
 
   // New ticket path.
   // Inbound email rules run only here — replies that threaded above never reach

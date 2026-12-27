@@ -6,3 +6,4 @@ export type {
   TokenBucketRedisGetter,
   BucketConfigGetter,
 } from './TokenBucketRateLimiter';
+export { getTrustedClientIp, UNKNOWN_CLIENT_IP, readBoundedBody, IngressBodyTooLarge, limitPublicIngress } from './publicIngress';

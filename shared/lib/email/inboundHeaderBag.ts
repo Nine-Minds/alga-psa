@@ -1,40 +1,4 @@
-/**
- * Shared inbound-header normalization for `EmailMessageDetails.headers`.
- *
- * Both the V1 (`unifiedInboundEmailQueueJobProcessor.ts`) and V2/durable
- * (`inboundEmailSourceStager.ts`) inbound paths parse the same raw MIME with
- * mailparser and must build the same header data from it. This module is the
- * only place that turns a mailparser `ParsedMail` into header data, via one
- * entry point (`resolveInboundHeaders`) that exposes two deliberately separate
- * views:
- *
- * 1. Downstream bag (`buildInboundHeaderBag`) -> `EmailMessageDetails.headers`.
- *    Lower-cased names, repeated headers joined with `\n` in wire order
- *    (the type is `Record<string, string>`). Consumers:
- *      - sender-auth evidence is stamped at ingestion from the topmost
- *        `authentication-results` block only (`buildSenderAuthEvidence`); the
- *        authorization layer never parses this raw bag for trust.
- *      - `isMicrosoftIntraOrgSender` and automated-message / loop detection.
- *
- * 2. Topmost bag (`buildTopmostHeaderBag`) -> list-rewrite trust check only.
- *    The FIRST occurrence of each header wins (raw `headerLines`, falling back
- *    to the parsed Map).
- *
- * SECURITY: the list-rewrite trust check (`authResultsTrustDomain` in
- * `listRewriteSender.ts`) scans everything in its bag for an aligned pass. It
- * is only safe because that bag holds the topmost `Authentication-Results`,
- * the one stamped by our own receiving MTA. Anything an attacker adds before
- * the message reaches us lands BELOW it in wire order. If the trust check were
- * fed the `\n`-joined downstream bag, a forged lower block such as
- * `dmarc=pass header.from=evil.example` would vouch for a forged
- * `X-Original-Sender: ceo@evil.example`. Never merge the two views.
- *
- * `x-resolved-*` and `x-list-*` are processor metadata, never wire data. They
- * are stripped from the wire data before recovery runs, and only a verified
- * list-rewrite recovery may set them (they are read back as proof of a
- * verified rewrite by `isVerifiedListRewrite` in `processInboundEmailInApp.ts`).
- */
-
+import type { InboundSenderAuthEvidence } from '../../interfaces/inbound-email.interfaces';
 import { parseEmailAddress, type ParsedEmailAddress } from './addressUtils';
 import {
   computeListRewriteSender,
@@ -48,8 +12,25 @@ function isFeatureEnabled(): boolean {
   return (process.env[ENV_FLAG] || 'true').toLowerCase() !== 'false';
 }
 
-function isProcessorMetadataHeader(lowerName: string): boolean {
-  return lowerName.startsWith('x-resolved-') || lowerName.startsWith('x-list-');
+const AUTH_HEADERS = new Set([
+  'authentication-results', 'arc-authentication-results', 'arc-seal', 'arc-message-signature',
+]);
+
+function isExcludedHeader(name: string): boolean {
+  return AUTH_HEADERS.has(name) || name.startsWith('x-resolved-') || name.startsWith('x-list-');
+}
+
+export function buildProviderHeaderBag(
+  headers: ReadonlyArray<{ name?: string; value?: string }>,
+): Record<string, string> {
+  const grouped = new Map<string, string>();
+  for (const header of headers) {
+    const name = header.name?.toLowerCase();
+    if (!name || isExcludedHeader(name)) continue;
+    const value = header.value ?? '';
+    grouped.set(name, grouped.has(name) ? `${grouped.get(name)}\n${value}` : value);
+  }
+  return Object.fromEntries(grouped);
 }
 
 /**
@@ -63,7 +44,7 @@ export function buildInboundHeaderBag(parsed: any): Record<string, string> {
   if (parsedHeaders?.forEach) {
     parsedHeaders.forEach((value: unknown, key: string) => {
       const headerName = key.toLowerCase();
-      if (isProcessorMetadataHeader(headerName)) {
+      if (isExcludedHeader(headerName)) {
         return;
       }
       if (typeof value === 'string') {
@@ -76,12 +57,7 @@ export function buildInboundHeaderBag(parsed: any): Record<string, string> {
   return bag;
 }
 
-/**
- * Trust bag for list-rewrite recovery. Prefers `headerLines` (raw,
- * order-preserving) so the topmost Authentication-Results (added by our own
- * MX) wins; falls back to the parsed `headers` Map. Wire `x-resolved-*` /
- * `x-list-*` are dropped.
- */
+/** Keep the first occurrence of each list metadata header. */
 export function buildTopmostHeaderBag(parsed: any): HeaderBag {
   const bag: HeaderBag = {};
 
@@ -90,9 +66,7 @@ export function buildTopmostHeaderBag(parsed: any): HeaderBag {
     for (const entry of lines) {
       const key = typeof entry?.key === 'string' ? entry.key.toLowerCase() : '';
       const line = typeof entry?.line === 'string' ? entry.line : '';
-      if (!key || key in bag || isProcessorMetadataHeader(key)) {
-        // Keep the first occurrence (topmost header): Authentication-Results is
-        // prepended by the final MTA.
+      if (!key || key in bag || isExcludedHeader(key)) {
         continue;
       }
       const colon = line.indexOf(':');
@@ -105,7 +79,7 @@ export function buildTopmostHeaderBag(parsed: any): HeaderBag {
   if (map && typeof map.forEach === 'function') {
     map.forEach((value: unknown, key: string) => {
       const lower = key.toLowerCase();
-      if (isProcessorMetadataHeader(lower)) {
+      if (isExcludedHeader(lower)) {
         return;
       }
       if (typeof value === 'string') {
@@ -126,7 +100,7 @@ export function buildTopmostHeaderBag(parsed: any): HeaderBag {
  * feature flag. Returns null when disabled, when the message is not a list
  * rewrite, or when the recovered sender cannot be trusted.
  */
-export function resolveListRewriteSender(parsed: any): ListRewriteResolution | null {
+export function resolveListRewriteSender(parsed: any, evidence?: InboundSenderAuthEvidence): ListRewriteResolution | null {
   if (!isFeatureEnabled()) {
     return null;
   }
@@ -136,7 +110,7 @@ export function resolveListRewriteSender(parsed: any): ListRewriteResolution | n
     ? { email: String(fromValue.address).toLowerCase(), name: fromValue.name || undefined }
     : parseEmailAddress(parsed?.from?.text);
 
-  return computeListRewriteSender(buildTopmostHeaderBag(parsed), from);
+  return computeListRewriteSender(buildTopmostHeaderBag(parsed), from, evidence);
 }
 
 export interface ResolvedInboundHeaders {
@@ -153,9 +127,9 @@ export interface ResolvedInboundHeaders {
  * Call once per message and reuse the result for both
  * `EmailMessageDetails.headers` and `.from`.
  */
-export function resolveInboundHeaders(parsed: any): ResolvedInboundHeaders {
+export function resolveInboundHeaders(parsed: any, evidence?: InboundSenderAuthEvidence): ResolvedInboundHeaders {
   const originalFrom = parsed?.from?.value?.[0];
-  const listRewrite = resolveListRewriteSender(parsed);
+  const listRewrite = resolveListRewriteSender(parsed, evidence);
 
   const headers = buildInboundHeaderBag(parsed);
   if (listRewrite) {

@@ -319,6 +319,7 @@ export const PlatformReportAuditService = ExtensionAuditService;
  * Helper to extract client info from request
  */
 export function extractClientInfo(request: Request): { ipAddress: string | null; userAgent: string | null } {
+  // LEVERAGE: pattern trusted-client-ip
   const ipAddress = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
     || request.headers.get('x-real-ip')
     || null;

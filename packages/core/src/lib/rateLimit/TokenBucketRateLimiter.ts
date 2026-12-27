@@ -404,7 +404,8 @@ export class TokenBucketRateLimiter {
     namespace: string,
     tenantId: string,
     subjectId?: string,
-    tokens: number = 1
+    tokens: number = 1,
+    configOverride?: BucketConfig,
   ): Promise<RateLimitResult> {
     if (!this.redis) {
       // If Redis is not available, fail open (allow the request); callers that
@@ -419,7 +420,7 @@ export class TokenBucketRateLimiter {
     }
 
     const bucketKey = this.getBucketKey(namespace, tenantId, subjectId);
-    const config = await this.getBucketConfig(namespace, tenantId, subjectId);
+    const config = configOverride ?? await this.getBucketConfig(namespace, tenantId, subjectId);
 
     if (
       !Number.isFinite(config.maxTokens) || config.maxTokens <= 0 ||

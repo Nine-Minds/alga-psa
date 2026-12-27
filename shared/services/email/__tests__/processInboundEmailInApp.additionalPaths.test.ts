@@ -82,6 +82,12 @@ function buildEmailData(
   });
 }
 
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async original => ({
+  ...(await original<typeof import('@alga-psa/authorization/ticketRecordAuthorization')>()),
+  authorizeTicketRecordAccess: async () => ({}),
+}));
+
 vi.mock('@alga-psa/db', () => ({
   withAdminTransaction: (callback: (trx: any) => Promise<any>) =>
     withAdminTransactionMock(callback),
@@ -127,6 +133,9 @@ describe('processInboundEmailInApp additional authorship paths', () => {
 
     withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => {
       const trx = vi.fn((table: string) => {
+        if (table === 'tickets') return makeQueryBuilder({ ticket_id: 'fixture', board_id: 'board', client_id: 'client-1' });
+        if (table === 'tenants') return makeQueryBuilder({ product_code: 'psa' });
+        if (table === 'users') return makeQueryBuilder({ user_id: 'internal-user-1', user_type: 'internal' });
         if (table === 'comments') {
           return makeRowListQueryBuilder(oneOffRecipientRows.rows);
         }
@@ -244,6 +253,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
 
   it('T017: reply-token path forwards both author_id and contact_id when contact has user', async () => {
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       contact_id: 'contact-reply-1',
       client_id: 'client-1',
       user_id: 'client-user-1',
@@ -291,6 +301,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
 
   it('T018: reply-token path promotes exact internal-user email matches to internal authorship', async () => {
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       user_id: 'internal-user-1',
       user_type: 'internal',
       email: 'robert@nineminds.com',
@@ -371,6 +382,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
 
   it('T036: new-ticket inbound processing preserves the exact sender email separately when the contact matched through an additional email row', async () => {
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       contact_id: 'contact-additional-1',
       client_id: 'client-1',
       user_id: 'client-user-1',
@@ -417,6 +429,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
 
   it('T036: preserves the exact matched sender email separately from the contact primary email when an additional email matches', async () => {
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       contact_id: 'contact-additional-1',
       client_id: 'client-1',
       user_id: 'client-user-1',
@@ -463,6 +476,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
 
   it('T040: Gmail-shaped Authentication-Results resolves a known contact as email_match', async () => {
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       contact_id: 'contact-gmail-1',
       client_id: 'client-gmail-1',
       user_id: 'client-user-gmail-1',
@@ -551,6 +565,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
 
   it('T039/T040: reply-all keeps one-off recipients off the watch list but still adds a brand-new address', async () => {
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       contact_id: 'contact-requester-1',
       client_id: 'client-1',
       email: 'requester@example.com',

@@ -426,6 +426,11 @@ function makeReplayKnex(args: {
       webhookWhereCalls.push(criteria);
       return webhookBuilder;
     }),
+    whereIn: vi.fn((_column: string, values: string[]) => {
+      webhookBuilder.ids = values;
+      return webhookBuilder;
+    }),
+    select: vi.fn(async () => webhookBuilder.ids.includes(args.webhook.inbound_webhook_id) ? [args.webhook] : []),
     first: vi.fn(async () => {
       const criteria = Object.assign({}, ...webhookWhereCalls);
       return Object.entries(criteria).every(([key, value]) => args.webhook[key as keyof InboundWebhookRowFixture] === value)

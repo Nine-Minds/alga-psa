@@ -31,7 +31,7 @@ const ALIGNED_AUTH =
 const FORGED_AUTH = 'relay.example; dkim=pass header.d=evil.example; dmarc=pass header.from=evil.example';
 
 describe('V2 durable staging round trip keeps the header bag', () => {
-  it('stage -> read back -> parse yields the same Authentication-Results bag and an evaluable sender auth', async () => {
+  it('stage -> read back -> parse preserves ordered assertions in typed evidence', async () => {
     const rawMime = Buffer.from(
       [
         `Authentication-Results: ${ALIGNED_AUTH}`,
@@ -70,14 +70,15 @@ describe('V2 durable staging round trip keeps the header bag', () => {
       providerId: 'provider-1',
       providerType: 'imap',
       rawMime: readBack,
+      imapTrustedAuthservIds: ['mx.example-mta.com'],
     });
 
-    const blocks = String(emailData.headers?.['authentication-results']).split('\n');
+    const blocks = emailData.senderAuth?.assertions?.map(assertion => assertion.value);
     expect(blocks).toEqual([ALIGNED_AUTH, FORGED_AUTH]);
     expect(emailData.headers).not.toHaveProperty('x-resolved-original-sender');
     expect(emailData.from).toEqual({ email: 'alice@sender.example', name: 'Alice' });
 
-    const auth = verifySenderAuthentication(emailData.headers?.['authentication-results'], emailData.from.email);
+    const auth = senderAuthResultsFromEvidence(emailData.senderAuth, emailData.from.email);
     expect(auth?.aligned.dkim).toBe(true);
   });
 
@@ -122,7 +123,7 @@ describe('V2 durable staging round trip keeps the header bag', () => {
     expect(auth).not.toBeNull();
     expect(auth?.aligned).toEqual({ spf: false, dkim: false, dmarc: false });
     expect(allowsContactSenderAttribution(auth)).toBe(false);
-    // The raw bag still carries both blocks in wire order (diagnostics / parsing).
-    expect(emailData.headers?.['authentication-results']?.split('\n')).toHaveLength(2);
+    expect(emailData.headers).not.toHaveProperty('authentication-results');
+    expect(emailData.senderAuth?.assertions).toHaveLength(2);
   });
 });

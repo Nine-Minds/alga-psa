@@ -4,6 +4,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { scrubDeliveryResponse } from '@/lib/inboundWebhooks/headerFilter';
 
 import { getInboundDelivery } from '@/lib/actions/inboundWebhookActions';
 import {
@@ -30,7 +31,7 @@ export async function GET(request: Request, context: RouteContext) {
       throw new NotFoundError('Inbound delivery not found');
     }
 
-    return NextResponse.json({ data: delivery });
+    return NextResponse.json({ data: scrubDeliveryResponse(delivery) });
   } catch (error) {
     return handleApiError(error);
   }

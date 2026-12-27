@@ -138,18 +138,13 @@ export async function registerNinjaOneWebhook(
       success: true,
       webhookSecret: secret,
     };
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-
-    logger.error('[NinjaOne Webhook] Failed to register webhook', {
-      tenantId,
-      error: errorMessage,
-    });
-
+  } catch {
+    // Provider error bodies can echo the submitted webhook configuration.
+    logger.error('[NinjaOne Webhook] Failed to register webhook', { tenantId });
     return {
       success: false,
       webhookSecret: '',
-      error: errorMessage,
+      error: 'Webhook registration failed',
     };
   }
 }

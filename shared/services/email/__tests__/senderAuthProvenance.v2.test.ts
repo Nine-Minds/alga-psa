@@ -153,7 +153,7 @@ describe('sender-auth header provenance (durable V2 path)', () => {
       expectQuarantined(await run(details));
     });
     it('a trusted topmost mx.microsoft.com block is admitted', async () => {
-      const details = await staged('microsoft', ['mx.microsoft.com 1; dmarc=pass header.from=tenant.example', FORGED]);
+      const details = await staged('microsoft', ['mx.microsoft.com 1; dmarc=pass header.from=tenant.example; auth=pass smtp.auth=tech@tenant.example policy.auth-mechanism=mailbox', FORGED]);
       expectAdmitted(await run(details));
     });
   });

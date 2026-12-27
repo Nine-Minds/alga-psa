@@ -125,6 +125,13 @@ vi.mock('@alga-psa/db', () => ({
 
 // The sender-organization lookup is a database read of its own (covered against the real schema by
 // the seat technician journey test). Here every internal sender is ordinary MSP staff.
+// The matching and comment-assembly unit cases use permitted fixture users.
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async original => ({
+  ...(await original<typeof import('@alga-psa/authorization/ticketRecordAuthorization')>()),
+  authorizeTicketRecordAccess: async () => ({}),
+}));
+
 vi.mock('../../../lib/notificationAudience', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/notificationAudience')>()),
   resolveInboundReplyAudience: vi.fn(async () => ({ seat: false })),
@@ -171,7 +178,9 @@ describe('processInboundEmailInApp', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    reopenPolicyRows.ticket = undefined;
+    reopenPolicyRows.ticket = {
+      ticket_id: 'ticket-1', board_id: 'board-id', is_closed: false, client_id: 'client-1', attributes: {},
+    };
     reopenPolicyRows.board = undefined;
     reopenPolicyRows.status = undefined;
     emailSendingLogsState.row = undefined;
@@ -180,6 +189,8 @@ describe('processInboundEmailInApp', () => {
 
     withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => {
       const trx = vi.fn((table: string) => {
+        if (table === 'tenants') return makeQueryBuilder({ product_code: 'psa' });
+        if (table === 'users') return makeQueryBuilder({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' });
         if (table === 'tickets') {
           return makeQueryBuilder(reopenPolicyRows.ticket);
         }
@@ -232,7 +243,10 @@ describe('processInboundEmailInApp', () => {
     // implementations, so without a per-run default every test that skips
     // setting this inherits an earlier test's matched contact (order-dependent
     // under seed shuffle). Tests needing a match override it locally.
-    findContactByEmailMock.mockResolvedValue(null);
+    findContactByEmailMock.mockImplementation(async (email: string, _tenant: string, context?: { ticketId?: string }) =>
+      context?.ticketId && email === 'client@example.com'
+        ? { contact_id: 'contact-1', email, client_id: 'client-1', is_inactive: false }
+        : null);
     findEmailProviderMailboxAddressMock.mockResolvedValue('support@example.com');
     upsertTicketWatchListRecipientsMock.mockResolvedValue({ updated: true, watchList: [] });
     resolveEffectiveInboundTicketDefaultsMock.mockResolvedValue({
@@ -389,6 +403,7 @@ describe('processInboundEmailInApp', () => {
 
   it('new inbound email with matched contact+user forwards both author_id and contact_id', async () => {
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       contact_id: 'contact-123',
       client_id: 'client-123',
       user_id: 'client-user-123',
@@ -465,6 +480,7 @@ describe('processInboundEmailInApp', () => {
 
   it('new inbound email with matched internal user keeps routing defaults but stores internal authorship', async () => {
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       user_id: 'internal-user-123',
       user_type: 'internal',
       email: 'robert@nineminds.com',
@@ -506,6 +522,7 @@ describe('processInboundEmailInApp', () => {
 
   it('new inbound email with matched contact-only sender forwards contact_id and omits author_id', async () => {
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       contact_id: 'contact-only-123',
       client_id: 'client-123',
       user_id: undefined,
@@ -542,7 +559,11 @@ describe('processInboundEmailInApp', () => {
   });
 
   it('reply-token path resolves sender contact and forwards contact_id for contact-only sender', async () => {
+    reopenPolicyRows.ticket = {
+      ticket_id: 'ticket-reply-123', board_id: 'board-id', is_closed: false, client_id: 'client-123', attributes: {},
+    };
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       contact_id: 'contact-only-reply',
       client_id: 'client-123',
       user_id: undefined,
@@ -608,6 +629,7 @@ describe('processInboundEmailInApp', () => {
 
   it('thread-header path resolves sender contact and forwards contact_id for contact-only sender', async () => {
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       contact_id: 'contact-only-thread',
       client_id: 'client-123',
       user_id: undefined,
@@ -732,12 +754,15 @@ describe('processInboundEmailInApp', () => {
 
   describe('reply sent by the owner of the connected mailbox', () => {
     const TICKET_ID = 'ticket-owner';
-    const INTRA_ORG = { 'x-ms-exchange-organization-authas': 'Internal' };
+    const INTRA_ORG = {
+      'x-ms-exchange-organization-authas': 'Internal',
+      'authentication-results': 'mx.microsoft.com; auth=pass smtp.auth=tech@example.com policy.auth-mechanism=mailbox',
+    };
     /** Rows per table; every query on a table sees all of them. */
     let rows: Record<string, any[]>;
     let people: Record<string, any>;
 
-    const technician = { user_type: 'internal', user_id: 'user-tech', contact_id: '', client_id: '', email: 'tech@example.com' };
+    const technician = { is_inactive: false, user_type: 'internal', user_id: 'user-tech', contact_id: '', client_id: '', email: 'tech@example.com' };
     const requester = { contact_id: 'contact-1', client_id: 'client-1', email: 'client@example.com' };
 
     function tableBuilder(table: string) {
@@ -793,7 +818,8 @@ describe('processInboundEmailInApp', () => {
         tickets: [{ ticket_id: TICKET_ID, board_id: 'board-1', status_id: 'status-1', client_id: 'client-1', contact_name_id: 'contact-1', is_closed: false, attributes: {} }],
         statuses: [{ is_closed: false }],
         boards: [{ inbound_reply_reopen_enabled: true, inbound_reply_reopen_cutoff_hours: 24 }],
-        users: [{ is_inactive: false }],
+        users: [{ is_inactive: false, user_id: 'user-tech', tenant: 'tenant-1', user_type: 'internal' }],
+        tenants: [{ product_code: 'psa' }],
       };
       people = { 'tech@example.com': technician, 'client@example.com': requester };
       withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => callback(vi.fn(tableBuilder)));
@@ -1090,7 +1116,7 @@ describe('processInboundEmailInApp', () => {
       tenantId: 'tenant-1',
       providerId: 'provider-1',
       emailData: buildEmailData({
-        from: { email: 'hello@example.com' },
+        from: { email: 'client@example.com' },
         body: {
           text: `${reply}\n${token}\n--- Please reply above this line ---\nNew comment added\nA new comment has been added to your ticket.`,
           html: `<p>${reply}</p><div>${token}</div><div data-alga-reply-boundary="true">New comment added</div>`,
@@ -1169,7 +1195,7 @@ describe('processInboundEmailInApp', () => {
 
   it.each([false, true])('processes an attachment-only reply and reaches the comment writer (Alga token: %j)', async (withToken) => {
     parseEmailReplyBodyMock.mockImplementation(async (body: any) => parseEmailReply(body));
-    findContactByEmailMock.mockResolvedValue({ contact_id: 'contact-1', client_id: 'client-1' });
+    findContactByEmailMock.mockResolvedValue({ is_inactive: false, contact_id: 'contact-1', client_id: 'client-1' });
     reopenPolicyRows.ticket = { ticket_id: 'ticket-attachments', board_id: 'board-1', client_id: 'client-1', is_closed: false };
     if (withToken) {
       findTicketByReplyTokenMock.mockResolvedValue({ ticketId: 'ticket-attachments' });
@@ -1497,12 +1523,12 @@ describe('processInboundEmailInApp', () => {
     );
   });
 
-  it('T022: reply-token path calls watch-list upsert for existing ticket', async () => {
-    // Pin the sender as UNMATCHED: beforeEach only clears calls, so without
-    // this the mock inherits whichever mockResolvedValue an earlier test set
-    // (order-dependent under seed shuffle), and matched senders are excluded
-    // from the watch-list since 85887803bc.
+  it('T022: an authenticated listed sender can still upsert To and Cc watchers', async () => {
     findContactByEmailMock.mockResolvedValue(null);
+    reopenPolicyRows.ticket = {
+      ticket_id: 'ticket-reply-123', board_id: 'board-id', client_id: 'client-1', is_closed: false,
+      attributes: { watch_list: [{ email: 'client@example.com', active: true }] },
+    };
     parseEmailReplyBodyMock.mockResolvedValue({
       sanitizedText: 'Reply body',
       sanitizedHtml: undefined,
@@ -1558,6 +1584,7 @@ describe('processInboundEmailInApp', () => {
     // before any watch-list upsert (that is the watcher-injection vector the
     // guard blocks — covered separately in the threading suite).
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       contact_id: 'contact-thread-123',
       client_id: 'client-123',
       user_id: undefined,
@@ -1607,7 +1634,8 @@ describe('processInboundEmailInApp', () => {
     expect(upsertTicketWatchListRecipientsMock).not.toHaveBeenCalled();
   });
 
-  it('T024: when sender is unmatched and To/CC recipients are excluded, sender is still upserted to watch-list', async () => {
+  it('T024: a routing token alone does not create a comment or enroll a watcher', async () => {
+    findContactByEmailMock.mockResolvedValue(null);
     parseEmailReplyBodyMock.mockResolvedValue({
       sanitizedText: 'Reply body',
       sanitizedHtml: undefined,
@@ -1624,7 +1652,7 @@ describe('processInboundEmailInApp', () => {
 
     const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
 
-    await processInboundEmailInApp({
+    const result = await processInboundEmailInApp({
       tenantId: 'tenant-1',
       providerId: 'provider-1',
       emailData: buildEmailData({
@@ -1636,20 +1664,9 @@ describe('processInboundEmailInApp', () => {
       }),
     });
 
-    expect(upsertTicketWatchListRecipientsMock).toHaveBeenCalledWith(
-      {
-        ticketId: 'ticket-reply-123',
-        recipients: [
-          {
-            email: 'client@example.com',
-            active: true,
-            name: 'Client User',
-            source: 'inbound_from',
-          },
-        ],
-      },
-      'tenant-1'
-    );
+    expect(result).toMatchObject({ outcome: 'quarantined', reason: 'unauthorized_reply_token_sender' });
+    expect(createCommentFromEmailMock).not.toHaveBeenCalled();
+    expect(upsertTicketWatchListRecipientsMock).not.toHaveBeenCalled();
   });
 
   // --- Cross-mailbox notification-loop suppression ------------------------
@@ -1849,6 +1866,7 @@ describe('processInboundEmailInApp', () => {
     findEmailProviderMailboxAddressMock.mockResolvedValue('tech@msp.test');
     findTicketByReplyTokenMock.mockResolvedValue({ ticketId: 'ticket-probe' });
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       user_id: 'internal-user-hello',
       user_type: 'internal',
       email: 'hello@msp.test',
@@ -1913,6 +1931,7 @@ describe('processInboundEmailInApp', () => {
     findEmailProviderMailboxAddressMock.mockResolvedValue('hello@msp.test');
     findTicketByReplyTokenMock.mockResolvedValue({ ticketId: 'ticket-99' });
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       user_id: 'internal-user-bob',
       user_type: 'internal',
       email: 'bob@msp.test',
@@ -2168,6 +2187,7 @@ describe('processInboundEmailInApp', () => {
       ['through a group with the subject unchanged', SUBJECT, { precedence: 'list' }],
     ])('keeps a human reply from the shared From address delivered %s', async (_label, subject, headers) => {
       findContactByEmailMock.mockResolvedValue({
+        is_inactive: false,
         user_id: 'internal-user-hello',
         user_type: 'internal',
         email: OUTBOUND_FROM,
@@ -2184,7 +2204,7 @@ describe('processInboundEmailInApp', () => {
     });
 
     it('keeps a client out-of-office that quotes the token on its existing path', async () => {
-      findContactByEmailMock.mockResolvedValue({ contact_id: 'contact-1', client_id: 'client-1', email: 'client@example.com' });
+      findContactByEmailMock.mockResolvedValue({ is_inactive: false, contact_id: 'contact-1', client_id: 'client-1', email: 'client@example.com' });
       const result = await run({
         from: { email: 'client@example.com', name: 'Client User' },
         to: [{ email: OUTBOUND_FROM }],
@@ -2192,7 +2212,7 @@ describe('processInboundEmailInApp', () => {
         body: notificationBody({ text: 'I am out of the office until Monday.\n\n', html: '<p>I am out of the office until Monday.</p>' }),
         headers: {
           'auto-submitted': 'auto-replied',
-          'authentication-results': 'mx.example; dmarc=pass header.from=example.com',
+          'authentication-results': 'mx.example; dkim=pass header.d=example.com',
         },
       });
 
@@ -2201,13 +2221,13 @@ describe('processInboundEmailInApp', () => {
     });
 
     it('keeps an attachment-only client reply to a logged notification', async () => {
-      findContactByEmailMock.mockResolvedValue({ contact_id: 'contact-1', client_id: 'client-1', email: 'client@example.com' });
+      findContactByEmailMock.mockResolvedValue({ is_inactive: false, contact_id: 'contact-1', client_id: 'client-1', email: 'client@example.com' });
       const attachments = [{ id: 'att-1', name: 'diagnostics.txt', contentType: 'text/plain', size: 128 }];
       const result = await run({
         from: { email: 'client@example.com', name: 'Client User' },
         to: [{ email: OUTBOUND_FROM }],
         subject: `Re: ${SUBJECT}`,
-        headers: { 'authentication-results': 'mx.example; dmarc=pass header.from=example.com' },
+        headers: { 'authentication-results': 'mx.example; dkim=pass header.d=example.com' },
         attachments,
       });
 
@@ -2238,6 +2258,9 @@ describe('processInboundEmailInApp', () => {
       html: readEmailFixture('gmail-reply-own-reply.html'),
     }): Promise<string> => {
       findTicketByReplyTokenMock.mockResolvedValue({ ticketId: 'ticket-own-reply' });
+      findContactByEmailMock.mockResolvedValue({
+        contact_id: 'jane', client_id: 'client-1', email: 'jane.client@example.test', is_inactive: false,
+      });
       let content = '';
       createCommentFromEmailMock.mockImplementation(async (data: any) => {
         content = String(data.content ?? '');
@@ -2251,6 +2274,7 @@ describe('processInboundEmailInApp', () => {
         emailData: buildEmailData({
           id: emailId,
           from: { email: 'jane.client@example.test', name: 'Jane Client' },
+          headers: { 'authentication-results': 'mx.google.com; dkim=pass header.d=example.test' },
           body,
         }),
       });
@@ -2365,6 +2389,7 @@ describe('processInboundEmailInApp', () => {
   describe('forwarded-sender attribution (new-ticket path)', () => {
     const TECH_AUTH = { 'authentication-results': 'mx.nineminds.com; dmarc=pass header.from=nineminds.com' };
     const technician = {
+      is_inactive: false,
       contact_id: '',
       client_id: '',
       user_id: 'tech-user-1',
@@ -2373,6 +2398,7 @@ describe('processInboundEmailInApp', () => {
       name: 'Tom Technician',
     };
     const clientContact = {
+      is_inactive: false,
       contact_id: 'contact-dana',
       client_id: 'client-a',
       user_id: undefined,

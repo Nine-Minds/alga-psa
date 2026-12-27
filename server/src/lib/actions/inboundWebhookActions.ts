@@ -1,5 +1,11 @@
 'use server';
 
+import { scrubDeliveryCredentials, scrubDeliveryResponse, type DeliveryAuthConfig } from '@/lib/inboundWebhooks/headerFilter';
+
+import {
+  buildSecretName, buildSecretVaultPath, generateWebhookSecret, getSecretNameFromVaultPath,
+} from '@/lib/inboundWebhooks/secrets';
+
 import crypto from 'node:crypto';
 import type { Knex } from 'knex';
 
@@ -267,8 +273,8 @@ function mapInboundWebhook(row: InboundWebhookRow): InboundWebhookConfig {
   };
 }
 
-function mapInboundDelivery(row: InboundWebhookDeliveryRow): InboundWebhookDelivery {
-  return {
+function mapInboundDelivery(row: InboundWebhookDeliveryRow, webhook?: DeliveryAuthConfig): InboundWebhookDelivery {
+  return scrubDeliveryResponse({
     tenant: row.tenant,
     deliveryId: row.delivery_id,
     inboundWebhookId: row.inbound_webhook_id,
@@ -291,7 +297,7 @@ function mapInboundDelivery(row: InboundWebhookDeliveryRow): InboundWebhookDeliv
     replayedFrom: row.replayed_from,
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
-  };
+  }, webhook);
 }
 
 function mapWebhookRowToDispatchWebhook(row: InboundWebhookRow) {
@@ -301,22 +307,6 @@ function mapWebhookRowToDispatchWebhook(row: InboundWebhookRow) {
     handler_type: row.handler_type,
     handler_config: row.handler_config ?? {},
   };
-}
-
-function buildSecretName(inboundWebhookId: string, kind: string): string {
-  return `inbound_webhook_${inboundWebhookId}_${kind}`;
-}
-
-function buildSecretVaultPath(secretName: string): string {
-  return `inbound-webhooks/${secretName}`;
-}
-
-function getSecretNameFromVaultPath(vaultPath: string): string {
-  return vaultPath.split('/').filter(Boolean).at(-1) ?? vaultPath;
-}
-
-function generateWebhookSecret(): string {
-  return crypto.randomBytes(32).toString('base64url');
 }
 
 async function writeTenantSecret(tenant: string, vaultPath: string, value: string): Promise<void> {
@@ -914,7 +904,7 @@ export const listInboundDeliveries = withAuth(
       .offset((safePage - 1) * safeLimit);
 
     return {
-      data: rows.map(mapInboundDelivery),
+      data: await mapDeliveryRows(knex, tenant, rows),
       page: safePage,
       limit: safeLimit,
       total: Number(totalRow?.count ?? 0),
@@ -939,7 +929,7 @@ export const getInboundDelivery = withAuth(
       .where({ delivery_id: deliveryId })
       .first();
 
-    return row ? mapInboundDelivery(row) : null;
+    return row ? (await mapDeliveryRows(knex, tenant, [row]))[0] : null;
   },
 );
 
@@ -1003,6 +993,19 @@ export const clearSamplePayload = withAuth(
   },
 );
 
+async function mapDeliveryRows(
+  knex: Knex,
+  tenant: string,
+  rows: InboundWebhookDeliveryRow[],
+): Promise<InboundWebhookDelivery[]> {
+  const ids = [...new Set(rows.flatMap(row => row.inbound_webhook_id ? [row.inbound_webhook_id] : []))];
+  const configs = ids.length ? await tenantDb(knex, tenant).table<InboundWebhookRow>('inbound_webhooks')
+    .whereIn('inbound_webhook_id', ids)
+    .select('inbound_webhook_id', 'auth_type', 'auth_config') : [];
+  const byId = new Map(configs.map(config => [config.inbound_webhook_id, config]));
+  return rows.map(row => mapInboundDelivery(row, byId.get(row.inbound_webhook_id ?? '')));
+}
+
 async function fetchInboundDeliveryById(
   knex: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
   tenant: string,
@@ -1016,7 +1019,7 @@ async function fetchInboundDeliveryById(
     throw new Error('Inbound delivery not found');
   }
 
-  return mapInboundDelivery(row);
+  return (await mapDeliveryRows(knex, tenant, [row]))[0];
 }
 
 async function dispatchAndRecordOutcome(args: {
@@ -1108,16 +1111,18 @@ export const replayInboundDelivery = withAuth(
       return actionError('Inbound webhook not found or inactive.', 'msp/profile:errors.inboundWebhooks.notFoundOrInactive');
     }
 
+    const scrubbed = mapInboundDelivery(original, webhook);
     const { deliveryId: replayDeliveryId } = await createInboundDelivery(knex, {
       tenant,
       inboundWebhookId: webhook.inbound_webhook_id,
-      idempotencyKey: original.idempotency_key,
+      idempotencyKey: scrubbed.idempotencyKey,
       requestMethod: original.request_method,
-      requestPath: original.request_path,
-      requestHeaders: original.request_headers,
+      webhook,
+      requestPath: scrubbed.requestPath,
+      requestHeaders: scrubbed.requestHeaders,
       requestBody: original.request_body,
       sourceIp: original.source_ip,
-      userAgent: original.user_agent,
+      userAgent: scrubbed.userAgent,
       authStatus: 'verified',
       isReplay: true,
       replayedFrom: original.delivery_id,
@@ -1127,9 +1132,9 @@ export const replayInboundDelivery = withAuth(
       knex,
       webhook,
       deliveryId: replayDeliveryId,
-      idempotencyKey: original.idempotency_key,
+      idempotencyKey: scrubbed.idempotencyKey,
       body: original.request_body,
-      headers: original.request_headers,
+      headers: scrubbed.requestHeaders,
       startedAt,
     });
 
@@ -1169,6 +1174,7 @@ export const sendInboundWebhookTest = withAuth(
       requestMethod: 'POST',
       requestPath: `/api/inbound/test/${webhook.slug}`,
       requestHeaders: headers,
+      webhook,
       requestBody: input.body ?? null,
       authStatus: 'verified',
     });
@@ -1179,10 +1185,21 @@ export const sendInboundWebhookTest = withAuth(
       deliveryId,
       idempotencyKey: null,
       body: input.body ?? null,
-      headers,
+      headers: scrubDeliveryCredentials('', headers, webhook).requestHeaders,
       startedAt,
     });
 
     return fetchInboundDeliveryById(knex, tenant, deliveryId);
+  },
+);
+
+export const rotateExposedInboundWebhookSecret = withAuth(
+  async (user, { tenant }, inboundWebhookId: string) => {
+    const { knex } = await createTenantKnex(tenant);
+    const permissionFailure = await getInboundWebhookPermissionError(user, 'update', knex);
+    if (permissionFailure) return permissionFailure;
+    const { rotateExposedInboundWebhookCredential } = await import('@/lib/inboundWebhooks/credentialRotation');
+    const secret = await rotateExposedInboundWebhookCredential(knex, tenant, inboundWebhookId, user.user_id);
+    return { secret };
   },
 );

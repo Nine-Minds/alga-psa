@@ -50,6 +50,7 @@ function isAdmin(req: Request) {
 
 // Actor key (best-effort IP) from headers
 function getActorKey(req: Request): string {
+  // LEVERAGE: pattern trusted-client-ip
   const xff = req.headers.get("x-forwarded-for");
   if (xff) {
     const first = xff.split(",")[0]?.trim();

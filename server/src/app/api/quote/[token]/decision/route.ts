@@ -1,3 +1,4 @@
+import { getTrustedClientIp, IngressBodyTooLarge, limitPublicIngress, readBoundedBody } from '@alga-psa/core/rateLimit';
 import { NextRequest, NextResponse } from 'next/server';
 import { submitQuoteLinkDecision } from '@alga-psa/billing/services';
 import { enqueueLinkAcceptanceFinalization } from '@/lib/jobs/handlers/finalizeLinkAcceptedQuoteHandler';
@@ -15,12 +16,6 @@ import { enqueueLinkAcceptanceFinalization } from '@/lib/jobs/handlers/finalizeL
  */
 const INVALID = { status: 'invalid_link' } as const;
 
-function clientIp(request: NextRequest): string | null {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0].trim() || null;
-  return request.headers.get('x-real-ip') || null;
-}
-
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ token: string }> }
@@ -30,9 +25,14 @@ export async function POST(
 
   let body: any;
   try {
-    body = await request.json();
-  } catch {
-    body = null;
+    const retryAfter = await limitPublicIngress(request, 'quote-decision-ingress', { maxTokens: 30, refillRate: 0.1 });
+    if (retryAfter !== null) return NextResponse.json(INVALID, { status: 404, headers: noStore });
+    body = JSON.parse((await readBoundedBody(request, 64 * 1024)).toString('utf8'));
+  } catch (error) {
+    if (error instanceof IngressBodyTooLarge) {
+      return NextResponse.json({ error: 'payload_too_large' }, { status: 413, headers: noStore });
+    }
+    return NextResponse.json({ status: 'invalid_input' }, { status: 400, headers: noStore });
   }
 
   try {
@@ -48,7 +48,7 @@ export async function POST(
         selectedOptionalQuoteItemRefs: body?.selectedOptionalQuoteItemRefs,
         comment: body?.comment,
       },
-      { ip: clientIp(request), userAgent: request.headers.get('user-agent') },
+      { ip: getTrustedClientIp(request.headers), userAgent: request.headers.get('user-agent') },
       { afterCommit: enqueueLinkAcceptanceFinalization }
     );
 

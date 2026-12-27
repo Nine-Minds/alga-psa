@@ -1,9 +1,10 @@
+import { buildSenderAuthEvidenceFromParsedMime } from '../senderAuthVerification';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   buildInboundHeaderBag,
   buildTopmostHeaderBag,
-  resolveInboundHeaders,
-  resolveListRewriteSender,
+  resolveInboundHeaders as resolveHeadersFromEvidence,
+  resolveListRewriteSender as resolveListFromEvidence,
 } from '../inboundHeaderBag';
 
 // All addresses below use RFC 2606 reserved example domains (no real PII).
@@ -43,6 +44,15 @@ function parsedFixture(lines: Line[] = listLines()) {
     headers: mapFrom(lines),
   };
 }
+
+function fixtureEvidence(parsed: any) {
+  return buildSenderAuthEvidenceFromParsedMime({
+    provider: 'imap', parsed, fromEmail: parsed?.from?.value?.[0]?.address,
+    imapTrustedAuthservIds: ['mx.example-mta.com'],
+  });
+}
+const resolveInboundHeaders = (parsed: any) => resolveHeadersFromEvidence(parsed, fixtureEvidence(parsed));
+const resolveListRewriteSender = (parsed: any) => resolveListFromEvidence(parsed, fixtureEvidence(parsed));
 
 describe('buildInboundHeaderBag', () => {
   it('lower-cases names, joins repeated headers in wire order, and drops structured values', () => {
@@ -104,8 +114,11 @@ describe('resolveInboundHeaders', () => {
 
 describe('buildTopmostHeaderBag', () => {
   it('keeps only the first occurrence of a repeated header', () => {
-    const bag = buildTopmostHeaderBag(parsedFixture(listLines([AUTHOR_AUTH, EVIL_AUTH])));
-    expect(bag['authentication-results']).toBe(AUTHOR_AUTH);
+    const bag = buildTopmostHeaderBag(parsedFixture([
+      ...listLines([AUTHOR_AUTH, EVIL_AUTH]), { key: 'x-original-sender', line: 'X-Original-Sender: other@example.test' },
+    ]));
+    expect(bag['x-original-sender']).toBe('jane.doe@vendor.example');
+    expect(bag).not.toHaveProperty('authentication-results');
   });
 });
 
@@ -119,8 +132,8 @@ describe('trust boundary: list-rewrite uses the topmost Authentication-Results o
       { key: 'from', line: "From: 'CEO' via support <support@lists.example.com>" },
     ];
     const parsed = parsedFixture(forgedAuthor);
-    // Sanity: the joined downstream bag DOES contain the forged aligned block.
-    expect(buildInboundHeaderBag(parsed)['authentication-results']).toContain('header.from=evil.example');
+    expect(fixtureEvidence(parsed).assertions?.[1]?.value).toContain('header.from=evil.example');
+    expect(buildInboundHeaderBag(parsed)).not.toHaveProperty('authentication-results');
 
     expect(resolveListRewriteSender(parsed)).toBeNull();
     const resolved = resolveInboundHeaders(parsed);

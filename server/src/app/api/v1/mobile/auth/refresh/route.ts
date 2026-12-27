@@ -5,6 +5,7 @@ import { refreshMobileSession, refreshSessionSchema } from '@/lib/mobileAuth/mob
 import { enforceMobileRefreshLimit } from '@/lib/security/mobileAuthRateLimiting';
 
 function getClientIp(req: NextRequest): string {
+    // LEVERAGE: pattern trusted-client-ip
   return (
     req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
     req.headers.get('x-real-ip')?.trim() ||

@@ -1,3 +1,4 @@
+import { getNinjaOneWebhookSecret, normalizeNinjaOneSettings } from './webhookSettings';
 /**
  * NinjaOne Webhook Handler
  *
@@ -85,7 +86,7 @@ const HARDWARE_CHANGE_ACTIVITIES: NinjaOneActivityType[] = [
  * NinjaOne sends HMAC-SHA256 signature in the X-Ninja-Signature header
  */
 export function verifyWebhookSignature(
-  payload: string,
+  payload: string | Buffer,
   signature: string,
   secret: string
 ): boolean {
@@ -117,6 +118,14 @@ export interface NinjaOneWebhookContext {
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function findActiveNinjaOneWebhookSecret(tenantHint: string | null): Promise<string | null> {
+  if (!tenantHint || !UUID_PATTERN.test(tenantHint)) return null;
+  const { knex } = await createTenantKnex();
+  const row = await tenantDb(knex, tenantHint).table('rmm_integrations')
+    .where({ provider: 'ninjaone', is_active: true }).first('settings');
+  return getNinjaOneWebhookSecret(row?.settings);
+}
 
 /**
  * Find the integration and mapping for a NinjaOne organisation.
@@ -153,7 +162,7 @@ export async function findIntegrationForWebhook(
       provider: string;
       is_active: boolean;
       instance_url: string | null;
-      settings: string | null;
+      settings: unknown;
       mapping_id: string;
       external_organization_id: string;
       external_organization_name: string | null;
@@ -177,23 +186,9 @@ export async function findIntegrationForWebhook(
     return null;
   }
 
-  // Parse settings to extract webhook secret
-  let parsedSettings: Record<string, unknown> = {};
-  if (result.settings) {
-    try {
-      parsedSettings = JSON.parse(result.settings);
-    } catch {
-      parsedSettings = {};
-    }
-  }
-
-  // Get webhook secret from settings
-  const webhookSecret = (parsedSettings.webhookSecret as string) || undefined;
-
-  // Merge webhook secret into settings for consistent access
   const settings = {
-    ...parsedSettings,
-    webhook_secret: webhookSecret,
+    ...normalizeNinjaOneSettings(result.settings),
+    webhook_secret: getNinjaOneWebhookSecret(result.settings) ?? undefined,
   } as RmmIntegrationSettings;
 
   return {

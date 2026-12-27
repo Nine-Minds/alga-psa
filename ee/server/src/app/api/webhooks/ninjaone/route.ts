@@ -6,14 +6,17 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { IngressBodyTooLarge, limitPublicIngress, readBoundedBody } from '@alga-psa/core/rateLimit';
+import { getNinjaOneWebhookSecret } from '../../../../lib/integrations/ninjaone/webhooks/webhookSettings';
 import logger from '@alga-psa/core/logger';
 import { TIER_FEATURES } from '@alga-psa/types';
 import {
   handleNinjaOneWebhook,
   verifyWebhookSignature,
   findIntegrationForWebhook,
+  findActiveNinjaOneWebhookSecret,
 } from '../../../../lib/integrations/ninjaone/webhooks/webhookHandler';
-import { verifyWebhookRequest, getWebhookAuthHeaderName } from '../../../../lib/integrations/ninjaone/webhooks/webhookRegistration';
+import { getWebhookAuthHeaderName, verifyWebhookRequest } from '../../../../lib/integrations/ninjaone/webhooks/webhookRegistration';
 import { NinjaOneWebhookPayload } from '../../../../interfaces/ninjaone.interfaces';
 import { assertTenantTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 
@@ -25,13 +28,18 @@ export const runtime = 'nodejs';
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const startTime = Date.now();
-  let rawBody: string | undefined;
 
   try {
     // Get the raw body for signature verification
-    rawBody = await request.text();
+    const retryAfter = await limitPublicIngress(request, 'ninjaone-webhook');
+    if (retryAfter !== null) {
+      return NextResponse.json({ success: false, error: 'Rate limited' }, {
+        status: 429, headers: { 'retry-after': String(retryAfter) },
+      });
+    }
+    const rawBody = await readBoundedBody(request, 1024 * 1024);
 
-    if (!rawBody) {
+    if (!rawBody.byteLength) {
       logger.warn('[NinjaOne Webhook] Empty request body');
       return NextResponse.json(
         { success: false, error: 'Empty request body' },
@@ -42,9 +50,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Parse the payload
     let payload: NinjaOneWebhookPayload;
     try {
-      payload = JSON.parse(rawBody);
-    } catch (parseError) {
-      logger.warn('[NinjaOne Webhook] Invalid JSON payload', { error: parseError });
+      payload = JSON.parse(rawBody.toString('utf8'));
+    } catch {
       return NextResponse.json(
         { success: false, error: 'Invalid JSON payload' },
         { status: 400 }
@@ -52,7 +59,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     // Validate required fields
-    if (!payload.organizationId) {
+    if (!Number.isSafeInteger(payload?.organizationId) || payload.organizationId <= 0) {
       logger.warn('[NinjaOne Webhook] Missing organizationId');
       return NextResponse.json(
         { success: false, error: 'Missing organizationId' },
@@ -60,23 +67,28 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // Find the integration to get the webhook secret. The registered URL
-    // names the tenant, which keeps the lookup on that tenant's shard.
-    const context = await findIntegrationForWebhook(
-      payload.organizationId,
-      request.nextUrl.searchParams.get('tenant'),
+    const signature = request.headers.get('X-Ninja-Signature');
+    const custom = request.headers.get(getWebhookAuthHeaderName());
+    const invalidAuthentication = () => NextResponse.json(
+      { success: false, error: 'Invalid authentication' }, { status: 401 },
     );
+    if (!signature && !custom) return invalidAuthentication();
+
+    const tenantHint = request.nextUrl.searchParams.get('tenant');
+    // Registered URLs identify the tenant. Authenticate that integration before
+    // accessing the organization mapping. Older URLs still use mapping discovery.
+    let context = tenantHint === null ? await findIntegrationForWebhook(payload.organizationId) : null;
+    const webhookSecret = tenantHint === null
+      ? getNinjaOneWebhookSecret(context?.integration.settings)
+      : await findActiveNinjaOneWebhookSecret(tenantHint);
+    if (!webhookSecret || !(
+      verifyWebhookRequest(request.headers, webhookSecret) ||
+      (signature && verifyWebhookSignature(rawBody, signature, webhookSecret))
+    )) return invalidAuthentication();
+    if (tenantHint !== null) context = await findIntegrationForWebhook(payload.organizationId, tenantHint);
 
     if (!context) {
-      logger.warn('[NinjaOne Webhook] No integration found', {
-        organizationId: payload.organizationId,
-      });
-      // Return 200 to prevent NinjaOne from retrying
-      // The organization might not be mapped yet
-      return NextResponse.json(
-        { success: true, processed: false, reason: 'Organization not mapped' },
-        { status: 200 }
-      );
+      return NextResponse.json({ success: true, processed: false, reason: 'Organization not mapped' });
     }
 
     try {
@@ -90,41 +102,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { success: true, processed: false, reason: 'Tier access denied' },
         { status: 200 }
       );
-    }
-
-    // Verify webhook authentication if secret is configured
-    // We support two verification methods:
-    // 1. Custom header (X-Alga-Webhook-Secret) - registered via NinjaOne webhook API
-    // 2. HMAC signature (X-Ninja-Signature) - standard NinjaOne signature verification
-    const webhookSecret = context.integration.settings?.webhook_secret;
-    if (webhookSecret) {
-      const customSecret = request.headers.get(getWebhookAuthHeaderName()) || '';
-      const ninjaSignature = request.headers.get('X-Ninja-Signature') || '';
-
-      // Try custom header first (our programmatic registration)
-      const customHeaderValid = customSecret && verifyWebhookRequest(
-        request.headers,
-        webhookSecret
-      );
-
-      // Fall back to HMAC signature verification
-      const signatureValid = ninjaSignature && verifyWebhookSignature(
-        rawBody,
-        ninjaSignature,
-        webhookSecret
-      );
-
-      if (!customHeaderValid && !signatureValid) {
-        logger.warn('[NinjaOne Webhook] Invalid authentication', {
-          organizationId: payload.organizationId,
-          hasCustomHeader: !!customSecret,
-          hasSignature: !!ninjaSignature,
-        });
-        return NextResponse.json(
-          { success: false, error: 'Invalid authentication' },
-          { status: 401 }
-        );
-      }
     }
 
     logger.info('[NinjaOne Webhook] Received webhook', {
@@ -155,10 +132,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   } catch (error) {
     const duration = Date.now() - startTime;
-    const errorMessage = error instanceof Error ? error.message : String(error);
+    if (error instanceof IngressBodyTooLarge) {
+      return NextResponse.json({ success: false, error: 'Payload too large' }, { status: 413 });
+    }
 
     logger.error('[NinjaOne Webhook] Error processing webhook', {
-      error: errorMessage,
       duration,
     });
 

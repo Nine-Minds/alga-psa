@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({
   verifyScimToken: vi.fn(),
 }));
 
-vi.mock('@alga-psa/core/rateLimit', () => ({
+vi.mock('@alga-psa/core/rateLimit', async (original) => ({
+  ...(await original() as typeof import('@alga-psa/core/rateLimit')),
   TokenBucketRateLimiter: {
     getInstance: () => ({ tryConsume: mocks.tryConsume }),
   },
@@ -89,6 +90,15 @@ describe('SCIM authentication rate limiting', () => {
     );
     expect(mocks.getAdminConnection).toHaveBeenCalledOnce();
     expect(mocks.verifyScimToken).toHaveBeenCalledTimes(2);
+  });
+
+  it('T001 uses one unknown source bucket when the last hop is unusable', async () => {
+    const req = new Request(request(), {
+      headers: { authorization: 'Bearer fixture', 'x-forwarded-for': '203.0.113.5, invalid',
+        'x-real-ip': '192.0.2.9', 'cf-connecting-ip': '192.0.2.10' },
+    });
+    await handleScimGet(req, { connectionId: 'unknown-connection', scimPath: ['Users'] });
+    expect(mocks.tryConsume).toHaveBeenCalledWith('scim-auth', '__scim_public__', 'unknown');
   });
 
   it('returns a generic credential failure without lookup or scrypt when the public budget is exhausted', async () => {

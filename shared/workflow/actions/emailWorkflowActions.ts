@@ -230,7 +230,8 @@ export async function findContactByEmail(
           'user_id',
           'first_name',
           'last_name',
-          'email'
+          'email',
+          'is_inactive'
         )
         .where({ user_type: 'internal' })
         .andWhereRaw('lower(email) = ?', [normalizedEmail])
@@ -245,7 +246,7 @@ export async function findContactByEmail(
           email: normalizeEmailAddress(internalUser.email) ?? normalizedEmail,
           matched_email: normalizedEmail,
           client_id: '',
-          is_inactive: false,
+          is_inactive: internalUser.is_inactive,
           user_id: internalUser.user_id,
           user_type: 'internal' as const,
           client_name: '',

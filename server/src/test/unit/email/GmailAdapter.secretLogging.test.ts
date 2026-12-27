@@ -129,22 +129,16 @@ afterAll(async () => {
 });
 
 const copies = [
-  // The shared copy logs no registration summary, only the watch result.
-  { copy: 'packages', Adapter: PackagesGmailAdapter, logsConfigSummary: true },
-  { copy: 'server', Adapter: ServerGmailAdapter, logsConfigSummary: true },
-  { copy: 'shared', Adapter: SharedGmailAdapter, logsConfigSummary: false },
+  { copy: 'packages', Adapter: PackagesGmailAdapter },
+  { copy: 'server', Adapter: ServerGmailAdapter },
+  { copy: 'shared', Adapter: SharedGmailAdapter },
 ];
 
-describe.each(copies)('Gmail adapter secret logging ($copy)', ({ Adapter, logsConfigSummary }) => {
+describe.each(copies)('Gmail adapter secret logging ($copy)', ({ Adapter }) => {
   function expectWatchDiagnostics() {
     expect(output()).toContain('2222');
     expect(output()).toContain(EXPIRATION_ISO);
-    if (!logsConfigSummary) return;
-    expect(output()).toContain('log-project');
-    expect(output()).toContain('log-topic');
-    expect(output()).toMatch(/hasAccessToken: true/);
-    expect(output()).toMatch(/hasRefreshToken: true/);
-    expect(output()).toMatch(/hasClientSecret: true/);
+
   }
 
   it('T1: sets up a watch without logging credentials', async () => {

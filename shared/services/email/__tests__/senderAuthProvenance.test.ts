@@ -145,7 +145,7 @@ describe('sender-auth header provenance', () => {
   describe('Gmail', () => {
     it('keeps duplicate Authentication-Results headers in wire order at the adapter boundary', async () => {
       const details = await gmailMessage([GOOGLE_TOP_FAIL, FORGED]);
-      expect(details.headers!['Authentication-Results'].split('\n')).toEqual([GOOGLE_TOP_FAIL, FORGED]);
+      expect(details.senderAuth?.assertions?.map(assertion => assertion.value)).toEqual([GOOGLE_TOP_FAIL, FORGED]);
       expect(details.senderAuth).toMatchObject({ provider: 'google', authservId: 'mx.google.com', trusted: true });
       expect(details.senderAuth!.results).toMatchObject({ dmarc: 'fail' });
     });
@@ -181,7 +181,7 @@ describe('sender-auth header provenance', () => {
       expectQuarantined(await run(await mimeMessage('microsoft', [FORGED, 'mx.microsoft.com; dmarc=pass header.from=tenant.example'])));
     });
     it('admits a trusted Microsoft authserv-id on the topmost block', async () => {
-      expectAdmitted(await run(await mimeMessage('microsoft', ['mx.microsoft.com 1; dmarc=pass header.from=tenant.example', FORGED])));
+      expectAdmitted(await run(await mimeMessage('microsoft', ['mx.microsoft.com 1; dmarc=pass header.from=tenant.example; auth=pass smtp.auth=tech@tenant.example policy.auth-mechanism=mailbox', FORGED])));
     });
   });
 

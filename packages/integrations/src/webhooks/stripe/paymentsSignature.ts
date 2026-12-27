@@ -127,7 +127,7 @@ export async function resolveSignatureCandidates(
  * it is reported as `ignored`. Nothing about failed candidates is exposed.
  */
 export function verifyStripeSignature(
-  rawBody: string,
+  rawBody: string | Buffer,
   signature: string,
   candidates: WebhookSecretCandidate[]
 ): StripeSignatureResult {

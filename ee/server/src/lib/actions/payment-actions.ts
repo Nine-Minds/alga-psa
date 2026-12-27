@@ -1,5 +1,7 @@
 'use server';
 
+import { invalidateLegacyStripeKeyring } from '../payments/legacyStripeKeyring';
+
 /**
  * Payment Configuration Actions
  *
@@ -328,6 +330,7 @@ export const connectStripeAction = withAuth(async (
         ...configData,
       });
     }
+    invalidateLegacyStripeKeyring();
 
     logger.info('[PaymentActions] Stripe connected successfully', {
       tenantId: tenant,
@@ -407,6 +410,7 @@ export const disconnectStripeAction = withAuth(async (user, { tenant }): Promise
         webhook_secret_vault_path: null,
         updated_at: knex.fn.now(),
       });
+    invalidateLegacyStripeKeyring();
     // Delete the webhook secret from vault
     try {
       await secretProvider.deleteTenantSecret(tenant, 'stripe_payment_webhook_secret');
@@ -469,6 +473,7 @@ export const updatePaymentSettingsAction = withAuth(async (
         settings: newSettings,
         updated_at: knex.fn.now(),
       });
+    invalidateLegacyStripeKeyring();
     if (newSettings.autopayEnabled && !currentSettings.autopayEnabled) await reconcileStripeWebhookEvents(tenant);
 
     logger.info('[PaymentActions] Payment settings updated', {
@@ -581,6 +586,7 @@ export const saveStripeWebhookSecretAction = withAuth(async (
         webhook_secret_vault_path: `tenant/${tenant}/stripe_payment_webhook_secret`,
         updated_at: knex.fn.now(),
       });
+    invalidateLegacyStripeKeyring();
 
     logger.info('[PaymentActions] Webhook secret saved manually', {
       tenantId: tenant,
@@ -688,6 +694,7 @@ export const retryStripeWebhookConfigurationAction = withAuth(async (user, { ten
         webhook_secret_vault_path: `tenant/${tenant}/stripe_payment_webhook_secret`,
         updated_at: knex.fn.now(),
       });
+    invalidateLegacyStripeKeyring();
 
     await reconcileStripeWebhookEvents(tenant);
 

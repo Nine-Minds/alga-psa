@@ -72,7 +72,7 @@ export interface ContactAttributionDecision {
 export const INBOUND_AUTH_TRUST_MODES: readonly InboundAuthTrustMode[] = ['off', 'arc-sealed', 'mta-arc-pass'];
 export const DEFAULT_INBOUND_AUTH_TRUST: InboundAuthTrustPolicy = { mode: 'off', trustedAuthservIds: [] };
 
-const RESULT = /\b(spf|dkim|dmarc)\s*=\s*(pass|fail|neutral|none|temperror|permerror)\b([^;]*)/gi;
+const RESULT = /^\s*(spf|dkim|dmarc)\s*=\s*(pass|fail|neutral|none|temperror|permerror)\b(.*)$/i;
 const ARC_RESULT = /(?:^|[\s;])arc\s*=\s*(pass|fail|neutral|none|temperror|permerror)\b/i;
 
 /**
@@ -139,27 +139,51 @@ function toBlocks(values: string | string[] | null | undefined): string[] {
     .map(unfoldHeader);
 }
 
+/** RFC 8601 result boundaries exclude semicolons inside quoted properties. */
+export function splitAuthenticationResultClauses(commentFree: string): string[] {
+  const clauses: string[] = [];
+  let quoted = false;
+  let start = 0;
+  for (let index = 0; index < commentFree.length; index++) {
+    const char = commentFree[index];
+    if (quoted && char === '\\') {
+      index++;
+    } else if (char === '"') {
+      quoted = !quoted;
+    } else if (!quoted && char === ';') {
+      clauses.push(commentFree.slice(start, index));
+      start = index + 1;
+    }
+  }
+  if (quoted) return [];
+  clauses.push(commentFree.slice(start));
+  return clauses;
+}
+
 /** spf/dkim/dmarc results of one comment-free block, with alignment recomputed against the From domain. */
 function parseMechanismResults(commentFree: string, fromDomain: string | null): SenderAuthResults | null {
   const results: SenderAuthResults = {
     spf: null, dkim: null, dmarc: null,
     aligned: { spf: false, dkim: false, dmarc: false },
   };
-  let match: RegExpExecArray | null;
   let found = false;
-  RESULT.lastIndex = 0;
-  while ((match = RESULT.exec(commentFree))) {
+  for (const clause of splitAuthenticationResultClauses(commentFree)) {
+    const match = RESULT.exec(clause);
+    if (!match) continue;
     found = true;
     const mechanism = match[1].toLowerCase() as 'spf' | 'dkim' | 'dmarc';
     const verdict = match[2].toLowerCase() as NonNullable<SenderAuthResults[typeof mechanism]>;
-    const properties = match[3] ?? '';
+    const properties = new Map<string, string>();
+    const propertyPattern = /(?:^|\s)([a-z][a-z0-9.-]*)\s*=\s*("(?:[^"\\]|\\.)*"|[^"\s]+)/gi;
+    for (const [, name, value] of (match[3] ?? '').matchAll(propertyPattern)) {
+      properties.set(name.toLowerCase(), value.startsWith('"') ? value.slice(1, -1) : value);
+    }
     results[mechanism] = verdict;
     const domain = mechanism === 'spf'
-      ? properties.match(/\bsmtp\.mailfrom\s*=\s*([^\s;]+)/i)?.[1]
+      ? properties.get('smtp.mailfrom')
       : mechanism === 'dkim'
-        ? properties.match(/\bheader\.d\s*=\s*([^\s;]+)/i)?.[1]
-          ?? properties.match(/\bheader\.i\s*=\s*([^\s;]+)/i)?.[1]
-        : properties.match(/\bheader\.from\s*=\s*([^\s;]+)/i)?.[1];
+        ? properties.get('header.d') ?? properties.get('header.i')
+        : properties.get('header.from');
     results.aligned[mechanism] = verdict === 'pass' && domainAligned(domain, fromDomain);
   }
   return found ? results : null;

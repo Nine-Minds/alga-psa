@@ -1,7 +1,7 @@
 import { isEmailInboundProductCode } from '../productAccess';
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
-import { TokenBucketRateLimiter } from '@alga-psa/core/rateLimit';
+import { IngressBodyTooLarge, limitPublicIngress, readBoundedBody } from '@alga-psa/core/rateLimit';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { enqueueUnifiedInboundEmailQueueJob } from '@alga-psa/shared/services/email/unifiedInboundEmailQueue';
@@ -9,7 +9,8 @@ import { persistIngressPointer } from '@alga-psa/shared/services/email/inboundEm
 
 const PROVIDER_TENANT_DISCOVERY = 'tenant-discovery';
 const WEBHOOK_RATE_LIMIT_NAMESPACE = 'email-webhook-inbound';
-const WEBHOOK_RATE_LIMIT_TENANT = 'global';
+const MAX_BODY_BYTES = 256 * 1024;
+const MAX_NOTIFICATIONS = 100;
 
 function safeEquals(a: string, b: string): boolean {
   const aBuf = Buffer.from(a, 'utf8');
@@ -17,20 +18,9 @@ function safeEquals(a: string, b: string): boolean {
   return aBuf.length === bBuf.length && timingSafeEqual(aBuf, bBuf);
 }
 
-function requestIp(request: NextRequest): string {
-  return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-    || request.headers.get('x-real-ip')?.trim()
-    || 'unknown';
-}
-
 async function enforceWebhookRateLimit(request: NextRequest): Promise<NextResponse | null> {
-  const result = await TokenBucketRateLimiter.getInstance().tryConsume(
-    WEBHOOK_RATE_LIMIT_NAMESPACE,
-    WEBHOOK_RATE_LIMIT_TENANT,
-    requestIp(request),
-  );
-  if (result.allowed) return null;
-  const retryAfterSeconds = Math.max(1, Math.ceil((result.retryAfterMs || 1000) / 1000));
+  const retryAfterSeconds = await limitPublicIngress(request, WEBHOOK_RATE_LIMIT_NAMESPACE);
+  if (retryAfterSeconds === null) return null;
   return NextResponse.json(
     { error: 'Too many webhook requests' },
     { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } },
@@ -54,6 +44,17 @@ interface MicrosoftNotification {
 
 interface MicrosoftWebhookPayload {
   value: MicrosoftNotification[];
+}
+
+function isMicrosoftNotification(value: unknown): value is MicrosoftNotification {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const item = value as Partial<MicrosoftNotification>;
+  return typeof item.subscriptionId === 'string' && item.subscriptionId.length > 0 &&
+    typeof item.clientState === 'string' && item.clientState.length > 0 &&
+    typeof item.resource === 'string' && typeof item.changeType === 'string' &&
+    (item.resourceData == null || (typeof item.resourceData === 'object' &&
+      !Array.isArray(item.resourceData) &&
+      (item.resourceData.id == null || typeof item.resourceData.id === 'string')));
 }
 
 async function assertTenantEmailProductAccess(trx: any, tenantId: string): Promise<void> {
@@ -107,25 +108,19 @@ export async function handleMicrosoftWebhookPost(request: NextRequest) {
       });
     }
 
-    // Parse webhook payload
-    // Be robust to empty or non-JSON bodies during validation probes
-    let payload: MicrosoftWebhookPayload | undefined;
+    let payload: MicrosoftWebhookPayload;
     try {
-      const raw = await request.text();
-      if (!raw) {
-        // Empty body — acknowledge to avoid parse crashes during validation probes
-        console.log('Microsoft webhook POST received with empty body (likely validation probe)');
-        return new NextResponse('OK', { status: 200 });
-      }
-      payload = JSON.parse(raw);
-    } catch (parseErr) {
-      // Non-JSON — acknowledge to avoid 500s during validation probes
-      console.warn('Microsoft webhook POST with non-JSON body:', parseErr);
-      return new NextResponse('OK', { status: 200 });
+      payload = JSON.parse((await readBoundedBody(request, MAX_BODY_BYTES)).toString('utf8'));
+    } catch (error) {
+      const tooLarge = error instanceof IngressBodyTooLarge;
+      return NextResponse.json(
+        { error: tooLarge ? 'Payload too large' : 'Invalid notification payload' },
+        { status: tooLarge ? 413 : 400 },
+      );
     }
-    if (!payload) {
-      console.log('Microsoft webhook POST received with null payload');
-      return new NextResponse('OK', { status: 200 });
+    if (!Array.isArray(payload?.value) || payload.value.length > MAX_NOTIFICATIONS ||
+        !payload.value.every(isMicrosoftNotification)) {
+      return NextResponse.json({ error: 'Invalid notification batch' }, { status: 400 });
     }
     console.log('✅ Microsoft webhook notification received:', {
       notificationCount: payload.value?.length || 0,

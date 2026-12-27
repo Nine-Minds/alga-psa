@@ -4,6 +4,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { scrubDeliveryResponse } from '@/lib/inboundWebhooks/headerFilter';
 
 import { listInboundDeliveries } from '@/lib/actions/inboundWebhookActions';
 import type { InboundWebhookDispatchStatus } from '@/lib/inboundWebhooks/types';
@@ -57,7 +58,7 @@ export async function GET(request: Request, context: RouteContext) {
     }
 
     return NextResponse.json({
-      data: deliveries.data,
+      data: deliveries.data.map(delivery => scrubDeliveryResponse(delivery)),
       meta: {
         page: deliveries.page,
         limit: deliveries.limit,

@@ -1,6 +1,6 @@
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
-import { filterInboundWebhookHeaders } from './headerFilter';
+import { scrubDeliveryCredentials, type DeliveryAuthConfig } from './headerFilter';
 import type { InboundWebhookAuthStatus, InboundWebhookDispatchStatus } from './types';
 
 export interface CreateInboundDeliveryInput {
@@ -10,6 +10,7 @@ export interface CreateInboundDeliveryInput {
   requestMethod: string;
   requestPath: string;
   requestHeaders: Headers | Record<string, string | string[] | undefined>;
+  webhook?: DeliveryAuthConfig | null;
   requestBody?: unknown | null;
   sourceIp?: string | null;
   userAgent?: string | null;
@@ -25,14 +26,15 @@ export async function createInboundDelivery(
   knex: Knex,
   input: CreateInboundDeliveryInput,
 ): Promise<{ deliveryId: string }> {
+  const scrubbed = scrubDeliveryCredentials(input.requestPath, input.requestHeaders, input.webhook);
   const [row] = await tenantDb(knex, input.tenant).table('inbound_webhook_deliveries')
     .insert({
       tenant: input.tenant,
       inbound_webhook_id: input.inboundWebhookId ?? null,
       idempotency_key: input.idempotencyKey ?? null,
       request_method: input.requestMethod,
-      request_path: input.requestPath,
-      request_headers: filterInboundWebhookHeaders(input.requestHeaders),
+      request_path: scrubbed.requestPath,
+      request_headers: scrubbed.requestHeaders,
       request_body: input.authStatus === 'verified' ? input.requestBody ?? null : null,
       source_ip: input.sourceIp ?? null,
       user_agent: input.userAgent ?? null,

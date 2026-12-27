@@ -89,7 +89,7 @@ export const getStripeBaseUrl = (): string => {
  */
 export async function reconcileStripeWebhookEvents(
   tenant: string,
-  options: { baseUrl?: string; scope?: 'url' | 'full' } = {}
+  options: { baseUrl?: string; scope?: 'url' | 'full' | 'inspect' } = {}
 ): Promise<boolean> {
   const urlOnly = options.scope === 'url';
   const knex = await getConnection(tenant);
@@ -119,6 +119,7 @@ export async function reconcileStripeWebhookEvents(
     return false;
   }
   const live = current as Stripe.WebhookEndpoint;
+  if (options.scope === 'inspect') return live.url === tenantUrl && live.status === 'enabled';
   if (urlOnly) {
     if (live.url === tenantUrl) return true;
     await stripe.webhookEndpoints.update(endpointId, { url: tenantUrl });
@@ -137,6 +138,23 @@ export async function reconcileStripeWebhookEvents(
     configuration: { ...(config.configuration as any), webhook_events: endpoint.enabled_events }, updated_at: knex.fn.now(),
   });
   return true;
+}
+
+/** Enabled tenants whose registered endpoint cannot be verified as migrated. */
+export async function listLegacyStripeWebhookTenants(): Promise<string[]> {
+  const { getAdminConnection } = await import('@alga-psa/db/admin');
+  const tenants = await tenantDb(await getAdminConnection(), 'stripe-retirement')
+    .unscoped('payment_provider_configs', 'inspect Stripe endpoint retirement readiness')
+    .where({ provider_type: 'stripe', is_enabled: true }).distinct('tenant');
+  const unresolved: string[] = [];
+  for (const { tenant } of tenants) {
+    try {
+      if (!(await reconcileStripeWebhookEvents(tenant, { scope: 'inspect' }))) unresolved.push(tenant);
+    } catch {
+      unresolved.push(tenant);
+    }
+  }
+  return unresolved;
 }
 
 /**
