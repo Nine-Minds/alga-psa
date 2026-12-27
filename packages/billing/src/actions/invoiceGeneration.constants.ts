@@ -99,3 +99,6 @@ export const NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY =
   'msp/invoicing:manualInvoices.errors.NO_ACTIVE_CONTRACT_LINES';
 export const NOTHING_TO_BILL_MESSAGE_KEY =
   'msp/invoicing:manualInvoices.errors.NOTHING_TO_BILL';
+
+export const BILLING_CYCLE_MISMATCH_MESSAGE =
+  'The billing cycle does not match the selected recurring invoice window and profile. Refresh and try again.';

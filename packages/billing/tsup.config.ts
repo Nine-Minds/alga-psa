@@ -24,6 +24,7 @@ export default defineConfig({
     'lib/billing/seatRevisions': 'src/lib/billing/seatRevisions.ts',
     'lib/billing/reconcileContractChangeAdjustments': 'src/lib/billing/reconcileContractChangeAdjustments.ts',
     'lib/billing/billingMutationLock': 'src/lib/billing/billingMutationLock.ts',
+    'lib/payments/paymentServiceInternal': 'src/lib/payments/paymentServiceInternal.ts',
     'lib/payments/invoicePaymentUrls': 'src/lib/payments/invoicePaymentUrls.ts',
     'lib/invoiceAdjustmentAllocation': 'src/lib/invoiceAdjustmentAllocation.ts',
   },

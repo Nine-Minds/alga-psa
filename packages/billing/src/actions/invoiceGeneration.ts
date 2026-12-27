@@ -116,6 +116,7 @@ import {
   USAGE_CALCULATION_ERROR_MESSAGE_KEY,
   FIXED_LINE_RATE_UNRESOLVED_MESSAGE_KEY,
   FIXED_LINE_NO_SERVICES_MESSAGE_KEY,
+  BILLING_CYCLE_MISMATCH_MESSAGE,
 } from './invoiceGeneration.constants';
 import {
   ManualInvoiceError,
@@ -540,9 +541,7 @@ type RecurringBridgeMetadata = {
   billingCycleId?: string | null;
 };
 
-function resolveRecurringInvoiceBridgeId(bridgeMetadata?: RecurringBridgeMetadata | null): string | null {
-  return bridgeMetadata?.billingCycleId ?? null;
-}
+
 
 function normalizeRecurringWindowDate(value: ISO8601String): ISO8601String {
   return toISODate(toPlainDate(value));
@@ -3406,11 +3405,43 @@ export async function generateInvoiceForNormalizedSelectionInputs(params: {
 async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof generateInvoiceForNormalizedSelectionInputs>[0]): Promise<InvoiceViewModel | null> {
   const { user, tenant, knex } = params;
   const normalizedSelectorInput = assertSameRecurringSelectionWindow(params.normalizedSelectorInputs);
-  let billing_cycle_id = resolveRecurringInvoiceBridgeId(params.bridgeMetadata);
   const client_id = normalizedSelectorInput.clientId;
   const cycleStart = normalizedSelectorInput.windowStart;
   const cycleEnd = normalizedSelectorInput.windowEnd;
 
+
+  const intendedBillingProfileId = await resolveRecurringSelectionBillingProfileId(
+    knex,
+    tenant,
+    params.normalizedSelectorInputs,
+    { billingProfileId: params.options?.billingProfileId },
+  );
+  const intendedScope = intendedBillingProfileId
+    ? await resolveInvoiceProfileScope(knex, tenant, client_id, intendedBillingProfileId)
+    : null;
+
+  // Only persisted client-cadence periods bridge to the client calendar.
+  // A source record or prepaid block may ride on a grouped period invoice,
+  // but cannot select a calendar cycle on its own.
+  const bridgesClientCalendar = params.normalizedSelectorInputs.some((selector) =>
+    selector.executionWindow.kind === 'client_cadence_window' && !isNonPeriodSelectorInput(selector),
+  );
+  const billing_cycle_id = intendedScope && bridgesClientCalendar
+    ? await findRecurringInvoiceBillingCycle(knex, tenant, {
+        clientId: client_id,
+        windowStart: cycleStart,
+        windowEnd: cycleEnd,
+        billingProfileId: intendedScope.billingProfileId,
+        isDefaultProfile: intendedScope.isDefaultProfile,
+      })
+    : null;
+  const assertedCycleId = params.bridgeMetadata?.billingCycleId;
+  if (assertedCycleId !== undefined && assertedCycleId !== billing_cycle_id) {
+    throw withRecurringWindowErrorContext(
+      new Error(BILLING_CYCLE_MISMATCH_MESSAGE),
+      normalizedSelectorInput,
+    );
+  }
 
   for (const selectorInput of params.normalizedSelectorInputs) {
     const existingInvoice = await findExistingRecurringInvoiceForSelectionInput({
@@ -3459,33 +3490,8 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
     throw withRecurringWindowErrorContext(new Error(billingResult.error), normalizedSelectorInput);
   }
 
-  // Validate legacy caller metadata, but never let it override the selection's profile.
-  if (billing_cycle_id) {
-    await getCycleBillingProfileId(knex, tenant, billing_cycle_id, client_id);
-  }
-  const intendedBillingProfileId = await resolveRecurringSelectionBillingProfileId(
-    knex,
-    tenant,
-    params.normalizedSelectorInputs,
-    { billingProfileId: params.options?.billingProfileId },
-  );
-  if (intendedBillingProfileId) {
-    const intendedScope = await resolveInvoiceProfileScope(
-      knex,
-      tenant,
-      client_id,
-      intendedBillingProfileId,
-    );
+  if (intendedScope) {
     assertSelectionChargesFitProfileScope(billingResult.charges, intendedScope);
-    if (billing_cycle_id) {
-      billing_cycle_id = await findRecurringInvoiceBillingCycle(knex, tenant, {
-        clientId: client_id,
-        windowStart: cycleStart,
-        windowEnd: cycleEnd,
-        billingProfileId: intendedScope.billingProfileId,
-        isDefaultProfile: intendedScope.isDefaultProfile,
-      });
-    }
     const scopedCharges = scopeChargesToProfile(billingResult.charges, intendedScope);
     if (billingResult.charges.length > 0 && scopedCharges.length === 0) {
       throw withRecurringWindowErrorContext(
@@ -3658,6 +3664,8 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
         billingLockHeld: true,
       },
     );
+    // The configured zero-dollar policy delegates finalization of this newly
+    // generated invoice only. It cannot reopen or finalize an existing invoice.
     if (zeroDollarInvoiceHandling === 'finalized') {
       await finalizeInvoiceWithKnex(createdInvoice.invoice_id, knex, tenant, user.user_id);
     }

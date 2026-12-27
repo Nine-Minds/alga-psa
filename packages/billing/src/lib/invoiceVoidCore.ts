@@ -134,12 +134,25 @@ function buildPaymentsBlocker(sources: PaymentSourceDescriptor[]): LocalVoidBloc
   };
 }
 
+async function findRecordedPaymentBlocker(
+  knex: Knex,
+  tenant: string,
+  invoiceId: string,
+): Promise<LocalVoidBlocker | null> {
+  const payment = await tenantDb(knex, tenant).table('invoice_payments')
+    .where({ invoice_id: invoiceId })
+    .sum('amount as total')
+    .first();
+  if (Number(payment?.total ?? 0) <= 0) return null;
+  return buildPaymentsBlocker(await describeInvoicePaymentSources(knex, tenant, invoiceId));
+}
+
 /**
  * Unlocked fast-fail guards: recorded payments and consumed credit-note credit
  * both block a void. Returns a structured reason, or null when clear: the code
  * is stable for the sync callers, the message names where the payments came
  * from for the operator. The authoritative re-check for consumed credit runs
- * under lock inside voidInvoiceLocally (TOCTOU).
+ * under lock inside voidInvoiceLocally, along with the recorded-payment check.
  */
 export async function findLocalVoidBlocker(
   knex: Knex,
@@ -148,19 +161,8 @@ export async function findLocalVoidBlocker(
 ): Promise<LocalVoidBlocker | null> {
   const invoiceId = invoice.invoice_id;
 
-  let paymentSum = 0;
-  try {
-    const paymentRow = await tenantDb(knex, tenant).table('invoice_payments')
-      .where({ invoice_id: invoiceId })
-      .sum('amount as total')
-      .first();
-    paymentSum = Number(paymentRow?.total ?? 0);
-  } catch {
-    paymentSum = 0;
-  }
-  if (paymentSum > 0) {
-    return buildPaymentsBlocker(await describeInvoicePaymentSources(knex, tenant, invoiceId));
-  }
+  const paymentBlocker = await findRecordedPaymentBlocker(knex, tenant, invoiceId);
+  if (paymentBlocker) return paymentBlocker;
 
   if (isCreditNoteInvoice(invoice)) {
     const creditIssuanceTxns = await tenantDb(knex, tenant).table('transactions')
@@ -197,10 +199,8 @@ export async function findLocalVoidBlocker(
 }
 
 export interface VoidInvoiceLocallyParams {
-  /** Pre-transaction snapshot of the invoice (client, total, type). */
+  /** Current invoice row read under the caller's FOR UPDATE lock. */
   invoice: VoidableInvoiceRow;
-  /** `status` and `credit_applied` re-read under the caller's FOR UPDATE lock. */
-  lockedInvoice: { status: string | null; credit_applied?: number | string | null };
   reason: string;
   /** Null for system-driven voids (accounting sync). */
   actorUserId: string | null;
@@ -219,14 +219,42 @@ export async function voidInvoiceLocally(
   tenant: string,
   params: VoidInvoiceLocallyParams
 ): Promise<LocalVoidOutcome> {
-  const { invoice, lockedInvoice, reason, actorUserId, now } = params;
+  const { invoice, reason, actorUserId, now } = params;
   const invoiceId = invoice.invoice_id;
+
+  if (!invoice.finalized_at) {
+    return { ok: false, error: 'Drafts must be deleted, not voided.' };
+  }
+
+  const paymentBlocker = await findRecordedPaymentBlocker(trx, tenant, invoiceId);
+  if (paymentBlocker) {
+    return { ok: false, error: paymentBlocker.message, code: paymentBlocker.code };
+  }
 
   // Authoritative read-only AlgaPay delegation blocker check under lock before
   // touching hour blocks, credits, or invoices (no writes when blocked).
   const algapayBlocker = await findAlgaPayVoidBlocker(trx, tenant, invoiceId, { forUpdate: true });
   if (algapayBlocker) {
     return { ok: false, error: algapayBlocker.message, code: algapayBlocker.code };
+  }
+
+  const isCreditNote = isCreditNoteInvoice(invoice);
+  const creditIssuanceTxns = isCreditNote
+    ? await tenantDb(trx, tenant).table('transactions')
+      .where({ invoice_id: invoiceId })
+      .whereIn('type', [...CREDIT_ISSUANCE_TYPES])
+      .select('transaction_id', 'client_id', 'amount')
+    : [];
+
+  if (creditIssuanceTxns.length > 0) {
+    const lockedCreditRows = await lockCreditRowsInCanonicalOrder(
+      tenantDb(trx, tenant).table('credit_tracking')
+        .whereIn('transaction_id', creditIssuanceTxns.map((row) => row.transaction_id))
+    ).select('amount', 'remaining_amount');
+
+    if (lockedCreditRows.some((row) => Number(row.remaining_amount) < Number(row.amount))) {
+      return { ok: false, error: CREDIT_NOTE_CREDIT_BLOCKER.message, code: CREDIT_NOTE_CREDIT_BLOCKER.code };
+    }
   }
 
   // Hour blocks minted by this invoice: pending ones release, unused active
@@ -236,30 +264,7 @@ export async function voidInvoiceLocally(
     return { ok: false, error: blockOutcome.error };
   }
 
-  if (isCreditNoteInvoice(invoice)) {
-    // Claw back the issued pool credit, or the customer keeps spendable
-    // phantom credit that no longer exists in the accounting system.
-    const creditIssuanceTxns = await tenantDb(trx, tenant).table('transactions')
-      .where({ invoice_id: invoiceId })
-      .whereIn('type', [...CREDIT_ISSUANCE_TYPES])
-      .select('transaction_id', 'client_id', 'amount');
-
-    // Consumed-credit re-check under lock: queues behind an in-flight
-    // application (lock order invoice row, then credit rows).
-    if (creditIssuanceTxns.length > 0) {
-      const lockedCreditRows = await lockCreditRowsInCanonicalOrder(
-        tenantDb(trx, tenant).table('credit_tracking')
-          .whereIn('transaction_id', creditIssuanceTxns.map((t: any) => t.transaction_id))
-      ).select('amount', 'remaining_amount');
-
-      const consumedUnderLock = lockedCreditRows.some(
-        (row: any) => Number(row.remaining_amount) < Number(row.amount)
-      );
-      if (consumedUnderLock) {
-        return { ok: false, error: 'This credit note has applied credit. Unapply the credit before voiding.' };
-      }
-    }
-
+  if (isCreditNote) {
     for (const txn of creditIssuanceTxns) {
       const creditRow = await tenantDb(trx, tenant).table('credit_tracking')
         .where({ transaction_id: txn.transaction_id })
@@ -292,7 +297,7 @@ export async function voidInvoiceLocally(
         });
       }
     }
-  } else if (Number(lockedInvoice.credit_applied ?? 0) > 0) {
+  } else if (Number(invoice.credit_applied ?? 0) > 0) {
     // Standard invoice: restore every credit application (repeat-safe).
     await reverseCreditApplicationsForInvoice(trx, tenant, invoiceId, actorUserId, 'invoice_voided');
   }

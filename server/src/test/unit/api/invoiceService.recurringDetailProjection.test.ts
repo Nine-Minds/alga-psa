@@ -9,6 +9,14 @@ vi.mock('@alga-psa/billing/models/invoice', () => ({
   },
 }));
 
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  withTransaction: async (knex: unknown, callback: (trx: unknown) => unknown) => callback(knex),
+  tenantDb: () => ({ table: () => ({
+    where: () => ({ select: () => ({ first: async () => ({ invoice_id: 'invoice-1' }) }) }),
+  }) }),
+}));
+
 describe('InvoiceService recurring detail projection', () => {
   it('T039: API invoice detail readers preserve canonical recurring periods without requiring billing-cycle metadata in the item payload', async () => {
     const service = new InvoiceService();
@@ -46,7 +54,9 @@ describe('InvoiceService recurring detail projection', () => {
     ];
     vi.mocked(InvoiceModel.getInvoiceCharges).mockResolvedValue(projectedCharges as any);
 
-    const lineItems = await (service as any).getInvoiceLineItems('invoice-1', trx, context);
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: trx, tenant: context.tenant });
+    vi.spyOn(service as any, 'validatePermissions').mockResolvedValue(undefined);
+    const lineItems = await service.getInvoiceLineItems('invoice-1', context);
 
     expect(InvoiceModel.getInvoiceCharges).toHaveBeenCalledWith(trx, 'tenant-1', 'invoice-1');
     expect(lineItems).toEqual(projectedCharges);

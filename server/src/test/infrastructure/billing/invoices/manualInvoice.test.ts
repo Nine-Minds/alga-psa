@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } 
 import '../../../../../test-utils/nextApiMock';
 import { setupCommonMocks } from '../../../../../test-utils/testMocks';
 import { tenantDb } from '@alga-psa/db';
-import { generateManualInvoice, updateManualInvoice } from '@alga-psa/billing/actions';
+import { generateManualInvoice, updateInvoiceManualItems } from '@alga-psa/billing/actions';
 import { v4 as uuidv4 } from 'uuid';
 import { TextEncoder as NodeTextEncoder } from 'util';
 import { TestContext } from '../../../../../test-utils/testContext';
@@ -19,11 +19,16 @@ import type { ITransaction } from '../../../../interfaces/billing.interfaces';
 // surface failures as throws so downstream assertions keep reading the invoice.
 
 async function updateManualInvoiceOrThrow(invoiceId: string, request: any): Promise<any> {
-  const result: any = await updateManualInvoice(invoiceId, request);
-  if (!result || result.success !== true) {
-    throw new Error(result?.error ?? 'updateManualInvoice failed');
-  }
-  return result.invoice;
+  const removedItemIds = await tenantTable(context, 'invoice_charges')
+    .where({ invoice_id: invoiceId }).pluck('item_id');
+  const result = await updateInvoiceManualItems(invoiceId, {
+    removedItemIds,
+    updatedItems: [],
+    newItems: request.items,
+  });
+  if ('invoice_id' in result) return result;
+  throw new Error('Manual invoice adjustment failed');
+
 }
 
 async function generateManualInvoiceOrThrow(request: any): Promise<any> {

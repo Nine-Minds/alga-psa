@@ -4,12 +4,11 @@ import { v4 as uuidv4 } from 'uuid';
 import { generateInvoiceNumber } from './invoiceGeneration';
 import { InvoiceViewModel, DiscountType, ManualInvoiceSourceLink } from '@alga-psa/types';
 import { TaxService } from '../services/taxService';
-import { BillingEngine } from '../lib/billing/billingEngine';
 import * as invoiceService from '../services/invoiceService';
 import Invoice from '../models/invoice';
 import { withAuth } from '@alga-psa/auth';
 import { getSession } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import { hasMspInvoicePermission } from '../lib/invoiceAuthorization';
 import { getAnalyticsAsync } from '../lib/authHelpers';
 
 import { tenantDb, resolveTenantToday } from '@alga-psa/db';
@@ -70,10 +69,6 @@ interface ManualInvoiceRequest {
 export type ManualInvoiceResult =
   | { success: true; invoice: InvoiceViewModel }
   | ManualInvoiceFailure;
-
-export type ManualInvoiceUpdateResult =
-  | { success: true; invoice: InvoiceViewModel }
-  | { success: false; error: string };
 
 interface ManualInvoiceLogContext {
   tenant: string;
@@ -170,7 +165,7 @@ export const generateManualInvoice = withAuth(async (
   };
 
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
+    if (!await hasMspInvoicePermission(user, tenant, ['billing', 'create'])) {
       return handledManualInvoiceFailure(
         'PERMISSION_DENIED',
         'Permission denied: billing create required',
@@ -329,73 +324,4 @@ export const generateManualInvoice = withAuth(async (
 
     return unexpectedManualInvoiceFailure(error, context);
   }
-});
-
-export const updateManualInvoice = withAuth(async (
-  user,
-  { tenant },
-  invoiceId: string,
-  request: ManualInvoiceRequest
-): Promise<ManualInvoiceUpdateResult> => {
-  if (!await hasPermission(user, 'billing', 'update')) {
-    return { success: false, error: 'Permission denied: billing update required' };
-  }
-
-  const { session, knex } = await invoiceService.validateSessionAndTenant();
-  const { clientId, items } = request;
-
-  // Verify invoice exists and is manual
-  const existingInvoice = await tenantDb(knex, tenant).table('invoices')
-    .where({
-      invoice_id: invoiceId,
-      is_manual: true,
-      tenant
-    })
-    .first();
-
-  if (!existingInvoice) {
-    return { success: false, error: 'Manual invoice not found. It may have been updated or deleted. Please refresh and try again.' };
-  }
-
-  // Get client details
-  const client = await invoiceService.getClientDetails(knex, tenant, clientId);
-  const currentDate = (await resolveTenantToday(knex, tenant)).toString();
-  const billingEngine = new BillingEngine();
-
-  // Delete existing items and insert new ones
-  await knex.transaction(async (trx) => {
-    // Delete existing items
-    await tenantDb(trx, tenant).table('invoice_charges')
-      .where({
-        invoice_id: invoiceId,
-        tenant
-      })
-      .delete();
-
-    // Insert new items using the dedicated manual service function
-    await invoiceService.persistManualInvoiceCharges(
-      trx,
-      invoiceId,
-      items, // Assuming items match ManualInvoiceItemInput structure
-      client,
-      session,
-      tenant
-    );
-
-    // Update invoice updated_at timestamp and currency if provided
-    await tenantDb(trx, tenant).table('invoices')
-      .where({ invoice_id: invoiceId })
-      .update({
-        updated_at: currentDate,
-        ...(request.currency_code ? { currency_code: request.currency_code } : {})
-      });
-  });
-
-  // Recalculate the entire invoice
-  await billingEngine.recalculateInvoice(invoiceId);
-
-  return {
-    success: true,
-    invoice: await Invoice.getFullInvoiceById(knex, tenant, invoiceId),
-  };
 });

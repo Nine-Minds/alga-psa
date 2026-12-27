@@ -5,7 +5,7 @@
  */
 export const INVOICE_ACTION_CAPABILITY = {
   finalizeInvoice: 'finalize',
-  unfinalizeInvoice: 'update',
+  unfinalizeInvoice: 'finalize',
   hardDeleteInvoice: 'delete',
   deleteDraftInvoice: 'delete',
   voidInvoice: 'void',

@@ -7,7 +7,7 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { isInvoiceLinkEligible } from './invoiceEmailLinkContext';
 import { buildDurablePaymentUrl } from '../lib/payments/invoicePaymentUrls';
-import { getPaymentService } from './paymentActions';
+import { getPaymentService } from '../lib/payments/paymentServiceInternal';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import { isAlgaPayConfigured } from '../services/algapay/connectionConfig';
 import {

@@ -6,7 +6,7 @@
  */
 
 import logger from '@alga-psa/core/logger';
-import { getPaymentService, expireInvoicePaymentLinksForTerminalStatus } from './paymentActions';
+import { getPaymentService, expireInvoicePaymentLinksForTerminalStatus } from '../lib/payments/paymentServiceInternal';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import {
   isAlgaPayFlagEnabled,

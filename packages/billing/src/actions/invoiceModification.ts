@@ -102,6 +102,7 @@ export {
   MarketplaceFinalizationVersionConflictError,
   type MarketplaceFinalizationVersionExpectationBridge,
 };
+import { hasMspInvoicePermission } from '../lib/invoiceAuthorization';
 import { INVOICE_ACTION_CAPABILITY } from './invoiceActionCapabilities';
 
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
@@ -1192,7 +1193,7 @@ export const finalizeInvoice = withAuth(async (
   { tenant },
   invoiceId: string
 ): Promise<FinalizeInvoiceActionResult> => {
-  if (!await hasPermission(user, 'invoice', INVOICE_ACTION_CAPABILITY.finalizeInvoice)) {
+  if (!await hasMspInvoicePermission(user, tenant, ['invoice', INVOICE_ACTION_CAPABILITY.finalizeInvoice])) {
     return permissionError('Permission denied: invoice finalize required', 'msp/invoicing:errors.permissions.invoiceFinalize');
   }
   const { knex } = await createTenantKnex();
@@ -1341,6 +1342,9 @@ export async function finalizeInvoiceWithKnex(
 
     if (invoice.finalized_at) {
       throw expectedInvoiceActionError('Invoice is already finalized');
+    }
+    if (invoice.status !== 'draft') {
+      throw expectedInvoiceActionError('Only draft invoices can be finalized');
     }
 
     // Finalization-time marketplace version recheck (bound items only).
@@ -1765,8 +1769,8 @@ export const unfinalizeInvoice = withAuth(async (
   { tenant },
   invoiceId: string
 ): Promise<InvoiceMutationActionResult> => {
-  if (!await hasPermission(user, 'invoice', INVOICE_ACTION_CAPABILITY.unfinalizeInvoice)) {
-    return permissionError('Permission denied: invoice update required', 'msp/invoicing:errors.permissions.invoiceUpdate');
+  if (!await hasMspInvoicePermission(user, tenant, ['invoice', INVOICE_ACTION_CAPABILITY.unfinalizeInvoice])) {
+    return permissionError('Permission denied: invoice finalize required', 'msp/invoicing:errors.permissions.invoiceFinalize');
   }
   const { knex } = await createTenantKnex();
 
@@ -1811,6 +1815,19 @@ export const unfinalizeInvoice = withAuth(async (
 
     if (!isFinalized) {
       expectedError = actionError('Invoice is not finalized', 'msp/invoicing:errors.invoice.notFinalized');
+      return;
+    }
+
+    if (normalizedStatus === 'cancelled') {
+      expectedError = actionError('Cancelled invoices cannot be unfinalized.');
+      return;
+    }
+    const payments = await tenantScopedTable(trx, tenant, 'invoice_payments')
+      .where({ invoice_id: invoiceId })
+      .sum('amount as total')
+      .first();
+    if (Number(payments?.total ?? 0) > 0) {
+      expectedError = actionError('Unwind payments before unfinalizing the invoice.');
       return;
     }
 
@@ -1915,7 +1932,7 @@ const updateInvoiceManualItemsWithAuth = withAuth(async (
     userId: user.user_id,
   };
 
-  if (!await hasPermission(user, 'invoice', 'update')) {
+  if (!await hasMspInvoicePermission(user, tenant, ['invoice', 'update'])) {
     return manualInvoiceUpdateFailure(
       'PERMISSION_DENIED',
       'Permission denied: invoice update required',

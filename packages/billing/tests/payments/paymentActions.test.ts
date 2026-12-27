@@ -19,6 +19,7 @@ import { PaymentLinkError } from '../../src/actions/paymentLinkError';
 
 const enterpriseState = vi.hoisted(() => ({
   paymentService: undefined as any,
+  status: 'paid',
 }));
 
 const authState = vi.hoisted(() => ({
@@ -49,6 +50,14 @@ vi.mock('@alga-psa/auth/getCurrentUser', () => ({
   getCurrentUser: vi.fn(async () => authState.currentUser),
 }));
 
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: async () => ({ knex: {} }),
+  tenantDb: () => ({ table: () => ({
+    where: () => ({ first: async () => ({ status: enterpriseState.status }) }),
+  }) }),
+}));
+
 vi.mock('@alga-psa/core/logger', () => ({
   default: {
     error: (...args: unknown[]) => loggerState.error(...args),
@@ -58,14 +67,16 @@ vi.mock('@alga-psa/core/logger', () => ({
   },
 }));
 
-import { hasEnabledPaymentProvider, expireInvoicePaymentLinksForTerminalStatus } from '../../src/actions/paymentActions';
+import { hasEnabledPaymentProvider } from '../../src/actions/paymentActions';
+import { expireInvoicePaymentLinksForTerminalStatus } from '../../src/lib/payments/paymentServiceInternal';
 
 describe('hasEnabledPaymentProvider', () => {
   beforeEach(() => {
     enterpriseState.paymentService = {
       hasEnabledProvider: vi.fn(async () => true),
     };
-    authState.currentUser = { user_id: 'unit-test-user', tenant: 'unit-test-tenant' };
+    authState.currentUser = { user_id: 'unit-test-user', tenant: 'unit-test-tenant', user_type: 'internal' };
+    enterpriseState.status = 'paid';
     loggerState.error.mockClear();
     loggerState.warn.mockClear();
     vi.stubEnv('EDITION', 'ee');
@@ -116,7 +127,8 @@ describe('expireInvoicePaymentLinksForTerminalStatus', () => {
       hasEnabledProvider: vi.fn(async () => true),
       expireActiveLinksForInvoice: vi.fn(async () => ({ retired: 1, pending: 0 })),
     };
-    authState.currentUser = { user_id: 'unit-test-user', tenant: 'unit-test-tenant' };
+    authState.currentUser = { user_id: 'unit-test-user', tenant: 'unit-test-tenant', user_type: 'internal' };
+    enterpriseState.status = 'paid';
     loggerState.error.mockClear();
     loggerState.warn.mockClear();
     vi.stubEnv('EDITION', 'ee');
@@ -137,6 +149,7 @@ describe('expireInvoicePaymentLinksForTerminalStatus', () => {
   });
 
   it('is a no-op when no provider is enabled', async () => {
+    enterpriseState.status = 'cancelled';
     enterpriseState.paymentService.hasEnabledProvider.mockResolvedValue(false);
     await expireInvoicePaymentLinksForTerminalStatus('unit-test-tenant', 'inv-1', 'cancelled');
     expect(enterpriseState.paymentService.expireActiveLinksForInvoice).not.toHaveBeenCalled();

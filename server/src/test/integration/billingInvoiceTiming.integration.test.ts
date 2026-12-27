@@ -1643,6 +1643,19 @@ it('T047: DB-backed unresolved discovery hydrates only the billing period contai
   expect(
     unresolvedRows.some((member) => member.recordId === `unresolved:time:${ineligibleEntry.entry_id}`),
   ).toBe(false);
+  const cycle = await tenantTable(db, tenantId, 'client_billing_cycles')
+    .where({ client_id: clientId, period_start_date: currentPeriodStart, period_end_date: nextPeriodStart })
+    .first('billing_cycle_id');
+  expect(cycle?.billing_cycle_id).toBeTruthy();
+  const selector = unresolvedRows[0].selectorInput;
+  expect(await generateInvoiceForSelectionInput(selector, {}, { billingCycleId: cycle!.billing_cycle_id }))
+    .toMatchObject({ actionError: expect.stringContaining('does not match') });
+  expect(await tenantTable(db, tenantId, 'invoices').where({ client_id: clientId })).toHaveLength(0);
+  const generated = await generateInvoiceForSelectionInput(selector);
+  expect(generated).toMatchObject({ invoice_id: expect.any(String) });
+  expect(await tenantTable(db, tenantId, 'invoices').where({ client_id: clientId }).first())
+    .toMatchObject({ billing_cycle_id: null });
+
 }, HOOK_TIMEOUT);
 
 it('T002: recurring due-work does not block a window for unrelated non-approved time outside that window service-period semantics', async () => {

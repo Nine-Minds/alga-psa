@@ -199,7 +199,7 @@ describe('voidInvoice (credit note)', () => {
     vi.mocked(createTenantKnex).mockResolvedValue({ knex, tenant: 'tenant-1' } as any);
 
     const result = await (voidInvoice as any)(
-      { user_id: 'user-1' },
+      { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' },
       { tenant: 'tenant-1' },
       'inv-cn-1',
       'duplicate credit note'
@@ -234,7 +234,7 @@ describe('voidInvoice (credit note)', () => {
     vi.mocked(createTenantKnex).mockResolvedValue({ knex, tenant: 'tenant-1' } as any);
 
     const result = await (voidInvoice as any)(
-      { user_id: 'user-1' },
+      { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' },
       { tenant: 'tenant-1' },
       'inv-cn-1',
       'too late'
@@ -260,7 +260,7 @@ describe('voidInvoice (credit note)', () => {
     vi.mocked(createTenantKnex).mockResolvedValue({ knex, tenant: 'tenant-1' } as any);
 
     const result = await (voidInvoice as any)(
-      { user_id: 'user-1' },
+      { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' },
       { tenant: 'tenant-1' },
       'inv-cn-1',
       'raced with an application'
@@ -297,7 +297,7 @@ describe('voidInvoice (standard invoice)', () => {
     vi.mocked(createTenantKnex).mockResolvedValue({ knex, tenant: 'tenant-1' } as any);
 
     const result = await (voidInvoice as any)(
-      { user_id: 'user-1' },
+      { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' },
       { tenant: 'tenant-1' },
       'inv-std-1',
       'billing error'
@@ -328,7 +328,7 @@ describe('voidInvoice (standard invoice)', () => {
     vi.mocked(createTenantKnex).mockResolvedValue({ knex, tenant: 'tenant-1' } as any);
 
     const result = await (voidInvoice as any)(
-      { user_id: 'user-1' },
+      { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' },
       { tenant: 'tenant-1' },
       'inv-std-1',
       'second void attempt'
@@ -366,7 +366,7 @@ describe('voidInvoice (remote-affecting permission predicate)', () => {
     vi.mocked(createTenantKnex).mockResolvedValue({ knex, tenant: 'tenant-1' } as any);
 
     const result = await (voidInvoice as any)(
-      { user_id: 'user-1' },
+      { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' },
       { tenant: 'tenant-1' },
       'inv-cn-1',
       'connected denial'
@@ -377,7 +377,7 @@ describe('voidInvoice (remote-affecting permission predicate)', () => {
     // no table write is ever recorded.
     expect(log).toHaveLength(0);
     expect(vi.mocked(hasPermission)).toHaveBeenCalledWith(
-      { user_id: 'user-1' },
+      { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' },
       'accounting_integrations',
       'remote_mutate',
       knex
@@ -391,7 +391,7 @@ describe('voidInvoice (remote-affecting permission predicate)', () => {
     vi.mocked(createTenantKnex).mockResolvedValue({ knex, tenant: 'tenant-1' } as any);
 
     const result = await (voidInvoice as any)(
-      { user_id: 'user-1' },
+      { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' },
       { tenant: 'tenant-1' },
       'inv-cn-1',
       'local void'
@@ -420,14 +420,14 @@ describe('voidInvoice (invoice:void authorization)', () => {
     vi.mocked(createTenantKnex).mockResolvedValue({ knex, tenant: 'tenant-1' } as any);
 
     const result = await (voidInvoice as any)(
-      { user_id: 'user-1', user_type: 'internal' },
+      { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' },
       { tenant: 'tenant-1' },
       'inv-cn-1',
       'update-only role'
     );
 
     expect(result).toEqual({ success: false, error: expect.stringMatching(/void/) });
-    expect(vi.mocked(hasPermission)).toHaveBeenCalledWith(expect.anything(), 'invoice', 'void');
+    expect(vi.mocked(hasPermission)).toHaveBeenCalledWith(expect.anything(), 'invoice', 'void', undefined);
     expect(createTenantKnex).not.toHaveBeenCalled();
     expect(knex).not.toHaveBeenCalled();
     expect(log.filter((e) => e.op === 'insert' || e.op === 'update')).toHaveLength(0);
@@ -439,7 +439,7 @@ describe('voidInvoice (invoice:void authorization)', () => {
     vi.mocked(createTenantKnex).mockResolvedValue({ knex, tenant: 'tenant-1' } as any);
 
     const result = await (voidInvoice as any)(
-      { user_id: 'user-1', user_type: 'internal' },
+      { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' },
       { tenant: 'tenant-1' },
       'inv-cn-1',
       'void-capable role'
@@ -455,7 +455,7 @@ describe('voidInvoice (invoice:void authorization)', () => {
     vi.mocked(createTenantKnex).mockResolvedValue({ knex, tenant: 'tenant-1' } as any);
 
     const result = await (voidInvoice as any)(
-      { user_id: 'user-1', user_type: 'client' },
+      { user_id: 'user-1', tenant: 'tenant-1', user_type: 'client' },
       { tenant: 'tenant-1' },
       'inv-cn-1',
       'client user'

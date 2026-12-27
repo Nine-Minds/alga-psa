@@ -20,8 +20,8 @@ import {
   getActiveInvoicePaymentLinkUrl,
   getInvoicePaymentStatus,
   getOrCreateInvoicePaymentLinkUrl,
-  expireInvoicePaymentLinksForTerminalStatus,
 } from '@alga-psa/billing/actions/paymentActions';
+import { expireInvoicePaymentLinksForTerminalStatus } from '@alga-psa/billing/lib/payments/paymentServiceInternal';
 import { PaymentLinkError } from '@alga-psa/billing/actions/paymentLinkError';
 import { computeBalanceDue } from '@alga-psa/billing/lib/balanceDue';
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';

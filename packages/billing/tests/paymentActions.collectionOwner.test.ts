@@ -12,8 +12,19 @@ vi.mock('../src/lib/authHelpers', () => ({ getCurrentUserAsync: vi.fn(async () =
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   getConnection: vi.fn(async () => ({})),
-  tenantDb: vi.fn(() => ({ table: () => ({ where: () => ({ whereIn: () => ({ first: async () => undefined }), first: async () => undefined }) }) })),
+  tenantDb: vi.fn(() => ({ table: (name: string) => ({
+    where: () => ({
+      whereIn: () => ({ first: async () => undefined }),
+      first: async () => name === 'invoices' ? {
+        invoice_id: 'inv-1', client_id: 'client', status: 'sent', total_amount: 100,
+        credit_applied: 0, finalized_at: '2026-01-02',
+      } : undefined,
+    }),
+  }) })),
   algapayTables: () => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }) }),
+}));
+vi.mock('../src/services/invoiceCollectionOwner', () => ({
+  resolveInvoiceCollectionOwner: async () => ({ owner: mocks.delegation ? 'algapay' : 'stripe' }),
 }));
 vi.mock('@enterprise/lib/payments', () => ({
   createStripePaymentProvider: vi.fn(),
@@ -26,7 +37,7 @@ vi.mock('@enterprise/lib/payments', () => ({
   },
 }));
 
-import { getOrCreateInvoicePaymentLink, getInvoicePaymentLinkUrlForEmail } from '../src/actions/paymentActions';
+import { getOrCreateInvoicePaymentLink } from '../src/actions/paymentActions';
 
 describe('paymentActions collection-owner guard', () => {
   beforeEach(() => {
@@ -37,14 +48,12 @@ describe('paymentActions collection-owner guard', () => {
 
   it('no delegation row: unchanged, session is created', async () => {
     expect(await getOrCreateInvoicePaymentLink('inv-1')).toEqual({ url: 'https://checkout.test/s' });
-    expect(await getInvoicePaymentLinkUrlForEmail('t1', 'inv-1')).toBe('https://checkout.test/s');
-    expect(mocks.getOrCreatePaymentLink).toHaveBeenCalledTimes(2);
+    expect(mocks.getOrCreatePaymentLink).toHaveBeenCalledTimes(1);
   });
 
-  it('delegation row: both paths return null and create nothing', async () => {
+  it('delegation row: returns null and creates nothing', async () => {
     mocks.delegation = { delegation_id: 'del-1' };
     expect(await getOrCreateInvoicePaymentLink('inv-1')).toBeNull();
-    expect(await getInvoicePaymentLinkUrlForEmail('t1', 'inv-1')).toBeNull();
     expect(mocks.getOrCreatePaymentLink).not.toHaveBeenCalled();
   });
 });

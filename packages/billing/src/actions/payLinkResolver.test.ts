@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('./paymentActions', () => ({
+vi.mock('../lib/payments/paymentServiceInternal', () => ({
   getPaymentService: vi.fn(),
   expireInvoicePaymentLinksForTerminalStatus: vi.fn(),
 }));

@@ -47,7 +47,7 @@ function makeService() {
   vi.spyOn(service as any, 'filterAuditFields').mockImplementation(async (_t: any, d: any) => d);
   vi.spyOn(service as any, 'getInvoiceRecurringProvenance').mockResolvedValue(null);
   vi.spyOn(service as any, 'getInvoiceAmountDue').mockResolvedValue(0);
-  vi.spyOn(service, 'getById').mockResolvedValue({ invoice_id: ID } as any);
+  vi.spyOn(service as any, 'loadInvoice').mockResolvedValue({ invoice_id: ID } as any);
   return service;
 }
 

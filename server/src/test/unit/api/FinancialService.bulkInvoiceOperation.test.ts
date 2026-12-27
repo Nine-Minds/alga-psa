@@ -162,7 +162,7 @@ describe('FinancialService.bulkInvoiceOperation', () => {
     state.exportInProgress = false;
     state.blocker = null;
     state.voidOutcome = { ok: true };
-    grant('invoice:update', 'invoice:finalize', 'invoice:void', 'invoice:send', 'accounting_integrations:remote_mutate');
+    grant('financial:update', 'invoice:update', 'invoice:finalize', 'invoice:void', 'invoice:send', 'accounting_integrations:remote_mutate');
 
     mocks.hasPermission.mockImplementation(async (_user: any, resource: string, action: string) =>
       state.granted.has(`${resource}:${action}`)
@@ -183,7 +183,7 @@ describe('FinancialService.bulkInvoiceOperation', () => {
 
     vi.spyOn(InvoiceService.prototype as any, 'getKnex').mockResolvedValue({ knex: {}, tenant: TENANT });
     vi.spyOn(InvoiceService.prototype as any, 'getInvoiceRecurringProvenance').mockResolvedValue(null);
-    vi.spyOn(InvoiceService.prototype, 'getById').mockImplementation(
+    vi.spyOn(InvoiceService.prototype as any, 'loadInvoice').mockImplementation(
       async (id: string) => ({ ...state.invoices[id] }) as any
     );
   });
@@ -242,7 +242,7 @@ describe('FinancialService.bulkInvoiceOperation', () => {
 
   describe('lifecycle authority (the regression)', () => {
     it('refuses finalize for a principal with invoice:update but WITHOUT invoice:finalize; invoice stays draft', async () => {
-      grant('invoice:update');
+      grant('financial:update', 'invoice:update');
 
       await expect(bulk('finalize', [DRAFT])).rejects.toMatchObject({ statusCode: 403 });
 
@@ -253,7 +253,7 @@ describe('FinancialService.bulkInvoiceOperation', () => {
     });
 
     it('checks the permission once, before touching any id (no per-id failures for a denied principal)', async () => {
-      grant('invoice:update');
+      grant('financial:update', 'invoice:update');
       const lookups = vi.spyOn(InvoiceService.prototype, 'finalizeInvoice');
 
       await expect(bulk('finalize', [DRAFT, SENT, PAID])).rejects.toMatchObject({ statusCode: 403 });
@@ -262,7 +262,7 @@ describe('FinancialService.bulkInvoiceOperation', () => {
     });
 
     it('refuses cancel without invoice:void even when invoice:update is granted', async () => {
-      grant('invoice:update', 'invoice:finalize');
+      grant('financial:update', 'invoice:update', 'invoice:finalize');
 
       await expect(bulk('cancel', [SENT])).rejects.toMatchObject({ statusCode: 403 });
 
@@ -271,7 +271,7 @@ describe('FinancialService.bulkInvoiceOperation', () => {
     });
 
     it('refuses cancel on a connected tenant without remote-mutate, per id, and cancels nothing', async () => {
-      grant('invoice:update', 'invoice:void');
+      grant('financial:update', 'invoice:update', 'invoice:void');
       state.connected = true;
 
       const { data } = await bulk('cancel', [SENT, FINAL]);

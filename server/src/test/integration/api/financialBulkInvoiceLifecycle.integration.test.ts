@@ -2,7 +2,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantDb } from '@alga-psa/db';
+import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { ApiInvoiceController } from '../../../lib/api/controllers/ApiInvoiceController';
+import { InvoiceService } from '../../../lib/api/services/InvoiceService';
+import { TenantEmailService } from '@alga-psa/email';
 import { ApiFinancialController } from '../../../lib/api/controllers/ApiFinancialController';
 import { createTestTenant, type TenantTestData } from '../../e2e/helpers/testSetup';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
@@ -19,6 +22,7 @@ describe('bulk invoice controller lifecycle integration', () => {
   let primary: TenantTestData;
   let other: TenantTestData;
   let controller: ApiFinancialController;
+  let invoiceController: ApiInvoiceController;
   let apiContext: ApiContext;
   let roleId: string;
   const permissionIds = new Map<string, string>();
@@ -47,11 +51,15 @@ describe('bulk invoice controller lifecycle integration', () => {
     await grant(tenant, 'invoice', 'finalize');
     await grant(tenant, 'invoice', 'void');
     controller = new ApiFinancialController();
-    (controller as any).authenticate = async (request: any) => {
-      request.context = apiContext;
-      return request;
-    };
-  }, 120_000);
+    invoiceController = new ApiInvoiceController();
+    for (const api of [controller, invoiceController]) {
+      (api as any).authenticate = async (request: any) => {
+        request.context = apiContext;
+        return request;
+      };
+    }
+
+  }, 240_000);
 
   afterAll(async () => {
     await db?.destroy();
@@ -229,6 +237,86 @@ describe('bulk invoice controller lifecycle integration', () => {
     } finally {
       vi.restoreAllMocks();
       await grant(apiContext.tenant, 'invoice', 'void');
+    }
+  });
+
+  function invoiceRequest(path: string, body: unknown) {
+    return new NextRequest(`http://localhost/api/v1/invoices${path}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': 'test-api-key' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  it('T008 requires both create and read at the duplicate and direct read boundaries', async () => {
+    const { tenant } = apiContext;
+    const clientId = primary.client!.clientId;
+    const sourceId = await seedInvoice(tenant, clientId);
+    await grant(tenant, 'invoice', 'create');
+    await grant(tenant, 'invoice', 'read');
+    await revoke('invoice', 'read');
+    const count = () => tenantTable(tenant, 'invoices').where({ client_id: clientId }).count('* as count').first();
+    const before = await count();
+    const denied = await invoiceController.duplicate()(invoiceRequest(`/${sourceId}/duplicate`, {}));
+    expect(denied.status).toBe(403);
+    expect(await count()).toEqual(before);
+    await expect(runWithTenant(tenant, () => new InvoiceService().getById(sourceId, apiContext)))
+      .rejects.toMatchObject({ statusCode: 403 });
+
+    await grant(tenant, 'invoice', 'read');
+    const allowed = await invoiceController.duplicate()(invoiceRequest(`/${sourceId}/duplicate`, {}));
+    expect(allowed.status).toBe(201);
+    expect(Number((await count())?.count)).toBe(Number(before?.count) + 1);
+  });
+
+  it('T009 rejects owned fields and creates a server-derived draft through the handler', async () => {
+    const { tenant } = apiContext;
+    await grant(tenant, 'invoice', 'create');
+    const body = { client_id: primary.client!.clientId, invoice_date: '2026-01-01' };
+    const count = () => tenantTable(tenant, 'invoices').where({ client_id: body.client_id }).count('* as count').first();
+    const before = await count();
+    for (const fields of [
+      { status: 'sent' }, { status: 'paid' }, { status: 'cancelled' },
+      { finalized_at: '2026-01-01' }, { credit_applied: 25 }, { amount_paid: 25 }, { total_paid: 25 },
+      { subtotal: 25 }, { tax: 25 }, { total_amount: 25 },
+    ]) {
+      const response = await invoiceController.create()(invoiceRequest('', { ...body, ...fields }));
+      expect(response.status, JSON.stringify(fields)).toBe(400);
+    }
+    expect(await count()).toEqual(before);
+    const response = await invoiceController.create()(invoiceRequest('', { ...body, unknown_field: 25 }));
+    expect(response.status).toBe(201);
+    const { data } = await response.json();
+    const row = await tenantTable(tenant, 'invoices').where({ invoice_id: data.invoice_id }).first();
+    expect(row).toMatchObject({ status: 'draft', finalized_at: null });
+    expect(Number(row?.credit_applied)).toBe(0);
+    expect(Number(row?.total_amount)).toBe(0);
+    expect(row).not.toHaveProperty('unknown_field');
+  });
+
+  it('T010 rejects draft delivery and calls the tenant billing provider only after finalization', async () => {
+    const { tenant } = apiContext;
+    await grant(tenant, 'invoice', 'send');
+    await grant(tenant, 'invoice', 'finalize');
+    await revoke('invoice', 'finalize');
+    const draftId = await seedInvoice(tenant, primary.client!.clientId);
+    const sentId = await seedInvoice(tenant, primary.client!.clientId, { finalized: true });
+    const sendEmail = vi.fn(async () => ({ success: true }));
+    const provider = vi.spyOn(TenantEmailService, 'getInstance').mockReturnValue({ sendEmail } as never);
+    try {
+      const body = { email_addresses: ['recipient@example.test'], include_pdf: false };
+      const send = (id: string) => invoiceController.send()(invoiceRequest(`/${id}/send`, body));
+      expect((await send(draftId)).status).toBe(409);
+      expect(sendEmail).not.toHaveBeenCalled();
+      expect(await tenantTable(tenant, 'invoices').where({ invoice_id: draftId }).first())
+        .toMatchObject({ status: 'draft', finalized_at: null });
+      const finalized = await tenantTable(tenant, 'invoices').where({ invoice_id: sentId }).first();
+      expect((await send(sentId)).status).toBe(200);
+      expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ tenantId: tenant, to: body.email_addresses[0] }));
+      expect(await tenantTable(tenant, 'invoices').where({ invoice_id: sentId }).first())
+        .toMatchObject({ status: 'sent', finalized_at: finalized?.finalized_at });
+    } finally {
+      provider.mockRestore();
+      await grant(tenant, 'invoice', 'finalize');
     }
   });
 

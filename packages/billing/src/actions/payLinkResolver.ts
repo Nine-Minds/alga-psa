@@ -20,7 +20,7 @@ import {
   isInvoiceLinkEligible,
   type InvoiceLinkEligibilityFields,
 } from './invoiceEmailLinkContext';
-import { getPaymentService } from './paymentActions';
+import { getPaymentService } from '../lib/payments/paymentServiceInternal';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import {
   isAlgaPayFlagEnabled,
