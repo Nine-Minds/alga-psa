@@ -151,7 +151,7 @@
   {
     "id": "T017",
     "description": "Component: a plain ticket shows only New conversation; the navigator lists readable rows with audience text; both layouts, narrow width and drawer behave the same",
-    "implemented": false,
+    "implemented": true,
     "verificationNote": "S15 verified creation, read-only selection, Entry and Grid native composer preservation, narrow selection and drawer URL stability. Named composers and attention indicators are tracked by their later slices.",
     "featureIds": [
       "F037",
@@ -176,7 +176,7 @@
   {
     "id": "T019",
     "description": "Query budget: ticket open, comment add, portal ticket view and inbound reply counts are unchanged for tenants with no named conversations",
-    "implemented": false,
+    "implemented": true,
     "verificationNote": "S15 verified exact PostgreSQL counts for ticket.open (30), comment.add (22) and portal.ticketView (19) for tenants without named conversations with admission off and on. Inbound reply coverage remains with F065.",
     "featureIds": [
       "F039",
