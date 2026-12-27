@@ -1,8 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { JSDOM } from 'jsdom';
 import { PDFDocument } from 'pdf-lib';
 import { TEMPLATE_AST_VERSION, type TemplateAst } from '@alga-psa/types';
+import { evaluateTemplateAst } from '../src/lib/invoice-template-ast/evaluator';
+import { renderTemplateAstHtmlDocument } from '../src/lib/invoice-template-ast/server-render';
 import { browserPoolService } from '../src/services/browserPoolService';
 import { renderHtmlToPdf } from '../src/services/labelPdfService';
 import { renderRegisteredDocumentPdf } from '../src/services/registeredDocumentPdfService';
@@ -58,4 +61,25 @@ describe('label and registered-document Chromium renders', () => {
     expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
     expect(requests).toBe(0);
   }, 60_000);
+  it.each(['Invoice', 'Quote', 'Sales order'])('filters stored %s template sources before Chromium sees them', async (title) => {
+    const inline = `data:image/png;base64,${tile.toString('base64')}`;
+    const sources = [source, 'file:///sample.png', 'data:text/html;base64,SGVsbG8=', 'data:image/png;base64,???', inline];
+    const ast: TemplateAst = {
+      kind: 'invoice-template-ast',
+      version: TEMPLATE_AST_VERSION,
+      layout: {
+        id: 'root', type: 'document',
+        children: sources.map((value, index) => ({
+          id: `image-${index}`, type: 'image', src: { type: 'literal', value },
+        })),
+      },
+    };
+    const html = await renderTemplateAstHtmlDocument(ast, evaluateTemplateAst(ast, {}), { title });
+    const document = new JSDOM(html).window.document;
+    expect(Array.from(document.images, (image) => image.getAttribute('src'))).toEqual([inline]);
+    const pdf = await renderHtmlToPdf(html, { format: 'A4' }, { remoteAssets: 'block' });
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
+    expect(requests).toBe(0);
+  }, 60_000);
+
 });

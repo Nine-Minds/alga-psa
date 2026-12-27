@@ -30,11 +30,12 @@ describe('formula-safe CSV at export boundaries', () => {
   it('keeps quote escaping in core across the billing, ticket and accounting export trees', () => {
     const paths = execFileSync('git', ['ls-files', 'packages/billing/src', 'packages/tickets/src',
       'server/src/app/api/v1/accounting-exports'], { cwd: root, encoding: 'utf8' }).trim().split('\n');
-    const writers = paths.filter((file) => /(?:[Cc][Ss][Vv]|[Ee]xport|[Rr]eport).*\.tsx?$/.test(file) &&
-      !/\.(?:test|spec)\./.test(file));
-    for (const path of writers) {
+    for (const path of paths) {
+      if (!/\.tsx?$/.test(path) || /\.(?:test|spec)\./.test(path)) continue;
       const source = readFileSync(`${root}${path}`, 'utf8');
+      if (!/(?:csv|export|report)/i.test(path) && !/[Tt]ext\/csv|\bcsvData\b|\bcsvContent\b/.test(source)) continue;
       expect(source, path).not.toMatch(/\.replace(?:All)?\(\s*(?:\/"\/g|['"]"['"])\s*,\s*['"]""['"]\s*\)/);
     }
+
   });
 });

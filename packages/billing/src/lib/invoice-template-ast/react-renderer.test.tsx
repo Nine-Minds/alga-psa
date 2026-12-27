@@ -1654,7 +1654,7 @@ describe('titled sections with nothing to head', () => {
   it('keeps a section when an image child resolves to a source', async () => {
     const rendered = await renderSection(
       [{ id: 'logo', type: 'image', src: { type: 'binding', bindingId: 'logo' } }],
-      { logo: 'https://example.test/logo.png' },
+      { logo: '/api/documents/view/aaaa-1111' },
     );
     expect(rendered.html).toContain('<h2>Terms &amp; Conditions</h2>');
     expect(rendered.html).toContain('<img');

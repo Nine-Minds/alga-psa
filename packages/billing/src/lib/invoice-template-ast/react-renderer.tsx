@@ -1034,7 +1034,11 @@ const renderNode = (
     }
     case 'image': {
       const source = normalizeImageSrc(resolveExpressionValue(node.src, evaluation, scope, ctx));
-      const src = source && ctx.resolveImageSource ? ctx.resolveImageSource(source) : source;
+      // The authoring canvas can use same-origin document routes under the
+      // user's session. Public URLs only enter through the server asset pass.
+      const src = source && ctx.resolveImageSource
+        ? ctx.resolveImageSource(source)
+        : source && /^(?:data:image\/|\/api\/documents\/view\/)/i.test(source) ? source : null;
       if (!src) {
         return null;
       }
