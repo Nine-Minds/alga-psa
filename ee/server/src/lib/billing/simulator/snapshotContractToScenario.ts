@@ -405,9 +405,11 @@ export async function snapshotContractToScenario(
         )
         .select("*")) as PoolRow[])
     : [];
+  const poolLineById = new Map<string, string>();
   const poolRowsByLine = new Map<string, PoolRow[]>();
   for (const row of poolRows) {
     const lineId = String(row.template_line_id ?? row.contract_line_id ?? "");
+    poolLineById.set(row.bucket_id, lineId);
     const existing = poolRowsByLine.get(lineId) ?? [];
     existing.push(row);
     poolRowsByLine.set(lineId, existing);
@@ -428,6 +430,7 @@ export async function snapshotContractToScenario(
     : [];
   const poolMembersByBucket = new Map<string, Array<{ service_id: string; burn_multiplier: number }>>();
   for (const member of poolMemberRows) {
+    if (!isTemplate && member.contract_line_id !== poolLineById.get(member.bucket_id)) continue;
     const existing = poolMembersByBucket.get(member.bucket_id) ?? [];
     existing.push({
       service_id: member.service_id,
@@ -791,11 +794,18 @@ async function buildScenarioLine(
     }),
   );
 
+  const linePools = poolRowsByLine.get(lineRow.contract_line_id) ?? [];
+  const pools = toScenarioPools(linePools, poolMembersByBucket);
+  const configuredIds = new Set(configs.map(({ serviceId }) => serviceId));
+  // A standalone pool needs its members in the snapshot even when a different
+  // service's Usage configuration has closed the ordinary membership fallback.
+  const poolUsageIds = contractLineType === "Usage" && !contract.is_system_managed_default
+    ? pools.flatMap((pool) => pool.members.map((member) => member.service_id))
+      .filter((id) => memberIds.has(id) && !configuredIds.has(id))
+    : [];
   const fallbackServiceIds = contractLineType === "Usage"
-    ? usageIds.filter((id) => !configuredUsageIds.has(id))
+    ? [...new Set([...usageIds, ...poolUsageIds])].filter((id) => !configuredUsageIds.has(id))
     : [...hourlyIds].filter((id) => !configuredHourlyIds.has(id));
-  const bucketIds = new Set(configs.filter(({ baseConfig }) => baseConfig.configuration_type === "Bucket")
-    .map(({ serviceId }) => serviceId));
   for (const serviceId of fallbackServiceIds) {
     const catalog = catalogByServiceId.get(serviceId);
     if (!catalog) continue;
@@ -808,7 +818,7 @@ async function buildScenarioLine(
       tax_rate_id: catalog.tax_rate_id ?? null,
       item_kind: catalog.item_kind ?? null,
       is_license: Boolean(catalog.is_license),
-      ...(bucketIds.has(serviceId) && contractLineType === "Usage" ? { usage_membership_fallback: true } : {}),
+      ...(contractLineType === "Usage" ? { usage_membership_fallback: true } : {}),
       configuration: contractLineType === "Usage" ? {
         configuration_type: "Usage",
         unit_of_measure: catalog.unit_of_measure || resolveUnitOfMeasure({ fallback: "C62" }).label,
@@ -817,9 +827,10 @@ async function buildScenarioLine(
         base_rate: null,
         tiers: [],
         ...resolveScenarioPoolRef(
-          poolRowsByLine.get(lineRow.contract_line_id) ?? [],
+          linePools,
           poolMembersByBucket,
           serviceId,
+          configuredIds.has(serviceId),
         ),
       } : {
         configuration_type: "Hourly",
@@ -854,13 +865,7 @@ async function buildScenarioLine(
     ...lineHourlyTerms(lineRow),
     ...(prepaidBlock ? { prepaid_block: prepaidBlock } : {}),
     services,
-    ...withPools(
-      toScenarioPools(
-        poolRowsByLine.get(lineRow.contract_line_id) ?? [],
-        poolMembersByBucket,
-      ),
-      services,
-    ),
+    ...withPools(pools, services),
   };
 }
 
@@ -1259,6 +1264,7 @@ function resolveScenarioPoolRef(
   linePools: PoolRow[],
   poolMembersByBucket: Map<string, Array<{ service_id: string; burn_multiplier: number }>>,
   serviceId: string,
+  allowCatchAll = true,
 ): ScenarioPoolRef | null {
   const memberPool =
     linePools.find((pool) =>
@@ -1266,7 +1272,7 @@ function resolveScenarioPoolRef(
         (member) => member.service_id === serviceId,
       ),
     ) ?? null;
-  const catchAllPool = linePools.find((pool) => pool.covers_all_services) ?? null;
+  const catchAllPool = allowCatchAll ? linePools.find((pool) => pool.covers_all_services) : undefined;
   const pool = memberPool ?? catchAllPool ?? null;
   if (!pool) return null;
 

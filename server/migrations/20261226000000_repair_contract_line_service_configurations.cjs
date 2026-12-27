@@ -18,23 +18,26 @@ exports.up = async function up(knex) {
   await knex.raw('ALTER TABLE contract_line_service_hourly_configs ALTER COLUMN hourly_rate DROP NOT NULL');
 
   let repaired = 0;
+  let skippedPoolUsage = 0;
   let hourlyWithoutCurrentPrice = 0;
   const unresolved = {};
   const tenants = await knex('tenants').orderBy('tenant').pluck('tenant');
   for (const tenant of tenants) {
     const metrics = await repairTenant(knex, tenant);
     repaired += metrics.repaired;
+    skippedPoolUsage += metrics.skippedPoolUsage;
     hourlyWithoutCurrentPrice += metrics.hourlyWithoutCurrentPrice;
     for (const [reason, count] of Object.entries(metrics.unresolved)) {
       unresolved[reason] = (unresolved[reason] ?? 0) + count;
     }
   }
 
-  console.log(`Contract line service configuration repair: ${repaired} repaired, ${hourlyWithoutCurrentPrice} repaired hourly memberships without a current catalog rate, unresolved by reason ${JSON.stringify(unresolved)}`);
+  console.log(`Contract line service configuration repair: ${repaired} repaired, ${hourlyWithoutCurrentPrice} repaired hourly memberships without a current catalog rate, ${skippedPoolUsage} Usage memberships skipped for pool coverage, unresolved by reason ${JSON.stringify(unresolved)}`);
 };
 
 async function repairTenant(knex, tenant) {
   let repaired = 0;
+  let skippedPoolUsage = 0;
   let hourlyWithoutCurrentPrice = 0;
   const unresolved = {};
   let cursor = null;
@@ -66,6 +69,30 @@ async function repairTenant(knex, tenant) {
           'service.service_id as catalog_service_id', 'service.item_kind',
         );
 
+      const usageRows = rows.filter((row) => row.contract_line_type === 'Usage');
+      const usageLineIds = [...new Set(usageRows.map((row) => row.contract_line_id))];
+      const catchAllLines = new Set();
+      const poolMembers = new Set();
+      if (usageRows.length > 0) {
+        const catchAll = await db.table('contract_line_buckets')
+          .whereIn('contract_line_id', usageLineIds)
+          .where('covers_all_services', true)
+          .pluck('contract_line_id');
+        for (const lineId of catchAll) catchAllLines.add(lineId);
+
+        const membershipQuery = db.table('contract_line_bucket_services as member');
+        db.tenantJoin(membershipQuery, 'contract_line_buckets as pool', 'member.bucket_id', 'pool.bucket_id', {
+          on(join) {
+            join.andOn('member.contract_line_id', '=', 'pool.contract_line_id');
+          },
+        });
+        const covered = await membershipQuery
+          .whereIn(['member.contract_line_id', 'member.service_id'],
+            usageRows.map((row) => [row.contract_line_id, row.service_id]))
+          .select('member.contract_line_id', 'member.service_id');
+        for (const member of covered) poolMembers.add(`${member.contract_line_id}/${member.service_id}`);
+      }
+
       for (const row of rows) {
         cursor = [row.contract_line_id, row.service_id];
         const type = row.contract_line_type;
@@ -96,6 +123,15 @@ async function repairTenant(knex, tenant) {
           continue;
         }
 
+        // A pool-backed Usage membership is an exception to the backfill.
+        // An explicit pool already settles it, and adding a configuration
+        // would also opt an orphan into a line's catch-all pool.
+        if (type === 'Usage' && (catchAllLines.has(row.contract_line_id) ||
+            poolMembers.has(`${row.contract_line_id}/${row.service_id}`))) {
+          skippedPoolUsage += 1;
+          continue;
+        }
+
         const config_id = randomUUID();
         await db.table('contract_line_service_configuration').insert({
           tenant, config_id, contract_line_id: row.contract_line_id, service_id: row.service_id,
@@ -117,7 +153,7 @@ async function repairTenant(knex, tenant) {
       return rows.length;
     });
   } while (batchSize === batchLimit);
-  return { repaired, hourlyWithoutCurrentPrice, unresolved };
+  return { repaired, skippedPoolUsage, hourlyWithoutCurrentPrice, unresolved };
 }
 
 exports.repairTenant = repairTenant;

@@ -315,7 +315,7 @@ export class DatabaseChargeSource implements ContractChargeSource {
 
     const members = await db
       .table<any>("contract_line_bucket_services")
-      .where({ tenant: this.host.tenant })
+      .where({ tenant: this.host.tenant, contract_line_id: this.input.clientContractLine.contract_line_id })
       .whereIn(
         "bucket_id",
         rows.map((row) => row.bucket_id),

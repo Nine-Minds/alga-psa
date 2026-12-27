@@ -6821,15 +6821,10 @@ export class BillingEngine {
             baseConfig.configuration_type !== "Usage" || serviceConfigMap.has(serviceId),
         ))
       : memberIds.filter((id) => serviceConfigMap.has(id));
-    const bucketIds = new Set(clientServiceConfigs
-      .filter(({ baseConfig }) => baseConfig.configuration_type === "Bucket")
-      .map(({ serviceId }) => serviceId));
     const pooled = new Set(pooledServiceIds);
-    // A covered Bucket-only member already settles through its allowance.
-    // Typed Usage configurations retain their existing pricing behavior.
-    const usageBilledServiceIds = eligibleIds.filter((id) =>
-      serviceConfigMap.has(id) || !bucketIds.has(id) || !pooled.has(id),
-    );
+    // The line's pool settles membership fallback. Authored Usage can
+    // intentionally charge alongside a pool.
+    const usageBilledServiceIds = eligibleIds.filter((id) => serviceConfigMap.has(id) || !pooled.has(id));
     if (usageBilledServiceIds.length === 0) return;
 
     const uniquelyAssignableServiceIds =

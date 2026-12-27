@@ -21,6 +21,10 @@ const orphan = randomUUID();
 const configured = randomUUID();
 const unresolved = randomUUID();
 const nonHourlyLines = (['Fixed', 'Usage'] as const).map((type) => ({ type, id: randomUUID() }));
+const usageLine = nonHourlyLines[1].id;
+const catchAllUsageLine = randomUUID();
+const poolOnly = { tenant, contract_line_id: usageLine, service_id: configured };
+const catchAllOrphan = { tenant, contract_line_id: catchAllUsageLine, service_id: orphan };
 let admin: Knex;
 let db: Knex;
 
@@ -57,6 +61,10 @@ beforeAll(async () => {
       base_rate numeric, PRIMARY KEY (tenant, config_id));
     CREATE TABLE contract_line_service_usage_config (tenant uuid, config_id uuid,
       measurement_mode text DEFAULT 'additive', PRIMARY KEY (tenant, config_id));
+    CREATE TABLE contract_line_buckets (tenant uuid, bucket_id uuid, contract_line_id uuid,
+      covers_all_services boolean NOT NULL DEFAULT false, PRIMARY KEY (tenant, bucket_id));
+    CREATE TABLE contract_line_bucket_services (tenant uuid, bucket_id uuid, contract_line_id uuid,
+      service_id uuid, PRIMARY KEY (tenant, bucket_id, service_id));
     CREATE TABLE catalog_price_books (tenant uuid, price_book_id uuid, status text, PRIMARY KEY (tenant, price_book_id));
     CREATE TABLE service_prices (tenant uuid, service_id uuid, currency_code text, effective_date date,
       rate integer, is_retired boolean DEFAULT false, price_book_id uuid, display_order integer DEFAULT 0,
@@ -68,6 +76,7 @@ beforeAll(async () => {
     for (const table of [
       'tenants', 'contracts', 'contract_lines', 'service_catalog', 'service_types',
       'contract_line_services', 'contract_line_service_configuration', 'contract_line_service_hourly_configs',
+      'contract_line_buckets', 'contract_line_bucket_services',
       'contract_line_service_fixed_config', 'contract_line_service_usage_config', 'catalog_price_books', 'service_prices',
     ]) {
       await db.raw("SELECT create_distributed_table(?, 'tenant')", [table]);
@@ -88,6 +97,18 @@ beforeAll(async () => {
     await db('contract_lines').insert({ tenant, contract_line_id: id, contract_id: contractId, contract_line_type: type });
     await db('contract_line_services').insert({ tenant, contract_line_id: id, service_id: orphan });
   }
+  await db('contract_lines').insert([
+    { tenant, contract_id: contractId, contract_line_id: catchAllUsageLine, contract_line_type: 'Usage' },
+    { tenant: neighbor, contract_id: contractId, contract_line_id: usageLine, contract_line_type: 'Usage' },
+  ]);
+  await db('contract_line_services').insert([poolOnly, catchAllOrphan]);
+  const poolId = randomUUID();
+  await db('contract_line_buckets').insert([
+    { tenant, bucket_id: poolId, contract_line_id: usageLine },
+    { tenant, bucket_id: randomUUID(), contract_line_id: catchAllUsageLine, covers_all_services: true },
+    { tenant: neighbor, bucket_id: poolId, contract_line_id: usageLine, covers_all_services: true },
+  ]);
+  await db('contract_line_bucket_services').insert({ ...poolOnly, bucket_id: poolId });
   await db('service_prices').insert([
     { tenant, service_id: orphan, currency_code: 'CAD', effective_date: '2020-01-01', rate: 13700 },
     { tenant, service_id: orphan, currency_code: 'USD', effective_date: '2020-01-01', rate: 10200 },
@@ -131,12 +152,22 @@ describe('contract line service membership repair', () => {
     const log = vi.spyOn(console, 'log');
     try {
       await migration.up(db);
-      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('4 repaired, 1 repaired hourly memberships without a current catalog rate'));
+      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('4 repaired, 1 repaired hourly memberships without a current catalog rate, 2 Usage memberships skipped for pool coverage'));
       await migration.up(db);
-      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('0 repaired'));
+      expect(log).toHaveBeenLastCalledWith(expect.stringContaining('0 repaired, 0 repaired hourly memberships without a current catalog rate, 2 Usage memberships skipped for pool coverage'));
     } finally {
       log.mockRestore();
     }
+    for (const identity of [poolOnly, catchAllOrphan]) {
+      expect(await db('contract_line_service_configuration').where(identity)).toEqual([]);
+      const usageRoster = await loadContractLineServiceRoster(db, tenant, identity.contract_line_id, 'Usage', 'CAD', '2026-12-26');
+      expect(usageRoster).toContainEqual(expect.objectContaining({
+        service: expect.objectContaining({ service_id: identity.service_id }),
+        configuration: null,
+        bucketConfiguration: null,
+      }));
+    }
+
     const after = await roster();
     const repaired = after.find((row) => row.service.service_id === orphan);
     expect(repaired).toMatchObject({ configuration: { configuration_type: 'Hourly' }, effectiveHourlyRate: 13700 });

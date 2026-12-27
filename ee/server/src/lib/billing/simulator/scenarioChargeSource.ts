@@ -49,6 +49,7 @@ import {
   type TimingRequest,
   type TimingResolution,
 } from "@alga-psa/billing/lib/billing/chargeResolution";
+import { selectMeteredMemberIds } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
 import { toPlainDate } from "@alga-psa/core";
 import { selectActivePricingSchedule } from "@alga-psa/billing/lib/billing/pricing/resolveFixedLineRate";
 import {
@@ -174,7 +175,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
     return Array.from(
       new Set(
         this.input.line.services
-          .filter((service) => !isProductService(service))
+          .filter((service) => !isProductService(service) && !service.usage_membership_fallback)
           .map((service) => service.service_id),
       ),
     );
@@ -715,10 +716,19 @@ export class ScenarioChargeSource implements ContractChargeSource {
       this.input;
     const periodIndex = this.input.periodIndex;
     const pooled = new Set(pooledServiceIds);
-    const usageServices = line.services
-      .filter((service) => !isProductService(service) &&
-        service.configuration.configuration_type === "Usage" &&
-        !(service.usage_membership_fallback && pooled.has(service.service_id)))
+    const services = line.services.filter((service) => !isProductService(service));
+    const fallbackEligible = new Set(selectMeteredMemberIds(
+      "Usage",
+      services.map((service) => service.service_id),
+      services.filter((service) => !service.usage_membership_fallback).map((service) => ({
+        serviceId: service.service_id,
+        baseConfig: service.configuration,
+      })),
+    ));
+    const usageServices = services
+      .filter((service) => service.configuration.configuration_type === "Usage" &&
+        (!service.usage_membership_fallback ||
+          (fallbackEligible.has(service.service_id) && !pooled.has(service.service_id))))
       .map((service) => service.usage_catalog_prices ? {
         ...service,
         default_rate: service.usage_catalog_prices.find(

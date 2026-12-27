@@ -122,7 +122,7 @@ export interface ScenarioLineService {
   hourly_catalog_prices?: Array<{ effective_date: string; rate: number | null }>;
   /** Published Usage catalog history for a live member, latest date first. Null marks a retirement. */
   usage_catalog_prices?: ScenarioLineService['hourly_catalog_prices'];
-  /** A live Bucket-only member can bill additive usage when no pool covers it. */
+  /** A synthesized live Usage member without a typed Usage configuration. */
   usage_membership_fallback?: boolean;
   service_quantity?: number | null;
   service_custom_rate?: number | null;
