@@ -33,6 +33,10 @@ describe('TICKET_LIST_SORT_SQL', () => {
     expect(TICKET_LIST_SORT_SQL.contact_name).toEqual({ column: 'cn.full_name' });
   });
 
+  it('orders contact_group_name against the base query group alias', () => {
+    expect(TICKET_LIST_SORT_SQL.contact_group_name).toEqual({ column: 'tcg.name' });
+  });
+
   it('marks latest_activity_at as the tenant-bound activity sort', () => {
     // The expression needs the tenant as a binding, so the map carries a marker
     // and the callers build the SQL per request via ticketLatestActivitySql.

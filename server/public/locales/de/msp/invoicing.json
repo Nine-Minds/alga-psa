@@ -1327,7 +1327,9 @@
       "notConfigured": "Für diesen Client ist keine E-Mail-Adresse konfiguriert.",
       "billingProfile": "Abrechnungsprofil",
       "billingProfileNamed": "Abrechnungsprofil: {{name}}",
-      "billingProfileDefault": "das Standardprofil des Kunden"
+      "billingProfileDefault": "das Standardprofil des Kunden",
+      "onlyCopies_one": "Kein Hauptempfänger. {{count}} Person soll eine Kopie erhalten, aber für die Rechnung ist zuerst ein Rechnungskontakt oder eine Rechnungs-E-Mail erforderlich.",
+      "onlyCopies_other": "Kein Hauptempfänger. {{count}} Personen sollen Kopien erhalten, aber für die Rechnung ist zuerst ein Rechnungskontakt oder eine Rechnungs-E-Mail erforderlich."
     },
     "fields": {
       "due": "Fällig",

@@ -771,7 +771,7 @@
         },
         "clientPortalVisible": {
           "label": "Visível no portal do cliente",
-          "help": "Quando desativado, este quadro e seus tickets ficam ocultos para todos os usuários do portal do cliente, independentemente dos grupos de visibilidade."
+          "help": "Quando desativado, este quadro e seus tickets ficam ocultos para todos os usuários do portal do cliente, independentemente dos grupos de contatos."
         },
         "defaultBoard": {
           "label": "Quadro padrão para tickets do portal do cliente",
@@ -947,7 +947,7 @@
         "requiredFieldsLabel": "Campos obrigatórios no fechamento",
         "requiredFieldsHelp": "Esses campos do ticket devem ser preenchidos antes que o ticket possa ser fechado.",
         "autoCloseLabel": "Regras de fechamento automático",
-        "autoCloseHelp": "Fecha automaticamente tickets que estão em status sem atividade. Um e-mail de aviso opcional vai para o contato antes de fechar.",
+        "autoCloseHelp": "Fecha automaticamente tickets que estão em status sem atividade. Um e-mail de aviso opcional vai para o contato e o grupo de contatos do ticket antes de fechar.",
         "addAutoCloseRule": "Adicionar regra",
         "triggerStatusLabel": "Quando o ticket está em status",
         "triggerStatusPlaceholder": "Selecione o status",
@@ -2859,7 +2859,7 @@
         "surveys": "Pesquisas e respostas",
         "service_requests": "Formulários e envios de solicitações de serviço",
         "client_relationships": "Locais de contatos, destinatários de cópias de faturas, carteiras de contas e apelidos de clientes",
-        "portal_content": "Grupos de visibilidade e avisos do portal do cliente",
+        "portal_content": "Grupos de contatos e avisos do portal do cliente",
         "asset_tracking": "Atribuições, empréstimos, grupos e auditorias de ativos",
         "software_licenses": "Licenças de software",
         "custom_fields": "Definições de campos personalizados",

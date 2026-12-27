@@ -771,7 +771,7 @@
         },
         "clientPortalVisible": {
           "label": "Synlig i kundportalen",
-          "help": "När detta är avstängt döljs tavlan och dess ärenden för alla kundportalanvändare, oavsett synlighetsgrupper."
+          "help": "När detta är avstängt döljs tavlan och dess ärenden för alla kundportalanvändare, oavsett kontaktgrupper."
         },
         "defaultBoard": {
           "label": "Standardtavla för ärenden från kundportalen",
@@ -947,7 +947,7 @@
         "requiredFieldsLabel": "Obligatoriska fält vid stängning",
         "requiredFieldsHelp": "Dessa ärendefält måste vara ifyllda innan ärendet kan stängas.",
         "autoCloseLabel": "Regler för automatisk stängning",
-        "autoCloseHelp": "Stäng automatiskt ärenden som har en viss status utan aktivitet. Ett valfritt varningsmeddelande skickas via e-post till kontakten före stängning.",
+        "autoCloseHelp": "Stäng automatiskt ärenden som har en viss status utan aktivitet. Ett valfritt varningsmeddelande skickas via e-post till kontakten och ärendets kontaktgrupp före stängning.",
         "addAutoCloseRule": "Lägg till regel",
         "triggerStatusLabel": "När ärendet har status",
         "triggerStatusPlaceholder": "Välj status",
@@ -2859,7 +2859,7 @@
         "surveys": "Enkäter och svar",
         "service_requests": "Formulär och inskickade tjänstebegäranden",
         "client_relationships": "Kontakters platser, mottagare av fakturakopior, kundportföljer och kundalias",
-        "portal_content": "Synlighetsgrupper och meddelanden i kundportalen",
+        "portal_content": "Kontaktgrupper och meddelanden i kundportalen",
         "asset_tracking": "Tilldelningar, utlåning, grupper och granskningar av tillgångar",
         "software_licenses": "Programvarulicenser",
         "custom_fields": "Definitioner av anpassade fält",

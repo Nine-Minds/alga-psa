@@ -42,7 +42,8 @@
   "myRequests": {
     "title": "Minhas solicitações",
     "browseServices": "Navegar pelos serviços",
-    "empty": "Você ainda não enviou nenhuma solicitação de serviço.",
+    "empty": "Nenhuma solicitação de serviço para exibir.",
+    "unnamedRequest": "Solicitação sem nome",
     "columns": {
       "request": "Solicitação",
       "submitted": "Enviado",

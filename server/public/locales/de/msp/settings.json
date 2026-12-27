@@ -771,7 +771,7 @@
         },
         "clientPortalVisible": {
           "label": "Im Kundenportal sichtbar",
-          "help": "Wenn deaktiviert, sind dieses Board und seine Tickets für alle Kundenportal-Benutzer ausgeblendet, unabhängig von Sichtbarkeitsgruppen."
+          "help": "Wenn deaktiviert, sind dieses Board und seine Tickets für alle Kundenportal-Benutzer ausgeblendet, unabhängig von Kontaktgruppen."
         },
         "defaultBoard": {
           "label": "Standard-Board für Tickets aus dem Kundenportal",
@@ -947,7 +947,7 @@
         "requiredFieldsLabel": "Pflichtfelder beim Schließen",
         "requiredFieldsHelp": "Diese Ticket-Felder müssen ausgefüllt sein, bevor das Ticket geschlossen werden kann.",
         "autoCloseLabel": "Automatische Abschlussregeln",
-        "autoCloseHelp": "Tickets, die sich ohne Aktivität in einem Status befinden, werden automatisch geschlossen. Optional wird vor dem Schließen eine Warn-E-Mail an den Kontakt gesendet.",
+        "autoCloseHelp": "Tickets, die sich ohne Aktivität in einem Status befinden, werden automatisch geschlossen. Optional wird vor dem Schließen eine Warn-E-Mail an den Kontakt und die Kontaktgruppe des Tickets gesendet.",
         "addAutoCloseRule": "Regel hinzufügen",
         "triggerStatusLabel": "Wenn Ticket sich in Status befindet",
         "triggerStatusPlaceholder": "Status auswählen",
@@ -2859,7 +2859,7 @@
         "surveys": "Umfragen und Antworten",
         "service_requests": "Serviceanfrageformulare und Einreichungen",
         "client_relationships": "Kontaktstandorte, Empfänger von Rechnungskopien, Kundenportfolios und Kundenaliasnamen",
-        "portal_content": "Sichtbarkeitsgruppen und Hinweise im Kundenportal",
+        "portal_content": "Kontaktgruppen und Hinweise im Kundenportal",
         "asset_tracking": "Asset-Zuweisungen, Ausleihen, Gruppen und Prüfungen",
         "software_licenses": "Softwarelizenzen",
         "custom_fields": "Definitionen benutzerdefinierter Felder",

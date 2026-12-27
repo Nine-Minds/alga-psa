@@ -14,6 +14,10 @@ vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({
   assertRecordCreateAllowed: vi.fn(async () => undefined),
 }));
 
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits: async () => true }),
+}));
+
 const createTenantKnexMock = vi.fn(async () => ({ knex: {} as any }));
 const withTransactionMock = vi.fn();
 const assertMspPermissionMock = vi.fn();

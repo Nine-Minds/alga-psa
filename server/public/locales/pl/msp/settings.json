@@ -777,7 +777,7 @@
         },
         "clientPortalVisible": {
           "label": "Widoczna w portalu klienta",
-          "help": "Gdy wyłączone, ta tablica i jej zgłoszenia są ukryte przed wszystkimi użytkownikami portalu klienta, niezależnie od grup widoczności."
+          "help": "Gdy wyłączone, ta tablica i jej zgłoszenia są ukryte przed wszystkimi użytkownikami portalu klienta, niezależnie od grup kontaktów."
         },
         "defaultBoard": {
           "label": "Domyślna tablica dla zgłoszeń z portalu klienta",
@@ -953,7 +953,7 @@
         "requiredFieldsLabel": "Wymagane pola przy zamknięciu",
         "requiredFieldsHelp": "Te pola zgłoszenia muszą być wypełnione, zanim zgłoszenie będzie mogło zostać zamknięte.",
         "autoCloseLabel": "Reguły automatycznego zamknięcia",
-        "autoCloseHelp": "Automatycznie zamykaj zgłoszenia, które pozostają w danym statusie bez aktywności. Opcjonalny e-mail ostrzegawczy jest wysyłany do kontaktu przed zamknięciem.",
+        "autoCloseHelp": "Automatycznie zamykaj zgłoszenia, które pozostają w danym statusie bez aktywności. Opcjonalny e-mail ostrzegawczy jest wysyłany do kontaktu i grupy kontaktów zgłoszenia przed zamknięciem.",
         "addAutoCloseRule": "Dodaj regułę",
         "triggerStatusLabel": "Gdy zgłoszenie ma status",
         "triggerStatusPlaceholder": "Wybierz status",
@@ -2865,7 +2865,7 @@
         "surveys": "Ankiety i odpowiedzi",
         "service_requests": "Formularze i zgłoszone wnioski o usługę",
         "client_relationships": "Lokalizacje kontaktów, odbiorcy kopii faktur, portfele klientów i aliasy klientów",
-        "portal_content": "Grupy widoczności i komunikaty portalu klienta",
+        "portal_content": "Grupy kontaktów i powiadomienia w portalu klienta",
         "asset_tracking": "Przypisania, wypożyczenia, grupy i audyty zasobów",
         "software_licenses": "Licencje na oprogramowanie",
         "custom_fields": "Definicje pól niestandardowych",
