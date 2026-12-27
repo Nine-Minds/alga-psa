@@ -3,6 +3,7 @@ import { SOURCE_ONLY_ALGA_IMPORTS } from './tsup.sourceOnlyImports';
 
 export default defineConfig({
   entry: {
+    'lib/linearRegex': 'lib/linearRegex.ts',
     'lib/quotes/quoteStatusTransitions': 'lib/quotes/quoteStatusTransitions.ts',
     'lib/rma/warrantyStateMachine': 'lib/rma/warrantyStateMachine.ts',
     'lib/rma/recordRmaEvent': 'lib/rma/recordRmaEvent.ts',

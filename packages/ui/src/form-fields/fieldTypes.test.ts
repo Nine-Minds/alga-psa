@@ -125,6 +125,12 @@ describe('field validation', () => {
     expect(validateFieldValue({ type: 'phone', value: '+46 70 123 45 67' })).toBeNull();
   });
 
+  it('matches compatible stored patterns and ignores unsupported ones at runtime', () => {
+    expect(validateFieldValue({ type: 'short-text', value: 'A7', validation: { pattern: '^[A-Z]\\d$' } })).toBeNull();
+    expect(validateFieldValue({ type: 'short-text', value: 'AA', validation: { pattern: '^[A-Z]\\d$' } })).toMatchObject({ rule: 'pattern' });
+    expect(validateFieldValue({ type: 'short-text', value: 'anything', validation: { pattern: '(?=abc)' } })).toBeNull();
+  });
+
   it('never lets an unparseable pattern block a submission', () => {
     expect(
       validateFieldValue({ type: 'short-text', value: 'anything', validation: { pattern: '([' } })

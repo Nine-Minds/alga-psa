@@ -33,7 +33,7 @@
  },
  {
   "id": "F003",
-  "description": "Local storage provider gives each write session a UUID-validated session directory under a reserved staging root, removes only that directory on complete/abort, never enumerates the shared per-tenant parent directory, validates the assembled file (size within the configured maximum and, where an allowlist applies, the type check) BEFORE renaming it atomically into the final path on one filesystem (a failed validation leaves no final object and removes only the session directory), keeps listFiles/delete from exposing the staging root, and stays resumable from the handle plus basePath on a fresh provider instance (non-UUID or path-traversal session ids are rejected)",
+  "description": "Local storage provider gives each write session a UUID-validated session directory under a reserved staging root, removes only that directory on complete/abort, never enumerates the shared per-tenant parent directory, validates the assembled file (size within the configured maximum and, where an allowlist applies, the type check) BEFORE renaming it atomically into the final path on one filesystem (a failed validation leaves no final object and removes only the session directory), keeps listFiles/delete from exposing the staging root, and stays resumable from the handle plus basePath on a fresh provider instance (non-UUID or path-traversal session ids are rejected) Keep destination directories available while uploads are still staging. Retire published sessions before cleanup, and prevent cleanup failures from reversing publication or making the handle retryable.",
   "implemented": true,
   "prdRefs": [
    "Per-area fix approach > Local storage provider"
@@ -124,7 +124,7 @@
  },
  {
   "id": "F009",
-  "description": "Stored legacy alert regexes run on a non-backtracking engine (RE2 or equivalent) and unsupported constructs are rejected at save and load boundaries; the bounded engine is used for every stored user regex (audit on 2026-11-12 found the only sites are messagePattern in contracts.ts and the two constructions in ruleEvaluator.ts, see F019)",
+  "description": "Stored legacy RMM alert regexes run on the shared linear-time engine. Save and load reject unsupported constructs. The evaluator skips incompatible stored rules with a warning. F019 covers stored patterns elsewhere in the application.",
   "implemented": true,
   "prdRefs": [
    "Shared mechanism",
@@ -276,7 +276,7 @@
  },
  {
   "id": "F019",
-  "description": "Enumerate every site that compiles a stored or provider-supplied user regex (audit 2026-11-12: only shared/rmm/alerts/contracts.ts messagePattern validation/superRefine, isValidRegex, and the two new RegExp calls in ruleEvaluator.ts; packages/predicates has no regex operator) and migrate each to the shared linear-time regex helper; a guard test fails if a new new RegExp(<stored value>) appears in shared/rmm",
+  "description": "Audit stored and provider-supplied regexes across shared, packages, server and EE. Use the shared linear-time engine for RMM, inbound email, Entra, workflow transforms and redaction, and authored form or schema patterns. Document pinned exclusions and guard the migrated entry points.",
   "implemented": true,
   "prdRefs": [
    "Shared mechanism",
@@ -286,8 +286,8 @@
   "sourceCardId": "d7304da6-0046-5200-b624-6b85f0d29696",
   "category": "dos",
   "severity": "low",
-  "location": "shared/rmm/alerts/contracts.ts:119,186; shared/rmm/alerts/ruleEvaluator.ts:34,42",
-  "suggestedFix": "Use the bounded engine consistently for every stored user regex rather than invoking JavaScript's backtracking engine.\n\nImplementation notes: Extra, plan-discovered. verifyFirst: re-run the grep for dynamic RegExp construction over shared/, packages/ and ee/ on current origin/main before closing; record any additional stored-regex site found.",
+  "location": "shared/lib/linearRegex.ts and audited consumers listed in SCRATCHPAD.md",
+  "suggestedFix": "Use bounded compilation and matching at every applicable saved-pattern site. Preserve extraction captures, template occurrence selection, compatible flags, and workflow replacement tokens. Resolve email fallback template keys literally. Pin evidence for code-owned, escaped or unreachable pattern sites.",
   "verifyFirst": true
  }
 ]

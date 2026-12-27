@@ -1,3 +1,4 @@
+import { compileLinearRegex } from '@alga-psa/shared/lib/linearRegex';
 import type { EntraSyncUser } from './types';
 
 const DEFAULT_SERVICE_ACCOUNT_PATTERNS = [
@@ -65,21 +66,21 @@ function isLikelyEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-function compilePatterns(patterns: string[]): RegExp[] {
-  const compiled: RegExp[] = [];
+function compilePatterns(patterns: string[]): ReturnType<typeof compileLinearRegex>[] {
+  const compiled: ReturnType<typeof compileLinearRegex>[] = [];
   for (const rawPattern of patterns) {
     try {
       const pattern = rawPattern.trim();
       if (!pattern) continue;
-      compiled.push(new RegExp(pattern, 'i'));
+      compiled.push(compileLinearRegex(pattern, { ignoreCase: true }));
     } catch {
-      // Pattern list is static today, but keep parser resilient for future extensions.
+      console.warn('Skipping unsupported Entra exclusion pattern');
     }
   }
   return compiled;
 }
 
-function userMatchesPatterns(user: EntraSyncUser, patterns: RegExp[]): boolean {
+function userMatchesPatterns(user: EntraSyncUser, patterns: ReturnType<typeof compileLinearRegex>[]): boolean {
   if (patterns.length === 0) {
     return false;
   }

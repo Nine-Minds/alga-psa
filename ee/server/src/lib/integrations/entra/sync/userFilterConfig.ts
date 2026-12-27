@@ -1,3 +1,4 @@
+import { compileLinearRegex } from '@alga-psa/shared/lib/linearRegex';
 import { mergeEntraUserFilterConfig } from '@alga-psa/integrations/lib/entraUserFilterConfig';
 import type { EntraUserFilterConfig } from '@alga-psa/integrations/lib/entraUserFilterConfig';
 
@@ -40,7 +41,7 @@ export function validateEntraUserFilterConfig(value: unknown): { config?: EntraU
   const raw = asObject(value);
   const parsed = parseEntraUserFilterConfig(raw);
   for (const pattern of parsed.exclusionPatterns) {
-    try { new RegExp(pattern, 'i'); }
+    try { compileLinearRegex(pattern, { ignoreCase: true }); }
     catch { return { error: `Invalid exclusion pattern "${pattern}": check the regular expression syntax.` }; }
   }
   for (const key of ['includeGroupIds', 'excludeGroupIds', 'exclusionPatterns', 'excludePatterns', 'excludeUpnPatterns', 'excludedUpnPatterns']) {

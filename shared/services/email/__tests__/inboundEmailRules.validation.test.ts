@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  inboundEmailExtractionSchema,
+  inboundEmailRuleConditionSchema,
   clientNameAliasInputSchema,
   inboundEmailRuleInputSchema,
 } from '../inboundEmailRules/validation';
@@ -79,6 +81,11 @@ describe('inboundEmailRuleInputSchema', () => {
       })
     );
     expect(result.success).toBe(true);
+  });
+
+  it.each(['(echo) \\1', '(?=echo)(echo)'])('rejects unsupported authored match and extraction regex %s', (pattern) => {
+    expect(inboundEmailRuleConditionSchema.safeParse({ field: 'subject', operator: 'matches_regex', value: pattern }).success).toBe(false);
+    expect(inboundEmailExtractionSchema.safeParse({ type: 'regex', pattern }).success).toBe(false);
   });
 
   it('validates optional match_by targets and rejects empty, duplicate, or unknown targets', () => {

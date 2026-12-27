@@ -49,7 +49,16 @@ const stepLooksUpPayloadField = (step: Step, lookup: WorkflowEntityLookupAction,
   const expression = mapped && typeof mapped === 'object' && '$expr' in mapped
     ? String((mapped as { $expr?: unknown }).$expr ?? '')
     : '';
-  return new RegExp(`(^|[^A-Za-z0-9_])payload\\.${payloadField}(?![A-Za-z0-9_])`).test(expression);
+  const reference = `payload.${payloadField}`;
+  const identifierCharacter = /[A-Za-z0-9_]/;
+  let index = expression.indexOf(reference);
+  while (index !== -1) {
+    const before = expression.charAt(index - 1);
+    const after = expression.charAt(index + reference.length);
+    if (!identifierCharacter.test(before) && !identifierCharacter.test(after)) return true;
+    index = expression.indexOf(reference, index + 1);
+  }
+  return false;
 };
 
 /**

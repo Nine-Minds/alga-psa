@@ -193,6 +193,8 @@ describe('T010/T016: bounded legacy regex evaluation', () => {
     ['(x)\\1', 'xx', false],
     ['(?=x)x', 'x', false],
     ['(?<=x)y', 'xy', false],
+    ['(x)'.repeat(51), 'x'.repeat(51), false],
+    ['x{1000}y{1000}z{1000}', 'xyz', false],
     ['a'.repeat(1025), 'a', false],
   ] as const)('agrees at save and load for %s', (pattern, message, accepted) => {
     for (const conditions of [
@@ -207,7 +209,7 @@ describe('T010/T016: bounded legacy regex evaluation', () => {
     }
   });
 
-  it('keeps native dynamic regex construction out of shared RMM production code', async () => {
+  it('keeps native dynamic regex construction out of the audited pattern consumers', async () => {
     const { readFile, readdir } = await import('node:fs/promises');
     const root = new URL('../../../../../shared/rmm/', import.meta.url);
     for (const file of await readdir(root, { recursive: true })) {
@@ -215,6 +217,27 @@ describe('T010/T016: bounded legacy regex evaluation', () => {
         expect(await readFile(new URL(file, root), 'utf8'), file).not.toMatch(/\b(?:new\s+)?RegExp\s*\(/);
       }
     }
-    expect(await readFile(new URL('alerts/legacyRegex.ts', root), 'utf8')).toContain('RE2JS.compile(pattern)');
+    const repo = new URL('../../', root);
+    for (const file of [
+      'shared/services/email/inboundEmailRules/evaluator.ts',
+      'shared/services/email/inboundEmailRules/validation.ts',
+      'shared/workflow/runtime/actions/registerTransformActions.ts',
+      'ee/server/src/lib/integrations/entra/sync/userFilterConfig.ts',
+      'ee/server/src/lib/integrations/entra/sync/userFilterPipeline.ts',
+      'ee/server/src/components/settings/integrations/entra/FieldSyncRules.tsx',
+      'ee/server/src/components/settings/integrations/entra/ManagedTenantUserFilterPanel.tsx',
+      'ee/packages/workflows/src/actions/workflow-runtime-v2-actions.ts',
+      'ee/server/src/components/workflow-designer/mapping/InputMappingEditor.tsx',
+      'ee/server/src/components/workflow-designer/workflowEntityLookupSuggestions.ts',
+      'packages/forms/src/formSchema.ts',
+      'packages/email/src/lib/replaceTemplateVariables.ts',
+      'packages/email/src/templateProcessors.ts',
+      'packages/email/src/tenant/templateProcessors.ts',
+      'packages/email/src/system/SystemEmailService.ts',
+      'packages/ui/src/form-fields/validation.ts',
+    ]) {
+      expect(await readFile(new URL(file, repo), 'utf8'), file).not.toMatch(/\b(?:new\s+)?RegExp\s*\(/);
+    }
+    expect(await readFile(new URL('../lib/linearRegex.ts', root), 'utf8')).toContain('RE2JS.compile(RE2JS.translateRegExp(pattern), flags)');
   });
 });

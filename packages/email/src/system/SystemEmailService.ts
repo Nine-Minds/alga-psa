@@ -1,3 +1,4 @@
+import { replaceLiteralTemplateVariables } from '../lib/replaceTemplateVariables';
 import {
   BaseEmailService,
   BaseEmailParams,
@@ -261,13 +262,7 @@ export class SystemEmailService extends BaseEmailService {
       return compiledTemplate(data);
     } catch (error) {
       console.error('[SystemEmailService] Error compiling template with Handlebars:', error);
-      // Fallback to simple replacement if Handlebars fails
-      let result = template;
-      for (const [key, value] of Object.entries(data)) {
-        const regex = new RegExp(`{{\\s*${key}\\s*}}`, 'g');
-        result = result.replace(regex, String(value || ''));
-      }
-      return result;
+      return replaceLiteralTemplateVariables(template, data, true);
     }
   }
 

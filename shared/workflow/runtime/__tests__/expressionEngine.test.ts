@@ -4,6 +4,16 @@ import { fileURLToPath } from 'node:url';
 import { compileExpression, evaluateExpressionSource, validateExpressionSource, verifyBudgetHooksActive } from '../expressionEngine';
 
 describe('expressionEngine guardrails', () => {
+  it('keeps JSONata regex functions off the workflow expression allowlist', () => {
+    for (const source of [
+      '$match(payload.text, /ticket/i)',
+      '$replace(payload.text, /ticket/i, "incident")',
+      '$split(payload.text, /ticket/i)',
+    ]) {
+      expect(() => validateExpressionSource(source)).toThrow('disallowed function');
+    }
+  });
+
   it('accepts runtime-allowlisted helper calls', () => {
     expect(() => validateExpressionSource('coalesce(payload.primary, payload.fallback)')).not.toThrow();
     expect(() => validateExpressionSource('$append(payload.items, payload.extra)')).not.toThrow();

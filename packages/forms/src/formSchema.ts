@@ -5,6 +5,7 @@ import {
   getFieldElementKind,
   getFieldType,
   isStockRatingLabel,
+  isValidFieldPattern,
   isUnsupportedFieldType,
   resolveFieldType,
   normalizeFieldValidationRules,
@@ -708,12 +709,8 @@ export function validateBasicFormSchema(schema: unknown): BasicFormSchemaValidat
       }
     }
 
-    if (field.validation?.pattern) {
-      try {
-        new RegExp(field.validation.pattern);
-      } catch {
-        errors.push(`Field "${field.key}" has an invalid pattern`);
-      }
+    if (field.validation?.pattern && !isValidFieldPattern(field.validation.pattern)) {
+      errors.push(`Field "${field.key}" has an invalid pattern`);
     }
 
     if (getFieldType(field.type)?.supportsOptions) {

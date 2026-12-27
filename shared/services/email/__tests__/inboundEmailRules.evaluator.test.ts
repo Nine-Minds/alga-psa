@@ -212,6 +212,18 @@ describe('inboundEmailRules evaluator: extraction', () => {
     ).toBe('Acme Corp');
   });
 
+  it('preserves case-insensitive numbered captures and skips unsupported stored regexes', () => {
+    expect(extractValue({
+      source: 'subject',
+      extraction: { type: 'regex', pattern: 'alert\\s+\\((?<client>[^)]+)\\)' },
+    }, makeInput({ subject: 'ALERT (Café)' }))).toBe('Café');
+    const input = makeInput({ subject: 'echo echo' });
+    for (const pattern of ['(echo) \\1', '(?=echo)(echo)']) {
+      expect(evaluateCondition(condition({ operator: 'matches_regex', value: pattern }), input)).toBe(false);
+      expect(extractValue({ source: 'subject', extraction: { type: 'regex', pattern } }, input)).toBeNull();
+    }
+  });
+
   it('regex extraction without a capture group is a non-match', () => {
     expect(
       extractValue(

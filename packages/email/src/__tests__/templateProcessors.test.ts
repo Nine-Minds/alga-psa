@@ -1,3 +1,4 @@
+import { replaceLiteralTemplateVariables } from '../lib/replaceTemplateVariables';
 /**
  * Tests for email template processing: variable substitution (including
  * nested objects), HTML-to-text conversion and the DB-backed template
@@ -321,4 +322,11 @@ describe('DatabaseTemplateProcessor', () => {
       "Template 'missing-template' not found"
     );
   });
+});
+
+it('uses literal template keys and values through fallback substitution', () => {
+  expect(replaceLiteralTemplateVariables('{{client.name}} {{clientXname}} {{a+b}}', {
+    'client.name': 'Acme $&', 'a+b': 'literal',
+  })).toBe('Acme $& {{clientXname}} literal');
+  expect(replaceLiteralTemplateVariables('{{ name }}', { name: 'Acme' }, true)).toBe('Acme');
 });
