@@ -48,47 +48,22 @@ import {
 import { formatDistanceToNow } from 'date-fns';
 import { useRouter, useSearchParams } from 'next/navigation';
 
-// Skeleton loading component
-function WorkflowListSkeleton() {
+/** Stands in for the table while it loads; the heading and the filters above it stay in place. */
+function WorkflowTableSkeleton() {
   return (
-    <ListPage className="animate-pulse">
-      {/* Heading row */}
-      <div className="flex items-center justify-between mb-page-head">
-        <div className="flex items-center gap-block">
-          <div className="h-control w-40 bg-[rgb(var(--color-border-200))] rounded" />
-          <div className="h-5 w-48 bg-[rgb(var(--color-border-200))] rounded" />
+    <div id="workflow-list-loading" className="animate-pulse rounded-lg border border-[rgb(var(--color-border-200))]">
+      {[...Array(6)].map((_, i) => (
+        <div
+          key={i}
+          className="flex items-center gap-block px-list-x py-list-y border-b border-[rgb(var(--color-border-100))] last:border-b-0"
+        >
+          <div className="h-4 w-40 bg-[rgb(var(--color-border-200))] rounded" />
+          <div className="h-4 w-16 bg-[rgb(var(--color-border-200))] rounded" />
+          <div className="h-4 w-16 bg-[rgb(var(--color-border-200))] rounded" />
+          <div className="h-4 w-24 bg-[rgb(var(--color-border-200))] rounded" />
         </div>
-        <div className="h-control w-36 bg-[rgb(var(--color-border-200))] rounded" />
-      </div>
-
-      <ListCard>
-        {/* Filters */}
-        <ListToolbarSurface>
-          <ListToolbarRow>
-            <div className="h-control w-64 bg-[rgb(var(--color-border-200))] rounded" />
-            <div className="h-control w-40 bg-[rgb(var(--color-border-200))] rounded" />
-            <div className="h-control w-40 bg-[rgb(var(--color-border-200))] rounded" />
-          </ListToolbarRow>
-        </ListToolbarSurface>
-
-        {/* Table */}
-        <ListCardBody>
-          <div className="rounded-lg border border-[rgb(var(--color-border-200))]">
-            {[...Array(6)].map((_, i) => (
-              <div
-                key={i}
-                className="flex items-center gap-block px-list-x py-list-y border-b border-[rgb(var(--color-border-100))] last:border-b-0"
-              >
-                <div className="h-4 w-40 bg-[rgb(var(--color-border-200))] rounded" />
-                <div className="h-4 w-16 bg-[rgb(var(--color-border-200))] rounded" />
-                <div className="h-4 w-16 bg-[rgb(var(--color-border-200))] rounded" />
-                <div className="h-4 w-24 bg-[rgb(var(--color-border-200))] rounded" />
-              </div>
-            ))}
-          </div>
-        </ListCardBody>
-      </ListCard>
-    </ListPage>
+      ))}
+    </div>
   );
 }
 
@@ -209,7 +184,6 @@ export default function WorkflowList({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useTranslation('msp/workflows');
-  const didUnmount = useRef(false);
   const searchDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Initialize state from URL params
@@ -285,7 +259,8 @@ export default function WorkflowList({
 
   // Server-side paging + sorting + filtering
   useEffect(() => {
-    didUnmount.current = false;
+    // The filters stay usable while a list loads, so an older answer must not replace a newer one.
+    let cancelled = false;
     const run = async () => {
       setIsLoading(true);
       setError(null);
@@ -300,7 +275,7 @@ export default function WorkflowList({
           sortDirection
         });
 
-        if (didUnmount.current) return;
+        if (cancelled) return;
         const nextItems = Array.isArray((result as any)?.items)
           ? ((result as any).items as WorkflowDefinitionListItem[])
           : [];
@@ -329,20 +304,20 @@ export default function WorkflowList({
                 from: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
               })
             : {};
-          if (!didUnmount.current) setLaunchSkipCounts(skipCounts);
+          if (!cancelled) setLaunchSkipCounts(skipCounts);
         } catch (skipError) {
           console.error('Failed to fetch workflow launch skip counts:', skipError);
-          if (!didUnmount.current) setLaunchSkipCounts({});
+          if (!cancelled) setLaunchSkipCounts({});
         }
       } catch (err) {
         console.error('Failed to fetch workflows:', err);
-        if (!didUnmount.current) {
+        if (!cancelled) {
           setError(t('automation.workflowList.states.errorFallback', { defaultValue: 'Failed to fetch workflows' }));
           setWorkflows([]);
           setTotalItems(0);
         }
       } finally {
-        if (!didUnmount.current) {
+        if (!cancelled) {
           setIsLoading(false);
         }
       }
@@ -350,7 +325,7 @@ export default function WorkflowList({
 
     void run();
     return () => {
-      didUnmount.current = true;
+      cancelled = true;
     };
   }, [currentPage, debouncedSearchTerm, pageSize, refreshKey, sortBy, sortDirection, statusFilter, triggerFilter]);
 
@@ -814,15 +789,6 @@ export default function WorkflowList({
     }
   ];
 
-  // Loading state
-  if (isLoading) {
-    return (
-      <ReflectionContainer id="workflow-list-loading" label="Workflow List Loading">
-        <WorkflowListSkeleton />
-      </ReflectionContainer>
-    );
-  }
-
   if (error) {
     return (
       <ReflectionContainer id="workflow-list-error" label="Workflow List Error State">
@@ -859,25 +825,29 @@ export default function WorkflowList({
   const hasAnyWorkflows = counts.total > 0;
 
   const heading = title ?? t('automation.workflowList.header', { defaultValue: 'Workflows' });
+  // Before the first answer the counts take their place unseen, so the rows below do not move.
+  const countsPending = isLoading && !hasAnyWorkflows;
   const summary = (
     <span className="inline-flex flex-wrap items-center gap-x-toolbar">
-      <span>{t('automation.workflowList.stats.total', { defaultValue: '{{count}} total', count: counts.total })}</span>
-      <span className="text-[rgb(var(--color-border-300))]">•</span>
-      <span className="text-success">{t('automation.workflowList.stats.active', { defaultValue: '{{count}} active', count: counts.active })}</span>
-      <span className="text-[rgb(var(--color-border-300))]">•</span>
-      <span className="text-[rgb(var(--color-secondary-600))]">{t('automation.workflowList.stats.draft', { defaultValue: '{{count}} draft', count: counts.draft })}</span>
-      {counts.paused > 0 && (
-        <>
-          <span className="text-[rgb(var(--color-border-300))]">•</span>
-          <span className="text-amber-600">{t('automation.workflowList.stats.paused', { defaultValue: '{{count}} paused', count: counts.paused })}</span>
-        </>
-      )}
+      <span className={countsPending ? 'invisible contents' : 'contents'}>
+        <span>{t('automation.workflowList.stats.total', { defaultValue: '{{count}} total', count: counts.total })}</span>
+        <span className="text-[rgb(var(--color-border-300))]">•</span>
+        <span className="text-success">{t('automation.workflowList.stats.active', { defaultValue: '{{count}} active', count: counts.active })}</span>
+        <span className="text-[rgb(var(--color-border-300))]">•</span>
+        <span className="text-[rgb(var(--color-secondary-600))]">{t('automation.workflowList.stats.draft', { defaultValue: '{{count}} draft', count: counts.draft })}</span>
+        {counts.paused > 0 && (
+          <>
+            <span className="text-[rgb(var(--color-border-300))]">•</span>
+            <span className="text-amber-600">{t('automation.workflowList.stats.paused', { defaultValue: '{{count}} paused', count: counts.paused })}</span>
+          </>
+        )}
+      </span>
       {headingSummary}
     </span>
   );
 
   // Empty state (no workflows exist for this tenant / visibility scope)
-  if (!hasAnyWorkflows) {
+  if (!isLoading && !hasAnyWorkflows) {
     return (
       <ReflectionContainer id="workflow-list-empty" label="Workflow List Empty State">
         <ListPage>
@@ -998,7 +968,7 @@ export default function WorkflowList({
           </ListToolbarSurface>
           <ListCardBody className="flex min-h-0 flex-col">
             {/* Bulk action bar */}
-            {selectedWorkflows.size > 0 && (
+            {!isLoading && selectedWorkflows.size > 0 && (
               <div className="p-tile bg-[rgb(var(--color-primary-50))] border border-[rgb(var(--color-primary-200))] rounded-lg flex items-center justify-between">
                 <span className="text-sm text-[rgb(var(--color-primary-700))]">
                   {selectedWorkflows.size === 1
@@ -1044,8 +1014,9 @@ export default function WorkflowList({
               </div>
             )}
 
-            {/* No results */}
-            {showNoResults ? (
+            {isLoading ? (
+              <WorkflowTableSkeleton />
+            ) : showNoResults ? (
               <div className="flex flex-col items-center justify-center p-card">
                 <div className="w-12 h-12 rounded-full bg-[rgb(var(--color-border-100))] flex items-center justify-center mb-head">
                   <FileText className="w-6 h-6 text-[rgb(var(--color-text-400))]" />

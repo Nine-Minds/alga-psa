@@ -303,6 +303,9 @@ are in `@alga-psa/ui/components/ListToolbar`.
 - **Density.** The ticket list has a density setting and passes its preset to `ListToolbarSurface`
   and `ListFilterRow`. Every other list leaves `density` out. The density setting of a project's
   task list is separate and stays as it is.
+- **Loading.** The heading row, actions and filter row stand in place while the records load; only
+  the list under them is a skeleton. A live line with figures keeps its place unseen until they
+  arrive, so nothing below it moves.
 - **Narrow windows.** A filter row wraps whole controls. Lists have no layout of their own for
   phones: the mobile app covers those.
 

@@ -300,6 +300,14 @@ type WorkflowStepQuotaSummary = {
   limitSource: string;
 };
 
+/** Figures of the usual length, for the width of the quota line before the real ones are loaded. */
+const WORKFLOW_QUOTA_PLACEHOLDER: Pick<WorkflowStepQuotaSummary, 'periodEnd' | 'effectiveLimit' | 'usedCount' | 'remaining'> = {
+  periodEnd: '2026-12-28T12:00:00.000Z',
+  effectiveLimit: 750,
+  usedCount: 375,
+  remaining: 375,
+};
+
 type NodeRegistryItem = {
   id: string;
   ui?: {
@@ -5796,15 +5804,22 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
     ...(canAdmin ? [{ id: 'dead-letter', label: t('designer.controlPanel.tabs.deadLetter', { defaultValue: 'Dead letter' }), content: deadLetterContent }] : [])
   ];
 
-  const workflowStepQuotaUsed = workflowStepQuotaSummary?.usedCount ?? null;
-  const workflowStepQuotaLimit = workflowStepQuotaSummary?.effectiveLimit ?? null;
-  const workflowStepQuotaRemaining = workflowStepQuotaSummary?.remaining ?? null;
-  const workflowStepQuotaReset = formatWorkflowQuotaReset(workflowStepQuotaSummary?.periodEnd);
+  // While the quota loads, figures of the usual length take its place unseen, so the page does not move.
+  const workflowStepQuotaPending = workflowStepQuotaStatus === 'loading' || workflowStepQuotaStatus === 'idle';
+  const shownWorkflowStepQuota = workflowStepQuotaPending
+    ? workflowStepQuotaSummary ?? WORKFLOW_QUOTA_PLACEHOLDER
+    : workflowStepQuotaSummary;
+  const workflowStepQuotaUsed = shownWorkflowStepQuota?.usedCount ?? null;
+  const workflowStepQuotaLimit = shownWorkflowStepQuota?.effectiveLimit ?? null;
+  const workflowStepQuotaRemaining = shownWorkflowStepQuota?.remaining ?? null;
+  const workflowStepQuotaReset = formatWorkflowQuotaReset(shownWorkflowStepQuota?.periodEnd);
   const workflowStepQuotaPercent =
     workflowStepQuotaLimit != null && workflowStepQuotaLimit > 0 && workflowStepQuotaUsed != null
       ? Math.min(100, Math.max(0, (workflowStepQuotaUsed / workflowStepQuotaLimit) * 100))
       : null;
 
+  // Where the heading row is narrow the limit (used and remaining add up to it) and the bar give way,
+  // so the line keeps clear of the width at which it would break with the next digit.
   const workflowStepQuotaLine = (
     <span
       id="workflow-control-quota-summary"
@@ -5812,14 +5827,15 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
     >
       <Zap className="h-4 w-4 text-primary-600" aria-hidden="true" />
       <span>{t('designer.controlPanel.quota.title', { defaultValue: 'Workflow actions' })}</span>
-      {workflowStepQuotaStatus === 'loading' || workflowStepQuotaStatus === 'idle' ? (
-        <span>{t('designer.controlPanel.quota.loading', { defaultValue: 'Loading...' })}</span>
-      ) : workflowStepQuotaStatus === 'error' ? (
+      {workflowStepQuotaPending && (
+        <span className="sr-only">{t('designer.controlPanel.quota.loading', { defaultValue: 'Loading...' })}</span>
+      )}
+      {workflowStepQuotaStatus === 'error' ? (
         <span className="text-red-600 dark:text-red-400">
           {t('designer.controlPanel.quota.unavailable', { defaultValue: 'Unavailable' })}
         </span>
       ) : (
-        <>
+        <span className={workflowStepQuotaPending ? 'invisible contents' : 'contents'}>
           <span className="font-medium text-[rgb(var(--color-text-900))]">
             {`${formatWorkflowQuotaNumber(workflowStepQuotaUsed, t)} ${t('designer.controlPanel.quota.consumedUnit', { defaultValue: 'consumed' })}`}
           </span>
@@ -5828,7 +5844,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
               {`${formatWorkflowQuotaNumber(workflowStepQuotaRemaining, t)} ${t('designer.controlPanel.quota.remainingUnit', { defaultValue: 'remaining' })}`}
             </span>
           )}
-          <span>
+          <span className={workflowStepQuotaLimit == null ? undefined : 'hidden @3xl:inline'}>
             {workflowStepQuotaLimit == null
               ? t('designer.controlPanel.quota.unlimitedPlan', { defaultValue: 'Unlimited plan' })
               : t('designer.controlPanel.quota.planLimit', {
@@ -5841,10 +5857,10 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
               {t('designer.controlPanel.quota.resetsOn', { defaultValue: 'Resets {{date}}', date: workflowStepQuotaReset })}
             </span>
           )}
-        </>
+        </span>
       )}
       {workflowStepQuotaPercent != null && (
-        <span className="h-1.5 w-24 overflow-hidden rounded-full bg-gray-200 dark:bg-[rgb(var(--color-border-100))]" aria-hidden="true">
+        <span className={`${workflowStepQuotaPending ? 'invisible ' : ''}hidden h-1.5 w-24 overflow-hidden rounded-full bg-gray-200 dark:bg-[rgb(var(--color-border-100))] @7xl:block`} aria-hidden="true">
           <span className="block h-full rounded-full bg-primary-600" style={{ width: `${workflowStepQuotaPercent}%` }} />
         </span>
       )}

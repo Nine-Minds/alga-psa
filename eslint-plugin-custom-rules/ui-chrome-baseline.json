@@ -598,7 +598,7 @@
     "ui-raw-button": 1
   },
   "packages/client-portal/src/components/assets/ClientEquipmentPage.tsx": {
-    "ui-list-spacing": 8
+    "ui-list-spacing": 6
   },
   "packages/client-portal/src/components/billing/BillingOverview.tsx": {
     "ui-list-spacing": 22
