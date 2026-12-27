@@ -132,11 +132,17 @@ of that template:
    `derived_snapshot_hash` (hash of the row as it stands). So the served email differs from the stored one
    only by the system template's content change.
 
-"Known system bodies" = the current system row plus a checked-in catalogue of prior bodies that the
-template modules can still render. They already do this: `quoteEmail.cjs` / `quoteReminder.cjs`
-accept `{reviewLink:false}` specifically to reproduce the pre-2026-11-13 bodies
-(`20261031090000_…cjs:5-7,38-42`). The catalogue is generated from those module shapes and checked
-in; it is only needed for rows that predate provenance, so it does not grow.
+"Known system bodies" = the current system row plus a checked-in catalogue of every body the system
+template modules have rendered. A tenant copy is whatever `system_email_templates` held the day it was
+applied, and a shared-layout change (e.g. `_shared/emailLayout.cjs`, used by 53 templates) rewrites
+bodies for all of them at once, so the catalogue cannot be rendered from today's modules with flags.
+It is generated from the git history of `server/migrations/utils/templates` on main (each revision
+materialised whole, so `_shared/` comes from the same revision), plus today's modules, deduped by
+content hash (`server/scripts/generate-prior-email-template-bodies.cjs`; compressed bodies in
+`packages/email/src/priorSystemBodies.generated.ts`, readable index in `priorSystemBodies.manifest.txt`).
+The committed file only ever grows; a guard test fails when a module or layout edit renders a body
+that is not in it, or when history holds one it lacks. In a shallow clone history is skipped and the
+committed file is the source of truth.
 
 Rows that match nothing are **left alone** — we do not guess edits away. The task logs counts and the
 `(tenant, template)` pairs it stamped, and is idempotent (a marker row makes re-runs no-ops).
@@ -191,7 +197,8 @@ The same derivation feeds the preview, so what the tenant sees equals what is se
   (exports, support scripts) reads the stale body. Mitigation: the settings page and all sends go
   through the resolver; a future reconcile job can rewrite stored copies if that ever matters.
 - The prior-body catalogue is the only place that knows history. After provenance is stamped at write
-  time it never needs to grow — but it must be generated from the module shapes, not hand-copied.
+  time old rows no longer need it, but it still grows with every template change (guard test) and is
+  generated from template git history, never hand-copied.
 - Colour-only tenant edits normalise away under `withoutBrandAssets`/palette comparison and can be
   absorbed into a derivation. That is already the apply flow's view of "branded", so it is consistent,
   not new.

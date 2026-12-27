@@ -17,8 +17,9 @@
  *   npx tsx scripts/backfill-derived-email-templates.ts --dry-run [--tenant <id>]
  *   npx tsx scripts/backfill-derived-email-templates.ts [--tenant <id>] [--force]
  *
- * To refresh the catalogue of prior bodies after a system template change that old rows must
- * still be recognised against: node scripts/generate-prior-email-template-bodies.cjs
+ * The catalogue of every body the system templates have rendered is generated from their git
+ * history; after any template or layout change refresh it (the guard test fails until you do):
+ *   node scripts/generate-prior-email-template-bodies.cjs
  */
 
 import knex from 'knex';

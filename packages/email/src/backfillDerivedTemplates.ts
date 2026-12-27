@@ -3,7 +3,7 @@
  *
  * Tenant rows the branding tool wrote before provenance existed are frozen copies of a system body
  * of their day. For each tenant row without provenance this tries the current system body and the
- * checked-in catalogue of prior bodies, renders each candidate exactly the way the apply flow
+ * checked-in catalogue of every body the system templates have rendered (built from their git history), renders each candidate exactly the way the apply flow
  * wrote it (palette, then the brand decoration read off the row itself) and compares it with the
  * row byte for byte. Only an exact match is stamped, together with the decoration found; from then on the resolver serves the row as the *current*
  * system template in the tenant's brand. A row that matches nothing is somebody's edit and is left
@@ -30,7 +30,7 @@ import {
   type DerivedProvenance,
   type StoredBrandDecoration,
 } from './derivedTemplates';
-import { PRIOR_SYSTEM_BODIES, type PriorSystemBody } from './priorSystemBodies.generated';
+import { priorSystemBodiesFor, type PriorSystemBody } from './priorSystemBodies';
 
 export const BACKFILL_MARKER_KEY = 'emailTemplateProvenanceBackfill';
 
@@ -160,7 +160,7 @@ export async function backfillDerivedTemplatesForTenant(
       summary.considered += 1;
 
       const match = matchDerivedRow(
-        row, systemRow, PRIOR_SYSTEM_BODIES[row.name]?.[row.language_code!] ?? [], palettes,
+        row, systemRow, priorSystemBodiesFor(row.name, row.language_code!), palettes,
       );
       if (!match) {
         summary.unmatched += 1;

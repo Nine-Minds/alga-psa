@@ -1,10 +1,11 @@
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STOCK_EMAIL_PALETTE, applyEmailPalette, brandDecorator, decorateBrandedHtml, resolveEmailPalette, type BrandDecorationOptions } from '../branding';
 import { templateSnapshotHash } from '../derivedTemplates';
-import { fakeTenantDb, quoteBody } from './helpers/quoteTemplateFixtures';
+import { fakeTenantDb, quoteBody, type TemplateBody } from './helpers/quoteTemplateFixtures';
 
 const enterprise = vi.hoisted(() => ({ value: true }));
 vi.mock('@alga-psa/core/features', () => ({ get isEnterprise() { return enterprise.value; } }));
@@ -14,13 +15,15 @@ const facade = vi.hoisted(() => ({ current: null as any }));
 vi.mock('@alga-psa/db', () => ({ tenantDb: () => facade.current }));
 
 const { backfillDerivedTemplatesForTenant, matchDerivedRow } = await import('../backfillDerivedTemplates');
-const { PRIOR_SYSTEM_BODIES } = await import('../priorSystemBodies.generated');
+const { priorSystemBodies, priorSystemBodiesFor } = await import('../priorSystemBodies');
 const { lookupEmailTemplate } = await import('../templateLookup');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const TARGET = resolveEmailPalette({ primary: '#aa2200', secondary: '#112233' });
 const BRANDING = { logoUrl: '/logo.png', clientName: 'RightPath' };
-const OLD = quoteBody('quoteEmail', 'en', false);
+// The stock quote body as it was before the review link: the newest catalogue body without it.
+// (Rendering the current module with reviewLink:false would give a body no tenant ever copied.)
+const OLD = priorSystemBodiesFor('quote-email', 'en').find((body) => !body.html_content.includes('quoteReviewLink'))!;
 const NEW = quoteBody('quoteEmail', 'en', true);
 const brand = {
   palette: { primary: '#aa2200', secondary: '#112233', logo: { variant: 'default' as const }, appliedPalette: TARGET },
@@ -28,7 +31,7 @@ const brand = {
 };
 
 /** What "Apply to templates" wrote for a system body: palette, then logo/attribution. */
-function writtenByApply(body: typeof OLD) {
+function writtenByApply(body: TemplateBody) {
   const decorate = brandDecorator({ logo: { variant: 'default' } }, BRANDING, true, TARGET)!;
   return { ...body, html_content: decorate(applyEmailPalette(body.html_content, STOCK_EMAIL_PALETTE, TARGET)) };
 }
@@ -49,25 +52,64 @@ function world(tenantRows: any[]) {
 }
 
 describe('prior-body catalogue', () => {
-  it('is exactly what the template modules render, never hand-copied', () => {
-    const generator = createRequire(import.meta.url)(path.resolve(here, '../../../../server/scripts/generate-prior-email-template-bodies.cjs'));
-    expect(JSON.parse(JSON.stringify(PRIOR_SYSTEM_BODIES))).toEqual(generator.buildCatalogue());
+  const generator = createRequire(import.meta.url)(path.resolve(here, '../../../../server/scripts/generate-prior-email-template-bodies.cjs'));
+  const committed = generator.readCommitted();
+  const have = generator.keysOf(committed);
+  const fail = (what: string, missing: string[]) =>
+    `${what}: ${missing.length} body(ies) missing, e.g. ${missing.slice(0, 3).join(', ')}.\n`
+    + `Regenerate the prior-body catalogue and commit the result: ${generator.REGENERATE_COMMAND}`;
+  const missingFrom = (entries: Iterable<{ name: string; language: string; body: any }>) =>
+    [...entries].map(({ name, language, body }) => generator.keyOf(name, language, body)).filter((key: string) => !have.has(key));
+
+  it('holds every body the current template modules render, for every template and language', () => {
+    // Today's body is tomorrow's prior body: a module or layout edit that is not in the catalogue loses it.
+    const missing = missingFrom(generator.collectCurrent());
+    expect(missing, fail('a template module renders a body the catalogue does not hold', missing)).toEqual([]);
   });
 
-  it('holds the bodies from before the review link for both quote emails, in every language', () => {
-    expect(Object.keys(PRIOR_SYSTEM_BODIES).sort()).toEqual(['quote-email', 'quote-reminder-email']);
-    expect(Object.keys(PRIOR_SYSTEM_BODIES['quote-email']).sort()).toEqual(['af', 'de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv']);
-    expect(PRIOR_SYSTEM_BODIES['quote-email'].en[0].html_content).toBe(OLD.html_content);
+  it('holds every body any template revision on main ever rendered (needs a full clone)', () => {
+    const history = generator.collectHistory();
+    if (history.unavailable) return; // shallow clone: the committed file is the source of truth and the test above guards it
+    expect(history.revisions).toBeGreaterThan(100);
+    const missing = missingFrom(history.rendered);
+    expect(missing, fail('git history rendered bodies the catalogue does not hold', missing)).toEqual([]);
+  }, 180_000);
+
+  it('only ever grows: no entry committed at HEAD or at the merge with main has disappeared', () => {
+    for (const revision of generator.baselineRevisions()) {
+      const before = generator.readCommittedAt(revision);
+      if (!before) continue; // not in git, or the file did not exist yet
+      const gone = [...generator.keysOf(before)].filter((key: string) => !have.has(key));
+      expect(gone, fail(`entries committed at ${revision} were removed`, gone)).toEqual([]);
+    }
+  });
+
+  it('is exactly what regeneration produces (the union of the committed file, history and current modules)', () => {
+    const { catalogue } = generator.build();
+    expect(JSON.parse(JSON.stringify(committed))).toEqual(catalogue);
+    expect(generator.renderManifest(committed)).toBe(fs.readFileSync(generator.MANIFEST, 'utf8'));
+  }, 180_000);
+
+  it('serves the decoded catalogue the backfill reads', () => {
+    expect(priorSystemBodies()).toEqual(committed);
+  });
+
+  it('holds the quote bodies from before the review link and from before the layout width hardening', () => {
+    const quotes = priorSystemBodiesFor('quote-email', 'en');
+    expect(OLD.html_content).not.toContain('quoteReviewLink');
+    expect(quotes.some((body) => !body.html_content.includes('quoteReviewLink') && body.html_content !== quoteBody('quoteEmail', 'en', false).html_content)).toBe(true);
+    expect(Object.keys(priorSystemBodies()['quote-email']).sort()).toEqual(['af', 'de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv']);
   });
 });
 
 describe('matchDerivedRow', () => {
   const system = { id: 7, name: 'quote-email', language_code: 'en', ...NEW };
   const row = (over: object = {}) => ({ id: 1, name: 'quote-email', language_code: 'en', ...writtenByApply(OLD), ...over });
-  const prior = PRIOR_SYSTEM_BODIES['quote-email'].en;
+  const prior = priorSystemBodiesFor('quote-email', 'en');
+  const oldLabel = prior.find((body) => body.html_content === OLD.html_content)!.label;
 
   it('recognises a branded copy of a prior body', () => {
-    expect(matchDerivedRow(row(), system, prior, [TARGET, STOCK_EMAIL_PALETTE])).toMatchObject({ matchedBody: prior[0].label, palette: TARGET });
+    expect(matchDerivedRow(row(), system, prior, [TARGET, STOCK_EMAIL_PALETTE])).toMatchObject({ matchedBody: oldLabel, palette: TARGET });
   });
 
   it('recognises a branded copy of the current body', () => {
@@ -201,7 +243,7 @@ describe('stamped rows keep the brand assets they were stored with', () => {
     // Settings contradict the stored row: a logo is configured, and attribution is flipped against the row.
     const settingsHide = decoration.hideAttribution === false;
     const settingsPalette = { ...brand.palette, hideAttribution: settingsHide };
-    const decorateStored = (body: typeof OLD) => decorateBrandedHtml(applyEmailPalette(body.html_content, STOCK_EMAIL_PALETTE, palette), decoration);
+    const decorateStored = (body: TemplateBody) => decorateBrandedHtml(applyEmailPalette(body.html_content, STOCK_EMAIL_PALETTE, palette), decoration);
 
     const stored = { id: 1, name: 'quote-email', language_code: 'en', ...OLD, html_content: decorateStored(OLD) };
     const data = world([stored]);
