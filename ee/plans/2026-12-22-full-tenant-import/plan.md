@@ -12,6 +12,7 @@ Older packages stay readable, and what is not carried yet stays declared
 | 2, done | AMP 2.9 | `contract_pricing` (11 tables), `usage_totals` (3), `discounts` (3), `special_tax_rules` (3), `external_tax` (1), `billing_access` (2) | Part 1: services that are products |
 | 3, done | AMP 2.11 | `contract_templates` (23) | Part 2: a template copies buckets, prepaid blocks and discounts |
 | 4, done | AMP 2.12, Enterprise | `marketplace_pricing` (11 of 12) with offers and costs that have no connection (2), and `marketplace_renewals` (1) from the areas below | Part 2: unit pricing revisions |
+| Audit log, done | AMP 2.13 | `audit_logs`. It was in no area: the fixture of `workspaceTableCoverage.test.ts` listed it as a log | |
 
 `price_list_drafts` (`catalog_price_book_staged_prices`) stays behind and stays declared: the prices belong to a price
 book import that is still open at the source, with its file, matches and reviewer.
@@ -108,6 +109,29 @@ No provider can be connected yet (`registry.ts` has none), so this could not be 
 - **The operator command refuses what is left out.** Every group of marketplace records that stays behind is declared like
   billing data. That includes renewal rules for one connection, which were acceptable before 2.12. Decide which of them
   an operator may accept, or a workspace with a provider cannot be moved by command.
+
+## Open after the audit log
+
+- **Changes nobody records.** Roles and role assignments, users, invoices edited in the app, payments and applied credits,
+  contracts, clients and tax settings leave no entry (list in `docs/reference/amp/workspace-import.md`). An auditor will ask
+  for them. A card of its own has to add the writers.
+- **Role changes are lost.** `PermissionRoleService.logAuditEvent` writes to `access_control_audit_log`, which no migration
+  creates, and does nothing when the table is missing.
+- **Restored price books.** `priceBooks.ts` rebuilds the published rates of a book from its `price_book_row_detached`
+  entries by ids of the source. After an import it finds none, before and after this part.
+- **Size of the CSV ZIP.** Files over `DEFLATE_MAX_BYTES` are stored uncompressed: 243 MB for 300,000 entries. Compressing
+  in chunks in `ZipFileWriter` would shrink that a lot, if tenants come near the storage limit per file.
+
+## Found while building the audit log
+
+- Measured with 300,000 entries that travel and 300,000 that stay: 30 s for both formats, heap 176 MB (147 MB without),
+  831 MB resident, package 315 MB, ZIP 243 MB. Reading uses the primary key, 20 to 45 ms per page of 2,000. Import: 20,000
+  entries in 125 s.
+- A record type that is read page by page belongs in `STREAMED_EXPORT_ENTITIES`. The estimate, the memory guard and the
+  generic loop all skip it.
+- `document_folders`, `document_links` and `asset_links` may point at every record type, which made a cycle with entries
+  that are applied last. An audit entry is no link target (`AMP_LINK_TARGETS`).
+- The import of workflow history names the importing admin as the user of its audit rows. Not changed here.
 
 ## Found while building part 4
 

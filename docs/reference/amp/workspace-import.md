@@ -68,10 +68,10 @@ them in the background, so a refusal that used to be an upload response is now a
 | --- | --- |
 | Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
 | Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.12.x` are accepted. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.13.x` are accepted. |
 | Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
-| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.12 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
+| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.13 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
 
 **Deployment prerequisite.** In Enterprise the `migration_prepare` job runs in the Temporal
 worker, which reads the uploaded sources and writes the converted package with *its own*
@@ -111,7 +111,18 @@ RSS; a ~890,000-record tenant was refused in 3 s; the same tenant with the guard
 the process down with a heap out-of-memory error. The practical ceiling at the default budget is
 therefore about 250,000 records of that size; raise the process memory and
 `TENANT_EXPORT_MEMORY_MB` together for larger tenants. Reading in batches would remove the ceiling
-(see the plan's scratchpad); it is not done yet.
+(see the plan's scratchpad). Only the audit log is read that way so far.
+
+**Audit log.** `audit_entries` is not held in memory and not part of the estimate above. After all other records are
+known, the export reads `audit_logs` in pages of 2,000 in the same snapshot, filters each entry and writes it to a private
+temporary file, from which both formats are written (`auditEntries.ts`). So it answers to the 5,000,000 records the
+format allows per type, not to the 500,000 an export holds in memory. Measured on a laptop with a Postgres beside it
+and a heap limit of 1,024 MB, with 300,000 entries that travel and 300,000 that are held back, ~760 bytes each: both
+formats in 30 s, of which 17 s for the package and 3 s for the CSV bundle. The heap peaked at 176 MB, against 147 MB
+for the same tenant without them. The process peaked at 831 MB resident, because SQLite and the file cache work on the
+package outside the heap. The package was 315 MB and the ZIP 243 MB: files over the compression limit are stored as they
+are. The storage limit per file, 500 MiB by default, applies to both. An import takes about 6 ms per entry
+(20,000 in 125 s), so 300,000 take about half an hour.
 
 **A lost or redeployed worker.** In Enterprise the activity heartbeats every 30 seconds
 (two-minute heartbeat timeout, two-hour start-to-close, three attempts). When a worker dies or
@@ -125,7 +136,7 @@ which marks it failed after 20 minutes without progress; the admin runs it again
 
 **Billing data.** The tenant-owner profile carries the billing domain of AMP 2.7 and the
 vendors, stock, orders, materials and layouts of AMP 2.8 and the buckets, prepaid blocks, usage totals, discounts and
-special tax rules of AMP 2.9, the contract templates and line presets of AMP 2.11 and the marketplace pricing of AMP 2.12 — contracts, contract lines with their service configuration, invoices
+special tax rules of AMP 2.9, the contract templates and line presets of AMP 2.11, the marketplace pricing of AMP 2.12 and the audit log of AMP 2.13 — contracts, contract lines with their service configuration, invoices
 with charges, quotes with items, the tax and service-price catalogs, and
 commercial time records, payments, credits and transaction history. The co-managed
 customer-admin export reads none of it and declares no exclusion for it: its
@@ -157,12 +168,32 @@ worker log counts them. A layout assignment of a deleted client is left out whol
 the assignment of a discount or of portal access when one of its sides is gone, and the dated prices, quantity changes and
 usage of a contract, contract line or client assignment that was deleted. One that an invoice was made from, or an amount
 that lost only its price configuration, is declared instead (`PARENT_UNAVAILABLE`). The co-managed profile still leaves out every billing
-document, product detail and everything AMP 2.8 to 2.12 added.
+document, product detail and everything AMP 2.8 to 2.13 added.
 
 **Record details.** AMP 2.10 adds the fields that clients, locations, contacts, tickets, comments, assets, projects,
 boards and the other carried records were missing, and tags, tag display rules, invoice custom fields and attribute
 definitions. The named values of a ticket (`attributes`) and of a client (`properties`) travel as `custom_field_values`.
 Only the tenant-owner profile writes any of this. A tag on a record that is deleted or not carried is left out.
+
+**What the audit log holds.** AMP 2.13 adds the log of recorded changes: when, who, what was done and to which record.
+An entry stays in when its record or its author was deleted, with the original ids. Entries about credentials, passwords,
+tokens and sign-in attempts never travel, and neither do technical ones. The finished export names the groups it held
+back with their numbers. The [dictionary](data-dictionary.md#audit-log-amp-213) lists what travels. To add an
+operation, review what it stores and name its fields in `auditEntryPolicy.ts`. `auditEntryWriters.test.ts` reads the
+source for new ones and fails until somebody decides. `ticket_audit_logs` travel as `work_activity`, and quotes, prepaid
+hours and stock have histories of their own. `extension_audit_logs` stay out.
+
+An export can carry only what was written down. These changes are not in the audit log today:
+
+- roles, permissions and who has which role
+- creating, deactivating and deleting users
+- creating and editing invoices in the app (changes through the API are recorded)
+- payments, refunds and applied credits (a reversed payment in connection with accounting, the expiry and the transfer
+  of credit are recorded)
+- creating, editing, ending and deleting contracts and their lines (automatic renewals are recorded)
+- creating, editing, merging and deleting clients and their billing settings (the tax-exempt switch, and what a workflow
+  did to a client, are recorded)
+- tax rates, tax regions and number sequences
 
 **Artifacts.** One repeatable-read snapshot feeds every requested format, so the counts in both
 artifacts always agree:
@@ -453,6 +484,7 @@ restorable in part, for the same reason:
 | Meetings | Ended, without a link to join |
 | Checklist rules, asset maintenance rules, time period rules, marketplace renewal rules | Switched off |
 | Workflow tasks and their history | Kept in the audit log only |
+| Audit log entries | Kept as history of the exported workspace, with the original time, name and ids |
 | Ticket comments scheduled for later | Cancelled (listed as a detail of the comments) |
 
 Nothing resumes the SLA clocks in bulk. One runs again when its ticket is moved to a status that does not pause the
@@ -655,7 +687,8 @@ block without one. The import keeps the balance and adds a finished purchase wit
 
 Packages before 2.10 have no record details and no tags. Such fields keep the default of this installation, and the
 review lists what the export left out. Export again with a current version to bring them. The same goes for contract
-templates and presets in packages before 2.11, and for marketplace pricing in packages before 2.12.
+templates and presets in packages before 2.11, for marketplace pricing in packages before 2.12, and for
+the audit log in packages before 2.13.
 
 There is no undo. A tenant whose import is given up on stays held until somebody resumes and confirms it.
 
@@ -722,16 +755,17 @@ Review the first report before running the second command. If its `notCarried`
 list is not empty, add `--accept-not-carried` once the source tenant agrees to it. Exit 2 means
 blocked. Check the version pair, limits, package counts, staged counts
 (including direct attachment files and associations), exclusions and domain
-diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.12 from
+diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.13 from
 `alga-export` 1.0.0 with files and complete financial tables is eligible.
-A package older than 2.12 is checked against the tables and columns of its own version.
+A package older than 2.13 is checked against the tables and columns of its own version.
 Package claims grant no authority. Versions 2.0–2.3 remain readable for
 compatible legacy operations. Upgrade an older destination or re-export from
 a compatible source. Never edit the manifest, strip records or remove exclusions.
 
 Expected exclusions cover the credential vault, provider state, cross-tenant
 stores, generated export or migration artifacts and roles managed by the system
-(`managed-roles-excluded`). A managed role, such as the co-managed Seat
+(`managed-roles-excluded`), and the audit entries that were held back
+(`audit-entries-withheld:…`). A managed role, such as the co-managed Seat
 Technician, belongs to the feature that created it: the destination reserves its
 name and creates it when that feature is set up. Its permissions and assignments
 stay out with it; the people who held it travel, inactive and without that role.
@@ -838,6 +872,13 @@ tasks: `audit_logs` rows with operation `amp_workflow_history_imported` keep the
 action, the states, the time, the author's name and the restored user it resolves
 to. The destination's `workflow_tasks` and `workflow_task_history` stay empty, and
 a later export carries the evidence again.
+
+Entries of the source's audit log are kept the same way, as `audit_logs` rows with operation
+`amp_audit_history_imported`. Such a row has the original time but no user, because nobody did this in the new
+workspace: not the admin who ran the import, and not the person of that name. The whole entry is in
+`details.amp_record`, and `details.amp_references` names the restored person and record. Features that read their own
+entries back, such as the history of an invoice, do not show them. A later export unwraps them, applies its own
+allow-list and carries them on.
 
 Require a completed job and a `transfer` report. Compare its identity counts
 and per-currency minor-unit totals with the original source. When the package holds stock or orders, `commerce` has their totals; `contractUsage` has those of buckets, prepaid hours, usage and discounts, `contractTemplates` counts templates and presets, and `marketplacePricing` counts pricing rules and what they wait for. Review contract

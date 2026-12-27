@@ -949,6 +949,55 @@ evidence whose service, client, contract or quantity link is gone.
 at most one is set. `conflict_reference` holds the value when it is a day or a plain word and not a record.
 Only closed issues and the evidence of finalized invoices are in a package.
 
+### Audit log (AMP 2.13)
+
+A tenant-owner export carries the audit log of recorded changes. The co-managed export has none of it.
+
+| `audit_entries` field | Meaning |
+| --- | --- |
+| `occurred_at` | When it happened, to the microsecond |
+| `operation` | What was done, as the source wrote it, for example `invoice_finalized` |
+| `record_type`, `record_source_id` | The kind of record and its id, as the source stored them. Always kept, also when the record is gone |
+| `record_entity`, `record_package_record_id` | The AMP table of that kind of record, when there is one, and the record itself, when it is in the package |
+| `actor_source_id`, `actor_name`, `actor_package_record_id` | The user id as stored, the name at the time of the export, and the person, when in the package. The name is empty when the user was deleted, and all three are when nobody but the system acted |
+| `changes`, `details` | What changed and the circumstances, as JSON. Only reviewed fields are in them |
+
+Ids inside `changes` and `details` stay the ids of the source. They match the `source_record_id` of other records in
+the package. The entries are in no particular order: sort them by `occurred_at`.
+
+An entry made by a workflow has the type `workflow_runs` and the id of the run. The client, quote, contract or invoice
+it changed is named in `changes`.
+
+The exporter works from an allow-list of operations and of their fields (`auditEntryPolicy.ts`). An operation that is
+not on it is held back.
+
+| `record_type` | Operations that travel |
+| --- | --- |
+| `invoices` | `invoice_finalized`, `invoice_unfinalized`, `invoice_deleted`, `invoice_tax_refreshed_external`, `bulk_invoice_operation`, and changes made through the API (`CREATE`, `UPDATE`) without replaced invoice lines |
+| `transactions` | `transaction_created`, `bulk_transaction_operation` |
+| `credit_tracking` | `credit_expiration`, `credit_expiration_update`, `credit_manual_expiration`, `credit_transfer`, `bulk_credit_operation` |
+| `client_contracts` | `contract_auto_renewal_extension` |
+| `clients` | `UPDATE` of the tax-exempt status |
+| `service_prices` | `service_price.price_book_row_detached`, `service_price.price_book_row_retired` |
+| `accounting_integrations` | Voids, payment reversals, exports, sync runs, mappings, connecting and disconnecting. Not: saved credentials |
+| `tenant_external_entity_mappings` | `CREATE`, `UPDATE`, `UNLINK` |
+| `tenant_settings` | `LOGIN_POLICY_CHANGED`, `TWO_FACTOR_ENROLLED_BY_POLICY` |
+| `scim_connections` | Connection created, switched on or off, users linked and unlinked. Not: token changes |
+| `algapay_invoice_delegations`, `algapay_reconciliation_discrepancies`, `algapay_command_outbox` | Withdrawals, renewals, reconciliations, resolved discrepancies and refund requests |
+| `workflow_runs` | `workflow_action:clients.create`, `.update`, `.archive`, `.delete`, `.duplicate` and `workflow_action:crm.convert_quote` |
+
+Up to three statements in `exclusions` have fixed ids. They say how many entries were held back, by group:
+
+- `audit-entries-withheld:security` (`secret`): the credential vault, passwords and sign-in, keys and connections,
+  event subscriptions of AI agents, payment methods, and downloads of import files
+- `audit-entries-withheld:other` (`deferred`): the rest of the workflow log, service request processing, board
+  notification rules, expired portal invitations, lookups in the accounting system, work shared with another
+  organization, and any operation nobody has reviewed yet
+- `audit-entries-withheld:details` (`deferred`): entries that travel without some of their fields
+
+A field whose name looks like a secret (`password`, `token`, `api_key` and the like) is left out at any depth, even from
+an entry that travels.
+
 ### Price book, cadence and work item fields
 
 | Entity | AMP fields |

@@ -119,6 +119,12 @@ six-entity roster above.
    (`AMP_TENANT_OWNER_TABLES`, `TENANT_OWNER_FIELDS`), so its content stays what it was. A core field can name a record
    that is applied later, such as an account manager; those links are set in a pass after all records. An unfinished
    SLA clock is restored paused, because a running one would escalate tickets by the time the move took.
+12. **The audit log travels by an allow-list, and arrives as history.** AMP 2.13 (2026-12-27) adds `audit_entries` for the
+   tenant owner. The log has many writers and some store whole request bodies, so operations and their fields are
+   listed, the default is to hold back, and a test reads the source for writers without a decision. An imported entry is an
+   inert row without a user: the product reads its own audit rows to decide things (`priceBooks.ts`), and an old event must
+   not count as one of the new workspace. It is the first record type that is read page by page to disk, because a log
+   outgrows the memory an export may use. Its entries are not sorted by time, which would need an index or a large sort.
 
 Export is served only through the capability-gated co-managed customer-admin surface (`co-managed:serves`). The
 tenant comes from the verified session. The package is written to private temporary disk and streamed from disk
