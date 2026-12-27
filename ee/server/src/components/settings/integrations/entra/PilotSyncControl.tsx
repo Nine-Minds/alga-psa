@@ -4,6 +4,7 @@ import React from 'react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getEntraConfirmedMappings,
@@ -236,25 +237,23 @@ export function PilotSyncControl({
   const selectedLabel = selected ? mappingLabel(selected, unnamedClientFallback) : '';
 
   return (
-    <div className="space-y-4" id="entra-pilot-control">
+    <div className="space-y-field" id="entra-pilot-control">
       <div className="space-y-2">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-[16rem] flex-1">
-            <CustomSelect
-              id="entra-pilot-client"
-              label={t('integrations.entra.pilot.clientLabel')}
-              value={selectedMappingKey}
-              onValueChange={(value) => {
-                setSelectedMappingKey(value);
-                setPreflight(null);
-              }}
-              options={mappings.map((mapping) => ({
-                value: mappingSelectionKey(mapping),
-                label: mappingLabel(mapping, unnamedClientFallback),
-              }))}
-              disabled={busy}
-            />
-          </div>
+        <SettingsRow>
+          <CustomSelect
+            id="entra-pilot-client"
+            label={t('integrations.entra.pilot.clientLabel')}
+            value={selectedMappingKey}
+            onValueChange={(value) => {
+              setSelectedMappingKey(value);
+              setPreflight(null);
+            }}
+            options={mappings.map((mapping) => ({
+              value: mappingSelectionKey(mapping),
+              label: mappingLabel(mapping, unnamedClientFallback),
+            }))}
+            disabled={busy}
+          />
           <Button
             id="entra-pilot-preflight"
             type="button"
@@ -266,7 +265,7 @@ export function PilotSyncControl({
               ? t('integrations.entra.pilot.actions.previewing')
               : t('integrations.entra.pilot.actions.preview')}
           </Button>
-        </div>
+        </SettingsRow>
 
         {selected && (selected.primaryDomain || selected.displayName || selectedIsSharedDirectory) ? (
           <div
@@ -310,7 +309,7 @@ export function PilotSyncControl({
         />
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
+      <SettingsRow className="items-center">
         <Button
           id="entra-pilot-sync"
           type="button"
@@ -337,7 +336,7 @@ export function PilotSyncControl({
             {t('integrations.entra.pilot.gateNote')}
           </span>
         ) : null}
-      </div>
+      </SettingsRow>
 
       {message ? (
         <p className="text-sm text-muted-foreground" id="entra-pilot-message">

@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowRight, Clock, ShieldAlert, Users } from 'lucide-rea
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { EntraSection } from './entra/EntraSection';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   dismissEntraQueueItem,
@@ -424,6 +425,8 @@ export default function EntraReconciliationQueue() {
       id="entra-reconciliation-queue"
       icon={Users}
       title={t('integrations.entra.reconciliation.title')}
+      description={t('integrations.entra.reconciliation.description')}
+      wide
       tone={totalOpenCount > 0 ? 'warning' : 'default'}
       action={
         <Button
@@ -452,10 +455,7 @@ export default function EntraReconciliationQueue() {
       {successMessage ? <p className="text-sm text-success">{successMessage}</p> : null}
 
       {activeCategoryCount > 1 ? (
-        <div
-          className="mb-3 flex flex-wrap gap-1.5"
-          id="entra-reconciliation-queue-filters"
-        >
+        <div className="flex flex-wrap gap-1.5" id="entra-reconciliation-queue-filters">
           <Button
             id="entra-queue-filter-all"
             type="button"
@@ -952,9 +952,9 @@ export default function EntraReconciliationQueue() {
                     ))}
                   </ul>
                 ) : null}
-                <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
+                <div className="mt-3 space-y-2">
                   {item.clientId ? (
-                    <p className="text-xs text-muted-foreground sm:col-span-3">
+                    <p className="text-xs text-muted-foreground">
                       {item.clientName
                         ? t('integrations.entra.reconciliation.scopedToNamedClient', {
                             client: item.clientName,
@@ -962,53 +962,55 @@ export default function EntraReconciliationQueue() {
                         : t('integrations.entra.reconciliation.scopedToMappedClient')}
                     </p>
                   ) : null}
-                  <ContactPicker
-                    id={`entra-queue-existing-contact-${item.queueItemId}`}
-                    contacts={
-                      item.clientId ? contactsByClient.get(item.clientId) || [] : allContacts
-                    }
-                    value={existingContactIdByItem[item.queueItemId] || ''}
-                    onValueChange={(val) => {
-                      setExistingContactIdByItem((current) => ({
-                        ...current,
-                        [item.queueItemId]: val,
-                      }));
-                    }}
-                    placeholder={t('integrations.entra.reconciliation.contactPicker.placeholder')}
-                    label={t('integrations.entra.reconciliation.contactPicker.label')}
-                    buttonWidth="full"
-                    onAddNew={() => setQuickAddItem(item)}
-                  />
-                  <Button
-                    id={`entra-queue-resolve-existing-${item.queueItemId}`}
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={resolvingItemId === item.queueItemId}
-                    onClick={() => void handleResolveExisting(item)}
-                  >
-                    {t('integrations.entra.reconciliation.actions.resolveExisting')}
-                  </Button>
-                  <Button
-                    id={`entra-queue-resolve-new-${item.queueItemId}`}
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={resolvingItemId === item.queueItemId}
-                    onClick={() => void handleResolveNew(item)}
-                  >
-                    {t('integrations.entra.reconciliation.actions.resolveNew')}
-                  </Button>
-                  <Button
-                    id={`entra-queue-dismiss-${item.queueItemId}`}
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={resolvingItemId === item.queueItemId}
-                    onClick={() => void handleDismiss(item)}
-                  >
-                    {t('integrations.entra.reconciliation.actions.dismiss')}
-                  </Button>
+                  <SettingsRow>
+                    <ContactPicker
+                      id={`entra-queue-existing-contact-${item.queueItemId}`}
+                      contacts={
+                        item.clientId ? contactsByClient.get(item.clientId) || [] : allContacts
+                      }
+                      value={existingContactIdByItem[item.queueItemId] || ''}
+                      onValueChange={(val) => {
+                        setExistingContactIdByItem((current) => ({
+                          ...current,
+                          [item.queueItemId]: val,
+                        }));
+                      }}
+                      placeholder={t('integrations.entra.reconciliation.contactPicker.placeholder')}
+                      label={t('integrations.entra.reconciliation.contactPicker.label')}
+                      buttonWidth="full"
+                      onAddNew={() => setQuickAddItem(item)}
+                    />
+                    <Button
+                      id={`entra-queue-resolve-existing-${item.queueItemId}`}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={resolvingItemId === item.queueItemId}
+                      onClick={() => void handleResolveExisting(item)}
+                    >
+                      {t('integrations.entra.reconciliation.actions.resolveExisting')}
+                    </Button>
+                    <Button
+                      id={`entra-queue-resolve-new-${item.queueItemId}`}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={resolvingItemId === item.queueItemId}
+                      onClick={() => void handleResolveNew(item)}
+                    >
+                      {t('integrations.entra.reconciliation.actions.resolveNew')}
+                    </Button>
+                    <Button
+                      id={`entra-queue-dismiss-${item.queueItemId}`}
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={resolvingItemId === item.queueItemId}
+                      onClick={() => void handleDismiss(item)}
+                    >
+                      {t('integrations.entra.reconciliation.actions.dismiss')}
+                    </Button>
+                  </SettingsRow>
                 </div>
               </div>
             ))}

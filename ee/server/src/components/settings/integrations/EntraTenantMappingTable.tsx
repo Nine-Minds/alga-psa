@@ -3,6 +3,7 @@
 import React from 'react';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getEntraMappingPreview, confirmEntraMappings, listEntraMappingGroups } from '@alga-psa/integrations/actions';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
@@ -653,7 +654,7 @@ export function EntraTenantMappingTable({
       render: (_value, row) => (
         <input
           id={`entra-default-role-${row.managedTenantId}`}
-          className="h-control w-32 rounded-md border border-input bg-background px-2 text-sm"
+          className="h-control w-full rounded-md border border-input bg-background px-2 text-sm"
           disabled={!row.selectedClientId || row.isSkipped}
           value={row.selectedDefaultRoleName || ''}
           onChange={(event) => updateDefaultRoleName(row.managedTenantId, event.target.value)}
@@ -696,36 +697,34 @@ export function EntraTenantMappingTable({
   ];
 
   return (
-    <div className="space-y-3" id="entra-mapping-table">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <div className="flex flex-wrap gap-2">
-          <Button
-            id="entra-confirm-selected-mappings"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void handleConfirmSelectedMappings()}
-            disabled={loading || confirmingMappings || mappingsToConfirm.length === 0}
-          >
-            {confirmingMappings
-              ? t('integrations.entra.tenantMapping.actions.confirming')
-              : t('integrations.entra.tenantMapping.actions.confirmSelected')}
-          </Button>
-          <Button
-            id="entra-preselect-exact-matches"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handlePreselectExactMatches}
-            disabled={loading}
-          >
-            {t('integrations.entra.tenantMapping.actions.preselectExact')}
-          </Button>
-          <Button id="entra-mapping-refresh" type="button" variant="outline" size="sm" onClick={loadPreview} disabled={loading}>
-            {t('integrations.entra.tenantMapping.actions.refresh')}
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-field" id="entra-mapping-table">
+      <SettingsRow>
+        <Button
+          id="entra-confirm-selected-mappings"
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void handleConfirmSelectedMappings()}
+          disabled={loading || confirmingMappings || mappingsToConfirm.length === 0}
+        >
+          {confirmingMappings
+            ? t('integrations.entra.tenantMapping.actions.confirming')
+            : t('integrations.entra.tenantMapping.actions.confirmSelected')}
+        </Button>
+        <Button
+          id="entra-preselect-exact-matches"
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handlePreselectExactMatches}
+          disabled={loading}
+        >
+          {t('integrations.entra.tenantMapping.actions.preselectExact')}
+        </Button>
+        <Button id="entra-mapping-refresh" type="button" variant="outline" size="sm" onClick={loadPreview} disabled={loading}>
+          {t('integrations.entra.tenantMapping.actions.refresh')}
+        </Button>
+      </SettingsRow>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {confirmFeedback ? <p className="text-sm text-muted-foreground">{confirmFeedback}</p> : null}
