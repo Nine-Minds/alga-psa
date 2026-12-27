@@ -68,6 +68,9 @@
       "name": "Comments"
     },
     {
+      "name": "Contact Groups"
+    },
+    {
       "name": "Contacts"
     },
     {
@@ -421,6 +424,7 @@
           "project.task.completed",
           "project.task.unassigned",
           "project.task.deleted",
+          "project.task.checklist.updated",
           "project.task.comment.added",
           "project.task.comment.updated",
           "project.task.comment.deleted",
@@ -812,6 +816,35 @@
               "null"
             ]
           },
+          "origin": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "ui",
+                  "api_key",
+                  "service_principal",
+                  "workflow",
+                  "inbound_webhook",
+                  "inbound_email",
+                  "integration",
+                  "system"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "The API key, service principal, workflow, inbound webhook or email provider, where one applies."
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "description": "Which door this change came through; null when unknown. Always present, whatever payload_fields or payload_mode says."
+          },
           "tags": {
             "type": "array",
             "items": {
@@ -837,7 +870,8 @@
           }
         },
         "required": [
-          "ticket_id"
+          "ticket_id",
+          "origin"
         ]
       },
       "TicketWebhookChangeEntryV1": {
@@ -9781,6 +9815,19 @@
           "id"
         ]
       },
+      "RemoveContractLineQuery": {
+        "type": "object",
+        "properties": {
+          "discard_unbilled_periods": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ],
+            "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good."
+          }
+        }
+      },
       "ClientListQuery": {
         "type": "object",
         "properties": {
@@ -11047,6 +11094,26 @@
           "is_active"
         ]
       },
+      "ContactGroupLink": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "limits_portal_visibility": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "group_id",
+          "name",
+          "limits_portal_visibility"
+        ]
+      },
       "ContactResource": {
         "type": "object",
         "properties": {
@@ -11245,6 +11312,33 @@
             "items": {
               "$ref": "#/components/schemas/ContactLocationLink"
             }
+          },
+          "contact_groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContactGroupLink"
+            },
+            "description": "Contact groups the contact is in. Read-only here: change them through /api/v1/contacts/{id}/contact-groups."
+          },
+          "removedGroups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "group_id",
+                "name"
+              ]
+            },
+            "description": "On an update that changes client_id: the groups of the previous client the contact was taken out of."
           },
           "avatarUrl": {
             "type": [
@@ -13612,6 +13706,710 @@
           "data"
         ]
       },
+      "ContactGroupClientParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client UUID from clients.client_id."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "ContactGroupParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client UUID from clients.client_id."
+          },
+          "groupId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Contact group UUID; the group must belong to the client in the path."
+          }
+        },
+        "required": [
+          "id",
+          "groupId"
+        ]
+      },
+      "ContactGroupMemberParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client UUID from clients.client_id."
+          },
+          "groupId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Contact group UUID; the group must belong to the client in the path."
+          },
+          "contactId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "contacts.contact_name_id of the member."
+          }
+        },
+        "required": [
+          "id",
+          "groupId",
+          "contactId"
+        ]
+      },
+      "ContactGroupContactParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "contacts.contact_name_id."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "ContactGroupDeleteQuery": {
+        "type": "object",
+        "properties": {
+          "force": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ],
+            "description": "true deletes a group that is still in use."
+          }
+        }
+      },
+      "ContactGroupCreateBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Unique among the groups of the client."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limits_portal_visibility": {
+            "type": "boolean",
+            "description": "true: the group limits what its members see in the client portal to its boards and scopes. false: it only names a set of people. board_ids and the ticket, asset and project scopes sent for a group that does not limit are not stored."
+          },
+          "ticket_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact"
+            ],
+            "description": "client: every ticket of the client on the group's boards. contact: only the member's own tickets."
+          },
+          "asset_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact"
+            ],
+            "description": "client: every asset of the client. contact: only the member's own assets."
+          },
+          "project_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact"
+            ],
+            "description": "client: every project of the client. contact: only the member's own projects."
+          },
+          "service_request_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact",
+              "group"
+            ],
+            "description": "Whose service requests the members see in the client portal. contact (the default for a new group): their own and those of their direct and indirect reports. group: also those of the other members of this group. client: every service request of the client. Stored and applied whether or not the group limits portal visibility."
+          },
+          "board_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 500,
+            "description": "Boards whose tickets the group shows. None: the group shows no tickets."
+          },
+          "contact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 500,
+            "description": "First members; all of the client in the path."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "ContactGroupUpdateBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Unique among the groups of the client."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limits_portal_visibility": {
+            "type": "boolean",
+            "description": "true: the group limits what its members see in the client portal to its boards and scopes. false: it only names a set of people. board_ids and the ticket, asset and project scopes sent for a group that does not limit are not stored."
+          },
+          "ticket_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact"
+            ],
+            "description": "client: every ticket of the client on the group's boards. contact: only the member's own tickets."
+          },
+          "asset_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact"
+            ],
+            "description": "client: every asset of the client. contact: only the member's own assets."
+          },
+          "project_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact"
+            ],
+            "description": "client: every project of the client. contact: only the member's own projects."
+          },
+          "service_request_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact",
+              "group"
+            ],
+            "description": "Whose service requests the members see in the client portal. contact (the default for a new group): their own and those of their direct and indirect reports. group: also those of the other members of this group. client: every service request of the client. Stored and applied whether or not the group limits portal visibility."
+          },
+          "board_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 500,
+            "description": "Boards whose tickets the group shows. None: the group shows no tickets."
+          }
+        },
+        "description": "An omitted field keeps its stored value; board_ids replaces the whole set."
+      },
+      "ContactGroupAddMembersBody": {
+        "type": "object",
+        "properties": {
+          "contact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "contact_ids"
+        ]
+      },
+      "ContactGroupReplaceMembersBody": {
+        "type": "object",
+        "properties": {
+          "contact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "contact_ids"
+        ]
+      },
+      "ContactGroupsOfContactBody": {
+        "type": "object",
+        "properties": {
+          "group_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "group_ids"
+        ]
+      },
+      "ContactGroupMember": {
+        "type": "object",
+        "properties": {
+          "contact_name_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_inactive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contact_name_id",
+          "full_name",
+          "email",
+          "is_inactive"
+        ]
+      },
+      "ContactGroupResource": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "client_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limits_portal_visibility": {
+            "type": "boolean"
+          },
+          "ticket_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact"
+            ]
+          },
+          "asset_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact"
+            ]
+          },
+          "project_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact"
+            ]
+          },
+          "service_request_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact",
+              "group"
+            ]
+          },
+          "boards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "board_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "board_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "board_id",
+                "board_name"
+              ]
+            }
+          },
+          "member_count": {
+            "type": "integer",
+            "description": "All members, including contacts the caller may not see."
+          }
+        },
+        "required": [
+          "group_id",
+          "client_id",
+          "name",
+          "description",
+          "limits_portal_visibility",
+          "ticket_scope",
+          "asset_scope",
+          "project_scope",
+          "service_request_scope",
+          "boards",
+          "member_count"
+        ]
+      },
+      "ContactGroupWithMembersResource": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "client_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limits_portal_visibility": {
+            "type": "boolean"
+          },
+          "ticket_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact"
+            ]
+          },
+          "asset_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact"
+            ]
+          },
+          "project_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact"
+            ]
+          },
+          "service_request_scope": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contact",
+              "group"
+            ]
+          },
+          "boards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "board_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "board_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "board_id",
+                "board_name"
+              ]
+            }
+          },
+          "member_count": {
+            "type": "integer",
+            "description": "All members, including contacts the caller may not see."
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContactGroupMember"
+            }
+          }
+        },
+        "required": [
+          "group_id",
+          "client_id",
+          "name",
+          "description",
+          "limits_portal_visibility",
+          "ticket_scope",
+          "asset_scope",
+          "project_scope",
+          "service_request_scope",
+          "boards",
+          "member_count",
+          "members"
+        ]
+      },
+      "ContactGroupOfContact": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "limits_portal_visibility": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "group_id",
+          "name",
+          "limits_portal_visibility"
+        ]
+      },
+      "ContactGroupApiError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {}
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "ContactGroupInUseError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "limits_portal_visibility": {
+                    "type": "boolean"
+                  },
+                  "service_request_scope": {
+                    "type": "string",
+                    "enum": [
+                      "client",
+                      "contact",
+                      "group"
+                    ],
+                    "description": "group or client: members lose access to the service requests the group shared."
+                  },
+                  "members": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "contact_name_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "full_name": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "contact_name_id",
+                        "full_name",
+                        "email"
+                      ]
+                    }
+                  },
+                  "hidden_member_count": {
+                    "type": "integer",
+                    "description": "Members the caller may not see."
+                  },
+                  "service_requests": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "definition_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "left_without_audience": {
+                          "type": "boolean",
+                          "description": "true: the form would be offered to nobody once the group is gone."
+                        }
+                      },
+                      "required": [
+                        "definition_id",
+                        "name",
+                        "left_without_audience"
+                      ]
+                    }
+                  },
+                  "ticket_count": {
+                    "type": "integer",
+                    "description": "Tickets shared with the group, open and closed."
+                  }
+                },
+                "required": [
+                  "limits_portal_visibility",
+                  "service_request_scope",
+                  "members",
+                  "hidden_member_count",
+                  "service_requests",
+                  "ticket_count"
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "ContactGroupEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ContactGroupWithMembersResource"
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ContactGroupListEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContactGroupResource"
+            }
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ContactGroupMemberListEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContactGroupMember"
+            }
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ContactGroupsOfContactEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContactGroupOfContact"
+            }
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "ClientInvoiceCopyRecipientsParams": {
         "type": "object",
         "properties": {
@@ -14159,7 +14957,7 @@
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "Template UUID from plan_templates.template_id."
+            "description": "Template UUID: a Contract Line Preset, contract_line_presets.preset_id."
           }
         },
         "required": [
@@ -14294,12 +15092,12 @@
           "period_start": {
             "type": "string",
             "format": "date-time",
-            "description": "Defaults to now minus 30 days when omitted."
+            "description": "Start of the window, inclusive. Defaults to 30 days before period_end."
           },
           "period_end": {
             "type": "string",
             "format": "date-time",
-            "description": "Defaults to now when omitted."
+            "description": "End of the window, exclusive. Defaults to now. Must be after period_start."
           }
         }
       },
@@ -14833,9 +15631,6 @@
             "minLength": 1,
             "maxLength": 255
           },
-          "template_description": {
-            "type": "string"
-          },
           "contract_line_type": {
             "type": "string",
             "enum": [
@@ -14855,6 +15650,11 @@
               "annually"
             ]
           },
+          "base_rate": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Recurring rate in minor units (cents). Fixed templates only."
+          },
           "default_services": {
             "type": "array",
             "items": {
@@ -14871,25 +15671,24 @@
                     "Hourly",
                     "Usage",
                     "Bucket"
-                  ]
+                  ],
+                  "description": "Optional; must equal contract_line_type when sent."
                 },
                 "default_rate": {
-                  "type": "number",
-                  "minimum": 0
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Rate in minor units (cents). Required on Hourly templates; otherwise omit it to follow the catalog price."
                 },
                 "quantity": {
-                  "type": "number",
+                  "type": "integer",
                   "minimum": 1
                 }
               },
               "required": [
-                "service_id",
-                "configuration_type"
+                "service_id"
               ]
-            }
-          },
-          "is_public": {
-            "type": "boolean"
+            },
+            "description": "Each service can be listed once."
           }
         },
         "required": [
@@ -14906,10 +15705,16 @@
             "format": "uuid",
             "description": "Optional; the template id is taken from the path {id} and overrides this field when both are present."
           },
+          "contract_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client contract the new line is added to, from contracts.contract_id. Contract templates are refused."
+          },
           "contract_line_name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "description": "Defaults to the template name."
           },
           "modify_rates": {
             "type": "object",
@@ -14920,7 +15725,8 @@
               "fixed_adjustment": {
                 "type": "number"
               }
-            }
+            },
+            "description": "Adjusts the base rate and the service rates stored on the template, percentage first. Bucket overage rates and prepaid block prices are copied unchanged, and a rate that follows the catalog keeps following it."
           },
           "override_services": {
             "type": "array",
@@ -14933,21 +15739,31 @@
                 },
                 "custom_rate": {
                   "type": "number",
-                  "minimum": 0
+                  "minimum": 0,
+                  "description": "Used as sent; modify_rates does not apply to it."
                 },
                 "quantity": {
-                  "type": "number",
+                  "type": "integer",
                   "minimum": 1
                 }
               },
               "required": [
                 "service_id"
               ]
-            }
+            },
+            "description": "Services must be on the template; each can be listed once."
+          },
+          "divergent_frequency_resolution": {
+            "type": "string",
+            "enum": [
+              "contract-cadence",
+              "client-period"
+            ],
+            "description": "Required when the template invoices on the client billing schedule at a frequency other than the client billing cycle."
           }
         },
         "required": [
-          "contract_line_name"
+          "contract_id"
         ]
       },
       "ContractLineApiSuccess": {
@@ -14972,6 +15788,221 @@
                   "additionalProperties": {}
                 }
               }
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "timestamp": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "timestamp",
+              "version"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "ContractLineUsageMetricsResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "period_start": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "period_end": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "billable_usage": {
+                "type": "number",
+                "description": "Billable minutes of the time entries logged against the line that start in the window."
+              },
+              "usage_by_service": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "description": "billable_usage by service_id."
+              },
+              "usage_by_user": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "description": "billable_usage by user_id."
+              },
+              "bucket_minutes_used": {
+                "type": "number",
+                "description": "Minutes used from the buckets of hours of this line, for usage periods that start in the window. Overlaps billable_usage; do not add the two."
+              },
+              "overage_usage": {
+                "type": "number",
+                "description": "Minutes used beyond the included hours of those buckets."
+              }
+            },
+            "required": [
+              "period_start",
+              "period_end",
+              "billable_usage",
+              "usage_by_service",
+              "usage_by_user",
+              "bucket_minutes_used",
+              "overage_usage"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "timestamp": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "timestamp",
+              "version"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "ContractLineTemplateResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "template_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "template_name": {
+                "type": "string"
+              },
+              "contract_line_type": {
+                "type": "string",
+                "enum": [
+                  "Fixed",
+                  "Hourly",
+                  "Usage"
+                ]
+              },
+              "billing_frequency": {
+                "type": "string",
+                "enum": [
+                  "weekly",
+                  "bi-weekly",
+                  "monthly",
+                  "quarterly",
+                  "semi-annually",
+                  "annually"
+                ]
+              },
+              "base_rate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "default_services": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "service_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "service_name": {
+                      "type": "string"
+                    },
+                    "configuration_type": {
+                      "type": "string",
+                      "enum": [
+                        "Fixed",
+                        "Hourly",
+                        "Usage",
+                        "Bucket"
+                      ]
+                    },
+                    "default_rate": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "quantity": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "service_id",
+                    "service_name",
+                    "configuration_type",
+                    "default_rate",
+                    "quantity"
+                  ]
+                }
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "tenant": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "template_id",
+              "template_name",
+              "contract_line_type",
+              "billing_frequency",
+              "base_rate",
+              "default_services",
+              "created_at",
+              "updated_at",
+              "tenant"
             ]
           },
           "meta": {
@@ -18637,6 +19668,19 @@
         "required": [
           "id"
         ]
+      },
+      "CompanyContractLineRemoveQuery": {
+        "type": "object",
+        "properties": {
+          "discard_unbilled_periods": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ],
+            "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good."
+          }
+        }
       },
       "XeroClientExportQuery": {
         "type": "object",
@@ -23925,6 +24969,8 @@
                     "task_counts",
                     "comment",
                     "comment_id",
+                    "checklist",
+                    "checklist_items",
                     "previous_assigned_to",
                     "task_id",
                     "phase_id",
@@ -24120,7 +25166,7 @@
                 }
               }
             },
-            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
           },
           "payload_transformation": {
             "type": "object",
@@ -24504,6 +25550,8 @@
                     "task_counts",
                     "comment",
                     "comment_id",
+                    "checklist",
+                    "checklist_items",
                     "previous_assigned_to",
                     "task_id",
                     "phase_id",
@@ -24699,7 +25747,7 @@
                 }
               }
             },
-            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
           },
           "payload_transformation": {
             "type": [
@@ -28518,6 +29566,11 @@
             "type": "string",
             "description": "Comma-separated response fields. Accepts ticket_id, ticket_number, title, status_id, status_name, status_is_closed, priority_name, assigned_to_name, client_name, contact_name, updated_at, entered_at, closed_at, latest_activity_at, tags, master_ticket_id, bundle_master_ticket_number, bundle_child_count, or the mobile_list preset. Unknown names are rejected with 400."
           },
+          "contact_group_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only tickets shared with this contact group."
+          },
           "search": {
             "type": "string"
           },
@@ -28660,6 +29713,14 @@
           "client_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "contact_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A contact group of the ticket’s client (GET /api/v1/clients/{id}/contact-groups), shared with in addition to the requester. A group of another client is refused with 400."
           },
           "board_id": {
             "type": "string",
@@ -28846,6 +29907,14 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "contact_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A contact group of the ticket’s client (GET /api/v1/clients/{id}/contact-groups), shared with in addition to the requester. A group of another client is refused with 400. Null removes it. Changing client_id removes the previous group unless this names one of the new client."
           },
           "status_id": {
             "type": "string",
@@ -35441,7 +36510,7 @@
                     "null"
                   ],
                   "format": "uuid",
-                  "description": "Catalog item. Send this or product, not both."
+                  "description": "Catalog item. Send exactly one of service_id, product and custom."
                 },
                 "product": {
                   "type": [
@@ -35504,6 +36573,13 @@
                   ],
                   "additionalProperties": false,
                   "description": "A product to find in the catalog, or to create when options.create_missing_products is true."
+                },
+                "custom": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ],
+                  "description": "A free-text line (labour, a setup fee) that is no catalog item. Not on a recurring line. It stays on the accepted quote."
                 },
                 "description": {
                   "type": "string",
@@ -35621,6 +36697,70 @@
             "minItems": 1,
             "maxItems": 500
           },
+          "discount": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "percentage"
+                    ]
+                  },
+                  "percentage": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 100
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "type",
+                  "percentage"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "fixed"
+                    ]
+                  },
+                  "amount": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Integer in minor units (e.g. cents) of the quote currency. Off the whole order."
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "type",
+                  "amount"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Discount on the whole order, spread over its lines on top of their own discounts."
+          },
           "options": {
             "type": "object",
             "properties": {
@@ -35640,7 +36780,34 @@
                   "null"
                 ],
                 "format": "uuid",
-                "description": "Required with ticket_materials. Needs ticket:update and access to the ticket."
+                "description": "With ticket_materials, send this or new_ticket. Needs ticket:update and access to the ticket."
+              },
+              "new_ticket": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "board_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "An active board. Its default status and priority are used."
+                  },
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "description": "Defaults to the title of the order."
+                  }
+                },
+                "required": [
+                  "board_id"
+                ],
+                "additionalProperties": false,
+                "description": "With ticket_materials, open a ticket for this order and add the materials there. The contact is not notified. Needs ticket:create."
               },
               "project_id": {
                 "type": [
@@ -35708,6 +36875,25 @@
           },
           "reason": {
             "type": "string"
+          },
+          "refusal": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "open_commitments"
+                ]
+              },
+              "count": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "code",
+              "count"
+            ],
+            "description": "With close_gate_refused: what has to be settled before the opportunity can be won. Absent when the gate gives only a reason."
           }
         },
         "required": [
@@ -35863,6 +37049,26 @@
                   "so_id",
                   "so_number"
                 ]
+              },
+              "ticket": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "ticket_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "ticket_number": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ticket_id",
+                  "ticket_number"
+                ],
+                "description": "The ticket opened for options.new_ticket."
               },
               "materials": {
                 "type": "array",
@@ -57838,7 +59044,7 @@
     "/api/v1/clients/{id}/contacts": {
       "get": {
         "summary": "List contacts for client",
-        "description": "Returns paginated contacts filtered by client_id after client existence check. Each row carries work_arrangement and locations[]; accepts the same location_id and work_arrangement filters as /api/v1/contacts (a client_id in the query is ignored — the path wins).",
+        "description": "Returns paginated contacts filtered by client_id after client existence check. Each row carries work_arrangement, locations[] and contact_groups[]; accepts the same location_id and work_arrangement filters as /api/v1/contacts (a client_id in the query is ignored — the path wins).",
         "tags": [
           "Clients"
         ],
@@ -59370,7 +60576,7 @@
     "/api/v1/contacts": {
       "get": {
         "summary": "List contacts",
-        "description": "Inherited ApiBaseController list route for contacts. Each row carries work_arrangement (on_site | hybrid | remote) and locations[] — the client locations the person works at, primary first, with the address fields read through from the client. Filterable by location_id (contacts linked to that location in any role) and work_arrangement.",
+        "description": "Inherited ApiBaseController list route for contacts. Each row carries work_arrangement (on_site | hybrid | remote), contact_groups[] and locations[] — the client locations the person works at, primary first, with the address fields read through from the client. Filterable by location_id (contacts linked to that location in any role) and work_arrangement.",
         "tags": [
           "Contacts"
         ],
@@ -59707,7 +60913,7 @@
     "/api/v1/contacts/{id}": {
       "get": {
         "summary": "Get contact",
-        "description": "Inherited ApiBaseController get route for one contact_name_id. Carries work_arrangement and locations[] (location_id, location_name, is_primary, is_active and the address fields); an unlinked contact returns an empty array.",
+        "description": "Inherited ApiBaseController get route for one contact_name_id. Carries work_arrangement, contact_groups[] and locations[] (location_id, location_name, is_primary, is_active and the address fields); an unlinked contact returns an empty array.",
         "tags": [
           "Contacts"
         ],
@@ -59801,7 +61007,7 @@
       },
       "put": {
         "summary": "Update contact",
-        "description": "Inherited ApiBaseController update route for one contact_name_id. work_arrangement and locations[] behave as on create; locations omitted leaves the links untouched, an empty array removes them all, and changing client_id removes them (a location never crosses clients). A different email replaces the primary address and drops the old one unless it is re-sent in additional_email_addresses (sending one of the contact's own additional addresses with no additional_email_addresses in the body promotes it and keeps the old primary as an additional row, leaving the contact's other addresses alone); an address already used by another contact is refused.",
+        "description": "Inherited ApiBaseController update route for one contact_name_id. work_arrangement and locations[] behave as on create; locations omitted leaves the links untouched, an empty array removes them all, and changing client_id removes them (a location never crosses clients). Changing client_id also takes the contact out of its contact groups; removedGroups names them. A different email replaces the primary address and drops the old one unless it is re-sent in additional_email_addresses (sending one of the contact's own additional addresses with no additional_email_addresses in the body promotes it and keeps the old primary as an additional row, leaving the contact's other addresses alone); an address already used by another contact is refused.",
         "tags": [
           "Contacts"
         ],
@@ -60193,7 +61399,7 @@
     "/api/v1/contacts/search": {
       "get": {
         "summary": "Search contacts",
-        "description": "Runs advanced contact search with explicit API-key auth and contact:read permission check. Rows carry work_arrangement and locations[] like the list response.",
+        "description": "Runs advanced contact search with explicit API-key auth and contact:read permission check. Rows carry work_arrangement, locations[] and contact_groups[] like the list response.",
         "tags": [
           "Contacts"
         ],
@@ -60494,7 +61700,7 @@
     "/api/v1/client-contract-lines": {
       "get": {
         "summary": "List client contract lines",
-        "description": "Lists client contract lines — contract_lines rows that belong to client contracts (joined via contract_id), with the owning client_id and client_contract_id surfaced. Supports client_id, contract_line_id, service_category, is_active, has_custom_rate, and start/end-date-range filters plus page/limit pagination. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+        "description": "Lists client contract lines — contract_lines rows that belong to client contracts (joined via contract_id), with the owning client_id and client_contract_id surfaced. Supports client_id, contract_line_id, service_category, is_active, has_custom_rate, and start/end-date-range filters plus page/limit pagination. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:read.",
         "tags": [
           "Client Contract Lines"
         ],
@@ -60721,6 +61927,16 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientContactApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unhandled failure.",
             "content": {
@@ -60735,7 +61951,7 @@
       },
       "post": {
         "summary": "Assign contract line to client",
-        "description": "Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+        "description": "Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:create.",
         "tags": [
           "Client Contract Lines"
         ],
@@ -60795,6 +62011,16 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:create is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientContactApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unhandled assignment failure.",
             "content": {
@@ -60811,7 +62037,7 @@
     "/api/v1/client-contract-lines/{id}": {
       "delete": {
         "summary": "Unassign contract line from client",
-        "description": "Deactivates the client-owned contract line for the provided id. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+        "description": "A contract line can be removed on and after the date it is invoiced through, once every service period with a fee that has ended is invoiced; an invoice of any status counts, so delete a draft first to remove a line it bills ahead. To remove a line without invoicing its finished periods, send discard_unbilled_periods=true: their fees are given up for good. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire. Removing a line that is already inactive answers 204 and changes nothing. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:delete.",
         "tags": [
           "Client Contract Lines"
         ],
@@ -60836,6 +62062,20 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good."
+            },
+            "required": false,
+            "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good.",
+            "name": "discard_unbilled_periods",
+            "in": "query"
           }
         ],
         "responses": {
@@ -60843,7 +62083,7 @@
             "description": "Client contract line unassigned."
           },
           "400": {
-            "description": "Invalid assignment id format.",
+            "description": "Invalid assignment id format or query parameter.",
             "content": {
               "application/json": {
                 "schema": {
@@ -60862,8 +62102,38 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:delete is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientContactApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client contract line not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientContactApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing was changed. error.details.reason is INVOICED_THROUGH (the line is invoiced through error.details.date), UNBILLED_PERIODS (service periods with a fee that ended by error.details.date are not invoiced), ACTIVE_BUCKET_USAGE (its bucket of hours has usage in a period that ends on error.details.date) or SHARED_BY_ASSIGNMENTS (its contract has more than one active assignment for this client).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientContactApiError"
+                }
+              }
+            }
+          },
           "500": {
-            "description": "Unassignment failure.",
+            "description": "Unexpected failure.",
             "content": {
               "application/json": {
                 "schema": {
@@ -61075,6 +62345,1240 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/{id}/contact-groups": {
+      "get": {
+        "summary": "List contact groups of a client",
+        "description": "Returns the client's contact groups by name, with boards, scopes, whether each group limits portal visibility, and the member count.",
+        "tags": [
+          "Contact Groups"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "contact",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contact groups returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupListEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id format.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied for contact read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client not found, or outside the caller's client scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected contact group failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a contact group",
+        "description": "Creates a contact group for the client, optionally with its first members. A contact can be in several groups. In the client portal a contact in several limiting groups sees what each of them grants; groups that do not limit restrict nothing. service_request_scope applies to every group, limiting or not, and the groups add up.",
+        "tags": [
+          "Contact Groups"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "contact",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactGroupCreateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Contact group created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id or payload, or an id in the payload is not of this client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied for contact update.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client not found, or outside the caller's client scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The client already has a contact group with this name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected contact group failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/{id}/contact-groups/{groupId}": {
+      "get": {
+        "summary": "Get a contact group",
+        "description": "Returns one contact group with its boards and the members the caller may see.",
+        "tags": [
+          "Contact Groups"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "contact",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contact group UUID; the group must belong to the client in the path."
+            },
+            "required": true,
+            "description": "Contact group UUID; the group must belong to the client in the path.",
+            "name": "groupId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contact group returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id format.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied for contact read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client or contact group not found, or outside the caller's client scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected contact group failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update a contact group",
+        "description": "Updates a contact group. Members are managed through its members endpoints. While limits_portal_visibility is off, stored boards and scopes are kept unchanged and apply again once it is switched back on.",
+        "tags": [
+          "Contact Groups"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "contact",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contact group UUID; the group must belong to the client in the path."
+            },
+            "required": true,
+            "description": "Contact group UUID; the group must belong to the client in the path.",
+            "name": "groupId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactGroupUpdateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Contact group updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id or payload, or an id in the payload is not of this client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied for contact update.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client or contact group not found, or outside the caller's client scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The client already has a contact group with this name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected contact group failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a contact group",
+        "description": "Deletes a contact group. A group with members, on tickets, or named by a service request audience is refused with 409 and what the delete would touch unless force=true; then members leave the group, and the tickets and the audience drop it. Members of a deleted limiting group can see more in the client portal, except for service requests: they no longer see those the group shared.",
+        "tags": [
+          "Contact Groups"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "contact",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contact group UUID; the group must belong to the client in the path."
+            },
+            "required": true,
+            "description": "Contact group UUID; the group must belong to the client in the path.",
+            "name": "groupId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true deletes a group that is still in use."
+            },
+            "required": false,
+            "description": "true deletes a group that is still in use.",
+            "name": "force",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Contact group deleted."
+          },
+          "400": {
+            "description": "Invalid id format.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied for contact update.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client or contact group not found, or outside the caller's client scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The group is in use; repeat with force=true to delete it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupInUseError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected contact group failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/{id}/contact-groups/{groupId}/members": {
+      "get": {
+        "summary": "List members of a contact group",
+        "description": "Returns the members the caller may see, by name.",
+        "tags": [
+          "Contact Groups"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "contact",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contact group UUID; the group must belong to the client in the path."
+            },
+            "required": true,
+            "description": "Contact group UUID; the group must belong to the client in the path.",
+            "name": "groupId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Members returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupMemberListEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id format.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied for contact read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client or contact group not found, or outside the caller's client scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected contact group failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add members to a contact group",
+        "description": "Adds contacts of the client to the group and returns its members. Contacts stay in their other groups, and one that is already a member changes nothing.",
+        "tags": [
+          "Contact Groups"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "contact",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contact group UUID; the group must belong to the client in the path."
+            },
+            "required": true,
+            "description": "Contact group UUID; the group must belong to the client in the path.",
+            "name": "groupId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactGroupAddMembersBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Members after the change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupMemberListEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id or payload, or an id in the payload is not of this client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied for contact update.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client or contact group not found, or outside the caller's client scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected contact group failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace members of a contact group",
+        "description": "Makes contact_ids the members of the group and returns them; an empty array empties it. Members the caller may not see are kept.",
+        "tags": [
+          "Contact Groups"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "contact",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contact group UUID; the group must belong to the client in the path."
+            },
+            "required": true,
+            "description": "Contact group UUID; the group must belong to the client in the path.",
+            "name": "groupId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactGroupReplaceMembersBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Members after the change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupMemberListEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id or payload, or an id in the payload is not of this client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied for contact update.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client or contact group not found, or outside the caller's client scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected contact group failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/{id}/contact-groups/{groupId}/members/{contactId}": {
+      "delete": {
+        "summary": "Remove a member from a contact group",
+        "description": "Takes one contact out of the group; its other groups are untouched.",
+        "tags": [
+          "Contact Groups"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "contact",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contact group UUID; the group must belong to the client in the path."
+            },
+            "required": true,
+            "description": "Contact group UUID; the group must belong to the client in the path.",
+            "name": "groupId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "contacts.contact_name_id of the member."
+            },
+            "required": true,
+            "description": "contacts.contact_name_id of the member.",
+            "name": "contactId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Member removed."
+          },
+          "400": {
+            "description": "Invalid id format.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied for contact update.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client or contact group not found, or the contact is not a member the caller may see.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected contact group failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contacts/{id}/contact-groups": {
+      "get": {
+        "summary": "List contact groups of a contact",
+        "description": "Returns every group the contact is in, by name.",
+        "tags": [
+          "Contact Groups"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "contact",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "contacts.contact_name_id."
+            },
+            "required": true,
+            "description": "contacts.contact_name_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contact groups returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupsOfContactEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id format.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied for contact read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Contact not found, or outside the caller's client scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected contact group failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace contact groups of a contact",
+        "description": "Makes group_ids the whole set of groups the contact is in and returns them; an empty array takes it out of all. Every group must belong to the contact's client.",
+        "tags": [
+          "Contact Groups"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "contact",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "contacts.contact_name_id."
+            },
+            "required": true,
+            "description": "contacts.contact_name_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactGroupsOfContactBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Contact groups after the change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupsOfContactEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id or payload, or an id in the payload is not of this client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied for contact update.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Contact not found, or outside the caller's client scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected contact group failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactGroupApiError"
                 }
               }
             }
@@ -61700,7 +64204,7 @@
     "/api/v1/contract-lines": {
       "get": {
         "summary": "List contract lines",
-        "description": "Lists non-template contract lines with pagination/filtering and optional include flags (shadow rows belonging to contract_template_lines are excluded; use GET /api/v1/contract-templates instead). Authenticated and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses contractLineListQuerySchema, then listWithOptions reads from contract_lines for the tenant context.",
+        "description": "Lists non-template contract lines with pagination/filtering and optional include flags (shadow rows belonging to contract_template_lines are excluded; use GET /api/v1/contract-templates instead). Authenticated and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses contractLineListQuerySchema, then listWithOptions reads from contract_lines for the tenant context. Requires billing:read.",
         "tags": [
           "Contract Lines"
         ],
@@ -61986,6 +64490,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62000,7 +64535,7 @@
       },
       "post": {
         "summary": "Create contract line",
-        "description": "Creates a contract line row in contract_lines. Validation uses createContractLineSchema (including overtime/after-hours constraints). ID is generated by service with uuidv4. Route currently relies on request context presence and can fail when context is unavailable.",
+        "description": "Creates a contract line row in contract_lines. Validation uses createContractLineSchema (including overtime/after-hours constraints). ID is generated by service with uuidv4. Route currently relies on request context presence and can fail when context is unavailable. Requires billing:create.",
         "tags": [
           "Contract Lines"
         ],
@@ -62062,6 +64597,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:create is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62078,7 +64644,7 @@
     "/api/v1/contract-lines/{id}": {
       "get": {
         "summary": "Get contract line",
-        "description": "Returns one non-template contract line by contract_line_id, including optional related data through include query flags. Template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}.",
+        "description": "Returns one non-template contract line by contract_line_id, including optional related data through include query flags. Template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires billing:read.",
         "tags": [
           "Contract Lines"
         ],
@@ -62130,6 +64696,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "404": {
             "description": "Contract line not found.",
             "content": {
@@ -62164,7 +64761,7 @@
       },
       "put": {
         "summary": "Update contract line",
-        "description": "Updates a non-template contract line by contract_line_id using updateContractLineSchema validation (template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}). A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched.",
+        "description": "Updates a non-template contract line by contract_line_id using updateContractLineSchema validation (template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}). A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched. Changing is_active updates the invoicing schedule, and can be refused (409), the same way as PUT /api/v1/contract-lines/{id}/activation. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -62236,6 +64833,68 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Target ID belongs to a contract template line, or: The contract line cannot be deactivated. error.details.reason is INVOICED_THROUGH, UNBILLED_PERIODS, ACTIVE_BUCKET_USAGE or SHARED_BY_ASSIGNMENTS, as for DELETE /api/v1/client-contract-lines/{id}.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62250,7 +64909,7 @@
       },
       "delete": {
         "summary": "Delete contract line",
-        "description": "Deletes a contract line after dependency checks (in-use checks, service cleanup, contract detach).",
+        "description": "Deletes a contract line after dependency checks (in-use checks, service cleanup, contract detach). Requires billing:delete.",
         "tags": [
           "Contract Lines"
         ],
@@ -62296,6 +64955,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:delete is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or delete blocked by dependency rules.",
             "content": {
@@ -62312,7 +65002,7 @@
     "/api/v1/contract-lines/bulk": {
       "post": {
         "summary": "Bulk create contract lines",
-        "description": "Alias route to bulkCreateContractLines; creates multiple contract lines from `plans` array.",
+        "description": "Alias route to bulkCreateContractLines; creates multiple contract lines from `plans` array. Requires billing:create.",
         "tags": [
           "Contract Lines"
         ],
@@ -62371,6 +65061,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:create is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62385,7 +65106,7 @@
       },
       "put": {
         "summary": "Bulk update contract lines",
-        "description": "Alias route to bulkUpdateContractLines; updates multiple rows by contract_line_id.",
+        "description": "Alias route to bulkUpdateContractLines; updates multiple rows by contract_line_id. Changing is_active can be refused (409) as in PUT /api/v1/contract-lines/{id}/activation; rows before the refused one stay updated. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -62444,6 +65165,68 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The contract line cannot be deactivated. error.details.reason is INVOICED_THROUGH, UNBILLED_PERIODS, ACTIVE_BUCKET_USAGE or SHARED_BY_ASSIGNMENTS, as for DELETE /api/v1/client-contract-lines/{id}.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62458,7 +65241,7 @@
       },
       "delete": {
         "summary": "Bulk delete contract lines",
-        "description": "Alias route to bulkDeleteContractLines; deletes multiple contract lines by ID list. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_ids` query parameter.",
+        "description": "Alias route to bulkDeleteContractLines; deletes multiple contract lines by ID list. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_ids` query parameter. Requires billing:delete.",
         "tags": [
           "Contract Lines"
         ],
@@ -62525,6 +65308,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContractLineApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied: billing:delete is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
                 }
               }
             }
@@ -62545,7 +65359,7 @@
     "/api/v1/contract-lines/bulk/create": {
       "post": {
         "summary": "Bulk create contract lines (explicit route)",
-        "description": "Same controller behavior as POST /api/v1/contract-lines/bulk.",
+        "description": "Same controller behavior as POST /api/v1/contract-lines/bulk. Requires billing:create.",
         "tags": [
           "Contract Lines"
         ],
@@ -62604,6 +65418,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:create is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62620,7 +65465,7 @@
     "/api/v1/contract-lines/bulk/update": {
       "put": {
         "summary": "Bulk update contract lines (explicit route)",
-        "description": "Same controller behavior as PUT /api/v1/contract-lines/bulk.",
+        "description": "Same controller behavior as PUT /api/v1/contract-lines/bulk. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -62679,6 +65524,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62695,7 +65571,7 @@
     "/api/v1/contract-lines/bulk/delete": {
       "delete": {
         "summary": "Bulk delete contract lines (explicit route)",
-        "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk. The ids may come from the request body or from the `contract_line_ids` query parameter.",
+        "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk. The ids may come from the request body or from the `contract_line_ids` query parameter. Requires billing:delete.",
         "tags": [
           "Contract Lines"
         ],
@@ -62766,6 +65642,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:delete is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or delete blocked by dependency rules.",
             "content": {
@@ -62780,7 +65687,7 @@
       },
       "post": {
         "summary": "Bulk delete contract lines (POST alias)",
-        "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk/delete, for clients that cannot send a body on DELETE.",
+        "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk/delete, for clients that cannot send a body on DELETE. Requires billing:delete.",
         "tags": [
           "Contract Lines"
         ],
@@ -62839,6 +65746,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:delete is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or delete blocked by dependency rules.",
             "content": {
@@ -62855,7 +65793,7 @@
     "/api/v1/contract-lines/bulk/add-services": {
       "post": {
         "summary": "Bulk add services to contract line",
-        "description": "Adds multiple services to one contract_line_id and returns per-service success/failure results.",
+        "description": "Adds multiple services to one contract_line_id and returns per-service success/failure results. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -62915,6 +65853,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62931,7 +65900,7 @@
     "/api/v1/contract-lines/bulk/remove-services": {
       "delete": {
         "summary": "Bulk remove services from contract line",
-        "description": "Removes multiple services from one contract_line_id and returns per-service success/failure results. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_id` + `service_ids` query parameters.",
+        "description": "Removes multiple services from one contract_line_id and returns per-service success/failure results. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_id` + `service_ids` query parameters. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -63014,6 +65983,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -63028,7 +66028,7 @@
       },
       "post": {
         "summary": "Bulk remove services from contract line (POST alias)",
-        "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk/remove-services, for clients that cannot send a body on DELETE.",
+        "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk/remove-services, for clients that cannot send a body on DELETE. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -63088,6 +66088,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -63104,7 +66135,7 @@
     "/api/v1/contract-lines/{id}/activation": {
       "put": {
         "summary": "Set contract line activation",
-        "description": "Activates or deactivates a contract line. Deactivation can require a reason when plan is in use.",
+        "description": "Activates or deactivates a contract line. Deactivating cancels its uninvoiced service periods and its scheduled prepaid block, and is refused (409) for the same reasons as DELETE /api/v1/client-contract-lines/{id}. Activating schedules them again: every period the line was active in for at least a part is invoiced, and the fees of periods that began and ended while it was inactive are not. A line deactivated before this call cancelled periods (changelog entry of 2026-12-24) counts as inactive since the day it was last changed. While the line is inactive, prepaid hours already paid for on it cover work on its services that no active contract line covers. Deactivation can require a reason when plan is in use. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -63176,6 +66207,68 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The contract line cannot be deactivated. error.details.reason is INVOICED_THROUGH, UNBILLED_PERIODS, ACTIVE_BUCKET_USAGE or SHARED_BY_ASSIGNMENTS, as for DELETE /api/v1/client-contract-lines/{id}.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or activation business-rule failure.",
             "content": {
@@ -63192,7 +66285,7 @@
     "/api/v1/contract-lines/{id}/analytics": {
       "get": {
         "summary": "Get contract line analytics",
-        "description": "Returns analytics aggregates for one contract line.",
+        "description": "Returns analytics aggregates for one contract line. Requires billing:read.",
         "tags": [
           "Contract Lines"
         ],
@@ -63244,6 +66337,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or analytics query failure.",
             "content": {
@@ -63260,7 +66384,7 @@
     "/api/v1/contract-lines/{id}/copy": {
       "post": {
         "summary": "Copy contract line",
-        "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).",
+        "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.",
         "tags": [
           "Contract Lines"
         ],
@@ -63333,6 +66457,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:create is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or copy operation failure.",
             "content": {
@@ -63349,7 +66504,7 @@
     "/api/v1/contract-lines/{id}/fixed-config": {
       "get": {
         "summary": "Get fixed contract line config",
-        "description": "Returns fixed-plan configuration for a non-template contract line; returns 404 when not found and 409 for contract template line IDs (use /api/v1/contract-templates/{templateId}/lines/{templateLineId}).",
+        "description": "Returns fixed-plan configuration for a non-template contract line; returns 404 when not found and 409 for contract template line IDs (use /api/v1/contract-templates/{templateId}/lines/{templateLineId}). Requires billing:read.",
         "tags": [
           "Contract Lines"
         ],
@@ -63401,6 +66556,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "404": {
             "description": "Fixed configuration not found.",
             "content": {
@@ -63425,7 +66611,7 @@
       },
       "put": {
         "summary": "Upsert fixed contract line config",
-        "description": "Creates or updates fixed-plan configuration for a non-template contract line. Rejects contract template line IDs with 409 pointing to /api/v1/contract-templates/{templateId}/lines/{templateLineId}.",
+        "description": "Creates or updates fixed-plan configuration for a non-template contract line. Rejects contract template line IDs with 409 pointing to /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -63497,6 +66683,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or service failure.",
             "content": {
@@ -63513,7 +66730,7 @@
     "/api/v1/contract-lines/{id}/services": {
       "get": {
         "summary": "List contract line services",
-        "description": "Returns all service configurations linked to a contract line.",
+        "description": "Returns all service configurations linked to a contract line. Requires billing:read.",
         "tags": [
           "Contract Lines"
         ],
@@ -63565,6 +66782,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or service failure.",
             "content": {
@@ -63579,7 +66827,7 @@
       },
       "post": {
         "summary": "Add service to contract line",
-        "description": "Adds one service configuration to a contract line; rejects duplicates.",
+        "description": "Adds one service configuration to a contract line; rejects duplicates. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -63651,6 +66899,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or service-level validation failure.",
             "content": {
@@ -63667,7 +66946,7 @@
     "/api/v1/contract-lines/{id}/services/{serviceId}": {
       "get": {
         "summary": "Get contract line service details",
-        "description": "Route inventory advertises item lookup, but current route handler delegates to getContractLineServices and returns the full service list for `{id}`; `{serviceId}` is effectively ignored in the GET path.",
+        "description": "Route inventory advertises item lookup, but current route handler delegates to getContractLineServices and returns the full service list for `{id}`; `{serviceId}` is effectively ignored in the GET path. Requires billing:read.",
         "tags": [
           "Contract Lines"
         ],
@@ -63731,6 +67010,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or service failure.",
             "content": {
@@ -63745,7 +67055,7 @@
       },
       "put": {
         "summary": "Update contract line service",
-        "description": "Updates service configuration for one `{id}` + `{serviceId}` pair. With `allow_mid_period: true` it records a dated quantity-only true-up (see docs/api/contract-line-mid-period-true-ups.md).",
+        "description": "Updates service configuration for one `{id}` + `{serviceId}` pair. With `allow_mid_period: true` it records a dated quantity-only true-up (see docs/api/contract-line-mid-period-true-ups.md). Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -63828,6 +67138,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "409": {
             "description": "REVISION_EXISTS, REVISION_VERSION_CONFLICT or IDEMPOTENCY_KEY_REUSED. details.current_revision carries the stored revision for the first two.",
             "content": {
@@ -63904,7 +67245,7 @@
       },
       "delete": {
         "summary": "Remove service from contract line",
-        "description": "Removes one service configuration from a contract line.",
+        "description": "Removes one service configuration from a contract line. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -63961,6 +67302,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or service removal failure.",
             "content": {
@@ -63977,7 +67349,7 @@
     "/api/v1/contract-lines/{id}/usage-metrics": {
       "get": {
         "summary": "Get contract line usage metrics",
-        "description": "Returns usage and cost metrics for a contract line over a time window.",
+        "description": "Returns the time logged against a contract line and the minutes used from its buckets of hours in the window [period_start, period_end), the last 30 days by default. All amounts are minutes; no cost is reported. Requires billing:read.",
         "tags": [
           "Contract Lines"
         ],
@@ -64011,10 +67383,10 @@
             "schema": {
               "type": "string",
               "format": "date-time",
-              "description": "Defaults to now minus 30 days when omitted."
+              "description": "Start of the window, inclusive. Defaults to 30 days before period_end."
             },
             "required": false,
-            "description": "Defaults to now minus 30 days when omitted.",
+            "description": "Start of the window, inclusive. Defaults to 30 days before period_end.",
             "name": "period_start",
             "in": "query"
           },
@@ -64022,10 +67394,10 @@
             "schema": {
               "type": "string",
               "format": "date-time",
-              "description": "Defaults to now when omitted."
+              "description": "End of the window, exclusive. Defaults to now. Must be after period_start."
             },
             "required": false,
-            "description": "Defaults to now when omitted.",
+            "description": "End of the window, exclusive. Defaults to now. Must be after period_start.",
             "name": "period_end",
             "in": "query"
           }
@@ -64036,7 +67408,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContractLineApiSuccess"
+                  "$ref": "#/components/schemas/ContractLineUsageMetricsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not a UUID, a date is invalid, or period_end is not after period_start.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractLineApiError"
                 }
               }
             }
@@ -64047,6 +67429,68 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContractLineApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Contract line not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
                 }
               }
             }
@@ -64067,7 +67511,7 @@
     "/api/v1/contract-line-templates": {
       "post": {
         "summary": "Create contract line template",
-        "description": "Creates a plan template record under plan_templates with optional default services.",
+        "description": "Creates a contract line template with optional default services. The template is a Contract Line Preset, so it also appears in the product under contract line presets. Requires billing:create.",
         "tags": [
           "Contract Lines"
         ],
@@ -64082,7 +67526,7 @@
           "x-request-context-required": true,
           "x-request-context-wiring-gap": true,
           "x-id-provenance": {
-            "template_id": "plan_templates.template_id (uuidv4)"
+            "template_id": "contract_line_presets.preset_id"
           }
         },
         "x-alga-products": [
@@ -64104,13 +67548,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContractLineApiSuccess"
+                  "$ref": "#/components/schemas/ContractLineTemplateResponse"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid request payload.",
+            "description": "Invalid request payload, or default_services names a service that does not exist.",
             "content": {
               "application/json": {
                 "schema": {
@@ -64125,6 +67569,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContractLineApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied: billing:create is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
                 }
               }
             }
@@ -64145,7 +67620,7 @@
     "/api/v1/contract-line-templates/{id}/create-contract-line": {
       "post": {
         "summary": "Create contract line from template",
-        "description": "Creates a contract line from a template. The template id is taken from the path `{id}` (it takes precedence over any template_id in the body), and the rest of the body is validated with createPlanFromTemplateSchema. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+        "description": "Creates a contract line on the client contract named by contract_id, copying the services and rates of a template (a Contract Line Preset). The template id is taken from the path `{id}` (it takes precedence over any template_id in the body), and the rest of the body is validated with createPlanFromTemplateSchema. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:create.",
         "tags": [
           "Contract Lines"
         ],
@@ -64168,10 +67643,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Template UUID from plan_templates.template_id."
+              "description": "Template UUID: a Contract Line Preset, contract_line_presets.preset_id."
             },
             "required": true,
-            "description": "Template UUID from plan_templates.template_id.",
+            "description": "Template UUID: a Contract Line Preset, contract_line_presets.preset_id.",
             "name": "id",
             "in": "path"
           }
@@ -64198,7 +67673,7 @@
             }
           },
           "400": {
-            "description": "Invalid request payload.",
+            "description": "Invalid request payload, contract_id names a contract template, override_services names a service that is not on the template, an Hourly service has no rate, or `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED` when divergent_frequency_resolution is needed. Nothing is written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -64213,6 +67688,68 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContractLineApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied: billing:create is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Template or contract not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
                 }
               }
             }
@@ -66451,7 +69988,7 @@
     "/api/v1/billing-analytics/overview": {
       "get": {
         "summary": "Get billing overview analytics",
-        "description": "Maps to ApiContractLineController.getBillingOverviewAnalytics() and returns tenant billing overview analytics. Authenticated and tenant-scoped via withApiKeyRouteAuth (req.context is populated before the handler runs).",
+        "description": "Maps to ApiContractLineController.getBillingOverviewAnalytics() and returns tenant billing overview analytics. Authenticated and tenant-scoped via withApiKeyRouteAuth (req.context is populated before the handler runs). Requires billing:read.",
         "tags": [
           "Billing Analytics"
         ],
@@ -66476,6 +70013,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BillingOverviewResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialInvoiceApiError"
                 }
               }
             }
@@ -76177,7 +79724,7 @@
     "/api/v1/company-contract-lines": {
       "get": {
         "summary": "List company contract lines (deprecated)",
-        "description": "Lists client contract lines (contract_lines joined to client contracts), with filters and pagination. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
+        "description": "Lists client contract lines (contract_lines joined to client contracts), with filters and pagination. Requires billing:read. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
         "tags": [
           "Contract Lines"
         ],
@@ -76288,7 +79835,7 @@
       },
       "post": {
         "summary": "Assign contract line to client (deprecated)",
-        "description": "Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
+        "description": "Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
         "tags": [
           "Contract Lines"
         ],
@@ -76372,7 +79919,7 @@
     "/api/v1/company-contract-lines/{id}": {
       "delete": {
         "summary": "Unassign contract line (deprecated)",
-        "description": "Deactivates a client-owned contract line by id. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
+        "description": "A contract line can be removed on and after the date it is invoiced through, once every service period with a fee that has ended is invoiced; an invoice of any status counts, so delete a draft first to remove a line it bills ahead. To remove a line without invoicing its finished periods, send discard_unbilled_periods=true: their fees are given up for good. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire. Removing a line that is already inactive answers 204 and changes nothing. Requires billing:delete. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
         "tags": [
           "Contract Lines"
         ],
@@ -76398,6 +79945,20 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good."
+            },
+            "required": false,
+            "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good.",
+            "name": "discard_unbilled_periods",
+            "in": "query"
           }
         ],
         "responses": {
@@ -76436,6 +79997,16 @@
           },
           "404": {
             "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing was changed. error.details.reason is INVOICED_THROUGH (the line is invoiced through error.details.date), UNBILLED_PERIODS (service periods with a fee that ended by error.details.date are not invoiced), ACTIVE_BUCKET_USAGE (its bucket of hours has usage in a period that ends on error.details.date) or SHARED_BY_ASSIGNMENTS (its contract has more than one active assignment for this client).",
             "content": {
               "application/json": {
                 "schema": {
@@ -95868,7 +99439,7 @@
       },
       "delete": {
         "summary": "Delete service",
-        "description": "Deletes a service catalog entry by UUID.",
+        "description": "Deletes a service catalog entry by UUID and removes its external mappings. Returns a conflict with dependency blockers when the entry is in use.",
         "tags": [
           "Services",
           "Service Catalog"
@@ -95928,6 +99499,16 @@
           },
           "404": {
             "description": "Service not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Deletion is blocked by dependencies listed in error.details.dependencies.",
             "content": {
               "application/json": {
                 "schema": {
@@ -96894,7 +100475,7 @@
       },
       "delete": {
         "summary": "Delete product",
-        "description": "Deletes a product catalog entry by UUID.",
+        "description": "Deletes a product catalog entry by UUID and removes its external mappings. Returns a conflict with dependency blockers when the entry is in use.",
         "tags": [
           "Products",
           "Service Catalog"
@@ -96954,6 +100535,16 @@
           },
           "404": {
             "description": "Product not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Deletion is blocked by dependencies listed in error.details.dependencies.",
             "content": {
               "application/json": {
                 "schema": {
@@ -99085,6 +102676,8 @@
                             "task_counts",
                             "comment",
                             "comment_id",
+                            "checklist",
+                            "checklist_items",
                             "previous_assigned_to",
                             "task_id",
                             "phase_id",
@@ -99280,7 +102873,7 @@
                         }
                       }
                     },
-                    "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+                    "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
                   },
                   "payload_transformation": {
                     "type": "object",
@@ -110705,6 +114298,17 @@
             "required": false,
             "description": "Comma-separated response fields. Accepts ticket_id, ticket_number, title, status_id, status_name, status_is_closed, priority_name, assigned_to_name, client_name, contact_name, updated_at, entered_at, closed_at, latest_activity_at, tags, master_ticket_id, bundle_master_ticket_number, bundle_child_count, or the mobile_list preset. Unknown names are rejected with 400.",
             "name": "fields",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Only tickets shared with this contact group."
+            },
+            "required": false,
+            "description": "Only tickets shared with this contact group.",
+            "name": "contact_group_id",
             "in": "query"
           },
           {
@@ -128306,7 +131910,7 @@
     "/api/v1/contracts": {
       "get": {
         "summary": "List contracts",
-        "description": "Lists contracts via ApiContractLineController.listContracts() (v2 controller mounted under v1 route).",
+        "description": "Lists contracts via ApiContractLineController.listContracts() (v2 controller mounted under v1 route). Requires billing:read.",
         "tags": [
           "Quotes & Contracts v1"
         ],
@@ -128459,7 +132063,7 @@
       },
       "post": {
         "summary": "Create contract",
-        "description": "Creates a client-owned contract the way the UI wizard does: header + client_contracts assignment (+ optional lines) in ONE transaction, so the contract appears in the product. client_id is required (400 otherwise). Responds 201.",
+        "description": "Creates a client-owned contract the way the UI wizard does: header + client_contracts assignment (+ optional lines) in ONE transaction, so the contract appears in the product. client_id is required (400 otherwise). Responds 201. Requires billing:create.",
         "tags": [
           "Quotes & Contracts v1"
         ],
@@ -129890,7 +133494,7 @@
     "/api/v1/contracts/{contractId}/contract-lines": {
       "post": {
         "summary": "Attach contract line",
-        "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).",
+        "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.",
         "tags": [
           "Quotes & Contracts v1"
         ],
@@ -130049,7 +133653,7 @@
     "/api/v1/contracts/{contractId}/contract-lines/{contractLineId}": {
       "delete": {
         "summary": "Detach contract line",
-        "description": "Detaches contract line from contract via removeContractLine().",
+        "description": "Detaches contract line from contract via removeContractLine(). Requires billing:delete.",
         "tags": [
           "Quotes & Contracts v1"
         ],

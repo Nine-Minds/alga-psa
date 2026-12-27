@@ -94,6 +94,12 @@ export const DEPENDENT_TABLES: readonly string[] = [
   'contract_line_service_defaults', 'contract_line_unit_pricing_revisions', 'contract_assignment_unit_pricing_revisions',
   'contract_line_unit_pricing_revision_history', 'contract_recurring_unit_adjustments', 'contract_recurring_unit_adjustment_segments',
   'usage_period_totals', 'usage_measurement_revisions', 'contract_line_discounts', 'contract_discount_assignments', 'external_tax_imports',
+  'contract_template_lines', 'contract_template_line_terms', 'contract_template_line_services', 'contract_template_line_service_configuration',
+  'contract_template_line_service_fixed_config', 'contract_template_line_service_hourly_config', 'contract_template_line_service_usage_config',
+  'contract_template_line_service_bucket_config', 'contract_template_line_fixed_config', 'contract_template_line_buckets',
+  'contract_template_line_bucket_services', 'contract_template_line_prepaid_blocks', 'contract_template_line_defaults', 'contract_template_services',
+  'contract_template_pricing_schedules', 'contract_template_price_sets', 'contract_template_prices', 'contract_template_discount_copies',
+  'contract_line_preset_services', 'contract_line_preset_fixed_config', 'contract_line_preset_prepaid_blocks',
   'tag_mappings',
 ];
 
@@ -120,6 +126,8 @@ export const SETUP_TABLES: readonly string[] = [
   // Discounts and rate tiers prepared before the first contract, what a tax rate was set up with, and who sees a billing profile.
   'discounts', 'service_rate_tiers', 'tax_holidays', 'tax_rate_thresholds', 'composite_tax_mappings',
   'billing_profile_contacts', 'client_portal_user_billing_profiles',
+  // What the first contracts will be made from.
+  'contract_templates', 'contract_line_presets',
   // Tags prepared before the first record that has one, and fields added to invoices.
   'tag_definitions', 'tag_display_rules', 'tag_references', 'custom_fields', 'attribute_definitions',
 ];
@@ -225,6 +233,8 @@ const LISTED: ReadonlyArray<{ table: string; area: string; name: string }> = [
   { table: 'invoice_templates', area: 'invoice_layouts', name: 'name' },
   { table: 'quote_document_templates', area: 'quote_layouts', name: 'name' },
   { table: 'discounts', area: 'discounts', name: 'discount_name' },
+  { table: 'contract_templates', area: 'contract_templates', name: 'template_name' },
+  { table: 'contract_line_presets', area: 'contract_line_presets', name: 'preset_name' },
 ];
 
 /** Ids this job restored or matched, whatever they were in the package. */

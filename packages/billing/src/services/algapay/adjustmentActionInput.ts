@@ -73,12 +73,26 @@ const quoteInput = z.object({
   clientSafeText: privateOrClientText.optional(),
 });
 
-export const adjustmentQuoteInput = z.union([
-  quoteInput.extend({ mode: z.literal('repayment') }).strict(),
-  quoteInput.extend({ mode: z.enum(['refund', 'credit', 'split']), selection }).strict(),
-]).refine(input => {
+const repayment = quoteInput.extend({ mode: z.literal('repayment') });
+const correction = quoteInput.extend({ mode: z.enum(['refund', 'credit', 'split']), selection });
+
+function validLegAmounts(input: z.infer<typeof repayment> | z.infer<typeof correction>) {
   const { cash, futureCredit, gross, mode } = input;
   if (gross - cash !== futureCredit) return false;
   if (mode === 'split') return cash > 0 && futureCredit > 0;
   return mode === 'credit' ? futureCredit === gross : cash === gross;
-});
+}
+
+export const adjustmentQuoteInput = z.union([repayment.strict(), correction.strict()]).refine(validLegAmounts);
+
+const submissionFields = {
+  submissionKey: z.string().trim().pipe(z.union([uuid, reference])),
+  expectedQuoteRevision: z.string().regex(/^v1:[a-f0-9]{64}$/),
+};
+
+export const adjustmentSubmissionInput = z.union([
+  repayment.extend(submissionFields).strict(),
+  correction.extend(submissionFields).strict(),
+]).refine(validLegAmounts);
+
+export type AdjustmentSubmission = z.output<typeof adjustmentSubmissionInput>;

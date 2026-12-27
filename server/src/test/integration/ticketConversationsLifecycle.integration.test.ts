@@ -1,10 +1,7 @@
 /**
  * T007 (ticket conversations): tenant and ticket lifecycle of the conversation tables, against a
- * really migrated Postgres (FAILS when the database is unreachable). Nothing in the product writes
- * these tables yet, so the suite inserts rows directly.
- *
- * A later slice adds its table to CONVERSATION_TABLES with a seeder. Conversation files (F021) are
- * not covered here.
+ * really migrated Postgres (FAILS when the database is unreachable). The fixtures seed
+ * container and publication rows directly. Conversation files (F021) are outside this suite.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
@@ -26,15 +23,14 @@ vi.mock('@ee/lib/storage/s3-client', () => ({
 }));
 
 /** One row of each conversation table, owned by the given conversation's tenant. */
-const CONVERSATION_TABLES: Record<string, (row: Conversation) => Record<string, unknown>> = {
-  conversations: (row) => ({ ...row }),
-};
+const CONVERSATION_TABLES = ['conversations', 'conversation_message_publications'] as const;
 
 const MIGRATIONS = [
   '20261224200000_create_conversations',
   '20261224200100_add_comment_thread_conversation',
   '20261224200200_validate_comment_thread_conversation',
   '20261224200300_add_comment_thread_conversation_index',
+  '20261227060100_create_conversation_message_publications',
 ];
 
 interface Conversation {
@@ -96,7 +92,7 @@ async function insertThread(tenant: string, ticketId: string, conversationId: st
 }
 
 async function seedConversation(row: Conversation): Promise<Conversation> {
-  for (const [table, seed] of Object.entries(CONVERSATION_TABLES)) await db(table).insert(seed(row));
+  await db('conversations').insert(row);
   return row;
 }
 
@@ -106,7 +102,14 @@ async function seedTicket(tenant: string, clientId: string) {
   const named = await seedConversation(conversation(tenant, ticketId));
   const mainThread = await insertThread(tenant, ticketId, null);
   const namedThread = await insertThread(tenant, ticketId, named.conversation_id);
-  return { tenant, ticketId, conversationId: named.conversation_id, mainThread, namedThread };
+  const operationId = randomUUID();
+  const { root_comment_id } = await db('comment_threads').where({ tenant, thread_id: namedThread }).first('root_comment_id');
+  await db('conversation_message_publications').insert({
+    tenant, operation_id: operationId, conversation_id: named.conversation_id, owner_type: 'ticket', owner_id: ticketId,
+    author_id: named.created_by, comment_id: root_comment_id, thread_id: namedThread, request_hash: 'a'.repeat(64),
+    created_at: new Date(),
+  });
+  return { tenant, ticketId, conversationId: named.conversation_id, mainThread, namedThread, operationId };
 }
 
 const conversationIds = async (tenant: string) =>
@@ -172,6 +175,8 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
       await trx('tickets').where({ tenant: mine.tenant, ticket_id: doomed.ticketId }).delete();
     }));
 
+    expect(await db('conversation_message_publications').where({ tenant: mine.tenant }).pluck('operation_id')).toEqual([survivor.operationId]);
+    expect(await db('conversation_message_publications').where({ tenant: other.tenant }).pluck('operation_id')).toEqual([neighbour.operationId]);
     expect(await conversationIds(mine.tenant)).toEqual([survivor.conversationId, otherOwnerType.conversation_id].sort());
     expect(await threadIds(mine.tenant)).toEqual([survivor.mainThread, survivor.namedThread].sort());
     expect(await conversationIds(other.tenant)).toEqual([neighbour.conversationId, sameIdElsewhere.conversation_id].sort());
@@ -189,11 +194,12 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
 
     expect(result.error).toBeUndefined();
     const exported = JSON.parse(exportHarness.uploads[0]);
-    for (const table of Object.keys(CONVERSATION_TABLES)) {
+    for (const table of CONVERSATION_TABLES) {
       expect(tenantExportOrder().indexOf(table)).toBeGreaterThan(tenantExportOrder().indexOf('tickets'));
       expect(exported.tables[table].map((row: { tenant: string }) => row.tenant)).toEqual([mine.tenant]);
     }
     expect(exported.tables.conversations[0].conversation_id).toBe(seeded.conversationId);
+    expect(exported.tables.conversation_message_publications[0].operation_id).toBe(seeded.operationId);
   });
 
   it('tenant deletion in manifest order removes them and leaves a neighbour intact', async () => {
@@ -204,7 +210,7 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
 
     await deleteTenantInManifestOrder(doomed.tenant);
 
-    for (const table of Object.keys(CONVERSATION_TABLES)) {
+    for (const table of CONVERSATION_TABLES) {
       expect(await db(table).where({ tenant: doomed.tenant })).toEqual([]);
       expect(await db(table).where({ tenant: neighbour.tenant })).toHaveLength(1);
     }
@@ -213,9 +219,10 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
 
     // The workflow runs its own literal list; it must order these the same way.
     const literal = readFileSync(path.resolve(__dirname, '../../../../ee/temporal-workflows/src/activities/tenant-deletion-activities.ts'), 'utf8');
-    for (const table of Object.keys(CONVERSATION_TABLES)) {
-      expect(literal.indexOf(`'${table}',`)).toBeGreaterThan(literal.indexOf("'comment_threads',"));
-    }
+    const receipts = literal.indexOf("'conversation_message_publications',");
+    const conversations = literal.indexOf("'conversations',");
+    expect(receipts).toBeGreaterThan(literal.indexOf("'comment_threads',"));
+    expect(receipts).toBeLessThan(conversations);
   });
 });
 
@@ -291,20 +298,24 @@ describe('conversation migrations', () => {
   const load = () => MIGRATIONS.map((name) => createRequire(__filename)(path.resolve(__dirname, '../../../migrations', `${name}.cjs`)));
 
   it('re-run cleanly, refuse to discard rows, and reverse once the rows are gone', async () => {
-    const [create, column, validate, index] = load();
-    const up = async () => { for (const migration of [create, column, validate, index]) await migration.up(db); };
+    const migrations = load();
+    const [create, column, , , receipts] = migrations;
+    const up = async () => { for (const migration of migrations) await migration.up(db); };
     await up();
 
     const { tenant, clientId } = await createTenant();
     await seedTicket(tenant, clientId);
     await expect(column.down(db)).rejects.toThrow('Cannot discard retained comment thread conversation membership');
     await expect(create.down(db)).rejects.toThrow('Cannot discard retained conversations rows');
+    await expect(receipts.down(db)).rejects.toThrow('Cannot discard retained conversation_message_publications rows');
 
     for (const id of tenants) await deleteTenantInManifestOrder(id);
-    for (const migration of [index, validate, column, create]) await migration.down(db);
+    for (const migration of [...migrations].reverse()) await migration.down(db);
+    expect(await db.schema.hasTable('conversation_message_publications')).toBe(false);
     expect(await db.schema.hasTable('conversations')).toBe(false);
     expect(await db.schema.hasColumn('comment_threads', 'conversation_id')).toBe(false);
     await up();
+    expect(await db.schema.hasTable('conversation_message_publications')).toBe(true);
     expect(await db.schema.hasTable('conversations')).toBe(true);
     expect(await db.schema.hasColumn('comment_threads', 'conversation_id')).toBe(true);
   }, 120000);

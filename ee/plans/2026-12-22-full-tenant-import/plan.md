@@ -10,7 +10,7 @@ Older packages stay readable, and what is not carried yet stays declared
 | --- | --- | --- | --- |
 | 1, done | AMP 2.8 | `suppliers`, `stock`, `purchasing`, `sales_orders`, `materials`, `billing_layouts`, and the product catalog | |
 | 2, done | AMP 2.9 | `contract_pricing` (11 tables), `usage_totals` (3), `discounts` (3), `special_tax_rules` (3), `external_tax` (1), `billing_access` (2) | Part 1: services that are products |
-| 3 | next free minor | `contract_templates` (23) | Part 2: a template copies buckets, prepaid blocks and discounts |
+| 3, done | AMP 2.11 | `contract_templates` (23) | Part 2: a template copies buckets, prepaid blocks and discounts |
 | 4 | next free minor, Enterprise | `marketplace_pricing` (12), and `marketplace_renewals` (1) from the areas below | Part 2: unit pricing revisions |
 
 `price_list_drafts` (`catalog_price_book_staged_prices`) stays behind and stays declared: the prices belong to a price
@@ -73,7 +73,6 @@ invitations (part 4) and asset acceptance requests (part 5). The answers and dec
 
 | Column | Part |
 | --- | --- |
-| `client_contracts.template_contract_id` | 3 |
 | `credit_tracking.refund_origin_leg_id`, `invoices.refund_origin_leg_id`, `transactions.refund_origin_leg_id` | never: state of the payment provider |
 
 ## How to add a part
@@ -111,12 +110,30 @@ invitations (part 4) and asset acceptance requests (part 5). The answers and dec
 - `slaTimerHandler` reads `is_24x7` from `sla_policies`, which has no such column. In Community the SLA timer therefore
   fails for every running ticket and sends no threshold notices. Not changed here.
 
+## Found while building part 3
+
+- The template wizard makes a template line and a contract line with one id, and the product finds the second by the id
+  of the first. The importer gives both the same new id; reconciliation checks it.
+- `contract_template_prices.slot_key` is made of the ids of the line, service and bucket. It is made again on import and
+  has to be named in `COLUMNS_LEFT_BEHIND`, or every template with a second currency is declared as incomplete.
+- A price can disagree with its own key. Nothing in the product finds it then, but it is an amount somebody typed, so it
+  is declared (`unmatched_prices`). A price whose service or bucket was deleted is left out like other leftovers.
+- `contract_template_prices` and `contract_line_preset_services` have no foreign key on the service, so deleting a service
+  leaves their rows behind.
+- A default discount in `template_metadata` can name a deleted line or service. An empty value there reads as a discount
+  that was never filled in, so the zero id takes its place and the result counts it.
+- A template bucket keeps the id of a deleted calendar, and a check wants a calendar whenever there is an after-hours
+  multiplier. The exporter clears both.
+- Presets have no currency. Their amounts are plain integers in the format, not money of a currency.
+- `contract_templates` is both an area of older packages and an entity now. A statement about an entity of such a name
+  needs `fields`, or the screens show it as the whole area.
+
 ## Found while building part 2
 
 - Tables without a tenant column go through `ownRows` everywhere a loop reads or writes any mapped table. That
   includes the count in the export dialog (`tenantExportActions.ts`): when it fails, nobody can start an export.
 - `adjustment_source_id`, `revision_id` and the authors of revisions name a record of one of several types, or a
-  plain word, and nothing says which. `lookedUpLinks.ts` looks the type up at export; part 3 has the same authors.
+  plain word, and nothing says which. `lookedUpLinks.ts` looks the type up at export.
 - The database takes no contract block without its purchase or period, so that link cannot be deferred: the
   purchase's links to blocks are. For packages before 2.9 the import adds a finished purchase.
 - A client's first billing profile has to be the default one after every record, not only at the end. An import

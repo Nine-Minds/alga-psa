@@ -28,7 +28,7 @@ vi.mock('@alga-psa/authorization/bundles/service', () => ({
 vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({
   getClientContactVisibilityContext: vi.fn(async () => ({
     effectiveTicketScope: 'contact', ticketScope: 'contact', contactId: 'contact-1', clientId: 'client-1',
-    visibleBoardIds: ['board-1'], isClientAdmin: false, visibilityGroupId: null,
+    visibleBoardIds: ['board-1'], isClientAdmin: false, visibilityGroupIds: [],
   })),
 }));
 vi.mock('@alga-psa/tickets/lib/deleteTicketChildRecords', () => ({

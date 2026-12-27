@@ -1,6 +1,6 @@
 import { type ClassValue, clsx } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
-import { UI_HEIGHTS, UI_PADDINGS, UI_SPACES } from './uiSizes';
+import { UI_HEIGHTS, UI_PADDINGS, UI_SPACES, UI_WIDTHS } from './uiSizes';
 
 const HEIGHT_NAMES = Object.keys(UI_HEIGHTS);
 
@@ -11,7 +11,7 @@ export const uiTwMerge = extendTailwindMerge<'min-h-step'>({
     classGroups: {
       h: [{ h: HEIGHT_NAMES }],
       'min-h-step': [{ 'min-h': HEIGHT_NAMES }],
-      w: [{ w: HEIGHT_NAMES }],
+      w: [{ w: [...HEIGHT_NAMES, ...Object.keys(UI_WIDTHS)] }],
       'min-w': [{ 'min-w': HEIGHT_NAMES }],
     },
     // A button's height is a named minimum. A caller's own height (`h-6`) replaces it.

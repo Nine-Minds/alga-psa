@@ -99,6 +99,7 @@
   },
   "planTier": {
     "sectionTitle": "Plan & tier",
+    "sectionDescription": "The tier you are on now and the features it includes.",
     "currentTier": "Current tier",
     "tierDescription": "Your subscription tier determines which features are available",
     "soloNotice": "Your Solo plan includes core PSA features, the workflow designer, and mobile access. Upgrade to Pro for advanced integrations and team collaboration.",
@@ -175,6 +176,7 @@
   },
   "licenseDetails": {
     "sectionTitle": "License details",
+    "sectionDescription": "How many licenses you have, how many are in use, and what they cost each month.",
     "currentPlan": "Current plan",
     "planLabel": "{{plan}} plan",
     "totalLicenses": "Total licenses",
@@ -188,6 +190,7 @@
   },
   "paymentInfo": {
     "sectionTitle": "Payment information",
+    "sectionDescription": "The card that pays for your subscription and the email address used for billing.",
     "currentPaymentMethod": "Current payment method",
     "expires": "Expires {{month}}/{{year}}",
     "billingEmail": "Billing email",
@@ -195,6 +198,7 @@
   },
   "subscriptionDetails": {
     "sectionTitle": "Subscription details",
+    "sectionDescription": "Your billing cycle, the current period and the next payment. You can switch between monthly and annual billing here.",
     "subscriptionStatus": "Subscription status",
     "billingCycle": "Billing cycle",
     "annual": "Annual",
@@ -208,6 +212,7 @@
   },
   "invoices": {
     "sectionTitle": "Recent invoices",
+    "sectionDescription": "The latest invoices for your subscription, with a PDF where there is one.",
     "paidOn": "Paid on {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "View PDF",
@@ -222,6 +227,7 @@
   },
   "dangerZone": {
     "title": "Danger zone",
+    "description": "Cancel the subscription for your whole organization.",
     "body": "Canceling your subscription will disable access for all users at the end of the current billing period.",
     "cancelSubscription": "Cancel subscription",
     "scheduledBody": "Your subscription is scheduled to end on {{date}}. Everyone can keep using AlgaPSA until then."

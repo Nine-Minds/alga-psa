@@ -15,6 +15,11 @@ export const UI_HEIGHTS = {
   'nav-item': 'var(--ui-nav-item-height)',
 } as const;
 
+/** `w-short-control`: a dropdown, date or number in a setting group (styles/settings-section.css). */
+export const UI_WIDTHS = {
+  'short-control': 'var(--ui-short-control-width)',
+} as const;
+
 /** `gap-block`, `space-y-field`, `mb-page-head`: `--ui-space-<name>`. */
 export const UI_SPACES = [
   'control-x',

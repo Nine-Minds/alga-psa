@@ -261,6 +261,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
           <Money report={report} />
           <Commerce report={report} />
           <ContractUsage report={report} />
+          <ContractTemplates report={report} />
           <GapList gaps={report.gaps} title={t('importExport.tenantImport.confirm.gaps', { defaultValue: 'What did not come across as it was' })}
             text={view.started ? t('importExport.tenantImport.confirm.acceptedBy', { defaultValue: 'Accepted by {{name}} on {{date}}.', name: view.started.by, date: when(view.started.at) }) : undefined} />
           <Adjustments report={report} />
@@ -605,6 +606,37 @@ const ContractUsage = ({ report }: { report: TenantImportReport }): React.JSX.El
   return (
     <Section title={t('importExport.tenantImport.contractUsage.title', { defaultValue: 'Included and prepaid hours, usage and discounts, equal to the package' })}>
       {lines.map(line => <p key={line} className="text-sm">{line}</p>)}
+    </Section>
+  );
+};
+
+/** What new contracts can be made from. What is incomplete came that way, and is said because it stops a new contract. */
+const ContractTemplates = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
+  const { t, i18n } = useTranslation('msp/settings');
+  if (!report.contractTemplates) return null;
+  const { templates, presets, contracts, incompleteCurrencies, brokenDiscounts } = report.contractTemplates;
+  const count = (value = 0) => formatMigrationCount(value, i18n.language);
+  const total = Object.values(templates).reduce((sum, number) => sum + number, 0);
+  return (
+    <Section title={t('importExport.tenantImport.contractTemplates.title', { defaultValue: 'Contract templates and presets' })}>
+      {total > 0 && (
+        <p className="text-sm">{t('importExport.tenantImport.contractTemplates.templates', { defaultValue: 'Contract templates: {{total}} ({{published}} published, {{draft}} draft, {{archived}} archived).',
+          total: count(total), published: count(templates.published), draft: count(templates.draft), archived: count(templates.archived) })}</p>
+      )}
+      {presets > 0 && <p className="text-sm">{t('importExport.tenantImport.contractTemplates.presets', { defaultValue: 'Contract line presets: {{number}}.', number: count(presets) })}</p>}
+      {contracts > 0 && (
+        <p className="text-sm">{t('importExport.tenantImport.contractTemplates.contracts', { defaultValue: 'Client contracts linked to the template they were made from: {{number}}.', number: count(contracts) })}</p>
+      )}
+      {incompleteCurrencies > 0 && (
+        <p className="text-sm">{t('importExport.tenantImport.contractTemplates.currencies', {
+          defaultValue: 'Further currencies of templates that lack an amount a new contract needs, as in the exported workspace: {{number}}. Complete the prices in the template before you use that currency.',
+          number: count(incompleteCurrencies) })}</p>
+      )}
+      {brokenDiscounts > 0 && (
+        <p className="text-sm">{t('importExport.tenantImport.contractTemplates.discounts', {
+          defaultValue: 'Default discounts for a line or service that was deleted in the exported workspace: {{number}}. Correct them in the template before you make a contract from it.',
+          number: count(brokenDiscounts) })}</p>
+      )}
     </Section>
   );
 };

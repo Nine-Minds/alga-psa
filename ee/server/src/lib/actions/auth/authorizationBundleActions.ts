@@ -143,7 +143,10 @@ export type AuthorizationBundleSimulationActionResult =
     };
 
 const SUPPORTED_SIMULATION_ACTIONS = new Set(['read', 'create', 'update', 'delete', 'approve']);
-/** Every catalog type can be simulated; only some can load a stored record (see SIMULATION_RECORD_LOADERS). */
+/**
+ * Every catalog type is accepted here; getSimulationModeValidationError refuses the ones the simulator cannot
+ * answer, and only some can load a stored record (see SIMULATION_RECORD_LOADER_TYPES).
+ */
 const SUPPORTED_SIMULATION_RESOURCE_TYPES: ReadonlySet<string> = new Set(BUNDLE_RULE_RESOURCE_TYPES);
 const MUTATION_SIMULATION_ACTIONS = new Set(['create', 'update', 'delete']);
 const SIMULATION_RECORD_LOADER_TYPES: ReadonlySet<string> = new Set([
@@ -949,6 +952,16 @@ function getSimulationModeValidationError(input: {
     return {
       code: 'unsupported_simulation_resource_type',
       message: 'This record type is not available in the simulator yet. Choose a supported record type and try again.',
+    };
+  }
+
+  // Portal reads of service requests have no role permission and start from the viewer's contact groups.
+  // Neither is simulated, so every answer would be a wrong "Denied", for internal users too.
+  if (input.resourceType === 'service_request_submission') {
+    return {
+      code: 'unsupported_service_request_simulation',
+      message:
+        'Service request checks are not available in the simulator yet because contact groups and reporting lines are not included. Verify access in the client portal.',
     };
   }
 
