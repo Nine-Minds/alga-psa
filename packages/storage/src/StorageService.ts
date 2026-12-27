@@ -18,8 +18,10 @@ import { FileStoreModel } from './models/storage';
 import { EXPORT_ARTIFACT_METADATA_KEY } from './productArtifacts';
 import type { FileStore } from './types/storage';
 import { StorageError, type SeekableInput } from './providers/StorageProvider';
-import { isUploadContentTypeError, isUploadSizeLimitError } from './ingest/errors';
-import { collect, ingestToWriteSession, runPipeline } from './ingest/pipeline';
+import { UploadContentTypeError, isUploadContentTypeError, isUploadSizeLimitError } from './ingest/errors';
+import { hasSvgRoot, resolveUploadMime } from './ingest/mime';
+import { normalizeMime } from './config/storage-mime';
+import { byteCounter, collect, ingestToWriteSession, runPipeline } from './ingest/pipeline';
 import { renderSquareMark, type LogoCropRect } from './imageCrop';
 import fs from 'fs';
 import { stageFileUpload, deferFileUploadEvents } from './fileUploadTransaction';
@@ -31,6 +33,14 @@ import {
     getUploadPolicy,
     type StorageArtifactOrigin,
 } from './config/storage';
+
+export type SystemArtifactStreamMime =
+  | 'application/vnd.alga.amp+zip'
+  | 'application/octet-stream'
+  | 'application/zip'
+  | 'application/json'
+  | 'application/vnd.sqlite3'
+  | 'text/csv';
 
 /**
  * Run the attachment validator for user uploads, or the size-only validator
@@ -151,31 +161,42 @@ export class StorageService {
       return provider.getSeekableInput(file.storage_path, ttlSeconds);
     }
 
-    // LEVERAGE: pattern storage-ingest-pipeline — uploadStream trusts a declared size and creates its row before its own size check; ingestToWriteSession (src/ingest/pipeline.ts) already does counted, hashed, sniffed streaming and could replace it.
-    /** Store an already-size-limited non-image stream without materialising it
-     * in process memory. Large immutable import artifacts can be handed
-     * directly to streaming-capable providers. */
+    /** Store a generated artifact with a product-selected media type. */
     static async uploadStream(
       tenant: string,
       stream: Readable,
       originalName: string,
       options: {
-        mime_type?: string;
+        mime_type: SystemArtifactStreamMime;
         uploaded_by_id: string;
         size: number;
         metadata?: Record<string, any>;
-        /** Who chose the MIME type. Defaults to `'user-upload'`. */
-        // LEVERAGE: friction storage-artifact-origin — 'system-artifact' skips the allowlist but nothing forces mime_type to be a code-chosen literal; a typed narrowing would make a header-derived MIME a compile error
-        origin?: StorageArtifactOrigin;
+        origin: 'system-artifact';
       }
     ): Promise<FileStore> {
       if (!options.uploaded_by_id) throw new Error('uploaded_by_id is required');
-      await validateUpload(options.origin, options.mime_type || 'application/octet-stream', options.size);
+      if (options.origin !== 'system-artifact') {
+        throw new UploadContentTypeError('File type not allowed for this stream origin', options.mime_type, undefined);
+      }
+      await validateSystemArtifact(options.size);
       const provider = await StorageProviderFactory.createProvider();
       const storagePath = generateStoragePath(tenant, '', originalName);
       const fileId = uuidv4();
       await stageFileUpload(tenant, fileId, storagePath);
-      const uploaded = await provider.upload(stream, storagePath, { mime_type: options.mime_type || 'application/octet-stream', size: options.size });
+      const counted = byteCounter(options.size);
+      const transfer = runPipeline(stream, counted);
+      void transfer.catch(() => undefined);
+      let uploaded: Awaited<ReturnType<typeof provider.upload>>;
+      try {
+        uploaded = await provider.upload(counted, storagePath, {
+          mime_type: options.mime_type, size: options.size, origin: 'system-artifact',
+        });
+        await transfer;
+      } catch (error) {
+        counted.destroy();
+        await transfer.catch(() => undefined);
+        throw error;
+      }
       if (uploaded.size !== options.size) {
         await provider.delete(uploaded.path);
         throw new Error('Uploaded stream size did not match the declared size');
@@ -427,11 +448,19 @@ export class StorageService {
         // SVGs are text/XML-based so fileTypeFromBuffer cannot detect them.
         // Check extension and content to identify SVGs.
         const isSvg = originalName.toLowerCase().endsWith('.svg') ||
-          options.mime_type === 'image/svg+xml';
+          normalizeMime(originalMimeType) === 'image/svg+xml';
+        const detectedType = isSvg ? undefined : await fileTypeFromBuffer(fileBuffer);
+        const declared = normalizeMime(originalMimeType);
+        if (isSvg && (!hasSvgRoot(fileBuffer) || (declared !== 'image/svg+xml' && declared !== 'application/octet-stream'))) {
+          throw new UploadContentTypeError('File content does not match the declared SVG type', originalMimeType, undefined);
+        }
+        if (!isSvg) {
+          const policy = await getUploadPolicy();
+          resolveUploadMime(originalMimeType, detectedType?.mime, policy.allowedMimeTypes);
+        }
 
         if (options.cropRect) {
           if (!isSvg) {
-            const detectedType = await fileTypeFromBuffer(new Uint8Array(fileBuffer));
             if (!detectedType || !['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(detectedType.mime)) {
               throw new Error('Invalid file format. Only JPEG, PNG, GIF, WebP, SVG are allowed for avatars/logos.');
             }
@@ -447,7 +476,6 @@ export class StorageService {
           processedMimeType = 'image/svg+xml';
           processedFileSize = fileBuffer.length;
         } else if (options.isFavicon) {
-          const detectedType = await fileTypeFromBuffer(new Uint8Array(fileBuffer));
           const icoMimeTypes = ['image/x-icon', 'image/vnd.microsoft.icon'];
 
           if (detectedType && icoMimeTypes.includes(detectedType.mime)) {
@@ -478,15 +506,10 @@ export class StorageService {
             processedOriginalName = changeFileExtension(originalName, 'png');
           }
         } else {
-          const detectedType = await fileTypeFromBuffer(new Uint8Array(fileBuffer));
           const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
           if (!detectedType || !allowedMimeTypes.includes(detectedType.mime)) {
             throw new Error('Invalid file format. Only JPEG, PNG, GIF, WebP, SVG are allowed for avatars/logos.');
-          }
-
-          if (options.mime_type && detectedType.mime !== options.mime_type) {
-              console.warn(`Provided MIME type (${options.mime_type}) differs from detected type (${detectedType.mime}). Using detected type.`);
           }
 
           const sharp = await loadSharp();
@@ -519,7 +542,7 @@ export class StorageService {
           processedOriginalName = changeFileExtension(originalName, options.isEntityLogo ? 'png' : 'webp');
         }
       }
-      // --- End Image Processing Logic ---
+      await validateUpload(options.origin, processedMimeType, processedFileSize);
 
 
       const provider = await StorageProviderFactory.createProvider();
@@ -530,6 +553,7 @@ export class StorageService {
       await stageFileUpload(tenant, fileId, storagePath);
       const uploadResult = await provider.upload(processedBuffer, storagePath, {
         mime_type: processedMimeType,
+        ...(options.origin && { origin: options.origin }),
       });
 
       return await StorageService.recordUpload(tenant, {

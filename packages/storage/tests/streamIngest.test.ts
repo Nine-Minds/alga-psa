@@ -25,10 +25,11 @@ import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { StorageProviderFactory } from '../src/StorageProviderFactory';
 import { FileStoreModel } from '../src/models/storage';
 import { clearCachedStorageConfig } from '../src/config/storage';
+import type { StorageProviderInterface } from '../src/providers/StorageProvider';
 import { LocalStorageProvider } from '../src/providers/LocalStorageProvider';
 import { StorageService } from '../src/StorageService';
 import { resolveUploadMime } from '../src/ingest/mime';
-import { collect, runPipeline } from '../src/ingest/pipeline';
+import { collect, runPipeline, openWriteSessionSink, sniffHead, SNIFF_HEAD_BYTES } from '../src/ingest/pipeline';
 import { isUploadContentTypeError, isUploadSizeLimitError } from '../src/ingest/errors';
 
 const MiB = 1024 * 1024;
@@ -112,7 +113,7 @@ describe('resolveUploadMime', () => {
   const allow = ['image/*', 'video/*', 'text/plain', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
   it('stores the detected type when it is allowlisted (wildcards apply)', () => {
     expect(resolveUploadMime('video/mp4', 'video/quicktime', allow)).toEqual({ mime: 'video/quicktime', source: 'detected' });
-    expect(resolveUploadMime('image/png', 'image/jpeg', allow)).toEqual({ mime: 'image/jpeg', source: 'detected' });
+    expect(() => resolveUploadMime('image/png', 'image/jpeg', allow)).toThrow(/does not match/);
   });
   it('rejects a detected type that is not allowlisted, whatever was declared', () => {
     expect(() => resolveUploadMime('image/png', 'application/x-msdownload', allow)).toThrow(/not an allowed/);
@@ -343,4 +344,149 @@ describe('flat memory', () => {
       console.log(`[memory ${label}]`, JSON.stringify(r));
     }, mib >= 1024 ? 600_000 : 120_000);
   }
+});
+
+describe('resource consumption plan', () => {
+  it('T001: produces eight parts with one accumulator and one copy per input byte', async () => {
+    const input = Buffer.alloc(64 * MiB, 89);
+    const dataAllocations = new Set<ArrayBufferLike>();
+    const writePart = vi.fn(async (_handle, partNumber, data: Buffer, size, { final }) => {
+      expect(data[0]).toBe(89);
+      expect(data.at(-1)).toBe(89);
+      expect(data.buffer.byteLength).toBe(8 * MiB);
+      dataAllocations.add(data.buffer);
+      return { partNumber, size, final };
+    });
+    const completeWrite = vi.fn();
+    const sink = openWriteSessionSink({
+      beginWrite: async () => ({ provider: 'local', path: 'target', partialPath: 'unused' }),
+      writePart, completeWrite,
+    } as unknown as StorageProviderInterface, 'target');
+    const copy = vi.spyOn(Buffer.prototype, 'copy');
+    const concat = vi.spyOn(Buffer, 'concat');
+    await sink.write(input);
+    expect(writePart).toHaveBeenCalledTimes(7);
+    await sink.commit();
+    const copied = copy.mock.calls.reduce((total, [, , start, end]) => total + ((end ?? 0) - (start ?? 0)), 0);
+    expect(copied).toBe(input.length);
+    expect(concat).not.toHaveBeenCalled();
+    expect(dataAllocations.size).toBe(1);
+    expect(completeWrite.mock.calls[0][1]).toEqual(Array.from({ length: 8 }, (_, index) => ({
+      partNumber: index + 1, size: 8 * MiB, final: index === 7,
+    })));
+  });
+
+  it.each([16 * MiB, 98, 0])('T002: only sniffs a bounded prefix of %i bytes', async (length) => {
+    const input = Buffer.alloc(length, 89);
+    const decide = vi.fn(() => 'text/plain');
+    const sniff = sniffHead(decide);
+    const chunks: Buffer[] = [];
+    sniff.on('data', (chunk: Buffer) => chunks.push(chunk));
+    await new Promise<void>((resolve, reject) => {
+      sniff.on('end', resolve).on('error', reject).end(input);
+    });
+    expect(decide).toHaveBeenCalledWith(undefined, expect.objectContaining({
+      empty: length === 0,
+      head: input.subarray(0, SNIFF_HEAD_BYTES),
+    }));
+    expect(Buffer.concat(chunks).equals(input)).toBe(true);
+    if (length > SNIFF_HEAD_BYTES) {
+      expect(chunks.map((chunk) => chunk.length)).toEqual([SNIFF_HEAD_BYTES, length - SNIFF_HEAD_BYTES]);
+      expect(chunks[1].buffer).toBe(input.buffer);
+    }
+  });
+
+  it('T003: validates before publishing and cleans only its staging session', async () => {
+    const config = { type: 'local' as const, basePath: dir, maxFileSize: 1024, allowedMimeTypes: ['image/*'], retentionDays: 30 };
+    const a = new LocalStorageProvider(config);
+    const b = new LocalStorageProvider(config);
+    const parent = path.join(dir, 'many');
+    await fs.mkdir(parent);
+    for (let start = 0; start < 2000; start += 100) {
+      await Promise.all(Array.from({ length: 100 }, (_, i) => fs.writeFile(path.join(parent, String(start + i)), 'old')));
+    }
+    const good = await a.beginWrite('many/good.png', { mimeType: 'image/png' });
+    const spoof = await a.beginWrite('many/spoof.png', { mimeType: 'image/png' });
+    const large = await a.beginWrite('many/large.png', { mimeType: 'image/png' });
+    const sibling = await a.beginWrite('many/sibling.png', { mimeType: 'image/png' });
+    if (good.provider !== 'local') throw new Error('Expected local handle');
+    const staging = good.partialPath.split(path.sep)[0];
+    const reads = vi.spyOn(fs, 'readdir');
+    const rename = vi.spyOn(fs, 'rename');
+    const spoofPart = await b.writePart(spoof, 1, Buffer.from('abc'), 3, { final: true });
+    await expect(b.completeWrite(spoof, [spoofPart])).rejects.toThrow();
+    const largePart = await b.writePart(large, 1, PNG_1X1, PNG_1X1.length, { final: true });
+    const smaller = new LocalStorageProvider({ ...config, maxFileSize: 4 });
+    await expect(smaller.completeWrite(large, [largePart])).rejects.toMatchObject({ code: 'FILE_TOO_LARGE' });
+    expect(rename).not.toHaveBeenCalled();
+    expect(await a.exists('many/spoof.png')).toBe(false);
+    expect(await a.exists('many/large.png')).toBe(false);
+    const restored = JSON.parse(JSON.stringify(good));
+    const receipt = await b.writePart(restored, 1, PNG_1X1, PNG_1X1.length, { final: true });
+    rename.mockRejectedValueOnce(new Error('Temporary rename failure'));
+    await expect(b.completeWrite(restored, [receipt])).rejects.toThrow('Temporary rename failure');
+    expect(await b.exists('many/good.png')).toBe(false);
+    await expect(b.completeWrite(restored, [receipt])).resolves.toMatchObject({ mime_type: 'image/png' });
+    expect(rename).toHaveBeenCalledTimes(2);
+    expect(await a.download('many/good.png')).toEqual(PNG_1X1);
+    for (const invalid of [`${staging}/../assembled`, `${dir}/assembled`, `${staging}/invalid/assembled`]) {
+      await expect(b.abortWrite({ ...good, partialPath: invalid })).rejects.toMatchObject({ code: 'INVALID_WRITE_HANDLE' });
+    }
+    expect(await b.listFiles(staging)).toEqual([]);
+    await expect(b.delete(staging)).rejects.toThrow();
+    expect(await fs.readdir(path.join(dir, staging))).toHaveLength(1);
+    await b.abortWrite(JSON.parse(JSON.stringify(sibling)));
+    expect(await fs.readdir(path.join(dir, staging))).toEqual([]);
+    expect(reads.mock.calls.some(([target]) => target === parent)).toBe(false);
+    expect(await fs.readFile(path.join(parent, '1999'), 'utf8')).toBe('old');
+    expect((await b.listFiles('')).some((file) => file.startsWith(staging))).toBe(false);
+  });
+
+  it('T004: rejects spoofed entity SVGs with or without a crop, and keeps SVG preambles', async () => {
+    const context = { metadata: { context: 'user_avatar' } };
+    for (const body of [Buffer.from('<html>no</html>'), EXE_HEAD, Buffer.from('<script/>')]) {
+      await expect(upload(body, 'wrong.svg', 'image/svg+xml', context)).rejects.toSatisfy(isUploadContentTypeError);
+      await expect(upload(body, 'wrong.png', 'image/svg+xml', {
+        ...context, cropRect: { x: 0, y: 0, width: 1, height: 1 },
+      })).rejects.toSatisfy(isUploadContentTypeError);
+      await expect(upload(body, 'wrong.png', 'image/png', context)).rejects.toSatisfy(isUploadContentTypeError);
+    }
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+    for (const preamble of ['', '<?xml version="1.0"?><!--icon--><!DOCTYPE svg>']) {
+      const content = Buffer.from(preamble + svg);
+      const stored = await upload(content, 'real.svg', 'image/svg+xml', context);
+      expect(stored.mime_type).toBe('image/svg+xml');
+      expect(await provider.download(stored.storage_path)).toEqual(content);
+    }
+  });
+
+  it('T004: text fallback checks content and retains the resolved MIME', async () => {
+    process.env.STORAGE_LOCAL_ALLOWED_MIME_TYPES += ',application/json';
+    clearCachedStorageConfig();
+    for (const [name, body, mime] of [
+      ['text.txt', 'plain text', 'text/plain'],
+      ['data.csv', 'a,b\n1,2\n', 'text/csv'],
+      ['data.json', '{"a":1}', 'application/json'],
+      ['icon.svg', '<svg/>', 'image/svg+xml'],
+    ]) {
+      await expect(upload(Buffer.from(body), name, mime)).resolves.toMatchObject({ mime_type: mime });
+      await expect(upload(Buffer.from(body), 'fake.png', 'image/png')).rejects.toSatisfy(isUploadContentTypeError);
+    }
+    await expect(upload(Buffer.from([0, 0xff, 0, 0xff]), 'binary.png', 'image/png')).rejects.toSatisfy(isUploadContentTypeError);
+  });
+});
+
+it.each([
+  ['package.amp', 'application/vnd.alga.amp+zip'],
+  ['feed.json', 'application/json'],
+] as const)('T014: preserves a code-chosen artifact stream for %s', async (name, mime) => {
+  vi.stubEnv('STORAGE_LOCAL_ALLOWED_MIME_TYPES', 'image/*');
+  clearCachedStorageConfig();
+  const body = Buffer.from('{"fixture":true}');
+  const stored = await StorageService.uploadStream('tenant-1', Readable.from([body]), name, {
+    origin: 'system-artifact', mime_type: mime, size: body.length, uploaded_by_id: USER,
+  });
+  expect(stored).toMatchObject({ mime_type: mime, file_size: body.length });
+  expect(await provider.download(stored.storage_path)).toEqual(body);
+  vi.unstubAllEnvs();
 });

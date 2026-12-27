@@ -152,10 +152,12 @@ async function deliverWebhookJob(job: WebhookDeliveryJob): Promise<WebhookDelive
     if (withheld) return withheld;
   }
 
-  const rateLimit = await TokenBucketRateLimiter.getInstance().tryConsume(
+  const rateLimit = await TokenBucketRateLimiter.getInstance().tryConsumeAtomic(
     'webhook-out',
     job.tenantId,
     job.webhookId,
+    1,
+    { failurePolicy: 'open' },
   );
   if (!rateLimit.allowed) {
     emitWebhookMetric('webhook_deliveries_total', {

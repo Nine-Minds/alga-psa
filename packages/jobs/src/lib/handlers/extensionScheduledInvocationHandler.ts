@@ -1,3 +1,4 @@
+import { fetchRunnerResponse, runnerTimeoutMs } from '@alga-psa/shared/lib/net/runnerResponse';
 import crypto from 'node:crypto';
 
 import logger from '@alga-psa/core/logger';
@@ -65,20 +66,6 @@ function advisoryLockKey(scheduleId: string): number {
 
 function tenantScopedTable(conn: Knex | Knex.Transaction, table: string, tenantId: string) {
   return tenantDb(conn, tenantId).table(table);
-}
-
-async function readResponseTextWithLimit(
-  resp: { text: () => Promise<string> },
-  maxBytes: number
-): Promise<string> {
-  const raw = await resp.text();
-  if (Number.isFinite(maxBytes) && maxBytes > 0) {
-    const bytes = Buffer.byteLength(raw, 'utf8');
-    if (bytes > maxBytes) {
-      throw new Error(`Runner response too large (${bytes} bytes; max ${maxBytes})`);
-    }
-  }
-  return raw;
 }
 
 export async function extensionScheduledInvocationHandler(
@@ -192,19 +179,15 @@ export async function extensionScheduledInvocationHandler(
       }
 
       const runnerUrl = process.env.RUNNER_BASE_URL || 'http://localhost:8080';
-      const timeoutMs = Number(process.env.EXT_GATEWAY_TIMEOUT_MS || '30000');
-      const maxResponseBytes = Number(process.env.EXT_RUNNER_MAX_RESPONSE_BYTES || '262144');
+      const timeoutMs = runnerTimeoutMs();
       const requestId = crypto.randomUUID();
-
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
       const method = safeString((endpoint as any).method).toUpperCase();
       const endpointPath = safeString((endpoint as any).path);
       const bodyB64 = method === 'GET' ? undefined : toBase64Json((scheduleRow as any).payload_json ?? null);
 
       try {
-        const resp = await fetch(`${runnerUrl}/v1/execute`, {
+        const resp = await fetchRunnerResponse(`${runnerUrl}/v1/execute`, {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
@@ -236,10 +219,9 @@ export async function extensionScheduledInvocationHandler(
             ...(installConfig.providers?.length ? { providers: installConfig.providers } : {}),
             ...(installConfig.secretEnvelope ? { secret_envelope: installConfig.secretEnvelope } : {}),
           }),
-          signal: controller.signal,
-        });
+        }, { timeoutMs, scheduled: true });
 
-        const raw = await readResponseTextWithLimit(resp as any, maxResponseBytes);
+        const raw = resp.bytes.toString('utf8');
         if (!raw) {
           status = 'error';
           errorMessage = `Runner returned empty body (http ${resp.status})`;
@@ -259,8 +241,6 @@ export async function extensionScheduledInvocationHandler(
       } catch (error) {
         status = 'error';
         errorMessage = error instanceof Error ? error.message : safeString(error);
-      } finally {
-        clearTimeout(timeout);
       }
 
       if (status === 'error') {

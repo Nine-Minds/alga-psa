@@ -80,7 +80,8 @@
     "@alga-psa/formatting": "*",
     "@alga-psa/types": "*",
     "@alga-psa/validation": "*",
-    "file-type": "^21.3.2"
+    "file-type": "^21.3.2",
+    "saxes": "^6.0.0"
   },
   "devDependencies": {
     "tsup": "^8.0.0",

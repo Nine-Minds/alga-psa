@@ -45,6 +45,7 @@ describe('MCP OAuth grant lifecycle – DB integration', () => {
   beforeAll(async () => {
     db = await createTestDbConnection();
     tenant = await ensureTenant(db);
+    await db('mcp_oauth_clients').insert({ client_id: clientId }).onConflict('client_id').ignore();
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {

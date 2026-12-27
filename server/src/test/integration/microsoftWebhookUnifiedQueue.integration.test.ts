@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server';
 const enqueueUnifiedInboundEmailQueueJobMock = vi.fn();
 const getAdminConnectionMock = vi.fn();
 const withTransactionMock = vi.fn();
-const tryConsumeMock = vi.fn();
+const tryConsumeAtomicMock = vi.fn();
 
 const trxMock = vi.fn();
 const trxRawMock = vi.fn((expression: string) => expression);
@@ -49,7 +49,7 @@ vi.mock('@alga-psa/db/admin', () => ({
 }));
 
 vi.mock('@alga-psa/core/rateLimit', () => ({
-  TokenBucketRateLimiter: { getInstance: () => ({ tryConsume: tryConsumeMock }) },
+  TokenBucketRateLimiter: { getInstance: () => ({ tryConsumeAtomic: tryConsumeAtomicMock }) },
 }));
 
 // Keep the real tenantDb facade (the handler's tenant scoping runs against the
@@ -67,8 +67,8 @@ describe('Microsoft unified inbound pointer queue ingress', () => {
     enqueueUnifiedInboundEmailQueueJobMock.mockReset();
     getAdminConnectionMock.mockReset();
     withTransactionMock.mockReset();
-    tryConsumeMock.mockReset();
-    tryConsumeMock.mockResolvedValue({ allowed: true, remaining: 99 });
+    tryConsumeAtomicMock.mockReset();
+    tryConsumeAtomicMock.mockResolvedValue({ allowed: true, remaining: 99 });
     trxMock.mockReset();
     trxRawMock.mockClear();
     providerQueryMock.join.mockClear();
@@ -333,7 +333,7 @@ describe('Microsoft unified inbound pointer queue ingress', () => {
   });
 
   it('returns 429 from an IP-keyed webhook rate bucket before processing notifications', async () => {
-    tryConsumeMock.mockResolvedValueOnce({ allowed: false, remaining: 0, retryAfterMs: 1500 });
+    tryConsumeAtomicMock.mockResolvedValueOnce({ allowed: false, remaining: 0, retryAfterMs: 1500 });
     const { handleMicrosoftWebhookPost } = await import(
       '@alga-psa/integrations/webhooks/email/handlers/microsoftWebhookHandler'
     );
@@ -343,7 +343,7 @@ describe('Microsoft unified inbound pointer queue ingress', () => {
     }));
     expect(response.status).toBe(429);
     expect(response.headers.get('retry-after')).toBe('2');
-    expect(tryConsumeMock).toHaveBeenCalledWith('email-webhook-inbound', 'global', '203.0.113.7');
+    expect(tryConsumeAtomicMock).toHaveBeenCalledWith('email-webhook-inbound', 'global', '203.0.113.7', 1, { failurePolicy: 'closed' });
   });
 
   it.each([

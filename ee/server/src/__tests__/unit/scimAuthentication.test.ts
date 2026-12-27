@@ -4,13 +4,13 @@ const mocks = vi.hoisted(() => ({
   assertTenantTierAccess: vi.fn(),
   firstConnection: vi.fn(),
   getAdminConnection: vi.fn(),
-  tryConsume: vi.fn(),
+  tryConsumeAtomic: vi.fn(),
   verifyScimToken: vi.fn(),
 }));
 
 vi.mock('@alga-psa/core/rateLimit', () => ({
   TokenBucketRateLimiter: {
-    getInstance: () => ({ tryConsume: mocks.tryConsume }),
+    getInstance: () => ({ tryConsumeAtomic: mocks.tryConsumeAtomic }),
   },
 }));
 
@@ -70,7 +70,7 @@ describe('SCIM authentication rate limiting', () => {
     vi.clearAllMocks();
     mocks.getAdminConnection.mockResolvedValue({});
     mocks.firstConnection.mockResolvedValue(undefined);
-    mocks.tryConsume.mockResolvedValue(allowed);
+    mocks.tryConsumeAtomic.mockResolvedValue(allowed);
     mocks.verifyScimToken.mockReturnValue(false);
   });
 
@@ -81,18 +81,18 @@ describe('SCIM authentication rate limiting', () => {
     });
 
     expect(response.status).toBe(401);
-    expect(mocks.tryConsume).toHaveBeenCalledTimes(1);
-    expect(mocks.tryConsume).toHaveBeenCalledWith(
+    expect(mocks.tryConsumeAtomic).toHaveBeenCalledTimes(1);
+    expect(mocks.tryConsumeAtomic).toHaveBeenCalledWith(
       'scim-auth',
       '__scim_public__',
-      '198.51.100.8'
+      '198.51.100.8', 1, { failurePolicy: 'closed' },
     );
     expect(mocks.getAdminConnection).toHaveBeenCalledOnce();
     expect(mocks.verifyScimToken).toHaveBeenCalledTimes(2);
   });
 
   it('returns a generic credential failure without lookup or scrypt when the public budget is exhausted', async () => {
-    mocks.tryConsume.mockResolvedValue({ allowed: false, remaining: 0 });
+    mocks.tryConsumeAtomic.mockResolvedValue({ allowed: false, remaining: 0 });
 
     const response = await handleScimGet(request(), {
       connectionId: 'unknown-connection',
@@ -105,7 +105,7 @@ describe('SCIM authentication rate limiting', () => {
   });
 
   it('fails closed before lookup or scrypt when the public limiter is unavailable', async () => {
-    mocks.tryConsume.mockResolvedValue({ allowed: true, remaining: -1 });
+    mocks.tryConsumeAtomic.mockResolvedValue({ allowed: true, remaining: -1 });
 
     const response = await handleScimGet(request(), {
       connectionId: 'unknown-connection',
@@ -127,7 +127,7 @@ describe('SCIM authentication rate limiting', () => {
 
     expect(response.status).toBe(401);
     expect(mocks.verifyScimToken).toHaveBeenCalledTimes(2);
-    expect(mocks.tryConsume).toHaveBeenCalledTimes(1);
+    expect(mocks.tryConsumeAtomic).toHaveBeenCalledTimes(1);
   });
 
   it('returns 429 from the tenant connection limiter only after successful authentication', async () => {
@@ -135,7 +135,7 @@ describe('SCIM authentication rate limiting', () => {
     mocks.verifyScimToken
       .mockReturnValueOnce(true)
       .mockReturnValueOnce(false);
-    mocks.tryConsume
+    mocks.tryConsumeAtomic
       .mockResolvedValueOnce(allowed)
       .mockResolvedValueOnce({ allowed: false, remaining: 0 });
 
@@ -145,11 +145,11 @@ describe('SCIM authentication rate limiting', () => {
     });
 
     expect(response.status).toBe(429);
-    expect(mocks.tryConsume).toHaveBeenNthCalledWith(
+    expect(mocks.tryConsumeAtomic).toHaveBeenNthCalledWith(
       2,
       'scim',
       connection.tenant,
-      `${connection.connection_id}:198.51.100.8`
+      `${connection.connection_id}:198.51.100.8`, 1, { failurePolicy: 'closed' },
     );
   });
 });

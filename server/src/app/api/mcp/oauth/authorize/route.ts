@@ -1,3 +1,4 @@
+import { getIngressSourceAddress } from '@/lib/auth/ipAddress';
 /**
  * MCP OAuth Authorization endpoint (EE). GET validates the request and either
  * redirects to login, shows a consent screen, or (if already consented) issues a
@@ -82,7 +83,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const base = await resolvePublicBaseUrl(req);
   const publicUrl = new URL(`${base}${req.nextUrl.pathname}${req.nextUrl.search}`);
 
-  const plan = await prepareAuthorize(base, publicUrl);
+  const plan = await prepareAuthorize(base, publicUrl, getIngressSourceAddress(req));
   switch (plan.kind) {
     case 'error':
       return errorPage(await pageStrings(), plan.message, plan.status);
@@ -105,7 +106,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const signedRequest = String(form.get('signed_request') ?? '');
   const approve = String(form.get('decision') ?? '') === 'approve';
 
-  const decision = await completeAuthorize(base, signedRequest, approve);
+  const decision = await completeAuthorize(base, signedRequest, approve, getIngressSourceAddress(req));
   if (decision.kind === 'error') return errorPage(await pageStrings(), decision.message, decision.status);
   return NextResponse.redirect(decision.location, { status: 302, headers: NO_STORE });
 }

@@ -414,7 +414,10 @@ export async function createUploadSession(input: CreateUploadSessionInput): Prom
   const config = getUploadSessionConfig();
   const provider = await StorageProviderFactory.createProvider();
   const storagePath = generateStoragePath(tenant, '', fileName);
-  const handle = await provider.beginWrite(storagePath, { mimeType });
+  const handle = await provider.beginWrite(storagePath, {
+    mimeType,
+    ...(sourceFile && { origin: 'system-artifact' as const }),
+  });
   const sessionId = uuidv4();
   const expiresAt = new Date(Date.now() + config.ttlMs);
   try {
@@ -751,8 +754,10 @@ export async function completeUploadSession(input: CompleteUploadInput): Promise
     }
   } catch (error) {
     if (error instanceof UploadSessionError) throw error;
-    // Nothing was stored: let the client retry complete (or abort).
-    await transition(knex, tenant, sessionId, 'completing', { status: 'active' });
+    // The local provider discards its staging session after validation fails.
+    const discard = session.write_handle.provider === 'local' && error instanceof Error &&
+      'code' in error && ['FILE_TOO_LARGE', 'UPLOAD_CONTENT_TYPE_REJECTED', 'INVALID_PARTS'].includes(String(error.code));
+    await transition(knex, tenant, sessionId, 'completing', { status: discard ? 'aborted' : 'active' });
     throw new UploadSessionError(502, 'STORAGE_COMPLETE_FAILED',
       `Storage could not assemble the upload: ${error instanceof Error ? error.message : String(error)}`);
   }

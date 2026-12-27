@@ -31,6 +31,7 @@
     "node": ">=20.0.0"
   },
   "dependencies": {
+    "re2js": "2.13.1",
     "@alga-psa/assets": "file:../../packages/assets",
     "@alga-psa/billing": "file:../../packages/billing",
     "@alga-psa/clients": "file:../../packages/clients",

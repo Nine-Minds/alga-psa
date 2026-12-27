@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({ knex: null as any, webhook: null as any, send:
 
 vi.mock('@/lib/db/db', () => ({ getConnection: async () => state.knex }));
 vi.mock('@alga-psa/core/rateLimit', () => ({
-  TokenBucketRateLimiter: { getInstance: () => ({ tryConsume: async () => ({ allowed: true, remaining: 1 }) }) },
+  TokenBucketRateLimiter: { getInstance: () => ({ tryConsumeAtomic: async () => ({ allowed: true, remaining: 1 }) }) },
 }));
 vi.mock('@/lib/webhooks/autoDisable', () => ({ maybeAutoDisable: vi.fn() }));
 vi.mock('@/lib/webhooks/transport', () => ({ sendWithValidatedRedirects: state.send }));

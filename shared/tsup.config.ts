@@ -16,6 +16,7 @@ export default defineConfig({
     'lib/ticketCommentAttachments': 'lib/ticketCommentAttachments.ts',
     'lib/ticketCommentAttachmentToken': 'lib/ticketCommentAttachmentToken.ts',
     'lib/net/outboundTarget': 'lib/net/outboundTarget.ts',
+    'lib/net/runnerResponse': 'lib/net/runnerResponse.ts',
     'index': 'index.ts',
     'types/index': 'types/index.ts',
     'interfaces/contact.interfaces': 'interfaces/contact.interfaces.ts',

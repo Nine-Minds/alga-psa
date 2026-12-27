@@ -12,7 +12,7 @@ vi.mock('../deliveryReceipt', () => ({
   withWebhookDeliveryReceipt: async (_db: unknown, _job: unknown, deliver: () => Promise<unknown>) => deliver(),
 }));
 vi.mock('@alga-psa/core/rateLimit', () => ({
-  TokenBucketRateLimiter: { getInstance: () => ({ tryConsume: async () => ({ allowed: true }) }) },
+  TokenBucketRateLimiter: { getInstance: () => ({ tryConsumeAtomic: async () => ({ allowed: true }) }) },
 }));
 vi.mock('../autoDisable', () => ({ maybeAutoDisable: vi.fn(async () => undefined) }));
 vi.mock('../transport', () => ({ sendWithValidatedRedirects: state.send }));

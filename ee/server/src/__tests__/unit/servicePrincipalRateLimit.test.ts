@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  tryConsume: vi.fn(),
+  tryConsumeAtomic: vi.fn(),
   getter: vi.fn(),
 }));
 
@@ -11,7 +11,7 @@ vi.mock('@alga-psa/users/actions/user-actions/findUserByIdForApi', () => ({ find
 vi.mock('@alga-psa/licensing', () => ({ getLicenseStateRow: vi.fn(), verifyLicense: vi.fn() }));
 vi.mock('server/src/lib/api/rateLimit/apiRateLimitSettingsModel', () => ({ getForKey: vi.fn() }));
 vi.mock('@alga-psa/core/rateLimit', () => ({
-  TokenBucketRateLimiter: { getInstance: () => ({ tryConsume: mocks.tryConsume }) },
+  TokenBucketRateLimiter: { getInstance: () => ({ tryConsumeAtomic: mocks.tryConsumeAtomic }) },
 }));
 vi.mock('server/src/lib/api/rateLimit/apiRateLimitConfigGetter', () => ({
   apiRateLimitConfigGetter: mocks.getter,
@@ -31,7 +31,7 @@ describe('service principal rate limits (T025)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getter.mockResolvedValue({ maxTokens: 120, refillRate: 1 });
-    mocks.tryConsume.mockResolvedValue({ allowed: true, remaining: 119 });
+    mocks.tryConsumeAtomic.mockResolvedValue({ allowed: true, remaining: 119 });
   });
 
   it('defaults to the Pro 120 burst / 60 per minute (tokens per second)', () => {
@@ -75,10 +75,10 @@ describe('service principal rate limits (T025)', () => {
         rateLimitConfig: config,
       } as never);
     }
-    expect(mocks.tryConsume).toHaveBeenCalledTimes(2);
-    for (const call of mocks.tryConsume.mock.calls) {
+    expect(mocks.tryConsumeAtomic).toHaveBeenCalledTimes(2);
+    for (const call of mocks.tryConsumeAtomic.mock.calls) {
       expect(call.slice(0, 4)).toEqual(['api', 't', 'sp:svc-1', 1]);
-      expect(call[4]).toEqual(config);
+      expect(call[4]).toEqual({ config, failurePolicy: 'open' });
     }
   });
 });

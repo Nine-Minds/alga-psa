@@ -76,9 +76,10 @@ describe('TokenBucketRateLimiter.tryConsumeAtomic', () => {
   it('reports the fail-open sentinel when Redis is unavailable', async () => {
     const limiter = TokenBucketRateLimiter.getInstance();
 
-    expect(await limiter.tryConsumeAtomic('api', 't1', 'sub1')).toEqual({
+    expect(await limiter.tryConsumeAtomic('api', 't1', 'sub1', 1, { failurePolicy: 'open' })).toEqual({
       allowed: true,
       remaining: -1,
+      failure: 'unavailable',
     });
   });
 
@@ -87,9 +88,10 @@ describe('TokenBucketRateLimiter.tryConsumeAtomic', () => {
     const limiter = TokenBucketRateLimiter.getInstance();
     await limiter.initialize(async () => redis, {});
 
-    expect(await limiter.tryConsumeAtomic('api', 't1', 'sub1')).toEqual({
+    expect(await limiter.tryConsumeAtomic('api', 't1', 'sub1', 1, { failurePolicy: 'open' })).toEqual({
       allowed: true,
       remaining: -1,
+      failure: 'unavailable',
     });
   });
 

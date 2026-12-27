@@ -1,3 +1,4 @@
+import { isValidRegex } from './legacyRegex';
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import type { RmmProvider } from '@alga-psa/types';
@@ -114,18 +115,7 @@ const legacyRmmAlertConditionsSchema = z
       .min(1)
       .optional()
       .superRefine((pattern, ctx) => {
-        if (pattern === undefined) return;
-        try {
-          new RegExp(pattern);
-        } catch {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'messagePattern is not a valid regular expression',
-            params: {
-              messageKey: 'msp/integrations:errors.rmm.validation.messagePatternInvalid',
-            },
-          });
-        }
+        if (pattern !== undefined && !isValidRegex(pattern)) addInvalidRegexIssue(ctx);
       }),
     /** Case-insensitive substrings matched against the alert message. */
     keywords: z.array(z.string().min(1)).optional(),
@@ -183,7 +173,6 @@ export const rmmAlertRuleConditionsSchema = z.preprocess((value, ctx) => {
   }
 });
 
-function isValidRegex(pattern: string): boolean { try { new RegExp(pattern); return true; } catch { return false; } }
 function addInvalidRegexIssue(ctx: z.RefinementCtx) {
   ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'messagePattern is not a valid regular expression', params: { messageKey: 'msp/integrations:errors.rmm.validation.messagePatternInvalid' } });
 }

@@ -88,7 +88,7 @@ describe('TenantEmailService.checkEmailRateLimit', () => {
 
     expect(result).toEqual({ allowed: true });
     expect(atomicConsume).toHaveBeenCalledOnce();
-    expect(atomicConsume).toHaveBeenCalledWith('email', 'tenant-unit', 'user-unit');
+    expect(atomicConsume).toHaveBeenCalledWith('email', 'tenant-unit', 'user-unit', 1, { failurePolicy: 'open' });
     expect(nonAtomicConsume).not.toHaveBeenCalled();
   });
 

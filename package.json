@@ -204,6 +204,7 @@
     "querystring-es3": "^0.2.1",
     "radash": "^12.1.0",
     "rate-limiter-flexible": "^5.0.5",
+    "re2js": "2.13.1",
     "react": "^19.2.4",
     "react-big-calendar": "^1.15.0",
     "react-day-picker": "^9.5.0",

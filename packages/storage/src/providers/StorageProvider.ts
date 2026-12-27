@@ -1,3 +1,4 @@
+import type { StorageArtifactOrigin } from '../config/storage';
 import { Readable } from 'stream';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
@@ -30,6 +31,7 @@ export const MAX_PART_NUMBER = 10000;
 export const DEFAULT_PART_SIZE = 8 * 1024 * 1024;
 
 export interface WriteSessionOptions {
+    origin?: StorageArtifactOrigin;
     mimeType?: string;
     metadata?: Record<string, string>;
 }
@@ -51,6 +53,7 @@ export interface S3WriteSessionHandle {
 
 export interface LocalWriteSessionHandle {
     provider: 'local';
+    origin?: StorageArtifactOrigin;
     /** Final path, relative to basePath. */
     path: string;
     /** In-progress path, relative to basePath; part n is stored in `<partialPath>.<n>`. */
@@ -91,7 +94,7 @@ export interface StorageProviderInterface {
      * Writes a whole body. Implemented as beginWrite + parts + completeWrite (abortWrite on failure).
      * `options.size` is accepted but not required; streams of unknown length are chunked internally.
      */
-    upload(file: Buffer | Readable, path: string, options?: { mime_type?: string; metadata?: Record<string, string>; size?: number }): Promise<UploadResult>;
+    upload(file: Buffer | Readable, path: string, options?: { mime_type?: string; metadata?: Record<string, string>; size?: number; origin?: StorageArtifactOrigin }): Promise<UploadResult>;
 
     /**
      * Resumable multipart write session. The total size need not be known and nothing is
@@ -162,9 +165,9 @@ export abstract class BaseStorageProvider implements StorageProviderInterface {
     async upload(
         file: Buffer | Readable,
         path: string,
-        options?: { mime_type?: string; metadata?: Record<string, string>; size?: number }
+        options?: { mime_type?: string; metadata?: Record<string, string>; size?: number; origin?: StorageArtifactOrigin }
     ): Promise<UploadResult> {
-        const handle = await this.beginWrite(path, { mimeType: options?.mime_type, metadata: options?.metadata });
+        const handle = await this.beginWrite(path, { mimeType: options?.mime_type, metadata: options?.metadata, origin: options?.origin });
         try {
             const receipts: PartReceipt[] = [];
             let partNumber = 0;

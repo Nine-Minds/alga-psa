@@ -41,7 +41,7 @@ export async function verifyCallback(
   dialect: Dialect,
 ): Promise<void> {
   const limit = await TokenBucketRateLimiter.getInstance()
-    .tryConsume('mcp-events-verify', owner.tenant, owner.ownerUserId, 1, VERIFICATION_BUCKET);
+    .tryConsumeAtomic('mcp-events-verify', owner.tenant, owner.ownerUserId, 1, { config: VERIFICATION_BUCKET, failurePolicy: 'closed' });
   if (!limit.allowed) throw resourceExhausted('verifications', { retryAfterMs: limit.retryAfterMs });
 
   const challenge = crypto.randomBytes(32).toString('base64url');

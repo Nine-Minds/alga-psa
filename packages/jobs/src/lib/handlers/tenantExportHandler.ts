@@ -63,10 +63,10 @@ export class TenantExportArtifactTooLargeError extends Error {
 /** A running export writes progress at most this often, so a long file capture is still visible. */
 const PROGRESS_INTERVAL_MS = 2_000;
 
-const ARTIFACT_MEDIA_TYPES: Record<TenantExportFormat, string> = {
+const ARTIFACT_MEDIA_TYPES = {
   amp: 'application/vnd.alga.amp+zip',
   csv: 'application/zip',
-};
+} as const satisfies Record<TenantExportFormat, string>;
 
 /**
  * The package's exclusion rows as the exports screen shows them: one entry per

@@ -176,3 +176,45 @@ describe('evaluateAlertRules selection', () => {
     expect(evaluateAlertRules([stringRule], event()).rule).not.toBeNull();
   });
 });
+
+describe('T010/T016: bounded legacy regex evaluation', () => {
+  it('evaluates a nested repetition with ordinary matching semantics', () => {
+    const stored = rule({ messagePattern: '(a+)+$' });
+    const started = performance.now();
+    const result = evaluateAlertRules([stored], event({ message: 'a'.repeat(39) + '!' }));
+    expect(result).toEqual({ rule: null, warnings: [] });
+    expect(performance.now() - started).toBeLessThan(200);
+    expect(evaluateAlertRules([stored], event({ message: 'aaa' })).rule).toBe(stored);
+  });
+
+  it.each([
+    ['(a+)+$', 'aaa', true],
+    ['(?:foo|bar)\\d+', 'bar12', true],
+    ['(x)\\1', 'xx', false],
+    ['(?=x)x', 'x', false],
+    ['(?<=x)y', 'xy', false],
+    ['a'.repeat(1025), 'a', false],
+  ] as const)('agrees at save and load for %s', (pattern, message, accepted) => {
+    for (const conditions of [
+      { messagePattern: pattern },
+      { join: 'and' as const, clauses: [], legacyMessagePattern: pattern },
+    ]) {
+      expect(rmmAlertRuleConditionsSchema.safeParse(conditions).success).toBe(accepted);
+      const stored = rule(conditions);
+      const result = evaluateAlertRules([stored], event({ message }));
+      expect(result.rule).toBe(accepted ? stored : null);
+      expect(result.warnings).toHaveLength(accepted ? 0 : 1);
+    }
+  });
+
+  it('keeps native dynamic regex construction out of shared RMM production code', async () => {
+    const { readFile, readdir } = await import('node:fs/promises');
+    const root = new URL('../../../../../shared/rmm/', import.meta.url);
+    for (const file of await readdir(root, { recursive: true })) {
+      if (/\.tsx?$/.test(file) && !/\.(test|spec)\.tsx?$/.test(file)) {
+        expect(await readFile(new URL(file, root), 'utf8'), file).not.toMatch(/\b(?:new\s+)?RegExp\s*\(/);
+      }
+    }
+    expect(await readFile(new URL('alerts/legacyRegex.ts', root), 'utf8')).toContain('RE2JS.compile(pattern)');
+  });
+});

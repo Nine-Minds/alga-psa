@@ -9,6 +9,7 @@ import {
   type StorageProviderInterface,
   type UploadResult,
   type WriteSessionHandle,
+  type WriteSessionOptions,
 } from '../providers/StorageProvider';
 import { UploadSizeLimitError } from './errors';
 import { resolveUploadMime } from './mime';
@@ -44,19 +45,19 @@ export interface SniffHead extends Transform {
   readonly detectedMime: string | undefined;
   readonly resolvedMime: string | undefined;
 }
-export function sniffHead(decide: (detectedMime: string | undefined, info: { empty: boolean }) => string): SniffHead {
-  let head: Buffer[] = [];
+export function sniffHead(decide: (detectedMime: string | undefined, info: { empty: boolean; head: Buffer; prefix: boolean }) => string): SniffHead {
+  let head = Buffer.allocUnsafe(SNIFF_HEAD_BYTES);
   let headBytes = 0;
   let decided = false;
   let detectedMime: string | undefined;
   let resolvedMime: string | undefined;
 
-  const decideNow = async () => {
+  const decideNow = async (prefix: boolean) => {
     decided = true;
-    const buf = Buffer.concat(head, headBytes);
-    head = [];
-    detectedMime = (await fileTypeFromBuffer(new Uint8Array(buf)))?.mime;
-    resolvedMime = decide(detectedMime, { empty: buf.length === 0 });
+    const buf = head.subarray(0, headBytes);
+    head = Buffer.alloc(0);
+    detectedMime = (await fileTypeFromBuffer(buf))?.mime;
+    resolvedMime = decide(detectedMime, { empty: buf.length === 0, head: buf, prefix });
     return buf;
   };
 
@@ -64,14 +65,18 @@ export function sniffHead(decide: (detectedMime: string | undefined, info: { emp
     transform(chunk, _enc, cb) {
       if (decided) return cb(null, chunk);
       const buf = asBuffer(chunk);
-      head.push(buf);
-      headBytes += buf.length;
+      const take = Math.min(buf.length, SNIFF_HEAD_BYTES - headBytes);
+      buf.copy(head, headBytes, 0, take);
+      headBytes += take;
       if (headBytes < SNIFF_HEAD_BYTES) return cb();
-      decideNow().then((all) => cb(null, all), cb);
+      decideNow(true).then((prefix) => {
+        stage.push(prefix);
+        cb(null, take < buf.length ? buf.subarray(take) : undefined);
+      }, cb);
     },
     flush(cb) {
       if (decided) return cb();
-      decideNow().then((all) => cb(null, all.length ? all : undefined), cb);
+      decideNow(false).then((all) => cb(null, all.length ? all : undefined), cb);
     },
   }) as SniffHead;
   Object.defineProperty(stage, 'detectedMime', { get: () => detectedMime });
@@ -143,7 +148,7 @@ export function openWriteSessionSink(
   provider: StorageProviderInterface,
   path: string,
   /** Evaluated when the session opens, i.e. on the first byte, after upstream stages have decided the MIME. */
-  options: () => { mimeType?: string; metadata?: Record<string, string> } = () => ({}),
+  options: () => WriteSessionOptions = () => ({}),
   partSize: number = DEFAULT_PART_SIZE
 ): WriteSessionSink {
   let handle: WriteSessionHandle | undefined;
@@ -152,7 +157,7 @@ export function openWriteSessionSink(
     return handle;
   };
   const receipts: PartReceipt[] = [];
-  let pending: Buffer[] = [];
+  let pending: Buffer | undefined;
   let pendingBytes = 0;
   let state: 'open' | 'committed' | 'aborted' = 'open';
 
@@ -164,7 +169,7 @@ export function openWriteSessionSink(
   // Operations in flight; abort waits for them so it cannot race a part or the session opening.
   let inflight: Promise<unknown> = Promise.resolve();
   const track = <T>(op: () => Promise<T>): Promise<T> => {
-    const p = op();
+    const p = inflight.then(op);
     inflight = p.catch(() => undefined);
     return p;
   };
@@ -172,6 +177,7 @@ export function openWriteSessionSink(
   const discard = async () => {
     if (state !== 'open') return;
     state = 'aborted';
+    pending = undefined;
     if (handle) await provider.abortWrite(handle).catch(() => undefined);
   };
   const abort = async () => {
@@ -182,23 +188,24 @@ export function openWriteSessionSink(
   return {
     write: (chunk) => track(async () => {
       if (state !== 'open') throw new Error('Write session is closed');
-      pending.push(chunk);
-      pendingBytes += chunk.length;
-      // A part is only sent once more bytes are known to follow, so the last part
-      // can always be sent as the final one.
-      while (pendingBytes > partSize) {
-        const joined = Buffer.concat(pending, pendingBytes);
-        const rest = Buffer.from(joined.subarray(partSize));
-        pending = [rest];
-        pendingBytes = rest.length;
-        await sendPart(joined.subarray(0, partSize), false);
+      let offset = 0;
+      while (offset < chunk.length) {
+        if (pendingBytes === partSize) {
+          await sendPart(pending!, false);
+          pendingBytes = 0;
+        }
+        pending ??= Buffer.allocUnsafe(partSize);
+        const length = Math.min(partSize - pendingBytes, chunk.length - offset);
+        chunk.copy(pending, pendingBytes, offset, offset + length);
+        pendingBytes += length;
+        offset += length;
       }
     }),
     commit: () => track(async () => {
       if (state !== 'open') throw new Error('Write session is closed');
       try {
-        await sendPart(Buffer.concat(pending, pendingBytes), true);
-        pending = [];
+        await sendPart(pending?.subarray(0, pendingBytes) ?? Buffer.alloc(0), true);
+        pending = undefined;
         const result = await provider.completeWrite(await ensureOpen(), receipts);
         state = 'committed';
         return result;
@@ -287,7 +294,7 @@ export async function ingestToWriteSession(
   const sink = openWriteSessionSink(
     provider,
     path,
-    () => ({ mimeType: sniff?.resolvedMime ?? options.declaredMime, metadata: options.metadata }),
+    () => ({ mimeType: sniff?.resolvedMime ?? options.declaredMime, metadata: options.metadata, origin: options.allowedMimeTypes === null ? 'system-artifact' : undefined }),
     options.partSize
   );
   const writer = writeSessionSink(sink);

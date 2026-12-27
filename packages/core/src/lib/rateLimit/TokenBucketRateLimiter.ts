@@ -9,7 +9,7 @@ export interface RateLimitResult {
   retryAfterMs?: number;  // Milliseconds until a token is available (if not allowed)
   reason?: string;
   /** Infrastructure failure classification; consumers can apply scoped availability policy. */
-  failure?: 'eval-error';
+  failure?: 'eval-error' | 'unavailable';
 }
 
 /**
@@ -36,7 +36,7 @@ export interface TokenBucketRedisClient {
   set(key: string, value: string, options?: { EX?: number }): Promise<unknown>;
   /**
    * Optional atomic script execution. `tryConsumeAtomic` requires it; clients
-   * that omit `eval` report the fail-open sentinel instead of racing.
+   * that omit `eval` follow the caller's availability policy.
    */
   eval?(script: string, options: { keys: string[]; arguments: string[] }): Promise<unknown>;
 }
@@ -104,19 +104,24 @@ end
 local tokens = maxTokens
 local lastRefillMs = nowMs
 
-local state = redis.call('GET', key)
+local state = redis.pcall('GET', key)
+if type(state) == 'table' and state.err then
+  if string.sub(state.err, 1, 9) ~= 'WRONGTYPE' then return state end
+  redis.call('DEL', key)
+  return { 0, -1, 0 }
+end
 if state then
   local corrupt = false
   local ok, decoded = pcall(cjson.decode, state)
   if not (ok and type(decoded) == 'table') then
     corrupt = true
   else
-    local storedTokens = tonumber(decoded.tokens)
-    local storedLastRefill = tonumber(decoded.lastRefillMs)
+    local storedTokens = type(decoded.tokens) == 'number' and decoded.tokens
+    local storedLastRefill = type(decoded.lastRefillMs) == 'number' and decoded.lastRefillMs
     if not storedTokens or not storedLastRefill
        or storedTokens < 0 or storedTokens > maxTokens
        or storedTokens ~= storedTokens
-       or storedLastRefill <= 0
+       or storedLastRefill <= 0 or storedLastRefill == math.huge
        or storedLastRefill ~= storedLastRefill then
       corrupt = true
     else
@@ -404,22 +409,17 @@ export class TokenBucketRateLimiter {
     namespace: string,
     tenantId: string,
     subjectId?: string,
-    tokens: number = 1
+    tokens: number = 1,
+    options: { config?: BucketConfig; failurePolicy: 'open' | 'closed' } = { failurePolicy: 'closed' },
   ): Promise<RateLimitResult> {
-    if (!this.redis) {
-      // If Redis is not available, fail open (allow the request); callers that
-      // must fail closed treat the negative `remaining` sentinel as
-      // unavailable.
-      logger.warn('[TokenBucketRateLimiter] Redis not available, allowing request');
-      return { allowed: true, remaining: -1 };
-    }
-    if (typeof this.redis.eval !== 'function') {
-      logger.error('[TokenBucketRateLimiter] Redis client does not support EVAL; cannot enforce rate limit atomically');
-      return { allowed: true, remaining: -1 };
+    const unavailable = { allowed: options.failurePolicy === 'open', remaining: -1 } as const;
+    if (!this.redis?.eval) {
+      logger.warn('[TokenBucketRateLimiter] Atomic Redis consume unavailable');
+      return { ...unavailable, failure: 'unavailable' };
     }
 
     const bucketKey = this.getBucketKey(namespace, tenantId, subjectId);
-    const config = await this.getBucketConfig(namespace, tenantId, subjectId);
+    const config = options.config ?? await this.getBucketConfig(namespace, tenantId, subjectId);
 
     if (
       !Number.isFinite(config.maxTokens) || config.maxTokens <= 0 ||
@@ -439,8 +439,6 @@ export class TokenBucketRateLimiter {
       return { allowed: false, remaining: -1 };
     }
 
-    const now = Date.now();
-
     let reply: unknown;
     try {
       reply = await this.redis.eval(ATOMIC_TRY_CONSUME_SCRIPT, {
@@ -453,16 +451,13 @@ export class TokenBucketRateLimiter {
         ],
       });
     } catch (error) {
-      // Do not reset the bucket on EVAL failure. Keep this as a denied result
-      // for existing atomic consumers; the email gate applies its established
-      // fail-open policy using the explicit infrastructure classification.
-      logger.error('[TokenBucketRateLimiter] Atomic EVAL failed; denying (fail closed)', {
+      logger.error('[TokenBucketRateLimiter] Atomic EVAL failed', {
         errorName: error instanceof Error ? error.name : 'UnknownError',
         namespace,
         tenantId,
         subjectId,
       });
-      return { allowed: false, remaining: -1, failure: 'eval-error' };
+      return { ...unavailable, failure: 'eval-error' };
     }
 
     const parsed = this.parseAtomicReply(reply);

@@ -101,7 +101,7 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('@alga-psa/storage/StorageService', () => ({
   StorageService: {
     validateFileUpload: vi.fn(async () => undefined),
-    uploadFile: vi.fn(async () => ({ file_id: 'uploaded-file-1', storage_path: '/documents/uploaded-file-1' })),
+    uploadFile: vi.fn(async () => ({ file_id: 'uploaded-file-1', storage_path: '/documents/uploaded-file-1', mime_type: 'application/pdf', file_size: 7 })),
     deleteFile: vi.fn(async (fileId: string) => { h.deletedStorageFileIds.push(fileId); }),
   },
 }));
@@ -203,7 +203,7 @@ describe('generic document asset association actions', () => {
     h.authorizationRequests = [];
     h.generatedId = 0;
     h.deletedStorageFileIds = [];
-    vi.mocked(StorageService.uploadFile).mockResolvedValue({ file_id: 'uploaded-file-1', storage_path: '/documents/uploaded-file-1' } as any);
+    vi.mocked(StorageService.uploadFile).mockResolvedValue({ file_id: 'uploaded-file-1', storage_path: '/documents/uploaded-file-1', mime_type: 'application/pdf', file_size: 7 } as any);
     vi.mocked(StorageService.deleteFile).mockClear();
     getDocumentTypeIdSpy.mockResolvedValue({ typeId: 'type-1', isShared: false });
   });

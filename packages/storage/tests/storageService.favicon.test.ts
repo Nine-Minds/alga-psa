@@ -28,6 +28,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 vi.mock('../src/config/storage', () => ({
   getProviderConfig: vi.fn(),
   getStorageConfig: vi.fn(),
+  getUploadPolicy: vi.fn(async () => ({ allowedMimeTypes: ['*/*'] })),
   validateFileUpload: vi.fn(async () => {}),
 }));
 
@@ -71,8 +72,8 @@ describe('StorageService.uploadFile favicon processing', () => {
     } as any);
   });
 
-  const upload = (name: string, options: Record<string, unknown>) =>
-    StorageService.uploadFile('tenant-1', Buffer.from('raw-image-bytes'), name, {
+  const upload = (name: string, options: Record<string, unknown>, bytes = Buffer.from('raw-image-bytes')) =>
+    StorageService.uploadFile('tenant-1', bytes, name, {
       uploaded_by_id: UPLOADER,
       isImageAvatar: true,
       ...options,
@@ -120,7 +121,7 @@ describe('StorageService.uploadFile favicon processing', () => {
   });
 
   it('keeps an SVG favicon as vector', async () => {
-    await upload('mark.svg', { mime_type: 'image/svg+xml', isFavicon: true });
+    await upload('mark.svg', { mime_type: 'image/svg+xml', isFavicon: true }, Buffer.from('<svg/>'));
 
     expect(sharpMocks.sharp).not.toHaveBeenCalled();
     expect(uploadMock).toHaveBeenCalledWith(

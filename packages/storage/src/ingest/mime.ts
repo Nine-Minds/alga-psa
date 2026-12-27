@@ -1,5 +1,6 @@
+import { SaxesParser } from 'saxes';
 import { fileTypeFromBuffer, supportedMimeTypes } from 'file-type';
-import { isMimeAllowed } from '../config/storage-mime';
+import { isMimeAllowed, normalizeMime } from '../config/storage-mime';
 import { UploadContentTypeError } from './errors';
 
 /** Text and XML formats are matched by file-type only when a recognisable header is present. */
@@ -29,6 +30,43 @@ const CONTAINER_FAMILIES: Record<string, RegExp> = {
 };
 
 const GENERIC_MIME = 'application/octet-stream';
+const MIME_ALIASES: Record<string, string> = {
+  'image/jpg': 'image/jpeg',
+  'image/pjpeg': 'image/jpeg',
+  'image/vnd.microsoft.icon': 'image/x-icon',
+};
+
+function canonicalMime(mime: string): string {
+  const bare = normalizeMime(mime);
+  return Object.hasOwn(MIME_ALIASES, bare) ? MIME_ALIASES[bare] : bare;
+}
+
+function decodeUploadText(bytes: Buffer, prefix: boolean): string | undefined {
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: prefix });
+    return /[\x00-\x08\x0b\x0e-\x1f\x7f]/.test(text) ? undefined : text;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Recognize an SVG root after common XML declarations, comments and a doctype. */
+export function hasSvgRoot(bytes: Buffer, prefix = false): boolean {
+  const text = decodeUploadText(bytes, prefix);
+  if (text === undefined) return false;
+  const svg = Symbol('SVG root');
+  const parser = new SaxesParser({ xmlns: true });
+  parser.on('opentag', (tag) => {
+    if (tag.local === 'svg' && (tag.uri === 'http://www.w3.org/2000/svg' || !tag.uri)) throw svg;
+    throw new Error('Unexpected XML root');
+  });
+  try {
+    parser.write(text).close();
+  } catch (error) {
+    return error === svg;
+  }
+  return false;
+}
 
 export interface ResolvedUploadMime {
   /** MIME to store on the object and the file_stores row. */
@@ -42,9 +80,10 @@ export interface ResolvedUploadMime {
  *  1. Bytes matched a type (and it is not a generic text/xml match): the detected type must be
  *     on the allowlist and is what we store. Exception: a container family (zip, CFB) whose
  *     declared type belongs to that family stores the declared type, which must be allowlisted.
- *  2. Nothing matched: reject only if the declared type is one file-type could have recognised
- *     (it is in supportedMimeTypes; a declared image/png, video/mp4 or application/pdf whose bytes
- *     match nothing). Otherwise fall back to the declared type, which must be allowlisted.
+ *     A conflicting binary or text claim is rejected unless the type is a compatible container.
+ *  2. Nothing matched: reject recognizable binary claims and unknown image types. Text claims
+ *     with a supported detector use the bounded prefix. Other allowlisted formats without a
+ *     reliable signature, such as message/rfc822, retain their declared type.
  *
  * An empty stream has no bytes to contradict the declaration: only the allowlist applies.
  *
@@ -54,12 +93,12 @@ export function resolveUploadMime(
   declaredMime: string,
   detectedMime: string | undefined,
   allowedMimeTypes: string[] | null,
-  { empty = false }: { empty?: boolean } = {}
+  { empty = false, head, prefix = false }: { empty?: boolean; head?: Buffer; prefix?: boolean } = {}
 ): ResolvedUploadMime {
   const allowed = (mime: string) => allowedMimeTypes === null || isMimeAllowed(allowedMimeTypes, mime);
   const reject = (why: string) => new UploadContentTypeError(why, declaredMime, detectedMime);
-  const declared = declaredMime.toLowerCase();
-  const detected = detectedMime?.toLowerCase();
+  const declared = canonicalMime(declaredMime);
+  const detected = detectedMime ? canonicalMime(detectedMime) : undefined;
 
   if (empty) {
     if (!allowed(declared)) throw reject('File type not allowed');
@@ -72,17 +111,44 @@ export function resolveUploadMime(
       if (!allowed(declared)) throw reject('File type not allowed');
       return { mime: declared, source: 'declared' };
     }
-    if (!allowed(detected)) {
+    if (!allowed(detected) && !(detected === declared && allowed(declaredMime))) {
       throw reject(`File content (${detected}) is not an allowed file type`);
     }
-    return { mime: detected, source: 'detected' };
+    // Browsers may label QuickTime-family uploads as MP4. file-type uses
+    // the container brand to distinguish them.
+    const quickTimeContainer = declared === 'video/mp4' && detected === 'video/quicktime';
+    if (declared !== GENERIC_MIME && declared !== detected && !quickTimeContainer &&
+        (isDetectableDeclaredType(declared) || declared.startsWith('image/') ||
+         isTextual(declared) || declared === 'application/json')) {
+      throw reject(`File content (${detected}) does not match the declared type ${declaredMime}`);
+    }
+    return { mime: detectedMime!, source: 'detected' };
   }
 
-  if (isDetectableDeclaredType(declared)) {
+  if (head && declared === 'image/svg+xml' && !hasSvgRoot(head, prefix)) {
+    throw reject('File content is not SVG');
+  }
+  if (head && ['text/plain', 'text/csv', 'application/json'].includes(declared)) {
+    const text = decodeUploadText(head, prefix);
+    if (text === undefined || (declared === 'application/json' && !isJsonText(text, prefix))) {
+      throw reject(`File content does not match the declared type ${declaredMime}`);
+    }
+  }
+  if (isDetectableDeclaredType(declared) || (declared.startsWith('image/') && declared !== 'image/svg+xml')) {
     throw reject(`File content does not match the declared type ${declaredMime}`);
   }
   if (!allowed(declared)) throw reject('File type not allowed');
   return { mime: declaredMime, source: 'declared' };
+}
+
+function isJsonText(text: string, prefix: boolean): boolean {
+  if (prefix) return /^\s*(?:[{"\[0-9-]|true|false|null)/.test(text);
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -94,7 +160,8 @@ export async function resolveMimeForBuffer(
   declaredMime: string | null,
   content: Buffer,
   allowedMimeTypes: string[] | null,
+  prefix = false,
 ): Promise<ResolvedUploadMime> {
-  const detected = (await fileTypeFromBuffer(new Uint8Array(content)))?.mime;
-  return resolveUploadMime(declaredMime || GENERIC_MIME, detected, allowedMimeTypes, { empty: content.length === 0 });
+  const detected = (await fileTypeFromBuffer(content))?.mime;
+  return resolveUploadMime(declaredMime || GENERIC_MIME, detected, allowedMimeTypes, { empty: content.length === 0, head: content, prefix });
 }

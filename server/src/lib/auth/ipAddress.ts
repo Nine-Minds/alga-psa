@@ -29,3 +29,10 @@ export function isValidIp(ip: string): boolean {
 
   return ipv4Regex.test(ip) || ipv6Regex.test(ip);
 }
+
+/** Source recorded by the nearest ingress, which appends its peer to the chain. */
+export function getIngressSourceAddress(request: Request): string {
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (!forwarded) return 'unknown';
+  return forwarded.slice(forwarded.lastIndexOf(',') + 1).trim() || 'unknown';
+}

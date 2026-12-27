@@ -88,8 +88,10 @@ export interface SafeFetchInit {
 }
 
 export interface SafeFetchOptions {
-  /** Maximum response body size in bytes. */
+  /** Maximum decoded response body size in bytes. */
   maxBytes: number;
+  /** Optional Accept header for upstream content negotiation. */
+  accept?: string;
   /** Time allowed to reach response headers, per hop. Default 15 s. */
   connectTimeoutMs?: number;
   /** Total budget for all hops plus body streaming. Default 20 s. */
@@ -181,13 +183,19 @@ const defaultFetch: NonNullable<SafeFetchDeps['fetch']> = async (url, init, pin)
     connections: 1,
     pipelining: 0,
   });
-  const res = (await undiciFetch(url, {
-    method: init.method,
-    headers: init.headers,
-    redirect: init.redirect,
-    signal: init.signal,
-    dispatcher: agent,
-  })) as unknown as Response;
+  let res: Response;
+  try {
+    res = (await undiciFetch(url, {
+      method: init.method,
+      headers: init.headers,
+      redirect: init.redirect,
+      signal: init.signal,
+      dispatcher: agent,
+    })) as unknown as Response;
+  } catch (error) {
+    void agent.destroy();
+    throw error;
+  }
   // Release the socket when the body is finished or abandoned.
   init.signal.addEventListener('abort', () => void agent.destroy(), { once: true });
   const origBody = res.body;
@@ -465,7 +473,7 @@ async function openResponse(
           url.toString(),
           {
             method: 'GET',
-            headers: { accept: '*/*', 'user-agent': 'alga-psa-file-fetch/1' },
+            headers: { accept: options.accept ?? '*/*', 'user-agent': 'alga-psa-file-fetch/1' },
             redirect: 'manual',
             signal: hopController.signal,
           },
@@ -514,7 +522,9 @@ async function openResponse(
         }
 
         const declared = response.headers.get('content-length');
-        if (declared !== null && /^\d+$/.test(declared) && Number(declared) > options.maxBytes) {
+        const contentEncoding = response.headers.get('content-encoding');
+        if ((!contentEncoding || contentEncoding === 'identity') &&
+            declared !== null && /^\d+$/.test(declared) && Number(declared) > options.maxBytes) {
           if (response.body) {
             await withinDeadline(response.body.cancel().catch(() => undefined), 'Timed out downloading URL');
           }
@@ -546,6 +556,78 @@ function mapBodyError(error: unknown, opened: OpenedResponse): Error {
   return new UrlFetchError('network', 'Download from URL failed');
 }
 
+/** Iterate decoded bytes, cancelling the transfer as soon as a limit is exceeded. */
+async function* boundedBody(
+  response: Response,
+  maxBytes: number,
+  withinDeadline: OpenedResponse['withinDeadline'],
+  tooLarge: OpenedResponse['tooLarge'],
+): AsyncGenerator<Buffer> {
+  if (!response.body) return;
+  const reader = response.body.getReader();
+  let received = 0;
+  try {
+    for (;;) {
+      const { done, value } = await withinDeadline(reader.read(), 'Timed out reading response body');
+      if (done) return;
+      received += value.byteLength;
+      if (received > maxBytes) throw tooLarge();
+      if (value.byteLength) yield Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+    }
+  } finally {
+    // Cancellation itself may stall. Initiate it without delaying the caller.
+    void reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+}
+
+async function collectBody(
+  response: Response,
+  maxBytes: number,
+  withinDeadline: OpenedResponse['withinDeadline'],
+  tooLarge: OpenedResponse['tooLarge'],
+): Promise<Buffer> {
+  let bytes = Buffer.alloc(0);
+  let offset = 0;
+  for await (const chunk of boundedBody(response, maxBytes, withinDeadline, tooLarge)) {
+    const needed = offset + chunk.length;
+    if (needed > bytes.length) {
+      const expanded = Buffer.allocUnsafe(Math.min(maxBytes, Math.max(4096, bytes.length * 2, needed)));
+      bytes.copy(expanded, 0, 0, offset);
+      bytes = expanded;
+    }
+    chunk.copy(bytes, offset);
+    offset = needed;
+  }
+  return bytes.subarray(0, offset);
+}
+
+/** Fetch a trusted endpoint with one deadline across headers and decoded body. */
+export async function fetchBoundedResponse(
+  request: (signal: AbortSignal) => Promise<Response>,
+  options: { maxBytes: number; timeoutMs: number },
+): Promise<SafeFetchResult> {
+  const controller = new AbortController();
+  const expire = () => controller.abort();
+  const deadlineAt = performance.now() + options.timeoutMs;
+  const timer = setTimeout(expire, options.timeoutMs);
+  const withinDeadline = <T>(promise: Promise<T>, message: string) =>
+    withinTotalDeadline(promise, controller.signal, deadlineAt, message, expire);
+  try {
+    const pending = request(controller.signal).then((response) => {
+      if (controller.signal.aborted) void response.body?.cancel().catch(() => undefined);
+      return response;
+    });
+    const response = await withinDeadline(pending, 'Timed out fetching response headers');
+    const bytes = await collectBody(response, options.maxBytes, withinDeadline, () =>
+      new UrlFetchError('too_large', 'Response too large for the configured byte limit'));
+    return { bytes, status: response.status, headers: response.headers };
+  } finally {
+    clearTimeout(timer);
+    expire();
+  }
+}
+
 export async function safeFetch(
   rawUrl: string,
   options: SafeFetchOptions,
@@ -554,29 +636,10 @@ export async function safeFetch(
   const opened = await openResponse(rawUrl, options, deps);
   const { response } = opened;
   try {
-    const chunks: Buffer[] = [];
-    let received = 0;
-    if (response.body) {
-      const reader = response.body.getReader();
-      try {
-        for (;;) {
-          const { done, value } = await opened.withinDeadline(reader.read(), 'Timed out downloading URL');
-          if (done) break;
-          received += value.byteLength;
-          if (received > options.maxBytes) {
-            await opened.withinDeadline(
-              reader.cancel().catch(() => undefined),
-              'Timed out cancelling oversized download',
-            );
-            throw opened.tooLarge();
-          }
-          chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
-        }
-      } catch (error) {
-        throw mapBodyError(error, opened);
-      }
-    }
-    return { bytes: Buffer.concat(chunks, received), status: response.status, headers: response.headers };
+    const bytes = await collectBody(response, options.maxBytes, opened.withinDeadline, opened.tooLarge);
+    return { bytes, status: response.status, headers: response.headers };
+  } catch (error) {
+    throw mapBodyError(error, opened);
   } finally {
     opened.release();
   }
@@ -609,22 +672,12 @@ export async function safeFetchStream(
   const body = response.body;
 
   async function* guarded(): AsyncGenerator<Buffer> {
-    if (!body) return;
-    const reader = body.getReader();
-    let received = 0;
     try {
-      for (;;) {
-        const { done, value } = await opened.withinDeadline(reader.read(), 'Timed out downloading URL');
-        if (done) return;
-        received += value.byteLength;
-        if (received > options.maxBytes) throw opened.tooLarge();
-        yield Buffer.from(value.buffer, value.byteOffset, value.byteLength);
-      }
+      yield* boundedBody(response, options.maxBytes, opened.withinDeadline, opened.tooLarge);
     } catch (error) {
       throw mapBodyError(error, opened);
     } finally {
       opened.release();
-      void reader.cancel().catch(() => undefined);
     }
   }
 

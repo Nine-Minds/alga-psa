@@ -1,5 +1,5 @@
+import { compileLegacyRegex } from './legacyRegex';
 import { evaluatePredicate, validatePredicate } from '@alga-psa/predicates';
-import type { PredicateGroup } from '@alga-psa/predicates';
 import { normalizeRmmAlertConditions, rmmAlertQuerySchema } from './contracts';
 import type { NormalizedRmmAlertEvent, RmmAlertRuleRow } from './contracts';
 
@@ -30,24 +30,16 @@ export function evaluateAlertRules(rules: RmmAlertRuleRow[], event: NormalizedRm
       // The legacy regex is persisted in a reserved sidecar property and ANDed
       // with the predicate tree. It cannot enter a nested or user-authored group.
       const regex = conditions.legacyMessagePattern;
-      if (regex !== undefined) {
-        try { new RegExp(regex); } catch (error) {
-          warnings.push(`Rule ${rule.rule_id} (${rule.name}) skipped: invalid legacy messagePattern: ${error instanceof Error ? error.message : String(error)}`);
-          throw new InvalidLegacyRegex();
-        }
-      }
+      const matcher = regex === undefined ? undefined : compileLegacyRegex(regex);
       const predicate = { join: conditions.join, clauses: conditions.clauses };
       const validationErrors = validatePredicate(rmmAlertQuerySchema, predicate);
       if (validationErrors.length) throw new Error(validationErrors.map(issue => issue.message).join('; '));
-      if (evaluatePredicate(predicate, record) && (regex === undefined || new RegExp(regex).test(record.text))) {
+      if (evaluatePredicate(predicate, record) && (!matcher || matcher.test(record.text))) {
         return { rule, warnings };
       }
     } catch (error) {
-      if (error instanceof InvalidLegacyRegex) continue;
       warnings.push(`Rule ${rule.rule_id} (${rule.name}) skipped: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
   return { rule: null, warnings };
 }
-
-class InvalidLegacyRegex extends Error {}

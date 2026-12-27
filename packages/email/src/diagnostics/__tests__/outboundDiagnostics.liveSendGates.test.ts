@@ -71,7 +71,7 @@ describe('diagnostics live-send gates', () => {
 
     expect(result).toMatchObject({ success: false, definitelyNotSent: true, retryable: true, errorCode: 'RATE_LIMITED' });
     expect(result.metadata).toMatchObject({ retryAfterMs: 1500 });
-    expect(mocks.tryConsumeAtomic).toHaveBeenCalledWith('email', 'tenant-1', 'user-9');
+    expect(mocks.tryConsumeAtomic).toHaveBeenCalledWith('email', 'tenant-1', 'user-9', 1, { failurePolicy: 'open' });
     expect(mocks.initialize).not.toHaveBeenCalled();
     expect(mocks.sendEmail).not.toHaveBeenCalled();
   });

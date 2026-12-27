@@ -1,5 +1,5 @@
 /** The bare, lowercased media type: "Image/PNG; charset=x" -> "image/png". */
-function normalizeMime(mimeType: string): string {
+export function normalizeMime(mimeType: string): string {
   return mimeType.split(';')[0]!.trim().toLowerCase();
 }
 

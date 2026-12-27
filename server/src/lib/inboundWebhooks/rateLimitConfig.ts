@@ -44,10 +44,12 @@ export async function inboundWebhookRateLimitConfigGetter(
 export async function checkInboundWebhookRateLimit(
   tenantId: string,
   inboundWebhookId: string,
-): Promise<Awaited<ReturnType<TokenBucketRateLimiter['tryConsume']>>> {
-  return TokenBucketRateLimiter.getInstance().tryConsume(
+): Promise<Awaited<ReturnType<TokenBucketRateLimiter['tryConsumeAtomic']>>> {
+  return TokenBucketRateLimiter.getInstance().tryConsumeAtomic(
     INBOUND_WEBHOOK_RATE_LIMIT_NAMESPACE,
     tenantId,
     inboundWebhookId,
+    1,
+    { failurePolicy: 'closed' },
   );
 }

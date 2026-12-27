@@ -69,8 +69,9 @@ describe('StorageService provenance', () => {
     fileCreateMock.mockReset();
   });
 
-  it('applies the allowlist when no provenance option is given (fail-closed default)', async () => {
+  it('T014: refuses streams without system-artifact provenance at runtime', async () => {
     await expect(
+      // @ts-expect-error Provenance must be explicit at the stream boundary.
       StorageService.uploadStream('tenant-1', Readable.from([Buffer.from('abc')]), 'package.amp', {
         mime_type: 'application/vnd.sqlite3',
         uploaded_by_id: 'user-1',
@@ -122,6 +123,7 @@ describe('StorageService provenance', () => {
     expect(upload).toHaveBeenCalledWith(expect.anything(), 'tenant-1/files/sample.amp', {
       mime_type: 'application/vnd.sqlite3',
       size: 3,
+      origin: 'system-artifact',
     });
   });
 
@@ -159,3 +161,13 @@ describe('StorageService provenance', () => {
     expect(updateMetadataMock).not.toHaveBeenCalled();
   });
 });
+
+// Compile this assertion without executing it.
+export function checkArtifactMimeType(headerMime: string): void {
+  const common = { uploaded_by_id: 'user', size: 0, origin: 'system-artifact' } as const;
+  // @ts-expect-error An arbitrary header value is not a system-artifact media type.
+  void StorageService.uploadStream('tenant', Readable.from([]), 'artifact', { ...common, mime_type: headerMime });
+  void StorageService.uploadStream('tenant', Readable.from([]), 'artifact.amp', {
+    ...common, mime_type: 'application/vnd.alga.amp+zip',
+  });
+}

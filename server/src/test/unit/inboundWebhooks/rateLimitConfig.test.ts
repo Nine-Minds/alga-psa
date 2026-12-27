@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rateLimitMocks = vi.hoisted(() => ({
-  tryConsume: vi.fn(),
+  tryConsumeAtomic: vi.fn(),
 }));
 
 vi.mock('@alga-psa/core/rateLimit', () => ({
   TokenBucketRateLimiter: {
     getInstance: vi.fn(() => ({
-      tryConsume: rateLimitMocks.tryConsume,
+      tryConsumeAtomic: rateLimitMocks.tryConsumeAtomic,
     })),
   },
 }));
@@ -22,24 +22,28 @@ import {
 describe('inbound webhook rate limiting', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    rateLimitMocks.tryConsume.mockResolvedValue({ allowed: true });
+    rateLimitMocks.tryConsumeAtomic.mockResolvedValue({ allowed: true });
   });
 
   it('T071: isolates token buckets per webhook', async () => {
     await checkInboundWebhookRateLimit('tenant-a', 'webhook-a');
     await checkInboundWebhookRateLimit('tenant-a', 'webhook-b');
 
-    expect(rateLimitMocks.tryConsume).toHaveBeenNthCalledWith(
+    expect(rateLimitMocks.tryConsumeAtomic).toHaveBeenNthCalledWith(
       1,
       INBOUND_WEBHOOK_RATE_LIMIT_NAMESPACE,
       'tenant-a',
       'webhook-a',
+      1,
+      { failurePolicy: 'closed' },
     );
-    expect(rateLimitMocks.tryConsume).toHaveBeenNthCalledWith(
+    expect(rateLimitMocks.tryConsumeAtomic).toHaveBeenNthCalledWith(
       2,
       INBOUND_WEBHOOK_RATE_LIMIT_NAMESPACE,
       'tenant-a',
       'webhook-b',
+      1,
+      { failurePolicy: 'closed' },
     );
   });
 
@@ -47,17 +51,21 @@ describe('inbound webhook rate limiting', () => {
     await checkInboundWebhookRateLimit('tenant-a', 'shared-webhook-id');
     await checkInboundWebhookRateLimit('tenant-b', 'shared-webhook-id');
 
-    expect(rateLimitMocks.tryConsume).toHaveBeenNthCalledWith(
+    expect(rateLimitMocks.tryConsumeAtomic).toHaveBeenNthCalledWith(
       1,
       INBOUND_WEBHOOK_RATE_LIMIT_NAMESPACE,
       'tenant-a',
       'shared-webhook-id',
+      1,
+      { failurePolicy: 'closed' },
     );
-    expect(rateLimitMocks.tryConsume).toHaveBeenNthCalledWith(
+    expect(rateLimitMocks.tryConsumeAtomic).toHaveBeenNthCalledWith(
       2,
       INBOUND_WEBHOOK_RATE_LIMIT_NAMESPACE,
       'tenant-b',
       'shared-webhook-id',
+      1,
+      { failurePolicy: 'closed' },
     );
   });
 

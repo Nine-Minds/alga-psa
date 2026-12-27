@@ -168,6 +168,8 @@ describe('uploadDocument', () => {
     uploadFileMock.mockResolvedValue({
       file_id: 'file-123',
       storage_path: '/docs/file-123',
+      mime_type: 'image/png',
+      file_size: Buffer.byteLength('hello world'),
     } as any);
     getDocumentTypeIdSpy.mockResolvedValue({
       typeId: 'type-xyz',
@@ -208,6 +210,7 @@ describe('uploadDocument', () => {
     expect(insertedDocument.document_id).toEqual(expect.any(String));
     expect(insertedDocument.file_id).toBe('file-123');
     expect(insertedDocument.mime_type).toBe('image/png');
+    expect(insertedDocument.file_size).toBe(file.size);
 
     expect(documentAssociationCreateMock).toHaveBeenCalledWith(
       expect.anything(),
@@ -221,6 +224,18 @@ describe('uploadDocument', () => {
     // Previews are scheduled (not generated) after commit; the request never writes preview columns.
     expect(scheduleDocumentPreviewsMock).toHaveBeenCalledWith('tenant-123', insertedDocument.document_id, 'user-1');
     expect(knexStub.updateArgs).toEqual([]);
+  });
+
+  it('T004: persists the resolved storage MIME instead of the upload declaration', async () => {
+    uploadFileMock.mockResolvedValueOnce({
+      file_id: 'file-123', storage_path: '/docs/file-123', mime_type: 'image/png', file_size: 7,
+    } as any);
+    const formData = new FormData();
+    formData.set('file', new File(['fixture'], 'image.png', { type: 'application/octet-stream' }));
+
+    const result = await documentActions.uploadDocument(formData, { userId: 'user-1' });
+    expect(result.success).toBe(true);
+    expect(knexStub.inserts).toEqual([expect.objectContaining({ mime_type: 'image/png', file_size: 7 })]);
   });
 
   it('asks the create gate about the ticket it associates with, and writes nothing when it is refused', async () => {
