@@ -132,10 +132,10 @@ export function SettingsSwitchField({ label, help, ...control }: SettingsSwitchF
   );
 }
 
-/** A second subject inside a section, under a line and a heading of its own. The first thing in a section has no line. */
+/** A second subject inside a section, under a line and a heading of its own. As the first thing in a section it has no line. */
 export function SettingsPart({ title, help, children }: { title: React.ReactNode; help?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="space-y-field border-t border-border pt-field first:border-t-0 first:pt-0">
+    <div className="space-y-field border-t border-border pt-field" data-settings-part>
       <div className="space-y-title">
         <h3 className="font-semibold leading-5">{title}</h3>
         {help ? <p className="text-sm text-muted-foreground">{help}</p> : null}

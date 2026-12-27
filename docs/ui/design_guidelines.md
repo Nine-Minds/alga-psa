@@ -129,7 +129,7 @@ at the right, stacked when the card is under 900 px wide.
 ```
 
 `SettingsSwitchField` puts a switch beside its label. `SettingsPart` starts a second
-subject inside a section, under a line.
+subject inside a section, under a line; directly at the top of a section it has none.
 
 - **Frame.** `SettingsPageFrame` (`@alga-psa/ui/components/SettingsPageFrame`) holds the
   scroll area with the page edge, the page title and the sentence under it. Tabs come next, then

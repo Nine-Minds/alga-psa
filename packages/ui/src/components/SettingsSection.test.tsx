@@ -10,7 +10,7 @@ import CustomSelect from './CustomSelect';
 import { Input } from './Input';
 import { usePageCrumb } from './RecordCrumb';
 import { SettingsPageFrame } from './SettingsPageFrame';
-import { SettingsFact, SettingsFacts, SettingsRow, SettingsSection, SettingsSwitchField } from './SettingsSection';
+import { SettingsFact, SettingsFacts, SettingsPart, SettingsRow, SettingsSection, SettingsSwitchField } from './SettingsSection';
 
 afterEach(cleanup);
 
@@ -81,15 +81,36 @@ describe('SettingsRow', () => {
   });
 });
 
+const css = postcss.parse(readFileSync(resolve(__dirname, '../styles/settings-section.css'), 'utf8'));
+const styleOf = (element: Element) => {
+  const style: Record<string, string> = {};
+  css.walkRules((rule: Rule) => {
+    if (element.matches(rule.selector)) rule.walkDecls((decl) => { style[decl.prop] = decl.value; });
+  });
+  return style;
+};
+
+describe('SettingsPart', () => {
+  const part = (title: string) => screen.getByRole('heading', { name: title }).closest('[data-settings-part]')!;
+
+  it('has a line above it, except as the first thing in a group', () => {
+    render(
+      <SettingsSection title="Webhooks">
+        <SettingsPart title="First">…</SettingsPart>
+        <SettingsPart title="Second">…</SettingsPart>
+        <div><SettingsPart title="In a wrapper of its own">…</SettingsPart></div>
+      </SettingsSection>,
+    );
+    expect(styleOf(part('First'))).toEqual({ 'border-top-width': '0', 'padding-top': '0' });
+    for (const title of ['Second', 'In a wrapper of its own']) {
+      expect(part(title)).toHaveClass('border-t', 'pt-field');
+      expect(part(title).className).not.toContain('first:');
+      expect(styleOf(part(title))).toEqual({});
+    }
+  });
+});
+
 describe('the width of a short control', () => {
-  const css = postcss.parse(readFileSync(resolve(__dirname, '../styles/settings-section.css'), 'utf8'));
-  const styleOf = (element: Element) => {
-    const style: Record<string, string> = {};
-    css.walkRules((rule: Rule) => {
-      if (element.matches(rule.selector)) rule.walkDecls((decl) => { style[decl.prop] = decl.value; });
-    });
-    return style;
-  };
   const dropdown = (id: string) => <CustomSelect id={id} value="7" options={[{ value: '7', label: '7 days' }]} onValueChange={vi.fn()} />;
 
   it('is one for dropdowns and numbers in a group, and leaves text fields the full column', () => {

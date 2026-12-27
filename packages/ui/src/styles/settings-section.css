@@ -20,3 +20,10 @@
   min-width: 0;
   max-width: var(--ui-short-control-width);
 }
+
+/* A second subject has a line above it. Directly at the top of a group there is nothing to divide;
+   first inside a wrapper is not first in the group, so only a direct child counts. */
+[data-settings-group] > [data-settings-part]:first-child {
+  border-top-width: 0;
+  padding-top: 0;
+}
