@@ -1368,6 +1368,7 @@
     "changeContactTitle": "Ticketcontact wijzigen?",
     "removeContactTitle": "Ticketcontact verwijderen?",
     "changeContactPrompt": "De contactpersoon, de toegewezen medewerker en de volgers worden over deze wijziging geïnformeerd, tenzij u hun meldingen uitschakelt.",
+    "changeContactPromptWithGroup": "De contactpersoon, de contactgroep, de toegewezen medewerker en de volgers worden over deze wijziging geïnformeerd, tenzij u hun meldingen uitschakelt.",
     "changeContact": "Contact wijzigen",
     "removeContact": "Contact verwijderen"
   },

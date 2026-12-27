@@ -1368,6 +1368,7 @@
     "changeContactTitle": "Cambiare il contatto del ticket?",
     "removeContactTitle": "Rimuovere il contatto del ticket?",
     "changeContactPrompt": "Il contatto, l'assegnatario e gli osservatori vengono avvisati di questo aggiornamento, a meno che non disattivi le loro notifiche.",
+    "changeContactPromptWithGroup": "Il contatto, il gruppo di contatti, l'assegnatario e gli osservatori vengono avvisati di questo aggiornamento, a meno che non disattivi le loro notifiche.",
     "changeContact": "Cambia contatto",
     "removeContact": "Rimuovi contatto"
   },

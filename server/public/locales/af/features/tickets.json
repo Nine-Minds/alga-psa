@@ -1368,6 +1368,7 @@
     "changeContactTitle": "Wil u die ondersteuningskaartjie se kontakpersoon verander?",
     "removeContactTitle": "Wil u die ondersteuningskaartjie se kontakpersoon verwyder?",
     "changeContactPrompt": "Die kontakpersoon, toegewysde persoon en volgers word van hierdie bywerking in kennis gestel tensy u hul kennisgewings afskakel.",
+    "changeContactPromptWithGroup": "Die kontakpersoon, kontakgroep, toegewysde persoon en volgers word van hierdie bywerking in kennis gestel tensy u hul kennisgewings afskakel.",
     "changeContact": "Verander kontakpersoon",
     "removeContact": "Verwyder kontakpersoon"
   },

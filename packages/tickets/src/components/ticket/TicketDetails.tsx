@@ -3056,8 +3056,8 @@ const handleClose = () => {
         setTags(updatedTags);
     };
 
-    // Changing the contact is a ticket update that notifies the contact, assignee
-    // and watchers, so it asks the same notification question status changes do.
+    // Changing the contact is a ticket update that notifies the contact, contact group,
+    // assignee and watchers, so it asks the same notification question status changes do.
     const [contactChangePrompt, setContactChangePrompt] = useState<{
         isOpen: boolean;
         contactId: string | null;
@@ -4668,10 +4668,15 @@ const handleClose = () => {
                 >
                     <DialogContent>
                         <p className="mb-4 text-sm text-[rgb(var(--color-text-600))]">
-                            {t(
-                                'info.changeContactPrompt',
-                                'The contact, assignee and watchers are told about this update unless you turn their notifications off.',
-                            )}
+                            {ticket.contact_group_id
+                                ? t(
+                                    'info.changeContactPromptWithGroup',
+                                    'The contact, contact group, assignee and watchers are told about this update unless you turn their notifications off.',
+                                )
+                                : t(
+                                    'info.changeContactPrompt',
+                                    'The contact, assignee and watchers are told about this update unless you turn their notifications off.',
+                                )}
                         </p>
                         <TicketNotificationSuppressionControl
                             idPrefix={`${id}-contact-change-prompt-notification-suppression`}

@@ -1264,6 +1264,7 @@
     "changeContactTitle": "Ändra ärendets kontakt?",
     "removeContactTitle": "Ta bort ärendets kontakt?",
     "changeContactPrompt": "Kontakten, den ansvarige och bevakarna meddelas om den här ändringen om du inte stänger av deras aviseringar.",
+    "changeContactPromptWithGroup": "Kontakten, kontaktgruppen, den ansvarige och bevakarna meddelas om den här ändringen om du inte stänger av deras aviseringar.",
     "changeContact": "Ändra kontakt",
     "removeContact": "Ta bort kontakt"
   },

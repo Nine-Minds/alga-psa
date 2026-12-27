@@ -1376,6 +1376,7 @@
     "changeContactTitle": "Zmienić kontakt zgłoszenia?",
     "removeContactTitle": "Usunąć kontakt zgłoszenia?",
     "changeContactPrompt": "Kontakt, osoba przypisana i obserwujący zostaną powiadomieni o tej zmianie, chyba że wyłączysz ich powiadomienia.",
+    "changeContactPromptWithGroup": "Kontakt, grupa kontaktów, osoba przypisana i obserwujący zostaną powiadomieni o tej zmianie, chyba że wyłączysz ich powiadomienia.",
     "changeContact": "Zmień kontakt",
     "removeContact": "Usuń kontakt"
   },

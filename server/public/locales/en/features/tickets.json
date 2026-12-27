@@ -1368,6 +1368,7 @@
     "changeContactTitle": "Change the ticket contact?",
     "removeContactTitle": "Remove the ticket contact?",
     "changeContactPrompt": "The contact, assignee and watchers are told about this update unless you turn their notifications off.",
+    "changeContactPromptWithGroup": "The contact, contact group, assignee and watchers are told about this update unless you turn their notifications off.",
     "changeContact": "Change contact",
     "removeContact": "Remove contact"
   },
