@@ -25,6 +25,7 @@ export async function readClientBucketPools(
   if (!contractIds.length) return [];
   const contracts = await scopedDb.table('contracts').whereIn('contract_id', contractIds).select('contract_id');
   const lines = await scopedDb.table('contract_lines').whereIn('contract_id', contracts.map((row: any) => row.contract_id))
+    .where('is_active', true)
     .select('contract_id', 'contract_line_id', 'contract_line_name');
   if (!lines.length) return [];
   const pools = await scopedDb.table('contract_line_buckets').whereIn('contract_line_id', lines.map((row: any) => row.contract_line_id))

@@ -540,6 +540,12 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
   'server/src/test/unit/integrations/marketplaceInvoiceProtection.test.ts',
   'server/src/test/unit/integrations/marketplaceS17ActionsAuth.test.ts',
+  'server/src/test/integration/api/clientContractLineUnassign.routes.integration.test.ts',
+  'server/src/test/integration/removedContractLineBilling.integration.test.ts',
+  'server/src/test/integration/removedContractLineReaders.integration.test.ts',
+  'server/test-utils/contractLineFixtures.ts',
+  'shared/billingClients/contractLineBillingRetirement.ts',
+  'shared/billingClients/contractLineDeactivationGuard.ts',
 ]);
 
 // Files whose persisted service-period field references were removed after the
@@ -559,6 +565,7 @@ const servicePeriodPostInventoryRemovals = new Set([
   // tests in server/src/test/integration/billingInvoiceTiming.integration.test.ts
   // (alga0002228).
   'server/src/test/unit/api/invoiceService.deleteRecurringDetailGuard.test.ts',
+  'packages/clients/src/actions/clientContractLineActions.ts',
 ]);
 
 describe('service-period-first billing plan artifacts', () => {

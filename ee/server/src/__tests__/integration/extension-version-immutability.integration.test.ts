@@ -1,19 +1,31 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import knexFactory, { type Knex } from 'knex';
+import { createTestDbConnection } from '@main-test-utils/dbConfig';
 
 import {
   createExtensionVersion,
   createExtensionIfMissing,
   DUPLICATE_EXTENSION_VERSION_CODE,
+  EXTENSION_ENTRY_UNASSIGNED_CODE,
+  EXTENSION_PUBLISHER_REQUIRED_CODE,
   isDuplicateExtensionVersionError,
   setRegistryV2Repository,
   upsertVersionFromManifest,
 } from '@ee/lib/extensions/registry-v2';
+import { registerRegistryV2KnexRepo } from '@ee/lib/extensions/registry-v2-repo-knex';
+import { registryCounts, seedEntry } from './helpers/extensionAuthHarness';
+
+const TENANT = 'a0000000-0000-4000-8000-000000000001';
+const OTHER_TENANT = 'b0000000-0000-4000-8000-000000000002';
 
 type ExtensionRow = {
   id: string;
   name: string;
-  publisher?: string;
+  publisher: string;
+  ownerTenantId: string | null;
   createdAt: Date;
 };
 
@@ -47,6 +59,7 @@ function manifest(version: string) {
 
 function upsertForTest(version: string, contentHash: string) {
   return upsertVersionFromManifest({
+    tenantId: TENANT,
     manifest: manifest(version),
     contentHash,
     parsed: {
@@ -68,16 +81,15 @@ function createInMemoryRepo() {
 
   const repo = {
     extensions: {
-      async findByNamePublisher(name: string, publisher?: string) {
-        return extensions.find((row) => row.name === name && row.publisher === publisher) ?? null;
+      async findOwned(owner: string, name: string, publisher: string) {
+        return extensions.find((row) => row.ownerTenantId === owner && row.name === name && row.publisher === publisher) ?? null;
       },
-      async create(input: { name: string; publisher?: string }) {
-        const row: ExtensionRow = {
-          id: uuidv4(),
-          name: input.name,
-          publisher: input.publisher,
-          createdAt: new Date(),
-        };
+      listOwnedByName: async () => [],
+      listUnownedInstalledBy: async () => [],
+      listInstallingTenants: async () => [],
+      claimUnowned: async () => null,
+      async create(input: { ownerTenantId: string; name: string; publisher: string }) {
+        const row: ExtensionRow = { id: uuidv4(), ...input, createdAt: new Date() };
         extensions.push(row);
         return row;
       },
@@ -108,17 +120,6 @@ function createInMemoryRepo() {
         versions.push(row);
         bundles.push({ versionId: row.id, contentHash: `sha256:${input.contentHash}`, createdAt: new Date() });
         return row;
-      },
-      async findByHash(contentHash: string) {
-        const foundBundle = bundles.find((bundle) => bundle.contentHash === `sha256:${contentHash}`);
-        if (!foundBundle) return null;
-        return versions.find((row) => row.id === foundBundle.versionId) ?? null;
-      },
-      async findLatestForExtension(extensionId: string) {
-        const found = versions
-          .filter((row) => row.extensionId === extensionId)
-          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-        return found ?? null;
       },
       async findByExtensionAndVersion(extensionId: string, version: string) {
         return versions.find((row) => row.extensionId === extensionId && row.version === version) ?? null;
@@ -194,12 +195,9 @@ describe('Extension version immutability', () => {
 
     setRegistryV2Repository({
       extensions: {
-        findByNamePublisher: async () => extension,
-        create: async () => extension,
+        findOwned: async () => extension,
       },
       versions: {
-        findByHash: async () => null,
-        findLatestForExtension: async () => null,
         listVersionStringsForExtension: async () => [],
         findByExtensionAndVersion: async () => null,
         create: async (input: any) => {
@@ -249,14 +247,9 @@ describe('Extension version immutability', () => {
     });
 
     setRegistryV2Repository({
-      extensions: {
-        findByNamePublisher: async () => null,
-        create: async () => ({ id: uuidv4(), name: 'fake', publisher: 'fake', createdAt: new Date() }),
-      },
+      extensions: {},
       versions: {
         findByExtensionAndVersion: async () => null,
-        findByHash: async () => null,
-        findLatestForExtension: async () => null,
         listVersionStringsForExtension: async () => [],
         create: async () => {
           throw uniqueErr;
@@ -322,5 +315,146 @@ describe('Extension version immutability', () => {
       code: DUPLICATE_EXTENSION_VERSION_CODE,
       message: 'Version "7.7.7" already exists for this extension. Publish a new version and try again.',
     });
+  });
+});
+
+describe('publishing to the tenant\'s own entries', () => {
+  let db: Knex;
+  let name: string;
+
+  const HASH = 'c'.repeat(64);
+  const publishUnnamed = (tenantId: string, version: string, publisher?: string) => upsertVersionFromManifest({
+    tenantId,
+    manifest: { name, publisher, version, runtime: 'wasm-js@1' },
+    contentHash: HASH,
+    parsed: { endpoints: [], runtime: 'wasm-js@1', capabilities: [] },
+    signature: { required: false, verified: false },
+  });
+  const publish = (tenantId: string, version: string, publisher = 'Acme') => publishUnnamed(tenantId, version, publisher);
+  const entries = () => db('extension_registry').where({ name }).orderBy('id');
+  const versionsOf = async (id: string) =>
+    (await db('extension_version').where({ registry_id: id }).orderBy('version')).map((row) => row.version);
+
+  async function expectRefused(code: string, run: () => Promise<unknown>) {
+    const before = [await entries(), await registryCounts(db)];
+    await expect(run()).rejects.toMatchObject({ status: 409, code });
+    expect([await entries(), await registryCounts(db)]).toEqual(before);
+  }
+
+  beforeAll(async () => { db = await createTestDbConnection(); });
+  beforeEach(() => {
+    registerRegistryV2KnexRepo(db);
+    name = `ext-${uuidv4()}`;
+  });
+  afterAll(async () => { await db?.destroy(); });
+
+  it('adds a new version to the publisher\'s existing entry and refuses the same version twice', async () => {
+    const first = await publish(TENANT, '1.0.0');
+    const second = await publish(TENANT, '1.1.0');
+    expect(second.extension.id).toBe(first.extension.id);
+    await expect(publish(TENANT, '1.1.0')).rejects.toMatchObject({ status: 409, code: DUPLICATE_EXTENSION_VERSION_CODE });
+    expect(await versionsOf(first.extension.id)).toEqual(['1.0.0', '1.1.0']);
+    expect(await entries()).toMatchObject([{ owner_tenant_id: TENANT, publisher: 'Acme' }]);
+  });
+
+  it.each(['1.0.0', '2.0.0'])('gives another tenant its own entry for the same publisher and name (version %s)', async (version) => {
+    const mine = await publish(TENANT, '1.0.0');
+    const theirs = await publish(OTHER_TENANT, version);
+    expect(theirs.extension.id).not.toBe(mine.extension.id);
+    expect(await versionsOf(mine.extension.id)).toEqual(['1.0.0']);
+    expect(await versionsOf(theirs.extension.id)).toEqual([version]);
+  });
+
+  it('resolves a wildcard version against the caller\'s own versions', async () => {
+    await publish(TENANT, '1.2.7');
+    expect((await publish(OTHER_TENANT, '1.2.*')).version.version).toBe('1.2.0');
+    expect((await publish(TENANT, '1.2.*')).version.version).toBe('1.2.8');
+  });
+
+  it('creates one entry when two first publishes race', async () => {
+    const results = await Promise.all([publish(TENANT, '1.0.0'), publish(TENANT, '1.1.0'), publish(TENANT, '1.2.0')]);
+    expect(new Set(results.map((result) => result.extension.id)).size).toBe(1);
+    expect(await entries()).toHaveLength(1);
+  });
+
+  describe('without a publisher in the manifest', () => {
+    it.each([undefined, '', '  '])('never uses another tenant\'s entry (publisher %j)', async (blank) => {
+      const theirs = await publish(OTHER_TENANT, '1.0.0');
+      const mine = await publishUnnamed(TENANT, '2.0.0', blank);
+      expect(mine.extension).toMatchObject({ publisher: 'local-dev', ownerTenantId: TENANT });
+      expect(await versionsOf(theirs.extension.id)).toEqual(['1.0.0']);
+      expect((await publishUnnamed(TENANT, '2.1.0', blank)).extension.id).toBe(mine.extension.id);
+    });
+
+    it('uses the caller\'s only entry of that name, whatever its publisher', async () => {
+      const own = await publish(TENANT, '1.0.0');
+      await publish(OTHER_TENANT, '1.0.0');
+      expect((await publishUnnamed(TENANT, '1.1.0')).extension.id).toBe(own.extension.id);
+      expect(await db('extension_registry').where({ name, owner_tenant_id: TENANT })).toHaveLength(1);
+    });
+
+    it('uses the entry whose owner the migration filled in', async () => {
+      // The migration changes the table, so it runs as the schema owner.
+      const { host, port, database } = db.client.config.connection;
+      const admin = knexFactory({
+        client: 'pg',
+        connection: { host, port, database, user: process.env.DB_USER_ADMIN || 'postgres', password: process.env.DB_PASSWORD_ADMIN },
+      });
+      try {
+        const { registryId } = await seedEntry(db, { owner: null, name, installers: [TENANT] });
+        await createRequire(import.meta.url)(
+          path.resolve(process.cwd(), 'migrations/20261226230000_scope_extension_registry_entries.cjs')).up(admin);
+        expect(await entries()).toMatchObject([{ id: registryId, owner_tenant_id: TENANT, publisher: 'Acme' }]);
+
+        expect((await publishUnnamed(TENANT, '1.1.0')).extension.id).toBe(registryId);
+        expect(await entries()).toHaveLength(1);
+      } finally {
+        await admin.destroy();
+      }
+    });
+
+    it('asks for a publisher when the caller has several entries of that name', async () => {
+      await publish(TENANT, '1.0.0', 'Acme');
+      await publish(TENANT, '1.0.0', 'Globex');
+      await expectRefused(EXTENSION_PUBLISHER_REQUIRED_CODE, () => publishUnnamed(TENANT, '1.1.0'));
+    });
+
+    it('uses the local-dev entry when it is one of several', async () => {
+      await publish(TENANT, '1.0.0', 'Acme');
+      const fallback = await publish(TENANT, '1.0.0', 'local-dev');
+      expect((await publishUnnamed(TENANT, '1.1.0')).extension.id).toBe(fallback.extension.id);
+    });
+  });
+
+  // Entries from before ownership, and those the previous release creates while both releases run.
+  describe.each([
+    ['naming the publisher', (tenant: string, version: string) => publish(tenant, version)],
+    ['without a publisher', (tenant: string, version: string) => publishUnnamed(tenant, version)],
+  ])('entry without an owner, %s', (_label, upload) => {
+    it('is assigned to the only tenant that has it installed', async () => {
+      const { registryId } = await seedEntry(db, { owner: null, name, installers: [{ tenant: TENANT, enabled: false }] });
+      const published = await upload(TENANT, '1.1.0');
+      expect(published.extension.id).toBe(registryId);
+      expect(await entries()).toMatchObject([{ id: registryId, owner_tenant_id: TENANT }]);
+      expect(await versionsOf(registryId)).toEqual(['1.0.0', '1.1.0']);
+    });
+
+    it.each([true, false])('is refused while another tenant has it installed (enabled there: %s)', async (enabled) => {
+      await seedEntry(db, { owner: null, name, installers: [TENANT, { tenant: OTHER_TENANT, enabled }] });
+      await expectRefused(EXTENSION_ENTRY_UNASSIGNED_CODE, () => upload(TENANT, '1.1.0'));
+    });
+
+    it('is left alone when the caller does not have it installed', async () => {
+      const { registryId } = await seedEntry(db, { owner: null, name, installers: [OTHER_TENANT] });
+      const published = await upload(TENANT, '1.0.0');
+      expect(published.extension.id).not.toBe(registryId);
+      expect(await versionsOf(registryId)).toEqual(['1.0.0']);
+    });
+  });
+
+  it('refuses a manifest without a publisher that fits several installed entries without an owner', async () => {
+    await seedEntry(db, { owner: null, name, publisher: 'Acme', installers: [TENANT] });
+    await seedEntry(db, { owner: null, name, publisher: 'Globex', installers: [TENANT] });
+    await expectRefused(EXTENSION_ENTRY_UNASSIGNED_CODE, () => publishUnnamed(TENANT, '1.1.0'));
   });
 });
