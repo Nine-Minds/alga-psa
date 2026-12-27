@@ -62,7 +62,11 @@ import {
   resolveAssumedQuantity,
   syntheticConfigId,
 } from "./syntheticActivity";
-import { resolveScenarioFixedUnitPricing, resolveScenarioUsagePricing } from "./scenarioServicePricing";
+import {
+  resolveScenarioFixedUnitPricing,
+  resolveScenarioHourlyPricing,
+  resolveScenarioUsagePricing,
+} from "./scenarioServicePricing";
 import { configuredScenarioServiceIds, lineOwnedBucketPools, scenarioPoolDefinition } from "./scenarioPoolCoverage";
 import { simulationRefusal } from "./simulationRefusal";
 import type { PrepaidBlockLedger } from "./prepaidBlockLedger";
@@ -616,14 +620,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
     const timeEntries = [] as Array<ReturnType<typeof buildSyntheticTimeEntry>>;
 
     for (const member of hourlyServices) {
-      const service = member.hourly_catalog_prices
-        ? {
-            ...member,
-            default_rate: member.hourly_catalog_prices.find(
-              (price) => price.effective_date <= timing.servicePeriodStart,
-            )?.rate ?? null,
-          }
-        : member;
+      const service = resolveScenarioHourlyPricing(member, timing.servicePeriodStart);
       // The full assumed demand: what the blocks cover is subtracted by the
       // resolver from prepaidCoverage(), the same rule the engine's draws use.
       const assumedHours = resolveAssumedQuantity(

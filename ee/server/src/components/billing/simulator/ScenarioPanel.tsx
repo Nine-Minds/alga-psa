@@ -1,12 +1,7 @@
 "use client";
 
 import { lineOwnedBucketPoolForService, lineOwnedBucketPools } from "../../../lib/billing/simulator/scenarioPoolCoverage";
-import {
-  hasDatedScenarioServicePricing,
-  resolveScenarioFixedUnitPricing,
-  resolveScenarioUsagePricing,
-} from "../../../lib/billing/simulator/scenarioServicePricing";
-import { usageCustomRate } from "../../../lib/billing/simulator/syntheticActivity";
+import { resolveScenarioServiceRateDisplay } from "../../../lib/billing/simulator/scenarioServicePricing";
 import { isSupportedContractCadenceFrequency } from "@alga-psa/shared/billingClients/clientCadenceFrequencyRule";
 
 import React, { useEffect, useState } from "react";
@@ -112,7 +107,6 @@ interface InlineRateEditorProps {
   cents: number | null;
   suffix?: string;
   emptyLabel?: string;
-  preserveUnchanged?: boolean;
   currencyCode: string;
   onCommit: (cents: number | null) => void;
 }
@@ -124,32 +118,34 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
   cents,
   suffix,
   emptyLabel,
-  preserveUnchanged = false,
   currencyCode,
   onCommit,
 }) => {
   const { t } = useTranslation("msp/contracts");
   const { formatCurrency } = useFormatters();
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState("");
+  const [edit, setEdit] = useState<{ initialText: string; text: string } | null>(null);
 
   const commit = () => {
-    setEditing(false);
-    const parsed = text.trim() === "" ? null : Number.parseFloat(text);
-    if (parsed !== null && !Number.isFinite(parsed)) return;
-    const rate = parsed === null ? null : toMinorUnits(parsed, undefined, currencyCode);
-    if (!preserveUnchanged || rate !== cents) onCommit(rate);
+    if (!edit) return;
+    setEdit(null);
+    const parseRate = (value: string) =>
+      value.trim() === "" ? null : toMinorUnits(Number(value), undefined, currencyCode);
+    const rate = parseRate(edit.text);
+    // Compare against what opened in the input, even if invoice selection or
+    // scenario pricing changed while it was open.
+    if (rate !== null && !Number.isFinite(rate)) return;
+    if (rate !== parseRate(edit.initialText)) onCommit(rate);
   };
 
-  if (!editing) {
+  if (!edit) {
     return (
       <button
         id={id}
         type="button"
         aria-label={label}
         onClick={() => {
-          setText(cents !== null ? minorUnitsToPlainDecimalText(cents, undefined, currencyCode) : "");
-          setEditing(true);
+          const text = cents !== null ? minorUnitsToPlainDecimalText(cents, undefined, currencyCode) : "";
+          setEdit({ initialText: text, text });
         }}
         className="ml-auto rounded border border-dashed border-transparent px-1 py-px font-mono text-xs text-[rgb(var(--color-text-800))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
       >
@@ -174,12 +170,15 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
         type="number"
         step={fromMinorUnits(1, undefined, currencyCode)}
         autoFocus
-        value={text}
-        onChange={(event) => setText(event.target.value)}
+        value={edit.text}
+        onChange={(event) => setEdit({ ...edit, text: event.target.value })}
         onBlur={commit}
         onKeyDown={(event) => {
-          if (event.key === "Enter") commit();
-          if (event.key === "Escape") setEditing(false);
+          if (event.key === "Enter") {
+            event.preventDefault();
+            commit();
+          }
+          if (event.key === "Escape") setEdit(null);
         }}
         className="w-20 border-0 bg-transparent px-1 py-px text-right font-mono text-xs text-[rgb(var(--color-text-900))] outline-none"
       />
@@ -210,16 +209,6 @@ function serviceRateEditor(
     onCommit: (cents: number | null) => onRateChange(line.key, service.service_id, type, cents),
   };
 
-  if (type === "Hourly") {
-    return (
-      <InlineRateEditor
-        {...editorProps}
-        cents={configuration.hourly_rate ?? service.custom_rate ?? service.default_rate}
-        suffix="/hr"
-      />
-    );
-  }
-
   if (type === "Bucket") {
     const cents = lineOwnedBucketPools(line) === undefined
       ? configuration.overage_rate
@@ -228,31 +217,13 @@ function serviceRateEditor(
     return <InlineRateEditor {...editorProps} cents={cents} suffix="/hr" />;
   }
 
-  const displayDates = hasDatedScenarioServicePricing(service) ? ratePeriodStarts : undefined;
-  const rates = displayDates
-    ? displayDates.map((date) => {
-        if (type === "Fixed") {
-          const pricing = resolveScenarioFixedUnitPricing(configuration, currencyCode, date);
-          return pricing ? pricing.rate : configuration.base_rate ?? service.default_rate;
-        }
-        const priced = resolveScenarioUsagePricing(service, date);
-        return usageCustomRate(priced) ?? priced.default_rate;
-      })
-    : [
-        type === "Fixed"
-          ? configuration.base_rate ?? service.custom_rate ?? service.default_rate
-          : usageCustomRate(service) ?? service.default_rate,
-      ];
-  const firstRate = rates[0] ?? null;
-  const varies = rates.some((rate) => rate !== firstRate);
-  const emptyLabel = displayDates || type === "Usage" ? labels.unavailable : undefined;
+  const { rate, varies } = resolveScenarioServiceRateDisplay(service, currencyCode, ratePeriodStarts);
   return (
     <InlineRateEditor
       {...editorProps}
-      cents={varies ? null : firstRate}
-      emptyLabel={varies ? labels.varies : emptyLabel}
-      preserveUnchanged={displayDates !== undefined}
-      suffix={type === "Usage" && !varies ? `/${configuration.unit_of_measure}` : undefined}
+      cents={rate}
+      emptyLabel={varies ? labels.varies : labels.unavailable}
+      suffix={varies ? undefined : type === "Hourly" ? "/hr" : type === "Usage" ? `/${configuration.unit_of_measure}` : undefined}
     />
   );
 }

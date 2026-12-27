@@ -42,6 +42,7 @@ import {
   simulateContractScenario,
   snapshotContractToScenario,
 } from "@ee/lib/billing/simulator";
+import { resolveScenarioServiceRateDisplay } from "@ee/lib/billing/simulator/scenarioServicePricing";
 import { assumptionKey, setHourlyCustomRate, setUsageCustomRate, usageCustomRate } from "@ee/lib/billing/simulator/syntheticActivity";
 import { generateInvoiceForNormalizedSelectionInputs } from "@alga-psa/billing/actions/invoiceGeneration";
 import { buildContractCadenceDueSelectionInput } from "@alga-psa/shared/billingClients/recurringRunExecutionIdentity";
@@ -445,8 +446,10 @@ describe("Contract simulator – migrated-schema integration", () => {
       { tenant, service_id: serviceId, currency_code: "USD", effective_date: "2025-02-15", rate: 15000 },
     ]);
     await seedHistoricalActivity(context, fixture);
-    await db("time_entries").where({ tenant, contract_line_id: lineId, work_date: "2025-02-20" })
-      .update({ billable_duration: 60, end_time: "2025-02-20T10:00:00Z" });
+    for (const workDate of ["2025-01-20", "2025-02-20"]) {
+      await db("time_entries").where({ tenant, contract_line_id: lineId, work_date: workDate })
+        .update({ billable_duration: 180, end_time: `${workDate}T12:00:00Z` });
+    }
 
     const snapshot = await snapshotContractToScenario(db, tenant, {
       contractId: fixture.contractId, clientContractId: fixture.clientContractId,
@@ -459,18 +462,21 @@ describe("Contract simulator – migrated-schema integration", () => {
     scenario.lines = [line];
     // The first invoice closes before eligible activity begins. The next two bill in arrears.
     scenario.horizon = { start_date: "2025-01-15", period_count: 3 };
-    scenario.assumptions[assumptionKey(lineId, serviceId)] = { flat: 1 };
+    scenario.assumptions[assumptionKey(lineId, serviceId)] = { flat: 3 };
+    const dates = ["2025-01-15", "2025-02-15", "2025-03-15"];
 
     const assertSimulation = async (rates: number[]) => {
       const result = await simulateContractScenario(db, tenant, scenario);
-      expect(result.periods.map((period) => period.subtotal)).toEqual([0, ...rates]);
+      expect(result.periods.map((period) => period.subtotal)).toEqual([0, ...rates.map((rate) => rate * 3)]);
       expect(result.periods[0].lines).toEqual([]);
       for (const [index, period] of result.periods.slice(1).entries()) {
+        expect(resolveScenarioServiceRateDisplay(service, "USD", [dates[index]]))
+          .toEqual({ rate: rates[index], varies: false });
         expect(period.lines).toEqual([expect.objectContaining({
-          service_id: serviceId, charge_type: "time", quantity: 1,
-          unit_price: rates[index], net_amount: rates[index],
+          service_id: serviceId, charge_type: "time", quantity: 3,
+          unit_price: rates[index], net_amount: rates[index] * 3,
         })]);
-        expect(period.total).toBe(rates[index] + period.tax);
+        expect(period.total).toBe(rates[index] * 3 + period.tax);
       }
     };
     await assertSimulation([10000, 10000]);
@@ -493,7 +499,6 @@ describe("Contract simulator – migrated-schema integration", () => {
       client_id: context.clientId, contract_line_name: line.contract_line_name, contract_line_type: "Hourly",
       currency_code: "USD", billing_timing: "arrears" as const, is_active: true, start_date: "2025-01-15", end_date: null,
     };
-    const dates = ["2025-01-15", "2025-02-15", "2025-03-15"];
     for (const [index, rate] of inheritedRates.entries()) {
       const [startDate, endDate] = dates.slice(index, index + 2);
       const timing = {
@@ -504,7 +509,7 @@ describe("Contract simulator – migrated-schema integration", () => {
       const charges = await engine["calculateTimeBasedCharges"](
         context.clientId, { tenant, startDate, endDate }, clientLine, "monthly", timing,
       );
-      expect(charges).toEqual([expect.objectContaining({ serviceId, duration: 1, rate, total: rate })]);
+      expect(charges).toEqual([expect.objectContaining({ serviceId, duration: 3, rate, total: rate * 3 })]);
     }
   });
 
@@ -577,6 +582,8 @@ describe("Contract simulator – migrated-schema integration", () => {
         expect(simulated.periods[0].lines).toEqual([]);
         for (const [index, rate] of rates.entries()) {
           const period = simulated.periods[index + 1];
+          expect(resolveScenarioServiceRateDisplay(service, "USD", [dates[index]]))
+            .toEqual({ rate, varies: false });
           expect(period.lines.filter((charge) => charge.charge_type === "time"), edit).toEqual([
             expect.objectContaining({ service_id: serviceId, quantity: 3, unit_price: rate, net_amount: rate * 3 }),
           ]);
@@ -610,6 +617,8 @@ describe("Contract simulator – migrated-schema integration", () => {
             expect(hourly).toEqual([expect.objectContaining({ serviceId, duration: 3, rate, total: rate * 3 })]);
             expect(fixed).toEqual([expect.objectContaining({ serviceId: fixture.services.fixed, total: 10000 })]);
             const period = simulated.periods[index + 1];
+          expect(resolveScenarioServiceRateDisplay(service, "USD", [dates[index]]))
+            .toEqual({ rate, varies: false });
             const subtotal = hourly[0].total + fixed[0].total;
             expect(subtotal).toBe(period.subtotal);
             expect(subtotal + hourly[0].tax_amount + fixed[0].tax_amount).toBe(period.total);
@@ -630,6 +639,7 @@ describe("Contract simulator – migrated-schema integration", () => {
     expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 1, hourlyWithoutCurrentPrice: 0 });
     await assertParity();
     expect(await repairMemberships(db, tenant)).toMatchObject({ repaired: 0 });
+    await assertParity();
   });
 
   it("compares production and simulation for Fixed and Usage repair", async () => {

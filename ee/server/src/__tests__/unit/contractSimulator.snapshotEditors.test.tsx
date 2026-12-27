@@ -10,6 +10,7 @@ import type {
   ScenarioServiceConfig,
   SimulatedPeriod,
 } from "@alga-psa/types";
+import { runContractSimulation } from "@alga-psa/billing/actions/contractSimulationActions";
 import ContractSimulatorWorkspace from "@ee/components/billing/simulator/ContractSimulatorWorkspace";
 import { simulateContractScenario } from "@ee/lib/billing/simulator/simulateContractScenario";
 
@@ -145,7 +146,42 @@ function fixedLine() {
   })]);
 }
 
-async function simulate(button = "Simulate") {
+function hourlyScenario(lineType: "Hourly" | "Fixed", savedOverride?: number): ContractScenario {
+  const labor = service("Labor", {
+    configuration_type: "Hourly",
+    hourly_rate: savedOverride ?? null,
+    minimum_billable_time: null,
+    round_up_to_nearest: null,
+    user_type_rates: [],
+  });
+  labor.custom_rate = savedOverride === undefined ? null : 7500;
+  labor.configuration_custom_rate = labor.custom_rate;
+  // The latest catalog amount cannot stand in for the covered period's price.
+  labor.default_rate = 15000;
+  labor.hourly_catalog_prices = [
+    { effective_date: "2026-02-01", rate: 15000 },
+    { effective_date: "2026-01-01", rate: 12500 },
+  ];
+  const recurring = line(lineType, [labor]);
+  recurring.billing_timing = "arrears";
+  recurring.custom_rate = lineType === "Fixed" ? 10000 : null;
+  const saved = scenario([recurring], "USD");
+  saved.assumptions[`${lineType}:Labor`] = { flat: 3 };
+  return saved;
+}
+
+function lastProjectedService(): ScenarioLineService {
+  return vi.mocked(runContractSimulation).mock.lastCall![0].lines[0].services[0];
+}
+
+const hourlyRate = () => screen.getByRole("button", { name: "Hourly rate" });
+
+function openHourlyRate() {
+  fireEvent.click(hourlyRate());
+  return screen.getByRole("spinbutton", { name: "Hourly rate" });
+}
+
+async function simulate(button: string | RegExp = "Simulate") {
   const previous = periods;
   fireEvent.click(screen.getByRole("button", { name: button }));
   await waitFor(() => expect(periods).not.toBe(previous));
@@ -164,6 +200,105 @@ function editRate(button: HTMLElement, rate: string) {
 
 describe("contract simulator saved snapshot rate editors", () => {
   beforeEach(() => { periods = []; });
+
+  describe.each(["Hourly", "Fixed"] as const)("%s line with an Hourly configuration", (lineType) => {
+    const fee = lineType === "Fixed" ? 10000 : 0;
+
+    function expectHourlyProjection(rates: number[]) {
+      expect(periods.slice(1).map(({ subtotal }) => subtotal)).toEqual(rates.map((rate) => fee + rate * 3));
+      expect(periods.slice(1).map(({ lines }) => lines.find(({ charge_type }) => charge_type === "time")))
+        .toEqual(rates.map((rate) => expect.objectContaining({ unit_price: rate, quantity: 3, net_amount: rate * 3 })));
+    }
+
+    function expectDisplayedPrices(first: string, second: string) {
+      selectInvoice(2);
+      expect(hourlyRate()).toHaveTextContent(first);
+      selectInvoice(3);
+      expect(hourlyRate()).toHaveTextContent(second);
+    }
+
+    it("displays the published rate for each invoice's covered period", async () => {
+      render(<ContractSimulatorWorkspace initialScenario={hourlyScenario(lineType)} />);
+      fireEvent.click(screen.getByText("Edit rules"));
+      await simulate();
+
+      expectHourlyProjection([12500, 15000]);
+      expectDisplayedPrices("$125.00", "$150.00");
+      expect(lastProjectedService().configuration).toMatchObject({ hourly_rate: null });
+
+      fireEvent.blur(openHourlyRate());
+      await simulate("Simulate");
+      expect(lastProjectedService().configuration).toMatchObject({ hourly_rate: null });
+      expectHourlyProjection([12500, 15000]);
+
+      selectInvoice(2);
+      fireEvent.keyDown(openHourlyRate(), { key: "Enter" });
+      await simulate("Simulate");
+      expect(lastProjectedService().configuration).toMatchObject({ hourly_rate: null });
+      expectHourlyProjection([12500, 15000]);
+
+      selectInvoice(2);
+      const openInput = openHourlyRate();
+      expect(openInput).toHaveValue(125);
+      selectInvoice(3);
+      fireEvent.blur(openInput);
+      await simulate("Simulate");
+      expect(lastProjectedService().configuration).toMatchObject({ hourly_rate: null });
+      expectHourlyProjection([12500, 15000]);
+    });
+
+    it.each(["blur", "save"])("preserves inheritance on unchanged %s after clearing an override", async (close) => {
+      const saved = hourlyScenario(lineType, 10000);
+      const original = structuredClone(saved);
+      render(<ContractSimulatorWorkspace initialScenario={saved} />);
+      fireEvent.click(screen.getByText("Edit rules"));
+      await simulate();
+      expectDisplayedPrices("$100.00", "$100.00");
+      expectHourlyProjection([10000, 10000]);
+
+      editRate(hourlyRate(), "");
+      await simulate("Update simulation");
+      expectHourlyProjection([12500, 15000]);
+
+      selectInvoice(2);
+      const input = openHourlyRate();
+      if (close === "blur") fireEvent.blur(input);
+      else fireEvent.keyDown(input, { key: "Enter" });
+      await simulate(/^(Update simulation|Simulate)$/);
+      expect(lastProjectedService()).toMatchObject({
+        custom_rate: null,
+        configuration_custom_rate: null,
+        configuration: { hourly_rate: null },
+      });
+      expectHourlyProjection([12500, 15000]);
+      expectDisplayedPrices("$125.00", "$150.00");
+
+      editRate(hourlyRate(), "0");
+      await simulate("Update simulation");
+      expectDisplayedPrices("$0.00", "$0.00");
+      expectHourlyProjection([0, 0]);
+      expect(lastProjectedService().configuration).toMatchObject({ hourly_rate: 0 });
+      expect(saved).toEqual(original);
+    });
+
+    it("keeps missing and retired prices unavailable without creating an override", async () => {
+      const saved = hourlyScenario(lineType);
+      saved.lines[0].services[0].hourly_catalog_prices = [
+        { effective_date: "2026-02-01", rate: null },
+      ];
+      render(<ContractSimulatorWorkspace initialScenario={saved} />);
+      fireEvent.click(screen.getByText("Edit rules"));
+      await simulate();
+
+      expectDisplayedPrices("N/A", "N/A");
+      const input = openHourlyRate();
+      expect(input).toHaveValue(null);
+      fireEvent.keyDown(input, { key: "Enter" });
+      await simulate("Simulate");
+      expect(lastProjectedService().configuration).toMatchObject({ hourly_rate: null });
+      expect(periods.slice(1).map(({ subtotal }) => subtotal)).toEqual([fee, fee]);
+    });
+  });
 
   it("displays saved JPY Fixed and Usage rates on the invoices that bill their effective service periods", async () => {
     const metered = service("Metered", {
@@ -200,6 +335,63 @@ describe("contract simulator saved snapshot rate editors", () => {
     fireEvent.keyDown(usageInput, { key: "Escape" });
     expect(periods[2].lines.find(({ service_id }) => service_id === "Metered"))
       .toMatchObject({ unit_price: 125, total: 125 });
+  });
+
+  it("uses dated JPY Usage rates after unchanged edits, an override, and a zero clear", async () => {
+    const metered = service("Metered", {
+      configuration_type: "Usage",
+      unit_of_measure: "unit",
+      minimum_usage: null,
+      enable_tiered_pricing: false,
+      base_rate: null,
+      tiers: [],
+    });
+    metered.custom_rate = null;
+    metered.usage_catalog_prices = [
+      { effective_date: "2026-03-01", rate: null },
+      { effective_date: "2026-02-01", rate: 150 },
+      { effective_date: "2026-01-01", rate: 125 },
+    ];
+    const saved = scenario([line("Usage", [metered])]);
+    saved.horizon.period_count = 6;
+    saved.assumptions["Usage:Metered"] = { flat: 1 };
+    const original = structuredClone(saved);
+    render(<ContractSimulatorWorkspace initialScenario={saved} />);
+    fireEvent.click(screen.getByText("Edit rules"));
+
+    const rate = () => screen.getByRole("button", { name: "Usage rate" });
+    const assertInheritance = () => {
+      expect(lastProjectedService().custom_rate).toBeNull();
+      expect(periods.map(({ subtotal }) => subtotal)).toEqual([0, 125, 150, 0, 0, 0]);
+      for (const [invoice, display] of [[2, "¥125"], [3, "¥150"], [4, "N/A"]] as const) {
+        selectInvoice(invoice);
+        expect(rate()).toHaveTextContent(display);
+      }
+    };
+    await simulate();
+    assertInheritance();
+
+    selectInvoice(2);
+    fireEvent.click(rate());
+    const input = screen.getByRole("spinbutton", { name: "Usage rate" });
+    expect(input).toHaveValue(125);
+    fireEvent.blur(input);
+    await simulate("Simulate");
+    assertInheritance();
+
+    // From the second covered period, entering 125 is a meaningful edit.
+    selectInvoice(3);
+    editRate(rate(), "125");
+    await simulate("Update simulation");
+    expect(lastProjectedService().custom_rate).toBe(125);
+    expect(periods.map(({ subtotal }) => subtotal)).toEqual([0, 125, 125, 125, 125, 125]);
+    selectInvoice(3);
+    expect(rate()).toHaveTextContent("¥125");
+
+    editRate(rate(), "0");
+    await simulate("Update simulation");
+    assertInheritance();
+    expect(saved).toEqual(original);
   });
 
   it("keeps the two- and five-seat quantities through a Fixed rate edit", async () => {

@@ -77,8 +77,6 @@ export function buildSyntheticTimeEntry(
         `for service ${service.service_id} on line ${line.key}`,
     );
   }
-  const hourly = expectHourlyConfig(service);
-
   const start = new Date(
     `${toISODate(toPlainDate(servicePeriodStart))}T00:00:00Z`,
   );
@@ -93,7 +91,7 @@ export function buildSyntheticTimeEntry(
     service_id: service.service_id,
     service_name: service.service_name,
     tax_rate_id: service.tax_rate_id,
-    custom_rate: hourly.hourly_rate ?? service.custom_rate ?? null,
+    custom_rate: hourlyCustomRate(service),
     currency_rate: service.default_rate,
     billable_duration: assumedHours * 60,
   };
@@ -199,6 +197,10 @@ export function setUsageCustomRate(service: ScenarioLineService, rate: number | 
   }
 }
 
+export function hourlyCustomRate(service: ScenarioLineService): number | null {
+  return expectHourlyConfig(service).hourly_rate ?? service.custom_rate ?? null;
+}
+
 export function setHourlyCustomRate(service: ScenarioLineService, rate: number | null): void {
   expectHourlyConfig(service).hourly_rate = rate;
   if (rate === null) {
@@ -223,12 +225,7 @@ export function hasResolvableUsageRate(service: ScenarioLineService): boolean {
  * and surfaces a diagnostic instead of aborting the whole timeline.
  */
 export function hasResolvableHourlyRate(service: ScenarioLineService): boolean {
-  const hourly = expectHourlyConfig(service);
-  return (
-    hourly.hourly_rate != null ||
-    service.custom_rate != null ||
-    service.default_rate != null
-  );
+  return hourlyCustomRate(service) != null || service.default_rate != null;
 }
 
 function expectHourlyConfig(service: ScenarioLineService): ScenarioHourlyConfig {

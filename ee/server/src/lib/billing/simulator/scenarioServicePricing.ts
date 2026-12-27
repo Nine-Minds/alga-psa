@@ -1,4 +1,5 @@
 import type { ScenarioFixedConfig, ScenarioLineService } from "@alga-psa/types";
+import { hourlyCustomRate, usageCustomRate } from "./syntheticActivity";
 
 /** The saved Fixed unit price and quantity for a covered service-period start. */
 export function resolveScenarioFixedUnitPricing(
@@ -46,10 +47,57 @@ export function resolveScenarioUsagePricing(
   };
 }
 
+export function resolveScenarioHourlyPricing(
+  service: ScenarioLineService,
+  servicePeriodStart: string,
+): ScenarioLineService {
+  if (!service.hourly_catalog_prices) return service;
+  return {
+    ...service,
+    default_rate: service.hourly_catalog_prices.find((price) => price.effective_date <= servicePeriodStart)?.rate ?? null,
+  };
+}
+
 export function hasDatedScenarioServicePricing(service: ScenarioLineService): boolean {
   if (service.item_kind === "product") return false;
   const configuration = service.configuration;
   return (configuration.configuration_type === "Fixed" && configuration.unit_pricing != null) ||
+    (configuration.configuration_type === "Hourly" && service.hourly_catalog_prices != null) ||
     (configuration.configuration_type === "Usage" &&
       (configuration.pricing_revisions != null || service.usage_catalog_prices != null));
+}
+
+
+/** Resolve the base rate for the covered periods on the invoice. An invoice can
+ * cover multiple periods at different rates, or no eligible period for a line. */
+export function resolveScenarioServiceRateDisplay(
+  service: ScenarioLineService,
+  currencyCode: string,
+  servicePeriodStarts: readonly string[] | undefined,
+): { rate: number | null; varies: boolean } {
+  const dates = hasDatedScenarioServicePricing(service) ? servicePeriodStarts : undefined;
+  const configuration = service.configuration;
+  const rates = (dates ?? [undefined]).map((date) => {
+    switch (configuration.configuration_type) {
+      case "Fixed": {
+        const unit = date === undefined ? null : resolveScenarioFixedUnitPricing(configuration, currencyCode, date);
+        return unit ? unit.rate : configuration.base_rate ?? service.default_rate;
+      }
+      case "Hourly": {
+        const priced = date === undefined ? service : resolveScenarioHourlyPricing(service, date);
+        return hourlyCustomRate(priced) ?? priced.default_rate;
+      }
+      case "Usage": {
+        const priced = date === undefined ? service : resolveScenarioUsagePricing(service, date);
+        const rate = usageCustomRate(priced) ?? priced.default_rate;
+        // Usage compute rounds fractional overrides up to the billed minor unit.
+        return rate === null ? null : Math.ceil(rate);
+      }
+      case "Bucket":
+        return null;
+    }
+  });
+  const first = rates[0] ?? null;
+  const varies = rates.some((rate) => rate !== first);
+  return { rate: varies ? null : first, varies };
 }
