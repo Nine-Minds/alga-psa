@@ -152,7 +152,7 @@ subject inside a section, under a line.
   language is cut. In a `SettingsRow` the dropdowns share the line, each up to that width. Free text
   (a name, an address, a domain, a key) fills the column, and so does the time zone picker: its
   value names the zone and its current time, and its list opens in place. A text field for a short
-  value, such as "30, 7, 1", takes `w-short-control`.
+  value, such as "30, 7, 1", takes `w-short-control`; a narrow group shrinks it.
 - **Saving.** A group's own Save stands at the right, under its fields: `FormActions` with
   `className="justify-start"`, or a `SettingsRow` when the button has its own label.
 - **`actions`** puts a control for the whole group, such as "Refresh", beside its title.

@@ -108,10 +108,17 @@ describe('the width of a short control', () => {
       width: 'fit-content',
       'min-width': 'min(100%, var(--ui-short-control-width))',
       'max-width': '100%',
+      'vertical-align': 'top',
     });
     expect(style('days')).toEqual({ 'max-width': 'var(--ui-short-control-width)' });
     expect(style('name')).toEqual({});
     expect(style('outside')).toEqual({});
+  });
+
+  it('never makes a short text field wider than its group', () => {
+    render(<SettingsSection title="Numbering"><SettingsRow><Input id="prefix" className="w-short-control" /></SettingsRow></SettingsSection>);
+    expect(styleOf(document.getElementById('prefix')!)).toEqual({ 'max-width': '100%' });
+    expect(styleOf(document.querySelector('[data-settings-row]')!.firstElementChild!)).toEqual({ 'min-width': '0' });
   });
 
   it('lets the dropdowns of a row share the line up to that width', () => {
