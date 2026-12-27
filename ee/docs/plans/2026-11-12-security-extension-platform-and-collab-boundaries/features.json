@@ -1,0 +1,471 @@
+[
+  {
+    "description": "Finalize route: replace the client-controlled x-alga-admin header gate with server-established authentication and an explicit extension-publishing permission, and bound the zstd/tar manifest extraction so a small compressed bundle cannot exhaust server memory before any trusted identity or signature exists.",
+    "prdRefs": [
+      "Per-area fix approach > Bundle pipeline authentication",
+      "Per-area fix approach > Bounded bundle extraction"
+    ],
+    "fingerprint": "ee/server/src/app/api/ext-bundles/finalize/route.ts#POST",
+    "sourceCardId": "a6a08c7c-e56e-508f-a16e-c308f9f036d3",
+    "category": "authz",
+    "severity": "critical",
+    "location": "ee/server/src/app/api/ext-bundles/finalize/route.ts:107 (POST; isAdmin at 46-48, gate at 103-110); ee/server/src/lib/actions/extBundleActions.ts:74-91 (extractManifestFromBundle) reached via extFinalizeUpload at finalize/route.ts:190-198",
+    "suggestedFix": "Replace x-alga-admin with server-established authentication and an explicit extension-publishing permission on upload, finalize, and abort routes. Also stream decompression and enforce hard uncompressed-byte, entry-count, manifest-size, and expansion-ratio limits before allocating or parsing the tar payload.",
+    "verifyFirst": false,
+    "id": "F001",
+    "implemented": false
+  },
+  {
+    "description": "Extension debug stream: bind ordinary GET (SSE) and POST (poll) access to currentUser.tenant and ignore the tenantId query parameter; any cross-tenant debugging must sit behind explicit platform-level authorization that validates access to the target tenant and extension, using the same gate for GET and POST.",
+    "prdRefs": [
+      "Per-area fix approach > Debug stream tenant binding"
+    ],
+    "fingerprint": "server/src/app/api/ext-debug/stream/route.ts#assertAccess",
+    "sourceCardId": "67f21906-4a45-5aad-8cf6-73b26173653c",
+    "category": "tenant-scoping",
+    "severity": "critical",
+    "location": "server/src/app/api/ext-debug/stream/route.ts:52 (assertAccess); consumers GET ~82-85 and POST ~380-383; buildStreamKeys 143-149; mapRedisEvent 152-169; existing test route.test.ts:76-90 asserts the vulnerable behavior",
+    "suggestedFix": "Bind ordinary stream access to currentUser.tenant. If cross-tenant debugging is required, place it behind explicit platform-level authorization that validates access to the target tenant and extension, and use the same authorization gate for GET and POST.",
+    "verifyFirst": false,
+    "id": "F002",
+    "implemented": false
+  },
+  {
+    "description": "Upload-proxy route: authenticate in-process with the normal principal and RBAC resolver, derive the tenant exclusively from that verified principal, discard external x-alga-admin / x-tenant-id selectors, write the upload to a server-generated staging record bound to principal and tenant, and require ownership during finalize/abort; registry creation and canonical bundle publication happen only after authorization inside one transactional workflow.",
+    "prdRefs": [
+      "Per-area fix approach > Bundle pipeline authentication",
+      "Per-area fix approach > Staging ownership and transactional publication"
+    ],
+    "fingerprint": "ee/server/src/app/api/ext-bundles/upload-proxy/route.ts#POST",
+    "sourceCardId": "208ccd64-1f5d-5664-a746-cc5fc26dedcc",
+    "category": "authz",
+    "severity": "critical",
+    "location": "ee/server/src/app/api/ext-bundles/upload-proxy/route.ts:81 (POST; isAdmin 38-40, gate 101-112, S3 write 220-239); finalize/route.ts:42-49,103-109; ee/server/src/lib/actions/extBundleActions.ts:437-454 (global registry upsert before tenant resolution); server/src/middleware.ts:524-555 (x-api-key presence-only check); server/src/lib/tenant.ts:4-9 (x-tenant-id before session)",
+    "suggestedFix": "Authenticate these routes in-process with the normal principal and RBAC resolver, derive tenant exclusively from that verified principal, and discard external x-alga-admin/x-tenant-id selectors. Persist a server-generated staging record bound to principal and tenant, require ownership during finalize/abort, and perform registry creation plus canonical bundle publication only after authorization inside one transactional workflow.",
+    "verifyFirst": false,
+    "id": "F003",
+    "implemented": false
+  },
+  {
+    "description": "Runner execution endpoint: put POST /v1/execute (and every other privileged runner route) behind a constant-time service-token / mTLS authentication layer that fails startup when the identity is unavailable; after authentication resolve the canonical install, version, content hash, capability grants, limits and tenant server-side and reject any routing/body mismatch instead of trusting req.providers, body tenant/install/user context, or caller-supplied hashes. Authentication boundary is route-by-route and explicit: every privileged runner route (/v1/execute, /warmup, and any route added later) is behind the layer; only the documented allowlist (/healthz, root_dispatch, /ext-ui static delivery) is open.",
+    "prdRefs": [
+      "Per-area fix approach > Runner authentication and server-side authority"
+    ],
+    "fingerprint": "ee/runner/src/http/server.rs#execute",
+    "sourceCardId": "b916e68f-d723-553b-b869-a36b8b692340",
+    "category": "authz",
+    "severity": "critical",
+    "location": "ee/runner/src/http/server.rs:162 (execute); route registration 123-132; providers handling 260-280; context trust 290-341; caller packages/product-ext-proxy/ee/runner-backend.ts:104-116 and server/src/app/api/ext/[extensionId]/[[...path]]/route.ts:361-388",
+    "suggestedFix": "Put all privileged runner routes behind a common constant-time service-token or mTLS authentication layer and fail startup if that identity is unavailable. After authentication, resolve the canonical install, version, content hash, capability grants, limits, and tenant server-side; reject any routing/body mismatch instead of accepting those authorities from the request.",
+    "verifyFirst": false,
+    "id": "F004",
+    "implemented": false
+  },
+  {
+    "description": "Runner idempotency: replace the process-wide HashMap keyed by the raw idempotency string with a bounded, expiring store keyed by authenticated tenant, install/version, extension route and idempotency key, storing a canonical request fingerprint and rejecting reuse when method, path, content hash, body or relevant execution context differs. The fingerprint must change when any of method, path, query, content hash, request body or relevant execution context (tenant, install, version, user context) changes; each dimension is tested separately.",
+    "prdRefs": [
+      "Per-area fix approach > Runner idempotency store"
+    ],
+    "fingerprint": "ee/runner/src/http/server.rs#CoreState",
+    "sourceCardId": "b916e68f-d723-553b-b869-a36b8b692340",
+    "category": "tenant-scoping",
+    "severity": "critical",
+    "location": "ee/runner/src/http/server.rs:205 (CoreState / execute cache lookup 205-210, store 401-404); IdemMap type at 23-30; gateway forwards caller x-idempotency-key at server/src/app/api/ext/[extensionId]/[[...path]]/route.ts:361-388",
+    "suggestedFix": "Replace the string-key map with a bounded, expiring idempotency store keyed by authenticated tenant, install/version, extension route and idempotency key. Store a canonical request fingerprint and reject reuse when method, path, content hash, body, or relevant execution context differs.",
+    "verifyFirst": false,
+    "id": "F005",
+    "implemented": false
+  },
+  {
+    "description": "Docker-mode extension iframe: stop running extension-controlled HTML/JS with the application's origin. Serve extension UI from a dedicated untrusted origin that cannot share application cookies or DOM origin and require that origin in the iframe bridge; where path hosting must remain, omit allow-same-origin and bind messages to iframe.contentWindow while correctly handling the resulting opaque origin.",
+    "prdRefs": [
+      "Per-area fix approach > Untrusted origin for extension UI"
+    ],
+    "fingerprint": "packages/product-extensions/ee/DockerExtensionIframe.tsx#DockerExtensionIframe",
+    "sourceCardId": "f1880db2-8437-52e7-888e-b15ed16b6deb",
+    "category": "xss",
+    "severity": "high",
+    "location": "packages/product-extensions/ee/DockerExtensionIframe.tsx:120 (sandbox with allow-scripts + allow-same-origin at 112-120; origin check 13-16, 31-40); packages/product-extensions/ee/lib/extensions/assets/url.shared.ts:19-23,43-49 (default /runner); server/src/app/runner/[[...path]]/route.ts:14-35",
+    "suggestedFix": "Serve all extension UI content from a dedicated untrusted origin that cannot share application cookies or DOM origin, and require that origin in the iframe bridge. If path hosting must remain, omit allow-same-origin and update postMessage validation to bind messages to iframe.contentWindow while correctly handling the resulting opaque origin.",
+    "verifyFirst": false,
+    "id": "F006",
+    "implemented": false
+  },
+  {
+    "description": "Bundle finalization signature check: verify a supported detached signature cryptographically over the exact computed bundle digest or immutable bundle bytes against the configured trust anchors; when policy requires a signature, reject before any registry or canonical-storage write unless verification succeeds, and keep registry publication and storage promotion transactional so failures leave no trusted metadata. Unsupported signature algorithms are rejected with an explicit error rather than stub-accepted; an install with no trust bundle records the version as unverified and the API/UI presentation must show 'unverified' and never 'trusted/verified'.",
+    "prdRefs": [
+      "Per-area fix approach > Real signature verification"
+    ],
+    "fingerprint": "ee/server/src/lib/actions/extBundleActions.ts#finalizeUploadInternal",
+    "sourceCardId": "b50481d4-a8c9-5441-b8b5-4769a63ec50b",
+    "category": "crypto",
+    "severity": "high",
+    "location": "ee/server/src/lib/actions/extBundleActions.ts:410 (finalizeUploadInternal; verifySignature call 410-417 with bundleBytes undefined, unconditional upsert 419-448); ee/server/src/lib/extensions/bundles/verify.ts:258-300 (stub acceptance)",
+    "suggestedFix": "Verify a supported detached signature cryptographically over the exact computed bundle digest or immutable bundle bytes using the configured trust anchors. When policy requires a signature, reject before any registry or canonical-storage write unless verification succeeds; keep registry publication and storage promotion transactional so failures leave no trusted metadata.",
+    "verifyFirst": false,
+    "id": "F007",
+    "implemented": false
+  },
+  {
+    "description": "Collab persist endpoint: remove the Compose fallback key and provision a cryptographically random, per-install collaboration-persistence credential through Docker secrets for both server and Hocuspocus; make production startup fail closed when it is missing or equals a known development value, and rotate the credential on existing Compose deployments.",
+    "prdRefs": [
+      "Per-area fix approach > Collaboration persistence credential"
+    ],
+    "fingerprint": "server/src/app/api/internal/collab/persist/route.ts#POST",
+    "sourceCardId": "edc21b7a-3001-5724-ad81-4c48417e7dd1",
+    "category": "secrets",
+    "severity": "critical",
+    "location": "server/src/app/api/internal/collab/persist/route.ts:22 (POST; key compare 20-25, body 27-51); docker-compose.ce.yaml:36,332 (as of the review; now ~50,391); docker-compose.ee.yaml:53,406 (now ~69,473); docker-compose.prod.yaml:1-34; hocuspocus/server.js (apiKey || ''); packages/documents/src/lib/collabPersistence.ts:26-40",
+    "suggestedFix": "Remove the Compose fallback and provision a cryptographically random, per-install collaboration-persistence credential through Docker secrets for both services. Make production startup fail closed when it is missing or matches a known development value, and rotate the credential on existing Compose deployments.",
+    "verifyFirst": false,
+    "id": "F008",
+    "implemented": false
+  },
+  {
+    "description": "Hocuspocus document rooms: issue short-lived, audience-bound document-room tokens only after authenticating the user and applying the existing document instance authorization; require exact tenant, document, user, scope, audience and expiry claims in the Hocuspocus gate, and reject every unrecognized room type instead of returning bypass.",
+    "prdRefs": [
+      "Per-area fix approach > Authenticated document rooms"
+    ],
+    "fingerprint": "hocuspocus/tenantValidation.js#validateDocumentRoomAccess",
+    "sourceCardId": "b76b45a4-9799-597e-b7c2-39777561ad33",
+    "category": "authz",
+    "severity": "critical",
+    "location": "hocuspocus/tenantValidation.js:112 (validateDocumentRoomAccess; document-room branch 107-125 compares query tenantId with room name; non-document 'bypass'); hocuspocus/server.js:66-67 (sole onConnect gate); hocuspocus/CollabPersistenceExtension.js:24-58; packages/documents/src/components/CollaborativeEditor.tsx:155-163; packages/documents/src/actions/collaborativeEditingActions.ts:35",
+    "suggestedFix": "Issue short-lived, audience-bound document-room tokens only after authenticating the user and applying the existing document instance authorization. Require exact tenant, document, user, scope, audience, and expiry claims in the Hocuspocus gate, and reject every unrecognized room type instead of returning bypass.",
+    "verifyFirst": false,
+    "id": "F009",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Shared extension-publisher authorization helper for the bundle pipeline: resolves the session-backed principal (reusing requireExtensionApiAccess / getCurrentUser + hasPermission 'extension' 'write', MSP users only, client users refused) and returns the tenant from the principal; used by upload-proxy, finalize and abort routes so no route reads x-alga-admin or x-tenant-id.",
+    "prdRefs": [
+      "Shared mechanism > Principal-derived tenant and permission gate"
+    ],
+    "category": "authz",
+    "severity": "critical",
+    "location": "ee/server/src/app/api/ext-bundles/{upload-proxy,finalize,abort}/route.ts; ee/server/src/app/api/extensions/_auth.ts",
+    "suggestedFix": "One helper called at the top of every bundle-pipeline route handler; 401 without a session, 403 for client users or missing extension:write. Remove isAdmin()/insecureBypassAllowed() and the EXT_BUNDLES_ALLOW_INSECURE escape hatch entirely (or confine it to NODE_ENV!=='production' with an explicit startup assertion).",
+    "id": "F010",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Abort route and extAbortUpload: require the same authenticated gate and delete only staging objects owned by the caller's tenant/principal (today any key containing '/_staging/' is deletable, across tenants).",
+    "prdRefs": [
+      "Per-area fix approach > Staging ownership and transactional publication"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/server/src/app/api/ext-bundles/abort/route.ts:80-135; ee/server/src/lib/actions/extBundleActions.ts extAbortUpload (~524-555)",
+    "suggestedFix": "Look up the server-generated staging record by id (not caller-supplied key), verify tenant+principal ownership, then delete; unknown or foreign ids return 404 without revealing existence.",
+    "id": "F011",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Staging record bound to principal and tenant: upload creates a server-side staging record (id, tenant, principal, size, sha256 computed during upload, created_at, expires_at) and returns only an opaque staging id; finalize/abort accept the id, never a raw storage key, and expired/orphaned staging objects are bounded by TTL. Orphaned/expired staging objects are bounded by TTL (a cleanup path deletes staging records and objects past expires_at, and finalize/abort reject expired ids), and the route-vs-action key-shape mismatch is reconciled to a single canonical tenant-bound shape (tenants/<tenant>/_staging/<id>/bundle.tar.zst) asserted by a test.",
+    "prdRefs": [
+      "Per-area fix approach > Staging ownership and transactional publication"
+    ],
+    "category": "tenant-scoping",
+    "severity": "critical",
+    "location": "ee/server/src/app/api/ext-bundles/upload-proxy/route.ts:208-239; ee/server/src/lib/actions/extBundleActions.ts extUploadProxy (~136-200) and finalizeUploadInternal key validation (~230-236); new migration under server/migrations or ee/server/migrations (Citus-safe: see citus-migration-gotchas)",
+    "suggestedFix": "Add a tenant-scoped staging table (tenant in the primary key / distribution column) and make finalize verify tenants/<tenant>/_staging/<id>/... against the record. Reconcile the key-shape mismatch between the route (sha256/_staging/<uuid>/...) and the server action (tenants/<tenant>/_staging/<id>/...), since finalize/route.ts currently requires a 'sha256/' prefix while finalizeUploadInternal requires '/_staging/'.",
+    "id": "F012",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Transactional publication workflow: finalize authorizes first, then hashes/extracts/verifies, then performs registry upsert and canonical storage copy as one unit with compensation, so a failure after the global extension_registry upsert (extBundleActions.ts:437-454) leaves no registry version, canonical object or manifest duplicate behind; registry name/publisher ownership across tenants is explicitly decided.",
+    "prdRefs": [
+      "Per-area fix approach > Staging ownership and transactional publication"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/server/src/lib/actions/extBundleActions.ts:419-520; ee/server/src/lib/extensions/registry-v2.ts createExtensionIfMissing (560-571) and upsertVersionFromManifest (672+)",
+    "suggestedFix": "Reorder: authorize -> verify digest/signature -> DB transaction (registry + version) -> storage promotion; on storage failure roll back the version (or mark it unpublished) and delete the partial canonical object. Decide and document whether one tenant may publish a new version into a (name, publisher) registry entry first created by another tenant; default to refusing.",
+    "id": "F013",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Bounded bundle extractor: replace extractManifestFromBundle's buffer-everything fzstd.decompress with a streaming zstd decoder (or a chunked fzstd Decompress) that enforces hard caps on total uncompressed bytes, tar entry count, manifest.json size and expansion ratio, aborting as soon as a cap is exceeded, and rejects absolute / traversal entry names. Early stop once manifest.json is found (remaining stream is not decoded); the compressed-read cap is enforced before the whole object is buffered (ranged/streamed read with Content-Length and running-byte checks); all caps (compressed bytes, uncompressed bytes, entry count, manifest size, expansion ratio) are overridable by documented env vars with safe defaults and rejected at startup if set to non-positive or unparseable values.",
+    "prdRefs": [
+      "Per-area fix approach > Bounded bundle extraction"
+    ],
+    "category": "authz",
+    "severity": "critical",
+    "location": "ee/server/src/lib/actions/extBundleActions.ts:70-133 (extractManifestFromBundle), 344-358 (call site); ee/server/src/lib/extensions/bundles/verify.ts hashSha256Stream maxBytes",
+    "suggestedFix": "Introduce a small bounded-extract helper (configurable via env with safe defaults, e.g. 512 MiB uncompressed / 10k entries / 1 MiB manifest / 100:1 ratio) used by finalize; never materialize full decompressed output; stop reading once manifest.json is found. Also cap the compressed read (already 200 MiB in hashSha256Stream) before buffering for decompress.",
+    "id": "F014",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Per-actor rate limiting on the bundle routes must key on the authenticated principal/tenant rather than the spoofable x-forwarded-for / x-real-ip headers, and the in-memory map must be pruned so it cannot itself grow without bound.",
+    "prdRefs": [
+      "Per-area fix approach > Bundle pipeline authentication"
+    ],
+    "category": "authz",
+    "severity": "medium",
+    "location": "ee/server/src/app/api/ext-bundles/{upload-proxy,finalize,abort}/route.ts getActorKey / checkRateLimit",
+    "suggestedFix": "Reuse the repo's shared rate limiter if one exists; key by tenant+user id after authentication; evict empty keys.",
+    "id": "F015",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Server actions extUploadProxy, extFinalizeUpload and extAbortUpload (exported from a 'use server' module and therefore directly invokable) must enforce the same authenticated extension:write gate as the routes; today they derive the tenant from the session but perform no RBAC check.",
+    "prdRefs": [
+      "Per-area fix approach > Bundle pipeline authentication"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/server/src/lib/actions/extBundleActions.ts:136 (extUploadProxy), ~420 (extFinalizeUpload), ~524 (extAbortUpload); callers ee/server/src/components/settings/extensions/InstallerPanel.tsx:80,127,139,214",
+    "suggestedFix": "Wrap with the repo's withAuth + hasPermission('extension','write') pattern (as extRegistryV2Actions does) and have the routes call into the same guarded core so there is exactly one enforcement point.",
+    "id": "F016",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Migrate legitimate callers off x-alga-admin: the SDK/CLI publish flow (sdk/alga-client-sdk/src/lib/publish.ts) must authenticate with an API key resolved to a principal that holds extension:write (API key principal resolution on these routes), the dev docs/walkthroughs are updated, and existing tests that send x-alga-admin are rewritten to the new gate.",
+    "prdRefs": [
+      "Ordering and risk notes"
+    ],
+    "category": "authz",
+    "severity": "medium",
+    "location": "sdk/alga-client-sdk/src/lib/publish.ts:140-170; ee/docs/extension-system/{enterprise-build-workflow,e2e-minio-walkthrough,hello-world-e2e,local-development}.md; ee/server/src/__tests__/integration/ext-bundles-finalize-duplicate.route.integration.test.ts",
+    "suggestedFix": "Validate x-api-key in-route with the standard API-key principal resolver (middleware only checks presence, server/src/middleware.ts:524-555), require extension:write on the key's user, drop the x-alga-admin header from the SDK and docs.",
+    "id": "F017",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Runner service-token authentication layer: a single axum middleware/extractor that constant-time compares x-runner-service-token against RUNNER_SERVICE_TOKEN (loaded at startup, startup fails if absent or a known development value) and is applied to /v1/execute and /warmup; /healthz stays open and /ext-ui static serving behavior is decided explicitly (it is reached via the app's /runner proxy). Route-by-route authentication boundary is decided and recorded (PRD 'Runner route authentication boundary'): the middleware wraps every runner route by default; the only unauthenticated routes are an explicit allowlist of /healthz, GET / (root_dispatch, host-based redirect for custom-domain UI) and GET /ext-ui/:extensionId/:contentHash/*path (content-addressed static UI delivery that a browser must reach directly in custom-domain mode), each with compensating controls (strict tenant/contentHash validation, CSP sandbox, nosniff). /v1/execute and /warmup are always authenticated. The /runner proxy sends the service token for /ext-ui as well so path-hosted mode does not depend on the exemption.",
+    "prdRefs": [
+      "Per-area fix approach > Runner authentication and server-side authority"
+    ],
+    "category": "authz",
+    "severity": "critical",
+    "location": "ee/runner/src/http/server.rs (router build ~118-140, RootState); ee/runner/src/http/ext_ui.rs:56 (handle_get) and :369 (warmup)",
+    "suggestedFix": "Use subtle-style constant-time comparison; return 401 with no detail; add a Rust integration test that /v1/execute and /warmup return 401 without the token and 200-path with it.",
+    "id": "F018",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Update every in-repo caller of the runner so it sends x-runner-service-token: the gateway route's direct fetch to RUNNER_BASE_URL/v1/execute (currently sends no token), the scheduled-invocation handler, and packages/ee runner backends; remove the committed/compose default 'local-runner-key' fallback and provision RUNNER_SERVICE_TOKEN per install (Helm secret, Docker secret).",
+    "prdRefs": [
+      "Ordering and risk notes",
+      "Per-area fix approach > Runner authentication and server-side authority"
+    ],
+    "category": "secrets",
+    "severity": "high",
+    "location": "server/src/app/api/ext/[extensionId]/[[...path]]/route.ts:361-388; ee/server/src/lib/extensions/runner/backend.ts:104-116; packages/product-ext-proxy/ee/runner-backend.ts:104-116; docker-compose.ee.yaml:106; .env.runner / .env.runner.example; helm templates for the runner",
+    "suggestedFix": "Route the gateway through the shared runner backend (single place that attaches the token) rather than a second hand-rolled fetch; deploy order: ship server callers sending the token first, then enforce on the runner.",
+    "id": "F019",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Runner server-side authority resolution: after authenticating the caller, load the install by (tenant, extension, install_id) from the registry/internal API and derive content_hash, version_id, providers (granted capabilities), limits and config from it; reject requests whose body tenant_id/extension_id disagree with the x-alga-tenant / x-alga-extension routing headers, and ignore body-supplied providers/limits beyond the install's grants.",
+    "prdRefs": [
+      "Per-area fix approach > Runner authentication and server-side authority"
+    ],
+    "category": "authz",
+    "severity": "critical",
+    "location": "ee/runner/src/http/server.rs:162-341 (execute); ee/runner/src/registry/client.rs; ee/runner/src/models.rs ExecuteRequest",
+    "suggestedFix": "Add a mismatch check first (cheap), then the registry lookup; design the lookup response so the gateway need not duplicate data (open question in PRD whether the gateway keeps sending context for audit and the runner only verifies it against the registry).",
+    "id": "F020",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Runner idempotency store: bounded size, TTL expiry, per-entry request fingerprint (method, path, query, body hash, content hash, tenant, install, version) so a replay with a different request conflicts (409) instead of returning a cached or poisoned response; applied only after authentication and tenant validation; empty keys never cached. Each fingerprint dimension (method, path, query, body hash, content hash, tenant, install, version) is independently covered by a test so omitting one fails a test.",
+    "prdRefs": [
+      "Per-area fix approach > Runner idempotency store"
+    ],
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "ee/runner/src/http/server.rs:23-30,205-210,401-404",
+    "suggestedFix": "Small struct with an LRU/TTL map (existing crate if already a dependency, else a simple capped HashMap with expiry sweep) and unit tests in Rust; do not cache error responses.",
+    "id": "F021",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Defence in depth for extension UI on the application origin: the /runner proxy route (and any extension-UI static response) adds Content-Security-Policy: sandbox (allow-scripts allow-forms allow-popups, no allow-same-origin) so the document gets an opaque origin even when navigated to directly or framed without the sandbox attribute. Apply the same CSP sandbox plus X-Content-Type-Options: nosniff at BOTH the Next /runner proxy route and the runner's own ext_ui.rs handler (ee/runner/src/http/ext_ui.rs, including its 304 path), merging with the existing DEFAULT_CSP/EXT_UI_CONTENT_SECURITY_POLICY output so an env override cannot drop the sandbox directive, and verify the blanket 'public, max-age=31536000, immutable' Cache-Control on ext-ui responses does not let a stale pre-fix response (without the sandbox) be served from cache: the content-addressed immutable cache must be varied/busted for the header change (e.g. the proxy sets its own headers after copying upstream ones).",
+    "prdRefs": [
+      "Per-area fix approach > Untrusted origin for extension UI"
+    ],
+    "category": "xss",
+    "severity": "high",
+    "location": "server/src/app/runner/[[...path]]/route.ts:14-35; packages/product-ext-proxy/ee/runner-backend.ts fetchStaticAsset / filterHopByHopHeaders; ee/runner/src/http/ext_ui.rs response headers",
+    "suggestedFix": "Set the CSP sandbox header at the proxy and at the runner's ext-ui handler; add X-Content-Type-Options: nosniff. Verify the runner's blanket Cache-Control override (immutable) does not interfere.",
+    "id": "F022",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Iframe bridge support for an opaque or dedicated origin: bootstrapIframe validates ev.source === iframe.contentWindow, accepts origin 'null' only for sandboxed (no allow-same-origin) frames and otherwise the exact configured untrusted origin, replies with a concrete targetOrigin where one exists ('*' only for opaque origins, with non-sensitive payloads), and no longer defaults the sandbox attribute to the invalid comma-separated 'allow-scripts, allow-same-origin'.",
+    "prdRefs": [
+      "Per-area fix approach > Untrusted origin for extension UI"
+    ],
+    "category": "xss",
+    "severity": "high",
+    "location": "ee/server/src/lib/extensions/ui/iframeBridge.ts:30-50,150-175; packages/product-extensions/ee/DockerExtensionIframe.tsx:20-45",
+    "suggestedFix": "Stop deriving allowedOrigin from the iframe's own src when it equals window.location.origin (that makes the check a no-op for the vulnerable same-origin mode); require an explicit untrusted origin or the opaque-origin mode.",
+    "id": "F023",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Review ExtensionIframe.tsx (custom-domain mode), which also sets allow-scripts + allow-same-origin: confirm the extension origin is genuinely distinct from the application origin (not a sibling that can share cookies/ document.domain), or drop allow-same-origin there too, and enforce at runtime that the configured extension base host is not the application host.",
+    "prdRefs": [
+      "Per-area fix approach > Untrusted origin for extension UI"
+    ],
+    "category": "xss",
+    "severity": "medium",
+    "location": "packages/product-extensions/ee/ExtensionIframe.tsx:215; packages/product-extensions/ee/lib/extensions/assets/url.shared.ts normalizePublicBase",
+    "suggestedFix": "Add a startup/config assertion (and a unit test) that RUNNER_PUBLIC_BASE / extension domains are on a different registrable domain or at least a different origin than the app when EXT_UI_HOST_MODE is rust; fail closed otherwise in production.",
+    "id": "F024",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Debug stream hardening that rides with the tenant-binding fix: restrict the stream to internal (MSP) users, validate extensionId as a known extension installed in the caller's tenant before building the Redis key, validate/normalize ids so a crafted extensionId cannot alter the ext-debug:<tenant>:<extension> key shape, and update route.test.ts to assert the query tenantId is ignored. Include: a malformed or crafted extensionId (containing ':' or '*', wrong length or non-UUID) is rejected with 400/404 before any Redis key is built, and the verbose POST console.log is removed (or reduced to a non-sensitive log with no tenant/extension/payload data).",
+    "prdRefs": [
+      "Per-area fix approach > Debug stream tenant binding"
+    ],
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "server/src/app/api/ext-debug/stream/route.ts:41-65,143-149,334-383; server/src/app/api/ext-debug/stream/route.test.ts:76-90",
+    "suggestedFix": "Reject client users (user_type === 'client'), check tenant_extension_install for the extension, UUID-validate ids, and keep one gate shared by GET and POST. Remove the verbose POST console.log of resolved tenant/stream keys.",
+    "id": "F025",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Collaboration room token mint endpoint: an authenticated, document-instance-authorized route (modelled on the existing ticket and notification live-token routes) that returns a short-lived HS256 JWT with audience and scope for document rooms, containing tenantId, documentId, userId, jti, iat and exp, signed with HOCUSPOCUS_JWT_SECRET; refuses client-portal users unless the document is explicitly shared with them under existing document access rules.",
+    "prdRefs": [
+      "Per-area fix approach > Authenticated document rooms"
+    ],
+    "category": "authz",
+    "severity": "critical",
+    "location": "new route under server/src/app/api/documents/[id]/live-token (pattern: server/src/app/api/tickets/[id]/live-token/route.ts, server/src/app/api/notifications/live-token/route.ts); server/src/lib/hocuspocusJwt.ts",
+    "suggestedFix": "Apply the existing document read/update authorization (the same checks the document editor page uses) before signing; scope distinguishes read from write if Hocuspocus readOnly is supported; TTL <= 5 minutes.",
+    "id": "F026",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Hocuspocus gate rewrite: validate document-room tokens (algorithm pinned to HS256, audience and scope equal to the document-room constant, tenantId/documentId equal to the room segments, userId present, iat/exp lifetime ceiling with clock tolerance, mirroring verifyNotificationToken) and change the default branch so any room name that is not an explicitly recognized type throws instead of returning { status: 'bypass' }; the query tenantId parameter is never an authority.",
+    "prdRefs": [
+      "Per-area fix approach > Authenticated document rooms"
+    ],
+    "category": "authz",
+    "severity": "critical",
+    "location": "hocuspocus/tenantValidation.js:60-135 (validateDocumentRoomAccess, parseDocumentRoom); hocuspocus/server.js:66-67; the LEVERAGE note hocuspocus-room-validation suggests a table-driven validator",
+    "suggestedFix": "Introduce one table-driven room validator (prefix -> {parse, audience, claim matchers}) and use it for ticket, notification-signals and document rooms; update server/src/test/unit/hocuspocus/tenantValidation.test.ts (which currently asserts bypass behaviour for non-document rooms) accordingly.",
+    "id": "F027",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Wire every document-room client to the token: CollaborativeEditor fetches a token from the mint endpoint and passes it to createYjsProvider (token function with refresh before expiry and on reconnect), and the server-side syncCollabSnapshot provider obtains a service/user-bound token the same way instead of connecting anonymously with tenantId/userId query parameters. Token function requirements are unit/component tested: the provider token callback returns a cached token until shortly before expiry (refresh before exp), re-fetches on reconnect, and a token-fetch failure (401/403/network) surfaces as the existing disconnected state rather than a silent anonymous connect; syncCollabSnapshot mints its token in-process with no HTTP hop.",
+    "prdRefs": [
+      "Per-area fix approach > Authenticated document rooms"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/documents/src/components/CollaborativeEditor.tsx:155-163; packages/documents/src/actions/collaborativeEditingActions.ts:30-45; packages/ui/src/editor/yjs-config.ts:51-70",
+    "suggestedFix": "Mirror how packages/tickets/src/hooks/useTicketLive.ts fetches its token; the server action can mint the token directly in-process rather than over HTTP.",
+    "id": "F028",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Collab persist endpoint request authentication and tenant/document validation: constant-time comparison of x-api-key, refusal when COLLAB_PERSIST_API_KEY is unset or equals the known development value, request body size cap before base64/Yjs decode, UUID validation of tenantId and documentId, and explicit numeric caps for the request body, the decoded Yjs update, and the resulting stored document, each returning 413/422 without modifying the stored row.",
+    "prdRefs": [
+      "Per-area fix approach > Collaboration persistence credential"
+    ],
+    "category": "secrets",
+    "severity": "high",
+    "location": "server/src/app/api/internal/collab/persist/route.ts:20-51",
+    "suggestedFix": "Use crypto.timingSafeEqual on equal-length digests; add a shared isKnownDevelopmentSecret() list (alga-collab-persist-dev, local-*, etc.) reusable by the Hocuspocus startup check.",
+    "id": "F029",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Compose and Helm provisioning for the collaboration secrets: add collab_persist_api_key (and the HOCUSPOCUS_JWT_SECRET that document and ticket room tokens need, which Compose does not currently pass to server or hocuspocus) to scripts/generate-secrets.sh and the secrets lists of docker-compose.ce/ee.yaml for both services, remove the ':-alga-collab-persist-dev' defaults, add a checkable rotation step for existing Compose installs (generate-secrets.sh, or a sibling rotate script, regenerates an empty or known-development collab_persist_api_key, supports an explicit --rotate, and prints the restart-both-services instruction; documented in the install/upgrade notes), and confirm the Helm templates (random 64-char default) already satisfy this.",
+    "prdRefs": [
+      "Per-area fix approach > Collaboration persistence credential",
+      "Ordering and risk notes"
+    ],
+    "category": "secrets",
+    "severity": "critical",
+    "location": "docker-compose.ce.yaml, docker-compose.ee.yaml, docker-compose.prod.yaml, scripts/generate-secrets.sh, hocuspocus/docker-compose.yaml, helm/templates/{secret.yaml,deployment.yaml,hocuspocus/deployment.yaml}",
+    "suggestedFix": "Follow the existing alga_auth_key / nextauth_secret Docker-secret pattern; hocuspocus/server.js must exit at startup in production when the key is empty or a known dev value rather than 'skipping persistence'.",
+    "id": "F030",
+    "implemented": false
+  },
+  {
+    "sourceCardId": null,
+    "fingerprint": null,
+    "verifyFirst": false,
+    "description": "Hocuspocus startup hardening: fail closed in production when COLLAB_PERSIST_API_KEY or HOCUSPOCUS_JWT_SECRET is missing or a known development value, and drop the 'sebastian123' Redis password fallback outside explicitly local development. Add a test or grep assertion that the literal 'sebastian123' no longer appears in the hocuspocus sources.",
+    "prdRefs": [
+      "Per-area fix approach > Collaboration persistence credential"
+    ],
+    "category": "secrets",
+    "severity": "medium",
+    "location": "hocuspocus/server.js:8-20,38-47; hocuspocus/CollabPersistenceExtension.js:45; hocuspocus/hocuspocusJwtSecret.js",
+    "suggestedFix": "Extend getEnvOrFail usage; share the known-dev-secret list with the server-side check.",
+    "id": "F031",
+    "implemented": false
+  }
+]
