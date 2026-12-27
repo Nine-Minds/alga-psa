@@ -33,7 +33,6 @@ class CatalogRateCache {
   private readonly requests = new Map<string, Promise<void>>();
   private revisionRead?: Promise<Revision>;
   private observed?: Revision;
-  private lastProbe = -Infinity;
   private revisionUnavailable = false;
   private unsubscribe?: () => void;
   generation = 0;
@@ -54,11 +53,11 @@ class CatalogRateCache {
   private onVisibility = () => {
     this.visible = document.visibilityState === 'visible';
     this.publish();
-    if (this.visible) void this.probe(true);
+    if (this.visible) void this.probe();
   };
 
   private onFocus = () => {
-    if (document.visibilityState === 'visible') void this.probe(true);
+    if (document.visibilityState === 'visible') void this.probe();
   };
 
   subscribe(token: symbol, listener: () => void) {
@@ -84,7 +83,6 @@ class CatalogRateCache {
         // Reopening starts with a fresh revision read and empty prices.
         this.visible = false;
         this.observed = undefined;
-        this.lastProbe = -Infinity;
         this.revisionUnavailable = false;
         this.requests.clear();
         this.invalidate();
@@ -131,11 +129,9 @@ class CatalogRateCache {
     }
   }
 
-  async probe(force = false) {
-    const now = Date.now();
-    if (!this.listeners.size || !this.visible || (!force && now - this.lastProbe < REVISION_INTERVAL_MS)) return;
+  async probe() {
+    if (!this.listeners.size || !this.visible) return;
     const generation = this.generation;
-    this.lastProbe = now;
     try {
       const revision = await this.readRevision();
       if (generation !== this.generation) return;
@@ -148,7 +144,6 @@ class CatalogRateCache {
       if (generation !== this.generation) return;
       // The caller's authorization or revision could not be confirmed.
       // Clear cached values and retry on the next normal trigger.
-      this.lastProbe = -Infinity;
       this.revisionUnavailable = true;
       if (this.entries.size > 0 || this.canViewCost) this.invalidate();
     }
@@ -302,7 +297,7 @@ export function useProductCatalogRates(
   const generation = activeCache?.generation;
   const retryVersion = activeCache?.retryVersion;
   useEffect(() => {
-    void activeCache?.probe(true);
+    void activeCache?.probe();
   }, [activeCache]);
 
   useEffect(() => {

@@ -251,6 +251,24 @@ describe('product catalog invalidation', () => {
     await waitFor(() => expect(screen.result.current.rates.product?.cost).toBeNull());
   });
 
+  it('refreshes on the next scheduled check after a focus-triggered refresh', async () => {
+    vi.useFakeTimers();
+    const screen = renderHook(() => useProductCatalogRates('USD', ['product']));
+    await act(async () => {});
+    expect(screen.result.current.rates.product?.currency_rate).toBe(100);
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    actions.revision.mockImplementation(async () => rev('2'));
+    actions.rates.mockResolvedValue({ product: 200 });
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    expect(screen.result.current.rates.product?.currency_rate).toBe(200);
+
+    actions.revision.mockImplementation(async () => rev('3'));
+    actions.rates.mockResolvedValue({ product: 300 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(25_000); });
+    expect(screen.result.current.rates.product?.currency_rate).toBe(300);
+  });
+
   it('shares visible polling and recovers on visibility restoration without BroadcastChannel', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('BroadcastChannel', undefined);
