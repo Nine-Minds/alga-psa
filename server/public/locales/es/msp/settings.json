@@ -2928,6 +2928,7 @@
         "line_images": "imágenes",
         "catalog_information": "información de fabricante, proveedor, código de barras y licencia",
         "record_links": "algunos vínculos con otros registros",
+        "unmatched_prices": "importes que no corresponden a nada en su plantilla",
         "work_link": "vínculo con la interacción, la solicitud de cita o el paso de la oportunidad al que pertenecen",
         "check_out": "vínculo con el préstamo o la custodia del activo",
         "asset_holder": "quién los tiene",
@@ -3889,7 +3890,30 @@
         "tag_display_rules": "Reglas de visualización de etiquetas",
         "tag_references": "Configuraciones que usan una etiqueta",
         "invoice_custom_fields": "Campos personalizados de facturas",
-        "attribute_definitions": "Definiciones de atributos"
+        "attribute_definitions": "Definiciones de atributos",
+        "contract_templates": "Plantillas de contrato",
+        "contract_template_lines": "Líneas de plantillas de contrato",
+        "contract_template_line_terms": "Condiciones de facturación de las líneas de plantilla",
+        "contract_template_line_services": "Servicios de la línea de plantilla de contrato",
+        "contract_template_service_configs": "Configuración de servicios de la plantilla de contrato",
+        "contract_template_service_fixed_configs": "Ajustes de tarifa fija de servicios de la plantilla",
+        "contract_template_service_hourly_configs": "Ajustes por hora de servicios de la plantilla",
+        "contract_template_service_usage_configs": "Ajustes de uso de servicios de la plantilla",
+        "contract_template_service_bucket_configs": "Horas incluidas de servicios de la plantilla",
+        "contract_template_line_fixed_configs": "Ajustes de tarifa fija de las líneas de plantilla",
+        "contract_template_buckets": "Bolsas de horas de plantillas de contrato",
+        "contract_template_bucket_services": "Servicios que consumen bolsas de horas de plantillas",
+        "contract_template_prepaid_blocks": "Bloques prepagados de plantillas de contrato",
+        "contract_template_service_defaults": "Valores predeterminados de servicios de la plantilla",
+        "contract_template_legacy_services": "Servicios de plantillas de contrato antiguas",
+        "contract_template_price_schedules": "Calendarios de precios de plantillas de contrato",
+        "contract_template_price_sets": "Otras monedas de plantillas de contrato",
+        "contract_template_prices": "Precios de plantillas de contrato en otras monedas",
+        "contract_template_discount_copies": "Descuentos predeterminados ya agregados a contratos",
+        "contract_line_presets": "Líneas de contrato preestablecidas",
+        "contract_line_preset_services": "Servicios de las líneas de contrato preestablecidas",
+        "contract_line_preset_fixed_configs": "Ajustes de tarifa fija de las líneas de contrato preestablecidas",
+        "contract_line_preset_prepaid_blocks": "Bloques prepagados de las líneas de contrato preestablecidas"
       },
       "states": {
         "uploaded": "Cargado",
@@ -3953,6 +3977,7 @@
         "AMP_28_REQUIRED": "Esta tabla requiere AMP 2.8.0 o una versión posterior.",
         "AMP_29_REQUIRED": "Esta tabla requiere AMP 2.9.0 o una versión posterior.",
         "AMP_210_REQUIRED": "Esta tabla requiere AMP 2.10.0 o una versión posterior.",
+        "AMP_211_REQUIRED": "Esta tabla requiere AMP 2.11.0 o una versión posterior.",
         "CONTRACT_DATE_INVALID": "Utilice fechas de contrato válidas con el formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "El contrato finaliza antes de su fecha de inicio.",
         "TIME_ENTRY_DURATION_INVALID": "La duración de la entrada de tiempo debe ser un número entero de minutos entre 0 y 2147483647.",
@@ -4376,6 +4401,14 @@
         "prepaid": "Horas prepagadas: {{purchased}} compradas, {{remaining}} restantes. Bloques pendientes de compra: {{scheduled}}.",
         "usage": "Totales de consumo: {{recorded}} sin facturar, {{billed}} facturados.",
         "discounts": "Descuentos: {{number}}."
+      },
+      "contractTemplates": {
+        "title": "Plantillas y preajustes de contrato",
+        "templates": "Plantillas de contrato: {{total}} (publicadas: {{published}}; borradores: {{draft}}; archivadas: {{archived}}).",
+        "presets": "Líneas de contrato preestablecidas: {{number}}.",
+        "contracts": "Contratos de cliente vinculados a la plantilla con la que se crearon: {{number}}.",
+        "currencies": "Otras monedas de plantillas a las que les falta un importe necesario para un contrato nuevo, igual que en el espacio de trabajo exportado: {{number}}. Complete los precios en la plantilla antes de usar esa moneda.",
+        "discounts": "Descuentos predeterminados para una línea o un servicio que se eliminó en el espacio de trabajo exportado: {{number}}. Corríjalos en la plantilla antes de crear un contrato con ella."
       },
       "adjustments": {
         "title": "Cambiado para encajar en este espacio de trabajo",
@@ -4963,7 +4996,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Mantenga al día en Salesbuildr las empresas, los contactos, los productos y las existencias desde AlgaPSA."
+        "description": "Envíe empresas, contactos, productos y existencias a Salesbuildr, importe sus pedidos y mantenga iguales las oportunidades en ambos lados."
       },
       "marketplace": {
         "name": "Integraciones del marketplace",

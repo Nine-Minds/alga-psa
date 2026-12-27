@@ -1,4 +1,4 @@
-import { AMP_210_TABLES, AMP_27_TABLES, AMP_28_TABLES, AMP_29_TABLES, type AmpWorkspaceEntity } from './workspace';
+import { AMP_210_TABLES, AMP_211_TABLES, AMP_27_TABLES, AMP_28_TABLES, AMP_29_TABLES, type AmpWorkspaceEntity } from './workspace';
 
 /**
  * AMP format versioning. Additive changes (new optional columns or tables)
@@ -11,7 +11,7 @@ export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 10,
+  supportedMinor: 11,
 } as const;
 
 const currentMinor = `${AMP_COMPATIBILITY.supportedMajor}.${AMP_COMPATIBILITY.supportedMinor}` as const;
@@ -109,7 +109,11 @@ export const AMP_210_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   asset_maintenance_occurrences: ['closer_package_record_id'],
   billing_profiles: ['no_invoice_copies'],
 };
-const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS];
+/** Columns 2.11 added to tables of an earlier minor. */
+export const AMP_211_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  client_contracts: ['template_package_record_id'],
+};
+const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, AMP_211_COLUMNS];
 
 /**
  * Columns added by a minor version after the one that introduced their table.
@@ -176,6 +180,16 @@ export function tablesRequiringAmp210(version: string): readonly AmpWorkspaceEnt
 export function columnsRequiringAmp210(version: string, table: string): readonly string[] {
   const parsed = parseFormatVersion(version);
   return parsed?.major === 2 && parsed.minor < 10 ? AMP_210_COLUMNS[table] ?? [] : [];
+}
+
+export function tablesRequiringAmp211(version: string): readonly AmpWorkspaceEntity[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 11 ? AMP_211_TABLES : [];
+}
+
+export function columnsRequiringAmp211(version: string, table: string): readonly string[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 11 ? AMP_211_COLUMNS[table] ?? [] : [];
 }
 
 /**

@@ -351,7 +351,7 @@ export default function ExtensionSettings() {
 
     try {
       const shouldUpdateConfig = hasChanges;
-      let configMessage: string | null = null;
+      let configSaved = false;
 
       // Validate custom keys
       const invalidKeys = customSettings.filter(
@@ -392,12 +392,10 @@ export default function ExtensionSettings() {
       if (hasChanges || customSecretKeys.length > 0) {
         const updateResult = await updateExtensionSettings(extensionId, mergedSettings);
         if (!updateResult.success) {
-          toast.error(updateResult.message || t('messages.saveSettingsFailed'));
+          toast.error(updateResult.error || t('messages.saveSettingsFailed'));
           return;
         }
-        configMessage = updateResult.message || t('messages.settingsSaved', {
-          defaultValue: 'Extension settings saved successfully.',
-        });
+        configSaved = true;
       }
 
       const secretsPayload = secretDefinitions.reduce<Record<string, string>>((acc, definition) => {
@@ -433,10 +431,10 @@ export default function ExtensionSettings() {
       if (hasSecretsToSave || (secretDefinitions.length > 0 && !hasStoredSecrets)) {
         const secretResult = await updateExtensionSecrets(extensionId, secretsPayload);
         if (!secretResult.success) {
-          toast.error(secretResult.message || t('messages.updateSecretsFailed'));
+          toast.error(secretResult.error || t('messages.updateSecretsFailed'));
           return;
         }
-        toast.success(secretResult.message || t('messages.secretsUpdated'));
+        toast.success(t('messages.secretsUpdated'));
         const metadata = await getExtensionSecretsMetadata(extensionId);
         setHasStoredSecrets(Boolean(metadata?.hasEnvelope));
         setSecretsVersion(metadata?.secretsVersion ?? null);
@@ -449,10 +447,10 @@ export default function ExtensionSettings() {
         setSecretChanged(false);
       }
 
-      if (configMessage) {
-        toast.success(configMessage);
+      if (configSaved) {
+        toast.success(t('messages.settingsSaved'));
       }
-      if (!configMessage && !(secretDefinitions.length > 0 && (Object.keys(secretsPayload).length > 0 || !hasStoredSecrets))) {
+      if (!configSaved && !(secretDefinitions.length > 0 && (Object.keys(secretsPayload).length > 0 || !hasStoredSecrets))) {
         toast.success(t('messages.settingsSaved'));
       }
       setHasChanges(false);
@@ -476,7 +474,7 @@ export default function ExtensionSettings() {
       const result = await resetExtensionSettings(extensionId);
 
       if (!result.success) {
-        toast.error(result.message || t('messages.resetSettingsFailed'));
+        toast.error(result.error || t('messages.resetSettingsFailed'));
         return;
       }
 

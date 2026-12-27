@@ -219,7 +219,7 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     // The fixture is complete: a value in every field, and a row in every table, that 2.10 brought.
     const reader = new AmpSqliteReader(path);
     try {
-      expect(reader.manifestRows()[0].format_version).toBe('2.10.0');
+      expect(reader.manifestRows()[0].format_version).toBe('2.11.0');
       for (const table of AMP_210_TABLES) expect(record.rowCounts[table], table).toBeGreaterThan(0);
       const empty = Object.entries({ ...AMP_210_COLUMNS, ...Object.fromEntries(AMP_210_TABLES.map(table => [table, Object.keys(workspaceFields(table))])) })
         .flatMap(([entity, fields]) => fields.filter(field => !reader.allRows(entity as AmpTable).some(row => row[field] != null)).map(field => `${entity}.${field}`));

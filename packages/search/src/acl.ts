@@ -11,6 +11,9 @@ import {
   commentAudienceSql,
   isCommentAudience,
   admitCommentAudienceReader,
+  mainStreamCommentCondition,
+  mainStreamCommentSql,
+  mainStreamThreadSql,
 } from '@alga-psa/shared/lib/commentAudience';
 import { contentAudiencesVisibleTo, isContentAudienceVisible, type ContentAudienceReader } from '@alga-psa/shared/lib/contentAudience';
 
@@ -274,6 +277,7 @@ export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
                       WHERE board_c.tenant = s.tenant
                         AND board_c.ticket_id = board_t.ticket_id
                         AND board_c.comment_id::text = s.object_id
+                        AND ${mainStreamCommentCondition('board_c')}
                    )
                  )
                )
@@ -393,6 +397,7 @@ export async function prepareSearchVisibility(knex: Knex, user: SearchAclPrincip
       scoped.tenantJoin(comments, 'comments as rc', 'rc.comment_id', 'ct.root_comment_id', { type: 'left' });
       comments.select('c.comment_id').whereRaw("c.comment_id = CASE WHEN s.object_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.object_id::uuid END")
         .whereNull('c.deleted_at').where('c.publish_state', 'published')
+        .whereRaw('?', [mainStreamThreadSql(knex, 'ct')])
         .whereIn('c.ticket_id', tickets.clone());
       const reader = restrictedAudienceReader(user);
       if (!user.isInternal) comments.where('c.is_internal', false).whereRaw('(?) = ?', [commentAudienceSql(knex, 'ct', 'rc', 'c'), 'requester']);
@@ -567,6 +572,7 @@ async function commentVisibleToReader(knex: Knex, user: SearchAclPrincipal, comm
   const found = await query
     .select('t.client_id', knex.raw('(?) as audience', [commentAudienceSql(knex, 'ct', 'rc', 'c')]) as unknown as string)
     .where('c.comment_id', commentId)
+    .whereRaw('?', [mainStreamThreadSql(knex, 'ct')])
     .first();
   return isCommentAudience(found?.audience)
     && isContentAudienceVisible(found.audience, { tenant: user.tenant, clientId: found.client_id }, reader);
@@ -631,6 +637,7 @@ registerSearchVisibilityVerifier('ticket_comment', async (knex, user, row) => {
     .where('comment_id', row.id)
     .whereNull('deleted_at')
     .where('publish_state', 'published')
+    .whereRaw('?', [mainStreamCommentSql(knex, 'comments')])
     .first();
   if (!comment) return false;
   if (comment.is_internal && !user.isInternal) return false;

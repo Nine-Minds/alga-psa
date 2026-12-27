@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { cleanupCommentAttachmentDrafts } from './cleanupCommentAttachmentDrafts';
 import { dispatchCommentPublication, resolveCommentAuthorDisplay } from '@shared/lib/ticketCommentAttachments';
 import { randomUUID } from 'node:crypto';
@@ -27,6 +28,7 @@ function asSchedulingWrite<T>(comment: any, publish: () => Promise<T>): Promise<
 async function dispatchScheduledCommentNotification(knex: any, tenantId: string, commentId: string): Promise<void> {
   const db = tenantDb(knex, tenantId);
   const comment = await db.table('comments').where({ comment_id: commentId, publish_state: 'published' })
+    .whereRaw('?', [mainStreamCommentSql(knex, 'comments')])
     .whereNull('scheduled_publish_dispatched_at').first();
   if (!comment || comment.deleted_at) return;
   // Without a tenant the column holds only the origin of the scheduling write.
@@ -54,6 +56,7 @@ async function dispatchScheduledCommentNotification(knex: any, tenantId: string,
 async function dispatchScheduledResponseStateEvent(knex: any, tenantId: string, commentId: string): Promise<void> {
   const db = tenantDb(knex, tenantId);
   const comment = await db.table('comments').where({ comment_id: commentId, publish_state: 'published' })
+    .whereRaw('?', [mainStreamCommentSql(knex, 'comments')])
     .whereNotNull('scheduled_response_event_id').whereNull('scheduled_response_dispatched_at').first();
   if (!comment) return;
   await asSchedulingWrite(comment, () => publishWorkflowEvent({

@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { resolveVoicemailComments, restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
@@ -2994,6 +2995,9 @@ export class TicketService extends BaseService<ITicket> {
       const audience = admitInternalReaderAudienceSql(knex, context.tenant, audienceReader(context));
       if (audience) commentsQuery.whereRaw('?', [audience.commentVisible('tc.comment_id')]);
     }
+
+    // Before pagination, like every other visibility filter here.
+    commentsQuery.whereRaw('?', [mainStreamCommentSql(knex, 'tc')]);
 
     const visibleComments = await commentsQuery
       .select(
