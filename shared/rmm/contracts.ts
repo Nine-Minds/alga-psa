@@ -87,6 +87,8 @@ export interface NormalizedRmmExternalDeviceSnapshot {
   connectivityObservedAt?: string | null;
   /** Request start for ordering polls independently of the device evidence time. */
   connectivityRequestedAt?: string;
+  /** Condition whose persisted poll boundary also orders device updates. */
+  connectivityConditionKey?: string;
   extension?: NormalizedRmmDeviceExtensionSnapshot;
   metadata?: Record<string, unknown>;
 }

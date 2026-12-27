@@ -102,6 +102,71 @@ async function expectConnectivity(target: Fixture, state: string | null, minute:
 }
 
 describe('UniFi connectivity persistence', () => {
+  describe.each(['reconciliation', 'sync'] as const)('uncertain %s polls', (uncertainPath) => {
+    describe.each(['offline', 'online'] as const)('with an %s asset', (stableStatus) => {
+      it.each(['failed site', 'empty listing', 'updating', 'rejected transition'] as const)(
+        'blocks delayed status changes after a newer %s poll',
+        async (scenario) => {
+          const target = await fixture();
+          await runUniFiFullSync(target, syncInput(device('ONLINE'), 1));
+          await reconcile(target, device('OFFLINE'), 2);
+          if (stableStatus === 'online') await reconcile(target, device('ONLINE'), 3);
+          const contraryState = stableStatus === 'offline' ? 'ONLINE' : 'OFFLINE';
+          const reading = scenario === 'rejected transition'
+            ? device(contraryState, { lastStateChangeAt: iso(1), lastSeenAt: '2026-12-20T12:01:30.000Z' })
+            : device('UPDATING');
+          const listDevices = async () => {
+            if (scenario === 'failed site') throw new Error('unavailable');
+            return scenario === 'empty listing' ? [] : [reading];
+          };
+          if (uncertainPath === 'reconciliation') await reconcile(target, reading, 5, listDevices);
+          else await runUniFiFullSync(target, syncInput(reading, 5, listDevices));
+          await expectConnectivity(target, stableStatus, stableStatus === 'offline' ? 1 : 3);
+          if (scenario === 'rejected transition') {
+            await reconcile(target, reading, 5, listDevices);
+            await expectConnectivity(target, stableStatus, stableStatus === 'offline' ? 1 : 3);
+          }
+
+          expect(await reconcile(target, device(contraryState), 4)).toMatchObject({ ingested: 0, resolved: 0 });
+          await expectConnectivity(target, stableStatus, stableStatus === 'offline' ? 4 : 3);
+          const alerts = await db('rmm_alerts').where({ tenant: target.tenant });
+          expect(alerts.map(({ status }) => status)).toEqual([stableStatus === 'offline' ? 'active' : 'resolved']);
+
+          const fresh = await reconcile(target, device(contraryState), 6);
+          expect(fresh).toMatchObject(stableStatus === 'offline' ? { resolved: 1 } : { ingested: 1 });
+          await expectConnectivity(target, stableStatus === 'offline' ? 'online' : 'offline', stableStatus === 'offline' ? 6 : 3);
+        },
+      );
+    });
+  });
+
+  it('holds alert transitions from a stale poll even when its status agrees with the asset', async () => {
+    const target = await fixture();
+    await runUniFiFullSync(target, syncInput(device('OFFLINE'), 1));
+    await runUniFiFullSync(target, syncInput(device('UPDATING'), 5));
+    expect((await reconcile(target, device('OFFLINE'), 4)).ingested).toBe(0);
+    expect((await reconcile(target, device('OFFLINE'), 5)).ingested).toBe(0);
+    await expectConnectivity(target, 'offline', null);
+    expect((await reconcile(target, device('OFFLINE'), 6)).ingested).toBe(1);
+  });
+
+  it('uses the condition boundary when an earlier draft did not record it on the asset mapping', async () => {
+    const target = await fixture();
+    await runUniFiFullSync(target, syncInput(device('ONLINE'), 1));
+    await reconcile(target, device('OFFLINE'), 2);
+    await reconcile(target, device('UPDATING'), 5);
+    const mappings = db('tenant_external_entity_mappings').where({
+      tenant: target.tenant, external_entity_id: deviceId, external_realm_id: scopeKey,
+    });
+    const mapping = await mappings.first('metadata');
+    await mappings.update({ metadata: { ...mapping.metadata, connectivityRequestedAt: iso(2) } });
+
+    await runUniFiFullSync(target, syncInput(device('ONLINE'), 4));
+    await expectConnectivity(target, 'offline', 4);
+    expect((await reconcile(target, device('ONLINE'), 6)).resolved).toBe(1);
+    await expectConnectivity(target, 'online', 6);
+  });
+
   it.each(['sync', 'reconciliation'] as const)(
     'keeps an outage and its asset offline after a delayed online %s poll',
     async (path) => {

@@ -41,7 +41,7 @@ function parseIsoDate(value?: Date | string | null): Date | null {
 type DeviceIdentity = Pick<NormalizedRmmExternalDeviceSnapshot,
   'provider' | 'integrationId' | 'externalDeviceId' | 'externalScopeId'>;
 type DeviceConnectivity = Pick<NormalizedRmmExternalDeviceSnapshot,
-  'agentStatus' | 'lastSeenAt' | 'connectivityObservedAt' | 'connectivityRequestedAt'>;
+  'agentStatus' | 'lastSeenAt' | 'connectivityObservedAt' | 'connectivityRequestedAt' | 'connectivityConditionKey'>;
 
 function exactAssetMapping(db: ReturnType<typeof tenantDb>, device: DeviceIdentity) {
   return db.table('tenant_external_entity_mappings')
@@ -54,7 +54,7 @@ function exactAssetMapping(db: ReturnType<typeof tenantDb>, device: DeviceIdenti
     .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id', 'metadata');
 }
 
-function lockDeviceIntegration(db: ReturnType<typeof tenantDb>, device: DeviceIdentity) {
+function lockDeviceIntegration(db: ReturnType<typeof tenantDb>, device: Pick<DeviceIdentity, 'integrationId' | 'provider'>) {
   // One integration per tenant/provider. The row lock also serializes the
   // first sync with observations that arrive before the asset mapping exists.
   return db.table('rmm_integrations')
@@ -63,10 +63,63 @@ function lockDeviceIntegration(db: ReturnType<typeof tenantDb>, device: DeviceId
     .first('integration_id');
 }
 
+/** Serialize inventory and condition writes after fetching provider data. */
+export function withRmmDeviceIntegrationLock<T>(
+  knex: Knex,
+  tenant: string,
+  integration: Pick<DeviceIdentity, 'integrationId' | 'provider'>,
+  write: (trx: Knex.Transaction) => Promise<T>,
+): Promise<T> {
+  return withTransaction(knex, async (trx) => {
+    if (!await lockDeviceIntegration(tenantDb(trx, tenant), integration)) {
+      throw new Error('RMM device observation does not match a configured integration');
+    }
+    return write(trx);
+  });
+}
+
+async function loadConditionBoundary(db: ReturnType<typeof tenantDb>, device: DeviceIdentity & DeviceConnectivity) {
+  if (!device.connectivityConditionKey) return null;
+  const row = await db.table('rmm_condition_states').where({
+    integration_id: device.integrationId,
+    scope_key: device.externalScopeId,
+    subject_key: device.externalDeviceId,
+    condition_key: device.connectivityConditionKey,
+  }).first('last_observation_at');
+  return parseIsoDate(row?.last_observation_at);
+}
+
+/** A failed or incomplete site read supplies ordering for absent devices only. */
+export function recordMissingRmmDevicePoll(
+  knex: Knex,
+  tenant: string,
+  scope: Omit<DeviceIdentity, 'externalDeviceId'>,
+  requestedAt: string,
+  seenIds: ReadonlySet<string>,
+): Promise<void> {
+  return withRmmDeviceIntegrationLock(knex, tenant, scope, async (trx) => {
+    const db = tenantDb(trx, tenant);
+    const mappings = db.table('tenant_external_entity_mappings');
+    const rows = await mappings.where({
+      integration_type: scope.provider,
+      alga_entity_type: 'asset',
+      external_realm_id: scope.externalScopeId,
+    }).select('id', 'external_entity_id', 'metadata');
+    for (const row of rows) {
+      if (seenIds.has(row.external_entity_id)) continue;
+      const previous = parseIsoDate(row.metadata?.connectivityRequestedAt ?? row.metadata?.connectivityObservedAt);
+      if (previous && previous.toISOString() >= requestedAt) continue;
+      await db.table('tenant_external_entity_mappings').where({ id: row.id })
+        .update({ metadata: { ...row.metadata, connectivityRequestedAt: requestedAt } });
+    }
+  });
+}
+
 function orderedConnectivityPatch(
   observation: DeviceConnectivity,
   asset?: ExistingAssetRow | null,
   metadata?: ExternalMappingRow['metadata'],
+  conditionBoundary?: Date | null,
 ) {
   const patch: { agent_status?: string; last_seen_at?: Date } = {};
   const observedAt = parseIsoDate(observation.connectivityObservedAt);
@@ -76,27 +129,36 @@ function orderedConnectivityPatch(
   let evidenceTime = typeof storedEvidence === 'string' ? parseIsoDate(storedEvidence) : null;
   let requestTime = typeof storedRequest === 'string' ? parseIsoDate(storedRequest) : null;
   const previousRequest = requestTime ?? evidenceTime;
+  const boundary = Math.max(previousRequest?.getTime() ?? -Infinity, conditionBoundary?.getTime() ?? -Infinity);
+  const requestOrder = requestedAt ? requestedAt.getTime() - boundary : 0;
   const sameStatus = observation.agentStatus === asset?.agent_status;
-  let accepted = false;
+  const staleEvidence = Boolean(!sameStatus && evidenceTime && observedAt && observedAt <= evidenceTime);
+  const newerRequest = requestOrder > 0;
 
-  // A status reversal must be newer on both clocks. A newer agreeing poll
-  // advances request time even when the device repeats its transition time.
-  if (observation.agentStatus && observedAt && requestedAt &&
-      (!previousRequest || requestedAt > previousRequest) &&
-      (sameStatus || !evidenceTime || observedAt > evidenceTime)) {
-    accepted = true;
+  // Every poll can advance request ordering. Only trusted device evidence
+  // can advance the evidence clock or change connectivity.
+  if (newerRequest) {
     requestTime = requestedAt;
-    if (!evidenceTime || observedAt > evidenceTime) evidenceTime = observedAt;
-    if (!sameStatus) patch.agent_status = observation.agentStatus;
+    if (observation.agentStatus && observedAt && !staleEvidence) {
+      if (!evidenceTime || observedAt > evidenceTime) evidenceTime = observedAt;
+      if (!sameStatus) patch.agent_status = observation.agentStatus;
+    }
   }
   const lastSeenAt = parseIsoDate(observation.lastSeenAt);
   const previousSighting = parseIsoDate(asset?.last_seen_at);
-  if (lastSeenAt && (!previousSighting || lastSeenAt > previousSighting)) {
+  // A delayed, timestamp-free positive can still report an earlier sighting.
+  // A contradictory provider timestamp stays rejected on replay.
+  const delayedPollSighting = requestOrder < 0 && observedAt?.getTime() === requestedAt?.getTime();
+  if (observedAt && (!staleEvidence || delayedPollSighting) && lastSeenAt &&
+      (!previousSighting || lastSeenAt > previousSighting)) {
     patch.last_seen_at = lastSeenAt;
   }
   return {
     patch,
-    accepted,
+    requestAdvanced: newerRequest,
+    // Leave equal-time replays of an existing condition to the lifecycle.
+    // An equal-time sync boundary cannot establish new condition evidence.
+    staleForCondition: requestOrder < 0 || (requestOrder === 0 && conditionBoundary?.getTime() !== boundary),
     clocks: {
       connectivityObservedAt: evidenceTime?.toISOString(),
       connectivityRequestedAt: requestTime?.toISOString(),
@@ -109,29 +171,29 @@ export async function observeMappedRmmDevice(
   knex: Knex,
   tenant: string,
   device: DeviceIdentity & DeviceConnectivity,
-): Promise<{ conflictsWithCurrentStatus: boolean }> {
-  return withTransaction(knex, async (trx) => {
+): Promise<{ conflictsWithCurrentStatus: boolean; staleForCondition: boolean }> {
+  return withRmmDeviceIntegrationLock(knex, tenant, device, async (trx) => {
     const db = tenantDb(trx, tenant);
-    if (!await lockDeviceIntegration(db, device)) {
-      throw new Error('RMM device observation does not match a configured integration');
-    }
     const mapping = await exactAssetMapping(db, device);
-    if (!mapping) return { conflictsWithCurrentStatus: false };
+    if (!mapping) return { conflictsWithCurrentStatus: false, staleForCondition: false };
     const asset = await db.table('assets')
       .where({ asset_id: mapping.alga_entity_id })
       .forUpdate()
       .first<ExistingAssetRow>('asset_id', 'agent_status', 'last_seen_at');
-    if (!asset) return { conflictsWithCurrentStatus: false };
+    if (!asset) return { conflictsWithCurrentStatus: false, staleForCondition: false };
 
-    const { patch, accepted, clocks } = orderedConnectivityPatch(device, asset, mapping.metadata);
+    const boundary = await loadConditionBoundary(db, device);
+    const { patch, requestAdvanced, staleForCondition, clocks } =
+      orderedConnectivityPatch(device, asset, mapping.metadata, boundary);
     if (Object.keys(patch).length > 0) {
       await db.table('assets').where({ asset_id: asset.asset_id }).update(patch);
     }
-    if (accepted) {
+    if (requestAdvanced) {
       await db.table('tenant_external_entity_mappings').where({ id: mapping.id })
         .update({ metadata: { ...mapping.metadata, ...clocks } });
     }
     return {
+      staleForCondition,
       conflictsWithCurrentStatus: Boolean(
         device.agentStatus && !patch.agent_status && asset.agent_status && device.agentStatus !== asset.agent_status
       ),
@@ -465,7 +527,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
     const assetStatus = snapshotStatus ?? (snapshot.lifecycleState === 'offline' ? 'inactive' : 'active');
     const agentStatus = snapshot.agentStatus ?? (snapshot.lifecycleState === 'offline' ? 'offline' : 'online');
     const connectivity = ordered
-      ? orderedConnectivityPatch(snapshot, existingAsset, existingMapping?.metadata)
+      ? orderedConnectivityPatch(snapshot, existingAsset, existingMapping?.metadata, await loadConditionBoundary(db, snapshot))
       : null;
     const connectivityPatch = connectivity?.patch ?? { agent_status: agentStatus, last_seen_at: lastSeenAt };
     const mappingMetadata = { ...snapshot.metadata, ...connectivity?.clocks };

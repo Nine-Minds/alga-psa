@@ -8,7 +8,11 @@ import { randomUUID } from 'crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { getRedisStreamClient } from '@alga-psa/workflow-streams';
-import { ingestNormalizedRmmDeviceSnapshot } from '@alga-psa/shared/rmm/sharedAssetIngestionService';
+import {
+  ingestNormalizedRmmDeviceSnapshot,
+  observeMappedRmmDevice,
+  recordMissingRmmDevicePoll,
+} from '@alga-psa/shared/rmm/sharedAssetIngestionService';
 import type { NormalizedRmmIngestionResult } from '@alga-psa/shared/rmm/contracts';
 import { upsertAssetFact } from '@alga-psa/assets/lib/assetFactsService';
 import type { RmmSyncResult } from '../../../../interfaces/rmm.interfaces';
@@ -414,9 +418,12 @@ export async function runUniFiFullSync(args: UniFiSyncArgs, deps: UniFiSyncDeps)
     for (const site of sites) {
       let listed: UniFiDevice[];
       const requestedAt = deps.now?.() ?? new Date();
+      const scope = { provider: UNIFI_PROVIDER, integrationId: args.integrationId, externalScopeId: site.scopeKey };
+      const seenIds = new Set<string>();
       try {
         listed = await deps.client.listDevices(site);
       } catch (error) {
+        await recordMissingRmmDevicePoll(deps.knex, args.tenant, scope, requestedAt.toISOString(), seenIds);
         if (error instanceof UniFiApiError && error.kind === 'auth') throw error;
         errors.push(`Site ${site.siteName ?? site.scopeKey}: device listing failed (${sanitizeError(error)}); no devices were removed`);
         continue;
@@ -424,7 +431,6 @@ export async function runUniFiFullSync(args: UniFiSyncArgs, deps: UniFiSyncDeps)
 
       const devices = await enrichWithDetail(deps.client, site, listed);
       const nameById = new Map(devices.filter((d) => d.id).map((d) => [d.id as string, d.name ?? d.model ?? d.id]));
-      const seenIds = new Set<string>();
 
       for (const device of devices) {
         const snapshot = mapUniFiDeviceToSnapshot({
@@ -468,6 +474,7 @@ export async function runUniFiFullSync(args: UniFiSyncArgs, deps: UniFiSyncDeps)
       }
 
       try {
+        await recordMissingRmmDevicePoll(deps.knex, args.tenant, scope, requestedAt.toISOString(), seenIds);
         const outcome = await tombstoneMissingDevices(deps, {
           tenant: args.tenant,
           integrationId: args.integrationId,
@@ -559,7 +566,20 @@ export async function runUniFiDeviceSync(
   }
 
   const requestedAt = deps.now?.() ?? new Date();
-  const device = await deps.client.getDevice(site, args.deviceId);
+  const recordUncertainPoll = () => observeMappedRmmDevice(deps.knex, args.tenant, {
+    provider: UNIFI_PROVIDER,
+    integrationId: args.integrationId,
+    externalScopeId: site.scopeKey,
+    externalDeviceId: args.deviceId,
+    connectivityRequestedAt: requestedAt.toISOString(),
+  });
+  let device: UniFiDevice;
+  try {
+    device = await deps.client.getDevice(site, args.deviceId);
+  } catch (error) {
+    await recordUncertainPoll();
+    throw error;
+  }
   const snapshot = mapUniFiDeviceToSnapshot({
     integrationId: args.integrationId,
     device: { ...device, id: device.id ?? resolveExternalDeviceId({ id: args.deviceId, macAddress: device.macAddress }) },
@@ -568,6 +588,7 @@ export async function runUniFiDeviceSync(
     requestedAt,
   });
   if (!snapshot) {
+    await recordUncertainPoll();
     return { externalDeviceId: args.deviceId, action: 'skipped', error: 'Device is not an adopted gateway, switch or access point' };
   }
 

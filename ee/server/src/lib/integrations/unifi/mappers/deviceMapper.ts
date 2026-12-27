@@ -58,6 +58,8 @@ function parseProviderTime(value: unknown, requestedAt: Date): string | null {
   }
 }
 
+export const UNIFI_CONNECTIVITY_CONDITION_KEY = 'device_offline';
+
 export function observeUniFiDeviceState(device: UniFiDevice, requestedAt: Date) {
   const state = classifyUniFiState(device.state);
   const agentStatus = state === 'online' || state === 'offline' ? state : null;
@@ -162,6 +164,7 @@ export function mapUniFiDeviceToSnapshot(args: {
     lastSeenAt,
     connectivityObservedAt,
     connectivityRequestedAt,
+    connectivityConditionKey: UNIFI_CONNECTIVITY_CONDITION_KEY,
     extension: {
       lanIp: device.ipAddress ?? null,
       networkDevice: {
