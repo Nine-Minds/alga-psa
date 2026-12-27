@@ -829,9 +829,6 @@ interface TenantDeletionTableBoundary {
 
 const logger = () => Context.current().log;
 
-/**
- * Get the management tenant ID for 'Nine Minds LLC'
- */
 async function removeTenantConversationFiles(knex: Knex, tenantId: string): Promise<number> {
   const held = async (table: string) =>
     (await resolveTenantDeletionTableBoundary(knex, table, tenantDeletionBoundaryReason(table))) !== null;
@@ -858,6 +855,9 @@ export async function removeTenantConversationFileObjects(tenantId: string): Pro
   return { removed };
 }
 
+/**
+ * Get the management tenant ID for 'Nine Minds LLC'
+ */
 async function getManagementTenantIdInternal(knex: Knex): Promise<string | null> {
   const MANAGEMENT_TENANT_NAME = 'Nine Minds LLC';
 

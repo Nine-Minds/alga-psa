@@ -65,4 +65,5 @@ One reached an open PR (4254, a behaviour-neutral composer refactor). This plan 
 - T010: the download half is proven (`ticketConversationsEngine.integration.test.ts`). Edit, delete and
   react belong to S8 and are not on this base, so T010 stays unflipped.
 - The Temporal worker must reach the same file storage as the app. `ee/helm/temporal-worker` sets no
-  `STORAGE_*` values.
+  `STORAGE_*` values by default, so setting them on the deployed worker is a rollout prerequisite:
+  without them, deletion of a tenant that has conversation files fails and removes nothing.

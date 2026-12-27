@@ -3,7 +3,7 @@
  * really migrated Postgres (FAILS when the database is unreachable). The fixtures seed
  * container, publication and conversation file rows directly.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -280,6 +280,8 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
 
     store.removed.length = 0;
     store.down = true;
+    // The provider is mocked above; the worker still has to say which storage it was given.
+    vi.stubEnv('STORAGE_DEFAULT_PROVIDER', 'local');
     try {
       await expect(deleteTenantData(mine.tenant, randomUUID())).rejects.toThrow('could not be removed');
       await expect(removeTenantConversationFileObjects(mine.tenant)).rejects.toThrow('could not be removed');
@@ -301,6 +303,44 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
     }
     expect(store.removed).not.toContain(neighbour.file.path);
     expect(await fileIds(other.tenant)).toEqual([neighbour.file.fileId]);
+    vi.unstubAllEnvs();
+  });
+
+  describe('on a worker without the server\'s storage configuration', () => {
+    beforeEach(() => {
+      vi.stubEnv('STORAGE_DEFAULT_PROVIDER', '');
+      vi.stubEnv('STORAGE_LOCAL_BASE_PATH', '');
+      store.removed.length = 0;
+    });
+    afterEach(() => { vi.unstubAllEnvs(); });
+
+    it('refuses to delete a tenant with stored objects, and removes and records nothing', async () => {
+      const mine = await createTenant();
+      const seeded = await seedTicket(mine.tenant, mine.clientId);
+      const orphanId = randomUUID();
+      const orphanPath = `conversations/${mine.tenant}/${orphanId}`;
+      await db.transaction((trx) => scheduleStoredObjectDeletion(trx, mine.tenant, [{ fileId: orphanId, storagePath: orphanPath }]));
+
+      await expect(removeTenantConversationFileObjects(mine.tenant)).rejects.toThrow('the same STORAGE_* values as the server');
+      await expect(deleteTenantData(mine.tenant, randomUUID())).rejects.toThrow('the same STORAGE_* values as the server');
+
+      // A missing object would have been a success, so no call is the only safe outcome.
+      expect(store.removed).toEqual([]);
+      expect(await db('tenants').where({ tenant: mine.tenant })).toHaveLength(1);
+      expect(await db('conversation_files').where({ tenant: mine.tenant }).select('file_id', 'discarded_at', 'purged_at'))
+        .toEqual([{ file_id: seeded.file.fileId, discarded_at: null, purged_at: null }]);
+      expect(await db('file_upload_session_files').where({ tenant: mine.tenant }).pluck('storage_path')).toEqual([orphanPath]);
+    });
+
+    it('still deletes a tenant that has no conversation file objects', async () => {
+      const mine = await createTenant();
+      await createTicket(mine.tenant, mine.clientId);
+
+      const result = await deleteTenantData(mine.tenant, randomUUID());
+
+      expect(result, JSON.stringify(result)).toMatchObject({ success: true });
+      expect(await db('tenants').where({ tenant: mine.tenant })).toEqual([]);
+    });
   });
 
   it('tenant export includes its own conversation rows and nobody else\'s', async () => {

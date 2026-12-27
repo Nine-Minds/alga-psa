@@ -4,12 +4,24 @@ import type { Knex } from 'knex';
 const BATCH_SIZE = 200;
 const CONCURRENCY = 10;
 
-/** Storage refused or could not be reached. Nothing that records the remaining objects was removed. */
+/** Objects could not be removed. Nothing that records the remaining ones was removed. */
 export class ConversationFileRemovalError extends Error {
   constructor(remaining: number, cause: unknown) {
     super(`${remaining} conversation file object(s) could not be removed: ${cause instanceof Error ? cause.message : String(cause)}`);
     this.name = 'ConversationFileRemovalError';
   }
+}
+
+/**
+ * Without the server's storage configuration @alga-psa/storage falls back to a local provider in this
+ * worker's own container, where removing a missing file succeeds: every object would be recorded as
+ * removed and left behind.
+ */
+function assertFileStorageConfigured(objectCount: number): void {
+  if (process.env.STORAGE_DEFAULT_PROVIDER || process.env.STORAGE_LOCAL_BASE_PATH) return;
+  throw new ConversationFileRemovalError(objectCount,
+    'No STORAGE_DEFAULT_PROVIDER: this worker would look for tenant files in the local provider. Give this worker '
+    + 'the same STORAGE_* values as the server (STORAGE_DEFAULT_PROVIDER, and EDITION=enterprise plus STORAGE_S3_* for s3)');
 }
 
 /**
@@ -39,6 +51,7 @@ export async function removeConversationFileObjects(
     objects.push(...rows.map(({ file_id, storage_path }) => ({ path: storage_path, pendingFileId: file_id })));
   }
   if (objects.length === 0) return 0;
+  assertFileStorageConfigured(objects.length);
 
   // Loaded on use: a tenant without conversation files needs no storage configuration.
   const { StorageProviderFactory } = await import('@alga-psa/storage/StorageProviderFactory');
