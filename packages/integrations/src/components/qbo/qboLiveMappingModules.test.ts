@@ -278,6 +278,19 @@ describe('QBO live mapping modules', () => {
     );
   });
 
+  it('preserves tenant custom payment term sort_order from getMappingPaymentTerms', async () => {
+    const { builtInTerms } = await import('@alga-psa/shared/billingClients/paymentTermRules');
+    const customFirst = { id: 'a1111111-1111-4111-8111-111111111111', name: 'Zeta 20', active: true, sortOrder: 1, rule: { kind: 'days', days: 20 } };
+    const customSecond = { id: 'b2222222-2222-4222-8222-222222222222', name: 'Alpha 45', active: true, sortOrder: 2, rule: { kind: 'days', days: 45 } };
+    getMappingPaymentTermsMock.mockResolvedValueOnce([...builtInTerms, customFirst, customSecond]);
+
+    const [, , termModule] = createQboLiveMappingModules();
+    const loaded = await termModule.load({ realmId: 'realm-xyz', connectionId: 'conn-2', realmDisplayValue: 'Beta Corp' });
+    expect(loaded.algaEntities.map((term) => term.id)).toEqual([
+      'net_30', 'net_15', 'net_14', 'net_7', 'due_on_receipt', customFirst.id, customSecond.id,
+    ]);
+  });
+
   it('T043: optional translation function is used for tab labels', () => {
     const t = (key: string, options?: Record<string, unknown>) => {
       const map: Record<string, string> = {
@@ -295,9 +308,9 @@ describe('QBO live mapping modules', () => {
 
   it('T044: without translation function, tab labels use English defaults', () => {
     const modules = createQboLiveMappingModules();
-    expect(modules[0].labels.tab).toBe('Items / Services');
-    expect(modules[1].labels.tab).toBe('Tax Codes');
-    expect(modules[2].labels.tab).toBe('Payment Terms');
+    expect(modules[0].labels.tab).toBe('Items / services');
+    expect(modules[1].labels.tab).toBe('Tax codes');
+    expect(modules[2].labels.tab).toBe('Payment terms');
   });
 
   it('T045: load with undefined realmId scopes the read to the null realm explicitly', async () => {

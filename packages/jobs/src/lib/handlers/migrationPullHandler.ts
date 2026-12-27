@@ -35,7 +35,6 @@ import {
   type PullCheckpoint,
   type PullContext,
   type PullFeedProgress,
-  type PullOptions,
   type PullOutboundPolicy,
   type ValidatedPullConnection,
 } from '@alga-psa/migration-sources';
@@ -49,7 +48,8 @@ import { livePullRunnerAddresses } from '../migrations/pullRunners';
 import { removeOrphanedPullPartObjects } from '../migrations/migrationSourceObjects';
 import { describePullPartGaps, missingStoredParts } from '../migrations/pullPartLedger';
 import { PullStorageSink, type StoredPullPart } from '../migrations/pullStorageSink';
-import { pullReviewProgress } from '../migrations/pullReview';
+import { parsePullOptionsRecord } from '../migrations/types';
+import { matchesReviewedFeeds, pullReviewProgress } from '../migrations/pullReview';
 import type {
   MigrationPullFeedStatus,
   MigrationPullProgress,
@@ -161,23 +161,16 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
      * and part list with its own stale pair. Guarding each write on the id in
      * the row makes the loser of that race silent instead of destructive.
      */
-    const attemptId = phase === 'pull' ? randomUUID() : null;
-
-    /**
-     * This attempt's claim marker, so the guard above tells a pull that is
-     * being copied from one that is only waiting to be. Written with the state,
-     * in the same update, and cleared by every path that ends the attempt.
-     */
-    const workingProgress: MigrationPullProgress | null = phase === 'pull'
-      ? {
-        ...(claimedProgress ?? { phase: 'pulling' as const, feeds: [] }),
-        claimedAt: new Date().toISOString(),
-        attemptId,
-      }
-      // A check claims no attempt id of its own — it stores nothing — but it
-      // must clear the one a dead pull attempt left, or that attempt could wake
-      // up and still pass the guard on the row it no longer owns.
-      : claimedProgress ? { ...claimedProgress, claimedAt: null, attemptId: null } : null;
+    const attemptId = randomUUID();
+    // Only copying holds the tenant's pull slot. A check also owns its writes
+    // until a recount revokes the attempt, even before the next worker starts.
+    const workingProgress: MigrationPullProgress = {
+      ...claimedProgress,
+      phase: working,
+      feeds: claimedProgress?.feeds ?? [],
+      claimedAt: phase === 'pull' ? new Date().toISOString() : null,
+      attemptId,
+    };
 
     /**
      * The row's state plus, for a pull, the marker above; the heartbeat below
@@ -190,7 +183,11 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
      * instead (FR13's sibling for pulls).
      */
     const claimed = await db().table('migration_jobs')
-      .where({ migration_job_id: migrationJobId })
+      .where({
+        migration_job_id: migrationJobId,
+        // Do not claim a different selection saved since this attempt read the job.
+        pull_options: job.pull_options, pull_progress: job.pull_progress,
+      })
       .whereIn('state', claimable)
       .update({
         state: working,
@@ -200,7 +197,7 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
         // A resumed attempt owns the row again: the marks the failure left —
         // its phase, the address it came from, the time it stopped — go, while
         // the checkpoint and stored parts stay, because they are the resume.
-        ...(workingProgress ? { pull_progress: JSON.stringify(workingProgress) } : {}),
+        pull_progress: JSON.stringify(workingProgress),
         updated_at: knex.fn.now(),
       });
     if (!claimed) {
@@ -211,6 +208,7 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
     const heartbeat = setInterval(() => {
       void db().table('migration_jobs')
         .where({ migration_job_id: migrationJobId })
+        .whereRaw(`pull_progress ->> 'attemptId' = ?`, [attemptId])
         .whereIn('state', ['connecting', 'pulling'])
         .update({ updated_at: knex.fn.now() })
         .catch((error: unknown) => {
@@ -234,13 +232,13 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
     let sink: PullStorageSink | null = null;
     try {
       const puller = requirePuller(String(job.source_type));
-      const options = normalizePullOptions(puller.options, parsePullOptions(job.pull_options));
+      const options = normalizePullOptions(puller.options, parsePullOptionsRecord(job.pull_options));
       // Read afresh, this attempt, from the provider: a Temporal retry and a
       // Try again days later both need it, and a connection the operator has
       // since removed fails as exactly that (FR15/FR17).
       ({ connection } = await resolvePullConnection(knex, tenantId, job.source_connection_id, puller.fields));
       const secrets = pullSecretValues(connection);
-      const progress = workingProgress ?? claimedProgress;
+      const progress = workingProgress;
       // The installation's outbound policy is read per attempt, so an
       // administrator's change (a proxy, private addresses) reaches this pull
       // without a redeployment (FR33/FR34e).
@@ -279,21 +277,26 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
         });
       }
 
-      if (phase === 'check') {
+      // A queued pull or automatic retry can cross a deployment too. A
+      // changed roster needs a new review without the old part checkpoint.
+      if (phase === 'check' || !matchesReviewedFeeds(progress, puller.feeds)) {
         const checked = await puller.check(connection, options, context);
-        const reviewed = pullReviewProgress(puller.feeds, checked, progress);
-        await db().table('migration_jobs')
-          .where({ migration_job_id: migrationJobId, state: 'connecting' })
+        const reviewed = pullReviewProgress(puller.feeds, checked, phase === 'check' ? progress : null);
+        const published = await db().table('migration_jobs')
+          .where({ migration_job_id: migrationJobId, state: working })
+          .whereRaw(`pull_progress ->> 'attemptId' = ?`, [attemptId])
           .update({
             state: 'pull_review',
             pull_progress: JSON.stringify({
               ...scrubbedFeedMessages(reviewed, secrets),
+              attemptId: null,
               // An unverified certificate was an explicit choice; the job says
               // so for as long as it exists (FR35).
               ...(connection.values.trustServerCertificate === true ? { trustServerCertificate: true } : {}),
             }),
             updated_at: knex.fn.now(),
           });
+        if (!published) return;
         logger.info('[migration_pull] checked', {
           tenant: tenantId, migrationJobId, feeds: checked.feeds.length,
           boards: checked.boards?.length ?? 0, unreadable: checked.unreadable?.length ?? 0,
@@ -378,19 +381,20 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
         const latest = parsePullProgress(current?.pull_progress)
           ?? parsePullProgress(job.pull_progress)
           ?? { phase: 'failed' as const, feeds: [] };
-        await db().table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-          pull_progress: JSON.stringify({
-            ...latest,
-            phase: 'failed',
-            retryable: false,
-            claimedAt: null,
-            attemptId: null,
-            checkpoint: null,
-            storedParts: [],
-            finishedAt: new Date().toISOString(),
-          }),
-          updated_at: knex.fn.now(),
-        });
+        await db().table('migration_jobs').where({ migration_job_id: migrationJobId, state: 'cancelled' })
+          .whereRaw(`pull_progress ->> 'attemptId' = ?`, [attemptId]).update({
+            pull_progress: JSON.stringify({
+              ...latest,
+              phase: 'failed',
+              retryable: false,
+              claimedAt: null,
+              attemptId: null,
+              checkpoint: null,
+              storedParts: [],
+              finishedAt: new Date().toISOString(),
+            }),
+            updated_at: knex.fn.now(),
+          });
         logger.info('[migration_pull] cancelled; stored parts removed', { tenant: tenantId, migrationJobId });
         return;
       }
@@ -400,10 +404,11 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
       // the next Try again starts from the check.
       const incomplete = error instanceof PullError && error.code === 'source_pull_incomplete';
       if (incomplete) await sink?.discard();
-      await failPull(knex, tenantId, migrationJobId, error, secrets, {
+      const failed = await failPull(knex, tenantId, migrationJobId, error, secrets, {
         attemptId,
         discardResume: incomplete,
       });
+      if (!failed) return;
       logger.error('[migration_pull] failed', {
         tenant: tenantId, migrationJobId, phase,
         failureCode: pullFailureCode(error),
@@ -708,8 +713,8 @@ async function failPull(
   migrationJobId: string,
   error: unknown,
   secrets: readonly string[],
-  attempt: { attemptId: string | null; discardResume: boolean },
-): Promise<void> {
+  attempt: { attemptId: string; discardResume: boolean },
+): Promise<boolean> {
   const db = () => tenantDb(knex, tenant);
   const row = await db().table('migration_jobs').where({ migration_job_id: migrationJobId }).first('pull_progress');
   const progress = parsePullProgress(row?.pull_progress) ?? { phase: 'failed' as const, feeds: [] };
@@ -717,12 +722,11 @@ async function failPull(
   // A source error is where a credential most often reappears, so the message
   // is scrubbed before it is stored and before it is logged (FR18).
   const message = scrubSecrets(error instanceof Error ? error.message : String(error), secrets).slice(0, 2000);
-  let update = db().table('migration_jobs')
+  const update = db().table('migration_jobs')
     .where({ migration_job_id: migrationJobId })
     .whereIn('state', ['connecting', 'pulling']);
   // A stale attempt does not get to fail a job a newer one is working on.
-  if (attempt.attemptId) update = update.whereRaw(`pull_progress ->> 'attemptId' = ?`, [attempt.attemptId]);
-  await update
+  const failed = await update.whereRaw(`pull_progress ->> 'attemptId' = ?`, [attempt.attemptId])
     .update({
       state: 'failed',
       failure_code: pullFailureCode(error),
@@ -747,7 +751,9 @@ async function failPull(
     })
     .catch((updateError: unknown) => {
       logger.error('[migration_pull] could not record the failure', { tenant, migrationJobId, updateError });
+      throw updateError;
     });
+  return Boolean(failed);
 }
 
 /**
@@ -773,16 +779,6 @@ function scrubbedFeedMessages(
 function pullFailureCode(error: unknown): MigrationFailureCode {
   if (error instanceof PullError && isMigrationFailureCode(error.code)) return error.code;
   return 'source_pull_failed';
-}
-
-function parsePullOptions(raw: unknown): PullOptions {
-  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  const options = value as { since?: unknown; excludeBoards?: unknown };
-  return {
-    since: typeof options.since === 'string' ? options.since : null,
-    excludeBoards: Array.isArray(options.excludeBoards) ? options.excludeBoards.map(String) : [],
-  };
 }
 
 /**

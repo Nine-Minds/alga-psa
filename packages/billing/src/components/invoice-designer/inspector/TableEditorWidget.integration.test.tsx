@@ -339,7 +339,7 @@ describe('TableEditorWidget (schema widget integration)', () => {
       },
     });
 
-    await selectCustomOption('designer-table-source-binding', 'items.grouped (Transforms output)');
+    await selectCustomOption('designer-table-source-binding', 'items.grouped (transforms output)');
 
     await waitFor(() => {
       const updated = useInvoiceDesignerStore.getState().nodesById['table-1'];
@@ -405,7 +405,7 @@ describe('TableEditorWidget (schema widget integration)', () => {
     expect(screen.queryByRole('button', { name: 'Description' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'item.description' })).toBeNull();
 
-    await selectCustomOption('designer-table-source-binding', 'items (Transforms source)');
+    await selectCustomOption('designer-table-source-binding', 'items (transforms source)');
     // Binding suggestions live in the column's expanded editor.
     fireEvent.click(document.getElementById('designer-column-toggle-col-description')!);
 
@@ -436,9 +436,9 @@ describe('TableEditorWidget (schema widget integration)', () => {
     const options = await screen.findAllByRole('option');
     const optionLabels = options.map((option) => option.textContent?.trim());
 
-    expect(optionLabels).toContain('Recurring Items');
-    expect(optionLabels).toContain('One-time Items');
-    expect(optionLabels).toContain('Service Items');
-    expect(optionLabels).toContain('Product Items');
+    expect(optionLabels).toContain('Recurring items');
+    expect(optionLabels).toContain('One-time items');
+    expect(optionLabels).toContain('Service items');
+    expect(optionLabels).toContain('Product items');
   });
 });

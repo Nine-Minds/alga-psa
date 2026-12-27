@@ -1,6 +1,8 @@
 'use server';
 
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
+import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 
 type FilterOption = {
@@ -23,9 +25,16 @@ const RESPONSES_TABLE = 'survey_responses';
 const TICKETS_TABLE = 'tickets';
 const USERS_TABLE = 'users';
 
-export const getSurveyFilterOptions = withAuth(async (_user, { tenant }): Promise<SurveyFilterOptions> => {
+export const getSurveyFilterOptions = withAuth(async (user, { tenant }): Promise<SurveyFilterOptions> => {
   const { knex } = await createTenantKnex();
-  const db = tenantDb(knex, tenant);
+  if (await reportAccessRefusal(user, tenant, 'csat-analytics', knex)) {
+    return { templates: [], technicians: [] };
+  }
+  // Enabled templates are configuration. Technician associations must come
+  // only from responses the viewer can read in the CSAT report.
+  const db = await clientScopedTenantDb(knex, tenant, user, {
+    reportId: 'csat-analytics', passthrough: [TEMPLATES_TABLE],
+  });
 
   const technicianQuery = db.table(`${RESPONSES_TABLE} as sr`);
   db.tenantJoin(technicianQuery, `${TICKETS_TABLE} as t`, 'sr.ticket_id', 't.ticket_id', {

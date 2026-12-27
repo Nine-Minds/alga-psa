@@ -220,10 +220,8 @@ export function HybridThreadNode<TComment>({
                   <ChevronDown size={12} strokeWidth={2} aria-hidden focusable={false} />
                   {t('commentThread.showEarlierReplies', {
                     count: hiddenCount,
-                    defaultValue:
-                      hiddenCount === 1
-                        ? 'Show 1 earlier reply'
-                        : `Show ${hiddenCount} earlier replies`,
+                    defaultValue_one: 'Show {{count}} earlier reply',
+                    defaultValue_other: 'Show {{count}} earlier replies',
                   })}
                 </button>
               )}

@@ -629,7 +629,7 @@ export const PaymentSettings: React.FC = () => {
                 {savingSettings ? (
                   <>
                     <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                    {t('payment.settings.actions.saving')}
+                    {t('common:actions.saving')}
                   </>
                 ) : (
                   t('payment.settings.actions.save')

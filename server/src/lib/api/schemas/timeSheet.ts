@@ -16,7 +16,7 @@ import {
   isoDateSchema,
   paginationQuerySchema
 } from './common';
-import { approvalStatusSchema, workItemTypeSchema } from './timeEntry';
+import { approvalStatusSchema, instantInputSchema, workItemTypeSchema } from './timeEntry';
 
 // Time period frequency schema
 // Time periods are half-open [start_date, end_date).
@@ -63,10 +63,10 @@ export const timeSheetFilterSchema = baseFilterSchema.extend({
   user_id: uuidSchema.optional(),
   period_id: uuidSchema.optional(),
   approval_status: approvalStatusSchema.optional(),
-  submitted_from: z.string().datetime().optional(),
-  submitted_to: z.string().datetime().optional(),
-  approved_from: z.string().datetime().optional(),
-  approved_to: z.string().datetime().optional(),
+  submitted_from: instantInputSchema.optional(),
+  submitted_to: instantInputSchema.optional(),
+  approved_from: instantInputSchema.optional(),
+  approved_to: instantInputSchema.optional(),
   approved_by: uuidSchema.optional(),
   has_entries: booleanTransform.optional(),
   period_start_from: dateSchema.optional(),

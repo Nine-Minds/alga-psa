@@ -18,6 +18,8 @@ interface EntraIntegrationPageProps {
    * applies when the prop is omitted.
    */
   canUseCipp?: boolean;
+  /** The back control of the route, first in the title row of either mode. */
+  back?: React.ReactNode;
 }
 
 /**
@@ -27,6 +29,7 @@ interface EntraIntegrationPageProps {
  */
 export default function EntraIntegrationPage({
   canUseCipp: cippAvailable = true,
+  back,
 }: EntraIntegrationPageProps): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
   const [status, setStatus] = React.useState<EntraStatusResponse | null>(null);
@@ -104,6 +107,7 @@ export default function EntraIntegrationPage({
 
       {mode === 'setup' ? (
         <EntraSetupWizard
+          back={back}
           status={status}
           statusLoading={statusLoading}
           cippAvailable={cippAvailable}
@@ -111,6 +115,7 @@ export default function EntraIntegrationPage({
         />
       ) : (
         <EntraConsole
+          back={back}
           status={status}
           cippAvailable={cippAvailable}
           onStatusChanged={loadStatus}

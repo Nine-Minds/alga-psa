@@ -6,7 +6,7 @@ import { IProjectTask } from '@alga-psa/types';
 import { IScheduleEntry } from '@alga-psa/types';
 import { getWorkItemById } from '@alga-psa/scheduling/actions';
 import { getCurrentUser, getAllUsersBasic } from '@alga-psa/user-composition/actions';
-import { getScheduleEntries } from '@alga-psa/scheduling/actions';
+import { getScheduleEntryById } from '@alga-psa/scheduling/actions';
 import { getSchedulingInteractionById } from '../../actions/clientInteractionLookupActions';
 import { toast } from 'react-hot-toast';
 import {
@@ -133,14 +133,18 @@ export function WorkItemDetailsDrawer({
                         return null;
                     }
 
-                    // Get schedule entry data to get assigned users
-                    const start = new Date(adHocData.scheduled_start || new Date());
-                    const end = new Date(adHocData.scheduled_end || new Date());
-                    const scheduleResult = await getScheduleEntries(start, end);
-                    const scheduleEntry = scheduleResult.success ? 
-                        scheduleResult.entries.find((e: IScheduleEntry) => e.entry_id === adHocData.work_item_id) : null;
-
-                    console.log('Schedule entry:', scheduleEntry);
+                    // Resolve by the selected stored identity. The action
+                    // applies tenant, permission, and calendar visibility checks.
+                    const scheduleEntry = await getScheduleEntryById(adHocData.work_item_id);
+                    if (isReturnedActionError(scheduleEntry)) {
+                        toast.error(getErrorMessage(scheduleEntry));
+                        return null;
+                    }
+                    if (!scheduleEntry) {
+                        toast.error(t('details.toasts.failedToLoadAdHocEntryData', { defaultValue: 'Failed to load ad-hoc entry data' }));
+                        return null;
+                    }
+                    const canEditScheduleEntry = scheduleEntry.access !== 'busy' && scheduleEntry.can_edit === true;
                     
                     return (
                         <div className="h-full">
@@ -149,25 +153,14 @@ export function WorkItemDetailsDrawer({
                                 canAssignMultipleAgents={true}
                                 users={users}
                                 currentUserId={currentUser.user_id}
-                                event={{
-                                    entry_id: adHocData.work_item_id,
-                                    work_item_id: adHocData.work_item_id,
-                                    work_item_type: adHocData.type,
-                                    title: adHocData.name,
-                                    notes: adHocData.description,
-                                    scheduled_start: new Date(adHocData.scheduled_start || new Date()),
-                                    scheduled_end: new Date(adHocData.scheduled_end || new Date()),
-                                    status: 'SCHEDULED',
-                                    assigned_user_ids: scheduleEntry?.assigned_user_ids || [],
-                                    created_at: new Date(),
-                                    updated_at: new Date()
-                                }}
+                                event={scheduleEntry}
                                 onClose={onClose}
                                 onSave={onScheduleUpdate}
                                 isInDrawer={true}
-                                canModifySchedule={true}
+                                canModifySchedule={canEditScheduleEntry}
                                 focusedTechnicianId={currentUser.user_id}
-                                canAssignOthers={true}
+                                canAssignOthers={canEditScheduleEntry}
+                                viewOnly={!canEditScheduleEntry}
                             />
                             )}
                         </div>
@@ -313,7 +306,7 @@ export function WorkItemDetailsDrawer({
                     return (
                         <div className="h-full p-4">
                             <h2 className="text-2xl font-bold mb-4">
-                                {t('details.appointmentRequest.title', { defaultValue: 'Appointment Request Details' })}
+                                {t('details.appointmentRequest.title', { defaultValue: 'Appointment request details' })}
                             </h2>
                             <div className="space-y-4">
                                 <div className="grid grid-cols-2 gap-4 text-sm">
@@ -327,7 +320,7 @@ export function WorkItemDetailsDrawer({
                                         <div className="font-semibold text-gray-700">
                                             {t('details.fields.status', { defaultValue: 'Status' })}
                                         </div>
-                                        <div className="capitalize">{String(appointmentRequest.status || t('details.messages.notAvailable', { defaultValue: 'N/A' }))}</div>
+                                        <div className="first-letter:uppercase">{String(appointmentRequest.status || t('details.messages.notAvailable', { defaultValue: 'N/A' }))}</div>
                                     </div>
                                     {appointmentRequest.is_authenticated ? (
                                         <>
@@ -376,13 +369,13 @@ export function WorkItemDetailsDrawer({
                                     )}
                                     <div>
                                         <div className="font-semibold text-gray-700">
-                                            {t('details.fields.requestedDate', { defaultValue: 'Requested Date' })}
+                                            {t('details.fields.requestedDate', { defaultValue: 'Requested date' })}
                                         </div>
                                         <div>{formatDateValue(appointmentRequest.requested_date)}</div>
                                     </div>
                                     <div>
                                         <div className="font-semibold text-gray-700">
-                                            {t('details.fields.requestedTime', { defaultValue: 'Requested Time' })}
+                                            {t('details.fields.requestedTime', { defaultValue: 'Requested time' })}
                                         </div>
                                         <div>{formatTime(appointmentRequest.requested_time)}</div>
                                     </div>
@@ -398,7 +391,7 @@ export function WorkItemDetailsDrawer({
                                     {appointmentRequest.preferred_technician_first_name && (
                                         <div>
                                             <div className="font-semibold text-gray-700">
-                                                {t('details.fields.preferredTechnician', { defaultValue: 'Preferred Technician' })}
+                                                {t('details.fields.preferredTechnician', { defaultValue: 'Preferred technician' })}
                                             </div>
                                             <div>{appointmentRequest.preferred_technician_first_name} {appointmentRequest.preferred_technician_last_name}</div>
                                         </div>
@@ -415,7 +408,7 @@ export function WorkItemDetailsDrawer({
                                 {appointmentRequest.declined_reason && (
                                     <div>
                                         <div className="font-semibold text-gray-700 mb-1">
-                                            {t('details.fields.declineReason', { defaultValue: 'Decline Reason' })}
+                                            {t('details.fields.declineReason', { defaultValue: 'Decline reason' })}
                                         </div>
                                         <div className="text-sm bg-red-50 dark:bg-red-900/20 p-3 rounded border border-red-200 dark:border-red-800 text-red-900 dark:text-red-300">{String(appointmentRequest.declined_reason)}</div>
                                     </div>
@@ -423,7 +416,7 @@ export function WorkItemDetailsDrawer({
                                 {appointmentRequest.approved_by_user_id && (
                                     <div className="border-t pt-4">
                                         <div className="font-semibold text-gray-700 mb-2">
-                                            {t('details.sections.approvalInformation', { defaultValue: 'Approval Information' })}
+                                            {t('details.sections.approvalInformation', { defaultValue: 'Approval information' })}
                                         </div>
                                         <div className="text-sm space-y-1">
                                             <div>

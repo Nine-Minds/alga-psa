@@ -165,6 +165,97 @@ export const getServiceContractUsage = withAuth(
   },
 );
 
+export const getServiceContractUsageBatch = withAuth(
+  async (
+    user,
+    { tenant },
+    serviceIds: string[],
+  ): Promise<Record<string, ServiceContractUsage> | ServicePriceRolloutActionError> => {
+    if (!(await hasPermission(user, 'billing', 'read'))) {
+      return permissionError(
+        'Permission denied: Cannot inspect service usage',
+        'msp/billing:errors.permissions.billingRead',
+      );
+    }
+
+    const uniqueIds = Array.from(new Set(serviceIds.filter((id): id is string => Boolean(id))));
+    if (uniqueIds.length === 0) {
+      return {};
+    }
+
+    const { knex } = await createTenantKnex();
+    try {
+      return await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const db = tenantDb(trx, tenant);
+        const query = db.table('contract_line_services as cls');
+        db.tenantJoin(query, 'contract_lines as cl', 'cl.contract_line_id', 'cls.contract_line_id');
+
+        const rows = (await query
+          .whereIn('cls.service_id', uniqueIds)
+          .select(
+            'cls.service_id',
+            'cls.contract_line_id',
+            'cl.contract_id',
+            'cl.custom_rate',
+            'cl.rate_provenance',
+          )) as Array<{
+          service_id: string;
+          contract_line_id: string;
+          contract_id: string | null;
+          custom_rate: number | string | null;
+          rate_provenance: string | null;
+        }>;
+
+        const seenLineByService = new Map<string, Set<string>>();
+        const contractsByService = new Map<string, Set<string>>();
+        const usageByService: Record<string, ServiceContractUsage> = {};
+        for (const serviceId of uniqueIds) {
+          seenLineByService.set(serviceId, new Set());
+          contractsByService.set(serviceId, new Set());
+          usageByService[serviceId] = {
+            contractCount: 0,
+            lineCount: 0,
+            byProvenance: { inherited: 0, custom: 0, unreviewed: 0 },
+          };
+        }
+
+        for (const row of rows) {
+          const serviceId = String(row.service_id);
+          const lineId = String(row.contract_line_id);
+          const seenLines = seenLineByService.get(serviceId);
+          if (!seenLines || seenLines.has(lineId)) {
+            continue;
+          }
+          seenLines.add(lineId);
+
+          const entry = usageByService[serviceId];
+          entry.lineCount += 1;
+          if (row.contract_id) {
+            contractsByService.get(serviceId)?.add(String(row.contract_id));
+          }
+          const provenance = normalizeProvenance(
+            row.rate_provenance as RateProvenance | null,
+            toCents(row.custom_rate),
+          );
+          entry.byProvenance[provenance] += 1;
+        }
+
+        for (const serviceId of uniqueIds) {
+          usageByService[serviceId].contractCount = contractsByService.get(serviceId)?.size ?? 0;
+        }
+
+        return usageByService;
+      });
+    } catch (error) {
+      console.error('[servicePriceRolloutActions] getServiceContractUsageBatch failed:', error);
+      return actionError(
+        'Could not load service usage. Please try again.',
+        'msp/billing:errors.rollout.usageFailed',
+      );
+    }
+  },
+);
+
 export const previewServicePriceChange = withAuth(
   async (
     user,

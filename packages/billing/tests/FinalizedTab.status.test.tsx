@@ -146,7 +146,7 @@ describe('FinalizedTab status column', () => {
     await renderWith(rows);
 
     expect(within(screen.getByTestId('row-inv-sent')).getByText('Sent')).toBeInTheDocument();
-    expect(within(screen.getByTestId('row-inv-partial')).getByText('Partially Applied')).toBeInTheDocument();
+    expect(within(screen.getByTestId('row-inv-partial')).getByText('Partially applied')).toBeInTheDocument();
     expect(within(screen.getByTestId('row-inv-overdue')).getByText('Overdue')).toBeInTheDocument();
   });
 
@@ -158,9 +158,9 @@ describe('FinalizedTab status column', () => {
     ];
     await renderWith(rows);
 
-    expect(within(screen.getByTestId('row-inv-sent')).getByText('Record Payment')).toBeInTheDocument();
-    expect(within(screen.getByTestId('row-inv-paid')).queryByText('Record Payment')).not.toBeInTheDocument();
-    expect(within(screen.getByTestId('row-inv-cancelled')).queryByText('Record Payment')).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('row-inv-sent')).getByText('Record payment')).toBeInTheDocument();
+    expect(within(screen.getByTestId('row-inv-paid')).queryByText('Record payment')).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('row-inv-cancelled')).queryByText('Record payment')).not.toBeInTheDocument();
   });
 
   it('maps every status to a badge variant and to the right Record Payment eligibility', () => {
@@ -189,6 +189,6 @@ describe('FinalizedTab status column', () => {
   it('keeps the action on a row the tab lists without a finalization timestamp', async () => {
     const row = await renderWith([invoice({ invoice_id: 'inv-unfinalized', status: 'sent', finalized_at: null })]);
 
-    expect(within(row).getByText('Record Payment')).toBeInTheDocument();
+    expect(within(row).getByText('Record payment')).toBeInTheDocument();
   });
 });

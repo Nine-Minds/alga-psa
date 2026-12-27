@@ -63,9 +63,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 }));
 vi.mock('@alga-psa/ui/components/BackNav', () => ({
   __esModule: true,
-  default: ({ id, href, children }: any) => (
+  default: ({ id, href, backTo }: any) => (
     <a id={id} href={href}>
-      {children}
+      {backTo}
     </a>
   ),
 }));
@@ -663,7 +663,7 @@ describe('AssetAuditDetail', () => {
     await waitFor(() => expect(document.getElementById('asset-audit-back-button')).not.toBeNull());
     const back = document.getElementById('asset-audit-back-button')!;
     expect(back).toHaveAttribute('href', '/msp/assets/audits');
-    expect(back).toHaveTextContent('Site audits');
+    expect(back).toHaveTextContent('siteAudits');
   });
 
   it('opens the client in a drawer instead of leaving the run', async () => {

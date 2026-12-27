@@ -6,7 +6,11 @@
  */
 export const MIGRATION_UPLOAD_ERROR_CODES = [
   'IMPORT_EXPORT_PERMISSION_DENIED',
+  /** The tenant is held for a full import; no other import can run beside it. */
+  'TENANT_IMPORT_ACTIVE',
   'AMP_SPREADSHEET_INVALID',
+  /** A column goes to a field this record type does not have, or a required field has no column. */
+  'AMP_SPREADSHEET_MAPPING_INVALID',
   'PRICE_BOOK_INVALID',
   'PRICE_BOOK_PERMISSION_DENIED',
   'AMP_MSP_FILES_INVALID',
@@ -14,6 +18,10 @@ export const MIGRATION_UPLOAD_ERROR_CODES = [
   'AMP_CW_FEED_MISSING',
   'AMP_CW_FEED_DUPLICATE',
   'AMP_CW_FEED_UNKNOWN',
+  'AMP_HALO_FILES_INVALID',
+  'AMP_HALO_FEED_MISSING',
+  'AMP_HALO_FEED_DUPLICATE',
+  'AMP_HALO_FEED_UNKNOWN',
   'AMP_MSP_ACCOUNT_INVALID',
   'AMP_MSP_FEED_MISSING',
   'AMP_MSP_FEED_DUPLICATE',
@@ -34,6 +42,12 @@ export const MIGRATION_UPLOAD_ERROR_CODES = [
   'AMP_LIMIT_EXCEEDED',
   'AMP_UPLOAD_SIZE_MISMATCH',
   'AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS',
+  // What is wrong with a CSV file; the same five are failure codes of a job.
+  'AMP_CSV_EMPTY',
+  'AMP_CSV_NO_HEADER',
+  'AMP_CSV_COLUMN_COUNT',
+  'AMP_CSV_UNCLOSED_QUOTE',
+  'AMP_CSV_ENCODING',
   'AMP_PACKAGE_NO_IMPORTABLE_RECORDS',
   'AMP_PACKAGE_REJECTED',
   'AMP_STORAGE_REJECTED',
@@ -59,6 +73,8 @@ export const MIGRATION_UPLOAD_ERROR_CODES = [
   'AMP_PULL_CONNECTION_LIMIT',
   /** A since date or an excluded board the source cannot apply. */
   'AMP_PULL_OPTION_UNSUPPORTED',
+  'AMP_PULL_RECORD_TYPE_INVALID',
+  'AMP_PULL_RECORD_TYPE_REQUIRED',
   /** The job is not in a state this pull action applies to. */
   'AMP_PULL_STATE_INVALID',
   /** The selection is larger than conversion can currently take (FR26). */
@@ -103,6 +119,15 @@ export function migrationUploadErrorCode(
     return 'AMP_STORAGE_REJECTED';
   }
   return genericCode;
+}
+
+/** The code, and the place in the file, for a CSV file that could not be read. Null for any other error. */
+export function csvReadFailure(
+  error: unknown,
+): { error: MigrationUploadErrorCode; row?: number; found?: number; expected?: number } | null {
+  const { code, detail } = (error ?? {}) as { code?: unknown; detail?: { row?: number; found?: number; expected?: number } };
+  const uploadCode = typeof code === 'string' && code.startsWith('csv_') ? `AMP_${code.toUpperCase()}` : '';
+  return isMigrationUploadErrorCode(uploadCode) ? { error: uploadCode, ...detail } : null;
 }
 
 /** Log an unrecognized (or storage-layer) throw with tenant and route context. */

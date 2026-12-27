@@ -24,7 +24,7 @@ import {
   readStagedSourceMime,
   stageInboundSourceMime,
 } from '../inboundEmailSourceStager';
-import { allowsContactSenderAttribution, verifySenderAuthentication } from '../../../lib/email/senderAuthVerification';
+import { allowsContactSenderAttribution, senderAuthResultsFromEvidence, verifySenderAuthentication } from '../../../lib/email/senderAuthVerification';
 
 const ALIGNED_AUTH =
   'mx.example-mta.com; dkim=pass header.d=sender.example; spf=pass smtp.mailfrom=alice@sender.example; dmarc=pass header.from=sender.example';
@@ -114,11 +114,15 @@ describe('V2 durable staging round trip keeps the header bag', () => {
         objectKey: staged.objectKey,
         expectedSha256: staged.sha256,
       }),
+      imapTrustedAuthservIds: ['mx.example-mta.com'],
     });
 
-    const auth = verifySenderAuthentication(emailData.headers?.['authentication-results'], emailData.from.email);
+    // What the authorization layer trusts is the stamped evidence (topmost block only).
+    const auth = senderAuthResultsFromEvidence(emailData.senderAuth, emailData.from.email);
     expect(auth).not.toBeNull();
     expect(auth?.aligned).toEqual({ spf: false, dkim: false, dmarc: false });
     expect(allowsContactSenderAttribution(auth)).toBe(false);
+    // The raw bag still carries both blocks in wire order (diagnostics / parsing).
+    expect(emailData.headers?.['authentication-results']?.split('\n')).toHaveLength(2);
   });
 });

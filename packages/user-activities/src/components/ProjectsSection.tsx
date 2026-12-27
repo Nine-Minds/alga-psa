@@ -34,7 +34,7 @@ export function ProjectsSection({ limit = 5, onViewAll, filters, targetUserId = 
   return (
     <Card id="projects-activities-card">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle>{t('sections.projects.title', { defaultValue: 'Project Tasks' })}</CardTitle>
+        <CardTitle>{t('sections.projects.title', { defaultValue: 'Project tasks' })}</CardTitle>
         <div className="flex items-center gap-2">
           <Button
             id="refresh-projects-button"
@@ -42,7 +42,7 @@ export function ProjectsSection({ limit = 5, onViewAll, filters, targetUserId = 
             size="sm"
             onClick={feed.refresh}
             disabled={loading}
-            aria-label={t('sections.projects.ariaLabels.refresh', { defaultValue: 'Refresh Project Tasks' })}
+            aria-label={t('sections.projects.ariaLabels.refresh', { defaultValue: 'Refresh project tasks' })}
           >
             {t('sections.projects.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
@@ -52,7 +52,7 @@ export function ProjectsSection({ limit = 5, onViewAll, filters, targetUserId = 
             size="sm"
             onClick={onViewAll}
           >
-            {t('sections.projects.actions.viewAll', { defaultValue: 'View All' })}
+            {t('sections.projects.actions.viewAll', { defaultValue: 'View all' })}
           </Button>
         </div>
       </CardHeader>

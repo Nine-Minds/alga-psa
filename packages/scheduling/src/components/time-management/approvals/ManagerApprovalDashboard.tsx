@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { CheckCircle, Users } from 'lucide-react';
 import {
   fetchTimeSheetsForApproval,
@@ -113,7 +114,12 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
       closeDrawer();
     } catch (error) {
       console.error('Failed to reverse approval:', error);
-      alert('Failed to reverse approval: ' + (error instanceof Error ? error.message : 'Unknown error'));
+      alert(t('managerDashboard.reverseApproval.error', {
+        defaultValue: 'Failed to reverse approval: {{error}}',
+        error: error instanceof Error
+          ? error.message
+          : t('managerDashboard.reverseApproval.unknownError', { defaultValue: 'Unknown error' }),
+      }));
     }
   };
 
@@ -189,7 +195,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             </p>
             <Button id="go-to-team-settings" asChild>
               <Link href="/msp/settings?tab=teams">
-                {t('managerDashboard.access.goToTeamSettings', { defaultValue: 'Go to Team Settings' })}
+                {t('managerDashboard.access.goToTeamSettings', { defaultValue: 'Go to team settings' })}
               </Link>
             </Button>
           </CardContent>
@@ -200,20 +206,21 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
 
   return (
     <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">{t('managerDashboard.title', { defaultValue: 'Time Sheet Approvals' })}</h1>
-        <div className="flex gap-4">
+      <PageHeader
+        className="mb-6"
+        title={t('managerDashboard.title', { defaultValue: 'Time sheet approvals' })}
+        actions={
           <Button
             id="toggle-approved-btn"
             onClick={() => setShowApproved(!showApproved)}
             variant="outline"
           >
             {showApproved
-              ? t('managerDashboard.actions.hideApproved', { defaultValue: 'Hide Approved' })
-              : t('managerDashboard.actions.showApproved', { defaultValue: 'Show Approved' })}
+              ? t('managerDashboard.actions.hideApproved', { defaultValue: 'Hide approved' })
+              : t('managerDashboard.actions.showApproved', { defaultValue: 'Show approved' })}
           </Button>
-        </div>
-      </div>
+        }
+      />
       <BulkActionBar
         idPrefix="timesheet-approval-bulk-action-bar"
         count={selectedTimeSheets.length}
@@ -224,7 +231,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
         actions={[
           {
             id: 'approve',
-            label: t('managerDashboard.actions.bulkApproveSelected', { defaultValue: 'Bulk Approve Selected' }),
+            label: t('managerDashboard.actions.bulkApproveSelected', { defaultValue: 'Bulk approve selected' }),
             icon: <CheckCircle className="h-4 w-4" />,
             onClick: () => { void handleBulkApprove(); },
           },
@@ -293,7 +300,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
               const badgeMap: Record<string, { variant: 'secondary' | 'success' | 'warning' | 'outline'; label: string }> = {
                 SUBMITTED: { variant: 'secondary', label: t('common.states.submitted', { defaultValue: 'Submitted' }) },
                 APPROVED: { variant: 'success', label: t('common.states.approved', { defaultValue: 'Approved' }) },
-                CHANGES_REQUESTED: { variant: 'warning', label: t('common.states.changesRequested', { defaultValue: 'Changes Requested' }) },
+                CHANGES_REQUESTED: { variant: 'warning', label: t('common.states.changesRequested', { defaultValue: 'Changes requested' }) },
               };
               const config = badgeMap[status] ?? { variant: 'outline' as const, label: t('common.states.unknown', { defaultValue: 'Unknown' }) };
               return <Badge variant={config.variant} className="py-1">{config.label}</Badge>;
@@ -356,10 +363,15 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           setTimeSheetToReverse(null);
         }}
         onConfirm={confirmReverseApproval}
-        title="Reverse Approval"
-        message={`Are you sure you want to reverse the approval of this time sheet${timeSheetToReverse?.employee_name ? ` for ${timeSheetToReverse.employee_name}` : ''}?`}
-        confirmLabel="Reverse Approval"
-        cancelLabel="Cancel"
+        title={t('common.actions.reverseApproval', { defaultValue: 'Reverse approval' })}
+        message={timeSheetToReverse?.employee_name
+          ? t('managerDashboard.reverseApproval.confirmNamed', {
+              defaultValue: 'Are you sure you want to reverse the approval of this time sheet for {{name}}?',
+              name: timeSheetToReverse.employee_name,
+            })
+          : t('managerDashboard.reverseApproval.confirm', { defaultValue: 'Are you sure you want to reverse the approval of this time sheet?' })}
+        confirmLabel={t('common.actions.reverseApproval', { defaultValue: 'Reverse approval' })}
+        cancelLabel={t('common:actions.cancel', { defaultValue: 'Cancel' })}
       />
     </div>
   );

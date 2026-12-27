@@ -41,6 +41,7 @@ import {
   resolveQuoteContractStartDate,
   serviceLessRecurringMessage,
 } from '@alga-psa/shared/billingClients/quoteToContractLines';
+import { MATERIAL_CLAIM_REASON, quoteItemIdsAddedAsMaterials } from '@alga-psa/shared/billingClients/quoteMaterialClaims';
 import Contract from '../models/contract';
 import Quote from '../models/quote';
 import QuoteActivity from '../models/quoteActivity';
@@ -140,7 +141,7 @@ function toIntegerCents(value: unknown): number | null {
 type ProductPriceRow = { quantity: number; unit_price: number };
 
 /** Preserve quantity and integer cents by splitting at most once between adjacent prices. */
-function productSalesOrderPrices(
+export function productSalesOrderPrices(
   item: IQuoteItem,
   shares: Map<string, QuoteDiscountConversionShare>,
 ): ProductPriceRow[] {
@@ -194,7 +195,7 @@ function existingSalesOrderDiscountError(
   return matches ? null : `Sales order ${salesOrder.so_number || salesOrder.so_id} does not match the quote's discounted product quantities and amounts. Reconcile the sales order with the quote before creating the remaining invoice.`;
 }
 
-function getSelectedProductOneTimeItems(
+export function getSelectedProductOneTimeItems(
   items: IQuoteItem[],
   productServiceIds: Set<string>
 ): IQuoteItem[] {
@@ -286,12 +287,16 @@ export async function buildQuoteConversionPreview(
   const productServiceIds = knexOrTrx && resolvedTenant
     ? await resolveProductServiceIds(knexOrTrx, resolvedTenant, quoteItems)
     : new Set<string>();
+  const materialItemIds = knexOrTrx && resolvedTenant
+    ? await quoteItemIdsAddedAsMaterials(knexOrTrx, resolvedTenant, quoteItems.map((item) => item.quote_item_id))
+    : new Set<string>();
   const shares = resolveQuoteDiscountConversionShares(quoteItems);
 
   // One-time base rows that would actually land on an invoice. When a sales
   // order exists its product rows are claimed there, so they (and the discount
   // share allocated to them) are excluded from the invoice.
-  const oneTimeBaseItems = oneTimeItems.filter((item) => !item.is_discount);
+  // Lines added to a ticket or project as materials bill there and convert nowhere.
+  const oneTimeBaseItems = oneTimeItems.filter((item) => !item.is_discount && !materialItemIds.has(item.quote_item_id));
   const invoiceableBaseIds = new Set(
     (salesOrder
       ? oneTimeBaseItems.filter((item) => !isProductQuoteItem(item, productServiceIds))
@@ -304,7 +309,9 @@ export async function buildQuoteConversionPreview(
       .map((item) => item.quote_item_id)
   );
   const newSalesOrderItemIds = new Set(
-    getSelectedProductOneTimeItems(quoteItems, productServiceIds).map((item) => item.quote_item_id)
+    getSelectedProductOneTimeItems(quoteItems, productServiceIds)
+      .filter((item) => !materialItemIds.has(item.quote_item_id))
+      .map((item) => item.quote_item_id)
   );
 
   // Sizing helper: preview rows must reflect the exact amounts the execution
@@ -399,6 +406,10 @@ export async function buildQuoteConversionPreview(
       if (salesOrder && allocatedOneTimeAmountFor(shares, item.quote_item_id, productBaseIds) > 0) {
         continue;
       }
+      if (allocatedOneTimeAmountFor(shares, item.quote_item_id, materialItemIds) > 0) {
+        // Carried by the reduced price of the material rows.
+        continue;
+      }
       if (carriedDiscountIds.has(item.quote_item_id)) {
         // Listed in `contract_discounts`; nothing remains for the invoice.
         continue;
@@ -430,7 +441,9 @@ export async function buildQuoteConversionPreview(
     }
 
     let reason = 'Item is not eligible for conversion';
-    if (isPendingOptional(item)) {
+    if (materialItemIds.has(item.quote_item_id)) {
+      reason = MATERIAL_CLAIM_REASON;
+    } else if (isPendingOptional(item)) {
       reason = 'Optional item was not selected by the client';
     } else if (item.is_discount && item.is_recurring) {
       reason = 'Recurring discount rows are not converted as their own line; the discount is applied through the items it targets';
@@ -443,7 +456,7 @@ export async function buildQuoteConversionPreview(
     excludedItems.push(toPreviewItem(item, 'excluded', reason, lookupName(item)));
   }
 
-  const availableActions: Array<'contract' | 'invoice' | 'both'> = [];
+  const availableActions: QuoteConversionPreview['available_actions'] = [];
   if (contractItems.length > 0 && !contractBlockedReason) {
     availableActions.push('contract');
   }
@@ -452,6 +465,12 @@ export async function buildQuoteConversionPreview(
   }
   if (contractItems.length > 0 && !contractBlockedReason && invoiceItems.length > 0 && !invoiceError) {
     availableActions.push('both');
+  }
+  // The same conditions convertQuoteToDraftSalesOrder checks: no order yet, not invoiced, and
+  // every product line backed by a catalog product.
+  if (!salesOrder && !quote.converted_invoice_id && newSalesOrderItemIds.size > 0
+    && quoteItems.every((item) => !newSalesOrderItemIds.has(item.quote_item_id) || item.service_id)) {
+    availableActions.push('sales_order');
   }
 
   return {
@@ -651,7 +670,9 @@ async function convertQuoteToDraftSalesOrderRecords(
 
   const quoteItems = quote.quote_items ?? [];
   const productServiceIds = await resolveProductServiceIds(knexOrTrx, tenant, quoteItems);
-  const productItems = getSelectedProductOneTimeItems(quoteItems, productServiceIds);
+  const materialItemIds = await quoteItemIdsAddedAsMaterials(knexOrTrx, tenant, quoteItems.map((item) => item.quote_item_id));
+  const productItems = getSelectedProductOneTimeItems(quoteItems, productServiceIds)
+    .filter((item) => !materialItemIds.has(item.quote_item_id));
 
   if (productItems.length === 0) {
     throw new Error('Quote does not contain any one-time product items selected for sales order conversion');
@@ -803,15 +824,21 @@ async function convertQuoteToDraftInvoiceRecords(
   const quoteItemsForInvoice = quote.quote_items ?? [];
   const shares = resolveQuoteDiscountConversionShares(quoteItemsForInvoice);
   const salesOrderForQuote = await getSalesOrderByQuoteId(knexOrTrx, tenant, quote.quote_id);
+  const materialItemIds = await quoteItemIdsAddedAsMaterials(
+    knexOrTrx,
+    tenant,
+    quoteItemsForInvoice.map((item) => item.quote_item_id),
+  );
   const productServiceIds = salesOrderForQuote
     ? await resolveProductServiceIds(knexOrTrx, tenant, quoteItemsForInvoice)
     : new Set<string>();
 
   // One-time base rows the invoice actually bills. When a sales order exists,
   // its product rows are claimed there and their allocated discount share is
-  // excluded from this invoice.
+  // excluded from this invoice. Lines added as materials bill on their ticket or project.
   const oneTimeBaseItems = quoteItemsForInvoice.filter(
-    (item) => !item.is_recurring && !item.is_discount && isQuoteItemIncluded(item),
+    (item) => !item.is_recurring && !item.is_discount && isQuoteItemIncluded(item)
+      && !materialItemIds.has(item.quote_item_id),
   );
   if (salesOrderForQuote) {
     const error = existingSalesOrderDiscountError(

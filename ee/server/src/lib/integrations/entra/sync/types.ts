@@ -15,7 +15,7 @@ export interface EntraSyncUser {
   businessPhones: string[];
   clientPortalEntitlement?: {
     groupId: string | null;
-    membershipMode: 'transitive';
+    membershipMode: 'direct' | 'transitive';
     isMember: boolean | null;
   };
   raw: Record<string, unknown>;

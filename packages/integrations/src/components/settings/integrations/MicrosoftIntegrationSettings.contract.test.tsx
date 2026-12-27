@@ -404,6 +404,31 @@ describe('MicrosoftIntegrationSettings contracts', () => {
     expect(screen.getByRole('button', { name: 'New app registration' })).toBeInTheDocument();
   });
 
+  it('waits for initial status before rendering the enterprise manual apps toggle and keeps it open across refreshes', async () => {
+    const user = userEvent.setup();
+    let resolveStatus!: (value: ReturnType<typeof buildStatus>) => void;
+    getMicrosoftIntegrationStatusMock.mockImplementationOnce(
+      () => new Promise((resolve) => {
+        resolveStatus = resolve;
+      }),
+    );
+
+    render(<MicrosoftIntegrationSettings />);
+
+    // Wait briefly to confirm initial loading does not expose an uninitialized closed toggle.
+    await waitFor(() => expect(getMicrosoftIntegrationStatusMock).toHaveBeenCalledTimes(1));
+    expect(document.getElementById('microsoft-advanced-app-toggle')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New app registration' })).not.toBeInTheDocument();
+
+    resolveStatus(buildStatus());
+
+    const addProfileButton = await screen.findByRole('button', { name: 'New app registration' });
+    expect(addProfileButton).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByRole('button', { name: 'New app registration' })).toBeEnabled();
+  });
+
   it('opens inbound email provider configuration from the hosted Microsoft CTA', async () => {
     const user = userEvent.setup();
     getMicrosoftIntegrationStatusMock.mockResolvedValue(buildStatus({
@@ -845,7 +870,7 @@ describe('MicrosoftIntegrationSettings contracts', () => {
     const displayNameInput = within(editDialog).getByDisplayValue('Primary Profile');
     await user.clear(displayNameInput);
     await user.type(displayNameInput, 'Primary Profile Updated');
-    await user.click(within(editDialog).getByRole('button', { name: 'Save Changes' }));
+    await user.click(within(editDialog).getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() => {
       expect(updateMicrosoftProfileMock).toHaveBeenCalledWith({

@@ -138,13 +138,13 @@ const CalendarSkeleton = ({
           </div>
           <div className="flex items-center space-x-2">
             <ChevronLeft className="h-5 w-5 text-gray-300" />
-            <div className="h-8 skeleton-fill rounded w-24"></div>
+            <div className="h-control skeleton-fill rounded w-24"></div>
             <ChevronRight className="h-5 w-5 text-gray-300" />
           </div>
           <div className="flex space-x-2">
-            <div className="h-8 skeleton-fill rounded w-16"></div>
-            <div className="h-8 skeleton-fill rounded w-16"></div>
-            <div className="h-8 skeleton-fill rounded w-16"></div>
+            <div className="h-control skeleton-fill rounded w-16"></div>
+            <div className="h-control skeleton-fill rounded w-16"></div>
+            <div className="h-control skeleton-fill rounded w-16"></div>
           </div>
         </div>
         

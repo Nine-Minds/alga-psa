@@ -79,7 +79,7 @@ function Messages({ tenant, userId, ...target }: RequesterTaskConversationProps 
     finally { saving.current = false; if (mounted.current) setBusy(false); }
   }
   return <section className="my-3 space-y-3 rounded border p-3" aria-label={t('coManaged.conversation.title', { defaultValue: 'Conversation' })}>
-    <p className="text-sm">{t('coManaged.conversation.audienceHelp.requester', { defaultValue: 'Messages here are visible to you and your IT provider. Internal notes are never shown.' })}</p>
+    <p className="text-sm">{t('coManaged.conversation.audienceHelp.requester', { defaultValue: 'Visible to authorized requesters and IT staff in both organizations.' })}</p>
     {loadError && <p role="alert">{t('coManaged.conversation.loadError', { defaultValue: 'The conversation could not be loaded.' })}</p>}
     <Button id={`${id}-refresh`} size="sm" variant="ghost" disabled={busy} onClick={() => void load(null)}>{t('coManaged.conversation.reload', { defaultValue: 'Reload' })}</Button>
     {screen && !screen.items.length && <p>{t('coManaged.conversation.empty', { defaultValue: 'No comments yet.' })}</p>}

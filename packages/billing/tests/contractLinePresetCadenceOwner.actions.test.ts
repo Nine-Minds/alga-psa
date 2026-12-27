@@ -8,6 +8,7 @@ const createTenantKnex = vi.fn();
 let currentTrx: any;
 let ownerCycle: string | undefined;
 const permits = vi.fn();
+const lockBilling = vi.fn();
 
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({ permits }),
@@ -37,6 +38,7 @@ vi.mock('@alga-psa/auth/rbac', () => ({
 }));
 
 const analyticsCapture = vi.fn();
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: (...args: unknown[]) => lockBilling(...args) }));
 vi.mock('../src/lib/authHelpers', () => ({
   getAnalyticsAsync: vi.fn(async () => ({
     analytics: { capture: analyticsCapture },
@@ -222,6 +224,7 @@ describe('contract line cadence_owner action persistence', () => {
       messageKey: 'msp/contracts:errors.contract.lineClientScopeDenied',
     });
     expect(permits).toHaveBeenCalledWith('client', deniedClient);
+    expect(lockBilling.mock.invocationCallOrder[0]).toBeLessThan(permits.mock.invocationCallOrder[0]);
     expect(currentTrx.mock.calls.flat()).not.toContain('contracts as ct');
     expect(contractLineCreate).not.toHaveBeenCalled();
     expect(fixedConfigUpsert).not.toHaveBeenCalled();

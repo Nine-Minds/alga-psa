@@ -70,6 +70,11 @@ export interface UseListViewsOptions<TLive, F> {
   // one address bar race Next's action queue. Collapse to a single list-URL
   // writer once the list-query state machine has one home.
   ownsUrl?: boolean;
+  /**
+   * The list's current search text. Display only: search is never view state, so
+   * the hook never captures it; the picker and save dialog use it to say so.
+   */
+  searchText?: string;
   /** Hold off first-load resolution until the list can apply a view (e.g. options loaded). */
   ready?: boolean;
   /** When the route resolves the initial view, the screen also seeds its live state. */
@@ -108,6 +113,10 @@ export interface ListViewsController<F = Record<string, unknown>> {
   /** A view is applied and the live list has drifted from it. */
   isDirty: boolean;
   isSaving: boolean;
+  /** The list's current search, trimmed; a view never keeps it. */
+  currentSearch: string;
+  /** The optional parts a view of this list keeps, besides filters, sort, page size and column widths. */
+  keeps: { columns: boolean; density: boolean };
   applyView: (viewId: string | null) => void;
   discardChanges: () => void;
   saveChanges: () => Promise<boolean>;
@@ -155,6 +164,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   onApply,
   urlHasExplicitState = false,
   ownsUrl = false,
+  searchText = '',
   ready = true,
   initial,
   initialCollection,
@@ -194,7 +204,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
    * are loaded — so the one thing a browser apply does that a server resolution
    * cannot is still owed on arrival.
    */
-  const seededViewToCheckRef = useRef<ListViewSummary<F> | null>(initialAppliedView ?? null);
+  const seededViewToCheckRef = useRef<ListViewSummary<F> | null>(seededView);
   const urlHasExplicitStateRef = useRef(urlHasExplicitState);
   const ownsUrlRef = useRef(ownsUrl);
   ownsUrlRef.current = ownsUrl;
@@ -335,6 +345,14 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     [adapter, live, activeViewId, appliedSettings]
   );
 
+  const keeps = useMemo(() => {
+    const captured = adapter.capture(live);
+    return {
+      columns: Boolean(captured.columns?.visibility || captured.columns?.order),
+      density: captured.density !== undefined,
+    };
+  }, [adapter, live]);
+
   const applyView = useCallback((viewId: string | null) => {
     if (viewId === null) {
       applySummary(null);
@@ -452,6 +470,8 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     canShare: collection?.canShare ?? false,
     isDirty,
     isSaving,
+    currentSearch: searchText.trim(),
+    keeps,
     applyView,
     discardChanges,
     saveChanges,

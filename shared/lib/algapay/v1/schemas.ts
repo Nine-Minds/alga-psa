@@ -56,6 +56,7 @@ export type AlgaPayGrant = z.infer<typeof AlgaPayGrantSchema>;
 export const CreateConnectionRequestSchema = z.object({
   installation_reference: OpaqueReferenceSchema,
   tenant_reference: OpaqueReferenceSchema,
+  exchange_challenge: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 }).strict();
 export type CreateConnectionRequest = z.infer<typeof CreateConnectionRequestSchema>;
 
@@ -71,6 +72,7 @@ export type CreateConnectionResponse = z.infer<typeof CreateConnectionResponseSc
 
 export const ExchangeConnectionRequestSchema = z.object({
   poll_handle: OpaqueReferenceSchema,
+  exchange_verifier: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),
 }).strict();
 export type ExchangeConnectionRequest = z.infer<typeof ExchangeConnectionRequestSchema>;
 

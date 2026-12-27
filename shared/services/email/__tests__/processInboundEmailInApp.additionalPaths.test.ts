@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { stampSenderAuth } from '../../../lib/email/__tests__/senderAuthFixtures';
 import type { EmailMessageDetails } from '../../../interfaces/inbound-email.interfaces';
 
 const withAdminTransactionMock = vi.fn();
@@ -63,7 +64,7 @@ function makeRowListQueryBuilder(rows: unknown[]) {
 function buildEmailData(
   overrides: Partial<EmailMessageDetails> = {}
 ): EmailMessageDetails {
-  return {
+  return stampSenderAuth({
     id: 'email-1',
     provider: 'google',
     providerId: 'provider-1',
@@ -78,7 +79,7 @@ function buildEmailData(
       'authentication-results': 'mx.example; spf=pass smtp.mailfrom=example.com',
     },
     ...overrides,
-  };
+  });
 }
 
 vi.mock('@alga-psa/db', () => ({
@@ -125,7 +126,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
     oneOffRecipientRows.rows = [];
 
     withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => {
-      const trx = vi.fn((table: string) => {
+      const trx: any = vi.fn((table: string) => {
         if (table === 'comments') {
           return makeRowListQueryBuilder(oneOffRecipientRows.rows);
         }
@@ -143,6 +144,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
         throw new Error(`Unexpected table in unit test: ${table}`);
       });
 
+      trx.raw = (sql: string) => sql;
       return callback(trx);
     });
 

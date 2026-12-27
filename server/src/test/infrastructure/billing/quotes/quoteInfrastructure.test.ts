@@ -2729,6 +2729,7 @@ describe('Quote infrastructure', () => {
       setContent: vi.fn(async (_html: string) => {
         capturedHtml.value = _html;
       }),
+      evaluate: vi.fn().mockResolvedValue([]),
       pdf: vi.fn().mockResolvedValue(Buffer.from('%PDF-quote-lines')),
       close: vi.fn().mockResolvedValue(undefined),
     };

@@ -44,7 +44,11 @@ import {
   readStagedSourceMime,
 } from './inboundEmailSourceStager';
 import { processInboundEmailInApp } from './processInboundEmailInApp';
+import { nextTicketWaitMs } from './ownerReplyTicketWait';
 import { resolveInboundAuthTrust } from './inboundAuthTrust';
+import { withContactDkimEvidence } from '../../lib/email/contactDkimEvidence';
+import { readMailboxOriginEvidence } from '../../lib/email/mailboxOrigin';
+import { normalizeTrustedAuthservIds } from '../../lib/email/trustedAuthservIds';
 import { InboundEmailOutboxEventPublisher } from '../../workflow/adapters/inboundEmailOutboxEventPublisher';
 import { buildArtifactKey } from './inboundEmailIdentity';
 import { extractEmbeddedImageAttachments } from './inboundEmailArtifactHelpers';
@@ -66,6 +70,24 @@ export interface ProcessInboundInboxParams {
 }
 
 const TERMINAL_STATUSES = new Set(['succeeded', 'skipped', 'terminal_failed']);
+
+/** The mailbox's configured trusted authserv-ids; any failure trusts nothing (fail closed). */
+async function loadImapTrustedAuthservIds(db: Knex, tenant: string, providerId: string): Promise<string[]> {
+  try {
+    const row = await tenantDb(db, tenant)
+      .table('imap_email_provider_config')
+      .where({ email_provider_id: providerId })
+      .first('trusted_authserv_ids');
+    return normalizeTrustedAuthservIds(row?.trusted_authserv_ids);
+  } catch (error) {
+    console.warn('[InboundEmailCoreProcessor] failed to load IMAP trusted authserv-ids; trusting none', {
+      tenant,
+      providerId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return [];
+  }
+}
 
 export async function processInboundInbox(
   params: ProcessInboundInboxParams
@@ -181,13 +203,23 @@ export async function processInboundInbox(
       objectKey: inbox.source_object_key,
       expectedSha256: inbox.source_sha256,
     });
+    const imapTrustedAuthservIds = inbox.provider_type === 'imap'
+      ? await loadImapTrustedAuthservIds(db, inbox.tenant, inbox.provider_id)
+      : [];
     parsed = await parseStagedMimeIntoEmailDetails({
       tenant: inbox.tenant,
       providerId: inbox.provider_id,
       providerType: inbox.provider_type,
       rawMime,
       fallbackProviderMessageId: inbox.provider_message_id,
+      imapTrustedAuthservIds,
+      mailboxOrigin: readMailboxOriginEvidence(inbox.envelope?.mailboxOrigin),
     });
+    if (inbox.provider_type === 'imap') {
+      // Contact-only DKIM fallback over the raw bytes (never feeds internal attribution);
+      // DNS-bound, so it runs here in the prepare phase, outside the commit transaction.
+      parsed = { ...parsed, emailData: await withContactDkimEvidence(parsed.emailData, rawMime) };
+    }
     // ARC seal verification does DNS lookups, so it runs here with the raw bytes
     // and outside the commit transaction. It is a no-op unless the inbox opted in.
     inboundAuthTrust = await resolveInboundAuthTrust({
@@ -272,6 +304,9 @@ export async function processInboundInbox(
   if (commitResult.terminalReplay === true) {
     return storedOutcomeDisposition(commitResult.inbox);
   }
+  if (commitResult.kind === 'waiting') {
+    return { disposition: 'defer', untilIso: commitResult.untilIso, reason: 'waiting_for_ticket' };
+  }
   // Recorded only after the durable transaction committed, so a rollback can
   // never over-count. Terminal replays were already counted on first commit.
   // LEVERAGE: pattern inbound-message-outcome-metric — same shape in unifiedInboundEmailQueueJobProcessor.ts
@@ -307,9 +342,15 @@ interface CommitResult {
   error?: string;
 }
 
+/** A mailbox owner's reply was put aside because its ticket may still be on its way. */
+interface WaitingResult {
+  kind: 'waiting';
+  untilIso: string;
+}
+
 type CoreCommitResult =
   | { terminalReplay: true; inbox: InboundEmailInboxRecord }
-  | { terminalReplay: false; kind: CommitResult['kind']; ticketId?: string; commentId?: string; reason?: string; error?: string };
+  | ({ terminalReplay: false } & (CommitResult | WaitingResult));
 
 async function runCommitPhase(params: {
   tenantId: string;
@@ -320,7 +361,7 @@ async function runCommitPhase(params: {
   inbox: InboundEmailInboxRecord;
   emailData: Parameters<typeof processInboundEmailInApp>[0]['emailData'];
   inboundAuthTrust: Parameters<typeof processInboundEmailInApp>[0]['inboundAuthTrust'];
-}): Promise<CommitResult> {
+}): Promise<CommitResult | WaitingResult> {
   const { trx, inbox, emailData } = params;
   const tenantId = params.tenantId;
   const providerId = inbox.provider_id;
@@ -422,6 +463,26 @@ async function runCommitPhase(params: {
       return { kind: 'replied', ticketId: result.ticketId, commentId: result.commentId };
     }
     case 'skipped': {
+      // Every claim counts as an attempt, so earlier attempts use up the waits. A row at the cap
+      // could never be claimed again: it ends as a skip instead of being dead-lettered.
+      const waitMs = result.ticketMayFollow && inbox.attempt_count < getDurableMaxAttempts()
+        ? nextTicketWaitMs(inbox.attempt_count - 1)
+        : null;
+      if (waitMs !== null) {
+        const until = new Date(Date.now() + waitMs);
+        const waiting = await transitionInbox(trx, {
+          tenant: tenantId,
+          inbox_id: params.inboxId,
+          token: String(inbox.lease_token),
+          version: Number(inbox.lease_version),
+          owner: params.owner,
+          status: 'retryable_failed',
+          nextAttemptAt: until,
+          errorDetails: { phase: 'commit', waitingForTicket: true },
+        });
+        if (!waiting) throw new Error('inbox_terminal_write_fence_lost');
+        return { kind: 'waiting', untilIso: until.toISOString() };
+      }
       const written = await transitionInbox(trx, {
         tenant: tenantId,
         inbox_id: params.inboxId,

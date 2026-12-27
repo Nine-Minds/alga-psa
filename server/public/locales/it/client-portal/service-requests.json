@@ -42,7 +42,8 @@
   "myRequests": {
     "title": "Le mie richieste",
     "browseServices": "Sfoglia servizi",
-    "empty": "Non hai ancora inviato richieste di servizio.",
+    "empty": "Nessuna richiesta di servizio da visualizzare.",
+    "unnamedRequest": "Richiesta senza nome",
     "columns": {
       "request": "Richiesta",
       "submitted": "Inviata",
@@ -61,7 +62,6 @@
     "noTicket": "Nessun ticket"
   },
   "submissionDetail": {
-    "backToMyRequests": "Torna a Le mie richieste",
     "statusSection": "Stato",
     "submittedAt": "Inviata: {{date}}",
     "submittedAnswersTitle": "Risposte inviate",

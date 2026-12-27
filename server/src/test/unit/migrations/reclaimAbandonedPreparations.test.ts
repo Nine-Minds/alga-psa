@@ -20,10 +20,15 @@ vi.mock('@alga-psa/db', () => ({
     table: () => {
       const criteria: Record<string, unknown> = {};
       const comparisons: Array<[string, string, unknown]> = [];
+      const empty: string[] = [];
       const builder: Record<string, unknown> = {
         where: (value: unknown, operator?: string, operand?: unknown) => {
           if (typeof value === 'string' && operator) comparisons.push([value, operator, operand]);
           else if (typeof value === 'object' && value) Object.assign(criteria, value);
+          return builder;
+        },
+        whereNull: (column: string) => {
+          empty.push(column);
           return builder;
         },
         // The query's own clauses decide what it claims, so the state filter and
@@ -31,6 +36,7 @@ vi.mock('@alga-psa/db', () => ({
         update: async (update: Record<string, unknown>) => {
           const matched = hoisted.jobs.filter((job) =>
             Object.entries(criteria).every(([column, value]) => job[column] === value)
+            && empty.every((column) => job[column] == null)
             && comparisons.every(([column, operator, operand]) =>
               operator === '<=' && (job[column] as Date).getTime() <= (operand as Date).getTime()));
           for (const job of matched) Object.assign(job, update);
@@ -146,6 +152,18 @@ describe('abandoned migration preparations', () => {
     expect(hoisted.jobs.map((job) => job.state)).toEqual(['pulling', 'connecting']);
   });
 
+  it('leaves a records import to its own maintenance, which queues it again', async () => {
+    const records_import = { recordType: 'clients', existing: 'skip' };
+    hoisted.jobs.push(
+      { migration_job_id: 'job-1', state: 'converting', updated_at: minutesAgo(600), records_import },
+      { migration_job_id: 'job-2', state: 'inspecting', updated_at: minutesAgo(600), records_import },
+      { migration_job_id: 'job-3', state: 'inspecting', updated_at: minutesAgo(600), records_import: null },
+    );
+
+    expect(await sweep()).toBe(1);
+    expect(hoisted.jobs.map((job) => job.state)).toEqual(['converting', 'inspecting', 'failed']);
+  });
+
   it('touches no other state', async () => {
     hoisted.jobs.push(
       { migration_job_id: 'job-1', state: 'uploaded', updated_at: minutesAgo(600) },
@@ -168,5 +186,14 @@ describe('abandoned migration preparations', () => {
       { schema: { hasColumn: async () => false } } as never, 'tenant-1',
     )).toBe(0);
     expect(hoisted.updates).toEqual([]);
+  });
+
+  it('works before the migration that adds records imports, without naming their column', async () => {
+    hoisted.jobs.push({ migration_job_id: 'job-1', state: 'converting', updated_at: minutesAgo(40), records_import: 'would not match' });
+    const { reclaimAbandonedPreparations } = await import('@/lib/migrations/migrationRunnerRecovery');
+    const before = {
+      schema: { hasColumn: async (_table: string, column: string) => column !== 'records_import' }, fn: { now: () => 'now()' },
+    } as never;
+    expect(await reclaimAbandonedPreparations(before, 'tenant-1')).toBe(1);
   });
 });

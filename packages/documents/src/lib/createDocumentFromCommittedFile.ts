@@ -228,6 +228,7 @@ export async function createDocumentFromCommittedFile(
           : options.opportunityId ? { id: options.opportunityId, type: 'opportunity' }
           : options.clientId ? { id: options.clientId, type: 'client' }
           : options.assetId ? { id: options.assetId, type: 'asset' }
+          : options.productId ? { id: options.productId, type: 'product' }
           : null;
 
         if (primaryEntity) {
@@ -283,13 +284,14 @@ export async function createDocumentFromCommittedFile(
           .andWhere('folder_path', resolvedFolderPath);
 
         const entityId = options.ticketId || options.projectTaskId || options.contractId
-          || options.opportunityId || options.clientId || options.assetId;
+          || options.opportunityId || options.clientId || options.assetId || options.productId;
         const entityType = options.ticketId ? 'ticket'
           : options.projectTaskId ? 'project_task'
           : options.contractId ? 'contract'
           : options.opportunityId ? 'opportunity'
           : options.clientId ? 'client'
           : options.assetId ? 'asset'
+          : options.productId ? 'product'
           : null;
 
         if (entityId && entityType) {
@@ -304,6 +306,8 @@ export async function createDocumentFromCommittedFile(
         // Silent failure — best-effort, never fails the upload
       }
     }
+    // Product files are internal, whatever the caller or the target folder says.
+    if (options.productId) isClientVisible = false;
     const document: IDocument = {
       document_id: uuidv4(),
       document_name: name,
@@ -421,6 +425,15 @@ export async function createDocumentFromCommittedFile(
         document_id: documentWithId.document_id,
         entity_id: options.opportunityId,
         entity_type: 'opportunity',
+        tenant
+      });
+    }
+
+    if (options.productId) {
+      associations.push({
+        document_id: documentWithId.document_id,
+        entity_id: options.productId,
+        entity_type: 'product',
         tenant
       });
     }

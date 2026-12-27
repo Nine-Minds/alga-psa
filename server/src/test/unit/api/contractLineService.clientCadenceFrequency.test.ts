@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * line must save, and must leave the stored frequency byte-identical.
  */
 
+vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 const withTransaction = vi.fn();
 const syncLinePeriods = vi.fn(async (..._args: any[]) => undefined);
 const syncLineIssuances = vi.fn(async (..._args: any[]) => undefined);
@@ -436,7 +437,11 @@ async function assignTemplateLine(options: {
         template_contract_id: 'template-contract-1',
         contract_id: 'live-contract-1',
       }));
+      builder.select = vi.fn(async () => []);
       return builder;
+    }
+    if (table === 'contracts') {
+      return { where: () => ({ first: async () => ({ owner_client_id: 'client-1' }) }) };
     }
     if (table === 'contract_template_lines') {
       const builder: any = {};

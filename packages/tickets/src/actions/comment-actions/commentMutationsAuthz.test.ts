@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createComment, updateComment, deleteComment, cancelScheduledComment, rescheduleScheduledComment } from './commentActions';
 import { summarizeTicketActivityHistory } from '../../lib/ticketChangeCounts';
 import { toggleCommentReaction, getCommentsReactionsBatch } from './commentReactionActions';
+import { publishTicketUpdate } from '../../lib/liveUpdates';
 import * as ticketAuthz from '../../lib/ticketRecordAuthorization';
 import { cancelScheduledJob, scheduleJobAt } from '@alga-psa/core';
 import { withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
@@ -110,7 +111,7 @@ vi.mock('../../lib/liveUpdates', () => ({ publishTicketUpdate: vi.fn(async () =>
 vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({
   getClientContactVisibilityContext: async () => ({
     effectiveTicketScope: 'contact', ticketScope: 'contact', contactId: 'contact-1', clientId: 'client-1',
-    visibleBoardIds: ['board-1'], grantedTicketProfileIds: [], isClientAdmin: false, visibilityGroupId: 'g',
+    visibleBoardIds: ['board-1'], grantedTicketProfileIds: [], isClientAdmin: false, visibilityGroupIds: ['g'],
   }),
 }));
 vi.mock('@alga-psa/shared/lib/tickets/responseState', () => ({
@@ -161,7 +162,7 @@ describe('comment mutations: client principals need record access to the owning 
     commentDelete.mockReset().mockImplementation(() => {
       writes.push({ table: 'comments', op: 'delete' });
     });
-    createTenantKnexMock.mockReset().mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
+    createTenantKnexMock.mockReset().mockResolvedValue({ knex: { raw: (sql: string) => sql }, tenant: 'tenant-1' });
     withTransactionMock.mockReset().mockImplementation(async (_k: any, cb: any) => cb(makeTrx()));
   });
 
@@ -438,6 +439,9 @@ describe('comment mutations: client principals need record access to the owning 
     it('toggleCommentReaction: allows an MSP user on an assigned ticket', async () => {
       ticketRow = { ...ownTicket, assigned_to: 'i-1' };
       await expect(toggleCommentReaction('c-1', '👍')).resolves.toEqual({ added: true });
+      expect(publishTicketUpdate).toHaveBeenLastCalledWith(expect.objectContaining({
+        updatedBy: { userId: 'i-1', displayName: 'Unknown User' },
+      }));
     });
   });
 
@@ -522,6 +526,7 @@ describe('comment mutations: client principals need record access to the owning 
           return target[prop];
         } });
       };
+      wrapped.raw = (sql: string) => sql;
       createTenantKnexMock.mockResolvedValue({ knex: wrapped, tenant: 'tenant-1' });
       await getCommentsReactionsBatch(['c-vis', 'c-hid']);
       expect(seen[0]).toEqual(['comment_id', ['c-vis']]);
@@ -668,7 +673,7 @@ describe('scheduled comment management: real ticket authorization plus authorshi
     ticketRow = ownTicket;
     commentRow = scheduledComment('i-1');
     hasPermissionMock.mockReset().mockResolvedValue(true);
-    createTenantKnexMock.mockReset().mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
+    createTenantKnexMock.mockReset().mockResolvedValue({ knex: { raw: (sql: string) => sql }, tenant: 'tenant-1' });
     withTransactionMock.mockReset().mockImplementation(async (_k: any, cb: any) => cb(makeTrx()));
     vi.mocked(cancelScheduledJob).mockReset().mockResolvedValue(true);
     vi.mocked(scheduleJobAt).mockReset().mockResolvedValue({ jobId: 'job-2' } as any);

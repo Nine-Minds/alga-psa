@@ -4,6 +4,7 @@ import { createTenantKnex, resolveEffectiveTimeZone, runWithTenant, withTransact
 import { TenantEmailService } from '@alga-psa/email';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { StorageProviderFactory } from '@alga-psa/storage';
+import { assertServableFile } from '@alga-psa/storage/productArtifacts';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { QUOTE_ACTIVITY_TYPES } from '../lib/quoteActivityTypes';
 import { loadQuoteAcceptance, type QuoteAcceptanceDetails } from '../lib/quoteAcceptance';
@@ -162,6 +163,7 @@ async function finalize(
     }
 
     const provider = await StorageProviderFactory.createProvider();
+    assertServableFile(stored);
     const pdfBuffer = await provider.download(stored.storage_path);
 
     const [tenantParty, locale] = await Promise.all([

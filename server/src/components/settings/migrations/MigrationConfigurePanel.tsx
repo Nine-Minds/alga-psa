@@ -1,5 +1,7 @@
 'use client';
 
+import { MigrationExclusions } from './MigrationRecordTypePicker';
+
 import { translateMigrationMessage } from './migrationMessages';
 
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -335,6 +337,8 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
         </p>
       </div>
 
+      <MigrationExclusions entries={details.excludedRecordTypes} />
+
       {hasTickets && (
         <section className="space-y-4 rounded-md border border-border p-4">
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.configure.tickets.title', { defaultValue: 'Tickets' })}</h4>
@@ -632,7 +636,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
           {isSaving ? (
             <span className="flex items-center gap-2">
               <Spinner size="sm" />
-              {t('importExport.migration.configure.saving', { defaultValue: 'Saving…' })}
+              {t('common:actions.saving')}
             </span>
           ) : (
             t('importExport.migration.configure.save', { defaultValue: 'Save configuration' })

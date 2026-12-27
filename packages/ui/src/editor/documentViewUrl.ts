@@ -1,4 +1,4 @@
-import { resolveDocumentServingPolicy } from '@alga-psa/core';
+import { resolveDocumentServingPolicy } from '@alga-psa/core/documentServingPolicy';
 
 export interface DocumentViewUrlInput {
   document_id?: string | null;

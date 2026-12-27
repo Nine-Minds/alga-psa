@@ -128,11 +128,28 @@ describe('QuickBooks Desktop mapping modules', () => {
     }
   });
 
-  it('loads payment terms as the Alga side of their tab', async () => {
-    const terms = await createQuickBooksDesktopMappingModule('payment_term').load({ realmId: null });
-    expect(terms.algaEntities.map((term) => term.id)).toEqual(['net_30', 'net_15', 'net_14', 'net_7', 'due_on_receipt', 'c69d9da2-d2d8-49d2-810f-a1b6076aed14']);
+  it('loads payment terms as the Alga side of their tab and preserves sort_order across Desktop and CSV', async () => {
+    const firstCustom = { id: 'c69d9da2-d2d8-49d2-810f-a1b6076aed14', name: 'Zeta 20', active: true, sortOrder: 1, rule: { kind: 'days', days: 20 } };
+    const secondCustom = { id: 'd79d9da2-d2d8-49d2-810f-a1b6076aed15', name: 'Alpha 45', active: true, sortOrder: 2, rule: { kind: 'days', days: 45 } };
+    const orderedCatalog = [
+      ...(await import('@alga-psa/shared/billingClients/paymentTermRules')).builtInTerms,
+      firstCustom,
+      secondCustom,
+    ];
+    actions.getMappingPaymentTerms.mockResolvedValue(orderedCatalog);
+
+    const desktopTerms = await createQuickBooksDesktopMappingModule('payment_term').load({ realmId: null });
+    expect(desktopTerms.algaEntities.map((term) => term.id)).toEqual([
+      'net_30', 'net_15', 'net_14', 'net_7', 'due_on_receipt', firstCustom.id, secondCustom.id,
+    ]);
     expect(actions.getExternalEntityMappings).toHaveBeenCalledWith({
       integrationType: 'quickbooks_desktop', algaEntityType: 'payment_term', externalRealmId: null
     });
+
+    const csvModule = createCsvMappingModules().find(module => module.algaEntityType === 'payment_term')!;
+    const csvTerms = await csvModule.load({ realmId: null });
+    expect(csvTerms.algaEntities.map((term) => term.id)).toEqual([
+      'net_30', 'net_15', 'net_14', 'net_7', 'due_on_receipt', firstCustom.id, secondCustom.id,
+    ]);
   });
 });

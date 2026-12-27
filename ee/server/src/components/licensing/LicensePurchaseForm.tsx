@@ -12,8 +12,9 @@ import {
   getAddLicensesPreviewAction,
   getPaymentMethodInfoAction,
   createCustomerPortalSessionAction,
-} from 'ee/server/src/lib/actions/license-actions';
-import { loadStripe, Stripe } from '@stripe/stripe-js';
+} from '@ee/lib/actions/license-actions';
+import type { Stripe } from '@stripe/stripe-js';
+import { loadStripe } from '@stripe/stripe-js/pure';
 import {
   EmbeddedCheckoutProvider,
   EmbeddedCheckout,
@@ -23,6 +24,8 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useTier } from 'server/src/context/TierContext';
+import { isBillingCustomerUnverified, NO_EXISTING_SUBSCRIPTION } from '../../lib/billingErrorCodes';
+import BillingCustomerUnverifiedNotice from './BillingCustomerUnverifiedNotice';
 
 interface LicensePurchaseFormProps {
   className?: string;
@@ -50,6 +53,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [customerUnverified, setCustomerUnverified] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
 
   // Confirmation modal state
@@ -128,6 +132,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
   // Handle purchase button click - show confirmation modal
   const handlePurchase = async () => {
     setError(null);
+    setCustomerUnverified(false);
     setLoading(true);
 
     try {
@@ -147,9 +152,15 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
 
         setShowConfirmModal(true);
         setLoading(false);
-      } else {
+      } else if (previewResult.errorCode === NO_EXISTING_SUBSCRIPTION) {
         // No existing subscription - go straight to checkout
         await processLicenseUpdate();
+      } else if (isBillingCustomerUnverified(previewResult)) {
+        setCustomerUnverified(true);
+        setLoading(false);
+      } else {
+        setError(t('subscriptionForm.errors.prepareUpdate', { defaultValue: 'Failed to prepare license update' }));
+        setLoading(false);
       }
     } catch (err) {
       console.error('Error preparing confirmation:', err);
@@ -171,6 +182,14 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
 
     try {
       const result = await addLicensesAction(additional);
+
+      if (isBillingCustomerUnverified(result)) {
+        setCustomerUnverified(true);
+        setShowConfirmModal(false);
+        setConfirmLoading(false);
+        setLoading(false);
+        return;
+      }
 
       if (!result.success || !result.data) {
         throw new Error(
@@ -226,7 +245,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
         <Card>
           <CardHeader>
             <CardTitle>
-              {t('subscriptionForm.checkout.title', { defaultValue: 'Complete Your Purchase' })}
+              {t('subscriptionForm.checkout.title', { defaultValue: 'Complete your purchase' })}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -282,7 +301,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ShoppingCart className="h-5 w-5" />
-              {t('subscriptionForm.title', { defaultValue: 'Manage License Subscription' })}
+              {t('subscriptionForm.title', { defaultValue: 'Manage license subscription' })}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -353,7 +372,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             ? tCommon('status.processing', { defaultValue: 'Processing...' })
             : isTrialing
               ? t('subscriptionForm.confirmation.confirm', { defaultValue: 'Confirm' })
-              : t('subscriptionForm.confirmation.confirmPayNow', { defaultValue: 'Confirm & Pay Now' })}
+              : t('subscriptionForm.confirmation.confirmPayNow', { defaultValue: 'Confirm & pay now' })}
         </Button>
       </div>
     );
@@ -362,7 +381,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
       <Dialog
         isOpen={showConfirmModal}
         onClose={() => setShowConfirmModal(false)}
-        title={t('subscriptionForm.confirmation.title', { defaultValue: 'Confirm License Update' })}
+        title={t('subscriptionForm.confirmation.title', { defaultValue: 'Confirm license update' })}
         footer={footer}
       >
           <p className="text-sm text-gray-600 mb-4">
@@ -376,7 +395,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             <div className="rounded-lg border p-4 bg-muted/50 space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">
-                  {t('subscriptionForm.confirmation.currentMonthlyCost', { defaultValue: 'Current Monthly Cost' })}
+                  {t('subscriptionForm.confirmation.currentMonthlyCost', { defaultValue: 'Current monthly cost' })}
                 </span>
                 <span className="font-semibold">
                   {getPerIntervalText(currentMonthlyCost, pricing?.currency, pricing?.interval)}
@@ -384,7 +403,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">
-                  {t('subscriptionForm.confirmation.currentLicenseCount', { defaultValue: 'Current License Count' })}
+                  {t('subscriptionForm.confirmation.currentLicenseCount', { defaultValue: 'Current license count' })}
                 </span>
                 <span className="font-semibold">
                   {t('shared.licenseCount', {
@@ -397,7 +416,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
               <div className="border-t pt-3">
                 <div className="flex justify-between items-center">
                   <span className="text-sm text-muted-foreground">
-                    {t('subscriptionForm.confirmation.newMonthlyCost', { defaultValue: 'New Monthly Cost' })}
+                    {t('subscriptionForm.confirmation.newMonthlyCost', { defaultValue: 'New monthly cost' })}
                   </span>
                   <span className="text-lg font-bold" style={{ color: 'rgb(var(--color-primary-600))' }}>
                     {getPerIntervalText(newMonthlyCost, pricing?.currency, pricing?.interval)}
@@ -405,7 +424,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
                 </div>
                 <div className="flex justify-between items-center mt-2">
                   <span className="text-sm text-muted-foreground">
-                    {t('subscriptionForm.confirmation.newLicenseCount', { defaultValue: 'New License Count' })}
+                    {t('subscriptionForm.confirmation.newLicenseCount', { defaultValue: 'New license count' })}
                   </span>
                   <span className="font-semibold">
                     {t('shared.licenseCount', {
@@ -417,7 +436,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
                 </div>
                 <div className="flex justify-between items-center mt-2">
                   <span className="text-sm font-semibold">
-                    {t('subscriptionForm.confirmation.monthlyIncrease', { defaultValue: 'Monthly Increase' })}
+                    {t('subscriptionForm.confirmation.monthlyIncrease', { defaultValue: 'Monthly increase' })}
                   </span>
                   <span className="font-bold" style={{ color: 'rgb(var(--color-primary-600))' }}>
                     {`+${getPerIntervalText(monthlyDifference, pricing?.currency, pricing?.interval)}`}
@@ -432,7 +451,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
                 <CreditCard className="h-5 w-5 text-gray-500" />
                 <div className="flex-1">
                   <p className="text-sm font-medium">
-                    {t('subscriptionForm.confirmation.paymentMethod', { defaultValue: 'Payment Method' })}
+                    {t('subscriptionForm.confirmation.paymentMethod', { defaultValue: 'Payment method' })}
                   </p>
                   <p className="text-xs text-gray-500">
                     {paymentMethod.card_brand.toUpperCase()} •••• {paymentMethod.card_last4}
@@ -510,7 +529,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ShoppingCart className="h-5 w-5" />
-            {t('subscriptionForm.title', { defaultValue: 'Manage License Subscription' })}
+            {t('subscriptionForm.title', { defaultValue: 'Manage license subscription' })}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -519,7 +538,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             <Alert variant="info" showIcon={false} className="mb-6">
               <AlertDescription>
                 <h3 className="text-sm font-medium mb-2">
-                  {t('subscriptionForm.usage.title', { defaultValue: 'Current License Usage' })}
+                  {t('subscriptionForm.usage.title', { defaultValue: 'Current license usage' })}
                 </h3>
                 <div className="flex items-center gap-2">
                   <div className="text-2xl font-bold">
@@ -536,6 +555,8 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
               </AlertDescription>
             </Alert>
           )}
+
+          {customerUnverified && <BillingCustomerUnverifiedNotice className="mb-4" />}
 
           {/* Error Display */}
           {error && (
@@ -629,11 +650,11 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             <Button
               id="purchase-licenses-button"
               onClick={handlePurchase}
-              disabled={loading || !pricing || additional < 1}
+              disabled={loading || !pricing || additional < 1 || customerUnverified}
               className="w-full"
             >
               {loading
-                ? t('subscriptionForm.actions.creatingCheckout', { defaultValue: 'Creating Checkout...' })
+                ? t('subscriptionForm.actions.creatingCheckout', { defaultValue: 'Creating checkout...' })
                 : t('subscriptionForm.actions.addLicenses', {
                     defaultValue: 'Add {{count}} {{licenseLabel}}',
                     count: additional,
@@ -645,7 +666,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             <div className="text-xs text-gray-500 space-y-1">
               <p>
                 • {t('subscriptionForm.info.addsToTotal', {
-                  defaultValue: 'Licenses are added to your current total. To reduce licenses, visit Account Management.',
+                  defaultValue: 'Licenses are added to your current total. To reduce licenses, visit Account management.',
                 })}
               </p>
               <p>

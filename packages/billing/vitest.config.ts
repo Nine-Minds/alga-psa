@@ -39,8 +39,10 @@ export default defineConfig({
       'src/lib/prepaidBalanceAlerts.test.ts',
       'src/lib/hourBlockExpiration.test.ts',
       'src/lib/contractRecurringShape.test.ts',
+      'src/lib/contractWizardBillingTiming.test.ts',
       'src/lib/taxRateApplicability.test.ts',
       'src/lib/currency/rateInput.test.ts',
+      'src/lib/invoiceAdjustmentAllocation.test.ts',
       'src/lib/billing/compute/**/*.test.ts',
       'src/lib/billing/pricing/**/*.test.ts',
       'src/lib/billing/ticketFixedFeeWindow.test.ts',
@@ -87,11 +89,14 @@ export default defineConfig({
       // coverage run that globs ../packages/**.
       'src/components/settings/billing/ServiceCatalogManager.rollout.contract.test.tsx',
       'src/components/settings/billing/DefaultTimeEntryServiceSettings.test.tsx',
+      'src/components/settings/billing/ProductDocumentsSection.test.tsx',
+      'src/components/settings/billing/CostRatesSettings.test.tsx',
       'src/components/settings/billing/DefaultPaymentTermsSettings.test.tsx',
       // The Billing → General tab reads the tenant settings once and shares the
       // result with its eight cards; listed here for the same reason as its
       // sibling card suites above.
       'src/components/settings/billing/DefaultBillingSettingsProvider.test.tsx',
+      'src/components/settings/billing/QuickAddService.taxSelection.test.tsx',
       'src/components/settings/billing/PriceChangeRolloutDialog.contract.test.tsx',
       // Multi-select bulk actions on the catalog and product lists — listed for
       // the same reason as the suites above.
@@ -142,6 +147,7 @@ export default defineConfig({
       'src/components/project-billing/projectBillingCurrency.test.tsx',
       // Ticket-level billed-time detail: snapshot aggregation, standard-template
       // bindings, and render parity — listed for the same reason as above.
+      'src/lib/invoiceQuantity.test.ts',
       'src/lib/adapters/invoiceAdapters.test.ts',
       // The quote view model its by-location bands are built from — its sibling
       // adapters were already listed, this one was only reached by the
@@ -167,6 +173,10 @@ export default defineConfig({
       // move/delete choice, and the create-from-template item override.
       'src/components/billing-dashboard/quotes/QuoteForm.locations.test.tsx',
       'src/components/billing-dashboard/quotes/QuoteDecisionLine.test.tsx',
+      'src/components/billing-dashboard/quotes/QuoteLineImage.test.tsx',
+      'src/components/billing-dashboard/quotes/QuoteExternalSourceLine.test.tsx',
+      // The quote page users open from the list (QuotesTab -> QuoteForm) for an imported quote.
+      'src/components/billing-dashboard/quotes/QuotesTab.externalOrder.test.tsx',
       // Timezone-safe date-only rendering: the renderer and field formatting
       // share one UTC-pinned formatter — listed for the same reason as above.
       'src/lib/invoice-template-ast/fieldFormatting.test.ts',
@@ -183,6 +193,9 @@ export default defineConfig({
       // Margins that repeat per page, and print scaling, likewise only exist on
       // paper: this one prints and measures where the ink landed.
       'src/lib/invoice-template-ast/printGeometry.pdf.test.ts',
+      // Document pictures on paper: embedded, or left out without their alt text.
+      'src/services/pdfDocumentImages.pdf.test.ts',
+      'src/services/quoteProductPages.pdf.test.ts',
       'src/lib/invoiceBundleComponents/**/*.test.ts',
       'src/lib/invoice-template-ast/react-renderer.test.tsx',
       // Template value wording (alga-2026-0003138): the shared formatter, the author's
@@ -255,6 +268,7 @@ export default defineConfig({
       'src/components/billing-dashboard/contracts/wizard-steps/ContractCreatedConfirmation.test.tsx',
       'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/ProductsStep.resumePricing.test.tsx',
       'src/components/billing-dashboard/service-configurations/HourlyServiceConfigPanel.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/ContractWizard.templateErrors.test.tsx',
       // Template saves must stay valid upserts on Citus distributed tables.

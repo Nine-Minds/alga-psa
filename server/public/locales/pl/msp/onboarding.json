@@ -9,8 +9,6 @@
       "invite": "Zaproś",
       "next": "Dalej",
       "retry": "Spróbuj ponownie",
-      "save": "Zapisz",
-      "saving": "Zapisywanie...",
       "skip": "Pomiń",
       "submit": "Wyślij"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Zakończ konfigurację",
-      "saving": "Zapisywanie...",
       "completing": "Kończenie..."
     },
     "shell": {
@@ -278,7 +275,7 @@
         "placeholder": "jan.kowalski@przyklad.pl"
       },
       "contactRole": {
-        "label": "Rola/Tytuł",
+        "label": "Rola/tytuł",
         "placeholder": "Kierownik IT"
       }
     },
@@ -351,7 +348,7 @@
           "label": "Miasto"
         },
         "stateProvince": {
-          "label": "Województwo/Region"
+          "label": "Województwo/region"
         },
         "postalCode": {
           "label": "Kod pocztowy"
@@ -398,6 +395,17 @@
     },
     "footer": {
       "note": "Wszystkie pola na tej stronie są wymagane, aby kontynuować."
+    },
+    "validation": {
+      "email": {
+        "required": "Adres e-mail jest wymagany",
+        "spacesOnly": "Adres e-mail nie może składać się wyłącznie ze spacji",
+        "noEmoji": "Adres e-mail nie może zawierać emoji",
+        "invalid": "Wprowadź prawidłowy adres e-mail",
+        "permanentBusiness": "Użyj stałego służbowego adresu e-mail",
+        "business": "Wprowadź prawidłowy służbowy adres e-mail",
+        "domain": "Wprowadź prawidłową domenę e-mail"
+      }
     }
   },
   "teamMembersStep": {
@@ -444,8 +452,6 @@
       "createdBadge": "Utworzony",
       "invitedBadge": "Zaproszony",
       "actions": {
-        "saving": "Zapisywanie...",
-        "save": "Zapisz",
         "sending": "Wysyłanie...",
         "sendInvite": "Wyślij zaproszenie"
       }
@@ -890,7 +896,7 @@
         }
       },
       "matrix": {
-        "title": "Matryca priorytetów ITIL (Wpływ × Pilność)",
+        "title": "Matryca priorytetów ITIL (wpływ × pilność)",
         "urgency": {
           "high": "Wysoka",
           "label": "Pilność",
@@ -916,7 +922,7 @@
         "explanation": {
           "impact": "Wpływ: Ilu użytkowników/funkcji biznesowych to dotyczy?",
           "urgency": "Pilność: Jak szybko należy to rozwiązać?",
-          "priority": "Priorytet: Automatycznie obliczany na podstawie matrycy Wpływ × Pilność powyżej."
+          "priority": "Priorytet: Automatycznie obliczany na podstawie matrycy wpływ × pilność powyżej."
         }
       }
     },

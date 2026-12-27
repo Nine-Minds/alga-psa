@@ -188,8 +188,8 @@ describe('ContractWizard template mode', () => {
       />,
     );
 
-    const timingSelect = () => screen.getByRole('combobox', { name: 'Billing Timing' });
-    const templateSelect = () => screen.getByRole('combobox', { name: 'Start From Template' });
+    const timingSelect = () => screen.getByRole('combobox', { name: 'Billing timing' });
+    const templateSelect = () => screen.getByRole('combobox', { name: 'Start from template' });
     expect(timingSelect()).toHaveValue(initial);
     expect(screen.getByText(/Default for fixed lines, which can bill in advance/)).toBeInTheDocument();
     fireEvent.change(timingSelect(), { target: { value: selected } });
@@ -197,9 +197,9 @@ describe('ContractWizard template mode', () => {
 
     await waitFor(() => expect(templateSelect()).toBeEnabled());
     fireEvent.change(templateSelect(), { target: { value: 't1' } });
-    const explanation = 'Each line keeps the billing timing set in the template. You can review it in Template Lines and Review & Create.';
+    const explanation = 'Each line keeps the billing timing set in the template. You can review it in Template lines and Review & create.';
     expect(screen.getByText(explanation)).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Billing Timing' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Billing timing' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Default for fixed lines, which can bill in advance/)).not.toBeInTheDocument();
 
     await waitFor(() => expect(templateSelect()).toBeEnabled());
@@ -235,12 +235,12 @@ describe('ContractWizard template mode', () => {
     fireEvent.click(screen.getByText('fill-rate'));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('button', { name: 'Finish Setup' });
+    await screen.findByRole('button', { name: 'Finish setup' });
 
     // A later view refresh no longer matches the entered edit, so the amount is missing again.
     view.lines[0].template_line_id = 'l2';
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Finish Setup' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish setup' }));
     expect(await screen.findByText(MISSING)).toBeInTheDocument();
     expect(mocks.createClientContractFromWizard).not.toHaveBeenCalled();
   });

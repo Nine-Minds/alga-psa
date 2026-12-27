@@ -1,5 +1,6 @@
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb } from '@alga-psa/db';
+import { normalizeEntraId } from './ownership';
 import type { EntraProviderAdapter } from './providers/types';
 import { filterEntraUsers, type EntraUserFilterOptions, type EntraUserFilterResult } from './sync/userFilterPipeline';
 import type { EntraSyncUser } from './sync/types';
@@ -11,17 +12,42 @@ export interface EntraUserFilterSettings { exclusionPatterns: string[] }
 // LEVERAGE: friction entra-shared-group-resolution — filter and portal entitlement now share this per-run cache.
 export class GroupMembershipResolver {
   private readonly groups = new Map<string, Promise<Set<string>>>();
+  private readonly normalizedGroups = new Map<string, Promise<Set<string>>>();
   constructor(private readonly input: { tenant: string; entraTenantId: string; adapter: EntraProviderAdapter; users?: EntraSyncUser[] }) {}
   members(groupId: string, membershipMode: 'direct' | 'transitive' = 'transitive'): Promise<Set<string>> {
-    const key = `${groupId}:${membershipMode}`;
+    const normalizedGroupId = normalizeEntraId(groupId) ?? groupId.trim();
+    const key = `${normalizedGroupId}:${membershipMode}`;
     let result = this.groups.get(key);
     if (!result) {
-      result = this.input.adapter.listSecurityGroupMemberIds({ tenant: this.input.tenant, managedTenantId: this.input.entraTenantId, groupId, membershipMode, users: this.input.users });
+      result = this.input.adapter.listSecurityGroupMemberIds({ tenant: this.input.tenant, managedTenantId: this.input.entraTenantId, groupId: groupId.trim(), membershipMode, users: this.input.users });
       this.groups.set(key, result);
     }
     return result;
   }
-  async isMember(groupId: string, userId: string, membershipMode: 'direct' | 'transitive' = 'transitive'): Promise<boolean> { return (await this.members(groupId, membershipMode)).has(userId); }
+  async isMember(groupId: string, userId: string, membershipMode: 'direct' | 'transitive' = 'transitive'): Promise<boolean> {
+    const normalizedUserId = normalizeEntraId(userId);
+    if (!normalizedUserId) {
+      return false;
+    }
+    const normalizedGroupId = normalizeEntraId(groupId) ?? groupId.trim();
+    const key = `${normalizedGroupId}:${membershipMode}`;
+    let normalizedPromise = this.normalizedGroups.get(key);
+    if (!normalizedPromise) {
+      normalizedPromise = this.members(groupId, membershipMode).then((memberIds) => {
+        const normalized = new Set<string>();
+        for (const memberId of memberIds) {
+          const normalizedMemberId = normalizeEntraId(memberId);
+          if (normalizedMemberId) {
+            normalized.add(normalizedMemberId);
+          }
+        }
+        return normalized;
+      });
+      this.normalizedGroups.set(key, normalizedPromise);
+    }
+    const normalizedMembers = await normalizedPromise;
+    return normalizedMembers.has(normalizedUserId);
+  }
 }
 export async function getEntraUserFilterSettings(tenant: string): Promise<EntraUserFilterSettings> {
   return runWithTenant(tenant, async () => {

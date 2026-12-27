@@ -124,4 +124,38 @@ describe('StorageService provenance', () => {
       size: 3,
     });
   });
+
+  /**
+   * The marker that tells product output from tenant content rides on the
+   * insert. Written by a second statement, a failure between the two would
+   * leave an unmarked artifact row — which a tenant data export would then
+   * carry as one of the tenant's own files.
+   */
+  it('writes the caller’s metadata with the file row itself', async () => {
+    createProviderMock.mockResolvedValue({
+      upload: vi.fn(async () => ({
+        path: 'tenant-1/files/package.amp',
+        size: 3,
+        mime_type: 'application/vnd.sqlite3',
+      })),
+    } as any);
+    createTenantKnexMock.mockResolvedValue({ knex: {} } as any);
+    fileCreateMock.mockResolvedValue({ file_id: 'file-1' } as any);
+    const updateMetadataMock = vi.mocked(FileStoreModel.updateMetadata);
+    updateMetadataMock.mockClear();
+
+    await StorageService.uploadStream('tenant-1', Readable.from([Buffer.from('abc')]), 'package.amp', {
+      mime_type: 'application/vnd.sqlite3',
+      uploaded_by_id: 'user-1',
+      size: 3,
+      origin: 'system-artifact',
+      metadata: { alga_artifact: 'tenant-export' },
+    });
+
+    expect(fileCreateMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ metadata: { alga_artifact: 'tenant-export' } })
+    );
+    expect(updateMetadataMock).not.toHaveBeenCalled();
+  });
 });

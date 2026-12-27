@@ -33,7 +33,7 @@ export interface ResolvedCommentAuthor {
 
 const UNKNOWN_AUTHOR: ResolvedCommentAuthor = {
   source: 'unknown',
-  displayName: 'Unknown User',
+  displayName: 'Unknown user',
   avatarKind: 'unknown',
   avatarUrl: null,
 };
@@ -95,7 +95,7 @@ export function resolveCommentAuthor(
   if (comment.user_id) {
     const user = options.userMap[comment.user_id];
     if (user) {
-      const displayName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unknown User';
+      const displayName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unknown user';
       return {
         source: 'user',
         displayName,
@@ -116,7 +116,7 @@ export function resolveCommentAuthor(
     if (contact) {
       return {
         source: 'contact',
-        displayName: contact.full_name || 'Unknown User',
+        displayName: contact.full_name || 'Unknown user',
         email: contact.email,
         contactId: contact.contact_id,
         avatarKind: 'contact',

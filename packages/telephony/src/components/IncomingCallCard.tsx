@@ -288,9 +288,9 @@ export function IncomingCallCard({
           </p>
         )}
 
-        {contact && !restricted && (
+        {(contact || client) && !restricted && (
           <div className="mt-3 space-y-3 border-t border-[rgb(var(--color-border-200))] pt-3 text-sm">
-            {contact.email && (
+            {contact?.email && (
               <p id={`${idPrefix}-contact-email`} className="truncate text-[rgb(var(--color-text-700))]">
                 {contact.email}
               </p>
@@ -344,7 +344,7 @@ export function IncomingCallCard({
                         disabled={!onOpenInteraction}
                         onClick={() => onOpenInteraction?.(interaction.id)}
                       >
-                        {interaction.type ? `${interaction.type}: ` : ''}
+                        {interaction.type ? `${interaction.isSystemType ? t(`telephony.incomingCall.types.${interaction.type.replace(/[: ]/g, '')}`, { defaultValue: interaction.type }) : interaction.type}: ` : ''}
                         {interaction.title}
                         <span className="ml-1 text-xs text-[rgb(var(--color-text-500))]">
                           {formatDate(interaction.date, { dateStyle: 'medium' })}

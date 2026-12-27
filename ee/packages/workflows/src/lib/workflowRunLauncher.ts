@@ -140,8 +140,16 @@ async function resolveVersionRecord(
 
 const isTriggerFireKeyDuplicateError = (error: unknown): boolean => {
   const candidate = error as { code?: string; constraint?: string } | null;
-  return candidate?.code === '23505' && candidate?.constraint === WORKFLOW_RUN_TRIGGER_FIRE_KEY_UNIQUE;
+  if (candidate?.code !== '23505' || typeof candidate.constraint !== 'string') {
+    return false;
+  }
+  return (
+    candidate.constraint === WORKFLOW_RUN_TRIGGER_FIRE_KEY_UNIQUE ||
+    candidate.constraint.startsWith(`${WORKFLOW_RUN_TRIGGER_FIRE_KEY_UNIQUE}_`)
+  );
 };
+
+export { buildEventTriggerFireKey } from './workflowEventTriggerFireKey';
 
 /**
  * Enforces the workflow's auto-pause setting after a failed run. Never throws:

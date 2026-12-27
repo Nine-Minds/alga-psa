@@ -115,6 +115,9 @@
       "audits": {
         "title": "Audits sur site",
         "detailTitle": "Audit sur site"
+      },
+      "serviceSummary": {
+        "title": "Synthèse de service"
       }
     }
   },

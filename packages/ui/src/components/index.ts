@@ -83,6 +83,8 @@ export * from './HybridThreadNode';
 export { default as HybridThreadNode } from './HybridThreadNode';
 export * from './IconPicker';
 export * from './FieldWarnings';
+export * from './FormActions';
+export { default as FormActions } from './FormActions';
 export * from './Input';
 export * from './NumericInput';
 export * from './InteractionIcon';

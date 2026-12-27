@@ -26,8 +26,61 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import * as Icons from 'lucide-react';
-import { ArrowLeft, Monitor, Redo2, Settings, Smartphone, Undo2, X } from 'lucide-react';
+import {
+  AlignLeft,
+  ArrowLeft,
+  Calendar,
+  CalendarClock,
+  CheckSquare,
+  ChevronDownSquare,
+  CircleDot,
+  Hash,
+  Info,
+  Laptop,
+  Link as LinkIcon,
+  ListChecks,
+  Mail,
+  Minus,
+  Monitor,
+  Paperclip,
+  Phone,
+  Redo2,
+  Rows3,
+  Settings,
+  Smartphone,
+  Square,
+  Star,
+  TextQuote,
+  Type,
+  Undo2,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+
+const PALETTE_ICON_MAP: Record<string, LucideIcon> = {
+  AlignLeft,
+  Calendar,
+  CalendarClock,
+  CheckSquare,
+  ChevronDownSquare,
+  CircleDot,
+  Hash,
+  Info,
+  Laptop,
+  Link: LinkIcon,
+  ListChecks,
+  Mail,
+  Minus,
+  Paperclip,
+  Phone,
+  Rows3,
+  Square,
+  Star,
+  TextQuote,
+  Type,
+  Users,
+};
 import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -1039,9 +1092,7 @@ function PaletteTile({
     id: `palette:${id}`,
     data: { kind: 'palette' },
   });
-  const Icon =
-    (Icons as unknown as Record<string, React.ComponentType<{ className?: string }>>)[icon] ??
-    Icons.Square;
+  const Icon = PALETTE_ICON_MAP[icon] ?? Square;
 
   return (
     <DesignerPaletteTile

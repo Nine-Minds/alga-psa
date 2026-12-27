@@ -1,0 +1,9 @@
+{
+  "name": "ee-integration-tests",
+  "projectType": "application",
+  "targets": {
+    "typecheck": {
+      "command": "vitest run --root ee/tests --config vitest.types.config.ts --typecheck.only"
+    }
+  }
+}

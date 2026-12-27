@@ -164,11 +164,13 @@ test('questionnaire mapping deletion is required by the Temporal readiness inven
 });
 
 test('tenant deletion regressions remain required in the Temporal readiness lane', () => {
-  const files = ['defaultTaxRate', 'workSchedule', 'teamsObservability', 'coManaged', 'servicePrincipals'].map(name =>
+  const files = ['algapayAdjustment', 'defaultTaxRate', 'workSchedule', 'teamsObservability', 'coManaged', 'servicePrincipals'].map(name =>
     `ee/temporal-workflows/src/activities/__tests__/${name}TenantDeletionOrder.test.ts`);
   files.push('ee/temporal-workflows/src/activities/__tests__/coManagedTenantDeletion.test.ts');
   const candidates = files.filter(file => isAdditionalWorkspaceTest(file, 'temporal-readiness'));
   assert.deepEqual(candidates, files);
+  const config = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  for (const file of files) assert.ok(config.includes(`'${file.replace('ee/temporal-workflows/', '')}'`), file);
   const collected = { runner: 'temporal-readiness', status: 'passed', files };
   assert.equal(inspect({ candidates, collections: [collected] }).status, 'passed');
   for (const missing of files) {
@@ -212,6 +214,30 @@ test('Entra tenant sync result recording executes in Temporal readiness', () => 
   assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
   const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
   assert.match(readinessConfig, /'src\/activities\/__tests__\/entra-sync-record-tenant-result\.test\.ts'/);
+  const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
+  assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
+  assert.equal(inspect({ candidates, collections: [{ runner: 'temporal-readiness', status: 'passed', files: [{ file: `/repo/${file}` }] }] }).status, 'passed');
+});
+
+test('Entra sync mapping guard propagation executes in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/activities/__tests__/entra-sync-mapping-guard.test.ts';
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
+  const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  assert.match(readinessConfig, /'src\/activities\/__tests__\/entra-sync-mapping-guard\.test\.ts'/);
+  const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
+  assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
+  assert.equal(inspect({ candidates, collections: [{ runner: 'temporal-readiness', status: 'passed', files: [{ file: `/repo/${file}` }] }] }).status, 'passed');
+});
+
+test('Entra directory-planned sync workflows execute in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/workflows/__tests__/entra-directory-sync-workflows.test.ts';
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
+  const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  assert.match(readinessConfig, /'src\/workflows\/__tests__\/entra-directory-sync-workflows\.test\.ts'/);
   const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
   assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
   assert.equal(inspect({ candidates, collections: [{ runner: 'temporal-readiness', status: 'passed', files: [{ file: `/repo/${file}` }] }] }).status, 'passed');

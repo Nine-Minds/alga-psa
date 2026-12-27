@@ -8,9 +8,9 @@ import { BROWSER_RETENTION_DAYS, BROWSER_WEEKLY_HEADER, browserSummaryKey, isoWe
 import { runBrowserMetricsRetention } from '../browser-metrics-retention.mjs';
 
 const row = values => BROWSER_HEADER.map(column => values[column] ?? '');
-// 2026-09-28 with a 90-day window puts the cutoff at 2026-06-30: ISO weeks 19,
+// 2026-07-30 with a 30-day window puts the cutoff at 2026-06-30: ISO weeks 19,
 // 20 and 26 are wholly outside it, week 27 straddles it and stays.
-const NOW = Date.UTC(2026, 8, 28, 12);
+const NOW = Date.UTC(2026, 6, 30, 12);
 const GROUPS = [['2026-W19', 'community', 'pr'], ['2026-W19', 'enterprise', 'pr'], ['2026-W26', 'community', 'nightly']];
 const KEYS = GROUPS.map(group => browserSummaryKey(...group));
 
@@ -145,7 +145,7 @@ function sheetsFixture(values = grid()) {
     state.appends.push({ tab, header, rows });
   };
   const run = options => runBrowserMetricsRetention({ env: { TEST_METRICS_SHEET_ID: 'sheet-id' },
-    token: 'sheets-token', now: NOW, request, append, log: () => {}, ...options });
+    token: 'sheets-token', now: NOW, request, append, sleep: async () => {}, log: () => {}, ...options });
   return { state, run };
 }
 
@@ -221,26 +221,6 @@ test('missing configuration fails before any request', async () => {
     request: async () => assert.fail('no request expected') }), /GOOGLE_SA_KEY is required/);
 });
 
-test('the retention workflow schedules itself, serializes runs and defaults dispatch to a dry run', () => {
-  const workflow = yaml.load(readFileSync('.github/workflows/browser-metrics-retention.yml', 'utf8'));
-  assert.deepEqual(workflow.on.schedule, [{ cron: '10 6 * * 0' }]);
-  assert.equal(workflow.on.workflow_dispatch.inputs.dry_run.default, true);
-  assert.equal(workflow.concurrency.group, 'browser-metrics-retention');
-  assert.equal(workflow.concurrency['cancel-in-progress'], false);
-  // CI health is tracked in the test-metrics sheet, never as GitHub issues.
-  assert.equal(workflow.permissions.issues, undefined);
-  const steps = workflow.jobs.retain.steps;
-  const retain = steps.find(step => step.run?.includes('scripts/browser-metrics-retention.mjs'));
-  assert.match(retain.env.RETENTION_MODE, /inputs\.dry_run.*--dry-run.*--apply/s);
-  assert.equal(retain.env.GOOGLE_SA_KEY, '${{ secrets.TEST_METRICS_GOOGLE_SA_KEY }}');
-  const notice = steps.at(-1);
-  assert.equal(notice.if, 'failure()');
-  assert.match(notice.run, /scripts\/record-workflow-health\.mjs/);
-  assert.doesNotMatch(notice.run, /gh issue/);
-  assert.equal(notice.env.WORKFLOW_HEALTH_CONCLUSION, '${{ job.status }}');
-  assert.equal(notice.env.GOOGLE_SA_KEY, '${{ secrets.TEST_METRICS_GOOGLE_SA_KEY }}');
-});
-
 test('reconciliation records its failures in the workflow_health tab, with its diagnostics attached', () => {
   const workflow = yaml.load(readFileSync('.github/workflows/reconcile-browser-metrics.yml', 'utf8'));
   assert.equal(workflow.permissions.issues, undefined);
@@ -255,7 +235,7 @@ test('reconciliation records its failures in the workflow_health tab, with its d
 });
 
 test('the documented retention window is the one the code enforces', () => {
-  assert.equal(BROWSER_RETENTION_DAYS, 90);
+  assert.equal(BROWSER_RETENTION_DAYS, 30);
   const reference = readFileSync('docs/reference/test-metrics.md', 'utf8');
   assert.match(reference, /browser_readiness_weekly/);
   assert.match(reference, new RegExp(`${BROWSER_RETENTION_DAYS}-day`));

@@ -266,4 +266,126 @@ describe('buildEntraMappingPreview', () => {
       mappedClientId: null,
     });
   });
+
+  it('S13 (F007): preserves all active sibling mappings for a shared directory without collapsing by managed_tenant_id', async () => {
+    mockDiscoveryQueries({
+      managedTenants: [
+        createManagedTenantRow({
+          managed_tenant_id: 'managed-shared',
+          entra_tenant_id: 'entra-shared',
+          display_name: 'Shared Holding Corp',
+          primary_domain: 'shared.example.test',
+        }),
+      ],
+      clients: [
+        {
+          client_id: 'client-b',
+          client_name: 'Beta Division',
+          url: null,
+          properties: null,
+          billing_email: null,
+        },
+        {
+          client_id: 'client-a',
+          client_name: 'Alpha Division',
+          url: null,
+          properties: null,
+          billing_email: null,
+        },
+      ],
+      activeMappings: [
+        {
+          mapping_id: 'map-b',
+          managed_tenant_id: 'managed-shared',
+          client_id: 'client-b',
+          mapping_state: 'mapped',
+          partition_criteria: {
+            version: 1,
+            groupIds: [],
+            emailDomains: ['beta.example.test'],
+            upnSuffixes: [],
+            departments: [],
+            companyNames: [],
+          },
+          deactivate_excluded_contacts: true,
+          revision: 3,
+          client_portal_entra_provisioning_mode: 'workflow_managed',
+          client_portal_entitlement_group_id: 'grp-beta',
+          client_portal_entitlement_membership_mode: 'transitive',
+          client_portal_default_role_name: 'Beta User',
+          client_portal_workflow_target: 'wf-beta',
+          client_portal_workflow_config: { tier: 'pro' },
+        },
+        {
+          mapping_id: 'map-a',
+          managed_tenant_id: 'managed-shared',
+          client_id: 'client-a',
+          mapping_state: 'mapped',
+          partition_criteria: {
+            version: 1,
+            groupIds: ['grp-alpha-part'],
+            emailDomains: [],
+            upnSuffixes: [],
+            departments: ['ops'],
+            companyNames: [],
+          },
+          deactivate_excluded_contacts: false,
+          revision: 3,
+          client_portal_entra_provisioning_mode: 'built_in',
+          client_portal_entitlement_group_id: 'grp-alpha',
+          client_portal_entitlement_membership_mode: 'transitive',
+          client_portal_default_role_name: 'Alpha User',
+          client_portal_workflow_target: null,
+          client_portal_workflow_config: null,
+        },
+      ],
+    });
+
+    const { buildEntraMappingPreview } = await import('@ee/lib/integrations/entra/mapping/mappingPreviewService');
+    const result = await buildEntraMappingPreview('tenant-preview');
+
+    expect(result.unmatched).toHaveLength(1);
+    const tenantPreview = result.unmatched[0];
+    expect(tenantPreview.existingMappings).toHaveLength(2);
+    expect(tenantPreview.existingMappings[0]).toMatchObject({
+      mappingId: 'map-a',
+      clientId: 'client-a',
+      clientName: 'Alpha Division',
+      mappingState: 'mapped',
+      deactivateExcludedContacts: false,
+      revision: 3,
+      partitionCriteria: {
+        version: 1,
+        groupIds: ['grp-alpha-part'],
+        emailDomains: [],
+        upnSuffixes: [],
+        departments: ['ops'],
+        companyNames: [],
+      },
+      clientPortalEntraProvisioningMode: 'built_in',
+      clientPortalEntitlementGroupId: 'grp-alpha',
+      clientPortalDefaultRoleName: 'Alpha User',
+    });
+    expect(tenantPreview.existingMappings[1]).toMatchObject({
+      mappingId: 'map-b',
+      clientId: 'client-b',
+      clientName: 'Beta Division',
+      mappingState: 'mapped',
+      deactivateExcludedContacts: true,
+      revision: 3,
+      partitionCriteria: {
+        version: 1,
+        groupIds: [],
+        emailDomains: ['beta.example.test'],
+        upnSuffixes: [],
+        departments: [],
+        companyNames: [],
+      },
+      clientPortalEntraProvisioningMode: 'workflow_managed',
+      clientPortalEntitlementGroupId: 'grp-beta',
+      clientPortalDefaultRoleName: 'Beta User',
+      clientPortalWorkflowTarget: 'wf-beta',
+      clientPortalWorkflowConfig: { tier: 'pro' },
+    });
+  });
 });

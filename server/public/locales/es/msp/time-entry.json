@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "Ver",
-      "back": "Atrás",
-      "save": "Guardar entrada",
-      "saveGeneric": "Guardar",
-      "saving": "Guardando...",
       "cancel": "Cancelar",
       "reset": "Restablecer",
       "delete": "Eliminar",
@@ -154,7 +150,8 @@
       "durationSameDay": "La duración debe terminar el mismo día",
       "endSameDay": "La hora de finalización debe ser el mismo día que la hora de inicio",
       "invalidTimeRange": "Introduzca un rango de tiempo válido",
-      "billableExceedsDuration": "La duración facturable no puede superar la duración total"
+      "billableExceedsDuration": "La duración facturable no puede superar la duración total",
+      "servicesLoadFailed": "No se pudieron cargar los servicios. Cierre esto e inténtelo de nuevo."
     },
     "serviceSource": {
       "task": "Predeterminado de la tarea",
@@ -284,7 +281,7 @@
       "rejectionReason": "Ingrese el motivo del rechazo"
     },
     "confirm": {
-      "reject": "Confirmar Rechazar",
+      "reject": "Confirmar rechazar",
       "changes": "Confirmar cambios"
     }
   },
@@ -321,7 +318,10 @@
     },
     "reverseApproval": {
       "reason": "Aprobación revocada por el gerente",
-      "error": "No se pudo revertir la aprobación: {{error}}"
+      "error": "No se pudo revertir la aprobación: {{error}}",
+      "unknownError": "Error desconocido",
+      "confirmNamed": "¿Está seguro de que desea revertir la aprobación de esta hoja de horas de {{name}}?",
+      "confirm": "¿Está seguro de que desea revertir la aprobación de esta hoja de horas?"
     },
     "bulk": {
       "actionBar": {
@@ -473,6 +473,7 @@
     "timeEntry": {
       "notFoundRefresh": "No se encontró la entrada de tiempo. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
       "serviceRequired": "Seleccione un servicio antes de guardar esta entrada de tiempo.",
+      "operationalNoBilling": "Su tiempo se registra sin servicio ni datos de facturación. Actualice la página e inténtelo de nuevo.",
       "alreadyInvoiced": "Esta entrada de tiempo ya se ha facturado y no se puede modificar.",
       "workItemTypeUnsupported": "El tipo de elemento de trabajo seleccionado no se admite en las entradas de tiempo.",
       "bucketUpdateFailed": "No se puede actualizar el consumo de la bolsa de horas para esta entrada de tiempo. Actualice la página e inténtelo de nuevo.",
@@ -581,6 +582,17 @@
     "reflectionLabel": "Gestión de hojas de horas",
     "delegationDisabledPrefix": "El registro de tiempo delegado está deshabilitado actualmente. Active el indicador de función",
     "delegationDisabledSuffix": "para editar las hojas de horas de otros usuarios."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "No se pudo guardar la entrada de tiempo. Inténtelo de nuevo.",
+    "deleteFailed": "No se pudo eliminar la entrada de tiempo. Inténtelo de nuevo.",
+    "addTitle": "Agregar nueva entrada de tiempo para {{name}}",
+    "editTitle": "Editar entrada de tiempo de {{name}}",
+    "viewTitle": "Ver entrada de tiempo de {{name}}",
+    "deleteConfirm": "¿Está seguro de que desea eliminar esta entrada de tiempo?",
+    "discardTitle": "Descartar cambios",
+    "discardConfirm": "Tiene cambios sin guardar. ¿Seguro que quiere descartarlos?",
+    "discard": "Descartar"
   },
   "stopwatch": {
     "pausedNotice_one": "{{active}} registrado en {{count}} segmento (en pausa {{paused}})",

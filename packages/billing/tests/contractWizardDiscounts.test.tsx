@@ -219,7 +219,7 @@ describe('ContractWizard contract-wide discounts', () => {
     fireEvent.change(document.getElementById('wizard-discount-start-date') as HTMLInputElement, {
       target: { value: '2026-09-01' },
     });
-    await click(user, 'Add Discount');
+    await click(user, 'Add discount');
   };
 
   it('submits a discount authored on the review step when setup is finished', async () => {

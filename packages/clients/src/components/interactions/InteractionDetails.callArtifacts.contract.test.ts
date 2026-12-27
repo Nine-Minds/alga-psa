@@ -18,8 +18,9 @@ describe('InteractionDetails call artifacts section', () => {
     expect(source).toContain('interactions.callArtifacts.downloadRecording');
   });
 
-  it('T173 renders the section only when the interaction has artifacts', () => {
-    expect(source).toContain('{callArtifacts.length > 0 && (');
+  it('T173 renders the section only when the interaction has artifacts or withheld ones', () => {
+    expect(source).toContain('{(callArtifacts.length > 0 || callMediaWithheld) && (');
     expect(source).toContain('setCallArtifacts([])');
+    expect(source).toContain('interactions.callArtifacts.withheld');
   });
 });

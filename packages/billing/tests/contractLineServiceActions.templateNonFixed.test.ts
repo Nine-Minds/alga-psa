@@ -40,6 +40,7 @@ const trx: any = (table: string) => makeBuilder(table);
 trx.fn = { now: () => 'now' };
 trx.transaction = async (cb: (t: any) => unknown) => cb(trx);
 
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: trx }),
   tenantDb: (connection: any) => ({ table: (table: string) => connection(table) }),

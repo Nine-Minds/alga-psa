@@ -922,7 +922,7 @@ export const listDattoRmmComponents = withAdvancedAssetsAccess(async (
   try {
     const client = await buildDattoClientForTenant(tenant);
     if (!client) {
-      return { success: false, error: 'Datto RMM is not connected. Save the credentials and run Test Connection first.' };
+      return { success: false, error: 'Datto RMM is not connected. Save the credentials and run Test connection first.' };
     }
 
     const components = await client.listComponents();

@@ -293,7 +293,7 @@ export const getAlgaPayOperationsOverviewAction = withAuth(
 
     const parsed = overviewInputSchema.safeParse(input ?? {});
     if (!parsed.success) {
-      return actionError('Invalid operations query parameters.', `${KEY_PREFIX}.invalidInput`);
+      return actionError('Invalid operations query parameters.', `${KEY_PREFIX}.invalidQuery`);
     }
 
     const { knex } = await createTenantKnex();
@@ -336,13 +336,13 @@ export const getAlgaPayInvoiceTimelineAction = withAuth(
     if (!perms.canReadOperations) {
       return permissionError(
         'Permission denied: invoice or billing read access is required.',
-        `${KEY_PREFIX}.permissionDenied`,
+        `${KEY_PREFIX}.readPermissionDenied`,
       );
     }
 
     const parsedId = invoiceIdSchema.safeParse(invoiceId);
     if (!parsedId.success) {
-      return actionError('Invalid invoice identifier.', `${KEY_PREFIX}.invalidInput`);
+      return actionError('Invalid invoice identifier.', `${KEY_PREFIX}.invalidInvoice`);
     }
 
     const { knex } = await createTenantKnex();
@@ -405,7 +405,7 @@ export const resolveAlgaPayReviewDiscrepancyAction = withAuth(
     if (!parsed.success) {
       return actionError(
         'Provide a resolution note before resolving this discrepancy.',
-        `${KEY_PREFIX}.invalidInput`,
+        `${KEY_PREFIX}.resolutionNoteRequired`,
       );
     }
 
@@ -428,7 +428,7 @@ export const resolveAlgaPayReviewDiscrepancyAction = withAuth(
         .first();
 
       if (!existing) {
-        errorResult = actionError('Reconciliation discrepancy not found.', `${KEY_PREFIX}.notFound`);
+        errorResult = actionError('Reconciliation discrepancy not found.', `${KEY_PREFIX}.discrepancyNotFound`);
         return;
       }
 
@@ -462,7 +462,7 @@ export const resolveAlgaPayReviewDiscrepancyAction = withAuth(
           if (narrowing.narrowed) {
             errorResult = permissionError(
               'Permission denied: you do not have access to this discrepancy.',
-              `${KEY_PREFIX}.clientScopeDenied`,
+              `${KEY_PREFIX}.discrepancyAccessDenied`,
             );
             return;
           }
@@ -472,7 +472,7 @@ export const resolveAlgaPayReviewDiscrepancyAction = withAuth(
         if (narrowing.narrowed) {
           errorResult = permissionError(
             'Permission denied: you do not have access to tenant-wide discrepancies.',
-            `${KEY_PREFIX}.clientScopeDenied`,
+            `${KEY_PREFIX}.tenantDiscrepancyAccessDenied`,
           );
           return;
         }
@@ -537,7 +537,7 @@ export const resolveAlgaPayReviewDiscrepancyAction = withAuth(
 
     if (errorResult) return errorResult;
     if (!resolvedRow) {
-      return actionError('Failed to resolve reconciliation discrepancy.', `${KEY_PREFIX}.failed`);
+      return actionError('Failed to resolve reconciliation discrepancy.', `${KEY_PREFIX}.resolveFailed`);
     }
 
     const row = resolvedRow as AlgapayReconciliationDiscrepancyRow;
@@ -644,7 +644,7 @@ export const refundAlgaPayPaymentAction = withAuth(
         }>('invoice_id', 'client_id', 'invoice_number', 'currency_code');
 
       if (!invoice) {
-        errorResult = actionError('Invoice not found.', `${KEY_PREFIX}.notFound`);
+        errorResult = actionError('Invoice not found.', `${KEY_PREFIX}.invoiceNotFound`);
         return;
       }
 
@@ -862,7 +862,7 @@ export const refundAlgaPayPaymentAction = withAuth(
 
     if (errorResult) return errorResult;
     if (!refundResult) {
-      return actionError('Refund could not be queued.', `${KEY_PREFIX}.failed`);
+      return actionError('Refund could not be queued.', `${KEY_PREFIX}.refundFailed`);
     }
 
     if (connectionIdToDispatch) {

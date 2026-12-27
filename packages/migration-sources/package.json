@@ -11,6 +11,10 @@
     "./framework": {
       "types": "./src/framework.ts",
       "import": "./src/framework.ts"
+    },
+    "./transport": {
+      "types": "./src/transport.ts",
+      "import": "./src/transport.ts"
     }
   },
   "scripts": {

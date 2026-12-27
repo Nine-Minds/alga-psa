@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "Visualizar",
-      "back": "Voltar",
-      "save": "Salvar entrada",
-      "saveGeneric": "Salvar",
-      "saving": "Salvando...",
       "cancel": "Cancelar",
       "reset": "Reiniciar",
       "delete": "Excluir",
@@ -33,7 +29,7 @@
       "copyToAnotherDay": "Copiar para outro dia",
       "viewDetails": "Ver detalhes",
       "manageTimePeriods": "Gerenciar períodos de tempo",
-      "selectWorkItem": "Selecione Item de Trabalho",
+      "selectWorkItem": "Selecione item de trabalho",
       "clearFilter": "Limpar filtro",
       "remove": "Remover",
       "clear": "Limpar"
@@ -73,8 +69,8 @@
       "all": "Todos os tipos",
       "ticket": "Ticket",
       "tickets": "Tickets",
-      "projectTask": "Tarefa do Projeto",
-      "projectTasks": "Tarefas do Projeto",
+      "projectTask": "Tarefa do projeto",
+      "projectTasks": "Tarefas do projeto",
       "interaction": "Interação",
       "interactions": "Interações",
       "adHocEntry": "Entrada ad hoc",
@@ -154,7 +150,8 @@
       "durationSameDay": "A duração deve terminar no mesmo dia",
       "endSameDay": "O horário de término deve ser no mesmo dia do horário de início",
       "invalidTimeRange": "Insira um intervalo de tempo válido",
-      "billableExceedsDuration": "A duração faturável não pode exceder a duração total"
+      "billableExceedsDuration": "A duração faturável não pode exceder a duração total",
+      "servicesLoadFailed": "Não foi possível carregar os serviços. Feche isto e tente novamente."
     },
     "serviceSource": {
       "task": "Padrão da tarefa",
@@ -237,7 +234,7 @@
     "sections": {
       "summary": "Resumo",
       "breakdownByWorkItemType": "Divisão por tipo de item de trabalho",
-      "dailyBreakdown": "Repartição Diária",
+      "dailyBreakdown": "Repartição diária",
       "detailedEntries": "Entradas de tempo detalhadas",
       "comments": "Comentários",
       "timeEntryDetails": "Detalhes de entrada de tempo"
@@ -321,7 +318,10 @@
     },
     "reverseApproval": {
       "reason": "Aprovação revertida pelo gerente",
-      "error": "Falha ao reverter a aprovação: {{error}}"
+      "error": "Falha ao reverter a aprovação: {{error}}",
+      "unknownError": "Erro desconhecido",
+      "confirmNamed": "Tem certeza de que deseja reverter a aprovação desta planilha de horas de {{name}}?",
+      "confirm": "Tem certeza de que deseja reverter a aprovação desta planilha de horas?"
     },
     "bulk": {
       "actionBar": {
@@ -401,7 +401,7 @@
       "workItem": "Item de trabalho",
       "timeEntry": "Entrada de tempo",
       "duration": "Duração",
-      "billableDuration": "Duração Faturável",
+      "billableDuration": "Duração faturável",
       "actions": "Ações"
     },
     "dayGroup": {
@@ -473,6 +473,7 @@
     "timeEntry": {
       "notFoundRefresh": "Lançamento de horas não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",
       "serviceRequired": "Selecione um serviço antes de salvar este lançamento de horas.",
+      "operationalNoBilling": "Seu tempo é registrado sem serviço nem dados de faturamento. Atualize a página e tente novamente.",
       "alreadyInvoiced": "Este lançamento de horas já foi faturado e não pode ser alterado.",
       "workItemTypeUnsupported": "O tipo de item de trabalho selecionado não é compatível com lançamentos de horas.",
       "bucketUpdateFailed": "Não é possível atualizar o consumo do banco de horas para este lançamento de horas. Atualize a página e tente novamente.",
@@ -581,6 +582,17 @@
     "reflectionLabel": "Gerenciamento de planilhas de horas",
     "delegationDisabledPrefix": "O lançamento de horas delegado está desabilitado no momento. Ative a sinalização de recurso",
     "delegationDisabledSuffix": "para editar as planilhas de horas de outros usuários."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Falha ao salvar o lançamento de horas. Tente novamente.",
+    "deleteFailed": "Falha ao excluir o lançamento de horas. Tente novamente.",
+    "addTitle": "Adicionar novo lançamento de horas para {{name}}",
+    "editTitle": "Editar lançamento de horas de {{name}}",
+    "viewTitle": "Ver lançamento de horas de {{name}}",
+    "deleteConfirm": "Tem certeza de que deseja excluir este lançamento de horas?",
+    "discardTitle": "Descartar alterações",
+    "discardConfirm": "Você tem alterações não salvas. Tem certeza de que deseja descartá-las?",
+    "discard": "Descartar"
   },
   "stopwatch": {
     "pausedNotice_one": "{{active}} registrado em {{count}} segmento (pausado {{paused}})",

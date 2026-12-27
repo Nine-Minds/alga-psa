@@ -231,29 +231,28 @@ describe('AlgaPayPaymentsTab (S12)', () => {
     },
   );
 
-  it('renders pending_requirements with verification state, requirement items, and resume verification action', async () => {
-    actionsMock.getAlgaPayConnectionStatusAction.mockResolvedValue(
-      makeConnection({
-        status: 'pending_requirements',
-        verificationState: 'pending',
-        pendingRequirements: ['bank_account', 'tax_id'],
-        usable: false,
-        canReauthorize: true,
-      }),
-    );
+  it('opens recovery, checks status and refreshes readiness for the pending connection', async () => {
+    const pending = makeConnection({
+      status: 'pending_requirements',
+      verificationState: 'unverified',
+      pendingRequirements: ['bank_account', 'tax_id'],
+      usable: false,
+      canReauthorize: true,
+    });
+    actionsMock.getAlgaPayConnectionStatusAction.mockResolvedValue(pending);
+    actionsMock.pollAlgaPayConnectionAction.mockResolvedValue(pending);
+    actionsMock.refreshAlgaPayConnectionAction.mockResolvedValue(makeConnection());
     actionsMock.reauthorizeAlgaPayConnectionAction.mockResolvedValue({
       status: 'pending_requirements',
       approval: {
-        approvalUrl: 'https://onboard.algapay.example/resume/req1',
+        approvalUrl: 'http://127.0.0.1:14335/approve/fixture',
         expiresAt: '2026-12-13T22:00:00Z',
       },
     });
 
     render(<AlgaPayPaymentsTab />);
 
-    await waitFor(() => {
-      expect(screen.getByText('Pending verification')).toBeInTheDocument();
-    });
+    expect(await screen.findByText('Additional verification required')).toBeInTheDocument();
     expect(screen.getByText('Connect a settlement bank account')).toBeInTheDocument();
     expect(screen.getByText('Verify tax identification details')).toBeInTheDocument();
 
@@ -265,9 +264,32 @@ describe('AlgaPayPaymentsTab (S12)', () => {
       });
       expect(screen.getByRole('link', { name: /Open AlgaPay approval/i })).toHaveAttribute(
         'href',
-        'https://onboard.algapay.example/resume/req1',
+        'http://127.0.0.1:14335/approve/fixture',
       );
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Check status', exact: true }));
+    await waitFor(() => {
+      expect(actionsMock.pollAlgaPayConnectionAction).toHaveBeenCalledWith({ connectionId: CONN_UUID });
+      expect(screen.queryByRole('link', { name: /Open AlgaPay approval/i })).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Additional verification required')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }));
+    await waitFor(() => {
+      expect(actionsMock.refreshAlgaPayConnectionAction).toHaveBeenCalledWith({ connectionId: CONN_UUID });
+      expect(screen.getByText('Ready', { exact: true })).toBeInTheDocument();
+    });
+  });
+
+  it('shows submitted verification under review without prompting for reauthorization', async () => {
+    actionsMock.getAlgaPayConnectionStatusAction.mockResolvedValue(
+      makeConnection({ status: 'pending_requirements', verificationState: 'pending', pendingRequirements: [], usable: false }),
+    );
+
+    render(<AlgaPayPaymentsTab />);
+
+    expect(await screen.findByText('Verification under review')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refresh status' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Resume verification' })).not.toBeInTheDocument();
   });
 
   it('renders ready state with non-USD fee schedule (EUR + explicit zero vs null), JPY zero-decimal currency, merchant console link, and disconnect confirmation dialog', async () => {

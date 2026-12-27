@@ -49,6 +49,7 @@ const clientRows = Array.from({ length: 12 }, (_, i) => ({
 const prefValues: Record<string, unknown> = { contacts_page_size: 25 };
 // Test knobs: a saved view that sets the page size, and a preference read that is much slower than a round trip.
 let savedView: unknown = null;
+let clientLookup: () => unknown = () => ({ clients: [], total: 0 });
 let preferenceDelay = RTT_MS;
 let userDelay = RTT_MS;
 
@@ -71,6 +72,9 @@ vi.mock('../lib/listTagSeed', () => ({
 vi.mock('./queryActions', () => ({
   getContactsListPage: () => dep('page', { contacts: contactRows, tags: {}, totalCount: 10, page: 1 }),
   getContactListOutput: vi.fn(),
+}));
+vi.mock('./clientPickerActions', () => ({
+  searchClientsForPicker: () => dep('clientLookup', () => clientLookup()),
 }));
 vi.mock('./contact-actions/contactActions', () => ({ exportContactsToCSV: vi.fn() }));
 vi.mock('./clientActions', () => ({
@@ -179,6 +183,35 @@ describe('page bootstrap waves (modelled, not observed latency)', () => {
     prefValues.contacts_page_size = 25;
     expect(none.pageSize).toBeNull();
     expect(none.query.pageSize).toBe(10);
+  });
+
+  it('loadContactsPage: a view with clients looks them up once, before the page query, and drops the dead ones', async () => {
+    savedView = { view_id: 'v1', list_key: 'contacts', settings: { filters: { clientIds: ['live', 'gone'] } } };
+    clientLookup = () => ({ clients: [{ client_id: 'live' }], total: 1 });
+    const { loadContactsPage } = await import('./contactListPageActions');
+    const m = await measure(() => loadContactsPage());
+    const lookups = calls.filter((c) => c.name === 'clientLookup');
+    expect(lookups).toHaveLength(1);
+    expect(calls.find((c) => c.name === 'page')!.start).toBeGreaterThanOrEqual(lookups[0].end - TOLERANCE_MS);
+    expect(m.result.query.clientIds).toEqual(['live']);
+    expect(m.result.verifiedClientIds).toEqual(['live']);
+  });
+
+  it('loadContactsPage: keeps the clients of a view when they cannot be checked', async () => {
+    savedView = { view_id: 'v1', list_key: 'contacts', settings: { filters: { clientIds: ['live', 'gone'] } } };
+    clientLookup = () => Promise.reject(new Error('offline'));
+    const { loadContactsPage } = await import('./contactListPageActions');
+    const result = await loadContactsPage();
+    expect(result.query.clientIds).toEqual(['live', 'gone']);
+    expect(result.verifiedClientIds).toEqual(['live', 'gone']);
+  });
+
+  it('loadContactsPage: a view without clients adds no lookup', async () => {
+    savedView = { view_id: 'v1', list_key: 'contacts', settings: { filters: { status: 'all' } } };
+    const { loadContactsPage } = await import('./contactListPageActions');
+    const m = await measure(() => loadContactsPage());
+    expect(calls.some((c) => c.name === 'clientLookup')).toBe(false);
+    expect(m.result.query.clientIds).toEqual([]);
   });
 
   it('loadClientsPage: the page query starts without waiting for a slow identity lookup', async () => {

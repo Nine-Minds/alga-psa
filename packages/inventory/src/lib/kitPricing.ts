@@ -11,6 +11,10 @@ export interface KitCostComponent {
   cost_currency: string | null;
 }
 
+/** A component without a catalog price would silently count as 0 in the kit's price. */
+export const KIT_COMPONENT_UNPRICED_MESSAGE =
+  'A component of this kit has no catalog price. Set its price, or switch this kit to a fixed price.';
+
 function asNumber(value: unknown, fallback = 0): number {
   const number = Number(value ?? fallback);
   return Number.isFinite(number) ? number : fallback;
@@ -89,5 +93,8 @@ export async function resolveKitPriceInTransaction(
     .where({ 'kc.tenant': tenant, 'kc.kit_service_id': kitServiceId })
     .select('kc.quantity', 'sc.default_rate')) as KitPriceComponent[];
 
+  if (mode === 'sum' && components.some((component) => component.default_rate == null)) {
+    throw new Error(KIT_COMPONENT_UNPRICED_MESSAGE);
+  }
   return resolveKitPricePolicy(mode, fixedPrice, components);
 }

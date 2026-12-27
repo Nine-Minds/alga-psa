@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+// Maintains eslint-plugin-custom-rules/ui-chrome-baseline.json, the per-file
+// ceilings of the page-chrome ESLint rules (docs/ui/design_guidelines.md#page-chrome).
+//
+//   npm run lint:ui-chrome:baseline                   lower ceilings to match the tree
+//   npm run lint:ui-chrome:baseline -- --allow-raise  also raise them (reviewed exceptions, moved files)
+//   npm run lint:ui-chrome:check                      no linting: dead entries and switched-off rules
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { ESLint } from 'eslint';
+import { BASELINE_FILE } from '../eslint-plugin-custom-rules/ui-chrome-ratchet.js';
+import {
+  UI_CHROME_EXEMPT,
+  UI_CHROME_FILES,
+  UI_CHROME_RULES,
+} from '../eslint-plugin-custom-rules/ui-chrome-scope.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// The .tsx part of the `npm run lint` glob.
+const LINT_ROOTS = ['server', 'ee/server', 'ee/packages', 'shared', 'services', 'packages'];
+const RULE_IDS = new Map(UI_CHROME_RULES.map((rule) => [`custom-rules/${rule}`, rule]));
+
+/** Returns the next baseline, or the raises that stop it from being written. */
+export function nextBaseline(current, counts, { allowRaise = false } = {}) {
+  const raises = [];
+  const baseline = {};
+  for (const file of Object.keys(counts).sort()) {
+    for (const rule of UI_CHROME_RULES) {
+      const count = counts[file][rule] ?? 0;
+      if (count === 0) continue;
+      const ceiling = current[file]?.[rule] ?? 0;
+      if (count > ceiling) raises.push(`${file}: ${rule} ${ceiling} -> ${count}`);
+      (baseline[file] ??= {})[rule] = count;
+    }
+  }
+  return { baseline, raises, blocked: raises.length > 0 && !allowRaise };
+}
+
+/** Baseline entries the rules never look at: deleted, moved or out of scope. */
+export function deadEntries(baseline, inScopeFiles) {
+  const inScope = new Set(inScopeFiles);
+  return Object.keys(baseline).filter((file) => !inScope.has(file));
+}
+
+/**
+ * Comments that would switch a page-chrome rule off: a disable directive naming
+ * one, a disable directive naming no rule at all, or an inline rule config.
+ */
+export function disablingComments(source) {
+  const offending = [];
+  const directive = /\/([/*])\s*eslint(-disable(?:-next-line|-line)?)?(?=\s|\*\/|$)/g;
+  for (const match of source.matchAll(directive)) {
+    const [, opener, disable] = match;
+    if (!disable && opener !== '*') continue;
+    const start = match.index + match[0].length;
+    const end = source.indexOf(opener === '*' ? '*/' : '\n', start);
+    const rules = source.slice(start, end === -1 ? undefined : end).split(/\s-{2,}\s/)[0].trim();
+    const namesRule = [...RULE_IDS.keys()].some((id) => rules.includes(id));
+    if (namesRule || (disable && rules === '')) {
+      offending.push(source.slice(0, match.index).split('\n').length);
+    }
+  }
+  return offending;
+}
+
+export function checkTree({ root, baseline, inScopeFiles }) {
+  const problems = deadEntries(baseline, inScopeFiles).map(
+    (file) => `${file}: in the baseline but missing or out of scope. Run npm run lint:ui-chrome:baseline (add -- --allow-raise if the file moved).`,
+  );
+  for (const file of inScopeFiles) {
+    for (const line of disablingComments(fs.readFileSync(path.join(root, file), 'utf8'))) {
+      problems.push(`${file}:${line}: comment switches a page-chrome rule off. Raise the file's ceiling instead, where a reviewer sees it.`);
+    }
+  }
+  return problems;
+}
+
+async function listInScopeFiles() {
+  const eslint = new ESLint({ cwd: ROOT });
+  const tracked = execFileSync(
+    'git',
+    ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...LINT_ROOTS],
+    { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  ).split('\0');
+  const files = [];
+  for (const file of new Set(tracked)) {
+    if (!file.endsWith('.tsx') || !fs.existsSync(path.join(ROOT, file))) continue;
+    // The resolved config decides, so the scope cannot drift from the gate.
+    const config = await eslint.calculateConfigForFile(path.join(ROOT, file));
+    if (config?.rules?.[`custom-rules/${UI_CHROME_RULES[0]}`]) files.push(file);
+  }
+  return files;
+}
+
+async function countOccurrences() {
+  const eslint = new ESLint({
+    cwd: ROOT,
+    ruleFilter: ({ ruleId }) => RULE_IDS.has(ruleId),
+    overrideConfig: [{
+      files: UI_CHROME_FILES,
+      ignores: UI_CHROME_EXEMPT,
+      rules: Object.fromEntries([...RULE_IDS.keys()].map((id) => [id, ['error', { collect: true }]])),
+    }],
+  });
+  const counts = {};
+  for (const result of await eslint.lintFiles([`{${LINT_ROOTS.join(',')}}/**/*.tsx`])) {
+    const file = path.relative(ROOT, result.filePath).split(path.sep).join('/');
+    const fatal = result.messages.find((message) => message.fatal);
+    if (fatal) throw new Error(`${file}:${fatal.line}: ${fatal.message}`);
+    // The rules count nodes a disable comment hides, so count them here too.
+    for (const { ruleId } of [...result.messages, ...result.suppressedMessages]) {
+      const rule = RULE_IDS.get(ruleId);
+      if (!rule) continue;
+      counts[file] ??= {};
+      counts[file][rule] = (counts[file][rule] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
+async function main(args) {
+  const unknown = args.filter((arg) => !['--check', '--allow-raise'].includes(arg));
+  if (unknown.length > 0) throw new Error(`Unknown argument: ${unknown.join(' ')}`);
+  const current = fs.existsSync(BASELINE_FILE) ? JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8')) : {};
+
+  if (args.includes('--check')) {
+    const problems = checkTree({ root: ROOT, baseline: current, inScopeFiles: await listInScopeFiles() });
+    if (problems.length > 0) {
+      console.error(`Page-chrome baseline check failed:\n  ${problems.join('\n  ')}`);
+      return 1;
+    }
+    console.log(`Page-chrome baseline check passed (${Object.keys(current).length} files).`);
+    return 0;
+  }
+
+  const { baseline, raises, blocked } = nextBaseline(current, await countOccurrences(), {
+    allowRaise: args.includes('--allow-raise'),
+  });
+  if (blocked) {
+    console.error(
+      `Nothing written: these ceilings would rise.\n  ${raises.join('\n  ')}\n` +
+      'Use the shared control, or pass -- --allow-raise for a moved file or a reviewed exception.',
+    );
+    return 1;
+  }
+  fs.writeFileSync(BASELINE_FILE, `${JSON.stringify(baseline, null, 2)}\n`);
+  const totals = UI_CHROME_RULES.map(
+    (rule) => `${rule} ${Object.values(baseline).reduce((sum, entry) => sum + (entry[rule] ?? 0), 0)}`,
+  );
+  console.log(`Wrote ${Object.keys(baseline).length} files (${totals.join(', ')}).`);
+  return 0;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = await main(process.argv.slice(2));
+}

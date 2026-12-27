@@ -19,6 +19,7 @@ export default defineConfig({
       'tests/timeEntryDialog.saveFailure.test.tsx',
       'src/components/time-management/time-entry/time-sheet/TimeEntryDialog.stopwatch.test.tsx',
       'tests/agentScheduleView.test.tsx',
+      'tests/TechnicianDispatchDashboard.scheduleBounds.test.tsx',
       'tests/SchedulePage.accessRetry.test.tsx',
       'tests/SchedulePage.dialogRestore.test.tsx',
       'tests/SchedulePage.headerStability.test.tsx',
@@ -39,9 +40,11 @@ export default defineConfig({
       'tests/timeEntryDialog.saveLifecycle.test.tsx',
       'tests/timeEntryDialog.operationalMode.test.tsx',
       'tests/timeEntryEditForm.operationalMode.test.tsx',
+      'tests/commentTimeLogFields.test.tsx',
       'tests/timeSheetHeader.operationalMode.test.tsx',
       'tests/timePeriodList.settingsLink.test.tsx',
       'tests/workItemDrawer.adHocAssignees.test.tsx',
+      'tests/dispatchAdHocDetail.assignees.test.tsx',
     ],
     // 20s, matching the other heavy action-layer packages (billing, tickets,
     // client-portal, integrations). Mock factories here close over module-level
@@ -64,6 +67,7 @@ export default defineConfig({
       { find: /^@alga-psa\/authorization(.*)$/, replacement: path.resolve(__dirname, '../authorization/src$1') },
       { find: /^@alga-psa\/auth(.*)$/, replacement: path.resolve(__dirname, '../auth/src$1') },
       { find: /^@alga-psa\/core$/, replacement: path.resolve(__dirname, '../core/src/index.ts') },
+      ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../core')),
       // The generic core rule below maps subpaths into src/lib, but the
       // "./server" export lives at src/server.ts (mirrors the package's
       // exports map); without this, suites importing scheduleActions fail
@@ -90,6 +94,7 @@ export default defineConfig({
       { find: /^@shared\/(.*)$/, replacement: path.resolve(__dirname, '../../shared/$1') },
       { find: /^@alga-psa\/workflow-streams$/, replacement: path.resolve(__dirname, '../workflow-streams/src/streams/index.ts') },
       { find: /^@alga-psa\/workflow-streams\/(.*)$/, replacement: path.resolve(__dirname, '../workflow-streams/src/streams/$1') },
+      { find: /^@alga-psa\/reference-data\/actions$/, replacement: path.resolve(__dirname, '../reference-data/src/index.ts') },
       { find: /^@alga-psa\/workflows(.*)$/, replacement: path.resolve(__dirname, '../../ee/packages/workflows/src$1') },
       // Vitest does not consult the TypeScript path aliases; mirror the OSS
       // entry selected by the workspace package export.

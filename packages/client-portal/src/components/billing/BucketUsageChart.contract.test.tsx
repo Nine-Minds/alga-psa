@@ -33,6 +33,7 @@ function bucket(overrides: Partial<ClientBucketUsageResult> = {}): ClientBucketU
     service_id: 'service-1',
     service_name: 'Help Desk',
     display_label: 'Managed Support - Help Desk',
+    covers_all_services: false,
     total_minutes: 1200,
     minutes_used: 900,
     rolled_over_minutes: 120,
@@ -55,6 +56,16 @@ describe('BucketUsageChart remaining-first meter', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it.each([
+    ['Help Desk', 'Named pool', false, 'Help Desk'],
+    ['', 'Named pool', true, 'Named pool'],
+    ['', '', true, 'Managed Support - All services'],
+    ['', '', false, 'Managed Support - Bucket pool'],
+  ])('renders a heading for service %j and pool %j (covers all: %s)', (serviceName, displayLabel, coversAll, heading) => {
+    render(<BucketUsageChart bucketData={bucket({ service_name: serviceName, display_label: displayLabel, covers_all_services: coversAll })} />);
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
   });
 
   it('T160: shows remaining-first headline matching the getRemainingBucketUnits formula', () => {

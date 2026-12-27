@@ -232,7 +232,7 @@ const InvoiceTemplates: React.FC = () => {
   const templateColumns: ColumnDefinition<IInvoiceTemplate>[] = [
     {
       title: t('templates.columns.templateName', {
-        defaultValue: 'Template Name',
+        defaultValue: 'Template name',
       }),
       dataIndex: 'name',
       render: (value, record) => (
@@ -307,7 +307,7 @@ const InvoiceTemplates: React.FC = () => {
             >
               {record.isStandard
                 ? t('templates.actions.editAsCopy', {
-                  defaultValue: 'Edit as Copy',
+                  defaultValue: 'Edit as copy',
                 })
                 : t('templates.actions.edit', {
                   defaultValue: 'Edit',
@@ -331,7 +331,7 @@ const InvoiceTemplates: React.FC = () => {
               }}
             >
               {t('templates.actions.setDefault', {
-                defaultValue: 'Set as Default',
+                defaultValue: 'Set as default',
               })}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -356,7 +356,7 @@ const InvoiceTemplates: React.FC = () => {
     <Card>
       <CardHeader>
         <h3 className="text-lg font-semibold">
-          {t('templates.title', { defaultValue: 'Invoice Layouts' })}
+          {t('templates.title', { defaultValue: 'Invoice layouts' })}
         </h3>
       </CardHeader>
       <CardContent>
@@ -382,7 +382,7 @@ const InvoiceTemplates: React.FC = () => {
                 onClick={() => handleNavigateToEditor('new')}
               >
                 {t('templates.actions.create', {
-                  defaultValue: 'Create New Layout',
+                  defaultValue: 'Create new layout',
                 })}
               </Button>
             </div>

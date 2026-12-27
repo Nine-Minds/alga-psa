@@ -20,6 +20,11 @@ const checkCurrentUserPermissionsMock = vi.fn(async (checks: Array<{ resource: s
 );
 const useFeatureFlagMock = vi.fn(() => ({ enabled: false }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/tickets/actions', () => ({
   getAllBoards: (...args: unknown[]) => getAllBoardsMock(...args),
   getBoardListStats: () => Promise.resolve({}),
@@ -779,7 +784,7 @@ describe('BoardsSettings ticket status copy flow', () => {
     fireEvent.click(screen.getByTestId('board-ticket-email-sender-save'));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The SMTP sender needs confirmation.'));
-    expect(toast.success).not.toHaveBeenCalledWith('Ticket sender saved');
+    expect(toast.success).not.toHaveBeenCalledWith('ticketing.boards.emailSender.saved');
   });
 
   it('keeps the editor open after saving changes to an existing board', async () => {

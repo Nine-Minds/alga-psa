@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { paymentRuleCompatibility, fileTermRule } from '@alga-psa/shared/billingClients/paymentTermMapping';
+import { paymentTermsLabels } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
 import { MoreVertical } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
@@ -85,10 +86,16 @@ export function AccountingMappingModuleView({
           )
         : result.algaEntities;
 
+      const paymentLabels = module.algaEntityType === 'payment_term'
+        ? paymentTermsLabels(tBilling)
+        : null;
       const labeledEntities = module.algaEntityType === 'payment_term'
-        ? algaEntities.map(term => term.active === false
-          ? { ...term, name: `${term.name} (${tBilling('namedTerms.archived', { defaultValue: 'Archived' })})` }
-          : term)
+        ? algaEntities.map(term => {
+            const baseName = paymentLabels?.[term.id] ?? term.name;
+            return term.active === false
+              ? { ...term, name: `${baseName} (${tBilling('namedTerms.archived', { defaultValue: 'Archived' })})` }
+              : { ...term, name: baseName };
+          })
         : algaEntities;
       setAlgaOptions(labeledEntities);
       setExternalOptions(result.externalEntities);
@@ -157,9 +164,8 @@ export function AccountingMappingModuleView({
       // Persist the selected option's label so the mapping stays readable even
       // when a later catalog load misses this id (pseudo codes, other realm,
       // entity deactivated upstream).
-      const externalDisplayName = externalOptions.find(
-        (option) => option.id === rawInput.externalEntityId
-      )?.name;
+      const externalOption = externalOptions.find((option) => option.id === rawInput.externalEntityId);
+      const externalDisplayName = externalOption?.storedName ?? externalOption?.name;
 
       const metadataForSave: Record<string, unknown> | null | undefined = externalDisplayName
         ? { ...(baseMetadata ?? {}), externalDisplayName }
@@ -207,9 +213,8 @@ export function AccountingMappingModuleView({
     async (inputs: AccountingMappingBulkCreateInput[]): Promise<AccountingMappingBulkCreateResult[]> => {
       // Persist the picked option's label, like the single-create path does.
       const withMetadata = inputs.map((input) => {
-        const externalDisplayName = externalOptions.find(
-          (option) => option.id === input.externalEntityId
-        )?.name;
+        const externalOption = externalOptions.find((option) => option.id === input.externalEntityId);
+        const externalDisplayName = externalOption?.storedName ?? externalOption?.name;
         return {
           ...input,
           metadata: externalDisplayName ? { ...(input.metadata ?? {}), externalDisplayName } : input.metadata

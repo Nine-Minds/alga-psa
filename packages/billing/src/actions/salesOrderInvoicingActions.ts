@@ -291,10 +291,20 @@ export const generateInvoiceForSalesOrder = withAuth(
 
         if (!billable.length) return { success: true, invoiced: 0 };
 
+        // Charge descriptions use the item name; the SO number is only the fallback.
+        const serviceIds = [...new Set(billable.map((b: any) => b.line.service_id as string))];
+        const nameRows = await trx('service_catalog')
+          .where({ tenant })
+          .whereIn('service_id', serviceIds)
+          .select('service_id', 'service_name');
+        const serviceNames = new Map<string, string>(
+          nameRows.map((r: any) => [r.service_id as string, r.service_name as string]),
+        );
+
         const items = billable.map((b: any) => ({
           service_id: b.line.service_id,
           quantity: b.qty,
-          description: `Sales Order ${so.so_number}`,
+          description: serviceNames.get(b.line.service_id) || `Sales Order ${so.so_number}`,
           rate: Number(b.line.unit_price),
           // Backlink for SO↔invoice reconciliation (F047) and the line's own tax choice (F045).
           so_line_id: b.line.so_line_id,

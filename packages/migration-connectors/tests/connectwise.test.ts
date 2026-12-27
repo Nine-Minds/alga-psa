@@ -83,6 +83,30 @@ describe('connectwise-psa-csv', () => {
     expect(hashes[0]).toBe(hashes[1]);
   });
 
+  it('reads hours and rates with the decimal mark of their file, and reports one with two meanings on its row', async () => {
+    const inputDir = join(workDir, 'decimal-commas');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    await writeFile(join(inputDir, 'time_entries.csv'), [
+      'Time_RecID;SR_Service_RecID;Member_RecID;Time_Start_UTC;Hours_Actual',
+      '1;401;42;05.01.2026 10:00;1,25', '', '2;401;42;05.01.2026 11:00;1.234', '3;401;42;05.01.2026 12:00;one',
+    ].join('\n'));
+    await writeFile(join(inputDir, 'agreements.csv'), 'AGR_Header_RecID;Company_RecID;AGR_Name;Rate\n1;101;Support;20,25\n2;101;Backup;1.234\n');
+    const outputPath = join(workDir, 'decimal-commas.amp');
+    const { diagnostics } = await connectwisePsaCsvConnector.produce({ inputDir, outputPath, namespace: 'example', defaultCurrency: 'EUR' });
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      expect(reader.allRows('time_entries').map((row) => row.duration_minutes)).toEqual([75, null, null]);
+      expect(reader.allRows('contracts').map((row) => JSON.parse(String(row.extension_json)).rate_minor)).toEqual(['2025', undefined]);
+    } finally { reader.close(); }
+    expect(diagnostics?.filter(({ code }) => /AMBIGUOUS|INVALID/.test(code)).map(({ code, sourceRow, params }: any) => [code, sourceRow, params?.feed, params?.column])).toEqual(
+      expect.arrayContaining([
+        ['CSV_AMBIGUOUS_VALUE', 4, 'time_entries.csv', 'Hours_Actual'],
+        ['CSV_INVALID_NUMBER', 5, 'time_entries.csv', 'Hours_Actual'],
+        ['CSV_AMBIGUOUS_VALUE', 3, 'agreements.csv', 'Rate'],
+      ]),
+    );
+  });
+
   it('produces a conformant package from a directory of CSV exports', async () => {
     const outputPath = join(workDir, 'connectwise.amp');
     const { manifest, rowCounts } = await connectwisePsaCsvConnector.produce({
@@ -167,6 +191,40 @@ describe('connectwise-psa-csv', () => {
     } finally {
       reader.close();
     }
+  });
+
+  it('clears excluded agreement and product references on retained tickets', async () => {
+    const inputDir = join(workDir, 'ticket-links');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    await writeFile(join(inputDir, 'service_tickets.csv'), [
+      'SR_Service_RecID,Company_RecID,Contact_RecID,Summary,Detail_Description,Status_Description,Urgency,SR_Board_Name,Date_Entered_UTC,Last_Update_UTC,Date_Closed_UTC,AGR_Header_RecID,IV_Item_RecID',
+      '401,101,,Router offline,,,,,,,,2,3',
+    ].join('\n'));
+    const outputPath = join(workDir, 'ticket-links.amp');
+    const result = await connectwisePsaCsvConnector.produce({
+      inputDir, outputPath, namespace: 'example', excludeRecordTypes: ['contracts', 'products', 'ticket_comments'],
+    });
+    expect(result.diagnostics?.filter(note => note.code === 'EXCLUDED_REFERENCE_CLEARED')).toMatchObject([
+      { severity: 'warning', params: { column: 'AGR_Header_RecID', target: 'contracts' } },
+      { severity: 'warning', params: { column: 'IV_Item_RecID', target: 'products' } },
+    ]);
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      expect(reader.rowCount('tickets')).toBe(1);
+      expect(reader.allRows('custom_field_values').map(row => row.field_name))
+        .not.toContain('AGR_Header_RecID');
+    } finally { reader.close(); }
+  });
+
+  it('accepts just the core files when the ticket tree and assets are excluded', async () => {
+    const inputDir = join(workDir, 'core');
+    await mkdir(inputDir);
+    for (const name of ['companies.csv', 'contacts.csv', 'sites.csv']) await cp(join(fixturesDir, name), join(inputDir, name));
+    const result = await connectwisePsaCsvConnector.produce({
+      inputDir, outputPath: join(workDir, 'core.amp'), namespace: 'fixture.example',
+      excludeRecordTypes: ['tickets', 'ticket_comments', 'time_entries', 'attachments', 'assets'],
+    });
+    expect(result.rowCounts).toEqual({ organizations: 3, contacts: 5, locations: 4 });
   });
 
   it('fails fast when a required export file is missing', async () => {

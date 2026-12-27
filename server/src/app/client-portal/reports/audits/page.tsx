@@ -23,6 +23,7 @@ export default async function ClientPortalAuditReportsPage() {
       selectedKey="audits"
       hasWarrantyReportAccess={permissions.hasWarrantyReportAccess}
       hasAuditReportAccess={permissions.hasAuditReportAccess}
+      hasServiceSummaryReportAccess={permissions.hasServiceSummaryReportAccess}
     >
       <ClientAuditReportList />
     </ClientReportsShell>

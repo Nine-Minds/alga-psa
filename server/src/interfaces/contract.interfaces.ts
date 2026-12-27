@@ -19,6 +19,7 @@ export interface IContract extends TenantEntity {
   contract_description?: string | null;
   owner_client_id?: string | null;
   billing_frequency: string;
+  billing_timing?: 'arrears' | 'advance' | null;
   currency_code: string;
   is_active: boolean;
   status: ContractStatus;

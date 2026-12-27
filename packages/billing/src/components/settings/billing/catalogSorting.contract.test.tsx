@@ -70,6 +70,18 @@ vi.mock('../../../actions/servicePriceRolloutActions', () => ({
     lineCount: 0,
     byProvenance: { inherited: 0, custom: 0, unreviewed: 0 },
   })),
+  getServiceContractUsageBatch: vi.fn(async (ids: string[]) =>
+    Object.fromEntries(
+      (ids ?? []).map((id) => [
+        id,
+        {
+          contractCount: 0,
+          lineCount: 0,
+          byProvenance: { inherited: 0, custom: 0, unreviewed: 0 },
+        },
+      ]),
+    ),
+  ),
   applyServicePriceChange: vi.fn(async () => ({ success: true })),
   previewServicePriceChange: vi.fn(),
 }));

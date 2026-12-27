@@ -56,7 +56,7 @@ import { computeBalanceDue, deriveInvoiceStatus } from '@alga-psa/billing/lib/ba
 import { hasConnectedQboRealm } from '@alga-psa/billing/services/accountingSync/accountingSyncSettings';
 import { enqueueInvoiceVoid } from '@alga-psa/billing/services/accountingSync/syncProducers';
 import { signalAutopayInvoiceSettled } from '@alga-psa/billing/services/autopayBridge';
-import type { TaxSource } from '@alga-psa/types';
+import type { InvoiceViewModel, TaxSource } from '@alga-psa/types';
 import {
   settlePrepaidReplenishmentInvoice,
   deleteInvoiceWithKnex,
@@ -69,7 +69,7 @@ import { PDFGenerationService, createPDFGenerationService } from '@alga-psa/bill
 import { notifyInvoiceTerminalStatus } from '@alga-psa/billing/services';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
-import { invoiceTermSnapshot, readInvoiceSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { resolveInvoiceBillingTerms } from '@alga-psa/billing/lib/billing/invoiceDueDate';
 import InvoiceModel from '@alga-psa/billing/models/invoice';
 
@@ -102,7 +102,6 @@ import { checkInvoicePayload } from '../schemas/invoiceFieldPolicy';
 import {
   IInvoice,
   IInvoiceCharge,
-  InvoiceViewModel,
   InvoiceStatus,
   DiscountType,
   PreviewInvoiceResponse
@@ -2599,7 +2598,7 @@ export class InvoiceService extends BaseService<IInvoice> {
     return invoice as unknown as IInvoice;
   }
 
-  async generateManualInvoice(data: ManualInvoiceRequest, context: InvoiceServiceContext): Promise<IInvoice> {
+  async generateManualInvoice(data: ManualInvoiceRequest, context: InvoiceServiceContext): Promise<InvoiceViewModel> {
     await this.validatePermissions(context, 'invoice', 'create');
 
     const { knex, tenant } = await this.getKnex();
@@ -2689,71 +2688,7 @@ export class InvoiceService extends BaseService<IInvoice> {
           }
         );
 
-        const invoiceRecord = await tenantDb(trx, tenant).table('invoices')
-          .where({ invoice_id: invoiceId })
-          .first();
-
-        const updatedItems = await tenantDb(trx, tenant).table('invoice_charges')
-          .where({ invoice_id: invoiceId })
-          .orderBy('created_at', 'asc');
-
-        if (!invoiceRecord) {
-          throw new Error('Created invoice could not be reloaded after insert.');
-        }
-
-        const invoiceDate = typeof invoiceRecord.invoice_date === 'string'
-          ? Temporal.PlainDate.from(invoiceRecord.invoice_date)
-          : Temporal.PlainDate.from(invoiceRecord.invoice_date.toISOString().split('T')[0]);
-
-        const dueDate = typeof invoiceRecord.due_date === 'string'
-          ? Temporal.PlainDate.from(invoiceRecord.due_date)
-          : Temporal.PlainDate.from(invoiceRecord.due_date.toISOString().split('T')[0]);
-
-        createdInvoice = {
-          invoice_id: invoiceId,
-          invoice_number: invoiceNumber,
-          client_id: data.clientId,
-          client: {
-            name: client.client_name,
-            logo: client.logoUrl || '',
-            address: client.location_address || ''
-          },
-          contact: {
-            name: '',
-            address: ''
-          },
-          invoice_date: invoiceDate,
-          ...readInvoiceSnapshot(invoiceRecord),
-          due_date: dueDate,
-          status: invoiceRecord.status,
-          subtotal: Number(invoiceRecord.subtotal ?? 0),
-          tax: Number(invoiceRecord.tax ?? 0),
-          total: Number(invoiceRecord.total_amount ?? 0),
-          total_amount: Number(invoiceRecord.total_amount ?? 0),
-          currencyCode: invoiceRecord.currency_code,
-          invoice_charges: updatedItems.map((item: any): IInvoiceCharge => ({
-            item_id: item.item_id,
-            invoice_id: invoiceId,
-            service_id: item.service_id,
-            description: item.description,
-            quantity: Number(item.quantity),
-            unit_price: Number(item.unit_price),
-            total_price: Number(item.total_price),
-            tax_amount: Number(item.tax_amount),
-            net_amount: Number(item.net_amount),
-            tenant,
-            is_manual: true,
-            is_discount: item.is_discount || false,
-            discount_type: item.discount_type,
-            applies_to_item_id: item.applies_to_item_id,
-            applies_to_service_id: item.applies_to_service_id,
-            created_by: item.created_by,
-            created_at: item.created_at,
-            rate: Number(item.unit_price)
-          })),
-          credit_applied: Number(invoiceRecord.credit_applied ?? 0),
-          is_manual: true
-        };
+        createdInvoice = await InvoiceModel.getFullInvoiceById(trx, tenant, invoiceId);
       });
     } catch (error) {
       if (error instanceof InvalidPaymentTermError) throw new ValidationError(error.message);

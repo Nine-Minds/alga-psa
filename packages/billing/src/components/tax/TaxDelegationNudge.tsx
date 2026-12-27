@@ -136,7 +136,7 @@ export function TaxDelegationNudge(): React.JSX.Element | null {
         <p>
           {t('tax.delegation.nudge.description', {
             defaultValue:
-              'Recommended. New invoices will post to {{provider}} without tax amounts, {{provider}} will apply its tax rules, and the calculated tax will sync back to Alga — keeping your two ledgers aligned. You can change this anytime in Billing → Tax Settings.',
+              'Recommended. New invoices will post to {{provider}} without tax amounts, {{provider}} will apply its tax rules, and the calculated tax will sync back to Alga — keeping your two ledgers aligned. You can change this anytime in Billing → Tax settings.',
             provider: justConnected.label,
           })}
         </p>

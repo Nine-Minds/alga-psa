@@ -88,4 +88,12 @@ describe('sales order invoicing billing source contract', () => {
       expect(appendCharges).toBeGreaterThan(draftLock);
     });
   });
+
+  it('describes invoice charges by service_catalog.service_name, falling back to the SO number', () => {
+    const body = readInvoiceActionBody();
+
+    expect(body).toContain("trx('service_catalog')");
+    expect(body).toContain(".whereIn('service_id', serviceIds)");
+    expect(body).toContain('serviceNames.get(b.line.service_id) || `Sales Order ${so.so_number}`');
+  });
 });

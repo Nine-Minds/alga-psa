@@ -20,6 +20,7 @@ import {
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import DataTableSkeleton from '@alga-psa/ui/components/skeletons/DataTableSkeleton';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   deleteCannedResponse,
@@ -229,22 +230,24 @@ export function CannedResponsesPage() {
 
   return (
     <div id="canned-responses-page" className="space-y-4 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t('cannedResponses.list.title', 'Canned responses')}</h1>
-        <div className="flex items-center gap-4">
-          <SwitchWithLabel
-            id="canned-responses-show-inactive"
-            label={t('cannedResponses.list.showInactive', 'Show inactive')}
-            checked={includeInactive}
-            onCheckedChange={setIncludeInactive}
-          />
-          {permissions.create && (
-            <Button id="canned-responses-new" type="button" onClick={openNew}>
-              {t('cannedResponses.list.new', 'New canned response')}
-            </Button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title={t('cannedResponses.list.title', 'Canned responses')}
+        actions={
+          <>
+            <SwitchWithLabel
+              id="canned-responses-show-inactive"
+              label={t('cannedResponses.list.showInactive', 'Show inactive')}
+              checked={includeInactive}
+              onCheckedChange={setIncludeInactive}
+            />
+            {permissions.create && (
+              <Button id="canned-responses-new" type="button" onClick={openNew}>
+                {t('cannedResponses.list.new', 'New canned response')}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-full max-w-sm">

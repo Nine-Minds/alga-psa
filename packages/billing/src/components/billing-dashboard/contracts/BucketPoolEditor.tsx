@@ -71,7 +71,9 @@ export function BucketPoolEditor({
       setPools(result);
       setError(null);
     } else {
-      setError((result as { message?: string } | null)?.message ?? 'Unable to load bucket pools');
+      setError((result as { message?: string } | null)?.message ?? t('bucketPools.errors.loadFailed', {
+        defaultValue: 'Unable to load bucket pools',
+      }));
     }
     setLoading(false);
   };
@@ -95,7 +97,9 @@ export function BucketPoolEditor({
   const defaultSchedule = schedules.find((schedule) => schedule.is_default) ?? schedules[0];
 
   const handleError = (result: BucketPoolActionError): void => {
-    setError((result as { message?: string }).message ?? 'An error occurred');
+    setError((result as { message?: string }).message ?? t('bucketPools.errors.generic', {
+      defaultValue: 'An error occurred',
+    }));
   };
 
   const handleCreatePool = async (draft: {
@@ -207,7 +211,7 @@ export function BucketPoolEditor({
       <div className="flex items-center justify-between">
         <Label className="flex items-center gap-2 font-semibold">
           <Layers className="h-4 w-4" />
-          {t('bucketPools.heading', { defaultValue: 'Bucket Pools' })}
+          {t('bucketPools.heading', { defaultValue: 'Bucket pools' })}
         </Label>
         <Button
           type="button"
@@ -217,7 +221,7 @@ export function BucketPoolEditor({
           id="add-bucket-pool-button"
         >
           <Plus className="h-4 w-4 mr-2" />
-          {t('bucketPools.actions.addPool', { defaultValue: 'Add Pool' })}
+          {t('bucketPools.actions.addPool', { defaultValue: 'Add pool' })}
         </Button>
       </div>
 
@@ -349,7 +353,7 @@ function PoolCard({
       setRuleError(null);
       onSetRule(multiplier, effectiveScheduleId);
     } else {
-      setRuleError(t('bucketPools.errors.invalidAfterHoursRule', { defaultValue: 'Enter a multiplier greater than zero and select a business hours schedule.' }));
+      setRuleError(t('bucketPools.errors.invalidAfterHoursRule', { defaultValue: 'Enter a valid after-hours rule.' }));
     }
   };
 
@@ -414,7 +418,7 @@ function PoolCard({
         />
         {!defaultSchedule && (
           <p className="text-xs text-[rgb(var(--color-text-500))]">
-            {t('bucketPools.errors.scheduleRequired', { defaultValue: 'Create a business hours schedule in Settings before enabling this rule.' })}
+            {t('bucketPools.errors.scheduleRequired', { defaultValue: 'Select a business hours schedule before applying this rule.' })}
           </p>
         )}
         {ruleEnabled && (
@@ -432,7 +436,7 @@ function PoolCard({
             <div className="space-y-1">
               <Label className="text-xs">{t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}</Label>
               <select
-                className="w-full h-10 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
+                className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
                 value={effectiveScheduleId}
                 onChange={(e) => setRuleScheduleId(e.target.value)}
               >
@@ -487,7 +491,7 @@ function PoolCard({
         {!pool.covers_all_services && unpooledServices.length > 0 && (
           <div className="flex items-center gap-2">
             <select
-              className="h-9 flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
+              className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
               value={selectedServiceId}
               onChange={(e) => setSelectedServiceId(e.target.value)}
             >
@@ -507,7 +511,7 @@ function PoolCard({
               className="w-20"
               value={newMultiplier}
               onChange={(e) => setNewMultiplier(e.target.value)}
-              aria-label={t('bucketPools.labels.multiplier', { defaultValue: 'Multiplier' })}
+              aria-label={t('bucketPools.labels.multiplier', { defaultValue: '×' })}
             />
             <Button
               id="add-pool-member-button"
@@ -593,7 +597,7 @@ function CreatePoolForm({
   return (
     <div className="p-4 border border-dashed border-[rgb(var(--color-border-300))] rounded-md space-y-3">
       <Label className="text-sm font-semibold">
-        {t('bucketPools.actions.addPool', { defaultValue: 'New bucket pool' })}
+        {t('bucketPools.actions.addPool', { defaultValue: 'Add pool' })}
       </Label>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -650,7 +654,7 @@ function CreatePoolForm({
           ))}
           <div className="flex items-center gap-2">
             <select
-              className="h-9 flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
+              className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
               value={selectedServiceId}
               onChange={(e) => setSelectedServiceId(e.target.value)}
             >
@@ -697,7 +701,7 @@ function CreatePoolForm({
         />
         {!defaultSchedule && (
           <p className="text-xs text-[rgb(var(--color-text-500))]">
-            {t('bucketPools.errors.scheduleRequired', { defaultValue: 'Create a business hours schedule in Settings before enabling this rule.' })}
+            {t('bucketPools.errors.scheduleRequired', { defaultValue: 'Select a business hours schedule before applying this rule.' })}
           </p>
         )}
         {afterHoursMultiplier !== '' && (
@@ -709,7 +713,7 @@ function CreatePoolForm({
             <div className="space-y-1">
               <Label className="text-xs">{t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}</Label>
               <select
-                className="w-full h-10 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
+                className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
                 value={scheduleId}
                 onChange={(e) => setScheduleId(e.target.value)}
               >

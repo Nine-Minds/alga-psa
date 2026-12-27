@@ -19,7 +19,7 @@ function tenantScopedTable<Row extends object = Record<string, any>>(
 }
 
 async function assertTenantTaxComponents(
-  conn: Knex | Knex.Transaction,
+  conn: Knex.Transaction,
   tenant: string,
   components: ITaxComponent[]
 ): Promise<void> {
@@ -34,6 +34,9 @@ async function assertTenantTaxComponents(
     'tax_components'
   )
     .whereIn('tax_component_id', componentIds)
+    // Hold the components through the mapping insert, including on Citus
+    // where the tenantless mapping table cannot carry the component FK.
+    .forShare()
     .pluck('tax_component_id');
   const found = new Set(foundIds.map((id) => String(id)));
   const missing = componentIds.filter((id) => !found.has(String(id)));

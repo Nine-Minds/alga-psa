@@ -160,7 +160,6 @@
         },
         "actions": {
           "cancel": "Annuleren",
-          "saving": "Opslaan...",
           "updateProvider": "Provider bijwerken",
           "createProvider": "Provider aanmaken"
         },

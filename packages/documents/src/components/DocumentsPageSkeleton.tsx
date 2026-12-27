@@ -49,9 +49,9 @@ export function DocumentSkeletonCard({ id }: { id: string }): React.JSX.Element 
         {/* Action buttons skeleton */}
         <div className="mt-4 pt-3 flex flex-col space-y-1.5 items-end border-t border-[rgb(var(--color-border-100))]">
           {/* Download button skeleton */}
-          <div className="h-8 skeleton-fill rounded-md w-24 animate-pulse"></div>
+          <div className="h-control skeleton-fill rounded-md w-24 animate-pulse"></div>
           {/* Delete button skeleton */}
-          <div className="h-8 skeleton-fill rounded-md w-20 animate-pulse"></div>
+          <div className="h-control skeleton-fill rounded-md w-20 animate-pulse"></div>
         </div>
       </div>
     </ReflectionContainer>

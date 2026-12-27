@@ -129,12 +129,14 @@ function SlaChip({ sla, t }: { sla: ClientPulseTicketSla; t: TFn }) {
 
 // ── Service ──────────────────────────────────────────────────────────────────
 
-export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, className, t }: {
+export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, onOpenServiceSummary, className, t }: {
   id: string;
   data: ClientPulseService;
   onOpen: (() => void) | null;
   onOpenTicket: (ticketId: string) => void;
   onNewTicket: () => void;
+  /** Service summary focus view; null when the client has no such tab. */
+  onOpenServiceSummary?: (() => void) | null;
   className?: string;
   t: TFn;
 }) {
@@ -144,6 +146,16 @@ export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, class
       title={t('clientCommandCenter.cards.service', { defaultValue: 'Service' })}
       action={onOpen ? { label: t('clientCommandCenter.openView', { defaultValue: 'Open' }), onClick: onOpen } : null}
       className={className}
+      footerLinks={[
+        onOpenServiceSummary
+          ? {
+            id: 'service-summary',
+            label: t('clientCommandCenter.service.summaryLink', { defaultValue: 'Service summary' }),
+            icon: <ArrowUpRight className="w-3 h-3" aria-hidden="true" />,
+            onClick: onOpenServiceSummary,
+          }
+          : null,
+      ]}
     >
       <div className="flex gap-6 mb-3">
         <BentoStat value={data.openCount} label={t('clientCommandCenter.service.open', { defaultValue: 'open tickets' })} />
@@ -192,7 +204,7 @@ export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, class
                     ticket.assigned_to_name ? (
                       <span className="text-[rgb(var(--color-text-500))] truncate">{ticket.assigned_to_name}</span>
                     ) : (
-                      <span className="text-[rgb(var(--color-text-400))] italic">
+                      <span className="text-[rgb(var(--color-text-400))]">
                         {t('clientCommandCenter.service.unassigned', { defaultValue: 'Unassigned' })}
                       </span>
                     )
@@ -601,7 +613,7 @@ export function PeopleCard({ id, data, onOpen, onOpenContact, onAddContact, clas
                     </a>
                   )}
                   {!contact.phone && !contact.email && (
-                    <span className="text-[rgb(var(--color-text-400))] italic">
+                    <span className="text-[rgb(var(--color-text-400))]">
                       {t('clientCommandCenter.people.noContactInfo', { defaultValue: 'no contact info on file' })}
                     </span>
                   )}
@@ -886,7 +898,7 @@ export function RecordCard({ id, data, onOpen, onOpenAdditionalInfo, onOpenConta
               </button>
             ) : (
               <span
-                className={`ml-auto text-right truncate ${row.value ? 'text-[rgb(var(--color-text-900))]' : 'text-[rgb(var(--color-text-400))] italic'}`}
+                className={`ml-auto text-right truncate ${row.value ? 'text-[rgb(var(--color-text-900))]' : 'text-[rgb(var(--color-text-400))]'}`}
               >
                 {row.value ?? t('clientCommandCenter.record.unset', { defaultValue: 'not set' })}
               </span>

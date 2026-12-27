@@ -11,6 +11,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import CustomTabs, { TabContent } from '@alga-psa/ui/components/CustomTabs';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { ADD_ONS, type AddOnKey } from '@alga-psa/types';
 import {
   Building2,
@@ -23,6 +24,8 @@ import {
   Lock,
   Phone,
   BookOpen,
+  ShoppingCart,
+  Store,
 } from 'lucide-react';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
 import AccountingIntegrationsSetup from './AccountingIntegrationsSetup';
@@ -33,10 +36,12 @@ import { CalendarEnterpriseIntegrationSettings } from './CalendarEnterpriseInteg
 import { TeamsEnterpriseIntegrationSettings } from './TeamsEnterpriseIntegrationSettings';
 import dynamic from 'next/dynamic';
 import Spinner from '@alga-psa/ui/components/Spinner';
+import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getVisibleIntegrationCategoryIds,
   isCalendarEnterpriseEdition,
+  MARKETPLACE_SETTINGS_CATEGORY,
   resolveIntegrationSettingsCategory,
 } from '../../../lib/calendarAvailability';
 import { getAddOnDestination } from '../../../lib/addOnNavigation';
@@ -79,6 +84,30 @@ const HuduIntegrationSettings = dynamic(
   {
     loading: () => (
       <IntegrationLoadingCard i18nKey="integrations.loading.hudu" defaultValue="Loading Hudu integration settings..." />
+    ),
+    ssr: false,
+  }
+);
+
+// Salesbuildr (EE feature), loaded through the same edition-swapped alias.
+const SalesbuildrIntegrationSettings = dynamic(
+  () => import('@enterprise/components/settings/integrations/SalesbuildrIntegrationSettings'),
+  {
+    loading: () => (
+      <IntegrationLoadingCard i18nKey="integrations.loading.salesbuildr" defaultValue="Loading Salesbuildr settings..." />
+    ),
+    ssr: false,
+  }
+);
+
+const MarketplaceIntegrationSettings = dynamic(
+  () => import('@enterprise/components/settings/integrations/MarketplaceIntegrationSettings'),
+  {
+    loading: () => (
+      <IntegrationLoadingCard
+        i18nKey="integrations.loading.marketplace"
+        defaultValue="Loading marketplace sync health..."
+      />
     ),
     ssr: false,
   }
@@ -243,20 +272,33 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
   const isEEAvailable = isCalendarEnterpriseEdition();
   const huduGate = useHuduIntegrationEnabled();
   const isHuduEnabled = huduGate.enabled;
+  const marketplaceFlag = useFeatureFlag('marketplace-core', { defaultValue: false });
+  const marketplaceCoreEnabled =
+    typeof marketplaceFlag === 'boolean'
+      ? marketplaceFlag
+      : Boolean(marketplaceFlag && !marketplaceFlag.loading && marketplaceFlag.enabled);
+  const isMarketplaceEnabled = isEEAvailable && marketplaceCoreEnabled;
   const searchParams = useSearchParams();
   const categoryParam = searchParams?.get('category');
-  const visibleCategoryIds = useMemo(() => getVisibleIntegrationCategoryIds(isEEAvailable), [isEEAvailable]);
+  const visibleCategoryIds = useMemo(
+    () => getVisibleIntegrationCategoryIds(isEEAvailable, isMarketplaceEnabled),
+    [isEEAvailable, isMarketplaceEnabled]
+  );
 
   // Initialize selected category from URL param or default to 'accounting'
   const [selectedCategory, setSelectedCategory] = useState<string>(
-    resolveIntegrationSettingsCategory(categoryParam, isEEAvailable)
+    resolveIntegrationSettingsCategory(categoryParam, isEEAvailable, isMarketplaceEnabled)
   );
 
   // Update selected category when URL param changes
   useEffect(() => {
-    const nextCategory = resolveIntegrationSettingsCategory(categoryParam, isEEAvailable);
+    const nextCategory = resolveIntegrationSettingsCategory(
+      categoryParam,
+      isEEAvailable,
+      isMarketplaceEnabled
+    );
     setSelectedCategory((currentCategory) => (currentCategory === nextCategory ? currentCategory : nextCategory));
-  }, [categoryParam, isEEAvailable]);
+  }, [categoryParam, isEEAvailable, isMarketplaceEnabled]);
 
   // Define integration categories
   const categories: IntegrationCategory[] = useMemo(() => [
@@ -338,7 +380,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
           id: 'telephony',
           name: t('integrations.items.telephony.name', { defaultValue: 'Telephony' }),
           description: t('integrations.items.telephony.description', {
-            defaultValue: 'Journal calls as interactions, recognise callers, and turn a call into a ticket.',
+            defaultValue: 'Journal calls as interactions, recognise callers, and turn a call into a ticket',
           }),
           content: <TelephonyEnterpriseIntegrationSettings />,
           isEE: true,
@@ -368,6 +410,21 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
           name: t('integrations.items.calendarSync.name'),
           description: t('integrations.items.calendarSync.description'),
           content: <CalendarEnterpriseIntegrationSettings />,
+        },
+      ],
+    }] : []),
+    ...(isEEAvailable ? [{
+      id: 'sales-quoting',
+      label: t('integrations.categories.salesQuoting.label'),
+      description: t('integrations.categories.salesQuoting.description'),
+      icon: ShoppingCart,
+      integrations: [
+        {
+          id: 'salesbuildr',
+          name: t('integrations.items.salesbuildr.name'),
+          description: t('integrations.items.salesbuildr.description'),
+          content: <SalesbuildrIntegrationSettings />,
+          isEE: true,
         },
       ],
     }] : []),
@@ -407,7 +464,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
                   featureName={t('integrations.items.entra.name')}
                   addOn={ADD_ONS.ENTERPRISE}
                   addOnName="Enterprise"
-                  description={t('integrations.addOnRequired.entraDescription', { defaultValue: 'Purchase the Enterprise add-on to activate Microsoft Entra Sync, including tenant discovery, client mapping, contact sync, and reconciliation workflows.' })}
+                  description={t('integrations.addOnRequired.entraDescription', { defaultValue: 'Purchase the Enterprise add-on to activate Microsoft Entra sync, including tenant discovery, client mapping, contact sync, and reconciliation workflows.' })}
                 />
               ),
           isEE: true,
@@ -429,7 +486,30 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
         }] : []),
       ],
     },
-  ], [canUseIntegrations, canUseCipp, canUseEntraSync, isEEAvailable, isHuduEnabled, qboSyncHealthSlot, xeroSyncHealthSlot, qboOnboardingSlot, t]);
+    ...(isMarketplaceEnabled ? [{
+      id: MARKETPLACE_SETTINGS_CATEGORY,
+      label: t('integrations.categories.marketplace.label', { defaultValue: 'Marketplace' }),
+      description: t('integrations.categories.marketplace.description', {
+        defaultValue:
+          'Connect distributor and consumption readers, monitor source sync health and coverage, and retry failed ingestion runs.',
+      }),
+      icon: Store,
+      integrations: [
+        {
+          id: 'marketplace-sync-health',
+          name: t('integrations.items.marketplace.name', {
+            defaultValue: 'Marketplace source sync health',
+          }),
+          description: t('integrations.items.marketplace.description', {
+            defaultValue:
+              'Configure marketplace connections, inspect staged page failures and stale scopes, and retry ingestion.',
+          }),
+          content: <MarketplaceIntegrationSettings />,
+          isEE: true,
+        },
+      ],
+    }] : []),
+  ], [canUseIntegrations, canUseCipp, canUseEntraSync, isEEAvailable, isHuduEnabled, isMarketplaceEnabled, qboSyncHealthSlot, xeroSyncHealthSlot, qboOnboardingSlot, t]);
 
   // Filter out empty categories
   const visibleCategories = categories.filter((category) => {
@@ -438,6 +518,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
 
   // Get current category
   const currentCategory = visibleCategories.find(cat => cat.id === selectedCategory) || visibleCategories[0];
+  useTabCrumb(currentCategory?.label);
 
   // Shared credentials are prerequisites for email, so they cannot inherit the
   // paid integration gate. Accounting applies its gate only to live connectors.
@@ -446,6 +527,13 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
     return !canUseIntegrations && !included
       ? <FeatureUpgradeNotice key={integration.id} featureName={integration.name} requiredTier="pro" />
       : <React.Fragment key={integration.id}>{integration.content}</React.Fragment>;
+  };
+
+  const categoryHeading = (label: string) => {
+    const heading = t('integrations.categoryHeading', { label });
+    // Some translations put the tab label mid-heading. Preserve initials like IT and RMM.
+    if (heading.startsWith(label) || !/^\p{Lu}\p{Ll}/u.test(label)) return heading;
+    return heading.replace(label, label.charAt(0).toLowerCase() + label.slice(1));
   };
 
   // Build tab content
@@ -461,7 +549,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
               <category.icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
               <div className="space-y-1">
                 <h2 className="text-xl font-semibold tracking-tight">
-                  {t('integrations.categoryHeading', { label: category.label })}
+                  {categoryHeading(category.label)}
                 </h2>
                 <p className="text-sm text-muted-foreground">{category.description}</p>
               </div>

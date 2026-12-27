@@ -30,12 +30,14 @@
     "@alga-psa/emulator-levelio": "*",
     "@alga-psa/emulator-msgraph": "*",
     "@alga-psa/emulator-qbo": "*",
+    "@alga-psa/emulator-salesbuildr": "*",
     "@alga-psa/emulator-smtp-sink": "*",
     "@alga-psa/emulator-stripe": "*",
     "@alga-psa/emulator-threecx": "*",
     "@alga-psa/emulator-webhook-sink": "*",
     "@alga-psa/emulator-xero": "*",
-    "@alga-psa/emulator-yeastar": "*"
+    "@alga-psa/emulator-yeastar": "*",
+    "@alga-psa/emulator-zoom-phone": "*"
   },
   "devDependencies": {
     "tsup": "^8.0.0",

@@ -104,7 +104,7 @@ const choose = (name: string, value: string) => fireEvent.click(document.querySe
 const open = (model: 'Fixed' | 'Usage') => {
   render(<CreateCustomContractLineDialog isOpen clientId="client-1" contractId="contract-1" onClose={vi.fn()} onCreated={vi.fn().mockResolvedValue(undefined)} />);
   change('name', 'Seats agreement');
-  fireEvent.click(screen.getByText(model === 'Fixed' ? 'Fixed Fee' : 'Usage-Based'));
+  fireEvent.click(screen.getByText(model === 'Fixed' ? 'Fixed fee' : 'Usage-based'));
   fireEvent.click(document.getElementById(model === 'Fixed' ? 'add-fixed-service-button' : 'add-usage-service-button')!);
   fireEvent.click(screen.getByText('Select Seats'));
 };
@@ -177,8 +177,8 @@ describe('custom contract line semantic authoring in the active dialog', () => {
     expect(document.getElementById('billing-frequency')).toBeNull();
     fireEvent.click(screen.getByText('Contract anniversary'));
     expect(screen.queryByRole('button', { name: 'Weekly' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Bi-Weekly' })).toBeNull();
-    for (const label of ['Monthly', 'Quarterly', 'Semi-Annually', 'Annually']) {
+    expect(screen.queryByRole('button', { name: 'Bi-weekly' })).toBeNull();
+    for (const label of ['Monthly', 'Quarterly', 'Semi-annually', 'Annually']) {
       expect(screen.getByRole('button', { name: label })).toBeTruthy();
     }
   });
@@ -189,7 +189,7 @@ describe('custom contract line semantic authoring in the active dialog', () => {
     const props = { clientId: 'client-1', contractId: 'contract-1', onClose: vi.fn(), onCreated: vi.fn().mockResolvedValue(undefined) };
     const { rerender } = render(<CreateCustomContractLineDialog isOpen {...props} />);
     change('name', 'Seats agreement');
-    fireEvent.click(screen.getByText('Fixed Fee'));
+    fireEvent.click(screen.getByText('Fixed fee'));
     fireEvent.click(document.getElementById('add-fixed-service-button')!);
     fireEvent.click(screen.getByText('Select Seats'));
     fireEvent.click(screen.getByText('Contract anniversary'));
@@ -201,7 +201,7 @@ describe('custom contract line semantic authoring in the active dialog', () => {
     expect(screen.getByTestId('custom-select-custom-line-cadence-owner').querySelector('span')!.textContent).toBe('client');
     expect(screen.queryByRole('button', { name: 'Quarterly' })).toBeNull();
     change('name', 'Second agreement');
-    fireEvent.click(screen.getByText('Fixed Fee'));
+    fireEvent.click(screen.getByText('Fixed fee'));
     fireEvent.click(document.getElementById('add-fixed-service-button')!);
     fireEvent.click(screen.getByText('Select Seats'));
     await save();
