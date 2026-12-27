@@ -19,6 +19,9 @@ export async function ensureContractLineServiceConfiguration(
     db.table('service_catalog').where({ service_id: serviceId }).first(),
   ]);
   if (!line || !service) throw new Error('The contract line or catalog service no longer exists.');
+  // Legacy Bucket lines bill through their pools. A copied roster member
+  // without a configuration does not need a separate charge configuration.
+  if (line.contract_line_type === 'Bucket') return;
   // Existing copied membership can reference an inactive service. Its item kind
   // still has to be compatible with the target line.
   assertServiceEligibleForContractLine({ item_kind: service.item_kind }, line.contract_line_type);

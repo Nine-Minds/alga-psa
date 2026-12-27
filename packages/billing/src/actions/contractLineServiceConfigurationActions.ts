@@ -176,6 +176,7 @@ export const createConfiguration = withAuth(async (
     }
     return await withTransaction(knex, async (trx) => {
       await lockTenantBilling(trx, tenant);
+      await assertContractLineClientScope(trx, tenant, user, baseConfig.contract_line_id);
       await assertContractLineIsAuthorableByLineId(trx, tenant, baseConfig.contract_line_id);
       const service = new ContractLineServiceConfigurationService(trx, tenant);
       return await service.createConfiguration(baseConfig, typeConfig, rateTiers as any, userTypeRates);

@@ -222,6 +222,12 @@ describe('template bucket pool round-trip (real DB)', () => {
         amounts: await resolveTemplateAmounts(trx, tenant, templateContractId, 'USD'),
       });
 
+      const clonedRoster = await trx('contract_line_services')
+        .where({ tenant, contract_line_id: cloneLineId }).pluck('service_id');
+      expect(clonedRoster.sort()).toEqual([serviceA, serviceB, serviceC].sort());
+      expect(await trx('contract_line_service_configuration')
+        .where({ tenant, contract_line_id: cloneLineId })).toEqual([]);
+
       const clonedPools = await trx('contract_line_buckets')
         .where({ tenant, contract_line_id: cloneLineId })
         .orderBy('created_at', 'asc');

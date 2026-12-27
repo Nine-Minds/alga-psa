@@ -226,7 +226,12 @@ describe('billing action tenant facade migration contract', () => {
     expect(source).toContain("facade.tenantJoin(query, 'default_billing_settings as dbs'");
     expect(source).toContain("facade.tenantJoin(lineQuery, 'contract_template_line_fixed_config as tfc'");
     expect(source).toContain("facade.tenantJoin(serviceQuery, 'service_catalog as s'");
-    expect(source).toContain("tenantScopedTable(knex, tenant, 'contract_line_service_configuration as config')");
+    expect(source).toContain('await loadContractLineServiceRoster(');
+    const roster = readSource('packages/billing/src/lib/billing/contractLineServiceRoster.ts');
+    expect(roster).toContain('const db = tenantDb(knex, tenant)');
+    expect(roster).toContain("db.table('contract_line_services as member')");
+    expect(roster).toContain("db.tenantJoin(query, 'contract_line_service_configuration as cfg'");
+    expectNoDirectRoots(roster, ['contract_line_services', 'contract_line_service_configuration']);
 
     expectNoDirectRoots(source, [
       'client_contracts',

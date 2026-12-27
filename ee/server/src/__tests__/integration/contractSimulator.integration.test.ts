@@ -56,7 +56,7 @@ let authenticatedTenant = "";
 let authenticatedUser = "";
 let actionDatabase: Knex | undefined;
 vi.mock("@alga-psa/db", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@alga-psa/db")>();
+  const original = (await importOriginal()) as typeof import("@alga-psa/db");
   return {
     ...original,
     createTenantKnex: (tenant?: string | null) => actionDatabase
