@@ -18,8 +18,9 @@ export async function reconcileMarketplacePricing(trx: Knex.Transaction, { tenan
   const policies: Record<string, number> = {}, waiting = new Set<string>();
   for (const { status, count } of await restored('marketplace_pricing_policies').groupBy('status').select('status').count({ count: '*' })) policies[status] = Number(count);
   const rules = async (entity: AmpWorkspaceEntity) => {
-    const rows: Array<{ status: string; held: { waits_for: Record<string, ProviderObject> } | null }> = await restored(entity).select('status', trx.raw("metadata->'held_by_import' as held"));
-    const held = rows.flatMap(row => row.held ?? []);
+    const rows: Array<{ status: string; held: { status_at_source: string; waits_for: Record<string, ProviderObject> } | null }> = await restored(entity).select('status', trx.raw("metadata->'held_by_import' as held"));
+    // One that was off or ended before keeps the name too, but nobody has to set it again.
+    const held = rows.flatMap(row => row.held?.status_at_source === 'active' ? row.held : []);
     for (const { waits_for } of held) for (const { provider_key, display_name, external_id } of Object.values<ProviderObject>(waits_for)) waiting.add(`${display_name ?? external_id ?? '?'} (${provider_key})`);
     return { on: rows.filter(row => row.status === 'active').length, held: held.length };
   };

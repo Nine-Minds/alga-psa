@@ -8,7 +8,7 @@ import { templateAmountSlotKey } from '@alga-psa/shared/billingClients/templateA
 import { projectInsertWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
-import { IMMUTABLE_ENTITIES, jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
+import { IMMUTABLE_ENTITIES, composedTexts, jsonReferenceDocuments, nativeJsonDocument, nativeText } from '../workspaceJsonReferences';
 import { LAYOUT_CHOICES, builtInLayoutId } from '../layoutChoices';
 import '../unregisteredTables';
 import { recurringSchedule, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
@@ -103,7 +103,7 @@ class WorkspaceApplier implements EntityApplier {
         native[nativeColumn] = resolved;
       } else if (field.kind === 'flag') native[nativeColumn] = value === 1;
       else if (field.kind === 'json') native[nativeColumn] = nativeJson(value, info[nativeColumn]?.type);
-      else native[nativeColumn] = value;
+      else native[nativeColumn] = composedTexts(this.entityType).includes(column) ? await nativeText(trx, context, value) : value;
     }
     // Created/updated metadata is retained; operational clocks and provider identities are never inferred.
     if (payload.created_at != null) native.created_at = payload.created_at;
@@ -293,7 +293,7 @@ class WorkspaceApplier implements EntityApplier {
       if (settled) return settled;
     }
     if (context.admittedBy) {
-      const settled = await matchSeededRow(trx, context, this.entityType, id, native, payload);
+      const settled = await matchSeededRow(trx, context, this.entityType, id, native, payload, warnings);
       if (settled) return settled;
     }
     if (this.entityType === 'interaction_kinds') await freePosition(own, mapping.table, 'display_order', native);

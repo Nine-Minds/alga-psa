@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { assetOrigin, assetOriginFields, recurringSchedule, contactInactive, locationTaxRegion, locationBillingDetails, clientBillingDefaults,
   clientBillingContact, billingProfileReference, restoredReversalReference, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
-import { jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
+import { composedTexts, jsonReferenceDocuments, nativeJsonDocument, nativeText } from '../workspaceJsonReferences';
 import { nativeCreditProvenance } from '../workspaceCredit';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { createHash } from 'node:crypto';
@@ -311,7 +311,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           if (tenantImport && entity === 'marketplace_pricing_policies' && column === 'key' && native.policy_key.startsWith(`${payload.key}-`)) continue;
           // Compared above against the payment row it now offsets.
           if (entity === 'invoice_payments' && column === 'reference_number' && payload.reversed_payment_package_record_id) continue;
-          const expectedValue = entity === 'client_contracts' && column === 'active' ? 0 : payload[column];
+          const expectedValue = entity === 'client_contracts' && column === 'active' ? 0 : composedTexts(entity).includes(column) ? await nativeText(trx, context, payload[column]) : payload[column];
           if (kind === 'json') {
             const expectedDocument = jsonReferenceDocuments(entity).includes(column)
               ? column === 'metadata' && rule ? { ...await nativeJsonDocument(trx, context, column, expectedValue) as object, ...rule.note } : await nativeJsonDocument(trx, context, column, expectedValue)

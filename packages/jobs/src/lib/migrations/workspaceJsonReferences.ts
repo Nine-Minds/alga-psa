@@ -273,6 +273,34 @@ export function mapJsonReferences(column: string, document: unknown, map: MapRef
   return Object.hasOwn(LISTS, column) ? reference(LISTS[column], document) : walk(document);
 }
 
+/**
+ * Texts the product composes with the ids of records, and finds a row by: the key of an offer that was typed in begins
+ * with its vendor, and the content of a cost names its offer and who entered it. With the ids of the source, a price list
+ * applied again would not find its own costs. In the package each id begins with its type.
+ */
+const COMPOSED_TEXTS: Readonly<Record<string, readonly string[]>> = {
+  marketplace_supplier_offers: ['key'],
+  marketplace_offer_costs: ['evidence_ref', 'content_fingerprint'],
+  marketplace_pricing_decisions: ['cost_evidence_ref', 'cost_content_fingerprint'],
+};
+export const composedTexts = (entity: string): readonly string[] => COMPOSED_TEXTS[entity] ?? [];
+export const NAMED_IN_TEXTS = ['marketplace_supplier_offers', 'suppliers', 'people'] as const satisfies readonly AmpEntityType[];
+const ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+
+export const packagedText = (text: string, map: MapReference, locate: LocateRecord): string => text.replace(new RegExp(ID, 'g'), id => {
+  const type = locate(NAMED_IN_TEXTS, id);
+  return type ? map(type, id) ?? id : id;
+});
+
+/** The destination's own form of such a text. The id of a record that did not come across stays as it was. */
+export async function nativeText(trx: Knex.Transaction, context: ApplierContext, packaged: unknown): Promise<string> {
+  let text = String(packaged);
+  for (const [named, type, id] of text.matchAll(new RegExp(`(${NAMED_IN_TEXTS.join('|')}):(${ID})`, 'g'))) {
+    text = text.replaceAll(named, await context.resolveReference(trx, type as AmpEntityType, named) ?? id);
+  }
+  return text;
+}
+
 /** The destination's own form of a packaged document. A record deleted at the source has no mapping and clears its link. */
 export async function nativeJsonDocument(trx: Knex.Transaction, context: ApplierContext, column: string, packaged: unknown): Promise<unknown> {
   const document = JSON.parse(String(packaged));

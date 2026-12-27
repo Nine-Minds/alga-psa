@@ -2,7 +2,7 @@ import logger from '@alga-psa/core/logger';
 import { recurringSchedule, supportedPeriod, tenantBillingDefaultFields, tenantBillingDefaultReferences } from './workspaceBillingSupport';
 import { CUSTOM_FIELD_DOCUMENTS, declareUncarriedData } from './workspaceTableCoverage';
 import { notCarriedId, statedId } from './transferBlockers';
-import { LOOKED_UP_TARGETS, jsonReferenceDocuments, mapJsonReferences } from './workspaceJsonReferences';
+import { LOOKED_UP_TARGETS, NAMED_IN_TEXTS, composedTexts, jsonReferenceDocuments, mapJsonReferences, packagedText } from './workspaceJsonReferences';
 import { RecordTypes, lookedUpColumns } from './lookedUpLinks';
 import { ownRows } from './ownRows';
 import { creditProvenance } from './workspaceCredit';
@@ -450,6 +450,8 @@ export async function exportWorkspaceRecords(
     const lookedUp = lookedUpColumns(entity), linksToNothing = new Map<string, number>();
     await recordTypes.load([...lookedUp.values()].flatMap(link => link.targets));
     if (documents.length) await recordTypes.load(Object.values(LOOKED_UP_TARGETS).flat());
+    const texts = composedTexts(entity);
+    if (texts.length) await recordTypes.load(NAMED_IN_TEXTS);
     output[entity] = native.map(source => {
       const sourceIdentity = identity.map(column => info[column]?.type === 'date' ? calendarDateFromSqlDate(source[column]) : String(source[column])).join(':');
       const row: Record<string, unknown> = {
@@ -503,7 +505,8 @@ export async function exportWorkspaceRecords(
         }
         if (value != null && documents.includes(column)) {
           row[column] = JSON.stringify(mapJsonReferences(column, typeof value === 'string' ? JSON.parse(value) : value, workspaceId, () => { unplacedReferences += 1; }, recordTypes.of));
-        } else row[column] = exportedValue(field, value, info[nativeColumn]?.type, `${entity}.${column}`);
+        } else if (value != null && texts.includes(column)) row[column] = packagedText(String(value), workspaceId, recordTypes.of);
+        else row[column] = exportedValue(field, value, info[nativeColumn]?.type, `${entity}.${column}`);
       }
       if (AMP_212_TABLES.includes(entity)) Object.assign(row, marketplace.linksOf(entity, source));
       // An authored value the format cannot carry is dropped from its record,
