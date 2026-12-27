@@ -39,6 +39,8 @@ import {
 } from '@/lib/migrations/types';
 import { isSpreadsheetEntityType, MAX_SPREADSHEET_INSPECT_BYTES, type SpreadsheetEntityType } from '@/lib/migrations/spreadsheetInspection';
 import { isSpreadsheetMappingComplete, MigrationSpreadsheetMappingStep, type SpreadsheetColumns } from './MigrationSpreadsheetMappingStep';
+import { translateConversionDiagnostic } from './migrationConversionMessages';
+import type { ConversionNote } from '@alga-psa/jobs/lib/migrations/conversionWorker';
 import MigrationConnectForm, { connectionDefaults, type ConnectionValues } from './MigrationConnectForm';
 import MigrationConnectionsCard from './MigrationConnectionsCard';
 import {
@@ -58,6 +60,16 @@ import {
 const TRANSIENT_POLL_MS = 4000;
 
 const megabytes = (bytes: number): number => Math.round(bytes / (1024 * 1024));
+
+function spreadsheetErrorValues(params: unknown): Record<string, number> {
+  const fields = params as Record<string, unknown> | null | undefined;
+  return Object.fromEntries(
+    ['row', 'actual', 'expected'].flatMap((key) => {
+      const value = fields?.[key];
+      return typeof value === 'number' && Number.isSafeInteger(value) ? [[key, value]] : [];
+    }),
+  );
+}
 
 /** The upload-session failure reasons, as codes the dialog already has copy for. */
 const SESSION_ERROR_CODES = {
@@ -308,7 +320,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState<FileProgress[]>([]);
   const [excludeRecordTypes, setExcludeRecordTypes] = useState<string[]>([]);
-  const [uploadError, setUploadError] = useState<(MigrationDisplayError & { file?: string }) | null>(null);
+  const [uploadError, setUploadError] = useState<(MigrationDisplayError & { file?: string; diagnostics?: ConversionNote[] }) | null>(null);
   const [maxFileSize, setMaxFileSize] = useState<number | null>(null);
   const abort = useRef<AbortController | null>(null);
   // The Connect half: what the sources with a puller declare, the operator's
@@ -464,7 +476,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
     // Storage takes no file without bytes, so the converter never gets to say this one is empty.
     const empty = selected.find((file) => file.size === 0 && file.name.toLowerCase().endsWith('.csv'));
     if (empty) {
-      setUploadError({ ...migrationUploadErrorCopy('AMP_CSV_EMPTY'), ...(selected.length > 1 && { file: empty.name }) });
+      setUploadError({ ...migrationUploadErrorCopy(source === 'generic' ? 'AMP_SPREADSHEET_NO_HEADER' : 'AMP_CSV_EMPTY'), ...(selected.length > 1 && { file: empty.name }) });
       return false;
     }
     if (maxFileSize !== null && selected.some((file) => file.size > maxFileSize)) {
@@ -472,7 +484,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       return false;
     }
     return true;
-  }, [maxFileSize, selected]);
+  }, [maxFileSize, selected, source]);
 
   /** Reads the columns of the chosen spreadsheet on the server and shows where they will go. */
   const handleReadColumns = useCallback(async () => {
@@ -494,10 +506,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       });
       const result = await response.json();
       if (!response.ok) {
-        const { error, row, found, expected } = result;
+        const { error, row, found, expected, params } = result;
         setUploadError({
           ...migrationUploadErrorCopy(typeof error === 'string' ? error : 'AMP_SPREADSHEET_INVALID'),
-          values: { row, found, expected, megabytes: megabytes(MAX_SPREADSHEET_INSPECT_BYTES) },
+          values: { row, found, expected, ...spreadsheetErrorValues(params), megabytes: megabytes(MAX_SPREADSHEET_INSPECT_BYTES) },
         });
         return;
       }
@@ -518,8 +530,39 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
     abort.current = controller;
     setIsUploading(true);
     setUploadError(null);
-    setProgress(selected.map((file) => ({ name: file.name, committed: 0, total: file.size })));
+    setProgress([]);
     try {
+      if (source === 'generic' && columns && selected.length === 1) {
+        const [file] = selected;
+        const mapping = encodeURIComponent(JSON.stringify(columns.mapping));
+        // Large mappings travel in the JSON job request so the HTTP headers stay small.
+        if (file.size <= MAX_SPREADSHEET_INSPECT_BYTES && mapping.length <= 4096) {
+          const response = await fetch('/api/migrations/spreadsheet', {
+            method: 'POST',
+            headers: {
+              'x-amp-file-name': encodeURIComponent(file.name),
+              'x-amp-file-size': String(file.size),
+              'x-amp-entity-type': entityType,
+              'x-amp-column-mapping': mapping,
+            },
+            body: file,
+            signal: controller.signal,
+          });
+          const result = await response.json();
+          if (!response.ok) {
+            setUploadError({
+              ...migrationUploadErrorCopy(typeof result.error === 'string' ? result.error : ''),
+              values: { ...spreadsheetErrorValues(result.params), megabytes: megabytes(MAX_SPREADSHEET_INSPECT_BYTES) },
+              diagnostics: Array.isArray(result.diagnostics) ? result.diagnostics : [],
+            });
+            return;
+          }
+          resetUploadState();
+          onCreated(result.migrationJobId);
+          return;
+        }
+      }
+      setProgress(selected.map((file) => ({ name: file.name, committed: 0, total: file.size })));
       const uploaded: UploadedSourceFile[] = [];
       for (const [index, file] of selected.entries()) {
         const stored = await uploadFileInSession({
@@ -563,6 +606,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       resetUploadState();
       onCreated(result.migrationJobId);
     } catch (error) {
+      if (controller.signal.aborted) {
+        setUploadError(migrationUploadErrorCopy('AMP_UPLOAD_INTERRUPTED'));
+        return;
+      }
       if (error instanceof UploadSessionClientError) {
         // A cancelled upload is the operator's own doing: say what happened and
         // let them select again, rather than reporting a failure.
@@ -662,6 +709,16 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       <AlertDescription>
         {uploadError.file ? `${uploadError.file}: ` : ''}
         {migrationDisplayErrorMessage(uploadError, t)}
+        {!!uploadError.diagnostics?.length && (
+          <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-sm">
+            {uploadError.diagnostics.map((note, index) => (
+              <li key={`${note.code}-${index}`} className="flex items-start gap-2">
+                <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">{note.code}</Badge>
+                <span className="break-words">{translateConversionDiagnostic(note, t)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </AlertDescription>
     </Alert>
   );

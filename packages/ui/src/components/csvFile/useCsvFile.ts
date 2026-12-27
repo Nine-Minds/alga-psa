@@ -23,9 +23,9 @@ export interface CsvFileReader {
 }
 
 /** Reads the CSV file of one import dialog, and reads it again when the user corrects the detected format. */
-export function useCsvFile(options: Pick<ReadCsvFileOptions, 'literalInnerQuotes'> = {}): CsvFileReader {
+export function useCsvFile(options: Pick<ReadCsvFileOptions, 'literalInnerQuotes' | 'decode'> = {}): CsvFileReader {
   const { t } = useTranslation('common');
-  const { literalInnerQuotes } = options;
+  const { literalInnerQuotes, decode } = options;
   const [contents, setContents] = useState<CsvFileContents | null>(null);
   const bytes = useRef<ArrayBuffer | null>(null);
   /** Only what the user chose, so that the decimal mark keeps following the separator. */
@@ -40,20 +40,20 @@ export function useCsvFile(options: Pick<ReadCsvFileOptions, 'literalInnerQuotes
   const open = useCallback(async (file: File) => {
     clear();
     const source = await file.arrayBuffer();
-    const read = readCsvFile(source, { literalInnerQuotes });
+    const read = readCsvFile(source, { literalInnerQuotes, decode });
     bytes.current = source;
     setContents(read);
     return read;
-  }, [clear, literalInnerQuotes]);
+  }, [clear, literalInnerQuotes, decode]);
 
   const change = useCallback((format: Partial<CsvFormat>) => {
     if (!bytes.current) throw new Error('No CSV file was opened');
     const next = { ...chosen.current, ...format };
-    const read = readCsvFile(bytes.current, { format: next, literalInnerQuotes });
+    const read = readCsvFile(bytes.current, { format: next, literalInnerQuotes, decode });
     chosen.current = next;
     setContents(read);
     return read;
-  }, [literalInnerQuotes]);
+  }, [literalInnerQuotes, decode]);
 
   return useMemo(() => {
     const errorText = (error: unknown) => {

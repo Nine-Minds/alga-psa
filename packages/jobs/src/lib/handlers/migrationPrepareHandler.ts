@@ -73,6 +73,7 @@ import {
 import { mspManagerImportNamespace, validateMspManagerFiles } from '../migrations/mspManagerUpload';
 import { validateHaloPsaFiles } from '../migrations/haloPsaUpload';
 import { validateSnipeItFiles } from '../migrations/snipeItUpload';
+import { spreadsheetSkipReasons } from '../migrations/migrationUploadErrors';
 import { packageDigest } from '../migrations/packageFile';
 import { assertWorkspacePackageBinding } from '../migrations/workspaceProvenance';
 import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '../migrations/preparationClaim';
@@ -409,6 +410,12 @@ async function prepare(
   if (!validation.valid) {
     return { ...converted, packagePath: outputPath, packageFileId: job.source_file_id ?? '', packageFileName: job.source_file_name, packageSha256: '' };
   }
+  if (sourceType === 'generic' && !hasImportableRecords(validation)) {
+    const reasons = spreadsheetSkipReasons(converted.conversionNotes);
+    await writeConversionNotes(knex, tenant, job.migration_job_id, {
+      ...converted, conversionNotes: reasons, conversionNoteCount: reasons.length,
+    });
+  }
   requireImportableRecords(validation, 'The converted package');
 
   const { size } = await stat(outputPath);
@@ -440,10 +447,13 @@ async function prepare(
  * job — the row counts come from the thread's validation, so the host never
  * opens the package to find out.
  */
+function hasImportableRecords(validation: ConversionValidation): boolean {
+  return AMP_ENTITY_TABLES.some((entity) => (validation.rowCounts[entity] ?? 0) > 0);
+}
+
 function requireImportableRecords(validation: ConversionValidation, subject: string): void {
-  if (AMP_ENTITY_TABLES.some((entity) => (validation.rowCounts[entity] ?? 0) > 0)) return;
-  throw new ConversionWorkerError('no_importable_records',
-    `${subject} carries no record any entity could import`);
+  if (hasImportableRecords(validation)) return;
+  throw new ConversionWorkerError('no_importable_records', `${subject} carries no record any entity could import`);
 }
 
 /** What the thread is asked to do, and with which source files on disk. */

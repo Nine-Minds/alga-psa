@@ -800,3 +800,57 @@ describe('the pull copy', () => {
     }
   });
 });
+
+describe('spreadsheet upload errors', () => {
+  async function chooseSpreadsheet() {
+    await openDialog();
+    await act(async () => {
+      fireEvent.change(document.getElementById('amp-package-file-input')!, {
+        target: { files: [new File(['name,email\nAda,a@example.com'], 'contacts.csv')] },
+      });
+    });
+  }
+
+  async function readColumns() {
+    await act(async () => { fireEvent.click(document.getElementById('amp-upload-next-button')!); });
+  }
+
+  it.each([
+    ['en', 'Row 14 has 6 columns but the header row has 5. Check for a missing or extra separator.'],
+    ['de', 'Zeile 14 hat 6 Spalten, die Kopfzeile hat jedoch 5. Prüfen Sie, ob ein Trennzeichen fehlt oder zu viel ist.'],
+  ])('interpolates the row and widths in %s', async (locale, message) => {
+    // Open using the translated dialog launcher before changing the locale.
+    await chooseSpreadsheet();
+    mocks.locale = locale;
+    mocks.fetch.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ error: 'AMP_SPREADSHEET_ROW_WIDTH', params: { row: 14, actual: 6, expected: 5 } }),
+    });
+    await readColumns();
+    expect(screen.getByText(message)).toBeInTheDocument();
+  });
+
+  it('lists skip reasons from the bounded spreadsheet upload', async () => {
+    await chooseSpreadsheet();
+    await act(async () => {
+      fireEvent.change(document.getElementById('amp-spreadsheet-entity')!, { target: { value: 'contacts' } });
+    });
+    mocks.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ headers: ['name', 'email'], mapping: { name: 'full_name', email: 'email' }, sampleRows: [] }),
+    }).mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({
+        error: 'AMP_PACKAGE_NO_IMPORTABLE_RECORDS',
+        diagnostics: [{ code: 'CSV_MISSING_REQUIRED', severity: 'warning', message: 'Email is required.', params: { columns: 'email' } }],
+      }),
+    });
+    await readColumns();
+    const submit = document.getElementById('amp-upload-submit-button')!;
+    expect(submit).toBeEnabled();
+    await act(async () => { fireEvent.click(submit); });
+    expect(mocks.fetch).toHaveBeenLastCalledWith('/api/migrations/spreadsheet', expect.objectContaining({ method: 'POST' }));
+    expect(screen.getByText('This package contained no importable records.')).toBeInTheDocument();
+    expect(screen.getByText('Required fields are missing: email. The row was skipped.')).toBeInTheDocument();
+  });
+});

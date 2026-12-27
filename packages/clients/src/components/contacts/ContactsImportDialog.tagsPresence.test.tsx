@@ -51,8 +51,8 @@ vi.mock('@alga-psa/ui/components/Input', () => ({
   Input: ({ containerClassName: _c, ...props }: any) => <input data-testid="csv-file" {...props} />,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
-  default: ({ options, value, onValueChange }: any) => (
-    <select value={value} onChange={(event) => onValueChange(event.target.value)}>
+  default: ({ id, options, value, onValueChange }: any) => (
+    <select id={id} value={value} onChange={(event) => onValueChange(event.target.value)}>
       {options.map((option: any) => (
         <option key={option.value} value={option.value}>{option.label}</option>
       ))}
@@ -106,7 +106,7 @@ const ended = (counts: object) => ({
   failureCode: null, createdAt: '', finishedAt: null, ...counts,
 });
 
-async function importCsv(csv: string | Uint8Array, options: { unmapTags?: boolean } = {}) {
+async function importCsv(csv: string | Uint8Array, options: { unmapTags?: boolean; sample?: string } = {}) {
   const onImportComplete = vi.fn();
   render(
     <RecordsImportClientProvider client={client}>
@@ -120,6 +120,11 @@ async function importCsv(csv: string | Uint8Array, options: { unmapTags?: boolea
     });
   });
   await waitFor(() => expect(document.getElementById('preview-import')).toBeInTheDocument());
+
+  if (options.sample) {
+    expect(document.getElementById('contacts-import-csv-delimiter')).toHaveValue(';');
+    expect(document.getElementById('contacts-import-csv-sample')).toHaveTextContent(options.sample);
+  }
 
   if (options.unmapTags) {
     const tagsLabel = screen.getAllByText('Tags').find((node) => node.tagName === 'SPAN')!;
@@ -156,8 +161,10 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
   afterEach(() => { vi.useRealTimers(); });
 
   it('recognizes the column names of a German file', async () => {
-    const { rows } = await importCsv(windows1252('Ansprechpartner;E-Mail;Telefon;Firmenname;Funktion\nJürgen Größe;j@example.com;+49221123;Müller GmbH;Einkauf\n'));
-    expect(rows[0]).toMatchObject({ full_name: 'Jürgen Größe', email: 'j@example.com', phone_number: '+49221123', client: 'Müller GmbH', role: 'Einkauf' });
+    const { rows } = await importCsv(windows1252('Ansprechpartner;E-Mail;Telefon;Firmenname;Funktion\nJürgen Größe;j@example.com;+49221123;Müller & Bär;Einkauf\n'), {
+      sample: 'Jürgen Größe · j@example.com · +49221123 · Müller & Bär · Einkauf',
+    });
+    expect(rows[0]).toMatchObject({ full_name: 'Jürgen Größe', email: 'j@example.com', phone_number: '+49221123', client: 'Müller & Bär', role: 'Einkauf' });
   });
 
   it.each([
@@ -281,7 +288,7 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
       vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     });
 
-    async function downloadFailedRecords(csv: string, options: { unmapTags?: boolean } = {}) {
+    async function downloadFailedRecords(csv: string, options: { unmapTags?: boolean; sample?: string } = {}) {
       await importCsv(csv, options);
       await waitFor(() => expect(document.getElementById('download-failed-records')).toBeInTheDocument());
       await act(async () => {

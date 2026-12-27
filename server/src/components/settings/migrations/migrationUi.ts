@@ -988,6 +988,30 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.storageRejected',
     defaultValue: 'The server rejected this upload. Ask your administrator to check the storage file-type configuration.',
   },
+  AMP_SPREADSHEET_ROW_WIDTH: {
+    key: 'importExport.migration.errors.spreadsheetRowWidth',
+    defaultValue: 'Row {{row}} has {{actual}} columns but the header row has {{expected}}. Check for a missing or extra separator.',
+  },
+  AMP_SPREADSHEET_MALFORMED_QUOTES: {
+    key: 'importExport.migration.errors.spreadsheetMalformedQuotes',
+    defaultValue: 'Check the quotation marks in row {{row}}. Use two quotation marks for a literal quotation mark inside a quoted field.',
+  },
+  AMP_SPREADSHEET_NO_HEADER: {
+    key: 'importExport.migration.errors.spreadsheetNoHeader',
+    defaultValue: 'The spreadsheet has no header row. Put the column names in the first row.',
+  },
+  AMP_SPREADSHEET_UNDETECTABLE_DELIMITER: {
+    key: 'importExport.migration.errors.spreadsheetUndetectableDelimiter',
+    defaultValue: 'The column separator could not be determined. Save the file with commas, semicolons or tabs between columns.',
+  },
+  AMP_SPREADSHEET_UNREADABLE_WORKBOOK: {
+    key: 'importExport.migration.errors.spreadsheetUnreadableWorkbook',
+    defaultValue: 'The workbook could not be opened. Save a new, unprotected XLSX copy and upload it again.',
+  },
+  AMP_SPREADSHEET_NO_WORKSHEET: {
+    key: 'importExport.migration.errors.spreadsheetNoWorksheet',
+    defaultValue: 'The workbook has no worksheet. Add a worksheet with column names in the first row.',
+  },
   AMP_SPREADSHEET_FAILED: {
     key: 'importExport.migration.errors.spreadsheetFailed',
     defaultValue: 'The spreadsheet could not be imported. Please try again.',

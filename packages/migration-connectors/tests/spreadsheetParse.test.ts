@@ -1,0 +1,72 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import ExcelJS from 'exceljs';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { AmpSqliteReader } from '@alga-psa/migration-sdk';
+import { convertSpreadsheetUpload, convertSpreadsheets, parseSpreadsheet, SpreadsheetParseError } from '../src/csv';
+
+let dir: string;
+beforeAll(async () => { dir = await mkdtemp(join(tmpdir(), 'spreadsheet-parse-')); });
+afterAll(async () => { await rm(dir, { recursive: true, force: true }); });
+
+it.each([
+  ['windows-1252', 'latin1', '', true],
+  ['utf-8', 'utf8', '', false],
+  ['utf-16le', 'utf16le', '\uFEFF', false],
+] as const)('converts contacts as %s through both upload and CLI conversion', async (encoding, byteEncoding, bom, assumed) => {
+  const path = join(dir, encoding + '.csv');
+  const value = 'Bär Böhm Müller Groß';
+  await writeFile(path, Buffer.from(`${bom}Name;Email\r\n${value};test@example.com\r\n`, byteEncoding));
+  const sheet = await parseSpreadsheet(path);
+  expect(sheet).toMatchObject({ encoding, encodingAssumed: assumed, rows: [{ Name: value, Email: 'test@example.com' }] });
+  const mapping = { Name: 'full_name', Email: 'email' };
+  const config = { outputPath: join(dir, encoding + '.amp'), namespace: 'contacts', sourceSystem: 'csv' };
+  for (const convert of [
+    () => convertSpreadsheetUpload({ ...config, path, entityType: 'contacts', mapping }),
+    () => convertSpreadsheets({ ...config, files: [{ path, entityType: 'contacts', mapping }] }, dir),
+  ]) {
+    const result = await convert();
+    const diagnostics = result.diagnostics.filter(({ code }) => code === 'CSV_ENCODING_ASSUMED');
+    expect(diagnostics).toEqual(assumed ? [expect.objectContaining({ severity: 'info', message: expect.stringContaining(encoding) })] : []);
+    const reader = new AmpSqliteReader(result.outputPath);
+    try {
+      expect([...reader.rows('contacts')]).toMatchObject([{ first_name: 'Bär Böhm Müller', last_name: 'Groß', email: 'test@example.com' }]);
+    } finally {
+      reader.close();
+    }
+  }
+});
+
+it.each([
+  ['short.csv', 'a,b,c\n"multi\nline",2,3\n\n4,5\n', 'ROW_WIDTH', { row: 4, expected: 3, actual: 2 }],
+  ['quotes.csv', 'a,b\n\n1,"open\n', 'MALFORMED_QUOTES', { row: 3 }],
+  ['invalid-quotes.csv', 'a;b\n1;"closed"text\n', 'MALFORMED_QUOTES', { row: 2 }],
+  ['empty.csv', '\uFEFF \r\n', 'NO_HEADER', {}],
+  ['blank-header.csv', ',,\na,b,c\n', 'NO_HEADER', {}],
+  ['unsupported.csv', 'a\x1fb\n1\x1f2\n', 'UNDETECTABLE_DELIMITER', {}],
+  ['corrupt.xlsx', 'not a workbook', 'UNREADABLE_WORKBOOK', {}],
+] as const)('reports a sanitized parse error for %s', async (name, text, code, params) => {
+  const path = join(dir, name);
+  await writeFile(path, text);
+  const error = await parseSpreadsheet(path).catch((error: unknown) => error);
+  expect(error).toBeInstanceOf(SpreadsheetParseError);
+  expect(error).toMatchObject({ code, params });
+  expect((error as Error).message).not.toContain(path);
+});
+
+it('distinguishes a missing worksheet and a missing XLSX header', async () => {
+  const path = join(dir, 'empty.xlsx');
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.writeFile(path);
+  await expect(parseSpreadsheet(path)).rejects.toMatchObject({ code: 'NO_WORKSHEET', params: {} });
+  workbook.addWorksheet('Sheet').getCell('A2').value = 'data';
+  await workbook.xlsx.writeFile(path);
+  await expect(parseSpreadsheet(path)).rejects.toMatchObject({ code: 'NO_HEADER', params: {} });
+});
+
+it('preserves the supported single-column CSV case', async () => {
+  const path = join(dir, 'one.csv');
+  await writeFile(path, 'name\nAcme\n');
+  await expect(parseSpreadsheet(path)).resolves.toMatchObject({ headers: ['name'], rows: [{ name: 'Acme' }] });
+});

@@ -29,6 +29,7 @@ const keys: Record<string, string> = {
   CSV_INVALID_MONEY: 'invalidValue', CSV_MONEY_DROPPED: 'invalidValue',
   CSV_INVALID_BILLING_FREQUENCY: 'unsupportedBillingFrequency',
   CSV_AMBIGUOUS_VALUE: 'ambiguousValue', CSV_FILE_FORMAT: 'fileFormat',
+  CSV_ENCODING_ASSUMED: 'encodingAssumed',
   CSV_MISSING_CURRENCY: 'invalidValue', CSV_CUSTOM_FIELD_TOO_LARGE: 'tooLarge',
   CSV_EXTENSION_TOO_LARGE: 'tooLarge',
 };

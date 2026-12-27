@@ -516,6 +516,39 @@ describe('migration_prepare', () => {
     expect(existsSync(hoisted.workDirectories[0])).toBe(false);
   });
 
+  it('retains distinct skip reasons when background spreadsheet conversion yields no records', async () => {
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: null, source_file_name: 'contacts.csv',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'generic', source_account_key: null, entity_type: 'contacts',
+    };
+    const { downloadMigrationSources } = await import('@alga-psa/jobs/lib/migrations/migrationSourceFiles');
+    vi.mocked(downloadMigrationSources).mockImplementationOnce(async (_files, directory) => {
+      hoisted.workDirectories.push(directory);
+      return _files.map((file) => ({ ...file, path: `${directory}/source.csv`, size: 24, sha256: 'a'.repeat(64) }));
+    });
+    hoisted.runConversionTask.mockImplementation(conversionProducing(
+      { ...VALID_VALIDATION, rowCounts: { package_diagnostics: 2 } },
+      { count: 2, diagnostics: [2, 3].map((sourceRow) => ({
+        code: 'CSV_MISSING_REQUIRED', severity: 'warning', sourceRow,
+        message: `source.csv row ${sourceRow}: Required email is missing.`,
+        params: { feed: 'source.csv', columns: 'email' },
+      })) },
+    ));
+
+    await expect(runPrepare()).resolves.toBeUndefined();
+
+    expect(hoisted.updates.at(-1)!.update).toMatchObject({ state: 'failed', failure_code: 'no_importable_records' });
+    const report = hoisted.reports.find((entry) => entry.report_type === 'conversion');
+    expect(JSON.parse(String(report?.summary))).toEqual({
+      diagnostics: [{ code: 'CSV_MISSING_REQUIRED', severity: 'warning', message: 'Required email is missing.', params: { columns: 'email' } }],
+      diagnosticCount: 1,
+    });
+    expect(hoisted.uploadStream).not.toHaveBeenCalled();
+    expect(hoisted.stage).not.toHaveBeenCalled();
+  });
+
   it('hands the job back to the runner while this host is already converting', async () => {
     const {
       CONVERSION_DEFER_MS,

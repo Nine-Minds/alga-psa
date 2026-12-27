@@ -1,3 +1,5 @@
+import type { ConversionNote } from './conversionWorker';
+
 /**
  * Closed set of error codes the migration upload path may return — the
  * job-creation endpoint, and the chunked upload session the dialog drives
@@ -42,6 +44,12 @@ export const MIGRATION_UPLOAD_ERROR_CODES = [
   'AMP_LIMIT_EXCEEDED',
   'AMP_UPLOAD_SIZE_MISMATCH',
   'AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS',
+  'AMP_SPREADSHEET_ROW_WIDTH',
+  'AMP_SPREADSHEET_MALFORMED_QUOTES',
+  'AMP_SPREADSHEET_NO_HEADER',
+  'AMP_SPREADSHEET_UNDETECTABLE_DELIMITER',
+  'AMP_SPREADSHEET_UNREADABLE_WORKBOOK',
+  'AMP_SPREADSHEET_NO_WORKSHEET',
   // What is wrong with a CSV file; the same five are failure codes of a job.
   'AMP_CSV_EMPTY',
   'AMP_CSV_NO_HEADER',
@@ -128,6 +136,46 @@ export function csvReadFailure(
   const { code, detail } = (error ?? {}) as { code?: unknown; detail?: { row?: number; found?: number; expected?: number } };
   const uploadCode = typeof code === 'string' && code.startsWith('csv_') ? `AMP_${code.toUpperCase()}` : '';
   return isMigrationUploadErrorCode(uploadCode) ? { error: uploadCode, ...detail } : null;
+}
+
+const SPREADSHEET_PARSE_PARAMS = {
+  ROW_WIDTH: ['row', 'expected', 'actual'],
+  MALFORMED_QUOTES: ['row'],
+  NO_HEADER: [],
+  UNDETECTABLE_DELIMITER: [],
+  UNREADABLE_WORKBOOK: [],
+  NO_WORKSHEET: [],
+} as const;
+
+/** Accept only fields owned by the closed parse code, including across the worker boundary. */
+export function spreadsheetParseFailure(failure: { code: string; params?: unknown }) {
+  if (!Object.hasOwn(SPREADSHEET_PARSE_PARAMS, failure.code)) return null;
+  const code = failure.code as keyof typeof SPREADSHEET_PARSE_PARAMS;
+  const fields = failure.params as Record<string, unknown> | undefined;
+  const params: Record<string, number> = {};
+  for (const field of SPREADSHEET_PARSE_PARAMS[code]) {
+    const value = fields?.[field];
+    if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) params[field] = value;
+  }
+  return { error: `AMP_SPREADSHEET_${code}` as const, params };
+}
+
+/** Keep one example of each skip reason, even when it occurred on many rows. */
+export function spreadsheetSkipReasons(notes: readonly ConversionNote[]): ConversionNote[] {
+  const seen = new Set<string>();
+  const reasons: ConversionNote[] = [];
+  for (const note of notes) {
+    if (note.severity !== 'warning') continue;
+    const message = note.sourceRow === undefined ? note.message
+      : note.message.replace(new RegExp(`^.*? row ${note.sourceRow}: `), '');
+    const key = JSON.stringify([note.code, message]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const { feed: _feed, ...params } = note.params ?? {};
+    reasons.push({ code: note.code, severity: 'warning', message, params });
+    if (reasons.length === 5) break;
+  }
+  return reasons;
 }
 
 /** Log an unrecognized (or storage-layer) throw with tenant and route context. */

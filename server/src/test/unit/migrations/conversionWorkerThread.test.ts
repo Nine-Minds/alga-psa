@@ -92,6 +92,18 @@ describe('migration conversion in a worker thread', () => {
     });
   }, 60_000);
 
+  it('transports bounded upload parse parameters across the worker boundary', async () => {
+    const inputPath = join(directory, 'bounded-contacts.csv');
+    await writeFile(inputPath, 'First Name,Last Name,Email\nAnna,Weber\n');
+    await expect(runConversionTask({
+      kind: 'spreadsheet', boundedUpload: true, inputPath, outputPath: join(directory, 'bounded-contacts.amp'),
+      workDir: directory, namespace: 'bounded', entityType: 'contacts', sourceSystem: 'csv-upload',
+    })).rejects.toMatchObject({
+      message: 'CSV row 2 has 2 columns; expected 3.',
+      spreadsheetFailure: { code: 'ROW_WIDTH', params: { row: 2, expected: 3, actual: 2 } },
+    });
+  }, 60_000);
+
   describe('column mapping of a spreadsheet', () => {
     /** Runs one spreadsheet through the thread and reads back what it wrote. */
     async function convertRows(name: string, contents: string, entityType: string, mapping?: Record<string, string>) {

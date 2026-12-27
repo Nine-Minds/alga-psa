@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { Readable } from 'node:stream';
 import {
@@ -7,6 +7,7 @@ import {
   CsvEncodingSniffer,
   CsvReadError,
   defaultDecimalMark,
+  decodeSpreadsheetBytes,
   detectCsvDelimiter,
   type CsvDelimiter,
   type CsvEncoding,
@@ -14,6 +15,7 @@ import {
   type CsvReadErrorCode,
   type CsvReadErrorDetail,
 } from '@alga-psa/core/csvFile';
+import { detectDelimitedColumns } from '@alga-psa/core/csvParser';
 import Papa from 'papaparse';
 import ExcelJS from 'exceljs';
 import { withFileRow } from './fileRows';
@@ -26,6 +28,38 @@ import { withFileRow } from './fileRows';
 export interface ParsedSheet {
   headers: string[];
   rows: Array<Record<string, string>>;
+  encoding?: CsvEncoding;
+  encodingAssumed?: boolean;
+  format?: CsvFormat;
+}
+
+export type SpreadsheetParseFailure =
+  | { code: 'ROW_WIDTH'; params: { row: number; expected: number; actual: number } }
+  | { code: 'MALFORMED_QUOTES'; params: { row: number } }
+  | { code: 'NO_HEADER' | 'UNDETECTABLE_DELIMITER' | 'UNREADABLE_WORKBOOK' | 'NO_WORKSHEET'; params: Record<string, never> };
+
+export class SpreadsheetParseError extends Error {
+  readonly code: SpreadsheetParseFailure['code'];
+  readonly params: SpreadsheetParseFailure['params'];
+
+  constructor(failure: SpreadsheetParseFailure) {
+    const { code, params } = failure;
+    super(spreadsheetParseMessage(failure));
+    this.name = 'SpreadsheetParseError';
+    this.code = code;
+    this.params = params;
+  }
+}
+
+function spreadsheetParseMessage({ code, params }: SpreadsheetParseFailure): string {
+  switch (code) {
+    case 'ROW_WIDTH': return `CSV row ${params.row} has ${params.actual} columns; expected ${params.expected}.`;
+    case 'MALFORMED_QUOTES': return `Invalid CSV quoting in row ${params.row}.`;
+    case 'NO_HEADER': return 'The spreadsheet has no header row.';
+    case 'UNDETECTABLE_DELIMITER': return 'The CSV separator could not be determined.';
+    case 'UNREADABLE_WORKBOOK': return 'The workbook could not be opened.';
+    case 'NO_WORKSHEET': return 'The workbook has no worksheet.';
+  }
 }
 
 /**
@@ -45,6 +79,7 @@ export interface StreamingSheet {
   rows: AsyncIterable<Record<string, string>>;
   /** How a CSV file was read. A workbook has none of this. */
   format?: CsvFormat;
+  encodingAssumed?: boolean;
 }
 
 const READ_FAILURE_CODES = {
@@ -74,12 +109,19 @@ export class SpreadsheetReadError extends Error {
 
 const DELIMITERS: readonly CsvDelimiter[] = [',', ';', '\t', '|'];
 
+function unsupportedSeparator(text: string): boolean {
+  // Check outside quotes. Papa recognizes record and unit separators, but
+  // AMP only supports the four separators above and genuine single columns.
+  return detectDelimitedColumns(text, ['\x1e', '\x1f']) !== ',';
+}
+
 /** Reads the whole file once: the first letter that is not ASCII can be far down. */
-async function sniffEncoding(path: string): Promise<CsvEncoding> {
-  const sniffer = new CsvEncodingSniffer();
+async function sniffEncoding(path: string, spreadsheet: boolean): Promise<{ encoding: CsvEncoding; assumed: boolean }> {
+  const sniffer = new CsvEncodingSniffer(spreadsheet);
   try {
     for await (const chunk of createReadStream(path)) sniffer.push(chunk as Buffer);
-    return sniffer.finish();
+    const encoding = sniffer.finish();
+    return { encoding, assumed: sniffer.assumed };
   } catch (error) {
     throw readError(path, error);
   }
@@ -87,7 +129,7 @@ async function sniffEncoding(path: string): Promise<CsvEncoding> {
 
 function readError(path: string, error: unknown): unknown {
   return error instanceof CsvReadError
-    ? new SpreadsheetReadError(error.code, path, `CSV file ${path}: ${error.message}`, error.detail)
+    ? new SpreadsheetReadError(error.code, path, error.message, error.detail)
     : error;
 }
 
@@ -95,25 +137,62 @@ function readError(path: string, error: unknown): unknown {
 export async function requireRows(sheet: StreamingSheet, path: string): Promise<void> {
   if (!sheet.format) return;
   for await (const _ of sheet.rows) return;
-  throw new SpreadsheetReadError('empty', path, `CSV file ${path} has no rows below its header row.`);
+  throw new SpreadsheetReadError('empty', path, 'The CSV has no rows below its header row.');
 }
 
 /**
  * CSV stays on disk; XLSX keeps its existing workbook parsing behaviour. `chosen` is what the user says about a CSV file,
  * the rest is detected.
  */
-export async function streamSpreadsheet(path: string, chosen: Partial<CsvFormat> = {}): Promise<StreamingSheet> {
+export async function streamSpreadsheet(
+  path: string,
+  chosen: Partial<CsvFormat> = {},
+  mode: 'feed' | 'spreadsheet' = 'feed',
+): Promise<StreamingSheet> {
   if (path.toLowerCase().endsWith('.xlsx')) {
     const sheet = await parseXlsx(path);
     return { headers: sheet.headers, rows: { async *[Symbol.asyncIterator]() { yield* sheet.rows; } } };
   }
-  const encoding = chosen.encoding ?? await sniffEncoding(path);
-  const source: CsvSource = { path, encoding, delimiter: chosen.delimiter };
+  const spreadsheet = mode === 'spreadsheet';
+  const { encoding, assumed } = chosen.encoding ? { encoding: chosen.encoding, assumed: false } : await sniffEncoding(path, spreadsheet);
+  const source: CsvSource = { path, encoding, delimiter: chosen.delimiter, spreadsheet };
   const first = csvCells(source);
   const headerRow = ((await first.next()).value as CsvRecord | undefined)?.cells;
   await first.return(undefined);
+  const headersByColumn = csvHeaders(headerRow ?? []);
+  const headers = headersByColumn.filter(Boolean);
+  if (!headers.length) {
+    if (spreadsheet) throw new SpreadsheetParseError({ code: 'NO_HEADER', params: {} });
+    const blank = (await stat(path)).size > 3; // more than a byte order mark
+    throw new SpreadsheetReadError(blank ? 'no_header' : 'empty', path, 'The CSV has no header row.');
+  }
+  if (source.unsupported && headersByColumn.length === 1) {
+    throw new SpreadsheetParseError({ code: 'UNDETECTABLE_DELIMITER', params: {} });
+  }
+  const delimiter = source.delimiter ?? ',';
+  const format: CsvFormat = { encoding, delimiter, decimalMark: chosen.decimalMark ?? defaultDecimalMark(delimiter) };
+  return { headers, format, ...(assumed ? { encodingAssumed: true } : {}), rows: { async *[Symbol.asyncIterator]() {
+    let isHeader = true;
+    for await (const { cells, row } of csvCells(source)) {
+      if (isHeader) { isHeader = false; continue; }
+      if (cells.length !== headersByColumn.length) {
+        if (spreadsheet) throw new SpreadsheetParseError({
+          code: 'ROW_WIDTH', params: { row, expected: headersByColumn.length, actual: cells.length },
+        });
+        throw new SpreadsheetReadError(
+          'column_count', path,
+          `CSV row ${row} has ${cells.length} columns; expected ${headersByColumn.length}. Check for missing or extra delimiters.`,
+          { row, found: cells.length, expected: headersByColumn.length },
+        );
+      }
+      if (cells.some((cell) => cell.trim())) yield csvRecord(cells, headersByColumn, row);
+    }
+  } } };
+}
+
+function csvHeaders(headerRow: string[]): string[] {
   const seenHeaders = new Set<string>();
-  const headersByColumn = (headerRow ?? []).map(raw => {
+  return headerRow.map(raw => {
     const normalized = String(raw ?? '').replace(/^\uFEFF/, '');
     if (!normalized.trim()) return '';
     let header = normalized, suffix = 0;
@@ -121,34 +200,19 @@ export async function streamSpreadsheet(path: string, chosen: Partial<CsvFormat>
     seenHeaders.add(header);
     return header;
   });
-  const headers = headersByColumn.filter(Boolean);
-  if (!headers.length) {
-    const blank = (await stat(path)).size > 3; // more than a byte order mark
-    throw new SpreadsheetReadError(blank ? 'no_header' : 'empty', path, `CSV file ${path} has no header row.`);
-  }
-  const delimiter = source.delimiter ?? ',';
-  const format: CsvFormat = { encoding, delimiter, decimalMark: chosen.decimalMark ?? defaultDecimalMark(delimiter) };
-  return { headers, format, rows: { async *[Symbol.asyncIterator]() {
-    let isHeader = true;
-    for await (const { cells, row } of csvCells(source)) {
-      if (isHeader) { isHeader = false; continue; }
-      if (cells.length !== headersByColumn.length) {
-        throw new SpreadsheetReadError(
-          'column_count', path,
-          `CSV file ${path}: row ${row} has ${cells.length} columns; expected ${headersByColumn.length}. Check for missing or extra delimiters.`,
-          { row, found: cells.length, expected: headersByColumn.length },
-        );
-      }
-      const record: Record<string, string> = Object.create(null);
-      headersByColumn.forEach((header, column) => { if (header) record[header] = String(cells[column] ?? ''); });
-      yield withFileRow(record, row);
-    }
-  } } };
+}
+
+function csvRecord(cells: string[], headers: string[], row: number): Record<string, string> {
+  const record: Record<string, string> = Object.create(null);
+  headers.forEach((header, column) => { if (header) record[header] = String(cells[column] ?? ''); });
+  return withFileRow(record, row);
 }
 
 interface CsvSource {
   path: string;
   encoding: CsvEncoding;
+  spreadsheet: boolean;
+  unsupported?: boolean;
   /** Found in the first chunk when the user did not choose it. */
   delimiter?: CsvDelimiter;
 }
@@ -159,8 +223,8 @@ interface CsvRecord {
   row: number;
 }
 
-async function* decodedChunks({ path, encoding }: CsvSource): AsyncGenerator<string> {
-  const decoder = new CsvDecoder(encoding);
+async function* decodedChunks({ path, encoding, spreadsheet }: CsvSource): AsyncGenerator<string> {
+  const decoder = new CsvDecoder(encoding, !spreadsheet);
   for await (const chunk of createReadStream(path, { highWaterMark: 64 * 1024 })) {
     const text = decoder.decode(chunk as Buffer);
     if (text) yield text;
@@ -188,7 +252,10 @@ async function* csvCells(csv: CsvSource): AsyncGenerator<CsvRecord> {
     // chunk row index, before its skipEmptyLines filtering.
     header: false, skipEmptyLines: false,
     delimiter(input) {
-      csv.delimiter ??= detectCsvDelimiter(input, DELIMITERS);
+      if (csv.delimiter === undefined) {
+        csv.delimiter = detectCsvDelimiter(input, DELIMITERS);
+        csv.unsupported = csv.spreadsheet && csv.delimiter === ',' && unsupportedSeparator(input);
+      }
       return csv.delimiter;
     },
     chunk(result, handle) {
@@ -197,12 +264,14 @@ async function* csvCells(csv: CsvSource): AsyncGenerator<CsvRecord> {
       if (result.errors.length) {
         const first = result.errors[0];
         const row = first.row === undefined ? undefined : parsedRows + first.row + 1;
-        const location = row === undefined ? '' : ` (data row ${row})`;
-        failure = new SpreadsheetReadError('unclosed_quote', path, `Could not parse CSV file ${path}: ${first.message}${location}`, { row });
+        const location = row === undefined ? '' : ` in row ${row}`;
+        failure = csv.spreadsheet
+          ? new SpreadsheetParseError({ code: 'MALFORMED_QUOTES', params: { row: row ?? parsedRows + 1 } })
+          : new SpreadsheetReadError('unclosed_quote', path, `Invalid CSV quoting${location}.`, { row });
       }
       pending = result.data
         .map((cells, index) => ({ cells, row: parsedRows + index + 1 }))
-        .filter(({ cells }) => cells.join('').trim().length > 0);
+        .filter(({ cells }) => (csv.spreadsheet && cells.length > 1) || cells.some((cell) => cell.trim()));
       parsedRows += result.data.length;
       wake?.();
     },
@@ -224,22 +293,57 @@ async function* csvCells(csv: CsvSource): AsyncGenerator<CsvRecord> {
 }
 
 async function parseCsv(path: string): Promise<ParsedSheet> {
-  const sheet = await streamSpreadsheet(path);
-  const rows: Record<string, string>[] = [];
-  for await (const row of sheet.rows) rows.push(row);
-  return { headers: sheet.headers, rows };
+  const { text, encoding, assumed } = decodeSpreadsheetBytes(await readFile(path));
+  const delimiter = detectCsvDelimiter(text, DELIMITERS);
+  const parsed = Papa.parse<string[]>(text, { delimiter, skipEmptyLines: false });
+  const quoteError = parsed.errors.find(({ type }) => type === 'Quotes');
+  if (quoteError) throw new SpreadsheetParseError({
+    code: 'MALFORMED_QUOTES', params: { row: (quoteError.row ?? 0) + 1 },
+  });
+
+  const records = parsed.data
+    .map((cells, index) => ({ cells, row: index + 1 }))
+    .filter(({ cells }) => cells.length > 1 || cells[0]?.trim());
+  const [header, ...data] = records;
+  if (!header?.cells.some((cell) => cell.trim())) throw new SpreadsheetParseError({ code: 'NO_HEADER', params: {} });
+
+  const headersByColumn = csvHeaders(header.cells);
+  const rows = data.flatMap(({ cells, row }) => {
+    if (cells.length !== headersByColumn.length) throw new SpreadsheetParseError({
+      code: 'ROW_WIDTH', params: { row, expected: headersByColumn.length, actual: cells.length },
+    });
+    return cells.some((cell) => cell.trim()) ? [csvRecord(cells, headersByColumn, row)] : [];
+  });
+  if (header.cells.length === 1 && unsupportedSeparator(text)) {
+    throw new SpreadsheetParseError({ code: 'UNDETECTABLE_DELIMITER', params: {} });
+  }
+  return {
+    headers: headersByColumn.filter(Boolean),
+    rows,
+    encoding,
+    encodingAssumed: assumed,
+    format: { encoding, delimiter, decimalMark: defaultDecimalMark(delimiter) },
+  };
 }
 
 async function parseXlsx(path: string): Promise<ParsedSheet> {
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.readFile(path);
+  // Keep filesystem failures separate from ExcelJS reporting a broken workbook.
+  const bytes = await readFile(path);
+  try {
+    const { buffer, byteOffset, byteLength } = bytes;
+    await workbook.xlsx.load(byteOffset === 0 && buffer.byteLength === byteLength
+      ? buffer : buffer.slice(byteOffset, byteOffset + byteLength));
+  } catch {
+    throw new SpreadsheetParseError({ code: 'UNREADABLE_WORKBOOK', params: {} });
+  }
   const worksheet = workbook.worksheets[0];
   if (!worksheet) {
-    throw new Error(`XLSX file ${path} contains no worksheets.`);
+    throw new SpreadsheetParseError({ code: 'NO_WORKSHEET', params: {} });
   }
   const sheet = worksheetToSheet(worksheet);
   if (!sheet) {
-    throw new Error(`XLSX file ${path}: the first row of worksheet "${worksheet.name}" has no headers.`);
+    throw new SpreadsheetParseError({ code: 'NO_HEADER', params: {} });
   }
   return sheet;
 }

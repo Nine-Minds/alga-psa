@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import {
   AMP_ENTITY_TABLES,
   AMP_FORMAT_VERSION,
@@ -11,7 +11,7 @@ import {
 import { AmpPackageBuilder, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { appendEntityRows, type CsvConversionDiagnostic, type StreamingEntityRowsInput } from './engine';
 import type { CsvFormat } from '@alga-psa/core/csvFile';
-import { requireRows, streamSpreadsheet, type StreamingSheet } from './parse';
+import { parseSpreadsheet, requireRows, SpreadsheetReadError, streamSpreadsheet, type ParsedSheet, type StreamingSheet } from './parse';
 import {
   describePriceBookMonetaryDestinations,
   inferPriceBookMappingFromHeaders,
@@ -136,12 +136,13 @@ export async function convertSpreadsheets(
   const notes: CsvConversionDiagnostic[] = [];
   for (const entry of config.files) {
     const filePath = resolve(baseDir, entry.path);
-    const sheet = await streamSpreadsheet(filePath);
+    const sheet = await streamSpreadsheet(filePath, {}, 'spreadsheet');
     if (config.files.length === 1) await requireRows(sheet, filePath);
-    notes.push(...fileFormatNotes(sheet, entry.path));
+    const label = isAbsolute(entry.path) ? basename(entry.path) : entry.path;
+    notes.push(...fileFormatNotes(sheet, label));
     inputs.push({
       entityType: entry.entityType,
-      label: entry.path,
+      label,
       headers: sheet.headers,
       rows: sheet.rows,
       mapping: entry.mapping,
@@ -161,16 +162,55 @@ export async function convertSpreadsheets(
   });
 }
 
-/** Says how a CSV file was read when that was not the plain UTF-8 and commas. `feed` names it among the files of one export. */
-export function fileFormatNotes({ format }: Pick<StreamingSheet, 'format'>, label: string, feed?: string): CsvConversionDiagnostic[] {
+/** Convert a bounded upload from one read, reusing the parsed headers for inference. */
+export async function convertSpreadsheetUpload(
+  config: Pick<CsvConvertConfig, 'outputPath' | 'namespace' | 'sourceSystem' | 'defaultCurrency'>
+    & Omit<CsvConvertFileEntry, 'mapping'> & { mapping?: Record<string, string> },
+): Promise<CsvConversionResult> {
+  const sheet = await readSpreadsheetUpload(config.path);
+  const mapping = config.mapping ?? inferSpreadsheetMappingFromHeaders(sheet.headers, config.entityType);
+  if (Object.keys(mapping).length === 0) throw new Error('AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS');
+  const label = 'Spreadsheet';
+  async function* rows() { yield* sheet.rows; }
+  return runConversion({
+    outputPath: config.outputPath,
+    namespace: config.namespace,
+    sourceSystem: config.sourceSystem,
+    producerName: PRODUCER_NAME,
+    producerVersion: DEFAULT_PRODUCER_VERSION,
+    inputs: [{ entityType: config.entityType, label, headers: sheet.headers, rows: rows(), mapping,
+      defaultCurrency: config.defaultCurrency, decimalMark: sheet.format?.decimalMark }],
+    extraDiagnostics: fileFormatNotes(sheet, label),
+  });
+}
+
+async function readSpreadsheetUpload(path: string): Promise<ParsedSheet> {
+  const sheet = await parseSpreadsheet(path);
+  if (sheet.format && !sheet.rows.length) {
+    throw new SpreadsheetReadError('empty', path, 'The CSV has no rows below its header row.');
+  }
+  return sheet;
+}
+
+type SheetFormat = Pick<StreamingSheet, 'format' | 'encodingAssumed'>;
+
+/** Report the detected format and flag encodings that could not be identified with certainty. */
+export function fileFormatNotes({ format, encodingAssumed }: SheetFormat, label: string, feed?: string): CsvConversionDiagnostic[] {
   if (!format || (format.encoding === 'utf-8' && format.delimiter === ',')) return [];
   const { encoding, delimiter, decimalMark } = format;
-  return [{
+  const notes: CsvConversionDiagnostic[] = [{
     severity: 'info',
     code: 'CSV_FILE_FORMAT',
     message: `${label} was read as ${encoding} text with ${JSON.stringify(delimiter)} between columns.`,
     params: { ...(feed ? { feed } : {}), encoding, delimiter, decimalMark },
   }];
+  if (encodingAssumed) notes.push({
+    severity: 'info',
+    code: 'CSV_ENCODING_ASSUMED',
+    message: `The CSV was read using an assumed encoding of ${encoding}.`,
+    params: { encoding },
+  });
+  return notes;
 }
 
 /**
@@ -414,7 +454,7 @@ export interface EntitySpreadsheetInspection {
 
 /** Reads a file the way its conversion will, so that headers and format are the ones the mapping meets there. */
 export async function inspectEntitySpreadsheet(path: string, entityType: AmpEntityType): Promise<EntitySpreadsheetInspection> {
-  const sheet = await streamSpreadsheet(path);
+  const sheet = await streamSpreadsheet(path, {}, 'spreadsheet');
   await requireRows(sheet, path);
   return {
     // A workbook may repeat a header; its rows have one value for it.

@@ -80,7 +80,7 @@ describe('spreadsheet inspection endpoint', () => {
     expect(await (await inspect('Firma;Ort\n')).json()).toMatchObject({ error: 'AMP_CSV_EMPTY' });
     const damaged = await inspect('this is no workbook', { name: 'kunden.xlsx' });
     expect(damaged.status).toBe(400);
-    expect(await damaged.json()).toEqual({ error: 'AMP_SPREADSHEET_INVALID' });
+    expect(await damaged.json()).toEqual({ error: 'AMP_SPREADSHEET_UNREADABLE_WORKBOOK', params: {} });
   });
 
   it('stops reading a file over the limit', async () => {
