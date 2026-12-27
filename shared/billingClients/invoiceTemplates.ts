@@ -1,3 +1,5 @@
+import type { IUserWithRoles } from '@alga-psa/types';
+import { requireBillingClient } from './billingClientAuthorization';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { IInvoiceTemplate } from '@alga-psa/types';
@@ -63,11 +65,13 @@ export async function getDefaultInvoiceTemplate(
 }
 
 export async function setClientTemplate(
-  knexOrTrx: Knex | Knex.Transaction,
+  knexOrTrx: Knex.Transaction,
   tenant: string,
+  user: IUserWithRoles,
   clientId: string,
   templateId: string | null
 ): Promise<void> {
+  await requireBillingClient(knexOrTrx, tenant, user, clientId, 'billing', 'update');
   const normalizedTemplateId =
     typeof templateId === 'string' && templateId.trim().length === 0 ? null : templateId;
 

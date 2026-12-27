@@ -45,6 +45,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { useClientBillingWritePermissions } from './useClientBillingWritePermissions';
 import { ClientBillingSchedule } from './ClientBillingSchedule';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
@@ -76,6 +77,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
         default_currency_code: client.default_currency_code || 'USD',
     });
 
+    const { canUpdateBilling } = useClientBillingWritePermissions(client.client_id);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [isSavingBillingConfig, setIsSavingBillingConfig] = useState(false);
     const [taxRates, setTaxRates] = useState<ITaxRate[]>([]);
@@ -223,6 +225,14 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                 setCopyRecipientsChanged(false);
             }
 
+            if (canUpdateBilling && invoice_template_id !== client.invoice_template_id) {
+                const result = await setClientTemplateAsync(client.client_id, invoice_template_id?.trim() ? invoice_template_id : null);
+                if (isReturnedActionError(result)) {
+                    setErrorMessage(getErrorMessage(result));
+                    return;
+                }
+            }
+
             await onSave({
                 payment_terms,
                 preferred_payment_method,
@@ -234,9 +244,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                 default_currency_code
             });
 
-            if (invoice_template_id !== client.invoice_template_id) {
-                await setClientTemplateAsync(client.client_id, invoice_template_id?.trim() ? invoice_template_id : null);
-            }
+
 
             toast.success(t('billingConfiguration.saveSuccess', { defaultValue: 'Billing configuration saved successfully' }));
         } catch (error) {
@@ -361,6 +369,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                     ) : (
                     <form onSubmit={handleSubmit}>
                         <BillingConfigForm
+                            canUpdateInvoiceTemplate={canUpdateBilling}
                             billingConfig={billingConfig}
                             handleSelectChange={handleSelectChange}
                             contacts={contacts}

@@ -9,7 +9,7 @@ import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Info } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { handleError } from '@alga-psa/ui/lib/errorHandling';
+import { handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { BillingCycleType } from '@alga-psa/types';
 // Import the constant from its specific client-safe module, not the
 // '@alga-psa/shared/billingClients' barrel: the barrel `export *`s server-only
@@ -79,6 +79,8 @@ function defaultAnchorDraftForCycle(billingCycle: BillingCycleType): AnchorDraft
   }
 }
 
+import { useClientBillingWritePermissions } from './useClientBillingWritePermissions';
+
 export function ClientBillingSchedule(props: {
   clientId: string;
   /** Preloaded by the billing-setup bundle; absent = fetch. */
@@ -86,6 +88,7 @@ export function ClientBillingSchedule(props: {
 }): React.JSX.Element {
   const { clientId } = props;
   const initialConfigRef = React.useRef(props.initialConfig);
+  const { canUpdateBilling, canCreateCycle } = useClientBillingWritePermissions(clientId);
   const { t } = useTranslation('msp/clients');
 
   const [loading, setLoading] = useState(true);
@@ -366,13 +369,14 @@ export function ClientBillingSchedule(props: {
   const saveSchedule = async (): Promise<void> => {
     setSaving(true);
     try {
-      await updateClientBillingScheduleAsync({
+      const result = await updateClientBillingScheduleAsync({
         clientId,
         billingCycle,
         anchor: buildAnchorInput(),
         billingHistoryStartDate: billingHistoryStartDate ? `${billingHistoryStartDate}T00:00:00Z` : null,
       });
 
+      if (isActionPermissionError(result) || isActionMessageError(result)) throw result;
       await loadFromServer();
       setCadenceImpact(null);
       toast.success(t('clientBillingSchedule.saveSuccess', { defaultValue: 'Billing schedule saved' }));
@@ -387,6 +391,7 @@ export function ClientBillingSchedule(props: {
     setCreatingCycle(true);
     try {
       const result = await createNextBillingCycleAsync(clientId);
+      if (isActionPermissionError(result) || isActionMessageError(result)) throw result;
       if (!result.success) {
         toast.error(result.message || t('clientBillingSchedule.createNextCycleError', { defaultValue: 'Failed to create next billing cycle' }));
         return;
@@ -414,7 +419,7 @@ export function ClientBillingSchedule(props: {
 	            type="button"
 	            variant="outline"
 	            onClick={createNextCycle}
-	            disabled={creatingCycle}
+	            disabled={creatingCycle || !canCreateCycle}
 	            data-automation-id="client-billing-create-next-cycle"
           >
             {creatingCycle
@@ -426,7 +431,7 @@ export function ClientBillingSchedule(props: {
 	            type="button"
 	            variant="default"
 	            onClick={openDialog}
-	            disabled={loading}
+	            disabled={loading || !canUpdateBilling}
 	            data-automation-id="client-billing-edit-schedule"
           >
             {loading
@@ -464,7 +469,7 @@ export function ClientBillingSchedule(props: {
               id="client-billing-save-schedule"
               type="button"
               onClick={cadenceImpact ? saveSchedule : reviewChange}
-              disabled={saving || loadingImpact || bootstrapPreview?.status === 'blocked_invoiced_history'}
+              disabled={!canUpdateBilling || saving || loadingImpact || bootstrapPreview?.status === 'blocked_invoiced_history'}
               data-automation-id="client-billing-save-schedule"
             >
               {saving

@@ -2,8 +2,9 @@
 
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import type { IClientContractLine, IUser } from '@alga-psa/types';
-import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
+import type { IClientContractLine, IUserWithRoles } from '@alga-psa/types';
+import { requireBillingClient } from '@alga-psa/shared/billingClients/billingClientAuthorization';
+import { withTransaction } from '@alga-psa/db';
 import { formatISO } from 'date-fns';
 import {
   resolveDeterministicContractLineSelection,
@@ -361,15 +362,17 @@ export interface EligibleContractLineForUI {
  */
 // LEVERAGE: pattern eligible-contract-lines-for-ui — three near-identical copies of this lookup (packages/billing/src/lib, packages/scheduling/src/lib, server/src/lib/utils); the guard is shared (@alga-psa/auth/lib/commercialAccess), the body is not. A package-direction-safe shared implementation would remove two.
 export async function getEligibleContractLinesForUI(
-  user: IUser,
+  user: IUserWithRoles,
   knex: Knex,
   tenant: string,
   clientId: string,
   serviceId: string,
   effectiveDate?: string | Date
 ): Promise<EligibleContractLineForUI[]> {
-  await assertCommercialReadPermission(user, knex);
-  const contractLines = await getEligibleContractLines(knex, tenant, clientId, serviceId, effectiveDate);
+  const contractLines = await withTransaction(knex, async (trx) => {
+    await requireBillingClient(trx, tenant, user, clientId, 'billing', 'read');
+    return getEligibleContractLines(trx, tenant, clientId, serviceId, effectiveDate);
+  });
 
   // Transform to the structure expected by the UI, including dates
   return contractLines.map(contractLine => {

@@ -1859,7 +1859,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       content: (
         <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <Suspense fallback={<div>{t('clientDetails.loadingTaxSettings', { defaultValue: 'Loading tax settings...' })}</div>}>
-            <TaxSettingsForm clientId={client.client_id} />
+            <TaxSettingsForm clientId={client.client_id} canUpdateClient={clientUpdatePermission.canUpdate} />
           </Suspense>
         </div>
       )

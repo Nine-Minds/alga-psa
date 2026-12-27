@@ -22,6 +22,7 @@ import { builtInTerms } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { getClientPaymentTerms, getTenantDefaultPaymentTerms } from '../../actions/clientBillingProfileActions';
 
 interface BillingConfigFormProps {
+    canUpdateInvoiceTemplate?: boolean;
     billingConfig: {
         payment_terms: string;
         preferred_payment_method: string;
@@ -46,6 +47,7 @@ interface BillingConfigFormProps {
 }
 
 const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
+    canUpdateInvoiceTemplate = false,
     billingConfig,
     handleSelectChange,
     clientId,
@@ -265,6 +267,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                         ? t('billingConfigForm.usingDefaultTemplate', { defaultValue: 'Using default template: {{name}}', name: defaultTemplate.name })
                         : t('billingConfigForm.invoiceTemplateHelp', { defaultValue: 'Select a template or use default' })}
                     onValueChange={handleSelectChange('invoice_template_id')}
+                    disabled={!canUpdateInvoiceTemplate}
                     options={templateOptions}
                     disabled={isLoadingTemplates} // Use renamed state
                 />

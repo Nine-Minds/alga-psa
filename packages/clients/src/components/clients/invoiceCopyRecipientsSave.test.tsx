@@ -6,6 +6,8 @@ import userEvent from '@testing-library/user-event';
 
 const actions = vi.hoisted(() => ({
   getClientBillingSetupBundle: vi.fn(),
+  setClientTemplateAsync: vi.fn(),
+  canUpdateBilling: false,
   getInvoiceCopyRecipients: vi.fn(),
   saveInvoiceCopyRecipients: vi.fn(),
   getClientBillingProfileSettings: vi.fn(),
@@ -21,7 +23,8 @@ vi.mock('@alga-psa/clients/actions', () => ({
 }));
 vi.mock('../../actions/clientBillingProfileActions', () => actions);
 vi.mock('../../actions/invoiceCopyRecipientActions', () => actions);
-vi.mock('../../lib/billingHelpers', () => ({ getTaxRatesAsync: vi.fn(async () => []), setClientTemplateAsync: vi.fn() }));
+vi.mock('../../lib/billingHelpers', () => ({ getTaxRatesAsync: vi.fn(async () => []), setClientTemplateAsync: actions.setClientTemplateAsync }));
+vi.mock('./useClientBillingWritePermissions', () => ({ useClientBillingWritePermissions: () => actions }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
@@ -35,13 +38,18 @@ vi.mock('@alga-psa/ui/components/Tabs', () => {
   return { Tabs: Pass, TabsContent: Pass, TabsList: Pass, TabsTrigger: Pass };
 });
 vi.mock('./BillingConfigForm', () => ({
-  default: ({ copyRecipients, onCopyRecipientsChange }: any) => (
-    <button type="button" data-testid="add-copy" onClick={() => onCopyRecipientsChange([
-      ...(copyRecipients?.recipients ?? []),
-      { recipientId: 'new', kind: 'address', email: 'new@example.com', name: null, status: 'send' },
-    ])}>
-      {copyRecipients ? `copies: ${copyRecipients.recipients.length}` : 'copies: loading'}
-    </button>
+  default: ({ copyRecipients, onCopyRecipientsChange, canUpdateInvoiceTemplate, handleSelectChange }: any) => (
+    <>
+      <button type="button" data-testid="add-copy" onClick={() => onCopyRecipientsChange([
+        ...(copyRecipients?.recipients ?? []),
+        { recipientId: 'new', kind: 'address', email: 'new@example.com', name: null, status: 'send' },
+      ])}>
+        {copyRecipients ? `copies: ${copyRecipients.recipients.length}` : 'copies: loading'}
+      </button>
+      <button type="button" disabled={!canUpdateInvoiceTemplate} onClick={() => handleSelectChange('invoice_template_id')('new-template')}>
+        Change invoice template
+      </button>
+    </>
   ),
 }));
 vi.mock('./BillingProfileContacts', () => ({ default: () => null }));
@@ -65,6 +73,7 @@ const stored = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  actions.canUpdateBilling = false;
   actions.getClientBillingSetupBundle.mockResolvedValue({
     taxRates: { ok: true, data: [] }, clientTaxRates: { ok: true, data: [] },
     invoiceCopyRecipients: { ok: true, data: { recipients: [stored], candidates: [] } },
@@ -85,6 +94,22 @@ describe('saving the client\'s list with the billing settings', () => {
     await screen.findByText('copies: 1');
     return view.container.querySelector('form')!;
   };
+
+  it('T010 gates template assignment and displays a denial on save', async () => {
+    const save = vi.fn();
+    await open(save);
+    expect(screen.getByRole('button', { name: 'Change invoice template' })).toBeDisabled();
+    cleanup();
+
+    actions.canUpdateBilling = true;
+    actions.setClientTemplateAsync.mockResolvedValueOnce({ permissionError: 'Template permission was revoked.' });
+    const editable = await open(save);
+    await userEvent.click(screen.getByRole('button', { name: 'Change invoice template' }));
+    editable.requestSubmit();
+    expect(await screen.findByText('Template permission was revoked.')).toBeVisible();
+    expect(actions.setClientTemplateAsync).toHaveBeenCalledWith('client-1', 'new-template');
+    expect(save).not.toHaveBeenCalled();
+  });
 
   it('leaves the list alone when nobody changed it', async () => {
     const onSave = vi.fn();

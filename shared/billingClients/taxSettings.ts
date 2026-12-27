@@ -1,7 +1,8 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
-import type { IClientTaxSettings, TaxSource } from '@alga-psa/types';
+import { auditLog, tenantDb } from '@alga-psa/db';
+import type { IClientTaxSettings, IUserWithRoles, TaxSource } from '@alga-psa/types';
 import { initializeClientDefaultTax } from './defaultTaxRate';
+import { requireBillingClient } from './billingClientAuthorization';
 
 export async function getClientTaxSettings(
   knexOrTrx: Knex | Knex.Transaction,
@@ -15,11 +16,13 @@ export async function getClientTaxSettings(
 }
 
 export async function updateClientTaxSettings(
-  knexOrTrx: Knex | Knex.Transaction,
+  knexOrTrx: Knex.Transaction,
   tenant: string,
+  user: IUserWithRoles,
   clientId: string,
   taxSettings: Omit<IClientTaxSettings, 'tenant'>
-): Promise<IClientTaxSettings | null> {
+): Promise<IClientTaxSettings> {
+  await requireBillingClient(knexOrTrx, tenant, user, clientId, 'billing', 'update');
   const db = tenantDb(knexOrTrx, tenant);
   await db.table<IClientTaxSettings>('client_tax_settings')
     .where({ client_id: clientId })
@@ -32,14 +35,17 @@ export async function updateClientTaxSettings(
     .where({ client_id: clientId })
     .first();
 
-  return updated ?? null;
+  if (!updated) throw new Error('One or more tax settings components could not be found.');
+  return updated;
 }
 
 export async function createDefaultTaxSettings(
-  knexOrTrx: Knex | Knex.Transaction,
+  knexOrTrx: Knex.Transaction,
   tenant: string,
+  user: IUserWithRoles,
   clientId: string
 ): Promise<IClientTaxSettings> {
+  await requireBillingClient(knexOrTrx, tenant, user, clientId, 'billing', 'update');
   // Converged with the shared, transactional initializer so every client
   // creation path (UI, public API, Entra provisioning, shared model) resolves
   // the same configured/legacy default and writes exactly one client-wide
@@ -66,12 +72,14 @@ export async function getClientTaxExemptStatus(
 }
 
 export async function updateClientTaxExemptStatus(
-  knexOrTrx: Knex | Knex.Transaction,
+  knexOrTrx: Knex.Transaction,
   tenant: string,
+  user: IUserWithRoles,
   clientId: string,
   isTaxExempt: boolean,
   taxExemptionCertificate?: string
 ): Promise<{ is_tax_exempt: boolean; tax_exemption_certificate?: string }> {
+  const currentClient = await requireBillingClient(knexOrTrx, tenant, user, clientId, 'client', 'update');
   const updateData: { is_tax_exempt: boolean; tax_exemption_certificate?: string } = {
     is_tax_exempt: isTaxExempt
   };
@@ -83,6 +91,25 @@ export async function updateClientTaxExemptStatus(
   }
 
   await tenantDb(knexOrTrx, tenant).table('clients').where({ client_id: clientId }).update(updateData);
+  await auditLog(knexOrTrx, {
+    tenant,
+    userId: user.user_id,
+    operation: 'UPDATE',
+    tableName: 'clients',
+    recordId: clientId,
+    changedData: {
+      is_tax_exempt: { from: currentClient.is_tax_exempt, to: isTaxExempt },
+      ...(taxExemptionCertificate !== undefined && {
+        tax_exemption_certificate: { from: currentClient.tax_exemption_certificate, to: taxExemptionCertificate },
+      }),
+    },
+    details: {
+      action: 'TAX_EXEMPT_STATUS_CHANGE',
+      client_id: clientId,
+      previous_status: currentClient.is_tax_exempt,
+      new_status: isTaxExempt,
+    },
+  });
   return updateData;
 }
 

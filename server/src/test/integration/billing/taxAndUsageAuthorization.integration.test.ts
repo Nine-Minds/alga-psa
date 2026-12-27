@@ -1,0 +1,290 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { randomUUID } from 'node:crypto';
+import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { ensureFixtureTenant, createSeatClient, createSeatCatalog } from '../../../../test-utils/perSeatFixtures';
+import { createFixedPlanAssignment, type BillingFixtureContext } from '../../../../test-utils/billingTestHelpers';
+import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+
+const actor = vi.hoisted(() => ({
+  tenant: '',
+  user: { user_id: '', tenant: '', user_type: 'internal', roles: [] },
+  grants: [] as string[],
+  updateClientScope: null as string | null,
+}));
+let db: Knex;
+const withAuth = vi.hoisted(() => (fn: (...args: any[]) => unknown) =>
+  (...args: unknown[]) => fn(actor.user, { tenant: actor.tenant }, ...args));
+vi.mock('@alga-psa/auth', async (original) => ({
+  ...await original<object>(), withAuth,
+}));
+vi.mock('@alga-psa/db', async (original) => ({
+  ...await original<object>(), createTenantKnex: async () => ({ knex: db, tenant: actor.tenant }),
+}));
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: async () => [{
+      msp: actor.user.user_type === 'internal',
+      client: actor.user.user_type === 'client',
+      permissions: actor.grants.map((grant) => {
+        const [resource, action] = grant.split(':');
+        return { resource, action, msp: true, client: true };
+      }),
+    }],
+  },
+}));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', async (original) => {
+  const real = await original<typeof import('@alga-psa/authorization/clientScopeAuthorization')>();
+  return {
+    ...real,
+    createClientScopeContext: async (...args: Parameters<typeof real.createClientScopeContext>) => {
+      const scope = await real.createClientScopeContext(...args);
+      const clientId = actor.updateClientScope;
+      if (!clientId) return scope;
+      return {
+        ...scope,
+        narrowing: async (resource: 'client' | 'contact', alias?: string, action?: string) => {
+          if (resource !== 'client' || action !== 'update') return scope.narrowing(resource, alias, action);
+          return {
+            narrowed: true,
+            apply: (query: Knex.QueryBuilder) => query.where(`${alias ?? 'clients'}.client_id`, clientId),
+          };
+        },
+      };
+    },
+  };
+});
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
+import * as helpers from '../../../../../packages/clients/src/lib/billingHelpers';
+import * as tax from '@alga-psa/billing/actions/taxSettingsActions';
+import * as rates from '@alga-psa/billing/actions/taxRateActions';
+import * as usage from '@alga-psa/billing/actions/usageActions';
+
+let clientId: string;
+let serviceId: string;
+let usageId: string;
+let contractLineId: string;
+let foreignLineId: string;
+let otherClientId: string;
+let bucketId: string;
+const table = (name: string) => db(name).where('tenant', actor.tenant);
+const newRate = (start_date = '2040-01-01') => ({
+  region_code: 'US-NY', tax_percentage: 7, start_date, end_date: '2041-01-01',
+});
+
+beforeAll(async () => {
+  db = await createTestDbConnection({ recreate: false });
+  actor.tenant = await ensureFixtureTenant(db);
+  ({ clientId } = await createSeatClient(db, actor.tenant));
+  [{ serviceId }] = await createSeatCatalog(db, actor.tenant, [{ name: 'Usage', rateCents: 100 }]);
+  ({ contractLineId } = await createFixedPlanAssignment({ db, tenantId: actor.tenant, clientId } as BillingFixtureContext, serviceId, { startDate: '2026-01-01' }));
+  const other = await createSeatClient(db, actor.tenant);
+  otherClientId = other.clientId;
+  ({ contractLineId: foreignLineId } = await createFixedPlanAssignment({
+    db, tenantId: actor.tenant, clientId: other.clientId,
+  } as BillingFixtureContext, serviceId, { startDate: '2026-01-01' }));
+  bucketId = randomUUID();
+  await db('contract_line_buckets').insert({
+    tenant: actor.tenant, bucket_id: bucketId, contract_line_id: contractLineId,
+    total_minutes: 600, overage_rate: 0, billing_period: 'monthly', covers_all_services: true,
+  });
+  actor.user = { user_id: randomUUID(), tenant: actor.tenant, user_type: 'internal', roles: [] };
+  actor.grants = ['billing:create'];
+  const row = await usage.createUsageRecord({
+    client_id: clientId, service_id: serviceId, quantity: 1, usage_date: '2026-12-10', contract_line_id: contractLineId,
+  });
+  if (!('usage_id' in row)) throw new Error('Usage fixture was not created');
+  usageId = row.usage_id;
+}, 900_000);
+
+beforeEach(() => {
+  actor.user = { user_id: randomUUID(), tenant: actor.tenant, user_type: 'internal', roles: [] };
+  actor.grants = [];
+  actor.updateClientScope = null;
+  vi.stubEnv('E2E_AUTH_BYPASS', 'false');
+});
+
+afterAll(async () => { await db?.destroy(); });
+
+describe('billing mutation authorization', () => {
+  it('T001 denies usage dashboard reads and writes to portal and unprivileged service identities', async () => {
+    const before = await table('usage_tracking').where({ usage_id: usageId }).first();
+    const bucketBefore = await table('bucket_usage').where({ bucket_id: bucketId }).select('*');
+    expect(bucketBefore).toHaveLength(1);
+    const input = { client_id: clientId, service_id: serviceId, quantity: 2, usage_date: '2026-12-10', contract_line_id: contractLineId };
+    actor.grants = ['billing:read', 'billing:create', 'billing:update', 'billing:delete'];
+    for (const kind of ['client', 'service']) {
+      actor.user.user_type = kind;
+      const results = await Promise.all([
+        usage.createUsageRecord(input), usage.updateUsageRecord({ ...input, usage_id: usageId }),
+        usage.deleteUsageRecord(usageId), usage.getUsageRecords(), usage.getEligibleContractLinesForUI(clientId, serviceId),
+      ]);
+      expect(results.every(isActionPermissionError)).toBe(true);
+    }
+    expect(await table('usage_tracking').where({ usage_id: usageId }).first()).toEqual(before);
+    expect(await table('bucket_usage').where({ bucket_id: bucketId }).select('*')).toEqual(bucketBefore);
+    actor.user.user_type = 'internal';
+    await expect(usage.updateUsageRecord({ usage_id: usageId, quantity: 2, contract_line_id: contractLineId })).resolves.toMatchObject({ usage_id: usageId });
+  });
+
+  it('T002 rejects a mismatched usage assignment and preserves the stored usage row', async () => {
+    actor.grants = ['billing:update'];
+    const before = await table('usage_tracking').where({ usage_id: usageId }).first();
+    const bucketBefore = await table('bucket_usage').where({ bucket_id: bucketId }).select('*');
+    const result = await usage.updateUsageRecord({ usage_id: usageId, contract_line_id: foreignLineId, quantity: 3 });
+    expect(result).toHaveProperty('actionError');
+    expect(await table('usage_tracking').where({ usage_id: usageId }).first()).toEqual(before);
+    expect(await table('bucket_usage').where({ bucket_id: bucketId }).select('*')).toEqual(bucketBefore);
+  });
+
+  it('T001 and T004 apply client update scope independently of read scope and global permission', async () => {
+    actor.grants = ['billing:read', 'billing:update'];
+    const before = await table('usage_tracking').where({ usage_id: usageId }).first();
+    const bucketBefore = await table('bucket_usage').where({ bucket_id: bucketId }).select('*');
+    const move = { usage_id: usageId, client_id: otherClientId, contract_line_id: foreignLineId };
+
+    // The stored client is readable but excluded from the fixture's update scope.
+    actor.updateClientScope = otherClientId;
+    await expect(usage.getUsageRecords({ client_id: clientId })).resolves.toEqual(
+      expect.arrayContaining([expect.objectContaining({ usage_id: usageId })]),
+    );
+    await expect(usage.updateUsageRecord(move)).resolves.toHaveProperty('permissionError');
+    await expect(helpers.setClientTemplateAsync(clientId, null)).resolves.toHaveProperty('permissionError');
+
+    // Authorizing the stored client alone still does not authorize a move.
+    actor.updateClientScope = clientId;
+    await expect(usage.updateUsageRecord(move)).resolves.toHaveProperty('permissionError');
+    expect(await table('usage_tracking').where({ usage_id: usageId }).first()).toEqual(before);
+    expect(await table('bucket_usage').where({ bucket_id: bucketId }).select('*')).toEqual(bucketBefore);
+  });
+
+  it('T004 guards all client billing helpers and rejects portal grants', async () => {
+    const before = await table('clients').where({ client_id: clientId }).first();
+    const mutations = [
+      () => helpers.updateClientTaxSettingsAsync(clientId, { client_id: clientId, is_reverse_charge_applicable: true }),
+      () => helpers.updateClientTaxExemptStatusAsync(clientId, false),
+      () => helpers.addTaxRateAsync(newRate()),
+      () => helpers.updateClientBillingScheduleAsync({ clientId, billingCycle: 'monthly', anchor: {} }),
+      () => helpers.createNextBillingCycleAsync(clientId),
+      () => helpers.setClientTemplateAsync(clientId, null),
+    ];
+    actor.grants = ['client:read'];
+    expect((await Promise.all(mutations.map((invoke) => invoke()))).every(isActionPermissionError)).toBe(true);
+    actor.user.user_type = 'client';
+    actor.grants = ['client:update', 'billing:update', 'billing:create', 'tax_configuration:create'];
+    expect((await Promise.all(mutations.map((invoke) => invoke()))).every(isActionPermissionError)).toBe(true);
+    expect(await table('clients').where({ client_id: clientId }).first()).toEqual(before);
+
+    actor.user.user_type = 'internal';
+    actor.grants = ['client:update', 'billing:update'];
+    actor.user.tenant = randomUUID();
+    expect((await Promise.all(mutations.slice(0, 2).map((invoke) => invoke()))).every(isActionPermissionError)).toBe(true);
+    actor.user.tenant = actor.tenant;
+    await expect(helpers.createDefaultTaxSettingsAsync(clientId)).resolves.toMatchObject({ client_id: clientId });
+    await expect(helpers.updateClientTaxSettingsAsync(clientId, { client_id: clientId, is_reverse_charge_applicable: true }))
+      .resolves.toMatchObject({ is_reverse_charge_applicable: true });
+    await expect(helpers.updateClientBillingScheduleAsync({ clientId, billingCycle: 'monthly', anchor: {} }))
+      .resolves.toEqual({ success: true });
+    await expect(helpers.setClientTemplateAsync(clientId, null)).resolves.toBeUndefined();
+    await expect(helpers.setClientTemplateAsync(randomUUID(), null)).resolves.toHaveProperty('permissionError');
+  });
+
+  it('T005 prevents successive manual cycles beyond the current billing period', async () => {
+    actor.grants = ['billing:create'];
+    const { clientId: cycleClient } = await createSeatClient(db, actor.tenant);
+    await expect(helpers.createNextBillingCycleAsync(cycleClient)).resolves.toMatchObject({ success: true });
+    const before = await table('client_billing_cycles').where({ client_id: cycleClient }).select('*');
+    await expect(helpers.createNextBillingCycleAsync(cycleClient)).resolves.toHaveProperty('actionError');
+    expect(await table('client_billing_cycles').where({ client_id: cycleClient }).select('*')).toEqual(before);
+  });
+
+  it('T006 and T019 use dedicated rate permissions and common creation validation', async () => {
+    const rate = { ...newRate(), region_code: 'TEST-2040' };
+    await db('tax_regions').insert({ tenant: actor.tenant, region_code: rate.region_code, region_name: 'Test' });
+    actor.grants = ['billing:create', 'billing:update', 'billing:delete'];
+    await expect(helpers.addTaxRateAsync(rate)).resolves.toHaveProperty('permissionError');
+    actor.user.user_type = 'client';
+    await expect(rates.addTaxRate(rate)).resolves.toHaveProperty('permissionError');
+    await expect(rates.updateTaxRate({ ...rate, tax_rate_id: randomUUID() })).resolves.toHaveProperty('permissionError');
+    await expect(rates.deleteTaxRate(randomUUID())).resolves.toMatchObject({ success: false });
+    expect(await table('tax_rates').where({ region_code: rate.region_code })).toEqual([]);
+    actor.user.user_type = 'internal';
+    actor.grants = ['tax_configuration:create', 'tax_configuration:update', 'tax_configuration:delete'];
+    await expect(rates.addTaxRate({ ...rate, tax_percentage: -1 })).resolves.toHaveProperty('actionError');
+    await expect(helpers.addTaxRateAsync({ ...rate, tax_percentage: -1 })).resolves.toHaveProperty('actionError');
+    const saved = await helpers.addTaxRateAsync(rate);
+    expect(saved).toHaveProperty('tax_rate_id');
+    if (!('tax_rate_id' in saved)) throw new Error('Tax rate fixture was not created');
+    await expect(rates.updateTaxRate({ ...rate, tax_rate_id: saved.tax_rate_id, description: 'Updated' }))
+      .resolves.toMatchObject({ description: 'Updated' });
+    await expect(rates.addTaxRate(rate)).resolves.toHaveProperty('actionError');
+    await expect(helpers.addTaxRateAsync(rate)).resolves.toHaveProperty('actionError');
+    await expect(rates.deleteTaxRate(saved.tax_rate_id)).resolves.toMatchObject({ success: true });
+  });
+
+  it('T007 requires dedicated permission for tenant delegation and preserves settings on denial', async () => {
+    const settings = { default_tax_source: 'external' as const, allow_external_tax_override: true };
+    const before = await table('tenant_settings').first();
+    actor.user.user_type = 'client';
+    actor.grants = ['billing:update'];
+    await expect(tax.updateTenantTaxSettings(settings)).resolves.toHaveProperty('permissionError');
+    expect(await table('tenant_settings').first()).toEqual(before);
+    actor.user.user_type = 'internal';
+    actor.grants = ['tax_configuration:update'];
+    await tax.updateTenantTaxSettings(settings);
+    expect(await table('tenant_settings').first()).toMatchObject(settings);
+  });
+
+  it('T008 distinguishes tenant configuration from per-client authorization', async () => {
+    const id = randomUUID();
+    const invocations = [
+      () => tax.createTaxRegion({ region_code: 'PENDING', region_name: 'Pending' }),
+      () => tax.updateTaxRegion('US-NY', { region_name: 'Changed' }),
+      () => tax.createTaxComponent({ tax_rate_id: id } as never),
+      () => tax.updateTaxComponent(id, {}),
+      () => tax.deleteTaxComponent(id),
+      () => tax.createTaxRateThreshold({ tax_rate_id: id } as never),
+      () => tax.updateTaxRateThreshold(id, {}),
+      () => tax.deleteTaxRateThreshold(id),
+      () => tax.createTaxHoliday({ tax_rate_id: id } as never),
+      () => tax.updateTaxHoliday(id, {}),
+      () => tax.deleteTaxHoliday(id),
+      () => tax.updateDefaultTaxRateSetting(null),
+      () => tax.applyCatalogTaxRateBackfill([], id),
+      () => tax.dismissTaxDelegationNudge(),
+    ];
+    const clientMutations = [
+      () => tax.updateClientTaxSettings(clientId, { client_id: clientId, is_reverse_charge_applicable: true }),
+      () => tax.createDefaultTaxSettings(clientId),
+      () => tax.updateClientTaxExemptStatus(clientId, false),
+    ];
+    const before = await table('tenant_settings').first();
+    actor.user.user_type = 'client';
+    actor.grants = ['billing:update', 'client:update'];
+    expect((await Promise.all([...invocations, ...clientMutations].map((run) => run()))).every(isActionPermissionError)).toBe(true);
+    actor.user.user_type = 'internal';
+    actor.grants = [];
+    expect((await Promise.all([...invocations, ...clientMutations].map((run) => run()))).every(isActionPermissionError)).toBe(true);
+    actor.grants = ['billing:update', 'client:update'];
+    expect((await Promise.all(invocations.map((run) => run()))).every(isActionPermissionError)).toBe(true);
+    expect(await table('tenant_settings').first()).toEqual(before);
+    for (const run of clientMutations) expect(isActionPermissionError(await run())).toBe(false);
+  });
+
+  it('T018 audits exemption changes from both paths and writes nothing on denial', async () => {
+    const auditCount = () => table('audit_logs').where({ record_id: clientId }).orderBy('timestamp').select('audit_id', 'operation', 'details');
+    const before = await auditCount();
+    await expect(helpers.updateClientTaxExemptStatusAsync(clientId, false)).resolves.toHaveProperty('permissionError');
+    expect(await auditCount()).toEqual(before);
+    actor.grants = ['client:update'];
+    await expect(helpers.updateClientTaxExemptStatusAsync(clientId, false)).resolves.toMatchObject({ is_tax_exempt: false });
+    await expect(tax.updateClientTaxExemptStatus(clientId, true)).resolves.toMatchObject({ is_tax_exempt: true });
+    const audits = await auditCount();
+    expect(audits).toHaveLength(before.length + 2);
+    expect(audits.slice(-2)).toMatchObject([
+      { operation: 'UPDATE', details: { action: 'TAX_EXEMPT_STATUS_CHANGE', client_id: clientId, new_status: false } },
+      { operation: 'UPDATE', details: { action: 'TAX_EXEMPT_STATUS_CHANGE', client_id: clientId, new_status: true } },
+    ]);
+  });
+});

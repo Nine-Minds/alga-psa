@@ -10,8 +10,11 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => fn,
 }));
 
-vi.mock('@alga-psa/auth/rbac', () => ({
-  hasPermission: vi.fn().mockResolvedValue(true),
+vi.mock('@alga-psa/authorization/rbac', () => ({
+  assertMspResourcePermission: vi.fn(),
+}));
+vi.mock('@alga-psa/shared/billingClients/billingClientAuthorization', () => ({
+  requireBillingClient: vi.fn(),
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -19,6 +22,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, _tenant: string) => ({
     table: (table: string) => conn(table),
     unscoped: (table: string) => conn(table),
+    tenantJoin: vi.fn(),
   }),
 }));
 
@@ -82,6 +86,11 @@ function createUsageDbStub(options?: { existing?: UsageRecord }) {
           };
         },
       };
+      return builder;
+    }
+
+    if (table === 'service_catalog' || table === 'client_contracts') {
+      const builder = { where: () => builder, first: async () => ({ service_id: 'service-1' }) };
       return builder;
     }
 

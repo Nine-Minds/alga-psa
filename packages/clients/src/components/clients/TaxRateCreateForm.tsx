@@ -11,13 +11,16 @@ import { ITaxRegion } from '@alga-psa/types';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
+import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+
 interface TaxRateCreateFormProps {
+    canCreate: boolean;
     onSuccess: () => Promise<void>; // Callback on successful creation
     onError: (error: Error) => void; // Callback on error
     onCancel: () => void; // Callback to close the parent drawer
 }
 
-const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onError, onCancel }) => {
+const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ canCreate, onSuccess, onError, onCancel }) => {
     const { t } = useTranslation('msp/clients');
     const [regionCode, setRegionCode] = useState('');
     const [percentage, setPercentage] = useState(''); // Store as string for input flexibility
@@ -138,6 +141,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
         event.preventDefault();
         setHasAttemptedSubmit(true);
 
+        if (!canCreate) return;
         const errors = validateForm();
         if (errors.length > 0) {
             setValidationErrors(errors);
@@ -149,13 +153,17 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
         try {
             const percentageValue = parseFloat(percentage); // Already validated
             
-            await addTaxRateAsync({
+            const result = await addTaxRateAsync({
                 region_code: regionCode,
                 tax_percentage: percentageValue,
                 description: description.trim() || undefined,
                 start_date: startDate,
                 end_date: endDate || null
             });
+            if (isActionPermissionError(result) || isActionMessageError(result)) {
+                onError(new Error(getErrorMessage(result)));
+                return;
+            }
             await onSuccess(); // Call parent success handler
         } catch (error) {
             onError(error instanceof Error ? error : new Error(t('taxRateCreateForm.unknownError', { defaultValue: 'An unknown error occurred' })));
@@ -203,7 +211,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                     value={percentage}
                     onChange={(e) => handlePercentageChange(e.target.value)}
                     placeholder={t('taxRateCreateForm.percentagePlaceholder', { defaultValue: 'e.g., 8.25 *' })}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !canCreate}
                     required
                     className={hasAttemptedSubmit && (!percentage.trim() || parseFloat(percentage) <= 0 || parseFloat(percentage) > 100) ? 'border-red-500' : ''}
                 />
@@ -215,7 +223,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                     value={description}
                     onChange={(e) => handleDescriptionChange(e.target.value)}
                     placeholder={t('taxRateCreateForm.descriptionPlaceholder', { defaultValue: 'e.g., California state tax' })}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !canCreate}
                 />
             </div>
             <div>
@@ -230,7 +238,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                         setStartDate(dateToString(date));
                         clearErrorIfSubmitted();
                     }}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !canCreate}
                     className={hasAttemptedSubmit && !startDate ? 'w-full border-red-500' : 'w-full'}
                 />
             </div>
@@ -244,7 +252,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                     className="w-full"
                     value={dateFromString(endDate)}
                     onChange={(date) => setEndDate(dateToString(date))}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !canCreate}
                 />
             </div>
             {/* Footer using standard div */}
@@ -258,7 +266,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                 <Button 
                     id="submit-create-tax-rate-button" 
                     type="submit" 
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !canCreate}
                     className={!regionCode || !percentage.trim() || !startDate ? 'opacity-50' : ''}
                 >
                     {isSubmitting ? t('taxRateCreateForm.creating', { defaultValue: 'Creating...' }) : t('taxRateCreateForm.create', { defaultValue: 'Create tax rate' })}

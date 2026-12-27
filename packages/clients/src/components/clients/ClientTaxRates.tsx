@@ -10,6 +10,8 @@ import TaxRateCreateForm from './TaxRateCreateForm';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
+import { useClientBillingWritePermissions } from './useClientBillingWritePermissions';
+
 interface ClientTaxRatesProps {
     clientId: string;
     clientTaxRate: IClientTaxRate | null | undefined;
@@ -27,6 +29,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
     onChangeDefault,
     onTaxRateCreated
 }) => {
+    const { canCreateTaxRate, canUpdateClient } = useClientBillingWritePermissions(clientId);
     const { t } = useTranslation('msp/clients');
     const [taxRegions, setTaxRegions] = useState<Pick<ITaxRegion, 'region_code' | 'region_name'>[]>([]);
     const [isLoadingTaxRegions, setIsLoadingTaxRegions] = useState(true);
@@ -125,7 +128,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                 <CardTitle className="flex justify-between items-center">
                     <span>{t('clientTaxRates.title', { defaultValue: 'Default client tax rate' })}</span>
                     {defaultTaxRateDetails && !isEditing && (
-                        <Button id="change-default-tax-rate-button" variant="outline" size="sm" onClick={() => { setSelectedRateToChange(clientTaxRate?.tax_rate_id || ''); setIsEditing(true); }}>
+                        <Button id="change-default-tax-rate-button" disabled={!canUpdateClient} variant="outline" size="sm" onClick={() => { setSelectedRateToChange(clientTaxRate?.tax_rate_id || ''); setIsEditing(true); }}>
                             {t('clientTaxRates.change', { defaultValue: 'Change' })}
                         </Button>
                     )}
@@ -149,7 +152,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                             />
                             <div className="flex justify-end gap-2">
                                 {/* Removed DrawerTrigger wrapper */}
-                                <Button id="create-new-tax-rate-button-editing" variant="outline" size="sm" onClick={() => setIsCreateDrawerOpen(true)}>
+                                <Button id="create-new-tax-rate-button-editing" variant="outline" size="sm" disabled={!canCreateTaxRate} onClick={() => setIsCreateDrawerOpen(true)}>
                                     {t('clientTaxRates.createNewRate', { defaultValue: 'Create new tax rate' })}
                                 </Button>
                                 <Button id="cancel-change-tax-rate-button" variant="ghost" size="sm" onClick={() => setIsEditing(false)} disabled={isSavingChange}>
@@ -159,7 +162,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                                     id="save-change-tax-rate-button"
                                     size="sm"
                                     onClick={handleSaveChangesClick}
-                                    disabled={!selectedRateToChange || selectedRateToChange === clientTaxRate?.tax_rate_id || isSavingChange}
+                                    disabled={!canUpdateClient || !selectedRateToChange || selectedRateToChange === clientTaxRate?.tax_rate_id || isSavingChange}
                                 >
                                     {isSavingChange ? t('common:actions.saving') : t('clientTaxRates.saveChange', { defaultValue: 'Save change' })}
                                 </Button>
@@ -199,7 +202,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                             <Button
                                 id="assign-default-tax-rate-button"
                                 onClick={handleAssignClick}
-                                disabled={!selectedRateToAdd || isAssigning}
+                                disabled={!canUpdateClient || !selectedRateToAdd || isAssigning}
                                 size="default"
                             >
                                 {isAssigning ? t('clientTaxRates.assigning', { defaultValue: 'Assigning...' }) : t('clientTaxRates.assignDefaultRate', { defaultValue: 'Assign default rate' })}
@@ -207,7 +210,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                         </div>
                         <div className="flex justify-start">
                              {/* Removed DrawerTrigger wrapper */}
-                            <Button id="create-new-tax-rate-button-assigning" variant="outline" size="sm" onClick={() => setIsCreateDrawerOpen(true)}>
+                            <Button id="create-new-tax-rate-button-assigning" variant="outline" size="sm" disabled={!canCreateTaxRate} onClick={() => setIsCreateDrawerOpen(true)}>
                                 {t('clientTaxRates.createNewRate', { defaultValue: 'Create new tax rate' })}
                             </Button>
                         </div>
@@ -216,13 +219,13 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
             </CardContent>
 
             {/* Drawer for Creating New Tax Rate */}
-            <Drawer isOpen={isCreateDrawerOpen} onClose={() => setIsCreateDrawerOpen(false)} id="create-tax-rate-drawer">
+            <Drawer isOpen={canCreateTaxRate && isCreateDrawerOpen} onClose={() => setIsCreateDrawerOpen(false)} id="create-tax-rate-drawer">
                  {/* Use standard elements for header */}
                  <div className="p-4 border-b"> {/* Added padding and border */}
                     <h2 className="text-lg font-semibold">{t('clientTaxRates.createDrawerTitle', { defaultValue: 'Create new tax rate' })}</h2>
                     <p className="text-sm text-muted-foreground">{t('clientTaxRates.createDrawerDescription', { defaultValue: 'Enter the details for the new tax rate.' })}</p>
                  </div>
-                <TaxRateCreateForm onSuccess={handleCreateSuccess} onError={handleCreateError} onCancel={() => setIsCreateDrawerOpen(false)} />
+                <TaxRateCreateForm canCreate={canCreateTaxRate} onSuccess={handleCreateSuccess} onError={handleCreateError} onCancel={() => setIsCreateDrawerOpen(false)} />
             </Drawer>
         </Card>
     );
