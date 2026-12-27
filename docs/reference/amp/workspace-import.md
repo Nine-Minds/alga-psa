@@ -124,6 +124,26 @@ package outside the heap. The package was 315 MB and the ZIP 243 MB: files over 
 are. The storage limit per file, 500 MiB by default, applies to both. An import takes about 6 ms per entry
 (20,000 in 125 s), so 300,000 take about half an hour.
 
+**Invoice PDFs.** An export with files holds a PDF for every finalized invoice and credit note; a draft gets none.
+The stored PDF travels unchanged where there is one. A copy the client can see always counts. A copy only the MSP sees
+may show the draft, so it counts only when it was made after the last `invoice_finalized` audit entry or, for invoices
+without one, after the day of finalizing; in doubt it travels as an ordinary document and the invoice gets a rendered
+PDF. A PDF rendered for an export exists only in that export: it is named
+`Invoice_<number>_rendered-for-export_<date>.pdf`, it is not filed with the invoice, and it never replaces an issued
+one. Rendering starts after the snapshot is closed. What cannot be rendered is listed on the finished export and never
+fails it. An export without files, and the co-managed export, render nothing.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `TENANT_EXPORT_PDF_CONCURRENCY` | 2 (1 to 4) | PDFs one server process renders at once, for all exports together |
+| `TENANT_EXPORT_PDF_MINUTES` | 60 | How long one export may render. Invoices left over are listed without a PDF; 0 renders none |
+
+The browser runs in the server process. In Enterprise the worker has none, so it asks a server for ten invoices at a time
+(`tenant-export-invoice-pdfs`) and takes the PDFs over from storage. Set the concurrency on the server and the minutes
+where the export runs: the worker in Enterprise, the server in Community. With an older server or without one, the export
+still completes and lists the invoices without a PDF. Measured on a laptop at the default concurrency: 45 one-page
+invoices, about 42 KB each, exported in both formats in less than 15 s.
+
 **A lost or redeployed worker.** In Enterprise the activity heartbeats every 30 seconds
 (two-minute heartbeat timeout, two-hour start-to-close, three attempts). When a worker dies or
 is redeployed mid-export, Temporal starts the next attempt, which deletes everything the first
@@ -201,7 +221,7 @@ artifacts always agree:
 | Format | Artifact | Contents |
 | --- | --- | --- |
 | `amp` | `alga-export-<package-id>.amp` | A conforming AMP 2 package, validated with the SDK validator before the job completes. |
-| `csv` | `alga-export-<package-id>-csv.zip` | One `<entity>.csv` per non-empty entity (UTF-8 with BOM, RFC 4180, ISO-8601 timestamps, a `<reference>_name` column beside each reference), one per non-empty auxiliary table (`custom_field_values.csv`, `package_diagnostics.csv`), `manifest.json`, `exclusions.csv`, `README.txt`, and with files included `attachments.csv` plus the bytes under `files/`. |
+| `csv` | `alga-export-<package-id>-csv.zip` | One `<entity>.csv` per non-empty entity (UTF-8 with BOM, RFC 4180, ISO-8601 timestamps, a `<reference>_name` column beside each reference), one per non-empty auxiliary table (`custom_field_values.csv`, `package_diagnostics.csv`), `manifest.json`, `exclusions.csv`, `README.txt`, and with files included `attachments.csv` plus the bytes under `files/`. `invoices.csv` then names the PDF of each finalized invoice in `pdf_path`, says in `pdf_origin` whether it is `stored`, `rendered_for_export` or `none`, and dates a rendered one in `pdf_rendered_at`. |
 
 Stored artifacts are product output, not tenant content: their file-store rows carry an
 `alga_artifact` marker, the `files` entity of a later export withholds them and declares how many
@@ -764,8 +784,10 @@ a compatible source. Never edit the manifest, strip records or remove exclusions
 
 Expected exclusions cover the credential vault, provider state, cross-tenant
 stores, generated export or migration artifacts and roles managed by the system
-(`managed-roles-excluded`), and the audit entries that were held back
-(`audit-entries-withheld:…`). A managed role, such as the co-managed Seat
+(`managed-roles-excluded`), the audit entries that were held back
+(`audit-entries-withheld:…`), and the statements about invoice PDFs
+(`invoice-pdfs-rendered`, `invoice-pdf-missing:…`). A destination that predates
+these two refuses them: upgrade it first. A managed role, such as the co-managed Seat
 Technician, belongs to the feature that created it: the destination reserves its
 name and creates it when that feature is set up. Its permissions and assignments
 stay out with it; the people who held it travel, inactive and without that role.

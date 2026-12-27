@@ -203,6 +203,10 @@ The same content digest may have more than one owner row.
 | `size` | yes | Expanded byte size, at most 100 MiB |
 | `media_type` / `file_name` | no | Descriptive source metadata; neither is used to form a path |
 
+An attachment of an invoice whose key is `invoice-pdf-rendered:<invoice id>` is a PDF that was rendered for the export
+because none was stored. It may differ from what the client received, and its file name says so. The invoice itself is
+the owner; a stored PDF belongs to its document instead.
+
 ## exclusions
 
 An explicit declaration of content that could not or should not be exported.
@@ -214,6 +218,13 @@ This table is distinct from `package_diagnostics`.
 | `entity_type` / `entity_package_record_id` | no | Related entity when known |
 | `reason` | yes | `msp_private`, `commercial`, `secret`, `deferred`, or `attachment_unreadable` |
 | `detail` | yes | Human-readable explanation |
+
+An export with files makes two kinds of statements about invoice PDFs, with fixed ids:
+
+- `invoice-pdfs-rendered` (`deferred`): how many finalized invoices and credit notes had no stored PDF and got one
+  rendered for the export, and when
+- `invoice-pdf-missing:<invoice id>` (`attachment_unreadable`): a finalized invoice or credit note without a PDF, one
+  statement each. The record itself travels
 
 ## Workspace entities (AMP 2)
 
