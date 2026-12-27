@@ -381,10 +381,9 @@ function safeJson(value: string): Record<string, any> | null {
  *
  * Fail-closed: a site whose listing throws is reported in errors[] and is NOT
  * tombstoned (a partial or failed list must never look like "device removed").
- * Auth failures abort the whole run (with several keys the client throws auth only when
- * every key was rejected; one dead key is a per-site `credential_unavailable`); a console_forbidden (403 from one console's
- * Connector proxy) is a per-site error. An empty listing for a site with live
- * mapped devices is treated as suspect and tombstones nothing.
+ * Rejected credentials abort the run when no usable key remains. A Connector
+ * 403 is a per-site error unless every mapped site is denied. An empty listing
+ * for a site with live mapped devices is treated as suspect and tombstones nothing.
  */
 export async function runUniFiFullSync(args: UniFiSyncArgs, deps: UniFiSyncDeps): Promise<RmmSyncResult> {
   const startedAt = new Date().toISOString();
@@ -407,6 +406,7 @@ export async function runUniFiFullSync(args: UniFiSyncArgs, deps: UniFiSyncDeps)
     let updated = 0;
     let tombstoned = 0;
     let skipped = 0;
+    let deniedSites = 0;
     const errors: string[] = [];
 
     for (const site of sites) {
@@ -414,7 +414,10 @@ export async function runUniFiFullSync(args: UniFiSyncArgs, deps: UniFiSyncDeps)
       try {
         listed = await deps.client.listDevices(site);
       } catch (error) {
-        if (error instanceof UniFiApiError && error.kind === 'auth') throw error;
+        if (error instanceof UniFiApiError) {
+          if (error.kind === 'auth') throw error;
+          if (error.kind === 'console_forbidden') deniedSites += 1;
+        }
         errors.push(`Site ${site.siteName ?? site.scopeKey}: device listing failed (${sanitizeError(error)}); no devices were removed`);
         continue;
       }
@@ -478,6 +481,10 @@ export async function runUniFiFullSync(args: UniFiSyncArgs, deps: UniFiSyncDeps)
       } catch (error) {
         errors.push(`Site ${site.siteName ?? site.scopeKey}: tombstoning failed (${sanitizeError(error)})`);
       }
+    }
+
+    if (deniedSites > 0 && deniedSites === sites.length) {
+      throw new UniFiApiError(`UniFi denied device discovery for every mapped site: ${errors[0]}`, 'console_forbidden', 403);
     }
 
     const fleet = await deps.client.getFleetReport?.().catch(() => undefined);

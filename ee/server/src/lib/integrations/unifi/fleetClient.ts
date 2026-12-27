@@ -498,6 +498,15 @@ export class UniFiFleetClient implements UniFiClientSurface {
         });
       }
     }
+    // An authorized console may legitimately have no sites. Fail only when
+    // none of the listed consoles could be inspected and at least one was denied.
+    if (unreachable.length > 0 && unreachable.length + failures.length === consoles.length) {
+      const details = [
+        ...unreachable.map((console) => unreachableConsoleMessage(console.name)),
+        ...failures.map((failure) => `${failure.hostName}: ${failure.message}`),
+      ];
+      throw new Error(`Unable to list UniFi sites: ${details.join('; ')}`);
+    }
     return { sites, failures, unreachable };
   }
 

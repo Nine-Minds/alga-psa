@@ -6808,9 +6808,9 @@ components:
       properties:
         provider:
           type: string
-          description: "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto,
-            unifi, or huntress. Scheduled device sync is available for all but
-            huntress, which exposes no device listing."
+          description: Configured RMM provider slug, for example tacticalrmm or unifi.
+            UniFi is available in Enterprise. Device sync requires a registered
+            strategy for the provider.
       required:
         - provider
     RmmIntegrationStatus:
@@ -6834,7 +6834,7 @@ components:
           type:
             - string
             - "null"
-          description: Failure detail from the last run, when it failed.
+          description: Failure or warning detail from the last run.
         connectedAt:
           type:
             - string
@@ -6851,10 +6851,9 @@ components:
             - string
             - "null"
           format: date-time
-          description: "Only the recurring device sync writes this. Use it, not
-            lastSyncAt, to answer whether the schedule is actually running: an
-            integration can show a recent lastSyncAt from one manual sync while
-            nothing recurring has ever run."
+          description: Last successful device sync recorded by the shared sync strategy,
+            whether scheduled or triggered through this API. UniFi still runs a
+            full scan.
         deviceCount:
           type: integer
           description: Assets currently attributed to this provider.
@@ -6887,10 +6886,8 @@ components:
           type: integer
           minimum: 15
           maximum: 1440
-          description: Cadence in minutes. Defaults to 60. Values outside 15 to 1440 are
-            rejected rather than clamped, so the stored cadence is always the
-            one requested. Every run spends provider API quota, and on some
-            providers an incremental run still reads the whole device list.
+          description: Cadence in minutes. If omitted, the saved cadence is set to 60
+            minutes.
       required:
         - enabled
     RmmSyncTriggerBody:
@@ -6901,9 +6898,10 @@ components:
           enum:
             - full
             - incremental
-          description: Defaults to incremental, which resumes from the same cursor the
-            schedule uses. 'full' re-reads every device regardless of when it
-            was last seen.
+          default: incremental
+          description: Defaults to incremental. For providers with a cursor, full reads
+            the entire inventory. UniFi scans every mapped site for either
+            value.
     RmmSyncTriggerResponse:
       type: object
       properties:
@@ -6914,6 +6912,7 @@ components:
           enum:
             - full
             - incremental
+          description: Requested sync type. UniFi scans every mapped site for either value.
         devicesProcessed:
           type: integer
         startedAt:
@@ -40802,9 +40801,14 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/RmmIntegrationStatus"
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RmmIntegrationStatus"
+                required:
+                  - data
         "400":
           description: Invalid request body, provider without a device sync, or an
             inactive integration.
@@ -40829,13 +40833,13 @@ paths:
       parameters:
         - schema:
             type: string
-            description: "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto,
-              unifi, or huntress. Scheduled device sync is available for all but
-              huntress, which exposes no device listing."
+            description: Configured RMM provider slug, for example tacticalrmm or unifi.
+              UniFi is available in Enterprise. Device sync requires a
+              registered strategy for the provider.
           required: true
-          description: "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto,
-            unifi, or huntress. Scheduled device sync is available for all but
-            huntress, which exposes no device listing."
+          description: Configured RMM provider slug, for example tacticalrmm or unifi.
+            UniFi is available in Enterprise. Device sync requires a registered
+            strategy for the provider.
           name: provider
           in: path
       responses:
@@ -40844,7 +40848,12 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RmmIntegrationStatus"
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/RmmIntegrationStatus"
+                required:
+                  - data
         "400":
           description: Invalid request body, provider without a device sync, or an
             inactive integration.
@@ -40872,13 +40881,13 @@ paths:
       parameters:
         - schema:
             type: string
-            description: "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto,
-              unifi, or huntress. Scheduled device sync is available for all but
-              huntress, which exposes no device listing."
+            description: Configured RMM provider slug, for example tacticalrmm or unifi.
+              UniFi is available in Enterprise. Device sync requires a
+              registered strategy for the provider.
           required: true
-          description: "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto,
-            unifi, or huntress. Scheduled device sync is available for all but
-            huntress, which exposes no device listing."
+          description: Configured RMM provider slug, for example tacticalrmm or unifi.
+            UniFi is available in Enterprise. Device sync requires a registered
+            strategy for the provider.
           name: provider
           in: path
       requestBody:
@@ -40893,7 +40902,12 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RmmIntegrationStatus"
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/RmmIntegrationStatus"
+                required:
+                  - data
         "400":
           description: Invalid request body, provider without a device sync, or an
             inactive integration.
@@ -40909,8 +40923,9 @@ paths:
       description: "Runs a device sync immediately, through the same code path as the
         scheduled job. Synchronous: the response is sent when the sync finishes,
         which on a large estate can take minutes. A provider failure returns an
-        error and leaves the sync cursor untouched, so the unread window is
-        retried rather than skipped."
+        error and leaves the shared sync cursor untouched. UniFi always scans
+        every mapped site, including when syncType is omitted or set to
+        incremental."
       tags:
         - RMM Integrations
       security:
@@ -40922,17 +40937,17 @@ paths:
       parameters:
         - schema:
             type: string
-            description: "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto,
-              unifi, or huntress. Scheduled device sync is available for all but
-              huntress, which exposes no device listing."
+            description: Configured RMM provider slug, for example tacticalrmm or unifi.
+              UniFi is available in Enterprise. Device sync requires a
+              registered strategy for the provider.
           required: true
-          description: "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto,
-            unifi, or huntress. Scheduled device sync is available for all but
-            huntress, which exposes no device listing."
+          description: Configured RMM provider slug, for example tacticalrmm or unifi.
+            UniFi is available in Enterprise. Device sync requires a registered
+            strategy for the provider.
           name: provider
           in: path
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -40943,7 +40958,12 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RmmSyncTriggerResponse"
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/RmmSyncTriggerResponse"
+                required:
+                  - data
         "400":
           description: Invalid request body, provider without a device sync, or an
             inactive integration.
@@ -40953,6 +40973,25 @@ paths:
           description: API key lacks the system_settings permission.
         "404":
           description: No integration configured for this provider.
+        "500":
+          description: The provider sync failed, including an incomplete UniFi device scan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
   /api/billing/licence-count:
     get:
       summary: Get tenant licence usage

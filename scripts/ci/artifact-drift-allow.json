@@ -1373,5 +1373,45 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1submit/post/requestBody/content/application~1json/schema/$ref",
     "reason": "GitHub #3806: the submit body was the untyped WorkV1GenericBody record (any keys, any values), so the spec did not name submission_notes. It now points at a schema generated from the runtime zod shape (submitTimeSheetSchema). Nothing the server accepts changed: the controller already parsed exactly this shape."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm/get/responses/200/content/application~1json/schema",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}/get/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}~1device-sync/put/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}~1sync/post/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm/get/responses/200/content/application~1json/schema",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}/get/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}~1device-sync/put/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1integrations~1rmm~1{provider}~1sync/post/responses/200/content/application~1json/schema/$ref",
+    "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
   }
 ]
