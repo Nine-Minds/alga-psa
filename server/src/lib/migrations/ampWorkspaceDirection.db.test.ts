@@ -236,7 +236,7 @@ describe('Alga to Alga tenant transfer, both directions', () => {
         expect(record).toMatchObject({ packageId: expect.any(String), expiresAt: expect.any(String), rowCounts: { tickets: 1, invoices: 1 } });
         expect(record!.exclusions.length).toBeGreaterThan(0);
         await writeFile(path, bytes);
-        expect(validateAmpPackage(path)).toMatchObject({ valid: true, manifest: { format_version: '2.12.0' } });
+        expect(validateAmpPackage(path)).toMatchObject({ valid: true, manifest: { format_version: '2.13.0' } });
         expect(await sourceDb('tenant_export_downloads').where({ tenant: sourceTenant, export_job_id: exportJobId })).toHaveLength(1);
 
         installations.current = 'destination';

@@ -5,7 +5,7 @@ import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
-import { AMP_212_TABLES, AMP_ALLOWLISTED_TABLES, type AmpTable } from '@alga-psa/migration-spec';
+import { AMP_212_TABLES, AMP_213_TABLES, AMP_ALLOWLISTED_TABLES, type AmpTable } from '@alga-psa/migration-spec';
 import { AmpPackageBuilder, AmpSqliteReader } from '@alga-psa/migration-sdk';
 
 let storage: LocalStorageProvider, db: Knex, directory: string, migrationsDir: string;
@@ -518,7 +518,7 @@ describe('marketplace pricing of a full transfer', () => {
     const { path } = await exportPackage(source, 'current'), older = join(directory, 'older.amp'), reader = new AmpSqliteReader(path);
     try {
       const { content_sha256: _content, ...manifest } = reader.manifestRows()[0], rows: Record<string, Record<string, unknown>[]> = {};
-      for (const table of AMP_ALLOWLISTED_TABLES) if (table !== 'amp_manifest' && !(AMP_212_TABLES as string[]).includes(table)) rows[table] = reader.allRows(table as AmpTable);
+      for (const table of AMP_ALLOWLISTED_TABLES) if (table !== 'amp_manifest' && !([...AMP_212_TABLES, ...AMP_213_TABLES] as string[]).includes(table)) rows[table] = reader.allRows(table as AmpTable);
       new AmpPackageBuilder(older).write({ ...manifest, format_version: '2.11.0' }, rows);
     } finally { reader.close(); }
     const { own, report, activate } = await transfer(older);
