@@ -1,3 +1,4 @@
+import { inboundAssetMappingNamespace } from '../inboundWebhooks/assetMappingNamespace';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { prepareAssetIdentity } from '../services/assetNumbering';
@@ -13,6 +14,8 @@ type SupportedAssetType = Extract<NormalizedRmmDeviceType, 'workstation' | 'serv
 export interface IngestNormalizedRmmDeviceSnapshotInput {
   tenant: string;
   snapshot: NormalizedRmmExternalDeviceSnapshot;
+  /** Set only by the trusted inbound action, from its resolved webhook configuration. */
+  webhookSlug?: string;
   resolvedClientId?: string | null;
   knex?: Knex;
 }
@@ -223,11 +226,10 @@ async function markMappedAssetDeleted(
   trx: Knex.Transaction,
   args: {
     tenant: string;
-    provider: string;
+    integrationType: string;
     mappingId: string;
     assetId: string;
     externalDeviceId: string;
-    externalScopeId: string;
     metadata?: Record<string, unknown>;
   }
 ): Promise<NormalizedRmmIngestionResult> {
@@ -246,7 +248,7 @@ async function markMappedAssetDeleted(
     });
 
   await db.table('tenant_external_entity_mappings')
-    .where({ id: args.mappingId })
+    .where({ id: args.mappingId, integration_type: args.integrationType })
     .update({
       sync_status: 'error',
       last_synced_at: trx.fn.now(),
@@ -268,27 +270,30 @@ async function markMappedAssetDeleted(
 export async function ingestNormalizedRmmDeviceSnapshot(
   input: IngestNormalizedRmmDeviceSnapshotInput
 ): Promise<NormalizedRmmIngestionResult> {
-  const { tenant, snapshot } = input;
+  const { tenant, snapshot, webhookSlug } = input;
   const knex = input.knex ?? (await createTenantKnex()).knex;
   const assetType = normalizeAssetType(snapshot.assetType);
+  const inbound = webhookSlug !== undefined;
+  const integrationType = inbound ? inboundAssetMappingNamespace(webhookSlug) : snapshot.provider;
 
   return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
 
     const exactMapping = await db.table('tenant_external_entity_mappings')
       .where({
-        integration_type: snapshot.provider,
+        integration_type: integrationType,
         alga_entity_type: 'asset',
         external_entity_id: snapshot.externalDeviceId,
         external_realm_id: snapshot.externalScopeId,
       })
+      .modify(query => { if (inbound) query.forUpdate(); })
       .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id');
 
-    const anyRealmMapping = exactMapping
+    const anyRealmMapping = exactMapping || inbound
       ? null
       : await db.table('tenant_external_entity_mappings')
           .where({
-            integration_type: snapshot.provider,
+            integration_type: integrationType,
             alga_entity_type: 'asset',
             external_entity_id: snapshot.externalDeviceId,
           })
@@ -307,11 +312,10 @@ export async function ingestNormalizedRmmDeviceSnapshot(
 
       return markMappedAssetDeleted(trx, {
         tenant,
-        provider: snapshot.provider,
+        integrationType,
         mappingId: existingMapping.id,
         assetId: String(existingMapping.alga_entity_id),
         externalDeviceId: snapshot.externalDeviceId,
-        externalScopeId: snapshot.externalScopeId,
         metadata: snapshot.metadata,
       });
     }
@@ -326,7 +330,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
       mappingId = existingMapping.id;
     }
 
-    if (!existingAsset) {
+    if (!existingAsset && !inbound) {
       existingAsset = await db.table('assets')
         .where({
           rmm_provider: snapshot.provider,
@@ -335,10 +339,10 @@ export async function ingestNormalizedRmmDeviceSnapshot(
         .first<ExistingAssetRow>('asset_id', 'asset_type', 'client_id');
     }
 
-    if (!mappingId && existingAsset?.asset_id) {
+    if (!inbound && !mappingId && existingAsset?.asset_id) {
       const assetScopedMapping = await db.table('tenant_external_entity_mappings')
         .where({
-          integration_type: snapshot.provider,
+          integration_type: integrationType,
           alga_entity_type: 'asset',
           alga_entity_id: existingAsset.asset_id,
         })
@@ -360,7 +364,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
       : null;
     const assetStatus = snapshotStatus ?? (snapshot.lifecycleState === 'offline' ? 'inactive' : 'active');
     const agentStatus = snapshot.agentStatus ?? (snapshot.lifecycleState === 'offline' ? 'offline' : 'online');
-    const scopeMapping = await loadScopeMapping(trx, {
+    const scopeMapping = inbound ? null : await loadScopeMapping(trx, {
       tenant,
       integrationId: snapshot.integrationId,
       externalScopeId: snapshot.externalScopeId,
@@ -380,8 +384,9 @@ export async function ingestNormalizedRmmDeviceSnapshot(
         serial_number: snapshot.serialNumber ?? '',
         location: snapshot.location ?? '',
         rmm_provider: snapshot.provider,
-        rmm_device_id: snapshot.externalDeviceId,
-        rmm_organization_id: snapshot.externalScopeId,
+        // Native integration operations use these columns as device identity.
+        rmm_device_id: inbound ? null : snapshot.externalDeviceId,
+        rmm_organization_id: inbound ? null : snapshot.externalScopeId,
         agent_status: agentStatus,
         last_seen_at: lastSeenAt,
         last_rmm_sync_at: trx.fn.now(),
@@ -409,7 +414,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
       // The asset's own client, not the mapping's: sync no longer moves it
       // (FR-G5), so a manually moved device matches against where it is now.
       const assignmentClientId = existingAsset.client_id ? String(existingAsset.client_id) : resolvedClientId;
-      if (assignmentClientId) {
+      if (!inbound && assignmentClientId) {
         await applyRmmSignedInUserAssignment(trx, {
           tenant,
           assetId,
@@ -423,7 +428,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
 
       if (mappingId) {
         await db.table('tenant_external_entity_mappings')
-          .where({ id: mappingId })
+          .where({ id: mappingId, integration_type: integrationType })
           .update({
             external_realm_id: snapshot.externalScopeId,
             sync_status: 'synced',
@@ -433,7 +438,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
       } else {
         await db.table('tenant_external_entity_mappings').insert({
           tenant,
-          integration_type: snapshot.provider,
+          integration_type: integrationType,
           alga_entity_type: 'asset',
           alga_entity_id: assetId,
           external_entity_id: snapshot.externalDeviceId,
@@ -475,8 +480,9 @@ export async function ingestNormalizedRmmDeviceSnapshot(
         status: assetStatus,
         location: snapshot.location ?? '',
         rmm_provider: snapshot.provider,
-        rmm_device_id: snapshot.externalDeviceId,
-        rmm_organization_id: snapshot.externalScopeId,
+        // Native integration operations use these columns as device identity.
+        rmm_device_id: inbound ? null : snapshot.externalDeviceId,
+        rmm_organization_id: inbound ? null : snapshot.externalScopeId,
         agent_status: agentStatus,
         last_seen_at: lastSeenAt,
         last_rmm_sync_at: now,
@@ -496,7 +502,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
       snapshot,
     });
 
-    await applyRmmSignedInUserAssignment(trx, {
+    if (!inbound) await applyRmmSignedInUserAssignment(trx, {
       tenant,
       assetId: createdAssetId,
       clientId: resolvedClientId,
@@ -508,7 +514,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
 
     await db.table('tenant_external_entity_mappings').insert({
       tenant,
-      integration_type: snapshot.provider,
+      integration_type: integrationType,
       alga_entity_type: 'asset',
       alga_entity_id: createdAssetId,
       external_entity_id: snapshot.externalDeviceId,

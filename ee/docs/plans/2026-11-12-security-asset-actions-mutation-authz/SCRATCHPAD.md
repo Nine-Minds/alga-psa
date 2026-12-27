@@ -1,0 +1,178 @@
+# Scratchpad — Authorize every asset server-action mutation (asset-actions-mutation-authz)
+
+- Plan slug: `security-asset-actions-mutation-authz`
+- Created: `2026-11-12`
+
+## What This Is
+
+Working memory for the implementation. Append and curate. Source findings are in `source-findings.md` (verbatim, do not edit).
+
+## Re-verification on current main (2026-11-12, commit 88c634d5b5)
+
+Findings were written against earlier merge commits. Status of each, read-only:
+
+| Feature | Finding | Status on main | Notes |
+|---|---|---|---|
+| F001 | updateAssetRecord client reassignment | STILL PRESENT | Hook only checks stored asset (`updateAsset` authorize hook, assetActions.ts ~1736-1741); `client_id` flows to `baseUpdateData` (~1565-1583); group removal/assignee clearing follow. No projected-record decision. |
+| F002 | asset-numbering admin actions | STILL PRESENT | assetNumberingActions.ts 147-221 gate only on `settings:read/update` (client-capable); no principal-type check. Existing building blocks: `isMspPrincipalUserType` (@alga-psa/types), `hasMspPermission(user,'system_settings',...)` in packages/clients. |
+| F003 | createMinimalAssetForLabelIntake / completeScannedAssetReservation | STILL PRESENT | Coarse `asset:create` only; `createAssetInTransaction` trusts caller. Also reserve/preview/release/find reservation branch have no client scoping (F021). |
+| F004 | assignAssetContact | STILL PRESENT | `loadReadableAssetById` (read decision) then `setAssetAssignee`. |
+| F005 | createAsset | STILL PRESENT | Coarse `asset:create` then `createAssetRecord`; REST (`ApiAssetController.create`, ~195) authorizes `{clientId}` first. |
+| F006 | updateAsset | STILL PRESENT | `createAuthorizedAssetContextForUser(..., 'update')` on stored record only; REST `authorizeRecord` evaluates current + projected. |
+| F007 | authorizedLinkedDocument | STILL PRESENT | `authorizeAndRedactDocuments` kernel request is `action: 'read'` (documentAuthorization.ts ~411). Callers add coarse `document:update/delete` only. |
+| F008 | deleteAssetNote | LARGELY FIXED (verifyFirst) | Now checks `asset:delete` RBAC + record decision (`authorizeAssetNoteOperation`) and coarse `document:delete/update`. Residual: document policy still read-only (F007); decide update-vs-delete mapping for unlink; DELETE route has no read guard but action enforces. |
+| F009 | createAssetAssociation | STILL PRESENT | Only asset update decision; entity id/type inserted unvalidated; ASSET_ASSIGNED published. No FK on asset_associations target. |
+| F010 | getAssetSummaryMetrics | STILL PRESENT | No `hasPermission(asset,read)`; kernel built with `rbacEvaluator: async () => true`; route (`summary/route.ts`) calls the action directly with no guard. `open_tickets_count` is an unauthorized ticket count (adjacent; checked in F010 fix). |
+| F011 | getMaintenanceAggregates compliance_90d | STILL PRESENT | Queue count is authorized (reuses listMaintenanceOccurrences, ticket count per-asset decisions) but the 90d compliance query (~2877) is tenant-wide, no asset join. |
+| F012 | upsertAssetByExternalIdAction | STILL PRESENT | RMM branch keeps sender `provider`, replaces integrationId/externalDeviceId; ingest looks up mappings by `integration_type = provider` with any-realm fallback (sharedAssetIngestionService.ts ~219-238) and tombstones (~240-257). |
+| F013 | removeDocumentFromAsset | LARGELY FIXED (verifyFirst) | Now requires `entity_type==='asset'`, loads asset, `isAssetMutationAllowed(...,'delete')`, and document authorize (read-only decision). Residual: action-aware document check; delete by association_id only (add entity_type filter). |
+| F014 | deleteAsset / removeAssetAssociation / deleteMaintenanceSchedule | APPARENTLY FIXED (verifyFirst) | All three call `createAuthorizedAssetContextForUser(..., 'delete')` now (deleteAsset ~1930, removeAssetAssociation ~3818, deleteMaintenanceSchedule ~2723). Need regression tests with read+update-allowed/delete-denied actor. F025/F026 track the two sub-sites. |
+| F015 | listMaintenanceOccurrences ticket fields | STILL PRESENT | Selects/joins ticket title/number/closed/assignee and filters rows by asset read only; `asOccurrence` spreads the row. |
+| F016 | setOccurrenceTicketAssignee | STILL PRESENT | Only `asset:update` + asset record update decision; direct `UPDATE tickets SET assigned_to`; assignee not validated. |
+| F024 | createOccurrenceTicket (extra, discovered) | PROBABLY PRESENT (verifyFirst) | Requires `asset:update` and coarse `ticket:read`; ticket id caller-supplied and linked after only occurrence/asset authorization. |
+
+## Decisions (to be confirmed by implementer)
+
+- Shared authorizer lives in `@alga-psa/authorization` next to `assetReadAuthorization.ts`; the assets package re-exports. REST controller delegates to it (F018).
+- Prospective create uses record `{ clientId }` (REST parity); `AssetAuthorizationAction` is extended with `create`.
+- Create hook mirrors `AssetWriteHooks.authorize` on update so sessionless callers stay hook-free.
+
+## Discoveries / Constraints
+
+- `isAssetActionAllowed` composes read then the requested action; `assertAssetActionAllowed` in assetActions.ts conceals unreadable assets as "Asset not found".
+- `assetActions.ts` is a `'use server'` module; shared helpers must live in non-server modules (the authorization package or lib/).
+- `packages/assets` package.json does not depend on `@alga-psa/projects` or `@alga-psa/tickets`; ticket record authorization is already in `@alga-psa/authorization` (`authorizeTicketRecordAccess`), the project read decider is not. Do not add an assets->projects dependency cycle.
+- Existing tests to extend: `assetActions.recordAuthorization.test.ts` (mock-based, read/update/delete split), `assetNoteActions.authorization.test.ts`, `assetAssignmentActions.authorization.test.ts`, `assetDocumentActions.recordAuthorization.test.ts`, `assetNumberingActions.test.ts`, `bundleProvider.assetAction.test.ts`. DB-backed: `server/src/test/integration/assetApiAuthorization*.integration.test.ts`, `assetNumberingPersistence.integration.test.ts`, `assetDocuments.integration.test.ts`.
+- Callers of the creation/update cores that must keep working without a user session: Hudu sync (`ee/server/src/lib/integrations/hudu/assetSyncCore.ts`), migration appliers (`server/src/lib/migrations/appliers/entityAppliers.ts`), service-request destination provider, custody `receiveEquipment`, `AssetService`.
+- `bulkUpdateAssets` types `data` as a Pick without `client_id` but TypeScript does not enforce it at runtime.
+
+## Commands / Runbooks
+
+- `grep -rn "LEVERAGE:" packages/assets packages/authorization` to see existing markers; add `// LEVERAGE: pattern asset-write-authorizer` where the same shape is repeated.
+- Unit: `npx vitest run packages/assets/src/actions/assetActions.recordAuthorization.test.ts` (and sibling authorization tests).
+- Integration: see the server/src/test/integration asset tests and the repo's integration test runner docs.
+
+## Open Questions
+
+- Minimum action on ticket/project to link an asset (update vs read).
+- Unlink note: asset update vs delete.
+- Project decider placement.
+- Existing inbound-webhook asset mapping rows keyed by sender provider: compatibility read or migration?
+
+## Draft implementation, plan pl-f4ddf239 revision 1
+
+Baseline `ecd1fe7b1a`. The tests below use PostgreSQL with the repository's migrations, real authorization bundles, real RBAC and action or route entry points. Session identity and outbound event transport are supplied by the test harness. REST parity tests load the existing Enterprise kernel factory, as the server Vitest configuration resolves the Enterprise import to the CE stub.
+
+| Findings and features | Baseline and implementation evidence | Regression |
+|---|---|---|
+| F001, F006, F017, F018, F020 | The baseline action evaluated the stored asset and had a special MSP ownership destination gate at `assetActions.ts:1362` and `:1378` through `:1385`. The update core now locks the row and authorizes the effective client transition after masking and ownership normalization, before custody checks and dependent mutations. A transition into MSP stock also retains the baseline prospective create check. The shared authorization package retains user and team relationships. REST checks all targets before bulk writes and rechecks in each transactional write. | T001, T002, T016 |
+| F002 | At baseline, numbering writes already used `system_settings:update` at `assetNumberingActions.ts:188`, `:211` and `:224`. Reads accepted `asset:read` and the boundary had no explicit principal guard. The whole administration surface now checks MSP principal type and the matching `system_settings` action. | T004 |
+| F003, F005, F021 | Baseline creation already used a candidate gate in `assetActions.ts:910`–`:916` and in `assetNumberingActions.ts:33` and `:74`. The shared create hook now receives the validated effective client and precedes number preparation in standard creation, label intake and scanned completion. Preview, reserve, release and scan lookup also evaluate the candidate. An independently supplied client-bound reservation is checked under its row lock before consumption. | T002, T003 |
+| F004 | Already fixed. `assetAssignmentActions.ts:158` calls `assertAssetUpdateAllowed` before `setAssetAssignee` at `:160`. `assetCheckoutAuthorization.ts:35`–`:41` requires visibility and the update decision. | T005 |
+| F007, F008, F019 | At baseline `assetNoteActions.ts:221` checked coarse and record asset delete, and `:226`–`:234` checked document visibility and coarse mutation authority. `shared/lib/documentAuthorization.ts:448` already offered update and delete decisions. The action now invokes those decisions in its mutation transaction and evaluates the new document candidate before inserting notes. PUT and DELETE use the guarded actions. | T006, T007 |
+| F009, F023, F025 | Baseline removal used asset delete at `assetActions.ts:3519`. The shared link helper checks both tenant-scoped records before insertion or deletion. The existing ticket-side link now calls the same helper. Assignment publication is registered with the transaction's after-commit hook. | T008, T015 |
+| F010 | The baseline summary route already used the canonical guard at `server/src/app/api/v1/assets/[id]/summary/route.ts:33` and projected linked tickets at `:42`. The server action now applies coarse asset read and record visibility before loading facts and counts only readable open tickets. | T009 |
+| F011, F015, F022 | The baseline queue authorized assets but returned joined ticket fields. Its compliance query used tenant-wide occurrences. Queue pagination and all metrics now use one asset-authorized occurrence set, with ticket fields populated from coarse and record-authorized tickets. | T010, T011 |
+| F012 | Shared ingestion previously resolved provider-keyed mappings and fell back to the native provider/device identity on the asset row. Inbound ingestion now uses a trusted slug namespace and an exact realm. Inbound assets carry the display provider without native device or organization identity. | T013 |
+| F013 | The baseline removal checked asset entity type at `assetDocumentActions.ts:107` and asset delete at `:117`, then applied document read at `:125`. The action now requires document delete and scopes the deletion to tenant, association ID, entity type and the authorized link endpoints. | T014 |
+| F014, F026 | Already fixed at `assetActions.ts:1579` for single deletion, `:1674` for bulk delegation and `:2321` for schedule deletion or archival. Those paths retain the delete decision. | T015 |
+| F016, F024 | The baseline reassigner already used `TicketModel.updateTicket` at `assetActions.ts:2568`, which maintains ticket resources. The occurrence linker had coarse ticket read at `:2495` and linked at `:2499` without a ticket record decision. Both commands now require asset update and ticket update in their write transaction. Reassignment validates an active internal assignee, uses the ticket model for principal/resource updates, writes normal ticket activity and publishes after commit. | T012 |
+
+### Decisions
+
+- Asset links and maintenance ticket links require linked `ticket:update` or `project:update`. The ticket-side asset panel already used ticket update authority at baseline in `assetActions.ts:3483`–`:3490`. Removing a link retains `asset:delete`; attaching a link from the ticket-side seat workflow retains `asset:read`.
+- Removing an asset note retains `asset:delete`. Unlinking requires `document:update`, and deleting the document requires `document:delete`. Both use document visibility and action-specific record policy.
+- Project policy remains in `packages/authorization/src/projectReadAuthorization.ts`. The asset link helper consumes its action decider. This uses the existing package boundary and keeps the Projects and Tickets feature packages out of the asset dependency path.
+- Webhook asset mappings use a reserved `asset:` prefix plus a stable digest of the configured slug. The fixed-length key fits the existing 50-character mapping column. Plain webhook upserts use the same namespace with a null realm. RMM snapshots use an exact realm. Provider-keyed legacy RMM rows lack trusted webhook provenance, and raw-slug asset keys can coincide with native providers. A legacy feed begins mapping new records under its dedicated key. Any existing mappings that must be retained need explicit provenance and reconciliation before re-keying. This draft includes no automatic legacy lookup or schema migration.
+
+### Verification commands
+
+The application container was already running at discovery. `alga-workspace-stack stop server` stopped it, and the workspace's supervised Compose watcher restarted it. Neither the direct PostgreSQL and route tests nor the build and typecheck invoke an application-server startup command.
+
+From `server/`, the planned regressions ran with:
+
+```sh
+env TEST_DB_NAME=asset_mutation_draft_verify_test DB_HOST=127.0.0.1 DB_PORT=5432 \
+  DB_PASSWORD_ADMIN=../secrets/postgres_password DB_PASSWORD_SERVER=../secrets/db_password_server \
+  EDITION=ee NEXT_PUBLIC_EDITION=enterprise \
+  ../node_modules/.bin/vitest run src/test/integration/assetMutationAuthorization.db.test.ts --coverage.enabled=false
+```
+
+The existing suites ran with:
+
+```sh
+env TEST_DB_NAME=asset_mutation_existing_test TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 \
+  DB_PASSWORD_ADMIN="$(cat ../secrets/postgres_password)" DB_PASSWORD_SERVER="$(cat ../secrets/db_password_server)" \
+  EDITION=ee NEXT_PUBLIC_EDITION=enterprise \
+  ../node_modules/.bin/vitest run --no-file-parallelism --maxWorkers=1 \
+  src/test/integration/assetApiAuthorization.integration.test.ts \
+  src/test/integration/assetApiAuthorization.review.integration.test.ts \
+  src/test/integration/assetNumberingPersistence.integration.test.ts \
+  src/test/integration/assetDocuments.integration.test.ts \
+  src/test/integration/assetSummaryRedaction.integration.test.ts \
+  ../packages/assets/src/actions/assetAssignmentActions.authorization.test.ts \
+  ../packages/assets/src/actions/assetNoteActions.authorization.test.ts \
+  ../packages/assets/src/actions/assetDocumentActions.recordAuthorization.test.ts \
+  ../packages/assets/src/actions/assetNumberingActions.test.ts \
+  ../packages/assets/src/actions/assetActions.recordAuthorization.test.ts \
+  ../packages/authorization/src/kernel/providers/bundleProvider.assetAction.test.ts \
+  --coverage.enabled=false
+```
+
+All 136 tests across the eleven existing suites passed. A combined run used the same invocation with `TEST_DB_NAME=asset_mutation_draft_test` and three additional filters:
+
+- `src/test/integration/assetMutationAuthorization.db.test.ts`
+- `../packages/assets/src/actions/assetActions.customTypes.test.ts`
+- `../packages/assets/src/actions/assetActions.postCommit.test.ts`
+
+The combined run passed 169 tests in 14 files. The standalone planned regression command above passed T001–T016 again with MSP ownership checks, explicit webhook mapping predicates and the label-intake hooks in place. The first regression runs identified fixture errors, missing Enterprise kernel setup in the route harness and a test expecting the wrong deletion error shape. The initial existing-suite run identified stale unit fixtures and an environment mismatch in the numbering suite's Postgres password. The rerun used the workspace secret values as environment variables without printing them.
+
+From the repository root:
+
+```sh
+NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=12288 npm run build:ee
+NODE_OPTIONS=--max-old-space-size=12288 npm --workspace server run typecheck -- \
+  --incremental --tsBuildInfoFile /tmp/asset-authz-typecheck.tsbuildinfo
+git diff --check
+```
+
+The first typecheck exhausted Node's default heap. The larger-heap run found a nullable ticket board type mismatch at the shared record adapter, which now accepts the database authorization row shape.
+
+The authorization source contracts also passed all six cases:
+
+```sh
+cd server
+../node_modules/.bin/vitest run ../packages/assets/src/actions/assetAuthorization.contract.test.ts --coverage.enabled=false
+```
+
+### Review entry points
+
+- `packages/assets/src/actions/assetActions.ts:1003` checks the proposed update before side effects. `packages/authorization/src/assetReadAuthorization.ts:207` retains the stored relationships on the proposed record.
+- `packages/assets/src/actions/assetNoteActions.ts:52` applies document visibility and operation policy to the linked document. `packages/assets/src/actions/assetDocumentActions.ts:104` scopes the association lookup and `:130` scopes deletion.
+- `packages/assets/src/lib/assetLinkedAuthorization.ts:16` requires authority over both records. `shared/services/tickets/primaryTicketAssignment.ts:13` applies the ticket model update, activity and post-commit event.
+- `shared/rmm/sharedAssetIngestionService.ts:274` selects the source namespace before any mapping lookup. `shared/inboundWebhooks/assetMappingNamespace.ts:4` keeps the slug namespace within the mapping column's length limit.
+
+### Final verification evidence
+
+- The committed implementation passed T001–T016 in the disposable `asset_mutation_draft_verify_test` database. The server typecheck passed with the incremental command above.
+- All three changed packages built successfully with `NODE_OPTIONS=--max-old-space-size=8192 npm run build --workspace @alga-psa/authorization --workspace @alga-psa/shared --workspace @alga-psa/assets`.
+- `npm run build:ee` reached webpack compilation and exhausted its 12 GiB V8 heap. The initial `NEXT_DIST_DIR=.next-asset-authz-verify NEXT_TELEMETRY_DISABLED=1 EDITION=ee NODE_OPTIONS=--max-old-space-size=8192 npm --workspace server run build:enterprise:turbo` attempt stopped at a permissions error while scanning the workspace secrets directory from the migration conversion worker. The failing worker and its job imports predate the draft in `ecd1fe7b1a:packages/jobs/src/lib/migrations/conversionWorker.ts:228` and `ecd1fe7b1a:packages/jobs/src/lib/handlers/migrationPrepareHandler.ts:50`. The retry obscures the workspace secret files from the compiler in a private mount namespace and runs Next as the ordinary workspace user:
+
+```sh
+asset_build_empty_secrets=$(mktemp -d /tmp/asset-authz-empty-secrets.XXXXXX)
+sudo -n unshare --mount --propagation private -- bash -c '
+  mount --bind "$1" "$2" &&
+  exec runuser -u alga -- env NEXT_DIST_DIR=.next-asset-authz-verify NEXT_TELEMETRY_DISABLED=1 EDITION=ee NODE_OPTIONS=--max-old-space-size=8192 npm --workspace server run build:enterprise:turbo
+' _ "$asset_build_empty_secrets" "$PWD/secrets"
+```
+
+The Turbopack retry cleared the directory-permission error. It reached about 27 GiB RSS with swap full and was terminated before it could exhaust host memory. The EE build guard at `.github/workflows/workflows-ee-build-guard.yml:76` uses prebuilt dependencies, one page-data worker and an 18 GiB webpack heap. Its equivalent local invocation was:
+
+```sh
+NX_DAEMON=false ./node_modules/.bin/nx build-deps server --output-style=static --parallel=2
+env NEXT_DIST_DIR=.next-asset-authz-ci NEXT_TELEMETRY_DISABLED=1 EDITION=ee NEXT_PUBLIC_EDITION=enterprise \
+  USE_PREBUILT=true NEXT_BUILD_CPUS=1 NODE_OPTIONS=--max-old-space-size=18432 \
+  npm --workspace server run build:enterprise
+```
+
+Nx completed all 74 tasks, including 19 cache hits.

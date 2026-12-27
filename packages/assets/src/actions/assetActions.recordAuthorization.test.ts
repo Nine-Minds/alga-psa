@@ -90,6 +90,7 @@ const h = vi.hoisted(() => {
     orderBy() { return this; }
     // Single-threaded fixture queries do not contend for row locks.
     forUpdate() { return this; }
+    forShare() { return this; }
 
     private filtered(): Row[] {
       let rows = [...this.rows];
@@ -215,7 +216,14 @@ vi.mock('@alga-psa/auth', () => ({
   localizeActionError: vi.fn(async (value: unknown) => value),
 }));
 
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({
+  authorizeTicketRecordAccess: vi.fn(async ({ ticketRow }) => ticketRow),
+  TicketRecordAccessDeniedError: class extends Error {},
+}));
+vi.mock('@alga-psa/shared/lib/ticketActivity/writeTicketActivity', () => ({ writeTicketActivity: vi.fn() }));
 vi.mock('@alga-psa/db', () => ({
+  registerAfterCommit: vi.fn(),
   createTenantKnex: vi.fn(async () => ({ knex: h.knexMock, tenant: h.TENANT })),
   withTransaction: vi.fn(async (_knex: unknown, cb: (trx: unknown) => Promise<unknown>) => h.knexMock.transaction(cb)),
   recordTicketAssigneeChange: vi.fn(),
@@ -323,7 +331,12 @@ describe('maintenance reassignment after a team assignment', () => {
 
   async function assignLinkedTicketTeam() {
     seedAsset();
-    h.dbState.asset_maintenance_occurrences = [{ tenant: TENANT, occurrence_id: occurrenceId, asset_id: ASSET_ID, ticket_id: ticketId }];
+    const scheduleId = id(8);
+    h.dbState.asset_maintenance_schedules = [{ tenant: TENANT, schedule_id: scheduleId, asset_id: ASSET_ID }];
+    h.dbState.asset_maintenance_occurrences = [{ tenant: TENANT, occurrence_id: occurrenceId, schedule_id: scheduleId, asset_id: ASSET_ID, ticket_id: ticketId }];
+    h.dbState.users = [lead, member, support, next].map(user_id => ({
+      tenant: TENANT, user_id, user_type: 'internal', is_inactive: false,
+    }));
     h.dbState.tickets = [{ tenant: TENANT, ticket_id: ticketId, assigned_to: null, assigned_team_id: null }];
     h.dbState.ticket_resources = [];
     h.dbState.teams = [{ tenant: TENANT, team_id: teamId, manager_id: lead }];

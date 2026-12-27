@@ -418,6 +418,10 @@ export function formatAssetForOutput(asset: any): Asset {
     return formattedAsset;
 }
 
+export interface AssetCreateHooks {
+    authorize?: (trx: Knex.Transaction, clientId: string) => Promise<void>;
+}
+
 /**
  * Transaction-scoped asset creation core: validates, resolves the asset
  * type and location, and writes the asset, its extension row, and its
@@ -431,7 +435,8 @@ export async function createAssetInTransaction(
     tenant: string,
     actorUserId: string,
     data: CreateAssetInput,
-    options?: { requireCustomAttributes?: boolean; assignmentSource?: AssetAssignmentSource }
+    options?: { requireCustomAttributes?: boolean; assignmentSource?: AssetAssignmentSource },
+    hooks?: AssetCreateHooks
 ): Promise<Asset> {
             // Validate the input data
             const validatedData = validateData(createAssetSchema, data);
@@ -490,10 +495,14 @@ export async function createAssetInTransaction(
                 await applyPurchaseCostCurrency(trx, tenant, procurement);
             }
 
+            const authorize = hooks?.authorize;
+            await authorize?.(trx, effectiveClientId);
+
             const identity = await prepareAssetIdentity(trx, {
                 tenant, clientId: effectiveClientId,
                 assetTag: validatedData.asset_tag,
                 reservationId: validatedData.asset_number_reservation_id,
+                authorizeReservation: authorize && (clientId => authorize(trx, clientId)),
             });
 
             // Extract only the base asset fields and ensure dates are only included if they exist

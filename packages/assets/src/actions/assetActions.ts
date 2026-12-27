@@ -3,12 +3,13 @@
 import { resolveAssetHolderDisplays } from '../lib/assetHolderDisplay';
 import { resolveAssetListOpenCheckouts } from '../lib/assetListOpenCheckouts';
 import { resolveCheckoutTimezone } from '@alga-psa/shared/models/checkoutTimezone';
-import { tenantScopedTable, resolveValidatedAssetLocation, resolveValidatedAssetContact, assertValidAssetStatus, trimToNull, resolveValidatedAssetVendor, resolveTenantDefaultCurrency, applyPurchaseCostCurrency, getExtensionData, encodeExtensionJsonArrays, upsertExtensionData, nullableNumber, formatAssetForOutput, createAssetInTransaction as createAssetCore, getAssetWithExtensions, type AssetExtensionType, type AssetLocationRow, type AssetAuthUser } from '../lib/assetCreateCore';
+import { tenantScopedTable, resolveValidatedAssetLocation, resolveValidatedAssetContact, assertValidAssetStatus, trimToNull, resolveValidatedAssetVendor, resolveTenantDefaultCurrency, applyPurchaseCostCurrency, getExtensionData, encodeExtensionJsonArrays, upsertExtensionData, nullableNumber, formatAssetForOutput, createAssetInTransaction as createAssetCore, getAssetWithExtensions, type AssetCreateHooks, type AssetExtensionType, type AssetLocationRow, type AssetAuthUser } from '../lib/assetCreateCore';
 
+import type { IUserWithRoles } from '@alga-psa/types';
 import { assertAssetCreateAllowed } from '../lib/assetCreateAuthorization';
 import { resolveEffectiveAssetClientIdForWrite } from '../lib/tenantOwnClient';
 import { revalidatePath } from 'next/cache';
-import { loadAssetSummaryFacts, countOpenAssetTickets, calculateAssetSummaryMetrics } from '../lib/assetSummary';
+import { loadAssetSummaryFacts, loadAssetSummaryTickets, calculateAssetSummaryMetrics } from '../lib/assetSummary';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { z } from 'zod';
 import {
@@ -86,10 +87,11 @@ import { orderEntityAssetIds, type EntityAssociationRow } from '../lib/entityAss
 import { applyAssetListFilters, applyAssetTypeFilter, joinAssetListRelations, selectedAssetTypes } from '../lib/assetListFilters';
 import { localizeActionError, withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import { setPrimaryTicketAssignee } from '@alga-psa/shared/services/tickets/primaryTicketAssignment';
+import { authorizeAssetLinkedRecord, createAssetLinkedTicketReader } from '../lib/assetLinkedAuthorization';
 import { resolveEffectiveTimeZone } from '@alga-psa/db';
 import { Knex } from 'knex';
-import { withTransaction } from '@alga-psa/db';
+import { registerAfterCommit, withTransaction } from '@alga-psa/db';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { emitDateDomainEventOnce, toTenantLocalDate } from '@alga-psa/event-bus/workflow/dateDomainEvents';
 import {
@@ -112,8 +114,7 @@ import {
     type BundleNarrowingRule,
     type AuthorizationDecision,
 } from '@alga-psa/authorization/kernel';
-import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
-import { authorizeTicketRecordAccessConcealed } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { assetSummaryRecordSource, projectReadableRecord, projectRecordByRedactions } from '@alga-psa/authorization/recordProjection';
 import { admits as admitsCapability } from '@alga-psa/core/capability';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { buildAuthorizationAwarePage } from '@alga-psa/authorization/pagination';
@@ -126,6 +127,9 @@ import {
 import { resolveWritableAssetType, resolveAttributeSchemaForWrite, validateAttributesForWrite, attributesMergeExpression, serializeAttributesForInsert } from '../lib/assetAttributeWrites';
 import { validateAssetStatusSlug } from '../lib/assetStatusRegistry';
 import {
+    authorizeAssetTransition,
+    createAssetReadContext as createSharedAssetReadContext,
+    filterReadableAssets as filterSharedReadableAssets,
     resolveAuthorizationSubjectForUser as resolveSharedAuthorizationSubject,
     resolveAssetAuthorizationRecords as resolveSharedAssetAuthorizationRecords,
     isAssetActionAllowed as isSharedAssetActionAllowed,
@@ -431,18 +435,7 @@ function createAssetReadAuthorizationKernel(trx: Knex.Transaction, assetReadRule
     });
 }
 
-async function createAssetReadAuthorizationContext(
-    trx: Knex.Transaction,
-    tenant: string,
-    user: AssetAuthUser
-): Promise<AssetReadAuthorizationContext> {
-    const requestCache = new RequestLocalAuthorizationCache();
-    return {
-        subject: await resolveAuthorizationSubjectForUser(trx, tenant, user, requestCache),
-        authorizationKernel: createAssetReadAuthorizationKernel(trx),
-        requestCache,
-    };
-}
+const createAssetReadAuthorizationContext = createSharedAssetReadContext;
 
 type AssetAction = AssetAuthorizationAction;
 
@@ -812,7 +805,7 @@ export async function createAssetRecord(
     // Importers (e.g. Hudu) project best-effort attributes and must never fail
     // on a required custom field the source didn't supply; they pass false.
     options?: { requireCustomAttributes?: boolean; assignmentSource?: AssetAssignmentSource },
-    hooks?: Pick<AssetWriteHooks, 'authorize'>
+    hooks?: AssetCreateHooks
 ): Promise<Asset> {
     try {
         // Validate input data first
@@ -828,9 +821,7 @@ export async function createAssetRecord(
 
         // Start transaction. The output-schema check lives inside it.
         const created = await withTransaction(knex, async (trx: Knex.Transaction) => {
-            // Same hook updateAssetRecord takes: the wrapper's user-scoped decision, run before any write.
-            if (hooks?.authorize) await hooks.authorize(trx);
-            return createAssetInTransaction(trx, tenant, actorUserId, data, options);
+            return createAssetInTransaction(trx, tenant, actorUserId, data, options, hooks);
         });
 
         const occurredAt = created.created_at || new Date().toISOString();
@@ -908,12 +899,7 @@ export const createAsset = withAuth(async (
     }
 
     return await createAssetRecord(knex, tenant, user.user_id, data, options, {
-        authorize: async (trx) => {
-            const effectiveClientId = data.ownership === 'msp'
-                ? await resolveEffectiveAssetClientIdForWrite(trx, tenant, 'msp', data.client_id)
-                : data.client_id;
-            await assertAssetCreateAllowed(trx, tenant, user, effectiveClientId);
-        },
+        authorize: (trx, clientId) => assertAssetCreateAllowed(trx, tenant, user, clientId),
     });
     } catch (error) {
         const expected = expectedAssetActionError(error);
@@ -929,6 +915,11 @@ export interface AssetWriteHooks {
      * Hudu background sync) omit it and write as a full-access system actor.
      */
     authorize?: (trx: Knex.Transaction) => Promise<void | readonly string[]>;
+    authorizeTransition?: (
+        trx: Knex.Transaction,
+        current: AssetAuthorizationInput,
+        proposed: AssetAuthorizationInput & { ownership: 'client' | 'msp' }
+    ) => Promise<void>;
     /** The caller whose visibility must also constrain the returned group summary. */
     summaryUser?: AssetAuthUser;
 }
@@ -949,6 +940,9 @@ export async function updateAssetRecord(
 ): Promise<Asset> {
     try {
         const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+            const asset = await tenantScopedTable(trx, 'assets', tenant).where({ asset_id }).forUpdate().first();
+            if (!asset) throw new Error('Asset not found');
+
             let redactedFields: readonly string[] = [];
             if (hooks?.authorize) {
                 const authorizationRedactions = await hooks.authorize(trx);
@@ -988,15 +982,6 @@ export async function updateAssetRecord(
                 printer
             };
 
-            // Get current asset
-            const asset = await tenantScopedTable(trx, 'assets', tenant)
-                .where({ asset_id })
-                .first();
-
-            if (!asset) {
-                throw new Error('Asset not found');
-            }
-
             // F087: preserve the MSP ownership invariant on updates — switching to 'msp'
             // or editing an 'msp' asset must keep it on the tenant's own default client.
             const nextOwnership = (baseCandidate.ownership as 'client' | 'msp' | undefined) ?? asset.ownership ?? 'client';
@@ -1014,6 +999,8 @@ export async function updateAssetRecord(
                     baseCandidate.client_id = ownClientId;
                 }
             }
+
+            await hooks?.authorizeTransition?.(trx, asset, { ...asset, ...baseCandidate, ownership: nextOwnership });
 
             // F310: validate a provided asset_type against built-ins/registry,
             // and validate a provided attributes payload against the (next)
@@ -1366,26 +1353,22 @@ export const updateAsset = withAuth(async (
             if (!await isSharedAssetActionAllowed(trx, tenant, context, asset, 'update')) {
                 throw new Error('Permission denied: Cannot update assets');
             }
-            // F087: switching an asset to MSP ownership (or updating an MSP-owned asset onto
-            // the tenant's own default client) moves `client_id` to `ownClientId`. Verify the
-            // caller is authorized on that destination client before writing.
-            const effectiveOwnership = data.ownership ?? (
-                await tenantScopedTable(trx, 'assets', tenant)
-                    .where({ asset_id })
-                    .first<{ ownership?: 'client' | 'msp' | null }>('ownership')
-            )?.ownership;
-            if (effectiveOwnership === 'msp') {
-                const ownClientId = await resolveEffectiveAssetClientIdForWrite(
-                    trx,
-                    tenant,
-                    'msp',
-                    data.client_id,
-                );
-                if (ownClientId !== asset.client_id) {
-                    await assertAssetCreateAllowed(trx, tenant, user, ownClientId);
-                }
-            }
             return decision.redactedFields;
+        },
+        authorizeTransition: async (trx, current, proposed) => {
+            if (current.client_id === proposed.client_id) return;
+            const context = await createAssetReadAuthorizationContext(trx, tenant, user);
+            const record = (await resolveAssetAuthorizationRecords(trx, tenant, [current])).get(asset_id)!;
+            if (!await authorizeAssetTransition(trx, context, {
+                current: record,
+                proposed: { clientId: proposed.client_id },
+            })) {
+                throw new Error('Permission denied: Cannot update assets');
+            }
+            // Changes into MSP stock must also satisfy the existing MSP intake policy.
+            if (proposed.ownership === 'msp') {
+                await assertAssetCreateAllowed(trx, tenant, user, proposed.client_id);
+            }
         },
         summaryUser: user as AssetAuthUser,
     });
@@ -1416,17 +1399,15 @@ export async function deleteAssetRecord(
     try {
         let deletedClientId: string | undefined;
         const result = await deleteEntityWithValidation('asset', asset_id, knex, tenant, async (trx, tenantId) => {
-            if (hooks?.authorize) {
-                await hooks.authorize(trx as Knex.Transaction, tenantId);
-            }
-
             const asset = await tenantScopedTable(trx as Knex.Transaction, 'assets', tenantId)
                 .where({ asset_id })
+                .forUpdate()
                 .first();
 
             if (!asset) {
                 throw new Error('Asset not found');
             }
+            await hooks?.authorize?.(trx as Knex.Transaction, tenantId);
             if (typeof asset.client_id === 'string' && asset.client_id.length > 0) {
                 deletedClientId = asset.client_id;
             }
@@ -1614,6 +1595,12 @@ export const bulkUpdateAssets = withAuth(async (
         throw new Error('Permission denied: Cannot update assets');
     }
 
+    const { status, location, location_id, contact_name_id, manufacturer, model, vendor_id,
+        purchase_cost, purchase_cost_currency, order_number } = data;
+    const updates = Object.fromEntries(Object.entries({ status, location, location_id, contact_name_id,
+        manufacturer, model, vendor_id, purchase_cost, purchase_cost_currency, order_number })
+        .filter(([, value]) => value !== undefined));
+
     const ids = normalizeBulkAssetIds(assetIds);
 
     const results = await mapWithConcurrency<string, BulkAssetActionResult>(
@@ -1621,7 +1608,7 @@ export const bulkUpdateAssets = withAuth(async (
         BULK_ASSET_ACTION_CONCURRENCY,
         async (asset_id) => {
             try {
-                const asset = await updateAsset(asset_id, data, { suppressRevalidate: true });
+                const asset = await updateAsset(asset_id, updates, { suppressRevalidate: true });
                 const expected = expectedAssetActionError(asset);
                 if (expected) {
                     return {
@@ -2376,126 +2363,168 @@ async function getOccurrenceForMutation(
     return occurrence;
 }
 
-/** Tenant-wide work queue. Authorization is evaluated per asset after structural tenant scoping. */
+/** The queue and aggregates are computed over the same authorized occurrences. */
+async function loadVisibleMaintenanceOccurrences(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    filters: MaintenanceOccurrenceFilters = {}
+): Promise<AssetMaintenanceOccurrence[]> {
+    const db = tenantDb(trx, tenant);
+    const query = tenantScopedTable(trx, 'asset_maintenance_occurrences as o', tenant)
+        .select(
+            'o.*',
+            's.schedule_name',
+            's.maintenance_type',
+            's.frequency',
+            's.frequency_interval',
+            's.schedule_config',
+            's.last_maintenance',
+            'a.name as asset_name',
+            'a.asset_type',
+            'a.asset_tag',
+            'a.location as asset_location',
+            'a.client_id',
+            'c.client_name',
+            't.ticket_id as linked_ticket_id',
+            't.title as ticket_title',
+            't.ticket_number',
+            'ts.is_closed as ticket_closed',
+            't.assigned_to as ticket_assigned_to',
+            't.assigned_team_id as ticket_assigned_team_id',
+            't.entered_by as ticket_entered_by',
+            't.client_id as ticket_client_id',
+            't.board_id as ticket_board_id',
+            't.contact_name_id as ticket_contact_name_id',
+            't.billing_profile_id as ticket_billing_profile_id',
+            't.attributes as ticket_attributes',
+            'ticket_assignee.first_name as ticket_assignee_first_name',
+            'ticket_assignee.last_name as ticket_assignee_last_name',
+            'schedule_creator.first_name as schedule_created_by_first_name',
+            'schedule_creator.last_name as schedule_created_by_last_name',
+            'h.performed_at',
+            'h.performed_by',
+            'h.description as completion_notes',
+            'h.maintenance_data',
+            'performed_by_user.first_name as performed_by_first_name',
+            'performed_by_user.last_name as performed_by_last_name',
+            'closed_by_user.first_name as closed_by_first_name',
+            'closed_by_user.last_name as closed_by_last_name',
+        )
+        .whereNull('s.archived_at');
+    db.tenantJoin(query, 'asset_maintenance_schedules as s', 'o.schedule_id', 's.schedule_id');
+    db.tenantJoin(query, 'assets as a', 'o.asset_id', 'a.asset_id');
+    db.tenantJoin(query, 'clients as c', 'a.client_id', 'c.client_id', { type: 'left' });
+    db.tenantJoin(query, 'tickets as t', 'o.ticket_id', 't.ticket_id', { type: 'left' });
+    db.tenantJoin(query, 'statuses as ts', 't.status_id', 'ts.status_id', { type: 'left', rootTenantColumn: 't.tenant' });
+    db.tenantJoin(query, 'asset_maintenance_history as h', 'o.history_id', 'h.history_id', { type: 'left' });
+    db.tenantJoin(query, 'users as performed_by_user', 'h.performed_by', 'performed_by_user.user_id', { type: 'left' });
+    db.tenantJoin(query, 'users as closed_by_user', 'o.closed_by', 'closed_by_user.user_id', { type: 'left' });
+    db.tenantJoin(query, 'users as ticket_assignee', 't.assigned_to', 'ticket_assignee.user_id', { type: 'left' });
+    db.tenantJoin(query, 'users as schedule_creator', 's.created_by', 'schedule_creator.user_id', { type: 'left' });
+    if (filters.status?.length) query.whereIn('o.status', filters.status);
+    if (filters.client_id) query.where('a.client_id', filters.client_id);
+    if (filters.asset_id) query.where('o.asset_id', filters.asset_id);
+    if (filters.asset_type) query.where('a.asset_type', filters.asset_type);
+    if (filters.maintenance_type) query.where('s.maintenance_type', filters.maintenance_type);
+    if (filters.due_from) query.where('o.due_date', '>=', filters.due_from);
+    if (filters.due_to) query.where('o.due_date', '<=', filters.due_to);
+    if (filters.search?.trim()) query.where((builder) => builder.whereILike('s.schedule_name', `%${filters.search!.trim()}%`).orWhereILike('a.name', `%${filters.search!.trim()}%`).orWhereILike('c.client_name', `%${filters.search!.trim()}%`));
+    const rows = await query.orderByRaw("CASE WHEN o.status = 'open' THEN 0 ELSE 1 END").orderBy('o.due_date', 'asc');
+    const context = await createAssetReadAuthorizationContext(trx, tenant, user);
+    const assets = [...new Map<string, AssetAuthorizationInput>(rows.map(row => [row.asset_id, {
+        asset_id: row.asset_id, client_id: row.client_id,
+    }])).values()];
+    const allowedAssets = new Set((await filterSharedReadableAssets(trx, tenant, context, assets)).map(asset => asset.asset_id));
+    const authorizeTicket = await createAssetLinkedTicketReader(trx, tenant, user);
+
+    const decisions = new Map<string, Awaited<ReturnType<typeof authorizeTicket>>>();
+    const result: AssetMaintenanceOccurrence[] = [];
+    for (const row of rows) {
+        if (!allowedAssets.has(row.asset_id)) continue;
+        const {
+            linked_ticket_id, ticket_id: _ticketId, ticket_title, ticket_number, ticket_closed, ticket_assigned_to,
+            ticket_assignee_first_name, ticket_assignee_last_name, ticket_assigned_team_id, ticket_entered_by,
+            ticket_client_id, ticket_board_id, ticket_contact_name_id, ticket_billing_profile_id,
+            ticket_attributes, ...occurrence
+        } = row;
+        if (linked_ticket_id && !decisions.has(linked_ticket_id)) {
+            decisions.set(linked_ticket_id, await authorizeTicket({
+                ticket_id: linked_ticket_id, assigned_to: ticket_assigned_to, assigned_team_id: ticket_assigned_team_id,
+                entered_by: ticket_entered_by, client_id: ticket_client_id, board_id: ticket_board_id,
+                contact_name_id: ticket_contact_name_id, billing_profile_id: ticket_billing_profile_id,
+                attributes: ticket_attributes,
+            }));
+        }
+        const decision = decisions.get(linked_ticket_id);
+        const ticket = decision && projectReadableRecord('ticket', {
+            ticket_id: linked_ticket_id, title: ticket_title, ticket_number,
+            is_closed: ticket_closed, assigned_to: ticket_assigned_to,
+        }, decision.redactedFields);
+        result.push(asOccurrence(ticket ? {
+            ...occurrence,
+            ticket_id: ticket.ticket_id,
+            ticket_title: ticket.title,
+            ticket_number: ticket.ticket_number,
+            ticket_closed: ticket.is_closed,
+            ticket_assigned_to: ticket.assigned_to,
+            ticket_assignee_first_name: ticket.assigned_to ? ticket_assignee_first_name : undefined,
+            ticket_assignee_last_name: ticket.assigned_to ? ticket_assignee_last_name : undefined,
+        } : occurrence));
+    }
+    return result;
+}
+
 export const listMaintenanceOccurrences = withAuth(async (
     user, { tenant }, filters: MaintenanceOccurrenceFilters = {}
 ): Promise<MaintenanceOccurrenceListResult | AssetActionError> => {
     const { knex } = await createTenantKnex();
     if (!await hasPermission(user, 'asset', 'read', knex)) return expectedAssetActionError(new Error('Permission denied: Cannot read maintenance occurrences'))!;
     try {
-        return await withTransaction(knex, async (trx) => {
-            const page = Math.max(1, filters.page || 1);
-            const limit = Math.min(10000, Math.max(1, filters.limit || 50));
-            const db = tenantDb(trx, tenant);
-            const query = tenantScopedTable(trx, 'asset_maintenance_occurrences as o', tenant)
-                .select(
-                    'o.*',
-                    's.schedule_name',
-                    's.maintenance_type',
-                    's.frequency',
-                    's.frequency_interval',
-                    's.schedule_config',
-                    's.last_maintenance',
-                    'a.name as asset_name',
-                    'a.asset_type',
-                    'a.asset_tag',
-                    'a.location as asset_location',
-                    'a.client_id',
-                    'c.client_name',
-                    't.title as ticket_title',
-                    't.ticket_number',
-                    't.is_closed as ticket_closed',
-                    't.assigned_to as ticket_assigned_to',
-                    'ticket_assignee.first_name as ticket_assignee_first_name',
-                    'ticket_assignee.last_name as ticket_assignee_last_name',
-                    'schedule_creator.first_name as schedule_created_by_first_name',
-                    'schedule_creator.last_name as schedule_created_by_last_name',
-                    'h.performed_at',
-                    'h.performed_by',
-                    'h.description as completion_notes',
-                    'h.maintenance_data',
-                    'performed_by_user.first_name as performed_by_first_name',
-                    'performed_by_user.last_name as performed_by_last_name',
-                    'closed_by_user.first_name as closed_by_first_name',
-                    'closed_by_user.last_name as closed_by_last_name',
-                )
-                .whereNull('s.archived_at');
-            db.tenantJoin(query, 'asset_maintenance_schedules as s', 'o.schedule_id', 's.schedule_id');
-            db.tenantJoin(query, 'assets as a', 'o.asset_id', 'a.asset_id');
-            db.tenantJoin(query, 'clients as c', 'a.client_id', 'c.client_id', { type: 'left' });
-            db.tenantJoin(query, 'tickets as t', 'o.ticket_id', 't.ticket_id', { type: 'left' });
-            db.tenantJoin(query, 'asset_maintenance_history as h', 'o.history_id', 'h.history_id', { type: 'left' });
-            db.tenantJoin(query, 'users as performed_by_user', 'h.performed_by', 'performed_by_user.user_id', { type: 'left' });
-            db.tenantJoin(query, 'users as closed_by_user', 'o.closed_by', 'closed_by_user.user_id', { type: 'left' });
-            db.tenantJoin(query, 'users as ticket_assignee', 't.assigned_to', 'ticket_assignee.user_id', { type: 'left' });
-            db.tenantJoin(query, 'users as schedule_creator', 's.created_by', 'schedule_creator.user_id', { type: 'left' });
-            if (filters.status?.length) query.whereIn('o.status', filters.status);
-            if (filters.client_id) query.where('a.client_id', filters.client_id);
-            if (filters.asset_id) query.where('o.asset_id', filters.asset_id);
-            if (filters.asset_type) query.where('a.asset_type', filters.asset_type);
-            if (filters.maintenance_type) query.where('s.maintenance_type', filters.maintenance_type);
-            if (filters.due_from) query.where('o.due_date', '>=', filters.due_from);
-            if (filters.due_to) query.where('o.due_date', '<=', filters.due_to);
-            if (filters.search?.trim()) query.where((builder) => builder.whereILike('s.schedule_name', `%${filters.search!.trim()}%`).orWhereILike('a.name', `%${filters.search!.trim()}%`).orWhereILike('c.client_name', `%${filters.search!.trim()}%`));
-            const rows = await query.orderByRaw("CASE WHEN o.status = 'open' THEN 0 ELSE 1 END").orderBy('o.due_date', 'asc');
-            const context = await createAssetReadAuthorizationContext(trx, tenant, user as AssetAuthUser);
-            const decisions = await Promise.all(rows.map((row: any) => authorizeAssetReadDecision(trx, tenant, context, { asset_id: row.asset_id, client_id: row.client_id })));
-            const permitted = rows.filter((_: any, index: number) => decisions[index]?.allowed);
-            return { occurrences: permitted.slice((page - 1) * limit, page * limit).map(asOccurrence), total: permitted.length };
-        });
+        const rows = await withTransaction(knex, trx => loadVisibleMaintenanceOccurrences(trx, tenant, user, filters));
+        const page = Math.max(1, filters.page || 1);
+        const limit = Math.min(10000, Math.max(1, filters.limit || 50));
+        return { occurrences: rows.slice((page - 1) * limit, page * limit), total: rows.length };
     } catch (error) {
         const expected = expectedAssetActionError(error); if (expected) return expected; throw error;
     }
 });
 
 export const getMaintenanceAggregates = withAuth(async (user, { tenant }): Promise<MaintenanceAggregates | AssetActionError> => {
-    // Aggregate over the same asset-authorized occurrence set as the queue.
-    const result = await listMaintenanceOccurrences({ status: ['open'], limit: 10000 });
-    const expected = assetActionErrorFrom(result); if (expected) return expected;
-    const now = new Date();
-    const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const tomorrow = new Date(todayStart); tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-    const sevenDays = new Date(todayStart); sevenDays.setUTCDate(sevenDays.getUTCDate() + 8);
-    const all = result.occurrences;
-    const overdue = all.filter((o) => new Date(o.due_date) < todayStart).length;
-    const due_today = all.filter((o) => new Date(o.due_date) >= todayStart && new Date(o.due_date) < tomorrow).length;
-    const upcoming_7d = all.filter((o) => new Date(o.due_date) >= tomorrow && new Date(o.due_date) < sevenDays).length;
     const { knex } = await createTenantKnex();
-    const { compliance_90d, open_maintenance_tickets } = await withTransaction(knex, async (trx) => {
-        const since = new Date(now); since.setUTCDate(since.getUTCDate() - 90);
-        const rows = await tenantScopedTable(trx, 'asset_maintenance_occurrences', tenant).whereIn('status', ['completed', 'skipped']).where('due_date', '>=', since).select('due_date', 'closed_at', 'status');
-        const completed = rows.filter((row: any) => row.status === 'completed');
-        const compliance_90d = completed.length === 0 ? 0 : (completed.filter((row: any) => row.closed_at && new Date(row.closed_at) <= new Date(row.due_date)).length / completed.length) * 100;
+    if (!await hasPermission(user, 'asset', 'read', knex)) return expectedAssetActionError(new Error('Permission denied: Cannot read maintenance occurrences'))!;
 
-        // Tickets outlive their occurrence's open state. Query every linked occurrence,
-        // constrain the ticket/status joins structurally by tenant, then apply the same
-        // per-asset authorization decision used by the maintenance queue before counting.
-        const db = tenantDb(trx, tenant);
-        const ticketQuery = tenantScopedTable(trx, 'asset_maintenance_occurrences as o', tenant)
-            .select('o.ticket_id', 'o.asset_id', 'a.client_id')
-            .whereNotNull('o.ticket_id');
-        db.tenantJoin(ticketQuery, 'tickets as t', 'o.ticket_id', 't.ticket_id');
-        db.tenantJoin(ticketQuery, 'statuses as s', 't.status_id', 's.status_id');
-        db.tenantJoin(ticketQuery, 'assets as a', 'o.asset_id', 'a.asset_id');
-        const openTicketOccurrences = await ticketQuery.where('s.is_closed', false);
-        const context = await createAssetReadAuthorizationContext(trx, tenant, user as AssetAuthUser);
-        const decisions = await Promise.all(openTicketOccurrences.map((row: any) => authorizeAssetReadDecision(trx, tenant, context, { asset_id: row.asset_id, client_id: row.client_id })));
-        const open_maintenance_tickets = new Set(openTicketOccurrences
-            .filter((_: any, index: number) => decisions[index]?.allowed)
-            .map((row: any) => row.ticket_id)).size;
+    const now = new Date();
+    const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const tomorrow = new Date(today); tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const sevenDays = new Date(today); sevenDays.setUTCDate(sevenDays.getUTCDate() + 8);
+    const since = new Date(now); since.setUTCDate(since.getUTCDate() - 90);
 
-        return { compliance_90d, open_maintenance_tickets };
-    });
-    return { overdue, due_today, upcoming_7d, open_maintenance_tickets, compliance_90d };
+    const rows = await withTransaction(knex, trx => loadVisibleMaintenanceOccurrences(trx, tenant, user));
+    const open = rows.filter(row => row.status === 'open');
+    const completed = rows.filter(row => row.status === 'completed' && new Date(row.due_date) >= since);
+    const onTime = completed.filter(row => row.closed_at && new Date(row.closed_at) <= new Date(row.due_date));
+    return {
+        overdue: open.filter(row => new Date(row.due_date) < today).length,
+        due_today: open.filter(row => new Date(row.due_date) >= today && new Date(row.due_date) < tomorrow).length,
+        upcoming_7d: open.filter(row => new Date(row.due_date) >= tomorrow && new Date(row.due_date) < sevenDays).length,
+        open_maintenance_tickets: new Set(rows.filter(row => row.ticket_closed === false).map(row => row.ticket_id)).size,
+        compliance_90d: completed.length ? (onTime.length / completed.length) * 100 : 0,
+    };
 });
 
 /** Stamp the ticket created through the composition-layer QuickAddTicket. The row lock makes retries idempotent. */
 export const createOccurrenceTicket = withAuth(async (user, { tenant }, occurrence_id: string, ticket_id: string): Promise<AssetMaintenanceOccurrence | AssetActionError> => {
     const { knex } = await createTenantKnex();
-    if (!await hasPermission(user, 'asset', 'update', knex) || !await hasPermission(user, 'ticket', 'read', knex)) return expectedAssetActionError(new Error('Permission denied: Cannot create maintenance ticket'))!;
+    if (!await hasPermission(user, 'asset', 'update', knex)) return expectedAssetActionError(new Error('Permission denied: Cannot create maintenance ticket'))!;
     try {
         const occurrence = await withTransaction(knex, async (trx) => {
-            const current = await getOccurrenceForMutation(trx, tenant, user as AssetAuthUser, occurrence_id);
+            const current = await lockMaintenanceOccurrence(trx, tenant, occurrence_id);
+            await authorizeAssetLinkedRecord(trx, tenant, user, {
+                assetId: current.asset_id, assetAction: 'update', entityType: 'ticket',
+                entityId: ticket_id, entityAction: 'update',
+            });
+            if (current.ticket_id && current.ticket_id !== ticket_id) throw new Error('Occurrence already has a linked ticket');
             return linkMaintenanceOccurrenceTicket(trx, tenant, user.user_id, current.occurrence_id, ticket_id);
         });
         return asOccurrence(occurrence);
@@ -2558,17 +2587,13 @@ export const setOccurrenceTicketAssignee = withAuth(async (user, { tenant }, occ
     if (!await hasPermission(user, 'asset', 'update', knex)) return expectedAssetActionError(new Error('Permission denied: Cannot update maintenance occurrence'))!;
     try {
         await withTransaction(knex, async (trx) => {
-            const occurrence = await tenantScopedTable(trx, 'asset_maintenance_occurrences', tenant).where({ occurrence_id }).first();
-            if (!occurrence) throw new Error('Maintenance occurrence not found');
-            await createAuthorizedAssetUpdateContextForUser(trx, tenant, user as AssetAuthUser, occurrence.asset_id);
+            const occurrence = await lockMaintenanceOccurrence(trx, tenant, occurrence_id);
             if (!occurrence.ticket_id) throw new Error('Occurrence has no linked ticket to assign');
-            // Preserve the row lock previously acquired by prepareTicketAssigneeChange.
-            await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: occurrence.ticket_id }).forUpdate().first('ticket_id');
-            // Re-key additional agents with the principal and retain the team/lead invariant.
-            await TicketModel.updateTicket(occurrence.ticket_id, {
-                assigned_to: assignee_user_id,
-                updated_by: user.user_id,
-            }, tenant, trx);
+            await authorizeAssetLinkedRecord(trx, tenant, user, {
+                assetId: occurrence.asset_id, assetAction: 'update', entityType: 'ticket',
+                entityId: occurrence.ticket_id, entityAction: 'update',
+            });
+            await setPrimaryTicketAssignee(trx, tenant, user.user_id, occurrence.ticket_id, assignee_user_id);
         });
         revalidatePath('/msp/assets/maintenance');
     } catch (error) { const expected = expectedAssetActionError(error); if (expected) return expected; throw error; }
@@ -3385,23 +3410,23 @@ async function persistAssetAssociation(
             })
             .returning('*');
 
-        return createdAssociation;
-    });
+        const occurredAt = new Date().toISOString();
+        registerAfterCommit(trx, () => publishWorkflowEvent({
+            eventType: 'ASSET_ASSIGNED',
+            payload: buildAssetAssignedPayload({
+                assetId: data.asset_id,
+                newOwnerType: data.entity_type,
+                newOwnerId: data.entity_id,
+                assignedAt: occurredAt,
+            }),
+            ctx: {
+                tenantId: tenant,
+                occurredAt,
+                actor: { actorType: 'USER', actorUserId: user.user_id },
+            },
+        }), 'ASSET_ASSIGNED');
 
-    const occurredAt = new Date().toISOString();
-    await publishWorkflowEvent({
-        eventType: 'ASSET_ASSIGNED',
-        payload: buildAssetAssignedPayload({
-            assetId: data.asset_id,
-            newOwnerType: data.entity_type,
-            newOwnerId: data.entity_id,
-            assignedAt: occurredAt,
-        }),
-        ctx: {
-            tenantId: tenant,
-            occurredAt,
-            actor: { actorType: 'USER', actorUserId: user.user_id },
-        },
+        return createdAssociation;
     });
 
     // Revalidate paths
@@ -3437,7 +3462,10 @@ export const createAssetAssociation = withAuth(async (user, { tenant }, data: Cr
         const validatedData = validateData(createAssetAssociationSchema, data);
 
         return await persistAssetAssociation(knex, tenant, user, validatedData, async (trx) => {
-            await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, validatedData.asset_id, 'update');
+            await authorizeAssetLinkedRecord(trx, tenant, user, {
+                assetId: validatedData.asset_id, assetAction: 'update', entityType: validatedData.entity_type,
+                entityId: validatedData.entity_id, entityAction: 'update',
+            });
         });
     } catch (error) {
         console.error('Error creating asset association:', error);
@@ -3483,10 +3511,9 @@ export const linkAssetToTicket = withAuth(async (
             if (!await hasPermission(user, 'asset', 'read', trx) || !await hasPermission(user, 'ticket', 'update', trx)) {
                 throw new Error('Permission denied: Cannot link assets to tickets');
             }
-            // Asset first, so an asset the subject cannot see answers 'Asset not found' whatever the ticket is.
-            await assertAssetReadAllowedById(trx, tenant, await createAssetReadAuthorizationContext(trx, tenant, user as AssetAuthUser), validated.asset_id);
-            await authorizeTicketRecordAccessConcealed({
-                trx, tenant, user: user as any, ticketId: validated.entity_id, action: 'update', conceal: 'all',
+            await authorizeAssetLinkedRecord(trx, tenant, user, {
+                assetId: validated.asset_id, assetAction: 'read', entityType: 'ticket',
+                entityId: validated.entity_id, entityAction: 'update',
             });
             const existing = await tenantScopedTable(trx, 'asset_associations', tenant)
                 .where({ asset_id: validated.asset_id, entity_id: validated.entity_id, entity_type: 'ticket' })
@@ -3516,7 +3543,10 @@ export const removeAssetAssociation = withAuth(async (
 
     try {
         await withTransaction(knex, async (trx: Knex.Transaction) => {
-            await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, asset_id, 'delete');
+            await authorizeAssetLinkedRecord(trx, tenant, user, {
+                assetId: asset_id, assetAction: 'delete', entityType: entity_type,
+                entityId: entity_id, entityAction: 'update',
+            });
 
             await tenantScopedTable(trx, 'asset_associations', tenant)
                 .where({
@@ -3562,12 +3592,32 @@ export const removeAssetAssociation = withAuth(async (
 
 export const getAssetSummaryMetrics = withAuth(async (user, { tenant }, asset_id: string): Promise<AssetSummaryMetrics | AssetActionError> => {
     const { knex } = await createTenantKnex();
+    if (!await hasPermission(user, 'asset', 'read', knex)) {
+        return expectedAssetActionError(new Error('Permission denied: Cannot read assets'))!;
+    }
     try {
         return await withTransaction(knex, async (trx: Knex.Transaction): Promise<AssetSummaryMetrics> => {
-            await createAuthorizedAssetReadContextForUser(trx, tenant, user as AssetAuthUser, asset_id);
+            const context = await createAssetReadAuthorizationContext(trx, tenant, user);
+            const asset = await resolveAssetAuthorizationInputById(trx, tenant, asset_id);
+            const decision = await authorizeAssetReadDecision(trx, tenant, context, asset);
+            if (!decision.allowed) throw new Error('Asset not found');
+
             const facts = await loadAssetSummaryFacts(trx, tenant, asset_id);
-            const count = await countOpenAssetTickets(trx, tenant, asset_id);
-            return calculateAssetSummaryMetrics(facts, count);
+            const authorizeTicket = await createAssetLinkedTicketReader(trx, tenant, user);
+            const tickets = await loadAssetSummaryTickets(trx, tenant, asset_id);
+            let count = 0;
+            for (const ticket of tickets) {
+                const ticketDecision = await authorizeTicket(ticket as Parameters<typeof authorizeTicket>[0]);
+                const projected = ticketDecision && projectReadableRecord('ticket', {
+                    ticket_id: ticket.ticket_id, is_closed: ticket.status_is_closed,
+                }, ticketDecision.redactedFields);
+                if (projected?.is_closed === false) count++;
+            }
+            const summary = projectRecordByRedactions(
+                decision.redactedFields ?? [], calculateAssetSummaryMetrics(facts, count), assetSummaryRecordSource(facts.asset.asset_type)
+            );
+            if (!summary) throw new Error('Asset not found');
+            return summary as AssetSummaryMetrics;
         });
     } catch (error) {
         console.error('Error getting asset summary metrics:', error);
@@ -3580,7 +3630,8 @@ export const getAssetSummaryMetrics = withAuth(async (user, { tenant }, asset_id
 /** Transactional creation shared with background migration workers. */
 export async function createAssetInTransaction(
     trx: Knex.Transaction, tenant: string, actorUserId: string, data: CreateAssetInput,
-    options?: { requireCustomAttributes?: boolean; assignmentSource?: AssetAssignmentSource }
+    options?: { requireCustomAttributes?: boolean; assignmentSource?: AssetAssignmentSource },
+    hooks?: AssetCreateHooks
 ): Promise<Asset> {
-    return createAssetCore(trx, tenant, actorUserId, data, options);
+    return createAssetCore(trx, tenant, actorUserId, data, options, hooks);
 }

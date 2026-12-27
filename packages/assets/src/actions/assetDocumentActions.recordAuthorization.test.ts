@@ -65,6 +65,8 @@ vi.mock('@alga-psa/db', () => ({
 }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ permissionError: (message: string) => ({ permissionError: message }) }));
 vi.mock('@shared/lib/documentAuthorization', () => ({
+  authorizeAndRedactDocumentsForAction: vi.fn(async (_trx: unknown, _tenant: string, _user: unknown, documents: Array<{ document_id: string }>) =>
+    documents.filter((document) => !h.deniedDocuments.has(document.document_id))),
   authorizeAndRedactDocuments: vi.fn(async (_trx: unknown, _tenant: string, _user: unknown, documents: Array<{ document_id: string }>) =>
     documents.filter((document) => !h.deniedDocuments.has(document.document_id))),
 }));

@@ -418,6 +418,29 @@ async function resolveDocumentAuthorizationRecords(
   return records;
 }
 
+/** Authorize a note document before it has a stored row or association. */
+export async function authorizeAssetNoteDocumentCreate(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUser,
+  clientId: string | null
+): Promise<boolean> {
+  const requestCache = new RequestLocalAuthorizationCache();
+  const subject = await resolveAuthorizationSubject(trx, { tenant, user, requestCache });
+  const kernel = createAuthorizationKernel({
+    builtinProvider: new BuiltinAuthorizationKernelProvider(),
+    bundleProvider: createBundleNarrowingProvider(trx),
+    rbacEvaluator: async () => true,
+  });
+  return (await kernel.authorizeMutation({
+    resource: { type: 'document', action: 'create' },
+    subject,
+    record: { clientId, ownerUserId: user.user_id, is_client_visible: false },
+    requestCache,
+    knex: trx,
+  })).allowed;
+}
+
 export type DocumentAuthorizationAction = 'read' | 'update' | 'delete';
 
 export async function authorizeAndRedactDocuments<T extends IDocument>(

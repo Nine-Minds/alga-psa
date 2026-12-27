@@ -46,7 +46,7 @@ export type AssetAuthorizationInput = { asset_id: string; client_id?: string | n
 
 export type AssetReadAuthorizationContext = {
   subject: AuthorizationSubject;
-  authorizationKernel: ReturnType<typeof createAuthorizationKernel>;
+  authorizationKernel: AuthorizationKernel;
   requestCache: RequestLocalAuthorizationCache;
 };
 
@@ -142,7 +142,7 @@ export async function createAssetReadContextWithRules(
   };
 }
 
-export type AssetAuthorizationAction = 'read' | 'update' | 'delete';
+export type AssetAuthorizationAction = 'read' | 'create' | 'update' | 'delete';
 
 /**
  * Evaluate the asset read boundary for a client, including when a group has no assets yet.
@@ -186,6 +186,41 @@ async function isAssetRequestAllowed(
   action: AssetAuthorizationAction
 ): Promise<boolean> {
   return (await isAssetRequestDecision(kernel, request, action)).allowed;
+}
+
+/** Evaluate the prospective record before any asset or numbering state is written. */
+export function authorizeAssetCreate(
+  trx: Knex | Knex.Transaction,
+  context: AssetReadAuthorizationContext,
+  record: AuthorizationRecord
+): Promise<boolean> {
+  return isAssetRequestAllowed(context.authorizationKernel, {
+    subject: context.subject,
+    resource: { type: 'asset' },
+    record,
+    requestCache: context.requestCache,
+    knex: trx,
+  }, 'create');
+}
+
+/** Both ends of a transition must pass, with unchanged relationships retained. */
+export async function authorizeAssetTransition(
+  trx: Knex | Knex.Transaction,
+  context: AssetReadAuthorizationContext,
+  { current, proposed }: { current: AuthorizationRecord; proposed?: Partial<AuthorizationRecord> },
+  action: 'update' | 'delete' = 'update'
+): Promise<boolean> {
+  const request = {
+    subject: context.subject,
+    resource: { type: 'asset' as const, id: current.id ?? undefined },
+    record: current,
+    requestCache: context.requestCache,
+    knex: trx,
+  };
+  return await isAssetRequestAllowed(context.authorizationKernel, request, action)
+    && (!proposed || await isAssetRequestAllowed(context.authorizationKernel, {
+      ...request, record: { ...current, ...proposed },
+    }, action));
 }
 
 /**
