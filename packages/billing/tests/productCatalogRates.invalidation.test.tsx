@@ -114,6 +114,56 @@ describe('product catalog invalidation', () => {
     expect(channel.close).toHaveBeenCalledOnce();
   });
 
+  it('reopens without stale prices or costs after a save with no subscribers', async () => {
+    const first = renderHook(() => useProductCatalogRates('USD', ['product']));
+    await waitFor(() => expect(first.result.current.rates.product?.cost).toBe(40));
+    const staleStamp = first.result.current.pickerStamp;
+    first.unmount();
+
+    notifyCatalogRateChange('tenant-a', 'product');
+    const openingRead = deferred<ReturnType<typeof rev>>();
+    actions.revision.mockReturnValueOnce(openingRead.promise).mockResolvedValue(rev('2'));
+    actions.rates.mockResolvedValue({ product: 200 });
+    actions.cost.mockResolvedValue(cost(55));
+
+    const reopened = renderHook(() => useProductCatalogRates('USD', ['product']));
+    expect(reopened.result.current.rates.product).toBeUndefined();
+    expect(reopened.result.current.canViewCost).toBe(false);
+    act(() => reopened.result.current.prime('product', staleStamp, {
+      currency_rate: 100, default_rate: 100,
+    }));
+    expect(reopened.result.current.rates.product).toBeUndefined();
+
+    await act(async () => openingRead.resolve(rev('2')));
+    expect(reopened.result.current.rates.product).toMatchObject({ currency_rate: 200, cost: 55 });
+  });
+
+  it('starts a fresh revision read on reopening while a pre-edit focus probe is pending', async () => {
+    const first = renderHook(() => useProductCatalogRates('USD', ['product']));
+    await waitFor(() => expect(first.result.current.rates.product?.cost).toBe(40));
+    const oldFocusRead = deferred<ReturnType<typeof rev>>();
+    actions.revision.mockClear().mockReturnValueOnce(oldFocusRead.promise);
+    act(() => window.dispatchEvent(new Event('focus')));
+    expect(actions.revision).toHaveBeenCalledOnce();
+    first.unmount();
+
+    notifyCatalogRateChange('tenant-a', 'product');
+    const openingRead = deferred<ReturnType<typeof rev>>();
+    actions.revision.mockReturnValueOnce(openingRead.promise).mockResolvedValue(rev('2'));
+    actions.rates.mockResolvedValue({ product: 200 });
+    actions.cost.mockResolvedValue(cost(55));
+
+    const reopened = renderHook(() => useProductCatalogRates('USD', ['product']));
+    expect(reopened.result.current.rates.product).toBeUndefined();
+    expect(actions.revision).toHaveBeenCalledTimes(2);
+
+    await act(async () => openingRead.resolve(rev('2')));
+    expect(reopened.result.current.rates.product).toMatchObject({ currency_rate: 200, cost: 55 });
+    await act(async () => oldFocusRead.resolve(rev('1')));
+    expect(reopened.result.current.rates.product).toMatchObject({ currency_rate: 200, cost: 55 });
+    expect(actions.rates).toHaveBeenCalledTimes(2);
+  });
+
   it('ignores obsolete picker stamps and out-of-order promises without detaching a newer batch', async () => {
     const old = deferred<{ product: number }>();
     const fresh = deferred<{ product: number }>();

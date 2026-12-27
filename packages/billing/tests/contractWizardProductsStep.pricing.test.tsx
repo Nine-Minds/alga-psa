@@ -123,7 +123,7 @@ describe('ProductsStep pricing', () => {
     first.unmount();
     render(<Harness initial={draft} />);
 
-    expect(screen.getByTestId('product-catalog-price-0').textContent).toBe('Catalog price in AUD: AUD 100.00');
+    expect((await screen.findByTestId('product-catalog-price-0')).textContent).toBe('Catalog price in AUD: AUD 100.00');
     expect(screen.queryByText(NO_PRICE)).toBeNull();
     expect(screen.queryByText(NO_DEFAULT)).toBeNull();
   });

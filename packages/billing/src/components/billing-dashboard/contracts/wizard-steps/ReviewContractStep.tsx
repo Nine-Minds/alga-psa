@@ -252,6 +252,11 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
     data.product_services.map((product) => product.service_id),
   );
 
+  const selectedProducts = data.product_services.filter((product) => product.service_id);
+  const hasUnresolvedProductPrice = selectedProducts.some((product) =>
+    product.custom_rate == null && productCatalogRates[product.service_id] === undefined,
+  );
+
   // Per line: unit members bill quantity × unit rate; the base rate is the
   // bundle total and counts only when an allocation member exists. Each line
   // contributes one billing period's amount on its own billing frequency; the
@@ -262,7 +267,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
   // the legacy default rate) — never a parallel copy of the rule here.
   // A cadence Prepaid Block line adds its block fee per period (billed in advance) on the line's
   // frequency, the same one the submission gives it.
-  const recurringSummary = summarizeRecurringAmounts([
+  const recurringSummary = hasUnresolvedProductPrice ? null : summarizeRecurringAmounts([
     ...fixedLines.map(
       (line): RecurringPeriodAmount => ({
         periodCents: fixedLinePeriodCents(line),
@@ -279,7 +284,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
         clientBillingCycle: data.client_billing_cycle,
       },
     ),
-    ...data.product_services.filter((product) => product.service_id).map((product) => ({
+    ...selectedProducts.map((product) => ({
       periodCents: resolveFixedLinePeriodTotal({
         custom_rate: null,
         members: [{
@@ -295,15 +300,15 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
         : product.billing_frequency ?? data.billing_frequency,
     })),
   ]);
-  const isMixedFrequency = recurringSummary.groups.length > 1;
-  const headlineFrequency = recurringSummary.singleFrequency ?? 'monthly';
+  const isMixedFrequency = (recurringSummary?.groups.length ?? 0) > 1;
+  const headlineFrequency = recurringSummary?.singleFrequency ?? 'monthly';
   const perFrequencyText = (periodCents: number, frequency: string) =>
     t('wizardReview.total.perFrequency', {
       defaultValue: '{{amount}} {{period}}',
       amount: formatMinorCurrency(periodCents),
       period: formatBillingPeriod(frequency),
     });
-  const monthlyEquivalentText = t('wizardReview.total.perMonthEquivalent', {
+  const monthlyEquivalentText = recurringSummary && t('wizardReview.total.perMonthEquivalent', {
     defaultValue: 'about {{amount}} a month',
     amount: formatMinorCurrency(recurringSummary.monthlyCents),
   });
@@ -1031,7 +1036,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             <h4 className="font-semibold text-lg mb-1">
               {isMixedFrequency
                 ? t('wizardReview.total.mixedFrequencyTitle', { defaultValue: 'Estimated total by billing frequency' })
-                : headlineFrequency === 'monthly'
+                : recurringSummary && headlineFrequency === 'monthly'
                   ? t('wizardReview.total.title', { defaultValue: 'Estimated monthly total' })
                   : t('wizardReview.total.titleCadence', { defaultValue: 'Estimated total' })}
             </h4>
@@ -1043,7 +1048,13 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             </p>
           </div>
           <div className="text-right">
-            {isMixedFrequency ? (
+            {!recurringSummary ? (
+              <p role="status" className="text-sm text-[rgb(var(--color-text-600))]">
+                {isRefreshingProductRates
+                  ? t('wizardReview.total.loadingProductPrices', { defaultValue: 'Loading product prices…' })
+                  : t('wizardReview.total.productPricesUnavailable', { defaultValue: 'Product prices unavailable' })}
+              </p>
+            ) : isMixedFrequency ? (
               <>
                 {recurringSummary.groups.map((group) => (
                   <p
@@ -1080,7 +1091,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               <p id="review-saved-draft-value" className="text-xs text-[rgb(var(--color-text-500))]">
                 {/* A stored monthly value: under a monthly headline the cadence is already
                     stated; under any other headline it must say "per month" itself. */}
-                {isMixedFrequency || headlineFrequency !== 'monthly'
+                {!recurringSummary || isMixedFrequency || headlineFrequency !== 'monthly'
                   ? t('wizardReview.total.savedDraftValueMonthly', {
                       defaultValue: 'Saved draft value: {{amount}} per month',
                       amount: formatMinorCurrency(data.recurring_baseline.monthly_cents),

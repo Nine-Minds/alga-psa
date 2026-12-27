@@ -7,8 +7,10 @@
  */
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { getServiceCatalogRatesForCurrency } from '@alga-psa/billing/actions/serviceActions';
+import { notifyCatalogRateChange } from '@alga-psa/ui/lib/catalogRateNotifications';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, opts?: string | ({ defaultValue?: string } & Record<string, unknown>)) => {
@@ -114,6 +116,45 @@ describe('Review step total cadence', () => {
     // legacy calculateTotalMonthly: 45000 + round(172392 / 12) = 59366
     expect(screen.getByText('about A$593.66 a month')).toBeInTheDocument();
     expect(screen.getByText('Estimated total by billing frequency')).toBeInTheDocument();
+  });
+
+  it('hides the estimated total while invalidated product prices are loading or unavailable', async () => {
+    render(<ReviewContractStep data={build({
+      billing_frequency: 'annually',
+      fixed_lines: [fixedLine('monthly', 45000)],
+      product_services: [{ service_id: 'm365', quantity: 1, service_name: 'Microsoft 365' }],
+    })} />);
+    expect(await screen.findByTestId('review-total-row-annually')).toHaveTextContent('A$160.98');
+    expect(screen.getByText('about A$463.42 a month')).toBeInTheDocument();
+
+    let failLookup!: (error: Error) => void;
+    vi.mocked(getServiceCatalogRatesForCurrency).mockImplementationOnce(
+      () => new Promise((_resolve, reject) => { failLookup = reject; }),
+    );
+    await act(async () => notifyCatalogRateChange('test-tenant', 'm365'));
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading product prices');
+    expect(screen.queryByTestId('review-total-row-monthly')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('review-total-row-annually')).not.toBeInTheDocument();
+    expect(document.getElementById('review-total-headline')).toBeNull();
+    expect(document.getElementById('review-total-monthly-equivalent')).toBeNull();
+
+    await act(async () => failLookup(new Error('Catalog lookup failed')));
+    expect(screen.getByRole('status')).toHaveTextContent('Product prices unavailable');
+    expect(document.getElementById('review-total-monthly-equivalent')).toBeNull();
+
+    vi.mocked(getServiceCatalogRatesForCurrency).mockResolvedValueOnce({ m365: 24000 });
+    act(() => window.dispatchEvent(new Event('focus')));
+    expect(await screen.findByTestId('review-total-row-annually')).toHaveTextContent('A$240.00');
+    expect(screen.getByText('about A$470.00 a month')).toBeInTheDocument();
+  });
+
+  it('includes a zero override immediately while its catalog price is unresolved', () => {
+    render(<ReviewContractStep data={build({
+      product_services: [{ service_id: 'm365', quantity: 1, service_name: 'Microsoft 365', custom_rate: 0 }],
+    })} />);
+    expect(document.getElementById('review-total-headline')).toHaveTextContent('A$0.00');
+    expect(screen.queryByText('Loading product prices…')).not.toBeInTheDocument();
   });
 
   it('monthly-only contract renders as before', () => {

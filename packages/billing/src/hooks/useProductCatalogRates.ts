@@ -80,6 +80,15 @@ class CatalogRateCache {
         this.unsubscribe?.();
         window.removeEventListener('focus', this.onFocus);
         document.removeEventListener('visibilitychange', this.onVisibility);
+        // Saves can go unobserved while no pricing surface is subscribed.
+        // Reopening starts with a fresh revision read and empty prices.
+        this.visible = false;
+        this.observed = undefined;
+        this.lastProbe = -Infinity;
+        this.revisionUnavailable = false;
+        this.requests.clear();
+        this.invalidate();
+        return;
       }
       this.publish();
     };
@@ -124,7 +133,7 @@ class CatalogRateCache {
 
   async probe(force = false) {
     const now = Date.now();
-    if (!this.visible || (!force && now - this.lastProbe < REVISION_INTERVAL_MS)) return;
+    if (!this.listeners.size || !this.visible || (!force && now - this.lastProbe < REVISION_INTERVAL_MS)) return;
     const generation = this.generation;
     this.lastProbe = now;
     try {
@@ -163,7 +172,7 @@ class CatalogRateCache {
 
   prime(currency: string, serviceId: string, stamp: string,
     rates: Pick<ProductCatalogRates, 'currency_rate' | 'default_rate'>) {
-    if (this.revisionUnavailable) return;
+    if (!this.listeners.size || this.revisionUnavailable) return;
     if (stamp !== this.pickerStamp(currency) || this.entries.get(currency)?.get(serviceId)?.complete) return;
     if (rates.currency_rate == null || rates.currency_rate <= 0) return;
     this.entriesFor(currency).set(serviceId, { ...rates, cost: null, cost_currency: null, complete: false });
@@ -175,7 +184,7 @@ class CatalogRateCache {
   }
 
   load(currency: string, ids: string[]) {
-    if (this.revisionUnavailable) return;
+    if (!this.listeners.size || this.revisionUnavailable) return;
     const missing = ids.filter((id) => !this.entries.get(currency)?.get(id)?.complete);
     if (missing.length === 0) return;
     const generation = this.generation;
@@ -204,7 +213,9 @@ class CatalogRateCache {
     if (generation !== this.generation) return;
     // Use a new read begun after both lookups settled. A poll or another batch
     // may have started its revision read while the lookups were still running.
-    const after = await this.readRevisionAfterLookups();
+    await this.revisionRead?.catch(() => undefined);
+    if (generation !== this.generation) return;
+    const after = await this.readRevision();
     if (generation !== this.generation) return;
     this.observe(after);
     if (generation !== this.generation) return;
@@ -237,11 +248,6 @@ class CatalogRateCache {
         complete: Boolean(authorizedInfo) && (!costAllowed || canViewCost),
       });
     }
-  }
-
-  private async readRevisionAfterLookups() {
-    await this.revisionRead?.catch(() => undefined);
-    return this.readRevision();
   }
 
   get isLoading() {
