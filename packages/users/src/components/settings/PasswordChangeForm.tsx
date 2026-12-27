@@ -134,7 +134,9 @@ export default function PasswordChangeForm({ onSuccess, className }: PasswordCha
       title={t('profile.changePassword.title', {
         defaultValue: 'Change password',
       })}
-      description={t('profile.changePassword.description')}
+      description={t('profile.changePassword.description', {
+        defaultValue: 'Choose a new password for signing in. You need your current password to change it.',
+      })}
     >
       {needsPasswordReset && <PasswordResetWarning />}
       <form onSubmit={handleChangePassword} className="space-y-field">
