@@ -7,9 +7,9 @@
  */
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { getServiceCatalogRatesForCurrency } from '@alga-psa/billing/actions/serviceActions';
+import { getServiceCatalogCostInfo, getServiceCatalogRatesForCurrency } from '@alga-psa/billing/actions/serviceActions';
 import { notifyCatalogRateChange } from '@alga-psa/ui/lib/catalogRateNotifications';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
@@ -56,6 +56,7 @@ vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
 
 import type { ContractWizardData } from '../src/components/billing-dashboard/contracts/ContractWizard';
 import { ReviewContractStep } from '../src/components/billing-dashboard/contracts/wizard-steps/ReviewContractStep';
+import { resetProductCatalogRatesCache, useProductCatalogRates } from '../src/hooks/useProductCatalogRates';
 
 const build = (overrides: Partial<ContractWizardData> = {}): ContractWizardData =>
   ({
@@ -89,7 +90,10 @@ const fixedLine = (billing_frequency: string | undefined, unit_rate: number, qua
 });
 
 describe('Review step total cadence', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    resetProductCatalogRatesCache();
+  });
 
   it('annual AUD products-only: headline is the annual amount with a monthly equivalent', async () => {
     render(<ReviewContractStep data={build({ billing_frequency: 'annually', product_services: lyndasProducts })} />);
@@ -155,6 +159,58 @@ describe('Review step total cadence', () => {
     })} />);
     expect(document.getElementById('review-total-headline')).toHaveTextContent('A$0.00');
     expect(screen.queryByText('Loading product prices…')).not.toBeInTheDocument();
+  });
+
+  it('withholds the entire estimate after a successful refresh removes a product price and restores it when the price returns', async () => {
+    render(<ReviewContractStep data={build({
+      billing_frequency: 'annually',
+      fixed_lines: [fixedLine('monthly', 45000)],
+      product_services: [{ service_id: 'm365', quantity: 1, service_name: 'Microsoft 365' }],
+    })} />);
+    const { result: catalog } = renderHook(() => useProductCatalogRates('AUD', ['m365']));
+    expect(await screen.findByTestId('review-total-row-annually')).toHaveTextContent('A$160.98 per year');
+    expect(screen.getByTestId('review-total-row-monthly')).toHaveTextContent('A$450.00 per month');
+    expect(screen.getByText('about A$463.42 a month')).toBeInTheDocument();
+
+    vi.mocked(getServiceCatalogRatesForCurrency).mockResolvedValueOnce({ m365: null });
+    vi.mocked(getServiceCatalogCostInfo).mockResolvedValueOnce({
+      canViewCost: false,
+      items: { m365: { default_rate: null, cost: null, cost_currency: null } },
+    });
+    await act(async () => notifyCatalogRateChange('test-tenant', 'm365'));
+
+    expect(catalog.current.isLoading).toBe(false);
+    expect(catalog.current.rates.m365).toMatchObject({ currency_rate: null, default_rate: null });
+    expect(screen.getByRole('status')).toHaveTextContent('Product prices unavailable');
+    expect(screen.queryByTestId('review-total-row-monthly')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('review-total-row-annually')).not.toBeInTheDocument();
+    expect(document.getElementById('review-total-headline')).toBeNull();
+    expect(document.getElementById('review-total-monthly-equivalent')).toBeNull();
+
+    vi.mocked(getServiceCatalogRatesForCurrency).mockResolvedValueOnce({ m365: 24000 });
+    await act(async () => notifyCatalogRateChange('test-tenant', 'm365'));
+    expect(screen.getByTestId('review-total-row-annually')).toHaveTextContent('A$240.00 per year');
+    expect(screen.getByTestId('review-total-row-monthly')).toHaveTextContent('A$450.00 per month');
+    expect(screen.getByText('about A$470.00 a month')).toBeInTheDocument();
+  });
+
+  it.each([
+    { description: 'a zero override with no catalog rates', customRate: 0, defaultRate: null, estimate: 'A$0.00' },
+    { description: 'the default rate when the currency rate is missing', customRate: undefined, defaultRate: 21000, estimate: 'A$210.00' },
+  ])('uses $description', async ({ customRate, defaultRate, estimate }) => {
+    vi.mocked(getServiceCatalogRatesForCurrency).mockResolvedValueOnce({ m365: null });
+    vi.mocked(getServiceCatalogCostInfo).mockResolvedValueOnce({
+      canViewCost: false,
+      items: { m365: { default_rate: defaultRate, cost: null, cost_currency: null } },
+    });
+    await act(async () => {
+      render(<ReviewContractStep data={build({
+        product_services: [{ service_id: 'm365', quantity: 1, service_name: 'Microsoft 365', custom_rate: customRate }],
+      })} />);
+    });
+
+    expect(document.getElementById('review-total-headline')).toHaveTextContent(estimate);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('monthly-only contract renders as before', () => {

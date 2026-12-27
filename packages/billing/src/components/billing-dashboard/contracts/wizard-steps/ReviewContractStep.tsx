@@ -39,6 +39,7 @@ import {
 } from '../../../../lib/fixedServiceBasis';
 import { isAdvanceTimingAllowedForLineType, resolveEffectiveBillingTiming } from '@shared/billingClients/contractLineTimingRule';
 import {
+  hasRecurringMemberRate,
   resolveFixedLinePeriodTotal,
   summarizeRecurringAmounts,
   type RecurringPeriodAmount,
@@ -252,10 +253,19 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
     data.product_services.map((product) => product.service_id),
   );
 
-  const selectedProducts = data.product_services.filter((product) => product.service_id);
-  const hasUnresolvedProductPrice = selectedProducts.some((product) =>
-    product.custom_rate == null && productCatalogRates[product.service_id] === undefined,
-  );
+  const selectedProducts = data.product_services
+    .filter((product) => product.service_id)
+    .map((product) => ({
+      product,
+      member: {
+        item_kind: 'product',
+        quantity: product.quantity,
+        configuration_custom_rate: product.custom_rate,
+        price_rate: productCatalogRates[product.service_id]?.currency_rate,
+        default_rate: productCatalogRates[product.service_id]?.default_rate,
+      },
+    }));
+  const hasUnavailableProductPrice = selectedProducts.some(({ member }) => !hasRecurringMemberRate(member));
 
   // Per line: unit members bill quantity × unit rate; the base rate is the
   // bundle total and counts only when an allocation member exists. Each line
@@ -267,7 +277,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
   // the legacy default rate) — never a parallel copy of the rule here.
   // A cadence Prepaid Block line adds its block fee per period (billed in advance) on the line's
   // frequency, the same one the submission gives it.
-  const recurringSummary = hasUnresolvedProductPrice ? null : summarizeRecurringAmounts([
+  const recurringSummary = hasUnavailableProductPrice ? null : summarizeRecurringAmounts([
     ...fixedLines.map(
       (line): RecurringPeriodAmount => ({
         periodCents: fixedLinePeriodCents(line),
@@ -284,16 +294,10 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
         clientBillingCycle: data.client_billing_cycle,
       },
     ),
-    ...selectedProducts.map((product) => ({
+    ...selectedProducts.map(({ product, member }) => ({
       periodCents: resolveFixedLinePeriodTotal({
         custom_rate: null,
-        members: [{
-          item_kind: 'product',
-          quantity: product.quantity,
-          configuration_custom_rate: product.custom_rate,
-          price_rate: productCatalogRates[product.service_id]?.currency_rate ?? null,
-          default_rate: productCatalogRates[product.service_id]?.default_rate ?? null,
-        }],
+        members: [member],
       }) ?? 0,
       frequency: (product.cadence_owner ?? data.cadence_owner ?? 'client') === 'client'
         ? data.client_billing_cycle ?? product.billing_frequency ?? data.billing_frequency
