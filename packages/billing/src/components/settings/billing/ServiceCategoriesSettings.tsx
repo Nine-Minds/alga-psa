@@ -46,6 +46,8 @@ const ServiceCategoriesSettings: React.FC = () => {
   const [categories, setCategories] = useState<IServiceCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Apart from the dialog's error, which closing the dialog clears.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<{
     isOpen: boolean;
     categoryId: string;
@@ -88,17 +90,17 @@ const ServiceCategoriesSettings: React.FC = () => {
 
   const fetchCategories = async () => {
     setIsLoading(true);
-    setError(null);
+    setLoadError(null);
     try {
       const allCategories = await getServiceCategories();
       if (isReturnedActionError(allCategories)) {
-        setError(getErrorMessage(allCategories));
+        setLoadError(getErrorMessage(allCategories));
         return;
       }
       setCategories(allCategories);
     } catch (error) {
       console.error('Error fetching service categories:', error);
-      setError(t('serviceCategories.errors.fetch', { defaultValue: 'Failed to fetch service categories' }));
+      setLoadError(t('serviceCategories.errors.fetch', { defaultValue: 'Failed to fetch service categories' }));
     } finally {
       setIsLoading(false);
     }
@@ -108,6 +110,7 @@ const ServiceCategoriesSettings: React.FC = () => {
     setEditingCategory(null);
     setFormData({ category_name: '', description: '', display_order: categories.length + 1 });
     setShowAddEditDialog(true);
+    setError(null);
   };
 
   const openImportDialog = async () => {
@@ -291,7 +294,7 @@ const ServiceCategoriesSettings: React.FC = () => {
 
   return (
     <ListPage edge="shell">
-      {!isLoading && (categories.length > 0 || error) && (
+      {!isLoading && (categories.length > 0 || loadError) && (
         <PageHeaderActions>
           <ListPageActions
             id="service-categories"
@@ -316,16 +319,16 @@ const ServiceCategoriesSettings: React.FC = () => {
           defaultValue: 'Optional groups for your products. Categories drive the Category column and filter on the Products tab, and are separate from Service types, which are required and used in reporting and time entry.'
         })}
       </p>
-      {error && (
+      {loadError && (
         <Alert variant="destructive" className="mb-block">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{loadError}</AlertDescription>
         </Alert>
       )}
       {isLoading ? (
         <div className="p-card text-center text-sm text-muted-foreground" role="status">
           {t('common.loading', { defaultValue: 'Loading...' })}
         </div>
-      ) : categories.length === 0 && !error ? (
+      ) : categories.length === 0 && !loadError ? (
         <EmptyState
           icon={<FolderTree className="h-6 w-6" />}
           title={t('serviceCategories.empty.title', { defaultValue: 'No service categories yet' })}
