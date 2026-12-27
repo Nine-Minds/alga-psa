@@ -86,6 +86,10 @@ const readFile = (file: File) => new Promise<string>((resolve) => {
   reader.readAsText(file);
 });
 
+const bytesOf = (csv: string | Uint8Array) => (typeof csv === 'string' ? new TextEncoder().encode(csv) : csv);
+/** The text as Excel saves it in Western Europe. */
+const windows1252 = (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(0));
+
 /** The rows as the worker will read them from the uploaded file. */
 async function uploadedRows() {
   const [file] = hoisted.upload.mock.calls[0] as [File];
@@ -102,7 +106,7 @@ const ended = (counts: object) => ({
   failureCode: null, createdAt: '', finishedAt: null, ...counts,
 });
 
-async function importCsv(csv: string, options: { unmapTags?: boolean } = {}) {
+async function importCsv(csv: string | Uint8Array, options: { unmapTags?: boolean } = {}) {
   const onImportComplete = vi.fn();
   render(
     <RecordsImportClientProvider client={client}>
@@ -112,7 +116,7 @@ async function importCsv(csv: string, options: { unmapTags?: boolean } = {}) {
 
   await act(async () => {
     fireEvent.change(screen.getByTestId('csv-file'), {
-      target: { files: [{ name: 'contacts.csv', text: async () => csv }] },
+      target: { files: [{ name: 'contacts.csv', arrayBuffer: async () => bytesOf(csv).buffer }] },
     });
   });
   await waitFor(() => expect(document.getElementById('preview-import')).toBeInTheDocument());
@@ -151,6 +155,36 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
   });
   afterEach(() => { vi.useRealTimers(); });
 
+  it('recognizes the column names of a German file', async () => {
+    const { rows } = await importCsv(windows1252('Ansprechpartner;E-Mail;Telefon;Firmenname;Funktion\nJürgen Größe;j@example.com;+49221123;Müller GmbH;Einkauf\n'));
+    expect(rows[0]).toMatchObject({ full_name: 'Jürgen Größe', email: 'j@example.com', phone_number: '+49221123', client: 'Müller GmbH', role: 'Einkauf' });
+  });
+
+  it.each([
+    ['Name,Secondary Email,Email', 'Ada,old@x.com,ada@x.com'],
+    ['Name,Email Opt In,Email', 'Ada,yes,ada@x.com'],
+  ])('takes the address from the column "Email" of %s', async (header, row) => {
+    const { rows } = await importCsv(`${header}\n${row}\n`);
+    expect(rows).toEqual([expect.objectContaining({ full_name: 'Ada', email: 'ada@x.com' })]);
+  });
+
+  it('does not take half a name for the name', async () => {
+    render(
+      <RecordsImportClientProvider client={client}>
+        <ContactsImportDialog isOpen onClose={vi.fn()} onImportComplete={vi.fn()} />
+      </RecordsImportClientProvider>,
+    );
+    await act(async () => {
+      fireEvent.change(screen.getByTestId('csv-file'), {
+        target: { files: [{ name: 'contacts.csv', arrayBuffer: async () => bytesOf('Vorname;Name;E-Mail\nAda;Lovelace;ada@example.com\n').buffer }] },
+      });
+    });
+    await waitFor(() => expect(document.getElementById('preview-import')).toBeInTheDocument());
+    const column = (label: string) => screen.getAllByText(label).find((node) => node.tagName === 'SPAN')!.parentElement!.querySelector('select')!.value;
+    expect(column('Name *')).toBe('unassigned');
+    expect(column('Email *')).toBe('E-Mail');
+  });
+
   it('sends no tags key for a mapped Tags column whose cell is blank', async () => {
     const { rows } = await importCsv('Name,Email,Tags\nAda Lovelace,ada@example.com,\n');
 
@@ -164,13 +198,7 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
     expect(Object.prototype.hasOwnProperty.call(whitespace.rows[0], 'tags')).toBe(false);
   });
 
-  it('sends no tags key when a mapped Tags cell is missing from a short row', async () => {
-    const { rows } = await importCsv('Name,Email,Tags\nAda Lovelace,ada@example.com\n');
-
-    expect(Object.prototype.hasOwnProperty.call(rows[0], 'tags')).toBe(false);
-  });
-
-  it('tells cells that a short row lacks from blank ones, so an update does not clear them', async () => {
+  it('leaves out rows whose cells cannot be assigned to columns, and keeps blank cells of the others', async () => {
     const { rows } = await importCsv([
       'full_name,email,phone_number,additional_email_addresses,notes',
       'Ada Lovelace,ada@example.com,+12025550100,work:ada.work@example.com,n',
@@ -178,11 +206,15 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
       'Cara,cara@example.com,,,',
     ].join('\n'));
 
+    expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ phone_number: '+12025550100', notes: 'n', additional_email_addresses: [{ email_address: 'ada.work@example.com' }] });
-    for (const field of ['phone_number', 'additional_email_addresses', 'notes']) {
-      expect(Object.prototype.hasOwnProperty.call(rows[1], field), field).toBe(false);
-    }
-    expect(rows[2]).toMatchObject({ phone_number: '', notes: '', additional_email_addresses: [] });
+    expect(rows[1]).toMatchObject({ full_name: 'Cara', phone_number: '', notes: '', additional_email_addresses: [] });
+    expect((await readFile(hoisted.upload.mock.calls[0][0] as File)).split('\r\n')[2]).toMatch(/"4"$/);
+  });
+
+  it('reads a semicolon file saved by Excel', async () => {
+    const { rows } = await importCsv(windows1252('Name;Email;Tags\nJürgen Größe;j@example.com;vip, Köln\n'));
+    expect(rows).toEqual([expect.objectContaining({ full_name: 'Jürgen Größe', tags: 'vip, Köln' })]);
   });
 
   it('sends no tags key when the CSV has no Tags column', async () => {

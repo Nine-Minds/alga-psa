@@ -27,7 +27,16 @@
   "headings": {
     "appearance": "Voorkomsinstellings",
     "clientPortal": "Instellings vir die kliënteportaal",
-    "language": "Taalinstellings"
+    "language": "Taalinstellings",
+    "tags": "Etiketinstellings",
+    "projects": "Projekinstellings",
+    "assets": "Bate-instellings",
+    "opportunities": "Instellings vir verkoopsgeleenthede"
+  },
+  "headingDescriptions": {
+    "projects": "Stel projeknommering, projek- en taakstatusse en taakprioriteite op",
+    "assets": "Stel batetipes, statusse, nommering en skakels vir afstandtoegang op",
+    "opportunities": "Stel stadiums en stappe, opvolgherinneringe, voorstelle en nommering vir verkoopsgeleenthede op"
   },
   "tabs": {
     "general": "Algemeen",
@@ -547,6 +556,7 @@
   },
   "ticketing": {
     "title": "Instellings vir ondersteuningskaartjies",
+    "description": "Stel die vertoon en nommering van ondersteuningskaartjies, borde, prioriteite, kategorieë, kontrolelyssjablone en skakels na eksterne stelsels op",
     "tabs": {
       "display": "Vertoon",
       "ticketNumbering": "Nommering van ondersteuningskaartjies",
@@ -1135,7 +1145,6 @@
         "projectTask": "Prioriteite vir projektake"
       },
       "alert": {
-        "header": "Prioriteitsbestuur:",
         "description": "Skep pasgemaakte prioriteite vir u organisasie of voer dit uit standaardsjablone in.",
         "itilNote": "Standaardprioriteite van ITIL kan nie gewysig of geskrap word nie.",
         "itilRemovableNote": "Standaardprioriteite van ITIL kan nie gewysig word nie. U kan dit nou skrap omdat geen bord meer ITIL-prioriteite gebruik nie.",
@@ -1436,12 +1445,14 @@
   },
   "interactions": {
     "title": "Interaksie-instellings",
+    "description": "Stel die tipes en statusse op wat u span gebruik wanneer interaksies met kliënte aangeteken word",
     "tabs": {
       "types": "Interaksietipes",
       "statuses": "Interaksiestatusse"
     },
     "types": {
       "title": "Interaksietipes",
+      "description": "Die soorte kontak met kliënte wat u span kan aanteken, soos oproepe, e-posboodskappe en vergaderings.",
       "loading": "Laai interaksietipes…",
       "table": {
         "name": "Naam",
@@ -1494,7 +1505,7 @@
     },
     "statuses": {
       "title": "Interaksiestatusse",
-      "alert": "Interaksiestatusse: Volg die stand van interaksies met kliënte, soos oproepe, e-posboodskappe en vergaderings.",
+      "description": "Volg die stand van interaksies met kliënte, soos oproepe, e-posboodskappe en vergaderings.",
       "table": {
         "name": "Naam",
         "status": "Status",
@@ -2814,6 +2825,7 @@
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): kom gekanselleer aan.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): kom as beëindig aan en niemand kan meer daarby aansluit nie.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): kom afgeskakel aan.",
+        "ARRIVES_PAUSED": "{{entity}} ({{count}}): hul SLA-klok kom onderbreek aan.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): word slegs in die ouditlogboek bewaar en verskyn nie as take nie.",
         "unknown": "Hierdie pakket rapporteer 'n uitsluiting wat hierdie weergawe nie beskryf nie: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: die rekords reis saam, maar sommige van hul faktureringsbesonderhede nie. Daardie besonderhede bly in die uitgevoerde werkruimte.",
@@ -2856,7 +2868,9 @@
         "assistant_chats": "Gesprekke met die KI-assistent",
         "saved_views": "Pasgemaakte verslae en gestoorde aansigte",
         "report_schedules": "Geskeduleerde verslae",
+        "report_runs": "Log van vorige verslaguitvoerings",
         "email_setup": "E-possjablone en reëls vir inkomende e-pos",
+        "email_senders": "E-possenderadresse en hul roetering",
         "notification_settings": "Kennisgewinginstellings",
         "document_templates": "Dokumentsjablone",
         "access_policies": "Toegangsbeleide en goedkeuringsvlakke",
@@ -2869,6 +2883,13 @@
         "marketplace_renewals": "Reëls vir marketplace-hernuwingstydperke",
         "webhooks": "Webhooks",
         "price_list_drafts": "Pryse wat wag in onvoltooide prysboekinvoere"
+      },
+      "stayBehindReasons": {
+        "webhooks": "Hulle bevat ondertekeningsgeheime, wat nooit ’n werkspasie verlaat nie.",
+        "extensions": "’n Uitbreiding word in elke werkspasie apart geïnstalleer, en die data behoort aan daardie installasie.",
+        "monitoring_alerts": "Waarskuwings en hul reëls behoort aan ’n moniteringsverbinding, wat in elke werkspasie weer gemaak word. Onderhoudsvensters demp slegs hierdie waarskuwings.",
+        "email_senders": "’n Adres word vir een werkspasie geverifieer, en die roetering hang van die geverifieerde adresse af.",
+        "report_runs": "Dit teken slegs vorige uitvoerings aan."
       },
       "uncarriedDetails": {
         "notes": "notas",
@@ -2907,7 +2928,12 @@
         "catalog_information": "vervaardiger-, verskaffer-, strepieskode- en lisensie-inligting",
         "record_links": "sommige skakels na ander rekords",
         "work_link": "skakel na die interaksie, afspraakversoek of geleentheidstap waaraan hulle behoort",
-        "check_out": "skakel na die uitleen of bewaring van die bate"
+        "check_out": "skakel na die uitleen of bewaring van die bate",
+        "asset_holder": "wie dit het",
+        "inbound_defaults": "verstekwaardes vir inkomende kaartjies",
+        "calendar": "kalender waarop dit is",
+        "document_template": "dokumentsjabloon waarmee dit gemaak is",
+        "service_request": "diensversoekvoorwaarde"
       },
       "limits": {
         "packageBytes": "Die lêers in hierdie huurder kom op {{actual}} grepe te staan, meer as die {{value}} grepe wat een pakket mag hou.",
@@ -3055,7 +3081,13 @@
         "snipeItPullFailed": "Kon nie data uit Snipe-IT haal nie. Gaan die basis-URL, verbinding en API-token na.",
         "recordTypeInvalid": "Kies rekordtipes wat vir hierdie bron beskikbaar is.",
         "recordTypeRequired": "’n Vereiste rekordtipe kan nie uitgesluit word nie.",
-        "tenantImportActive": "’n Volledige invoer in hierdie werkruimte is nie klaar nie. Maak dit onder Instellings > Invoer/uitvoer > Invoere oop om dit te hervat of te bevestig, en begin dan ’n ander invoer."
+        "tenantImportActive": "’n Volledige invoer in hierdie werkruimte is nie klaar nie. Maak dit onder Instellings > Invoer/uitvoer > Invoere oop om dit te hervat of te bevestig, en begin dan ’n ander invoer.",
+        "csvEmpty": "Hierdie lêer is leeg of het geen rye onder die opskrifry nie.",
+        "csvNoHeader": "Hierdie lêer het geen opskrifry nie. Die eerste ry moet die kolomname bevat.",
+        "csvColumnCount": "Ry {{row}} het die verkeerde aantal kolomme: {{found}} in plaas van {{expected}}.",
+        "csvUnclosedQuote": "’n Aanhalingsteken in ry {{row}} is nie behoorlik gesluit nie.",
+        "csvEncoding": "Die tekskodering van hierdie lêer kon nie gelees word nie. Stoor dit as “CSV UTF-8” en probeer weer.",
+        "spreadsheetMappingInvalid": "Die kolomme kon nie na velde gekarteer word nie. Maak seker dat elke verpligte veld ’n kolom het en laai die lêer weer op."
       },
       "carried": {
         "title": "Geskiedenis behou",
@@ -3290,8 +3322,89 @@
           "tickets": "Ondersteuningskaartjies",
           "ticketComments": "Opmerkings op ondersteuningskaartjies"
         },
-        "productsHint": "Pryse en koste word as desimale bedrae gelees (byvoorbeeld 1 299,50). Die geldeenheid kom uit die geldeenheidkolom indien beskikbaar, anders word die huurder se geldeenheid gebruik. Negatiewe bedrae, waardes wat nie getalle is nie en bedrae met te veel desimale word weggelaat en aangemeld. Die ry word steeds ingevoer. Produkte word volgens SKU met bestaande produkte vergelyk. Rye in die verskafferspryslys verwys volgens SKU na ’n produk. Die verskaffer word volgens naam geskep of gevind.",
-        "headersHint": "Standaardkolomopskrifte word outomaties herken. Tydens opstelling kan u ander kolomme na pasgemaakte velde van batetipes karteer. Vir kontakpersone word algemene opskrifte soos Name, First Name, Last Name, Email, Phone, Title en Client aanvaar. Ouer batevelde soos Asset Name, Asset Type en Serial Number bly deur die AMP-proses behoue."
+        "productsHint": "Pryse en koste word as desimale bedrae gelees (byvoorbeeld 1,299.50). Die geldeenheid kom uit die geldeenheidkolom indien beskikbaar, anders word die huurder se geldeenheid gebruik. Negatiewe bedrae, waardes wat nie getalle is nie en bedrae met te veel desimale word weggelaat en aangemeld. Die ry word steeds ingevoer. Produkte word volgens SKU met bestaande produkte vergelyk. Rye in die verskafferspryslys verwys volgens SKU na ’n produk. Die verskaffer word volgens naam geskep of gevind.",
+        "headersHint": "Algemene Engelse en Duitse kolomname word outomaties herken. In die volgende stap gaan u na watter veld elke kolom gaan. Kolomme sonder ’n veld word as ekstra velde behou. Vir bates kan u hulle tydens opstelling na pasgemaakte velde van batetipes karteer.",
+        "mapping": {
+          "title": "Karteer kolomme na velde",
+          "help": "Kyk na watter veld elke kolom gaan. Kolomme sonder ’n veld word as ekstra velde behou.",
+          "required": "Kies ’n kolom vir elke verpligte veld voordat u oplaai. Nog kort: {{fields}}.",
+          "oneOf": "een van hierdie: {{fields}}",
+          "sourceColumn": "Kolom in lêer",
+          "sampleValues": "Voorbeeldwaardes",
+          "mapsTo": "Karteer na",
+          "extraField": "Behou as ekstra veld",
+          "links": "’n Sigblad bevat net een soort rekord, daarom kan hierdie skakels nie gevind word nie: {{fields}}. ’n Invoer met waardes in so ’n kolom word geweier.",
+          "shared": "Verskeie kolomme gaan na dieselfde veld: {{fields}}. Elke rekord behou net een van die waardes.",
+          "amounts": "So sal die eerste bedrae gelees word:",
+          "amountAmbiguous": "nie ingevoer nie, want dit kan ’n desimale getal of duisende beteken",
+          "amountNoCurrency": "nie ingevoer nie, want die geldeenheid ontbreek of is onbekend",
+          "amountUnusable": "nie ingevoer nie, want dit is nie ’n bruikbare bedrag nie",
+          "minorUnits": "Bedrae word as desimale bedrae gelees, nie as sente nie, ook in hierdie kolomme: {{columns}}.",
+          "priceZero": "’n Nuwe produk waarvan die prys nie gelees kan word nie, word met ’n prys van 0 gestoor.",
+          "tooLarge": "Die kolomme van lêers groter as {{megabytes}} MB kan nie hier nagegaan word nie. Kolomme met bekende name word outomaties gekarteer, en die ander word as ekstra velde behou.",
+          "reading": "Lees tans kolomme…"
+        },
+        "fields": {
+          "source_record_id": "ID in die bronstelsel",
+          "created_at": "Geskep op",
+          "updated_at": "Laas verander op",
+          "closed_at": "Gesluit op",
+          "name": "Naam",
+          "website": "Webwerf",
+          "phone": "Telefoon",
+          "address_line1": "Adresreël 1",
+          "address_line2": "Adresreël 2",
+          "city": "Stad",
+          "region": "Staat/provinsie",
+          "postal_code": "Poskode",
+          "country_code": "Landkode",
+          "full_name": "Volle naam",
+          "client_name": "Kliëntnaam",
+          "first_name": "Voornaam",
+          "last_name": "Van",
+          "email": "E-pos",
+          "job_title": "Posbenaming",
+          "title": "Titel",
+          "description": "Beskrywing",
+          "status_name": "Status",
+          "priority_name": "Prioriteit",
+          "category_name": "Kategorie",
+          "source_ticket_number": "Nommer van die ondersteuningskaartjie in die bronstelsel",
+          "body": "Teks van die opmerking",
+          "author_name": "Naam van die skrywer",
+          "author_organization": "Organisasie van die skrywer",
+          "is_internal": "Interne opmerking (yes/no)",
+          "publication_state": "Publikasiestatus (draft, scheduled, published, cancelled)",
+          "scheduled_at": "Geskeduleer vir",
+          "published_at": "Gepubliseer op",
+          "asset_type_name": "Batetipe",
+          "asset_tag": "Bate-etiket",
+          "tag": "Bate-etiket (ouer formaat)",
+          "status": "Status",
+          "serial_number": "Reeksnommer",
+          "manufacturer": "Vervaardiger",
+          "model": "Model",
+          "purchase_date": "Aankoopdatum",
+          "warranty_ends_on": "Waarborg se einddatum",
+          "assignee_external_identifier": "Toegewysde persoon (bron-ID)",
+          "sku": "SKU",
+          "unit_of_measure": "Maateenheid",
+          "price_minor": "Prys (bedrag)",
+          "price_currency": "Geldeenheid vir prys",
+          "cost_minor": "Koste (bedrag)",
+          "cost_currency": "Geldeenheid vir koste",
+          "is_active": "Aktief (yes/no)",
+          "vendor_name": "Naam van die verskaffer",
+          "product_sku": "Produk-SKU",
+          "vendor_sku": "Verskaffer-SKU",
+          "unit_cost_minor": "Eenheidskoste (bedrag)",
+          "lead_time_days": "Leweringstyd (dae)",
+          "is_preferred": "Voorkeurverskaffer (yes/no)",
+          "organization_link": "Kliënt (bron-ID)",
+          "ticket_link": "Ondersteuningskaartjie (bron-ID)",
+          "parent_link": "Antwoord op opmerking (bron-ID)",
+          "other_link": "Skakel na ’n ander rekord: {{column}}"
+        }
       },
       "configure": {
         "products": {
@@ -3502,7 +3615,10 @@
         "textTruncated": "Die teks in {{column}} was langer as wat die invoer toelaat en is verkort.",
         "rowIds": "Rye sonder bron-ID’s: {{count}}. Rynommers is gebruik. Laat die uitgevoerde data onveranderd.",
         "tooLarge": "’n Waarde het die toegelate grootte oorskry en is weggelaat.",
-        "excludedReference": "Die skakels in {{column}} is verwyder omdat die teikentipe uitgesluit is. Rye geraak: {{count}}."
+        "excludedReference": "Die skakels in {{column}} is verwyder omdat die teikentipe uitgesluit is. Rye geraak: {{count}}.",
+        "ambiguousValue": "Die waarde in {{column}} kan ’n desimale getal of duisende beteken. Dit is weggelaat.",
+        "fileFormat": "So is die CSV-lêer gelees: tekskodering {{encoding}}, kolomskeier {{delimiter}}, desimaalteken {{decimalMark}}",
+        "tab": "tabulator"
       },
       "entities": {
         "organizations": "Organisasies",
@@ -3732,7 +3848,13 @@
         "tax_composites": "Dele van saamgestelde belastingkoerse",
         "external_tax_imports": "Ingevoerde eksterne belastingrekords",
         "billing_profile_contacts": "Kontakte van faktureringsprofiele",
-        "portal_billing_profile_access": "Portaaltoegang tot faktureringsprofiele"
+        "portal_billing_profile_access": "Portaaltoegang tot faktureringsprofiele",
+        "tags": "Etikette",
+        "tag_links": "Rekords met etikette",
+        "tag_display_rules": "Vertoonreëls vir etikette",
+        "tag_references": "Instellings wat ’n etiket gebruik",
+        "invoice_custom_fields": "Pasgemaakte faktuurvelde",
+        "attribute_definitions": "Kenmerkdefinisies"
       },
       "states": {
         "uploaded": "Opgelaai",
@@ -3795,6 +3917,7 @@
         "AMP_27_REQUIRED": "Hierdie tabel vereis AMP 2.7.0 of later.",
         "AMP_28_REQUIRED": "Hierdie tabel vereis AMP 2.8.0 of later.",
         "AMP_29_REQUIRED": "Hierdie tabel vereis AMP 2.9.0 of later.",
+        "AMP_210_REQUIRED": "Hierdie tabel vereis AMP 2.10.0 of later.",
         "CONTRACT_DATE_INVALID": "Gebruik geldige kontrakdatums in die formaat YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Die kontrak eindig voordat dit begin.",
         "TIME_ENTRY_DURATION_INVALID": "Die tydsduur moet ’n heelgetal tussen 0 en 2147483647 minute wees.",
@@ -3806,7 +3929,8 @@
         "AMP_UNKNOWN_TABLE": "AMP herken nie die tabel “{{table}}” nie.",
         "RECONCILIATION_CONFLICT": "Rekords met rekonsiliasiekonflikte ({{entity}}): {{count}}. Los dit hier onder op voordat u die migrasie toepas.",
         "ASSET_TAG_CONFLICT": "Rekords met botsende bate-etikette ({{entity}}): {{count}}. Los dit hier onder op voordat u die migrasie toepas.",
-        "BILLING_CARRIED_NOT_APPLIED": "Faktureringsrekords wat ter verwysing saamgedra en nie geskep is nie: {{count}}. Dit is ’n gedeeltelike invoer, nie ’n volledige huurdersoordrag nie. Hou die broninstallasie beskikbaar; gebruik ’n bestemming wat die herstel van fakturering ondersteun voordat die huurder oorgedra word."
+        "BILLING_CARRIED_NOT_APPLIED": "Faktureringsrekords wat ter verwysing saamgedra en nie geskep is nie: {{count}}. Dit is ’n gedeeltelike invoer, nie ’n volledige huurdersoordrag nie. Hou die broninstallasie beskikbaar; gebruik ’n bestemming wat die herstel van fakturering ondersteun voordat die huurder oorgedra word.",
+        "DETAILS_CARRIED_NOT_APPLIED": "Rekords met besonderhede wat slegs ’n volledige werkspasie-invoer toepas ({{entity}}): {{count}}. Die rekords word sonder dit ingevoer, byvoorbeeld sonder sperdatums, notas of SLA-tye."
       },
       "failures": {
         "memoryLimit": "Hierdie invoer het meer geheue vereis as wat vir een omskakeling toegelaat word. Verdeel die uitgevoerde data in kleiner lêers en probeer weer.",
@@ -3837,7 +3961,12 @@
         "sourcePullFailed": "Die haal van data kon nie voltooi word nie. Probeer weer: dit hervat waar dit opgehou het.",
         "sourcePullIncomplete": "Van die gekopieerde data kon nie meer gevind word nie en is dus nie ingevoer nie. Probeer weer om dit van voor af te kopieer.",
         "pullProxyUnavailable": "Hierdie installasie stuur migrasieverkeer deur ’n instaanbediener wat nie bereik kon word nie. Vra u administrateur om dit na te gaan; die fout lê nie by die bronstelsel nie.",
-        "pullProxyRefused": "Hierdie installasie se uitgaande instaanbediener het die verbinding geweier. Vra u administrateur om die instaanbediener se aanmeldbesonderhede en toegelate bestemmings na te gaan; die bron se aanmeldbesonderhede is nie afgekeur nie."
+        "pullProxyRefused": "Hierdie installasie se uitgaande instaanbediener het die verbinding geweier. Vra u administrateur om die instaanbediener se aanmeldbesonderhede en toegelate bestemmings na te gaan; die bron se aanmeldbesonderhede is nie afgekeur nie.",
+        "csvEmpty": "Hierdie lêer is leeg of het geen rye onder die opskrifry nie.",
+        "csvNoHeader": "Hierdie lêer het geen opskrifry nie. Die eerste ry moet die kolomname bevat.",
+        "csvColumnCount": "Ry {{row}} het die verkeerde aantal kolomme: {{found}} in plaas van {{expected}}.",
+        "csvUnclosedQuote": "’n Aanhalingsteken in ry {{row}} is nie behoorlik gesluit nie.",
+        "csvEncoding": "Die tekskodering van hierdie lêer kon nie gelees word nie. Stoor dit as “CSV UTF-8” en probeer weer."
       },
       "pull": {
         "dialogTitle": "Begin ’n migrasie",
@@ -4126,6 +4255,7 @@
         "noUndo": "’n Invoer kan nie ongedaan gemaak word nie. As dit stop, hervat u dit en niks word twee keer ingevoer nie.",
         "hold": "Van die begin totdat u die resultaat bevestig, stuur hierdie werkruimte geen e-posse nie en laat dit geen geskeduleerde take, API-sleutels of webhooks loop nie. Almal wat aangemeld is, sien ’n kennisgewing.",
         "ownCompany": "Die maatskappy wat die uitgevoerde werkruimte besit, kom as ’n gewone kliënt aan. U eie maatskappyrekord bly.",
+        "reminders": "Sodra u die invoer bevestig, kan hierdie aktiewe werkvloeie van hierdie werkruimte op ingevoerde rekords reageer, byvoorbeeld op die dag wanneer ’n kaartjie verval: {{names}}. Onderbreek hulle eers as u dit nie wil hê nie.",
         "accept": "Ek het gelees wat nie onveranderd oorkom nie en aanvaar dit. Die invoer sal as gedeeltelik gemerk bly."
       },
       "running": "Die rekords word ingevoer. U kan hierdie bladsy verlaat; die invoer gaan voort. Moet asseblief nie rekords skep of verander totdat dit bevestig is nie.",
@@ -4172,7 +4302,7 @@
       },
       "gaps": {
         "money": "Fakturering en geld: gaan dit na voordat u die volgende faktuur stuur",
-        "changed": "Kom gekanselleer of afgeskakel aan: stel dit weer op voordat iemand daarop staatmaak",
+        "changed": "Kom gekanselleer, onderbreek of afgeskakel aan: stel dit weer op voordat iemand daarop staatmaak",
         "files": "Lêers",
         "records": "Ander rekords en besonderhede",
         "unknown": "Ook deur die pakket vermeld, in sy eie woorde"
@@ -4218,6 +4348,8 @@
         "emails": "E-posadresse wat ’n ander kontak hier reeds gebruik, is by die ingevoerde kontak weggelaat: {{names}}.",
         "access": "Toestemmings en roltoewysings wat nie hier geld nie, of wat ’n bestaande rekening sou verander het, is nie oorgeneem nie: {{number}}.",
         "tickets": "Ondersteuningskaartjies wie se nommer hier reeds gebruik word, het ’n vrye nommer gekry: {{names}}.",
+        "projects": "Projekte wie se nommer hier reeds gebruik word, het ’n vrye nommer gekry: {{names}}.",
+        "assetPrefixes": "Batevoorvoegsels wat ’n ander kliënt hier reeds gebruik, is by die ingevoerde kliënt weggelaat: {{names}}.",
         "folders": "Dokumentvouers waarvan die rekord nie in die pakket is nie, is weggelaat ({{number}}): {{names}}.",
         "workflowVersions": "Weergawes van werkvloeie wat reeds hier is, is weggelaat, omdat die werkvloeie hier hul eie behou: {{number}}.",
         "costRates": "Arbeidskostetariewe van mense wat reeds hul eie hier het, is weggelaat: {{number}}.",
@@ -4232,7 +4364,8 @@
         "workflows": "Gaan die ingevoerde werkvloeie na en hervat dié wat u nodig het",
         "billing": "Gaan fakturering na en skakel dan outomatiese fakturering vir elke kliënt weer aan",
         "schedule": "Beplan komende kalenderinskrywings, afsprake en vergaderings weer",
-        "rules": "Skakel die reëls vir kontrolelyste, bate-onderhoud en tydperke aan wat u nodig het"
+        "rules": "Skakel die reëls vir kontrolelyste, bate-onderhoud en tydperke aan wat u nodig het",
+        "clocks": "Gaan die kaartjies na waarvan die SLA-klok onderbreek aangekom het ({{number}}). ’n Klok loop weer wanneer die kaartjie na ’n status geskuif word wat nie die SLA onderbreek nie, of wanneer die kaartjie nie meer op die kliënt wag nie, solank niks anders dit onderbreek hou nie"
       },
       "banner": {
         "message": "Data uit ’n ander werkruimte word hier ingevoer. Moet asseblief nie rekords skep of verander totdat ’n administrateur dit bevestig nie. E-posse, geskeduleerde take, API-sleutels en webhooks is af.",
@@ -6381,6 +6514,7 @@
       "title": "Batenommering",
       "description": "Alle kliënte van die huurder deel een nommerreeks. Elke batenommer kry die betrokke kliënt se voorvoegsel. Geen nommers word toegeken wanneer u ’n voorskou bekyk of etikette druk nie. Uitgereikte nommers wat nie gebruik word nie, laat gapings en word nooit hergebruik nie.",
       "clientPrefixes": "Kliëntvoorvoegsels",
+      "clientPrefixesHelp": "Die voorvoegsel aan die begin van ’n kliënt se nuwe batenommers. Kliënte sonder ’n voorvoegsel kry nommers sonder ’n kliëntvoorvoegsel.",
       "prefixSaved": "Kliëntvoorvoegsel gestoor.",
       "uniquenessEnabled": "Unieke bate-etikette word afgedwing",
       "legacyAudit": "Oudit van ou bate-etikette",

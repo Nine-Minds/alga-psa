@@ -179,6 +179,189 @@
           "taxCodes": "Kody podatkowe",
           "paymentTerms": "Warunki płatności",
           "discounts": "Rabaty"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Dodaj mapowanie klienta",
+            "externalColumn": "Klient QuickBooks",
+            "addTitle": "Dodaj mapowanie klienta QuickBooks",
+            "editTitle": "Edytuj mapowanie klienta QuickBooks",
+            "deleteTitle": "Usuń mapowanie klienta"
+          },
+          "itemsServices": {
+            "addButton": "Dodaj mapowanie pozycji",
+            "externalColumn": "Pozycja QuickBooks",
+            "addTitle": "Dodaj mapowanie pozycji QuickBooks",
+            "editTitle": "Edytuj mapowanie pozycji QuickBooks",
+            "deleteTitle": "Usuń mapowanie pozycji"
+          },
+          "discounts": {
+            "description": "Wybierz pozycję QuickBooks, na którą będą księgowane automatyczne rabaty z umów. Wiersze rabatów nie mają przypisanej usługi Alga, więc wymagają osobnej pozycji.",
+            "addButton": "Dodaj mapowanie rabatów",
+            "externalColumn": "Pozycja QuickBooks",
+            "addTitle": "Dodaj mapowanie rabatów QuickBooks",
+            "editTitle": "Edytuj mapowanie rabatów QuickBooks",
+            "externalField": "Nazwa pozycji QuickBooks",
+            "helpText": "Wpisz nazwę pozycji QuickBooks, pod którą mają być eksportowane wiersze rabatów.",
+            "deleteTitle": "Usuń mapowanie rabatów"
+          },
+          "taxCodes": {
+            "addButton": "Dodaj mapowanie kodu podatkowego",
+            "externalColumn": "Kod podatkowy QuickBooks",
+            "addTitle": "Dodaj mapowanie kodu podatkowego QuickBooks",
+            "editTitle": "Edytuj mapowanie kodu podatkowego QuickBooks",
+            "deleteTitle": "Usuń mapowanie kodu podatkowego"
+          },
+          "paymentTerms": {
+            "addButton": "Dodaj mapowanie warunków płatności",
+            "externalColumn": "Warunki płatności QuickBooks",
+            "addTitle": "Dodaj mapowanie warunków płatności QuickBooks",
+            "editTitle": "Edytuj mapowanie warunków płatności QuickBooks",
+            "deleteTitle": "Usuń mapowanie warunków płatności"
+          }
+        },
+        "alga": {
+          "client": "Klient Alga",
+          "service": "Usługa Alga",
+          "discount": "Rabat Alga",
+          "taxRegion": "Region podatkowy Alga",
+          "paymentTerm": "Warunki płatności Alga",
+          "automaticDiscounts": "Automatyczne rabaty z umów",
+          "product": "[Produkt] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Zmapuj klientów Alga na nazwy kontaktów Xero. Nazwa kontaktu pojawi się w kolumnie „ContactName” eksportowanego pliku CSV.",
+            "addButton": "Dodaj mapowanie klienta",
+            "externalColumn": "Kontakt Xero",
+            "addTitle": "Dodaj mapowanie kontaktu Xero",
+            "editTitle": "Edytuj mapowanie kontaktu Xero",
+            "externalField": "Nazwa kontaktu Xero",
+            "helpText": "Wpisz dokładną nazwę kontaktu, tak jak widnieje w Xero.",
+            "deleteTitle": "Usuń mapowanie klienta"
+          },
+          "itemsServices": {
+            "description": "Zmapuj usługi Alga na kody pozycji magazynowych Xero. Kod pozycji pojawi się w kolumnie „InventoryItemCode” eksportowanego pliku CSV.",
+            "addButton": "Dodaj mapowanie pozycji",
+            "externalColumn": "Pozycja Xero",
+            "addTitle": "Dodaj mapowanie pozycji Xero",
+            "editTitle": "Edytuj mapowanie pozycji Xero",
+            "externalField": "Kod pozycji Xero",
+            "helpText": "Wpisz kod pozycji z Xero (znajdziesz go w sekcji „Products and Services”).",
+            "deleteTitle": "Usuń mapowanie pozycji"
+          },
+          "discounts": {
+            "description": "Wybierz kod pozycji Xero, na którą będą księgowane automatyczne rabaty z umów. Wiersze rabatów nie mają przypisanej usługi Alga, więc wymagają osobnej pozycji.",
+            "addButton": "Dodaj mapowanie rabatów",
+            "externalColumn": "Pozycja Xero",
+            "addTitle": "Dodaj mapowanie rabatów Xero",
+            "editTitle": "Edytuj mapowanie rabatów Xero",
+            "externalField": "Kod pozycji Xero",
+            "helpText": "Wpisz kod pozycji z Xero, pod którym mają być eksportowane wiersze rabatów.",
+            "deleteTitle": "Usuń mapowanie rabatów"
+          },
+          "taxCodes": {
+            "description": "Zmapuj regiony podatkowe Alga na typy podatków Xero. Typ podatku pojawi się w kolumnie „TaxType” eksportowanego pliku CSV. Typy podatków znajdziesz w Xero w sekcji Settings → Tax Rates.",
+            "addButton": "Dodaj mapowanie kodu podatkowego",
+            "externalColumn": "Typ podatku Xero",
+            "addTitle": "Dodaj mapowanie typu podatku Xero",
+            "editTitle": "Edytuj mapowanie typu podatku Xero",
+            "helpText": "Wpisz kod typu podatku z Xero (np. OUTPUT2, ZERORATEDINPUT, TAX001). Kody znajdziesz w Xero w sekcji Settings → Tax Rates.",
+            "deleteTitle": "Usuń mapowanie kodu podatkowego"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Zmapuj usługi Alga na pozycje QuickBooks. Pozycje są pobierane na bieżąco z połączonej firmy QuickBooks.",
+            "addButton": "Dodaj mapowanie pozycji",
+            "externalColumn": "Pozycja QuickBooks",
+            "addTitle": "Dodaj mapowanie pozycji QuickBooks na żywo",
+            "editTitle": "Edytuj mapowanie pozycji QuickBooks na żywo",
+            "helpText": "Wybierz pozycję QuickBooks, która ma być używana przy eksporcie tej usługi.",
+            "deleteTitle": "Usuń mapowanie pozycji"
+          },
+          "taxCodes": {
+            "description": "Zmapuj regiony podatkowe Alga na kody podatkowe z połączonej firmy QuickBooks.",
+            "addButton": "Dodaj mapowanie kodu podatkowego",
+            "externalColumn": "Kod podatkowy QuickBooks",
+            "addTitle": "Dodaj mapowanie podatku QuickBooks na żywo",
+            "editTitle": "Edytuj mapowanie podatku QuickBooks na żywo",
+            "helpText": "Wybierz kod podatkowy QuickBooks, który ma być eksportowany dla tego regionu podatkowego Alga.",
+            "deleteTitle": "Usuń mapowanie kodu podatkowego"
+          },
+          "paymentTerms": {
+            "description": "Zmapuj warunki płatności Alga na warunki płatności z połączonej firmy QuickBooks.",
+            "addButton": "Dodaj mapowanie warunków płatności",
+            "externalColumn": "Warunki płatności QuickBooks",
+            "addTitle": "Dodaj mapowanie warunków płatności QuickBooks na żywo",
+            "editTitle": "Edytuj mapowanie warunków płatności QuickBooks na żywo",
+            "helpText": "Wybierz warunki płatności QuickBooks odpowiadające tym warunkom płatności Alga.",
+            "deleteTitle": "Usuń mapowanie warunków płatności"
+          },
+          "discounts": {
+            "description": "Wybierz pozycję QuickBooks, na którą będą księgowane automatyczne rabaty z umów. Wiersze rabatów nie mają przypisanej usługi Alga, więc wymagają osobnej pozycji.",
+            "addButton": "Dodaj mapowanie rabatów",
+            "externalColumn": "Pozycja QuickBooks",
+            "addTitle": "Dodaj mapowanie rabatów QuickBooks na żywo",
+            "editTitle": "Edytuj mapowanie rabatów QuickBooks na żywo",
+            "helpText": "Wybierz pozycję QuickBooks, pod którą mają być eksportowane wiersze rabatów.",
+            "deleteTitle": "Usuń mapowanie rabatów"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Zmapuj każdą usługę Alga na pozycję lub konto docelowe Xero. Opcja „Pozycja Xero” wysyła kod pozycji (ItemCode) z katalogu „Products and Services”. Opcja „Konto przychodów Xero” jest przeznaczona dla organizacji, które wystawiają faktury bez pozycji katalogowych: wiersze są wysyłane wyłącznie z kodem konta (AccountCode). Kody pozycji i kody kont to odrębne pojęcia w Xero — wartość taka jak 200 może występować w obu katalogach, więc jawnie wybierz typ celu mapowania. Kategorie śledzenia można wskazać w metadanych JSON jako `tracking`.",
+            "addButton": "Dodaj mapowanie usługi",
+            "externalColumn": "Cel mapowania Xero",
+            "addTitle": "Dodaj mapowanie usługi Xero na żywo",
+            "editTitle": "Edytuj mapowanie usługi Xero na żywo",
+            "externalField": "Pozycja lub konto Xero",
+            "helpText": "Kod pozycji i kod konta to odrębne pojęcia w Xero: pozycja pochodzi z katalogu „Products and Services”, a konto przychodów z planu kont. Najpierw wybierz typ celu mapowania, a następnie rekord. Opcjonalne metadane JSON mogą zawierać {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; w mapowaniach pozycji można też ustawić {\"accountCode\":\"200\"}.",
+            "deleteTitle": "Usuń mapowanie usługi",
+            "invalidNotice": "To mapowanie nie odpowiada już rekordowi, którego można użyć w połączonej organizacji Xero. Wybierz prawidłową pozycję Xero lub jawnie zmień cel mapowania na konto przychodów Xero — zmiana nie nastąpi automatycznie."
+          },
+          "discounts": {
+            "description": "Wybierz, gdzie w Xero mają być księgowane automatyczne rabaty z umów. Wiersze rabatów nie mają przypisanej usługi Alga, więc wymagają osobnej pozycji lub konta przychodów Xero.",
+            "addButton": "Dodaj mapowanie rabatów",
+            "externalColumn": "Cel mapowania Xero",
+            "addTitle": "Dodaj mapowanie rabatów Xero na żywo",
+            "editTitle": "Edytuj mapowanie rabatów Xero na żywo",
+            "helpText": "Wybierz pozycję lub konto przychodów Xero, pod którym mają być eksportowane wiersze rabatów.",
+            "deleteTitle": "Usuń mapowanie rabatów",
+            "invalidNotice": "To mapowanie nie odpowiada już rekordowi, którego można użyć w połączonej organizacji Xero. Wybierz prawidłową pozycję lub konto przychodów Xero."
+          },
+          "taxCodes": {
+            "description": "Zmapuj regiony podatkowe Alga na typy podatków z domyślnej połączonej organizacji Xero.",
+            "addButton": "Dodaj mapowanie kodu podatkowego",
+            "externalColumn": "Typ podatku Xero",
+            "addTitle": "Dodaj mapowanie podatku Xero na żywo",
+            "editTitle": "Edytuj mapowanie podatku Xero na żywo",
+            "helpText": "Wybierz typ podatku Xero, który ma być eksportowany dla tego regionu podatkowego Alga.",
+            "deleteTitle": "Usuń mapowanie kodu podatkowego"
+          },
+          "target": {
+            "label": "Mapuj na",
+            "item": "Pozycja Xero",
+            "account": "Konto przychodów Xero",
+            "itemOption": "Pozycja · {{name}}",
+            "accountOption": "Konto przychodów · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Usunąć mapowanie {{algaName}} ↔ {{externalName}}?",
+          "algaOnly": "Usunąć mapowanie {{algaName}}?",
+          "externalOnly": "Usunąć mapowanie ↔ {{externalName}}?",
+          "unnamed": "Usunąć mapowanie?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Usunąć mapowanie {{algaName}} ↔ {{externalName}}? Tej operacji nie można cofnąć.",
+          "algaOnly": "Usunąć mapowanie {{algaName}}? Tej operacji nie można cofnąć.",
+          "externalOnly": "Usunąć mapowanie ↔ {{externalName}}? Tej operacji nie można cofnąć.",
+          "unnamed": "Usunąć mapowanie? Tej operacji nie można cofnąć."
+        },
+        "deleteDiscountMessage": {
+          "named": "Usunąć mapowanie rabatów ↔ {{externalName}}? Eksport faktur z automatycznymi rabatami będzie zablokowany do czasu dodania nowego mapowania.",
+          "unnamed": "Usunąć mapowanie rabatów? Eksport faktur z automatycznymi rabatami będzie zablokowany do czasu dodania nowego mapowania."
         }
       },
       "adjustmentMappings": {

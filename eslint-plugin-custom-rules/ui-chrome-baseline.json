@@ -381,21 +381,8 @@
   "packages/assets/src/components/panels/AssetInfoPanel.tsx": {
     "ui-raw-button": 1
   },
-  "packages/assets/src/components/settings/AssetCheckoutSettings.tsx": {
-    "ui-settings-group": 1
-  },
-  "packages/assets/src/components/settings/AssetNumberingSettings.tsx": {
-    "ui-settings-group": 3
-  },
   "packages/assets/src/components/settings/AssetStatusesManager.tsx": {
-    "ui-raw-button": 1,
-    "ui-settings-group": 1
-  },
-  "packages/assets/src/components/settings/AssetTypesManager.tsx": {
-    "ui-settings-group": 1
-  },
-  "packages/assets/src/components/settings/RemoteAccessLinksManager.tsx": {
-    "ui-settings-group": 1
+    "ui-raw-button": 1
   },
   "packages/auth/src/components/Alert.tsx": {
     "ui-raw-button": 2
@@ -1063,23 +1050,11 @@
   "packages/projects/src/components/project-templates/wizard-steps/TemplateTasksStep.tsx": {
     "ui-raw-button": 1
   },
-  "packages/projects/src/components/settings/ProjectSettings.tsx": {
-    "ui-settings-group": 1
-  },
-  "packages/projects/src/components/settings/projects/ProjectStatusSettings.tsx": {
-    "ui-settings-group": 3
-  },
   "packages/projects/src/components/settings/projects/TenantProjectTaskStatusSettings.tsx": {
-    "ui-settings-group": 4
+    "ui-settings-group": 1
   },
   "packages/projects/src/components/status-columns/StatusColumnsEditor.tsx": {
     "ui-raw-button": 3
-  },
-  "packages/reference-data/src/components/settings/NumberingSettings.tsx": {
-    "ui-settings-group": 1
-  },
-  "packages/reference-data/src/components/settings/PrioritySettings.tsx": {
-    "ui-settings-group": 1
   },
   "packages/reporting/src/components/deferred-revenue/DeferredRevenueReport.tsx": {
     "ui-page-heading": 1
@@ -1141,12 +1116,6 @@
   },
   "packages/tickets/src/components/settings/BoardsSettings.tsx": {
     "ui-raw-button": 4,
-    "ui-settings-group": 4
-  },
-  "packages/tickets/src/components/settings/CategoriesSettings.tsx": {
-    "ui-settings-group": 1
-  },
-  "packages/tickets/src/components/settings/DisplaySettings.tsx": {
     "ui-settings-group": 3
   },
   "packages/tickets/src/components/ticket/TicketChecklistSection.tsx": {
@@ -1273,14 +1242,8 @@
   "server/src/app/msp/service-requests/ServiceRequestIconPicker.tsx": {
     "ui-raw-button": 2
   },
-  "server/src/app/msp/settings/opportunities/OpportunitiesSettingsBody.tsx": {
-    "ui-settings-group": 1
-  },
   "server/src/app/msp/settings/sla/page.tsx": {
     "ui-settings-group": 1
-  },
-  "server/src/app/msp/settings/tags/TagsSettingsBody.tsx": {
-    "ui-settings-group": 3
   },
   "server/src/app/msp/test/onboarding/page.tsx": {
     "ui-page-heading": 2
@@ -1377,9 +1340,6 @@
   "server/src/components/settings/general/AppearanceSettings.tsx": {
     "ui-raw-button": 2
   },
-  "server/src/components/settings/general/ChecklistTemplatesSettings.tsx": {
-    "ui-settings-group": 1
-  },
   "server/src/components/settings/general/ClientPortalSettings.tsx": {
     "ui-raw-button": 3
   },
@@ -1388,18 +1348,6 @@
   },
   "server/src/components/settings/general/CustomThemeEditor.tsx": {
     "ui-raw-button": 2
-  },
-  "server/src/components/settings/general/ExternalSystemsSettings.tsx": {
-    "ui-settings-group": 1
-  },
-  "server/src/components/settings/general/InteractionSettings.tsx": {
-    "ui-settings-group": 1
-  },
-  "server/src/components/settings/general/InteractionStatusSettings.tsx": {
-    "ui-settings-group": 1
-  },
-  "server/src/components/settings/general/InteractionTypeSettings.tsx": {
-    "ui-settings-group": 1
   },
   "server/src/components/settings/general/SignInPagePreview.tsx": {
     "ui-settings-group": 1
@@ -1413,9 +1361,6 @@
     "ui-settings-group": 1
   },
   "server/src/components/settings/general/TicketNumberingSettings.tsx": {
-    "ui-settings-group": 1
-  },
-  "server/src/components/settings/general/TicketingSettings.tsx": {
     "ui-settings-group": 1
   },
   "server/src/components/settings/general/UserDetails.tsx": {

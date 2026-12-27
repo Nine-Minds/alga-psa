@@ -250,6 +250,41 @@ describe('S17 marketplace locale key consistency & strict runtime resolution', (
     }
   );
 
+  it('words refused amounts in the language of the user', () => {
+    localeState.current = 'de';
+    const row = {
+      matchStatus: 'matched' as const, productName: 'Router', productSku: 'R-1', vendorName: null, offerCode: null, offerName: null,
+      billingTerm: null, commitmentTerm: null, unitOfMeasure: 'unit', effectiveDate: '2027-01-01', wholesaleCost: null, wholesaleCurrency: 'EUR',
+      suggestedRetail: null, suggestedRetailCurrency: 'EUR', sellPrices: [], existingOfferAuthorityPolicy: null, selectedAuthorityPolicy: null,
+      competingSources: [], requiresAuthorityChoice: false, validationError: null,
+    };
+    const { container } = render(
+      <CurrencyFormatProvider currencyCode="EUR" locale="de">
+        <MarketplacePriceBookPreviewPanel
+          preview={{
+            monetaryDestinations: [],
+            rows: [
+              {
+                ...row, sourceRow: 2, validationError: 'Invalid wholesale cost "1.234" (ambiguous).',
+                refusedWholesaleCost: { text: '1.234', reason: 'ambiguous' },
+              },
+              { ...row, sourceRow: 3, refusedSuggestedRetail: { text: 'abc', reason: 'invalid' } },
+            ],
+            summary: { totalRows: 2, wholesaleRows: 1, matchedProducts: 2, unmatchedProducts: 0, ambiguousProducts: 0, authorityConflicts: 0, invalidRows: 1 },
+            hasUnresolvedAuthorityConflicts: false,
+            previewToken: 'sha256:test',
+          }}
+        />
+      </CurrencyFormatProvider>
+    );
+    const sentence = (key: string, column: string, value: string) => strictTranslate('common', `csvFile.values.${key}`, {
+      column: strictTranslate('msp/billing-settings', `priceBooks.import.marketplace.columns.${column}`), value,
+    });
+    expect(container.textContent).toContain(sentence('ambiguousNumber', 'wholesale', '1.234'));
+    expect(container.textContent).toContain(sentence('unusableAmount', 'msrp', 'abc'));
+    expect(container.textContent).not.toContain('Invalid wholesale cost');
+  });
+
   it('renders ClientMarketplaceAllocationsPanel resolving common:actions.refresh without missing keys', async () => {
     localeState.current = 'de';
     const { findByText } = render(

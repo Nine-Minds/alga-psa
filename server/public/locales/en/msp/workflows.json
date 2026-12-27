@@ -2070,6 +2070,631 @@
       "nodePath": "Which step failed",
       "at": "When it failed (ISO 8601)",
       "details": "Extra details from the failing action"
+    },
+    "completions": {
+      "roots": {
+        "payload": {
+          "detail": "Workflow input data",
+          "documentation": "Access the workflow payload (trigger data)"
+        },
+        "event": {
+          "detail": "Incoming event",
+          "documentation": "Access the incoming trigger event (use event.payload for the source payload)"
+        },
+        "vars": {
+          "detail": "Workflow variables",
+          "documentation": "Access variables set by previous steps"
+        },
+        "meta": {
+          "detail": "Workflow metadata",
+          "documentation": "Access workflow metadata (state, traceId, etc.)"
+        },
+        "error": {
+          "detail": "Caught error",
+          "documentation": "Access the caught error in a try/catch block"
+        },
+        "forEachItem": {
+          "detail": "forEach item",
+          "documentation": "Current item in forEach iteration"
+        },
+        "forEachIndex": {
+          "detail": "forEach index",
+          "documentation": "Current index in forEach iteration"
+        }
+      },
+      "keywords": {
+        "true": {
+          "detail": "Boolean true"
+        },
+        "false": {
+          "detail": "Boolean false"
+        },
+        "null": {
+          "detail": "Null value"
+        },
+        "and": {
+          "detail": "Logical AND",
+          "documentation": "Logical AND operator: `a and b` returns true if both are truthy"
+        },
+        "or": {
+          "detail": "Logical OR",
+          "documentation": "Logical OR operator: `a or b` returns true if either is truthy"
+        },
+        "not": {
+          "detail": "Logical NOT",
+          "documentation": "Logical NOT operator: `not a` returns true if a is falsy"
+        },
+        "in": {
+          "detail": "Membership test",
+          "documentation": "Membership operator: `a in b` returns true if a is contained in array b"
+        }
+      },
+      "snippets": {
+        "conditional": {
+          "detail": "Ternary conditional",
+          "documentation": "Conditional expression: condition ? trueValue : falseValue"
+        },
+        "coalesce": {
+          "detail": "Null coalescing helper",
+          "documentation": "Return the first non-null/undefined value via runtime-allowed helper"
+        },
+        "append": {
+          "detail": "Append value(s) to list",
+          "documentation": "Append one value or a list to an existing list via runtime helper"
+        },
+        "stringTemplate": {
+          "detail": "String concatenation",
+          "documentation": "Concatenate strings and values"
+        },
+        "arrayIndex": {
+          "detail": "Access array element",
+          "documentation": "Access an element in an array by index"
+        },
+        "arrayFilter": {
+          "detail": "Filter array with expression",
+          "documentation": "Filter array using predicate expression"
+        },
+        "objectConstruct": {
+          "detail": "Construct object",
+          "documentation": "Create a new object literal"
+        },
+        "dateNow": {
+          "detail": "Current timestamp",
+          "documentation": "Get current date/time as ISO string via runtime helper"
+        }
+      }
+    },
+    "functions": {
+      "toString": {
+        "params": {
+          "value": "Value to convert"
+        }
+      },
+      "contains": {
+        "params": {
+          "text": "Text to search",
+          "part": "Text to look for"
+        }
+      },
+      "containsCI": {
+        "params": {
+          "text": "Text to search",
+          "part": "Text to look for"
+        }
+      },
+      "notContainsCI": {
+        "params": {
+          "text": "Text to search",
+          "part": "Text to look for"
+        }
+      },
+      "startsWith": {
+        "params": {
+          "text": "Text to check",
+          "prefix": "Expected beginning"
+        }
+      },
+      "endsWith": {
+        "params": {
+          "text": "Text to check",
+          "suffix": "Expected ending"
+        }
+      },
+      "notContains": {
+        "params": {
+          "text": "Text to check",
+          "part": "Text that must not appear"
+        }
+      },
+      "notStartsWith": {
+        "params": {
+          "text": "Text to check",
+          "prefix": "Beginning that must not appear"
+        }
+      },
+      "notEndsWith": {
+        "params": {
+          "text": "Text to check",
+          "suffix": "Ending that must not appear"
+        }
+      },
+      "lower": {
+        "params": {
+          "text": "Text to convert"
+        }
+      },
+      "upper": {
+        "params": {
+          "text": "Text to convert"
+        }
+      },
+      "truncate": {
+        "params": {
+          "text": "Text to shorten",
+          "length": "Maximum number of characters, ending included",
+          "ending": "Added when the text is cut; defaults to \"...\""
+        }
+      },
+      "substring": {
+        "params": {
+          "text": "Source text",
+          "start": "First character, from 0; negative counts from the end",
+          "length": "Number of characters; the rest of the text when left out"
+        }
+      },
+      "append": {
+        "params": {
+          "list": "List to add to",
+          "value": "Value or list of values to add"
+        }
+      },
+      "coalesce": {
+        "params": {
+          "value1": "First candidate value",
+          "value2": "Fallback value",
+          "rest": "More fallbacks"
+        }
+      },
+      "len": {
+        "params": {
+          "value": "Value to measure"
+        }
+      },
+      "string": {
+        "description": "Converts a value to a string",
+        "params": {
+          "value": "The value to convert"
+        }
+      },
+      "length": {
+        "description": "Returns the length of a string",
+        "params": {
+          "str": "The string to measure"
+        }
+      },
+      "substringBefore": {
+        "description": "Returns the substring before the first occurrence of chars",
+        "params": {
+          "str": "The source string",
+          "chars": "The delimiter to search for"
+        }
+      },
+      "substringAfter": {
+        "description": "Returns the substring after the first occurrence of chars",
+        "params": {
+          "str": "The source string",
+          "chars": "The delimiter to search for"
+        }
+      },
+      "uppercase": {
+        "description": "Converts a string to uppercase",
+        "params": {
+          "str": "The string to convert"
+        }
+      },
+      "lowercase": {
+        "description": "Converts a string to lowercase",
+        "params": {
+          "str": "The string to convert"
+        }
+      },
+      "trim": {
+        "description": "Removes leading and trailing whitespace",
+        "params": {
+          "str": "The string to trim"
+        }
+      },
+      "pad": {
+        "description": "Pads a string to the specified width",
+        "params": {
+          "str": "The string to pad",
+          "width": "Target width (negative for left pad)",
+          "char": "Padding character (default: space)"
+        }
+      },
+      "split": {
+        "description": "Splits a string into an array of substrings",
+        "params": {
+          "str": "The string to split",
+          "separator": "The separator pattern",
+          "limit": "Maximum number of splits"
+        }
+      },
+      "join": {
+        "description": "Joins array elements into a string",
+        "params": {
+          "array": "The array to join",
+          "separator": "Separator between elements (default: empty)"
+        }
+      },
+      "replace": {
+        "description": "Replaces occurrences of pattern with replacement",
+        "params": {
+          "str": "The source string",
+          "pattern": "The pattern to find",
+          "replacement": "The replacement text",
+          "limit": "Maximum replacements"
+        }
+      },
+      "match": {
+        "description": "Returns an array of matches for the pattern",
+        "params": {
+          "str": "The string to search",
+          "pattern": "The regex pattern",
+          "limit": "Maximum matches"
+        }
+      },
+      "number": {
+        "description": "Converts a value to a number",
+        "params": {
+          "value": "The value to convert"
+        }
+      },
+      "abs": {
+        "description": "Returns the absolute value",
+        "params": {
+          "number": "The number"
+        }
+      },
+      "floor": {
+        "description": "Rounds down to the nearest integer",
+        "params": {
+          "number": "The number to round"
+        }
+      },
+      "ceil": {
+        "description": "Rounds up to the nearest integer",
+        "params": {
+          "number": "The number to round"
+        }
+      },
+      "round": {
+        "description": "Rounds to the specified precision",
+        "params": {
+          "number": "The number to round",
+          "precision": "Decimal places (default: 0)"
+        }
+      },
+      "power": {
+        "description": "Returns base raised to the power of exponent",
+        "params": {
+          "base": "The base number",
+          "exponent": "The exponent"
+        }
+      },
+      "sqrt": {
+        "description": "Returns the square root",
+        "params": {
+          "number": "The number"
+        }
+      },
+      "random": {
+        "description": "Returns a random number between 0 and 1"
+      },
+      "formatNumber": {
+        "description": "Formats a number using a picture string",
+        "params": {
+          "number": "The number to format",
+          "picture": "Format pattern",
+          "options": "Formatting options"
+        }
+      },
+      "count": {
+        "description": "Returns the number of elements in an array",
+        "params": {
+          "array": "The array to count"
+        }
+      },
+      "sum": {
+        "description": "Returns the sum of numeric array elements",
+        "params": {
+          "array": "Array of numbers"
+        }
+      },
+      "max": {
+        "description": "Returns the maximum value in an array",
+        "params": {
+          "array": "Array of numbers"
+        }
+      },
+      "min": {
+        "description": "Returns the minimum value in an array",
+        "params": {
+          "array": "Array of numbers"
+        }
+      },
+      "average": {
+        "description": "Returns the average of numeric array elements",
+        "params": {
+          "array": "Array of numbers"
+        }
+      },
+      "reverse": {
+        "description": "Reverses the order of array elements",
+        "params": {
+          "array": "The array to reverse"
+        }
+      },
+      "shuffle": {
+        "description": "Randomly shuffles array elements",
+        "params": {
+          "array": "The array to shuffle"
+        }
+      },
+      "sort": {
+        "description": "Sorts array elements",
+        "params": {
+          "array": "The array to sort",
+          "function": "Comparison function"
+        }
+      },
+      "distinct": {
+        "description": "Returns unique values from an array",
+        "params": {
+          "array": "The array to dedupe"
+        }
+      },
+      "zip": {
+        "description": "Zips multiple arrays together",
+        "params": {
+          "arrays": "Arrays to zip"
+        }
+      },
+      "keys": {
+        "description": "Returns an array of object keys",
+        "params": {
+          "object": "The object"
+        }
+      },
+      "lookup": {
+        "description": "Returns the value for a key in an object",
+        "params": {
+          "object": "The object to search",
+          "key": "The key to look up"
+        }
+      },
+      "spread": {
+        "description": "Converts an object to an array of key-value pairs",
+        "params": {
+          "object": "The object to spread"
+        }
+      },
+      "merge": {
+        "description": "Merges an array of objects into a single object",
+        "params": {
+          "array": "Array of objects to merge"
+        }
+      },
+      "sift": {
+        "description": "Filters object properties using a predicate function",
+        "params": {
+          "object": "The object to filter",
+          "function": "Predicate function"
+        }
+      },
+      "each": {
+        "description": "Applies a function to each key-value pair",
+        "params": {
+          "object": "The object to iterate",
+          "function": "Function to apply"
+        }
+      },
+      "boolean": {
+        "description": "Converts a value to boolean",
+        "params": {
+          "value": "The value to convert"
+        }
+      },
+      "not": {
+        "description": "Returns the logical NOT of a value",
+        "params": {
+          "value": "The value to negate"
+        }
+      },
+      "exists": {
+        "description": "Returns true if the value exists (not undefined)",
+        "params": {
+          "value": "The value to check"
+        }
+      },
+      "now": {
+        "description": "Returns the current timestamp in milliseconds or formatted",
+        "params": {
+          "picture": "Format pattern",
+          "timezone": "Timezone"
+        }
+      },
+      "millis": {
+        "description": "Returns current timestamp in milliseconds"
+      },
+      "fromMillis": {
+        "description": "Converts milliseconds to formatted date string",
+        "params": {
+          "millis": "Timestamp in milliseconds",
+          "picture": "Format pattern",
+          "timezone": "Timezone"
+        }
+      },
+      "toMillis": {
+        "description": "Parses a date string to milliseconds",
+        "params": {
+          "timestamp": "Date string to parse",
+          "picture": "Format pattern"
+        }
+      },
+      "map": {
+        "description": "Applies a function to each element and returns a new array",
+        "params": {
+          "array": "The array to map",
+          "function": "Function to apply"
+        }
+      },
+      "filter": {
+        "description": "Filters array elements using a predicate function",
+        "params": {
+          "array": "The array to filter",
+          "function": "Predicate function"
+        }
+      },
+      "reduce": {
+        "description": "Reduces an array to a single value",
+        "params": {
+          "array": "The array to reduce",
+          "function": "Reducer function",
+          "init": "Initial value"
+        }
+      },
+      "single": {
+        "description": "Returns the single matching element or throws error",
+        "params": {
+          "array": "The array to search",
+          "function": "Predicate function"
+        }
+      },
+      "type": {
+        "description": "Returns the type of a value as a string",
+        "params": {
+          "value": "The value to check"
+        }
+      },
+      "assert": {
+        "description": "Throws an error if condition is false",
+        "params": {
+          "condition": "Condition to check",
+          "message": "Error message"
+        }
+      },
+      "error": {
+        "description": "Throws an error with the specified message",
+        "params": {
+          "message": "Error message"
+        }
+      },
+      "eval": {
+        "description": "Evaluates a JSONata expression string",
+        "params": {
+          "expr": "Expression to evaluate",
+          "context": "Evaluation context"
+        }
+      },
+      "uuid": {
+        "description": "Generates a UUID v4"
+      },
+      "encodeUrl": {
+        "description": "URL encodes a string",
+        "params": {
+          "str": "String to encode"
+        }
+      },
+      "decodeUrl": {
+        "description": "URL decodes a string",
+        "params": {
+          "str": "String to decode"
+        }
+      },
+      "base64encode": {
+        "description": "Base64 encodes a string",
+        "params": {
+          "str": "String to encode"
+        }
+      },
+      "base64decode": {
+        "description": "Base64 decodes a string",
+        "params": {
+          "str": "Base64 string to decode"
+        }
+      }
+    },
+    "hover": {
+      "examples": "Examples:",
+      "optional": "(optional)",
+      "returns": "Returns:",
+      "parameters": "Parameters:",
+      "properties": "Properties:",
+      "payload": {
+        "summary": "Workflow input data (trigger payload).",
+        "usage": "Access fields with dot notation: `payload.fieldName`",
+        "unavailable": "**payload** is not available in this context.",
+        "useEvent": "Use `event.payload` instead."
+      },
+      "event": {
+        "summary": "Incoming trigger event.",
+        "usage": "Source payload is at `event.payload`."
+      },
+      "vars": {
+        "summary": "Workflow variables set by previous steps.",
+        "usage": "Each step with `saveAs` creates a variable accessible here."
+      },
+      "meta": {
+        "state": "Current workflow state",
+        "traceId": "Trace identifier",
+        "summary": "Workflow metadata."
+      },
+      "error": {
+        "summary": "The error caught by this try/catch.",
+        "onlyInCatch": "(only available in catch blocks)",
+        "object": "The caught error object."
+      },
+      "forEach": {
+        "item": "Current item in forEach loop.",
+        "index": "Current index in forEach loop (0-based)."
+      },
+      "items": "Items:",
+      "values": "Values:",
+      "operators": {
+        "and": {
+          "summary": "Logical AND operator.",
+          "usage": "`a and b` returns `true` if both `a` and `b` are truthy."
+        },
+        "or": {
+          "summary": "Logical OR operator.",
+          "usage": "`a or b` returns `true` if either `a` or `b` is truthy."
+        },
+        "not": {
+          "summary": "Logical NOT operator.",
+          "usage": "`not a` returns `true` if `a` is falsy."
+        },
+        "in": {
+          "summary": "Membership operator.",
+          "usage": "`a in b` returns `true` if `a` is contained in array `b`."
+        }
+      },
+      "literals": {
+        "true": "Boolean literal representing truth.",
+        "false": "Boolean literal representing falsehood.",
+        "null": "Null literal representing absence of a value."
+      }
+    },
+    "diagnostics": {
+      "unexpectedClosingBracket": "Unexpected closing bracket '{{bracket}}'",
+      "mismatchedBrackets": "Mismatched brackets: expected '{{expected}}' but found '{{found}}'",
+      "unclosedBracket": "Unclosed bracket '{{bracket}}'",
+      "unterminatedString": "Unterminated string literal",
+      "unknownFunction": "Unknown function '{{name}}'",
+      "unknownFunctionSuggestion": "Unknown function '{{name}}'. Did you mean '{{suggestion}}'?",
+      "unexpectedCharacter": "Unexpected character '{{character}}'",
+      "unknownIdentifierSuggestion": "Unknown identifier '{{name}}'. Did you mean '{{suggestion}}'?",
+      "pathNotFound": "Path '{{path}}' not found in schema"
     }
   },
   "sourceDataTree": {
