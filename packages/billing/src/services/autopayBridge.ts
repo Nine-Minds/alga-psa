@@ -1,3 +1,4 @@
+import type { AutopayOverviewResult } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
 import { loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
 import { ownerPermitsDirectAutopay, resolveInvoiceCollectionOwner } from './invoiceCollectionOwner';
@@ -55,10 +56,11 @@ export async function removeSavedPaymentMethod(tenantId: string, paymentMethodId
   return true;
 }
 
-export async function getAutopayProfileOverview(tenantId: string, billingProfileId: string): Promise<Record<string, unknown> | null> {
+export async function getAutopayProfileOverview(tenantId: string, billingProfileId: string): Promise<AutopayOverviewResult | null> {
   const ee = await loadEnterpriseAutopay();
-  if (!ee?.AutopayService) return null;
-  return (await ee.AutopayService.create(tenantId)).getProfileOverview(billingProfileId);
+  if (!ee?.AutopayService) return { enabled: false, status: 'unavailable' };
+  const service: { getProfileOverview(id: string): Promise<AutopayOverviewResult | null> } = await ee.AutopayService.create(tenantId);
+  return service.getProfileOverview(billingProfileId);
 }
 
 export async function enrollBillingProfileAutopay(tenantId: string, billingProfileId: string, paymentMethodId: string, authorization: Record<string, unknown>): Promise<boolean> {

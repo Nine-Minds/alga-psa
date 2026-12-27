@@ -15,7 +15,7 @@ import {
 import { removeInvoiceCopyRecipientsForProfile } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import type { PaymentTerm } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { listPaymentTerms, findPaymentTerm, resolveTenantDefaultPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
-import { listPaymentMethods } from '@alga-psa/shared/billingClients/billingProfilePayments';
+import { isMissingPaymentRelation, listPaymentMethods, PAYMENT_METHODS_TABLE } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import {
   isPreferredPaymentMethod,
   normalizePreferredPaymentMethod,
@@ -27,7 +27,9 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { assertMspPermission } from '../lib/authHelpers';
+import logger from '@alga-psa/core/logger';
+import type { AutopayOverviewResult } from '@alga-psa/types';
+import { assertMspPermission, hasMspPermission } from '../lib/authHelpers';
 import { disableBillingProfileAutopay, enrollBillingProfileAutopay, getAutopayProfileOverview, startSavedPaymentMethodSetup } from '../lib/autopayBridge';
 import { headers } from 'next/headers';
 
@@ -141,12 +143,28 @@ export const getClientBillingProfiles = withAuth(async (
   }
 });
 
-export const getClientAutopaySettings = withAuth(async (user, { tenant }, clientId: string, billingProfileId: string) => {
-  await assertMspPermission(user, 'billing', 'read', 'Permission denied: Cannot read auto-pay settings');
-  const { knex } = await createTenantKnex();
-  const profile = await tenantDb(knex, tenant).table('client_billing_profiles').where({ client_id: clientId, billing_profile_id: billingProfileId }).first();
-  if (!profile) throw new Error('Billing profile not found');
-  return await getAutopayProfileOverview(tenant, billingProfileId);
+export const getClientAutopaySettings = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  billingProfileId: string,
+): Promise<AutopayOverviewResult | ClientBillingProfileActionError> => {
+  try {
+    if (!await hasMspPermission(user, 'billing', 'read')) {
+      return permissionError('You do not have permission to read auto-pay settings.', 'msp/clients:clientAutopay.readDenied');
+    }
+    const { knex } = await createTenantKnex();
+    const profile = await tenantDb(knex, tenant).table('client_billing_profiles')
+      .where({ client_id: clientId, billing_profile_id: billingProfileId }).first();
+    if (profile) {
+      const overview = await getAutopayProfileOverview(tenant, billingProfileId);
+      if (overview) return overview;
+    }
+    return actionError('That billing profile does not belong to this client.', 'msp/clients:errors.billingProfile.notThisClient');
+  } catch (error) {
+    logger.error('[ClientBillingProfiles] Failed to load auto-pay settings', { tenant, clientId, billingProfileId, error });
+    return actionError('Could not load auto-pay settings. Please try again.', 'msp/clients:clientAutopay.loadError');
+  }
 });
 
 export const startClientAutopaySetup = withAuth(async (user, { tenant }, clientId: string, billingProfileId: string) => {
@@ -835,6 +853,7 @@ export const getClientBillingProfileCardOnFile = withAuth(async (
       };
     });
   } catch (error) {
+    if (isMissingPaymentRelation(error, PAYMENT_METHODS_TABLE)) return null;
     const expected = billingProfileActionErrorFrom(error);
     if (expected) return expected;
     throw error;

@@ -1436,6 +1436,9 @@
     "loadErrorDescription": "Could not load notes. Please try again."
   },
   "clientAutopay": {
+    "readDenied": "You do not have permission to read auto-pay settings.",
+    "loadError": "Could not load auto-pay settings. Please try again.",
+    "updateError": "Could not update auto-pay settings. Please try again.",
     "setupLinkTitle": "Card setup link",
     "setupLinkFallback": "Copy this link to share it with your client.",
     "unknownUser": "Unknown user",

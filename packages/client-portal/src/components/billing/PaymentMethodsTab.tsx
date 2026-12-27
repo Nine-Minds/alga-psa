@@ -8,6 +8,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useSearchParams } from 'next/navigation';
+import type { AutopayOverview } from '@alga-psa/types';
 import { getErrorMessage, isActionMessageError, isActionPermissionError, UserFacingError, userFacingErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { getPortalBillingProfiles } from '../../actions/client-portal-actions/client-billing-segments';
 import { disableClientPortalAutopay, enrollClientPortalAutopay, getClientPortalAutopayProfile, getPaymentMethods, removePaymentMethod, setDefaultPaymentMethod, startClientPortalCardSetup } from '../../actions';
@@ -16,10 +17,9 @@ import AlgaPayPaymentMethodsPanel, {
 } from './AlgaPayPaymentMethodsPanel';
 
 type Profile = { billingProfileId: string; name: string; isDefault: boolean };
-type Overview = { enabled: boolean; consentText: string; consentTextVersion: string; enrollment: null | { is_enabled: boolean; payment_method_id: string; authorized_at: string }; methods: Array<{ payment_method_id: string; brand: string | null; last4: string; exp_month: string; exp_year: string; status: string }>; chargeableMethods: Array<{ payment_method_id: string; brand: string | null; last4: string; exp_month: string; exp_year: string; status: string }> };
 const actionError = (value: unknown) => isActionMessageError(value) || isActionPermissionError(value);
 // LEVERAGE: pattern autopay-default-method — keep stale enrollment ids out of the chargeable card picker.
-const defaultChargeableMethod = (enrollmentMethodId: string | undefined, chargeableMethods: Overview['chargeableMethods']) =>
+const defaultChargeableMethod = (enrollmentMethodId: string | undefined, chargeableMethods: AutopayOverview['chargeableMethods']) =>
   chargeableMethods.find(method => method.payment_method_id === enrollmentMethodId)?.payment_method_id
     ?? chargeableMethods[0]?.payment_method_id
     ?? '';
@@ -29,7 +29,7 @@ export default function PaymentMethodsTab() {
   const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
   const search = useSearchParams();
   const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [overviews, setOverviews] = useState<Record<string, Overview>>({});
+  const [overviews, setOverviews] = useState<Record<string, AutopayOverview>>({});
   const [methods, setMethods] = useState<any[]>([]);
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [consented, setConsented] = useState<Record<string, boolean>>({});
@@ -57,10 +57,16 @@ export default function PaymentMethodsTab() {
       const list = profileResult as Profile[];
       setProfiles(list); setMethods(methodResult as any[]);
       const values = await Promise.all(list.map(async p => [p.billingProfileId, await getClientPortalAutopayProfile(p.billingProfileId)] as const));
-      const mapped: Record<string, Overview> = {};
-      for (const [id, value] of values) if (!actionError(value) && value) mapped[id] = value as Overview;
+      const mapped: Record<string, AutopayOverview> = {};
+      for (const [id, value] of values) {
+        if (isActionMessageError(value) || isActionPermissionError(value)) {
+          setMessage(getErrorMessage(value));
+          continue;
+        }
+        if (value?.enabled) mapped[id] = value;
+      }
       setOverviews(mapped);
-      setSelected(Object.fromEntries(Object.entries(mapped).map(([id, info]) => [id, defaultChargeableMethod(info.enrollment?.payment_method_id, info.chargeableMethods)])));
+      setSelected(Object.fromEntries(Object.entries(mapped).map(([id, info]) => [id, defaultChargeableMethod(info.enrollment?.payment_method_id ?? undefined, info.chargeableMethods)])));
     } finally {
       setLoading(false);
     }
@@ -111,10 +117,6 @@ export default function PaymentMethodsTab() {
         (!algaPayState.resolved ||
           (algaPayState.available && algaPayState.coveredProfileIds.includes(profile.billingProfileId)));
       if (!info) {
-        if (coveredByAlgaPay) return null;
-        return <Card key={profile.billingProfileId} className="p-5"><p className="text-sm text-muted-foreground">{text('autopay.profileUnavailable', 'Payment method and auto-pay settings are unavailable for this billing profile.')}</p></Card>;
-      }
-      if (!info.enabled) {
         if (coveredByAlgaPay) return null;
         return <Card key={profile.billingProfileId} className="p-5"><p className="text-sm text-muted-foreground">{text('autopay.profileUnavailable', 'Payment method and auto-pay settings are unavailable for this billing profile.')}</p></Card>;
       }

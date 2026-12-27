@@ -12,6 +12,8 @@ import type { IUserWithRoles } from '@alga-psa/types';
 import { actionError, type ActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import {
   clearDefaultPaymentMethod,
+  isMissingPaymentRelation,
+  PAYMENT_METHODS_TABLE,
   listPaymentMethods,
   resolvePaymentBillingProfileId,
 } from '@alga-psa/shared/billingClients/billingProfilePayments';
@@ -395,6 +397,9 @@ export const getPaymentMethods = withAuth(async (
       profiles.map((profile: any) => [profile.billing_profile_id, profile.name]),
     );
     return visible.map((row) => ({ ...row, profileName: nameById.get(row.billing_profile_id) ?? null }));
+  }).catch((error: unknown) => {
+    if (isMissingPaymentRelation(error, PAYMENT_METHODS_TABLE)) return [];
+    throw error;
   });
 
   return methods.map((method): PaymentMethod => ({
