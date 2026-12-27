@@ -15,7 +15,7 @@ import {
 } from '@alga-psa/email/branding';
 import { backfillDerivedTemplatesForTenant } from '@alga-psa/email/backfillDerivedTemplates';
 import { renderResolvedQuoteEmail, resolveQuoteEmail } from '../../../../packages/billing/src/lib/quoteEmailRendering';
-import { getTemplate as quoteEmailTemplate } from '../../../migrations/utils/templates/email/quotes/quoteEmail.cjs';
+import { priorSystemBodiesFor } from '../../../../packages/email/src/priorSystemBodies';
 
 /**
  * Which template row an email is rendered with, against the real tables. A client template and
@@ -96,19 +96,24 @@ describe('email template lookup (integration)', () => {
     const TARGET = resolveEmailPalette({ primary: '#aa2200', secondary: '#112233' });
     const BRANDING = { logoUrl: '/api/documents/view/logo', clientName: 'RightPath Consulting' };
     const decorate = () => decoratorFor(resolveBrandDecoration({ logo: { variant: 'default' } }, BRANDING, true, TARGET));
-    const bodyOf = (reviewLink: boolean) => {
-      const translation = quoteEmailTemplate({ reviewLink }).translations.find((t: any) => t.language === 'en')!;
-      return { subject: translation.subject, html_content: translation.htmlContent, text_content: translation.textContent };
+    /**
+     * The body RightPath-era copies hold: the system quote-email (en) as of 2026-09-28 (abb7911e35),
+     * read from the prior-body catalogue, so this test also proves the catalogue carries it.
+     */
+    const rightPathEraBody = () => {
+      const found = priorSystemBodiesFor('quote-email', 'en').find((b) => b.label.endsWith('abb7911e35'));
+      if (!found) throw new Error('catalogue has no quote-email en body for abb7911e35');
+      return { subject: found.subject, html_content: found.html_content, text_content: found.text_content };
     };
 
     /** A RightPath-shaped tenant: branded before the review link existed, palette and logo applied. */
     async function rightPathTenant() {
       const { db, customize, tenant } = await freshTenant();
-      const branded = (body: ReturnType<typeof bodyOf>) => ({
+      const branded = (body: ReturnType<typeof rightPathEraBody>) => ({
         ...body,
         html_content: decorate()!(applyEmailPalette(body.html_content, STOCK_EMAIL_PALETTE, TARGET)),
       });
-      const old = branded(bodyOf(false));
+      const old = branded(rightPathEraBody());
       await testDb('tenant_settings').insert({
         tenant,
         settings: JSON.stringify({
@@ -144,7 +149,11 @@ describe('email template lookup (integration)', () => {
         quoteReviewLink: 'https://portal.example.com/quote/token123',
         hasPortalAccess: true,
       });
-      expect(rendered.html).toContain('https://portal.example.com/quote/token123');
+      expect(rendered.html).toContain('https://portal.example.com/quote/token123'); // the review link CTA
+      expect(stored.derived_from_system_id).toBeTruthy();
+      expect(stored.derived_palette).toBeTruthy();
+      expect(stored.derived_decoration).toBeTruthy();
+      expect((await lookupEmailTemplate(db, 'quote-email', 'en'))?.source).toBe('tenant-derived');
       expect(rendered.html).toContain('https://portal.example.com/client-portal/billing');
       expect(rendered.html).toContain('#aa2200');
     });
