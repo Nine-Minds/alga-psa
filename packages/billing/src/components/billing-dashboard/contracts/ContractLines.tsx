@@ -335,11 +335,6 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
   // Set when a save was refused because the line changed underneath the editor.
   const [conflictLineId, setConflictLineId] = useState<string | null>(null);
   const [expandedLines, setExpandedLines] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    if (!focusContractLineId || !contractLines.some((line) => line.contract_line_id === focusContractLineId)) return;
-    setExpandedLines((current) => ({ ...current, [focusContractLineId]: true }));
-    requestAnimationFrame(() => document.getElementById(`contract-line-card-${focusContractLineId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-  }, [contractLines, focusContractLineId]);
   const [lineServices, setLineServices] = useState<Record<string, ServiceConfiguration[]>>({});
   const [loadingServices, setLoadingServices] = useState<Record<string, boolean>>({});
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -605,6 +600,16 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       setLoadingServices(prev => ({ ...prev, [contractLineId]: false }));
     }
   };
+
+  // Use the current roster cache without reapplying URL focus when the cache changes.
+  const loadServicesForLineRef = useRef(loadServicesForLine);
+  loadServicesForLineRef.current = loadServicesForLine;
+  useEffect(() => {
+    if (!focusContractLineId || !contractLines.some((line) => line.contract_line_id === focusContractLineId)) return;
+    setExpandedLines((current) => ({ ...current, [focusContractLineId]: true }));
+    void loadServicesForLineRef.current(focusContractLineId);
+    requestAnimationFrame(() => document.getElementById(`contract-line-card-${focusContractLineId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  }, [contractLines, focusContractLineId]);
 
   const toggleExpand = async (contractLineId: string) => {
     const isExpanded = expandedLines[contractLineId];

@@ -286,9 +286,10 @@ const availableServices = [
   },
 ];
 
-const renderContractLines = (clientId: string | null = null) => render(
+const renderContractLines = (clientId: string | null = null, focusContractLineId?: string) => render(
   <ContractLines
     clientId={clientId}
+    focusContractLineId={focusContractLineId}
     contract={{
       contract_id: 'contract-1',
       contract_name: 'Managed Services',
@@ -336,6 +337,30 @@ describe('contract line service membership editing', () => {
     actionMocks.updateConfiguration.mockResolvedValue(true);
     actionMocks.updateContractLine.mockResolvedValue({ contract_line_id: 'line-1' });
     actionMocks.upsertBucketConfiguration.mockResolvedValue(true);
+  });
+
+  it('loads the service roster and effective hourly rate when a link focuses the line', async () => {
+    const [line] = await actionMocks.getDetailedContractLines();
+    actionMocks.getDetailedContractLines.mockResolvedValue([{ ...line, contract_line_type: 'Hourly' }]);
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([{
+      ...existingServiceConfiguration,
+      service: { ...existingServiceConfiguration.service, billing_method: 'hourly' },
+      configuration: { ...existingServiceConfiguration.configuration, configuration_type: 'Hourly', custom_rate: null },
+      typeConfig: { hourly_rate: null },
+      effective_hourly_rate: 12500,
+    }]);
+
+    const scrollFrame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+    try {
+      renderContractLines(null, 'line-1');
+
+      expect(await screen.findByText('Services (1)')).toBeTruthy();
+      expect(screen.getByText('Existing service')).toBeTruthy();
+      expect(screen.getByText('$125.00')).toBeTruthy();
+      expect(actionMocks.getContractLineServicesWithConfigurations).toHaveBeenCalledExactlyOnceWith('line-1', 'live');
+    } finally {
+      scrollFrame.mockRestore();
+    }
   });
 
   it.each(['failed', 'forbidden', 'loading'].flatMap((state) =>
