@@ -16,6 +16,7 @@ import { registerEmailConversationKind } from '../../lib/conversations/registerE
 import { exportTenantData } from '../../lib/tenant-management/tenant-export';
 import { exportTenantData as exportTenantDataActivity } from '../../../../temporal-workflows/src/activities/tenant-export-activities';
 import { startSmtpCapture, type SmtpCapture } from './helpers/smtpCapture';
+import emailConversationStorageMigration from '../../../migrations/20261227172835_create_email_conversation_storage.cjs';
 
 const harness = vi.hoisted(() => {
   process.env.EDITION = 'enterprise';
@@ -314,6 +315,7 @@ describe('S21 email conversation admission and storage', () => {
       await addEmailConversationCorrespondents(trx, pro.tenant, second.conversationId, ['Other@example.test']);
       await addEmailConversationCorrespondents(trx, neighbour.tenant, kept.conversationId, ['Vendor@example.test']);
     });
+    await db.transaction((trx) => emailConversationStorageMigration.up(trx));
     await expect(app.transaction((trx) => addEmailConversationCorrespondents(
       trx, pro.tenant, kept.conversationId, ['outsider@example.test'],
     ))).rejects.toThrow(/email_conversation_correspondents_channel_fk/);
