@@ -83,12 +83,12 @@ export const PROJECT_PHASE_RECORD_SOURCE: RedactableRecordSource = recordSourceF
 
 export const PROJECT_STATUS_MAPPING_SOURCE: RedactableRecordSource = {
   resource: ['project_status_mappings'],
-  identifier: ids('project_status_mapping_id', 'project_status_mappings.project_status_mapping_id'),
+  identifier: ids('mapping_id', 'project_status_mapping_id', 'project_status_mappings.project_status_mapping_id'),
   fields: {},
   derived: {
-    status_name: ids('custom_name', 'status_id', 'statuses', 'statuses.name', 'standard_status_id', 'standard_statuses', 'standard_statuses.name'),
-    name: ids('custom_name', 'status_id', 'statuses', 'statuses.name', 'standard_status_id', 'standard_statuses', 'standard_statuses.name'),
-    is_closed: ids('status_id', 'statuses', 'standard_status_id', 'standard_statuses'),
+    status_name: ids('custom_name', 'status_id', 'statuses', 'statuses.name', 'status', 'status.name', 'standard_status_id', 'standard_statuses', 'standard_statuses.name', 'standard_status', 'standard_status.name'),
+    name: ids('status_name', 'custom_name', 'status_id', 'statuses', 'statuses.name', 'status', 'status.name', 'standard_status_id', 'standard_statuses', 'standard_statuses.name', 'standard_status', 'standard_status.name'),
+    is_closed: ids('status_id', 'statuses', 'statuses.is_closed', 'status', 'status.is_closed', 'standard_status_id', 'standard_statuses', 'standard_statuses.is_closed', 'standard_status', 'standard_status.is_closed'),
   },
 };
 

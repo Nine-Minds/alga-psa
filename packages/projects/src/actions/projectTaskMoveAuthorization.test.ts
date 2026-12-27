@@ -58,8 +58,9 @@ vi.mock('../models/projectTask', () => ({ default: {
   getTaskById: async () => ({ ...state.task }),
   getTaskTicketLinks: async () => [],
 } }));
-vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) => {
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) => {
     if (action === 'update') state.projectChecks.push(project.project_id ?? '');
     return action === 'read' ? { allowed: true, redactedFields: [] } : state.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] };
   },

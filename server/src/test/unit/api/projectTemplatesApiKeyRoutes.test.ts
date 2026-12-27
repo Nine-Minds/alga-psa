@@ -25,6 +25,8 @@ const h = vi.hoisted(() => {
       /** Identity the mocked `withAuth` actions see; only set by the API-key bridge. */
       apiKeyUser: null as unknown,
       keyValid: true,
+      product: 'psa' as 'psa' | 'algadesk' | 'co_managed',
+      actionCalls: 0,
       listFilters: undefined as unknown,
       createdFrom: undefined as unknown,
       applied: undefined as unknown,
@@ -44,6 +46,10 @@ vi.mock('@alga-psa/auth', () => ({
   },
 }));
 
+vi.mock('@/lib/productAccess', async (original) => ({
+  ...await original<typeof import('@/lib/productAccess')>(),
+  getTenantProduct: async () => h.state.product,
+}));
 vi.mock('@/lib/api/middleware/apiAuthMiddleware', () => ({
   authenticateApiKeyRequest: async (req: Request) => {
     if (!h.state.keyValid) {
@@ -58,6 +64,7 @@ vi.mock('@/lib/api/middleware/apiAuthMiddleware', () => ({
 vi.mock('@alga-psa/projects/actions/projectTemplateActions', () => {
   // Stands in for the real `withAuth` wrapper: no resolvable caller -> throw.
   const requireUser = () => {
+    h.state.actionCalls++;
     if (!h.state.apiKeyUser) {
       throw new h.AuthenticationError();
     }
@@ -144,6 +151,8 @@ beforeEach(() => {
   vi.resetModules();
   h.state.apiKeyUser = null;
   h.state.keyValid = true;
+  h.state.product = 'psa';
+  h.state.actionCalls = 0;
   h.state.listFilters = undefined;
   h.state.createdFrom = undefined;
   h.state.applied = undefined;
@@ -189,5 +198,61 @@ describe('project template routes without any identity', () => {
 
     expect(status).toBe(401);
     expect(body.error).toMatch(/Unauthorized/);
+  });
+});
+
+describe('T014 project template product entitlement', () => {
+  const headers = { ...API_KEY_HEADERS, 'content-type': 'application/json' };
+  const prefix = 'http://localhost/api/projects/templates';
+  const params = { params: { templateId: 'template-1' } };
+
+  const routes = {
+    list: () => listTemplates(headers),
+    create: () => createTemplate(headers),
+    apply: () => applyTemplateRoute(headers),
+    categories: async () => (await import('../../../app/api/projects/templates/categories/route')).GET(
+      request(`${prefix}/categories`, { headers }),
+    ),
+    detail: async () => (await import('../../../app/api/projects/templates/[templateId]/route')).GET(
+      request(`${prefix}/template-1`, { headers }), params,
+    ),
+    update: async () => (await import('../../../app/api/projects/templates/[templateId]/route')).PATCH(
+      request(`${prefix}/template-1`, { method: 'PATCH', headers, body: JSON.stringify({ template_name: 'Updated' }) }), params,
+    ),
+    delete: async () => (await import('../../../app/api/projects/templates/[templateId]/route')).DELETE(
+      request(`${prefix}/template-1`, { method: 'DELETE', headers }), params,
+    ),
+    duplicate: async () => (await import('../../../app/api/projects/templates/[templateId]/duplicate/route')).POST(
+      request(`${prefix}/template-1/duplicate`, { method: 'POST', headers }), params,
+    ),
+  };
+
+  it.each(Object.entries(routes))('%s checks entitlement before entering the action', async (_name, route) => {
+    for (const product of ['algadesk', 'co_managed'] as const) {
+      h.state.product = product;
+      const result = await route();
+      expect(result.status).toBe(403);
+      const body = result instanceof Response ? await result.json() : result.body;
+      expect(body).toMatchObject({ error: { code: 'PRODUCT_ACCESS_DENIED' } });
+      expect(h.state.actionCalls).toBe(0);
+    }
+
+    h.state.product = 'psa';
+    const result = await route();
+    expect(result.status).toBeGreaterThanOrEqual(200);
+    expect(result.status).toBeLessThan(300);
+    expect(h.state.actionCalls).toBe(1);
+  });
+
+  it('keeps PSA asset and shared AlgaDesk client bridge routes available', async () => {
+    const { runWithApiKeyOrSession } = await import('@/lib/api/middleware/runWithApiKeyOrSession');
+    const action = vi.fn(async () => 'allowed');
+    const asset = request('http://localhost/api/v1/assets/asset-1/notes', { headers });
+    const client = request('http://localhost/api/v1/clients/client-1/notes', { headers });
+    await expect(runWithApiKeyOrSession(asset, action)).resolves.toBe('allowed');
+    h.state.product = 'algadesk';
+    await expect(runWithApiKeyOrSession(client, action)).resolves.toBe('allowed');
+    await expect(runWithApiKeyOrSession(asset, action)).rejects.toMatchObject({ code: 'PRODUCT_ACCESS_DENIED' });
+    expect(action).toHaveBeenCalledTimes(2);
   });
 });

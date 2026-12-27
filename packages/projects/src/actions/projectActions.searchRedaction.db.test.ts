@@ -23,8 +23,9 @@ vi.mock('@alga-psa/auth', () => ({
   withOptionalAuth: (fn: any) => (...args: unknown[]) => fn(testState.user, { tenant: testState.tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
-vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async () => async (project: { project_id?: string }) => testState.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] },
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async () => async (project: { project_id?: string }) => testState.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] },
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(async () => undefined) }));
 

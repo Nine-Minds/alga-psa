@@ -117,6 +117,7 @@ export async function authorizeApiResource(input: {
   resource: string;
   action: string;
   recordContext: AuthorizationRecord;
+  projectionSource?: RedactableRecordSource;
 }): Promise<boolean> {
   const kernel = await getAuthorizationKernel();
   const requestCache = new RequestLocalAuthorizationCache();
@@ -133,7 +134,10 @@ export async function authorizeApiResource(input: {
   const decision = input.action === 'read'
     ? await kernel.authorizeResource(evaluation)
     : await kernel.authorizeMutation(evaluation);
-  return decision.allowed;
+  if (!decision.allowed) return false;
+  if (!input.projectionSource) return true;
+  const policy = createRecordProjectionPolicy(decision.redactedFields ?? [], input.projectionSource);
+  return policy.project({}, input.projectionSource) !== null;
 }
 
 /**

@@ -3,13 +3,23 @@
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 
-import { assertProjectCreateAllowed } from '../lib/projectReadAuthorization';
+import {
+  createRecordProjectionPolicy,
+  PROJECT_RECORD_SOURCE,
+  PROJECT_PHASE_RECORD_SOURCE,
+  PROJECT_TASK_RECORD_SOURCE,
+  PROJECT_STATUS_MAPPING_SOURCE,
+  PROJECT_TASK_CHECKLIST_ITEM_SOURCE,
+} from '@alga-psa/authorization/recordProjectionDescriptors';
+import { isProjectChildFieldRedacted } from '../lib/projectReadProjection';
+import { assertProjectActionAllowed, assertProjectCreateAllowed } from '../lib/projectReadAuthorization';
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type {
   DependencyType,
+  IProjectPhase,
   IProjectTemplate,
   IProjectTemplateChecklistItem,
   IProjectTemplateDependency,
@@ -220,14 +230,10 @@ export const createTemplateFromProject = withAuth(async (
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
     await checkPermission(user, 'project', 'create', trx);
 
-    // Verify project exists and user has access
-    const project = await tenantScopedTable(trx, 'projects', tenant)
-      .where({ project_id: projectId })
-      .first();
-
-    if (!project) {
-      throw new Error('Project not found');
-    }
+    const { project: source, redactedFields } = await assertProjectActionAllowed(trx, tenant, user, projectId, 'read');
+    const policy = createRecordProjectionPolicy(redactedFields, PROJECT_RECORD_SOURCE);
+    const project = policy.project(source, PROJECT_RECORD_SOURCE);
+    if (!project) throw new Error('Project not found');
 
     // Create template
     const [template] = await tenantScopedTable(trx, 'project_templates', tenant)
@@ -249,9 +255,13 @@ export const createTemplateFromProject = withAuth(async (
     let phases: any[] = [];
 
     if (copyOptions.copyPhases) {
-      phases = await tenantScopedTable(trx, 'project_phases', tenant)
+      const sourcePhases: IProjectPhase[] = await tenantScopedTable(trx, 'project_phases', tenant)
         .where({ project_id: projectId })
         .orderBy('order_key');
+      phases = sourcePhases.flatMap(row => {
+        const phase = policy.project(row, PROJECT_PHASE_RECORD_SOURCE);
+        return phase?.project_id && phase.phase_name ? [phase] : [];
+      });
 
       for (const phase of phases) {
       // Calculate duration_days from phase dates if available
@@ -293,7 +303,11 @@ export const createTemplateFromProject = withAuth(async (
     const statusMappings = await tenantScopedTable(trx, 'project_status_mappings', tenant)
       .where({ project_id: projectId });
 
-    for (const mapping of statusMappings) {
+    for (const row of statusMappings) {
+      const mapping = policy.project(row, PROJECT_STATUS_MAPPING_SOURCE);
+      if (!mapping?.project_id || (row.phase_id && (!mapping.phase_id || (copyOptions.copyPhases && !phaseMap.has(mapping.phase_id))))) continue;
+      if (!policy.readable('status_name', PROJECT_STATUS_MAPPING_SOURCE)) continue;
+
       const templatePhaseId = mapping.phase_id
         ? phaseMap.get(mapping.phase_id) ?? null
         : null;
@@ -340,7 +354,10 @@ export const createTemplateFromProject = withAuth(async (
 
     const taskMap = new Map<string, string>(); // old_task_id → template_task_id
 
-    for (const task of tasks) {
+    for (const row of tasks) {
+      // Null is the database representation for omitted optional task fields.
+      const task = policy.project(row, PROJECT_TASK_RECORD_SOURCE);
+      if (!task?.phase_id || !task.task_name) continue;
       const templatePhaseId = phaseMap.get(task.phase_id);
       if (!templatePhaseId) continue;
 
@@ -370,7 +387,7 @@ export const createTemplateFromProject = withAuth(async (
           task_name: task.task_name,
           // Preserve both description formats verbatim.
           description: task.description || null,
-          description_rich_text: task.description_rich_text || null,
+          description_rich_text: policy.readable('description', PROJECT_TASK_RECORD_SOURCE) ? task.description_rich_text || null : null,
           estimated_hours: task.estimated_hours,
           task_type_key: task.task_type_key,
           priority_id: task.priority_id,
@@ -384,11 +401,17 @@ export const createTemplateFromProject = withAuth(async (
         })
         .returning('*');
 
-      await associateCopiedTaskDescriptionImages(trx, tenant, user, templateTask.template_task_id, task, 'template', undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
+      await associateCopiedTaskDescriptionImages(trx, tenant, user, templateTask.template_task_id, {
+        description: templateTask.description,
+        description_rich_text: templateTask.description_rich_text,
+      }, 'template', undefined, { identify: () => resolveMeetingDocumentBrowserActor(user, tenant) });
       taskMap.set(task.task_id, templateTask.template_task_id);
 
       // Copy additional agents from task_resources if enabled
-      if (copyOptions.copyAssignments) {
+      if (copyOptions.copyAssignments &&
+          policy.readable('assigned_to', PROJECT_TASK_RECORD_SOURCE) &&
+          !isProjectChildFieldRedacted(redactedFields, 'task_resources', 'additional_user_id') &&
+          !isProjectChildFieldRedacted(redactedFields, 'task_resources', 'task_id')) {
         // Note: Primary assignment (assigned_to) is already copied via the task insert above
 
         // Copy additional agents from task_resources
@@ -415,7 +438,10 @@ export const createTemplateFromProject = withAuth(async (
       const dependencies = await tenantScopedTable(trx, 'project_task_dependencies', tenant)
         .whereIn('predecessor_task_id', taskIds);
 
+      const dependencyFieldHidden = (field: string) =>
+        isProjectChildFieldRedacted(redactedFields, 'project_task_dependencies', field);
       for (const dep of dependencies) {
+        if (['dependency_id', 'predecessor_task_id', 'successor_task_id', 'dependency_type'].some(dependencyFieldHidden)) continue;
         const newPredecessorId = taskMap.get(dep.predecessor_task_id);
         const newSuccessorId = taskMap.get(dep.successor_task_id);
 
@@ -427,8 +453,8 @@ export const createTemplateFromProject = withAuth(async (
               predecessor_task_id: newPredecessorId,
               successor_task_id: newSuccessorId,
               dependency_type: dep.dependency_type,
-              lead_lag_days: dep.lead_lag_days || 0,
-              notes: dep.notes
+              lead_lag_days: dependencyFieldHidden('lead_lag_days') ? 0 : dep.lead_lag_days || 0,
+              notes: dependencyFieldHidden('notes') ? null : dep.notes
             });
         }
       }
@@ -438,7 +464,9 @@ export const createTemplateFromProject = withAuth(async (
         const checklists = await tenantScopedTable(trx, 'task_checklist_items', tenant)
           .whereIn('task_id', taskIds);
 
-        for (const item of checklists) {
+        for (const row of checklists) {
+          const item = policy.project(row, PROJECT_TASK_CHECKLIST_ITEM_SOURCE);
+          if (!item?.task_id || !item.item_name || item.order_number == null) continue;
           const newTaskId = taskMap.get(item.task_id);
 
           if (newTaskId) {

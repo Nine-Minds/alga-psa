@@ -21,8 +21,9 @@ vi.mock('@alga-psa/auth', () => ({
   withOptionalAuth: (fn: any) => (...args: unknown[]) => fn(actionState.user, { tenant: actionState.tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
-vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) => ({
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) => ({
     allowed: true,
     redactedFields: action === 'update' ? actionState.redactions.get(project.project_id ?? '') ?? [] : [],
   }),

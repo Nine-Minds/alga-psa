@@ -15,6 +15,7 @@ import {
   projectExportQuerySchema,
   updateProjectTaskSchema,
   createProjectPhaseSchema,
+  updateProjectPhaseSchema,
   createProjectTaskSchema,
   createProjectMaterialSchema,
   createTaskChecklistItemSchema,
@@ -1651,7 +1652,7 @@ export class ApiProjectController extends ApiBaseController {
           const projectGate = await this.assertPhaseProjectAllowed(apiRequest as AuthenticatedApiRequest, phaseId, knex);
 
           // Parse body
-          const data = await req.json();
+          const data = updateProjectPhaseSchema.omit({ wbs_code: true }).parse(await req.json());
 
           const phase = await this.projectService.updatePhase(
             phaseId,
@@ -2248,6 +2249,10 @@ export class ApiProjectController extends ApiBaseController {
           }
 
           const projectGate = await this.assertTaskProjectAllowed(apiRequest as AuthenticatedApiRequest, taskId, knex);
+
+          if (!reprojectUnderDecision(projectGate, { task_id: taskId }, PROJECT_TASK_RECORD_SOURCE)) {
+            throw new NotFoundError('Task not found');
+          }
 
           const checklist = await this.projectService.getTaskChecklistItems(
             taskId,

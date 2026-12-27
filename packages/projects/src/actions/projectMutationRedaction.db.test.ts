@@ -7,6 +7,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import knexLib, { type Knex } from 'knex';
+import { NextRequest } from 'next/server';
 
 const testState = vi.hoisted(() => ({
   trx: null as any,
@@ -17,17 +18,38 @@ const testState = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/db', async () => ({
   ...(await vi.importActual<typeof import('@alga-psa/db')>('@alga-psa/db')),
-  createTenantKnex: vi.fn(async () => ({ knex: testState.trx })),
-  withTransaction: vi.fn(async (_db: unknown, callback: (trx: Knex.Transaction) => Promise<unknown>) => testState.trx.transaction(callback)),
+  createTenantKnex: vi.fn(async () => ({ knex: testState.trx, tenant: testState.tenant })),
+  withTransaction: vi.fn(async (db: Knex, callback: (trx: Knex.Transaction) => Promise<unknown>) => db.transaction(callback)),
 }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: unknown[]) => fn(testState.user, { tenant: testState.tenant }, ...args),
   withOptionalAuth: (fn: any) => (...args: unknown[]) => fn(testState.user, { tenant: testState.tenant }, ...args),
   localizeActionError: (value: unknown) => value,
 }));
-vi.mock('@alga-psa/auth/rbac', () => ({
+vi.mock('@alga-psa/auth/rbac', async (original) => ({
+  ...await original<typeof import('@alga-psa/auth/rbac')>(),
   hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
     testState.permissions.has(`${resource}:${action}`)),
+}));
+vi.mock('@alga-psa/auth/getCurrentUser', () => ({ getCurrentUser: async () => testState.user }));
+vi.mock('server/src/lib/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('server/src/lib/db', () => ({
+  runWithTenant: async (_tenant: string, callback: () => Promise<unknown>) => callback(),
+}));
+vi.mock('server/src/lib/db/db', () => ({ getConnection: async () => testState.trx }));
+vi.mock('server/src/lib/services/apiKeyServiceForApi', () => ({
+  ApiKeyServiceForApi: {
+    validateApiKeyAnyTenant: async () => ({ tenant: testState.tenant, user_id: testState.user.user_id, api_key_id: '5e798524-e836-4ee7-a078-2992e0474a2c' }),
+  },
+}));
+vi.mock('server/src/lib/api/middleware/apiMiddleware', async (original) => ({
+  ...await original<typeof import('server/src/lib/api/middleware/apiMiddleware')>(),
+  buildAuthenticatedApiContext: async () => ({
+    tenant: testState.tenant, user: testState.user, userId: testState.user.user_id, db: testState.trx,
+  }),
+}));
+vi.mock('server/src/lib/api/rateLimit/enforce', () => ({
+  enforceApiRateLimit: async () => undefined,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/tags/lib/tagCleanup', () => ({ deleteEntityTags: vi.fn(), deleteEntitiesTags: vi.fn() }));
@@ -35,8 +57,17 @@ vi.mock('@alga-psa/tags/actions/tagActions', () => ({ bulkApplyTagsToEntities: v
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(async () => undefined) }));
 
-import { deletePhase, updatePhase } from './projectActions';
-import { addTaskToPhase } from './projectTaskActions';
+import { createProject as createProjectAction, deletePhase, deleteProject, getProjectsWithPhases, getProjectTreeData, updateProject, updateProjectStructure, updatePhase } from './projectActions';
+import { addChecklistItemToTask, addTaskDependency, addTaskToPhase, updateTaskWithChecklist } from './projectTaskActions';
+import ProjectModel from '../models/project';
+import { createTemplateFromProject } from './projectTemplateActions';
+import { reorderProjectStatuses } from './projectTaskStatusActions';
+import { createStatus, updateStatus, deleteStatus } from '../../../reference-data/src/actions/status-actions/statusActions';
+import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
+import { ProjectService } from 'server/src/lib/api/services/ProjectService';
+import { ApiProjectController } from 'server/src/lib/api/controllers/ApiProjectController';
+import { BuiltinAuthorizationKernelProvider, createAuthorizationKernel } from '@alga-psa/authorization/kernel';
+import { createBundleNarrowingProvider } from '@alga-psa/authorization/bundles/narrowingProvider';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../../../inventory/src/test-utils/inventoryTestDatabase';
 
 const databaseConnection = getInventoryTestDatabaseConnection();
@@ -48,19 +79,29 @@ beforeAll(async () => {
   knex = knexLib({ client: 'pg', connection: databaseConnection, pool: { min: 1, max: 4 } });
   tenant = await createInventoryTestTenant(knex);
   testState.tenant = tenant;
-  defaultStatusId = (await knex('statuses').where({ tenant }).first()).status_id;
+  defaultStatusId = randomUUID();
+  await knex('statuses').insert({
+    tenant, status_id: defaultStatusId, status_type: 'project', name: 'Open project', is_closed: false, order_number: 1,
+  });
 });
 
 afterAll(async () => { await knex?.destroy(); });
 
 beforeEach(async () => {
   testState.trx = await knex.transaction();
-  testState.permissions = new Set(['project:read', 'project:update', 'project:delete']);
+  testState.permissions = new Set(['project:read', 'project:create', 'project:update', 'project:delete']);
+  globalThis.__algaAuthorizationKernelSingleton = createAuthorizationKernel({
+    builtinProvider: new BuiltinAuthorizationKernelProvider(),
+    bundleProvider: createBundleNarrowingProvider(testState.trx),
+    rbacEvaluator: async () => true,
+  });
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await testState.trx?.rollback();
   testState.trx = null;
+  globalThis.__algaAuthorizationKernelSingleton = undefined;
 });
 
 const trx = (): Knex.Transaction => testState.trx;
@@ -93,18 +134,20 @@ async function createClient(name: string): Promise<string> {
   return clientId;
 }
 
-async function assignUpdateRedaction(
+async function assignProjectRule(
   userId: string,
   redactedFields: string[],
   selectedClientIds: string[],
-): Promise<void> {
+  action: 'read' | 'update' | 'delete' = 'update',
+  template: 'selected_clients' | 'own_or_assigned' = 'selected_clients',
+): Promise<string> {
   const bundleId = randomUUID();
   const revisionId = randomUUID();
   await trx()('authorization_bundles').insert({
     tenant,
     bundle_id: bundleId,
     bundle_key: `mutation-redaction-${bundleId.slice(0, 8)}`,
-    name: 'Mutation redaction regression',
+    name: `Project authorization regression ${bundleId.slice(0, 8)}`,
     is_system: false,
     status: 'active',
   });
@@ -123,9 +166,9 @@ async function assignUpdateRedaction(
     bundle_id: bundleId,
     revision_id: revisionId,
     resource_type: 'project',
-    action: 'update',
-    template_key: 'selected_clients',
-    constraint_key: 'hide_sensitive_fields',
+    action,
+    template_key: template,
+    constraint_key: redactedFields.length ? 'hide_sensitive_fields' : null,
     effect: 'narrow',
     config: JSON.stringify({ redactedFields, selectedClientIds }),
     position: 0,
@@ -137,6 +180,7 @@ async function assignUpdateRedaction(
     target_id: userId,
     status: 'active',
   });
+  return bundleId;
 }
 
 async function createProject(clientId: string, name: string): Promise<string> {
@@ -196,7 +240,7 @@ describe('project mutations enforce real-kernel update rule redactions', () => {
     const userId = await createInternalUser();
     const projectId = await createProject(clientId, 'Wildcard Project');
     const phaseId = await createPhase(projectId, 'Original phase name');
-    await assignUpdateRedaction(userId, ['*'], [clientId]);
+    await assignProjectRule(userId, ['*'], [clientId]);
 
     const result = await updatePhase(phaseId, { phase_name: 'UPDATE RULE WILDCARD PERSISTED' });
 
@@ -222,7 +266,7 @@ describe('project mutations enforce real-kernel update rule redactions', () => {
       display_order: 1,
       is_standard: false,
     });
-    await assignUpdateRedaction(userId, ['project_tasks.task_id'], [clientId]);
+    await assignProjectRule(userId, ['project_tasks.task_id'], [clientId]);
 
     const result = await addTaskToPhase(
       phaseId,
@@ -256,7 +300,7 @@ describe('project mutations enforce real-kernel update rule redactions', () => {
       display_order: 1,
       is_standard: false,
     });
-    await assignUpdateRedaction(userId, ['project_tasks.phase_id'], [clientId]);
+    await assignProjectRule(userId, ['project_tasks.phase_id'], [clientId]);
 
     const result = await addTaskToPhase(
       phaseId,
@@ -303,7 +347,7 @@ describe('project mutations enforce real-kernel update rule redactions', () => {
       phase_id: triggerPhaseId,
       display_order: 1,
     });
-    await assignUpdateRedaction(userId, ['phase_id'], [ownerClientId, triggerClientId]);
+    await assignProjectRule(userId, ['phase_id'], [ownerClientId, triggerClientId]);
 
     const result = await deletePhase(triggerPhaseId);
 
@@ -342,7 +386,7 @@ describe('project mutations enforce real-kernel update rule redactions', () => {
       phase_id: triggerPhaseId,
       display_order: 1,
     });
-    await assignUpdateRedaction(
+    await assignProjectRule(
       userId,
       ['project_billing_schedule_entries.phase_id'],
       [ownerClientId, triggerClientId],
@@ -356,4 +400,324 @@ describe('project mutations enforce real-kernel update rule redactions', () => {
     expect(entry).toBeDefined();
     expect(entry.phase_id).toBe(triggerPhaseId);
   });
+});
+
+describe('project authorization acceptance against persisted records', () => {
+  const permissionDenial = { permissionError: expect.stringContaining('Permission denied') };
+
+  async function fixture() {
+    const userId = await createInternalUser();
+    const clientId = await createClient('Allowed client');
+    const foreignClientId = await createClient('Foreign client');
+    const projectId = await createProject(clientId, 'Original project');
+    const foreignProjectId = await createProject(foreignClientId, 'Foreign project');
+    const phaseId = await createPhase(projectId, 'Original phase');
+    const foreignPhaseId = await createPhase(foreignProjectId, 'Foreign phase');
+    const taskId = await createTask(phaseId, 'Original task');
+    const foreignTaskId = await createTask(foreignPhaseId, 'Foreign task');
+    return { userId, clientId, foreignClientId, projectId, foreignProjectId, phaseId, foreignPhaseId, taskId, foreignTaskId };
+  }
+
+  it('T001 and T015 enforce parent update scope for child mutations and task moves', async () => {
+    const f = await fixture();
+    await assignProjectRule(f.userId, [], [f.clientId]);
+    await assignProjectRule(f.userId, [], [f.clientId], 'delete');
+    await expect(getProjectsWithPhases()).resolves.toEqual(expect.arrayContaining([expect.objectContaining({ project_id: f.foreignProjectId })]));
+    await expect(updateProject(f.foreignProjectId, { project_name: 'Denied' })).resolves.toMatchObject(permissionDenial);
+    await expect(updatePhase(f.foreignPhaseId, { phase_name: 'Denied' })).resolves.toMatchObject(permissionDenial);
+    await expect(updateTaskWithChecklist(f.foreignTaskId, { task_name: 'Denied' })).resolves.toMatchObject(permissionDenial);
+    await expect(updateTaskWithChecklist(f.taskId, { phase_id: f.foreignPhaseId })).resolves.toMatchObject(permissionDenial);
+    await expect(addChecklistItemToTask(f.foreignTaskId, {
+      item_name: 'Denied', description: null, completed: false, due_date: null, order_number: 1, assigned_to: null,
+    })).resolves.toMatchObject(permissionDenial);
+    await expect(addTaskDependency(f.taskId, f.foreignTaskId, 'blocks')).resolves.toMatchObject(permissionDenial);
+    await expect(reorderProjectStatuses(f.foreignProjectId, [])).resolves.toMatchObject(permissionDenial);
+    await expect(deleteProject(f.foreignProjectId)).resolves.toMatchObject({ success: false, dependencies: [] });
+    expect(await trx()('project_tasks').where({ tenant, task_id: f.taskId }).first()).toMatchObject({ phase_id: f.phaseId });
+    expect(await trx()('project_tasks').where({ tenant, task_id: f.foreignTaskId }).first()).toMatchObject({ task_name: 'Foreign task' });
+    expect(await trx()('task_checklist_items').where({ tenant, task_id: f.foreignTaskId })).toEqual([]);
+    await expect(updatePhase(f.phaseId, { phase_name: 'Allowed' })).resolves.toMatchObject({ phase_name: 'Allowed' });
+    await expect(updateTaskWithChecklist(f.taskId, { task_name: 'Allowed task' })).resolves.toMatchObject({ task_name: 'Allowed task' });
+  });
+
+  it('T002 checks the resulting client and assignee and keeps candidate creation in client scope', async () => {
+    const f = await fixture();
+    const otherUserId = await createInternalUser();
+    testState.user = { user_id: f.userId, user_type: 'internal', roles: [] };
+    await trx()('projects').where({ tenant, project_id: f.projectId }).update({ assigned_to: f.userId });
+    const secondAllowedClient = await createClient('Second allowed client');
+    await assignProjectRule(f.userId, [], [f.clientId, secondAllowedClient], 'read');
+    const assigneeBundle = await assignProjectRule(f.userId, [], [], 'update', 'own_or_assigned');
+
+    await expect(updateProject(f.projectId, { client_id: f.foreignClientId })).resolves.toMatchObject(permissionDenial);
+    await expect(updateProject(f.projectId, { assigned_to: otherUserId })).resolves.toMatchObject(permissionDenial);
+    expect(await trx()('projects').where({ tenant, project_id: f.projectId }).first()).toMatchObject({
+      client_id: f.clientId, assigned_to: f.userId, project_name: 'Original project',
+    });
+    await expect(updateProject(f.projectId, { project_name: 'Allowed edit' })).resolves.toMatchObject({ project_name: 'Allowed edit' });
+
+    const before = await trx()('projects').where({ tenant }).pluck('project_id');
+    const input = { project_name: 'New project', status: defaultStatusId, assigned_to: f.userId, description: null, start_date: null, end_date: null, is_inactive: false };
+    await expect(createProjectAction({ ...input, client_id: f.foreignClientId } as never)).resolves.toMatchObject(permissionDenial);
+    expect(await trx()('projects').where({ tenant }).pluck('project_id')).toEqual(before);
+    await expect(createProjectAction({ ...input, client_id: secondAllowedClient } as never)).resolves.toMatchObject({ client_id: secondAllowedClient });
+    await trx()('authorization_bundle_assignments').where({ tenant, bundle_id: assigneeBundle }).delete();
+    await expect(updateProject(f.projectId, { client_id: secondAllowedClient, assigned_to: otherUserId })).resolves.toMatchObject({
+      client_id: secondAllowedClient, assigned_to: otherUserId,
+    });
+  });
+
+  it('T004 preserves project-specific phase masks in pickers and the tree', async () => {
+    const f = await fixture();
+    await trx()('project_status_mappings').insert({
+      tenant, project_id: f.projectId, phase_id: f.phaseId, project_status_mapping_id: randomUUID(),
+      custom_name: 'Original phase column', status_id: defaultStatusId, display_order: 1, is_standard: false, is_visible: true,
+    });
+    await assignProjectRule(f.userId, ['project_phases.phase_name'], [f.clientId], 'read');
+    const picker = await getProjectsWithPhases();
+    const tree = await getProjectTreeData();
+    expect(JSON.stringify(picker)).not.toContain('Original phase');
+    expect(JSON.stringify(tree)).not.toContain('Original phase');
+    expect(JSON.stringify(picker)).not.toContain(f.phaseId);
+    expect(JSON.stringify(tree)).not.toContain(f.phaseId);
+    await trx()('authorization_bundle_assignments').where({ tenant, target_id: f.userId }).delete();
+    expect(JSON.stringify(await getProjectsWithPhases())).toContain('Original phase column');
+    expect(JSON.stringify(await getProjectTreeData())).toContain('Original phase column');
+    await assignProjectRule(f.userId, ['project_status_mappings.custom_name'], [f.clientId], 'read');
+    for (const result of [await getProjectsWithPhases(), await getProjectTreeData()]) {
+      expect(JSON.stringify(result)).toContain(f.phaseId);
+      expect(JSON.stringify(result)).not.toContain('Original phase column');
+    }
+  });
+
+  it('T007 and T008 protect phase identity and reject a mixed structure command atomically', async () => {
+    const f = await fixture();
+    const beforePhase = await trx()('project_phases').where({ tenant, phase_id: f.phaseId }).first();
+    const beforeTask = await trx()('project_tasks').where({ tenant, task_id: f.taskId }).first();
+    for (const patch of [{ project_id: f.foreignProjectId }, { phase_id: f.foreignPhaseId }, { tenant: randomUUID() }]) {
+      await expect(updatePhase(f.phaseId, { ...patch, phase_name: 'Denied' })).resolves.toMatchObject(permissionDenial);
+    }
+    for (const edits of [
+      { phases: [{ phase_id: f.phaseId, phase_name: 'Denied' }], tasks: [{ task_id: f.foreignTaskId, task_name: 'Denied' }] },
+      { phases: [{ phase_id: f.foreignPhaseId, phase_name: 'Denied' }], tasks: [{ task_id: f.taskId, task_name: 'Denied' }] },
+    ]) {
+      await expect(updateProjectStructure(f.projectId, edits)).resolves.toMatchObject({ actionError: expect.any(String) });
+    }
+    expect(await trx()('project_phases').where({ tenant, phase_id: f.phaseId }).first()).toEqual(beforePhase);
+    expect(await trx()('project_tasks').where({ tenant, task_id: f.taskId }).first()).toEqual(beforeTask);
+    await expect(updateProjectStructure(f.projectId, {
+      phases: [{ phase_id: f.phaseId, phase_name: 'Updated phase', wbs_code: 'fake' }],
+      tasks: [{ task_id: f.taskId, task_name: 'Updated task', wbs_code: 'fake' }],
+    })).resolves.toBeUndefined();
+    expect(await trx()('project_phases').where({ tenant, phase_id: f.phaseId }).first())
+      .toMatchObject({ phase_name: 'Updated phase', wbs_code: beforePhase.wbs_code });
+    expect(await trx()('project_tasks').where({ tenant, task_id: f.taskId }).first())
+      .toMatchObject({ task_name: 'Updated task', wbs_code: beforeTask.wbs_code });
+  });
+
+  it('T009 clones only visible data and creates no rows for an inaccessible source', async () => {
+    const f = await fixture();
+    await createChecklistItem(f.taskId, 'Secret checklist');
+    const successorId = await createTask(f.phaseId, 'Successor');
+    await trx()('project_task_dependencies').insert({
+      tenant, predecessor_task_id: f.taskId, successor_task_id: successorId,
+      dependency_type: 'blocks', notes: 'Secret dependency note',
+    });
+    await trx()('project_tasks').where({ tenant, task_id: f.taskId })
+      .update({ description: 'Secret task details', assigned_to: f.userId });
+    await assignProjectRule(f.userId, [
+      'project_tasks.description', 'project_tasks.assigned_to', 'task_checklist_items.*', 'project_task_dependencies.notes',
+    ], [f.clientId], 'read');
+
+    await expect(createTemplateFromProject(f.foreignProjectId, { template_name: 'Denied clone' })).resolves.toMatchObject(permissionDenial);
+    for (const table of ['project_templates', 'project_template_phases', 'project_template_tasks', 'project_template_checklist_items']) {
+      expect(await trx()(table).where({ tenant })).toEqual([]);
+    }
+
+    const templateId = await createTemplateFromProject(f.projectId, { template_name: 'Visible clone' }, { copyAssignments: true });
+    const phase = await trx()('project_template_phases').where({ tenant, template_id: templateId }).first();
+    expect(phase).toMatchObject({ phase_name: 'Original phase' });
+    const task = await trx()('project_template_tasks').where({ tenant, template_phase_id: phase.template_phase_id, task_name: 'Original task' }).first();
+    expect(task).toMatchObject({ task_name: 'Original task', description: null, assigned_to: null });
+    expect(await trx()('project_template_checklist_items').where({ tenant, template_task_id: task.template_task_id })).toEqual([]);
+    expect(await trx()('project_template_dependencies').where({ tenant, template_id: templateId }).first()).toMatchObject({
+      predecessor_task_id: task.template_task_id, notes: null,
+    });
+    await trx()('authorization_bundle_assignments').where({ tenant, target_id: f.userId }).delete();
+    const fullTemplate = await createTemplateFromProject(f.projectId, { template_name: 'Full clone' }, { copyAssignments: true });
+    expect(await trx()('project_template_dependencies').where({ tenant, template_id: fullTemplate }).first())
+      .toMatchObject({ notes: 'Secret dependency note' });
+  });
+
+  it('T011 requires type-aware permissions for status CRUD and transitions', async () => {
+    await createInternalUser();
+    const input = { name: 'Acceptance status', status_type: 'interaction', item_type: 'interaction', is_closed: false };
+    testState.permissions.clear();
+    await expect(createStatus(input as never)).resolves.toMatchObject(permissionDenial);
+    await expect(createStatus({ ...input, status_type: 'project', item_type: 'project' } as never)).resolves.toMatchObject(permissionDenial);
+    await expect(createStatus({ ...input, status_type: 'project_task', item_type: 'project_task' } as never)).resolves.toMatchObject(permissionDenial);
+    await expect(createStatus({ ...input, status_type: 'ticket' } as never)).resolves.toMatchObject({ actionError: expect.stringContaining('board settings') });
+
+    testState.permissions.add('settings:update');
+    const created = await createStatus(input as never);
+    expect(created).toMatchObject({ status_id: expect.any(String) });
+    const { status_id } = created as { status_id: string };
+    await expect(updateStatus(status_id, { status_type: 'project' })).resolves.toMatchObject(permissionDenial);
+    testState.permissions.clear();
+    testState.permissions.add('project:update');
+    await expect(updateStatus(status_id, { status_type: 'project' })).resolves.toMatchObject(permissionDenial);
+    await expect(deleteStatus(status_id)).resolves.toMatchObject({ code: 'PERMISSION_DENIED', dependencies: [] });
+    expect(await trx()('statuses').where({ tenant, status_id }).first()).toMatchObject({ status_type: 'interaction' });
+
+    testState.permissions.add('settings:update');
+    await expect(updateStatus(status_id, { name: 'Allowed status edit' })).resolves.toMatchObject({ name: 'Allowed status edit' });
+    await expect(deleteStatus(status_id)).resolves.toMatchObject({ success: true, deleted: true });
+    for (const type of ['project', 'project_task'] as const) {
+      const created = await createStatus({ ...input, status_type: type, item_type: type } as never);
+      expect(created).toMatchObject({ status_type: type, status_id: expect.any(String) });
+      const id = (created as { status_id: string }).status_id;
+      testState.permissions.delete('project:update');
+      await expect(updateStatus(id, { name: 'Denied status edit' })).resolves.toMatchObject(permissionDenial);
+      await expect(deleteStatus(id)).resolves.toMatchObject({ code: 'PERMISSION_DENIED' });
+      testState.permissions.add('project:update');
+      await expect(updateStatus(id, { name: 'Allowed status edit' })).resolves.toMatchObject({ name: 'Allowed status edit' });
+      await expect(deleteStatus(id)).resolves.toMatchObject({ success: true });
+    }
+    const ticketStatus = await trx()('statuses').where({ tenant, status_type: 'ticket' }).first();
+    await expect(updateStatus(ticketStatus.status_id, { status_type: 'interaction' })).resolves.toMatchObject({ actionError: expect.stringContaining('board settings') });
+    await expect(deleteStatus(ticketStatus.status_id)).resolves.toMatchObject({ success: false, message: expect.stringContaining('board settings') });
+  });
+
+  it('T012 conceals an inaccessible project exactly like a missing project', async () => {
+    const f = await fixture();
+    await assignProjectRule(f.userId, [], [f.clientId], 'delete');
+    await expect(preCheckDeletion('project', f.foreignProjectId)).resolves.toEqual(await preCheckDeletion('project', randomUUID()));
+    expect((await preCheckDeletion('project', f.projectId)).code).not.toBe('PERMISSION_DENIED');
+    const denied = await deleteProject(f.foreignProjectId);
+    expect(denied).toEqual(await deleteProject(randomUUID()));
+    expect(denied).toMatchObject({ success: false, dependencies: [], alternatives: [] });
+    expect(await trx()('projects').where({ tenant, project_id: f.foreignProjectId }).first()).toBeDefined();
+  });
+  it('T012 checks current delete scope again within the database transaction', async () => {
+    const f = await fixture();
+    const bundleId = await assignProjectRule(f.userId, [], [f.clientId], 'delete');
+    const loadProject = ProjectModel.getById;
+    const probe = vi.spyOn(ProjectModel, 'getById').mockImplementation(async (conn, tenantId, id, forUpdate) => {
+      if (id === f.projectId && forUpdate) {
+        await conn('authorization_bundle_rules').where({ tenant, bundle_id: bundleId }).update({
+          config: JSON.stringify({ selectedClientIds: [f.foreignClientId] }),
+        });
+      }
+      return loadProject(conn, tenantId, id, forUpdate);
+    });
+
+    expect(await deleteProject(f.projectId)).toMatchObject({
+      success: false, message: 'Project not found', dependencies: [], alternatives: [],
+    });
+    expect(probe).toHaveBeenCalledWith(expect.anything(), tenant, f.projectId, true);
+    expect(await trx()('projects').where({ tenant, project_id: f.projectId }).first()).toBeDefined();
+  });
+
+  async function apiFixture() {
+    const f = await fixture();
+    const itemId = await createChecklistItem(f.foreignTaskId, 'Secret checklist title');
+    const mappingId = randomUUID();
+    await trx()('project_status_mappings').insert({
+      tenant, project_id: f.foreignProjectId, project_status_mapping_id: mappingId,
+      custom_name: 'Secret status title', display_order: 1, is_standard: false,
+    });
+    const service = ProjectService.prototype as unknown as {
+      getDbForContext(context: { db?: Knex }): Promise<Knex>;
+    };
+    vi.spyOn(service, 'getDbForContext').mockImplementation(async context => context.db ?? testState.trx);
+    const controller = new class extends ApiProjectController {
+      protected async assertProductApiAccess() {}
+    }();
+    const project = `/api/v1/projects/${f.foreignProjectId}`;
+    const phase = `${project}/phases/${f.foreignPhaseId}`;
+    const task = `/api/v1/projects/tasks/${f.foreignTaskId}`;
+    const checklist = `${task}/checklist`;
+
+    const request = (path: string, method = 'GET', data?: Record<string, unknown>) =>
+      new NextRequest(`http://localhost${path}`, {
+        method, headers: { 'x-api-key': 'fixture-key', 'content-type': 'application/json' },
+        body: data ? JSON.stringify(data) : undefined,
+      });
+    return { ...f, controller, request, itemId, mappingId, project, phase, task, checklist };
+  }
+
+  it('T005 conceals hidden tasks and projects their checklist collection and fields', async () => {
+    const f = await apiFixture();
+    const get = () => f.controller.getTaskChecklist()(f.request(f.checklist));
+    expect(await (await get()).json()).toMatchObject({ data: [{ item_name: 'Secret checklist title' }] });
+    for (const [field, expectedStatus] of [
+      ['task_checklist_items.item_name', 200], ['task_checklist_items', 200], ['project_tasks', 404],
+    ] as const) {
+      await assignProjectRule(f.userId, [field], [f.foreignClientId], 'read');
+      const response = await get();
+      expect(response.status).toBe(expectedStatus);
+      const body = await response.json();
+      expect(JSON.stringify(body)).not.toContain('Secret checklist title');
+      if (field === 'task_checklist_items') expect(body.data).toEqual([]);
+      await trx()('authorization_bundle_assignments').where({ tenant, target_id: f.userId }).delete();
+    }
+  });
+
+  it('T006 masks status labels and suppresses hidden mappings', async () => {
+    const f = await apiFixture();
+    const get = () => f.controller.getTaskStatusMappings()(f.request(`${f.project}/task-status-mappings`));
+    expect(await (await get()).json()).toMatchObject({ data: [{ custom_name: 'Secret status title', name: 'Secret status title' }] });
+    await assignProjectRule(f.userId, ['project_status_mappings.custom_name'], [f.foreignClientId], 'read');
+    const fieldsHidden = await (await get()).json();
+    expect(fieldsHidden.data).toEqual([expect.objectContaining({ status_name: null, name: null })]);
+    expect(JSON.stringify(fieldsHidden)).not.toContain('Secret status title');
+    await trx()('authorization_bundle_assignments').where({ tenant, target_id: f.userId }).delete();
+    await assignProjectRule(f.userId, ['project_status_mappings'], [f.foreignClientId], 'read');
+    expect(await (await get()).json()).toMatchObject({ data: [] });
+  });
+
+  it('T013 gates every REST write before changing persisted rows', async () => {
+    const f = await apiFixture();
+    await assignProjectRule(f.userId, [], [f.clientId], 'update');
+    await assignProjectRule(f.userId, [], [f.clientId], 'delete');
+    const batch = { projectIds: [f.foreignProjectId] };
+    const projectApi = '/api/v1/projects';
+    const mutate = [
+      () => f.controller.update()(f.request(f.project, 'PUT', { project_name: 'REST edited' })),
+      () => f.controller.bulkUpdate()(f.request(`${projectApi}/bulk-update`, 'POST', { ...batch, updates: { project_name: 'Bulk edit' } })),
+      () => f.controller.bulkAssign()(f.request(`${projectApi}/bulk-assign`, 'POST', { ...batch, assignments: f.userId })),
+      () => f.controller.bulkStatusUpdate()(f.request(`${projectApi}/bulk-status`, 'POST', { ...batch, status: defaultStatusId })),
+      () => f.controller.createPhase()(f.request(`${f.project}/phases`, 'POST', { phase_name: 'REST phase' })),
+      () => f.controller.updatePhase()(f.request(f.phase, 'PUT', { phase_name: 'REST edited phase', project_id: f.projectId })),
+      () => f.controller.createPhaseTask()(f.request(`${f.phase}/tasks`, 'POST', { task_name: 'REST task', project_status_mapping_id: f.mappingId })),
+      () => f.controller.updateTask()(f.request(f.task, 'PUT', { task_name: 'REST edited task' })),
+      () => f.controller.createChecklistItem()(f.request(f.checklist, 'POST', { item_name: 'REST checklist item' })),
+      () => f.controller.updateChecklistItem()(f.request(`${f.checklist}/${f.itemId}`, 'PATCH', { completed: true })),
+      () => f.controller.deleteChecklistItem()(f.request(`${f.checklist}/${f.itemId}`, 'DELETE')),
+      () => f.controller.deleteTask()(f.request(f.task, 'DELETE')),
+      () => f.controller.deletePhase()(f.request(f.phase, 'DELETE')),
+      () => f.controller.delete()(f.request(f.project, 'DELETE')),
+    ];
+    for (const write of mutate) {
+      const denied = await write();
+      expect(denied.status, JSON.stringify(await denied.json())).toBe(403);
+    }
+    expect(await trx()('projects').where({ tenant, project_id: f.foreignProjectId }).first()).toMatchObject({ project_name: 'Foreign project' });
+    expect(await trx()('project_phases').where({ tenant, phase_id: f.foreignPhaseId }).first()).toMatchObject({ phase_name: 'Foreign phase' });
+    expect(await trx()('project_tasks').where({ tenant, task_id: f.foreignTaskId }).first()).toMatchObject({ task_name: 'Foreign task' });
+    expect(await trx()('task_checklist_items').where({ tenant, task_id: f.foreignTaskId })).toEqual([
+      expect.objectContaining({ checklist_item_id: f.itemId, completed: false }),
+    ]);
+    await trx()('authorization_bundle_assignments').where({ tenant, target_id: f.userId }).delete();
+    const expectedStatuses = [200, 200, 200, 200, 201, 200, 201, 200, 201, 200, 204, 204, 204, 204];
+    for (const [index, write] of mutate.entries()) {
+      const response = await write();
+      expect(response.status, `mutation ${index}: ${await response.text()}`).toBe(expectedStatuses[index]);
+      if (index === 5) {
+        expect(await trx()('project_phases').where({ tenant, phase_id: f.foreignPhaseId }).first())
+          .toMatchObject({ project_id: f.foreignProjectId, phase_name: 'REST edited phase' });
+      }
+    }
+  });
+
 });

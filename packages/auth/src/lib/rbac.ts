@@ -170,3 +170,11 @@ export async function checkMultiplePermissions(
     }));
   });
 }
+
+/** Status settings use the permission of the surface that administers the type. */
+export function statusMutationPermission(statusType: string | undefined): { resource: string; action: string } {
+  if (statusType === 'project' || statusType === 'project_task') {
+    return { resource: 'project', action: 'update' };
+  }
+  return { resource: 'settings', action: statusType === 'interaction' ? 'update' : 'delete' };
+}

@@ -45,8 +45,9 @@ vi.mock('../models/project', () => ({ default: {
 vi.mock('../models/projectTask', () => ({ default: {
   getLinkedTasksForTicket: async () => structuredClone(state.linkedTasks),
 } }));
-vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async () => async (project: { project_id?: string }) =>
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async () => async (project: { project_id?: string }) =>
     state.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] },
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));

@@ -2,7 +2,7 @@
   {
     "id": "F001",
     "description": "updateProject authorizes the candidate (post-update) project, including a changed client_id or assigned_to, for the update action before writing; moving a project to a client outside the caller's scope is denied.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Candidate-record authorization",
       "Per-area fix approach > Project actions"
@@ -18,7 +18,7 @@
   {
     "id": "F002",
     "description": "updateTaskWithChecklist (and the same-helper task/checklist/dependency mutations) authorize the owning project for the update action via the shared action-aware project boundary rather than the read-only authorizer.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Action-aware project boundary",
       "Per-area fix approach > Project task actions"
@@ -34,7 +34,7 @@
   {
     "id": "F003",
     "description": "getProjectsWithPhases masks phase names (and dependent attached phase/status values) per project using each project's redactedFields instead of returning raw phase_id/phase_name/statuses after a boolean allow/deny.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Redaction projection",
       "Per-area fix approach > Project reads and phase pickers"
@@ -50,7 +50,7 @@
   {
     "id": "F004",
     "description": "Project status actions decide the project boundary fail-closed: an authorization-rule or subject lookup failure denies or propagates instead of silently returning an unrestricted decision, and the file reuses the shared project decider instead of a private kernel copy.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Fail-closed rule resolution",
       "Per-area fix approach > Project status actions"
@@ -66,7 +66,7 @@
   {
     "id": "F005",
     "description": "GET /api/v1/projects/tasks/{taskId}/checklist applies the task projection: the task guard returns the parent decision, a minimal task is projected through projectApiRecord('task', ...), not-found is returned when the projection is null, and a dedicated checklist projection suppresses the collection when the task or checklist relation is hidden.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > REST projection of subordinate collections"
     ],
@@ -81,7 +81,7 @@
   {
     "id": "F006",
     "description": "GET /api/v1/projects/{id}/task-status-mappings projects mapping rows through a status-mapping projection fed by the parent project's redactedFields, suppressing the collection when the relation is hidden and redacting derived values such as status_name and name.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > REST projection of subordinate collections"
     ],
@@ -96,7 +96,7 @@
   {
     "id": "F007",
     "description": "updatePhase accepts only a runtime allowlist of phase fields (excluding phase_id, project_id, tenant, timestamps); reparenting is not possible through it, and any reparent operation authorizes both source and destination projects.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Runtime allowlists and command ownership",
       "Per-area fix approach > Project actions"
@@ -112,7 +112,7 @@
   {
     "id": "F008",
     "description": "updateProjectStructure resolves every addressed phase and task to its owning project inside the transaction and rejects the whole command unless all belong to the authorized projectId; phase and task updates use separate runtime allowlists.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Runtime allowlists and command ownership",
       "Per-area fix approach > Project actions"
@@ -128,7 +128,7 @@
   {
     "id": "F009",
     "description": "createTemplateFromProject authorizes the source project through the shared project read decider inside the cloning transaction before reading or copying any child rows, denies cloning of a denied record, and does not reproduce fields hidden by a redaction decision.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > Project templates"
     ],
@@ -143,7 +143,7 @@
   {
     "id": "F010",
     "description": "searchProjectListIds matches against an authorization-projected search relation (vector, title, subtitle, body, comments, counts and ranking built only from fields visible to the caller) rather than the raw app_search_index followed by an allow/deny filter.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Redaction projection",
       "Per-area fix approach > Project list search"
@@ -159,7 +159,7 @@
   {
     "id": "F011",
     "description": "createStatus, updateStatus and deleteStatus resolve the effective status type before any mutation and enforce a shared type-aware policy: project permissions for project/project-task statuses and settings permissions for interaction statuses, with action-appropriate create/update/delete checks.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > Reference-data status actions"
     ],
@@ -174,7 +174,7 @@
   {
     "id": "F012",
     "description": "preCheckDeletion invokes a per-entity record-authorization gate (registry of deletion-capable entity types, starting with project) before dependency validation, rechecks it inside the deletion transaction, and returns a metadata-free denial for missing or inaccessible records.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Deletion record-authorization registry",
       "Per-area fix approach > Deletion preflight"
@@ -190,7 +190,7 @@
   {
     "id": "F013",
     "description": "PUT /api/v1/projects/{id} (ApiProjectController.update) authorizes against update scope via a shared action-aware API project assertion built on authorizeApiResource (read scope AND the requested mutation action), and that assertion is applied to delete, bulk, phase, task and checklist mutations.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Action-aware project boundary",
       "Per-area fix approach > Project REST API"
@@ -206,7 +206,7 @@
   {
     "id": "F014",
     "description": "The API-key/server-action bridge (runWithApiKeyOrSession) runs the same shared product-entitlement gate as withApiKeyAuth before invoking the action, so project-template routes are denied for products that do not include them.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > One authentication-and-entitlement boundary",
       "Per-area fix approach > Template API-key bridge"
@@ -222,7 +222,7 @@
   {
     "id": "F015",
     "description": "Shared action-aware project authorization in packages/projects/src/lib/projectReadAuthorization.ts: assertProjectActionAllowed(conn, tenant, user, projectId, action) (read | update | delete) that loads the project, decides through the kernel for the requested action (authorizeMutation for writes), returns the loaded project and redaction set, and fails closed when rule or subject resolution fails.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Action-aware project boundary",
       "Mechanism > Fail-closed rule resolution"
@@ -238,7 +238,7 @@
   {
     "id": "F016",
     "description": "All project/phase/task/status/checklist/dependency mutations in projectActions.ts, projectTaskActions.ts and projectTaskStatusActions.ts call the shared action-aware assertion with the correct action (update or delete) instead of the read-only assertProjectReadAllowed / assertProjectReadAllowedById; the private per-file helpers and the private kernel copy in projectTaskStatusActions.ts are removed.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Action-aware project boundary",
       "Per-area fix approach > Project actions"
@@ -254,7 +254,7 @@
   {
     "id": "F017",
     "description": "REST project controller mutations (update, delete, bulkUpdate, bulkAssign, bulkStatusUpdate, createPhase, updatePhase, deletePhase, createPhaseTask, updateTask, deleteTask, createChecklistItem, updateChecklistItem, deleteChecklistItem) all use the shared action-aware API assertion rather than assertProjectReadAllowed / assertTaskProjectAllowed / assertPhaseProjectAllowed.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Action-aware project boundary",
       "Per-area fix approach > Project REST API"
@@ -270,7 +270,7 @@
   {
     "id": "F018",
     "description": "getProjectTreeData builds project, phase and status labels from phases projected through the caller's per-project redactedFields rather than raw phase rows.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Redaction projection",
       "Per-area fix approach > Project reads and phase pickers"
@@ -286,7 +286,7 @@
   {
     "id": "F019",
     "description": "Project actions that move or address a task via a caller-supplied phase_id (updateTaskWithChecklist phase_id patch and similar) authorize the destination phase's project for update as well as the source.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Candidate-record authorization",
       "Per-area fix approach > Project task actions"
@@ -302,7 +302,7 @@
   {
     "id": "F020",
     "description": "A shared candidate-record helper evaluates create and update of a project's authorization fields (client_id, assigned_to) with one mechanism, so creation and update cannot diverge on client scope.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Candidate-record authorization"
     ],
@@ -317,7 +317,7 @@
   {
     "id": "F021",
     "description": "deleteProject runs the record-level delete gate before deleteEntityWithValidation computes dependency metadata (not only inside its callback), so a denied or missing project returns an identical metadata-free denial.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Mechanism > Deletion record-authorization registry",
       "Per-area fix approach > Deletion preflight"
@@ -333,7 +333,7 @@
   {
     "id": "F022",
     "description": "Every project-template route that uses runWithApiKeyOrSession (list, categories, detail, apply, duplicate, create) is covered by the shared entitlement gate, with a contract test enumerating the routes.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > Template API-key bridge"
     ],

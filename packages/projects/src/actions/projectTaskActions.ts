@@ -71,10 +71,10 @@ import {
   buildProjectTaskDependencyUnblockedPayload,
   buildProjectTaskAdditionalAgentAssignedPayload,
 } from '@alga-psa/workflow-streams';
-import { createProjectMutationAuthorizer, createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
+import { assertProjectActionAllowed, assertProjectReadAllowed, createProjectMutationAuthorizer, createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
 import { assertProjectChildFieldsWritable, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted } from '../lib/projectReadProjection';
-import { assertGovernedTaskFieldsWritable, assertTaskAssigneesInActorProjection, assertTaskWriteAllowedOnProject, assertTaskWritePermission } from '../lib/projectTaskWriteAuthorization';
+import { assertGovernedTaskFieldsWritable, assertTaskAssigneesInActorProjection, assertTaskWritePermission } from '../lib/projectTaskWriteAuthorization';
 import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
 import {
   actionError,
@@ -571,17 +571,7 @@ async function assertProjectReadAllowedById(
     user: IUserWithRoles,
     projectId: string
 ): Promise<ProjectReadAccess> {
-    const project = await ProjectModel.getById(trx, tenant, projectId);
-    if (!project) {
-        throw new Error('Project not found');
-    }
-
-    const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);
-    const decision = await authorizeProjectRead(project);
-    if (!decision.allowed) {
-        throw new Error('Permission denied: Cannot read project');
-    }
-    return { redactedFields: decision.redactedFields, governed: decision.governed };
+    return assertProjectActionAllowed(trx, tenant, user, projectId, 'read');
 }
 
 /** Resolve clean read and effective update decisions for every parent touched by a task write. */
@@ -603,25 +593,6 @@ type ProjectMutationResource = 'project_tasks' | 'task_checklist_items' | 'proje
 
 type ProjectMutationWrite = { resource: ProjectMutationResource; fields: readonly string[] };
 
-/** Throws unless the caller may read the project; returns the loaded project. */
-async function assertProjectReadAllowed(
-    trx: Knex.Transaction,
-    tenant: string,
-    user: IUserWithRoles,
-    projectId: string
-): Promise<IProject> {
-    const project = await ProjectModel.getById(trx, tenant, projectId);
-    if (!project) {
-        throw new Error('Project not found');
-    }
-    const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);
-    const decision = await authorizeProjectRead(project);
-    if (!decision.allowed) {
-        throw new Error('Permission denied: Cannot read project');
-    }
-    return project;
-}
-
 /** Resolve and enforce effective update access for every project owning persisted child writes. */
 async function assertProjectMutationAllowed(
     trx: Knex.Transaction,
@@ -634,29 +605,10 @@ async function assertProjectMutationAllowed(
     const uniqueProjectIds = [...new Set(projectIds)];
     const action = typeof actionOrWrites === 'string' ? actionOrWrites : 'update';
     const writes: readonly ProjectMutationWrite[] = Array.isArray(actionOrWrites) ? actionOrWrites : [];
-    const authorizeRead = await createProjectReadAuthorizer(trx, tenant, user, 'read');
-    const authorizeAction = action === 'update' || action === 'delete'
-        ? await createProjectReadAuthorizer(trx, tenant, user, action)
-        : authorizeRead;
     for (const projectId of uniqueProjectIds) {
-        const project = await ProjectModel.getById(trx, tenant, projectId);
-        if (!project) throw new Error('Project not found');
-        const readDecision = await authorizeRead(project);
-        if (!readDecision.allowed) {
-            throw new Error('Permission denied: Cannot read project');
-        }
-        if (action !== 'read') {
-            const decision = await authorizeAction(project);
-            const redactedFields = [
-                ...(readDecision.redactedFields ?? []),
-                ...(decision.redactedFields ?? []),
-            ];
-            if (!decision.allowed || isWholeProjectRedacted(redactedFields)) {
-                throw new Error(`Permission denied: Cannot ${action} project`);
-            }
-            for (const write of writes) {
-                assertProjectChildFieldsWritable(redactedFields, write.resource, write.fields);
-            }
+        const { redactedFields } = await assertProjectActionAllowed(trx, tenant, user, projectId, action);
+        for (const write of writes) {
+            assertProjectChildFieldsWritable(redactedFields, write.resource, write.fields);
         }
     }
 }
@@ -782,7 +734,7 @@ export const updateTaskWithChecklist = withAuth(async (
             if (descriptionSession && (descriptionSession.committed_task_id ?? descriptionSession.task_id) !== taskId) throw new Error('Description session task mismatch');
             if (descriptionSession?.state === 'discarded' && !descriptionSession.committed_task_id) throw new Error('Description session was discarded');
 
-            const existingTask = await ProjectTaskModel.getTaskById(trx, tenant, taskId);
+            const existingTask = await ProjectTaskModel.getTaskById(trx, tenant, taskId, true);
             if (!existingTask) {
                 throw new Error("Task not found");
             }
@@ -790,41 +742,28 @@ export const updateTaskWithChecklist = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
-            const access = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            const access = await assertProjectActionAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
             const redactions = access.redactedFields;
-            const governedWrite = await assertTaskWriteAllowedOnProject(trx, tenant, user as IUserWithRoles, projectId, access);
-            if (governedWrite) assertGovernedTaskFieldsWritable(existingTask as Record<string, any>, taskData as Record<string, any>, redactions);
+            if (access.governed) assertGovernedTaskFieldsWritable(existingTask as Record<string, any>, taskData as Record<string, any>, redactions);
             if (taskData.assigned_to) {
                 await assertTaskAssigneesInActorProjection(trx, tenant, user, [taskData.assigned_to], access);
             }
-            // Remove tenant field if present in taskData
-            const { checklist_items, tenant: _, ...taskUpdateData } = taskData;
+            // The edit form can repeat its current phase and order. Moves and reordering have dedicated actions.
+            if (taskData.phase_id !== undefined && taskData.phase_id !== existingTask.phase_id) {
+                throw new Error('Permission denied: Cannot change task phase through task edit');
+            }
+            const { checklist_items, phase_id: _phase, order_key: _order, tenant: _tenant, ...taskUpdateData } = taskData;
             const validatedTaskData = validateData(updateTaskSchema, taskUpdateData);
             const validatedChecklistItems = checklist_items === undefined
                 ? undefined
                 : validateArray(createChecklistItemSchema, checklist_items);
-            if (validatedChecklistItems !== undefined) {
-                // Reading the old collection to authorize replacement/deletion
-                // still requires clean parent read access.
-                await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
-            }
             const existingChecklistItems = validatedChecklistItems === undefined
                 ? []
                 : await ProjectTaskModel.getChecklistItems(trx, tenant, taskId);
-            const targetProjectId = validatedTaskData.phase_id
-                ? await resolveProjectIdForPhase(trx, tenant, validatedTaskData.phase_id)
-                : projectId;
-            if (!targetProjectId) throw new Error('Project phase not found');
             const persistenceTaskData = { ...validatedTaskData, updated_at: new Date() };
-            await assertTaskMutationAllowed(
-                trx,
-                tenant,
-                user as IUserWithRoles,
-                [projectId, targetProjectId],
-                Object.keys(persistenceTaskData),
-                checklistMutationFields(existingChecklistItems, validatedChecklistItems ?? []),
-            );
+            assertProjectChildFieldsWritable(redactions, 'project_tasks', Object.keys(persistenceTaskData));
+            assertProjectChildFieldsWritable(redactions, 'task_checklist_items',
+                checklistMutationFields(existingChecklistItems, validatedChecklistItems ?? []));
 
             if (descriptionSession || taskData.description !== undefined || taskData.description_rich_text !== undefined) {
                 await validateTaskDescriptionImageReferences(trx, tenant, user, { ...existingTask, ...validatedTaskData }, descriptionUpload?.sessionId, existingTask, () => resolveMeetingDocumentBrowserActor(user, tenant));
@@ -947,7 +886,6 @@ export const updateTaskStatus = withAuth(async (
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, sourceProjectId, 'update');
             const access = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, sourceProjectId);
             const redactions = access.redactedFields;
-            await assertTaskWriteAllowedOnProject(trx, tenant, user as IUserWithRoles, sourceProjectId, access);
 
             // Validate the target status exists in the same project
             const targetStatus = await tenantScopedTable(trx, 'project_status_mappings', tenant)
@@ -962,8 +900,6 @@ export const updateTaskStatus = withAuth(async (
             }
             if (targetStatus.project_id) {
                 await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, targetStatus.project_id, 'update');
-                const targetAccess = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, targetStatus.project_id);
-                await assertTaskWriteAllowedOnProject(trx, tenant, user as IUserWithRoles, targetStatus.project_id, targetAccess);
             }
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [sourceProjectId], [
                 { resource: 'project_tasks', fields: ['project_status_mapping_id', 'order_key'] },
@@ -1102,7 +1038,6 @@ export const deleteChecklistItem = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for checklist item');
             }
-            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
 
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
                 { resource: 'task_checklist_items', fields: ['task_id', 'item_name', 'description', 'assigned_to', 'completed', 'due_date', 'order_number'] },
@@ -1159,7 +1094,6 @@ export const deleteTask = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
                 { resource: 'project_tasks', fields: ['task_id', 'tenant', 'phase_id', 'task_name', 'description', 'description_rich_text', 'start_date', 'due_date', 'estimated_hours', 'actual_hours', 'assigned_to', 'assigned_team_id', 'project_status_mapping_id', 'order_key', 'wbs_code', 'task_type_key', 'service_id', 'created_at', 'updated_at'] },
                 { resource: 'task_checklist_items', fields: ['checklist_item_id', 'tenant', 'task_id', 'item_name', 'description', 'assigned_to', 'completed', 'due_date', 'order_number', 'created_at', 'updated_at'] },
@@ -1603,7 +1537,6 @@ export const addTaskResourceAction = withAuth(async (
                 { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
             ]);
             const access = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
-            await assertTaskWriteAllowedOnProject(trx, tenant, user as IUserWithRoles, projectId, access);
             await assertTaskAssigneesInActorProjection(trx, tenant, user, [userId], access);
             await ProjectTaskModel.addTaskResource(trx, tenant, taskId, userId, role);
 
@@ -1658,12 +1591,10 @@ export const addTaskResourcesAction = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
                 { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
             ]);
             const access = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
-            await assertTaskWriteAllowedOnProject(trx, tenant, user as IUserWithRoles, projectId, access);
             await assertTaskAssigneesInActorProjection(trx, tenant, user, userIds, access);
 
             const task = await tenantScopedTable(trx, 'project_tasks', tenant)
@@ -1754,7 +1685,6 @@ export const assignTeamToProjectTask = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
                 { resource: 'project_tasks', fields: ['assigned_team_id', 'assigned_to', 'updated_at'] },
                 { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
@@ -1857,7 +1787,6 @@ export const removeTeamFromProjectTask = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
                 { resource: 'project_tasks', fields: ['assigned_team_id', 'assigned_to', 'updated_at'] },
                 { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
@@ -1929,7 +1858,6 @@ export const removeTaskResourceAction = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task resource assignment');
             }
-            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
                 { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
             ]);

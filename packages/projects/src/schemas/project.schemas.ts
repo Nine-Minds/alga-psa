@@ -191,6 +191,7 @@ export const updateTaskSchema = projectTaskSchema.partial().omit({
   updated_at: true,
   tenant: true,
   actual_hours: true,
+  wbs_code: true,
 }).extend({
   // .extend replaces the key outright, so these have to restate .optional()
   // themselves — without it the surrounding .partial() is undone and every

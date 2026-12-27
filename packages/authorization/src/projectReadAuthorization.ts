@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import type { IUserWithRoles } from '@alga-psa/types';
+import type { IUser } from '@alga-psa/types';
 import {
   BuiltinAuthorizationKernelProvider,
   RequestLocalAuthorizationCache,
@@ -41,7 +41,7 @@ export type ProjectAuthorizationAction = 'read' | 'update' | 'delete';
 async function createProjectAuthorizationContext(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  user: IUserWithRoles,
+  user: IUser,
   apiKeyId?: string | null
 ) {
   const requestCache = new RequestLocalAuthorizationCache();
@@ -75,7 +75,7 @@ async function createProjectAuthorizationContext(
 export async function createProjectActionDecider(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  user: IUserWithRoles,
+  user: IUser,
   action: ProjectAuthorizationAction = 'read',
   apiKeyId?: string | null
 ): Promise<(project: ProjectAuthorizationFields) => Promise<ProjectReadDecision>> {
@@ -104,7 +104,7 @@ export async function createProjectActionDecider(
 export async function createProjectReadDecider(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  user: IUserWithRoles
+  user: IUser
 ): Promise<(project: ProjectAuthorizationFields) => Promise<ProjectReadDecision>> {
   return createProjectActionDecider(conn, tenant, user, 'read');
 }
@@ -117,7 +117,7 @@ export async function createProjectReadDecider(
 export async function createProjectReadAuthorizer(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  user: IUserWithRoles,
+  user: IUser,
   action: ProjectAuthorizationAction = 'read',
   apiKeyId?: string | null
 ): Promise<(project: ProjectAuthorizationFields) => Promise<boolean>> {
@@ -135,4 +135,15 @@ export async function createProjectReadAuthorizer(
       : await authorizationKernel.authorizeMutation(evaluation);
     return decision.allowed;
   };
+}
+
+/** Builds the authorization-relevant candidate only when a scope-bearing field changes. */
+export function projectUpdateAuthorizationCandidate(
+  project: ProjectAuthorizationFields,
+  patch: ProjectAuthorizationFields,
+): ProjectAuthorizationFields | undefined {
+  const client_id = patch.client_id === undefined ? project.client_id : patch.client_id;
+  const assigned_to = patch.assigned_to === undefined ? project.assigned_to : patch.assigned_to;
+  if (client_id === project.client_id && assigned_to === project.assigned_to) return;
+  return { project_id: project.project_id, client_id, assigned_to };
 }

@@ -27,8 +27,9 @@ vi.mock('../models/project', () => ({ default: {
     return records.map((record) => ({ ...record, ...(record.project_name === undefined ? { project_name: 'restored hidden name' } : {}), description: 'restored secret', client_name: 'restored client' }));
   },
 } }));
-vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async () => async () => h.decision,
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async () => async () => h.decision,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/tags/models/tagMapping', () => ({ default: { getByEntities: async () => [] } }));

@@ -27,6 +27,19 @@ describe('project authorization kernel contracts', () => {
     expect(projectReadAuthorizationSource).toContain('record: toProjectAuthorizationRecord(project),');
   });
 
+  it('T016: project action modules use the shared action boundary', () => {
+    const sources = [projectActionsSource, projectTaskActionsSource, projectTaskStatusActionsSource];
+    for (const source of sources) {
+      expect(source).not.toContain('createAuthorizationKernel');
+      expect(source).not.toContain('async function assertProjectReadAllowed(');
+      expect(source).toContain('await assertProjectActionAllowed(');
+    }
+    const taskEdit = projectTaskActionsSource.split('export const updateTaskWithChecklist')[1].split('export const addTaskToPhase')[0];
+    expect(taskEdit).toContain("projectId, 'update')");
+    expect(taskEdit).toContain('taskData.phase_id !== existingTask.phase_id');
+    expect(projectReadAuthorizationSource).toContain('authorizationKernel.authorizeMutation(evaluation)');
+  });
+
   it('T038: narrows project tree/phase/detail/status mutation surfaces through shared project read authorization helpers', () => {
     expect(projectReadAuthorizationSource).toContain('export async function createProjectReadAuthorizer(');
     expect(projectActionsSource).toContain("from '../lib/projectReadAuthorization';");
@@ -35,7 +48,7 @@ describe('project authorization kernel contracts', () => {
     expect(projectActionsSource).not.toContain('async function createProjectReadAuthorizer(');
     expect(projectTaskActionsSource).not.toContain('async function createProjectReadAuthorizer(');
     expect(projectActionsSource).toContain('async function filterAuthorizedProjects<T extends Partial<IProject>>(');
-    expect(projectActionsSource).toContain('async function assertProjectReadAllowed(');
+    expect(projectActionsSource).not.toContain('async function assertProjectReadAllowed(');
     expect(projectActionsSource).toContain('async function resolveProjectIdForPhase(');
     expect(projectActionsSource).toContain('async function resolveProjectIdsForStatus(');
     expect(projectActionsSource).toContain('const authorizedProjects = validProjects.flatMap((originalProject, index) => {');
@@ -83,8 +96,8 @@ describe('project authorization kernel contracts', () => {
   });
 
   it('T021: status/phase mapping actions enforce parent-project narrowing and close prior zero-check count surfaces', () => {
-    expect(projectTaskStatusActionsSource).toContain("import { createProjectReadAuthorizer } from '../lib/projectReadAuthorization';");
-    expect(projectTaskStatusActionsSource).toContain('async function assertProjectReadAllowed(');
+    expect(projectTaskStatusActionsSource).toContain("from '../lib/projectReadAuthorization';");
+    expect(projectTaskStatusActionsSource).not.toContain('async function assertProjectReadAllowed(');
     expect(projectTaskStatusActionsSource).toContain('export const getProjectStatusMappings = withAuth(async (');
     expect(projectTaskStatusActionsSource).toContain('export const copyProjectStatusesToPhase = withAuth(async (');
     expect(projectTaskStatusActionsSource).toContain('export const removePhaseStatuses = withAuth(async (');

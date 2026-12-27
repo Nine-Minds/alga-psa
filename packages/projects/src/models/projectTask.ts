@@ -71,14 +71,14 @@ const ProjectTaskModel = {
     return task;
   },
 
-  getTaskById: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, taskId: string): Promise<IProjectTask | null> => {
+  getTaskById: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, taskId: string, forUpdate = false): Promise<IProjectTask | null> => {
     try {
       if (!tenant) {
         throw new Error('Tenant context is required');
       }
-      const task = await tenantScopedTable(knexOrTrx, 'project_tasks', tenant)
-        .where('task_id', taskId)
-        .first() as IProjectTask | undefined;
+      const query = tenantScopedTable(knexOrTrx, 'project_tasks', tenant).where('task_id', taskId);
+      if (forUpdate) query.forUpdate();
+      const task = await query.first() as IProjectTask | undefined;
       return task || null;
     } catch (error) {
       console.error('Error getting task by ID:', error);

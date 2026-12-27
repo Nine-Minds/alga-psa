@@ -18,7 +18,8 @@ export async function deleteEntityWithValidation(
   entityId: string,
   knex: Knex,
   tenant: string,
-  performDelete: (trx: Knex.Transaction, tenant: string) => Promise<void>
+  performDelete: (trx: Knex.Transaction, tenant: string) => Promise<void>,
+  authorize?: (trx: Knex.Transaction) => Promise<void>
 ): Promise<DeletionValidationResult & { deleted?: boolean }> {
   const config = getDeletionConfig(entityType);
   if (!config) {
@@ -26,6 +27,7 @@ export async function deleteEntityWithValidation(
   }
 
   return knex.transaction(async (trx) => {
+    await authorize?.(trx);
     const validation = await validateDeletion(trx, config, entityId, tenant);
 
     if (!validation.canDelete) {

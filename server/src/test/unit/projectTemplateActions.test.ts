@@ -50,6 +50,7 @@ vi.mock('@alga-psa/projects/actions/projectActions', () => ({
 
 vi.mock('@alga-psa/projects/models/project', () => ({
   default: {
+    getById: (trx: Knex, _tenant: string, projectId: string) => trx('projects').where({ project_id: projectId }).first(),
     getStatusesByType: vi.fn().mockResolvedValue([
       {
         status_id: 'project-status-1',
@@ -66,6 +67,11 @@ vi.mock('@alga-psa/projects/models/project', () => ({
       tenant: 'tenant-123',
     }),
   },
+}));
+
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
+  createProjectActionDecider: async () => async () => ({ allowed: true, redactedFields: [], governed: false }),
 }));
 
 vi.mock('@alga-psa/validation', async () => {
@@ -222,7 +228,7 @@ describe('Project Template Actions', () => {
       });
 
       knexStub.queries.project_phases.orderBy.mockResolvedValue([
-        { phase_id: 'phase-1', tenant: 'tenant-123', order_key: 'a0' }
+        { phase_id: 'phase-1', project_id: projectId, phase_name: 'Phase 1', tenant: 'tenant-123', order_key: 'a0' }
       ]);
 
       knexStub.queries.project_templates.returning.mockResolvedValue([
@@ -286,6 +292,8 @@ describe('Project Template Actions', () => {
       knexStub.queries.project_phases.orderBy.mockResolvedValue([
         {
           phase_id: 'phase-1',
+          project_id: projectId,
+          phase_name: 'Phase 1',
           tenant: 'tenant-123',
           order_key: 'a0',
           start_date: new Date('2026-10-05T00:00:00.000Z'),
@@ -365,7 +373,7 @@ describe('Project Template Actions', () => {
       });
 
       knexStub.queries.project_phases.orderBy.mockResolvedValue([
-        { phase_id: 'phase-1', tenant: 'tenant-123', order_key: 'a0' }
+        { phase_id: 'phase-1', project_id: projectId, phase_name: 'Phase 1', tenant: 'tenant-123', order_key: 'a0' }
       ]);
 
       knexStub.queries.project_templates.returning.mockResolvedValue([
@@ -432,6 +440,7 @@ describe('Project Template Actions', () => {
       // Mock status mappings
       knexStub.queries.project_status_mappings.where.mockResolvedValue([
         {
+          project_id: projectId,
           status_id: 'status-1',
           custom_name: 'Custom Status',
           display_order: 1,

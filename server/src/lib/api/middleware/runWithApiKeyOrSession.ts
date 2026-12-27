@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { runWithApiKeyUser } from '@alga-psa/auth';
+import { assertApiKeyProductAccess } from './apiProductAccess';
 import { authenticateApiKeyRequest } from './apiAuthMiddleware';
 
 /**
@@ -16,6 +17,7 @@ export async function runWithApiKeyOrSession<T>(req: NextRequest | Request, fn: 
   const apiKey = req.headers.get('x-api-key');
   if (!apiKey) return fn();
   const apiRequest = await authenticateApiKeyRequest(req as NextRequest);
+  await assertApiKeyProductAccess(apiRequest.context!.tenant, req.url);
   const user = apiRequest.context!.user as unknown as IUserWithRoles;
   return runWithApiKeyUser(user, fn);
 }
