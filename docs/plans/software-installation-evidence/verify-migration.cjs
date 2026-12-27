@@ -11,6 +11,8 @@ const distribute = '20261112130000_distribute_software_inventory.cjs';
 const candidate = '20261227052416_preserve_software_installations.cjs';
 const citus = process.argv.includes('--citus');
 const fresh = process.argv.includes('--fresh');
+const earlyDeployment = process.argv.includes('--early-deployment');
+assert.ok(!earlyDeployment || !fresh, 'The early deployment fixture needs existing rows');
 const port = Number(process.env.SOFTWARE_TEST_PORT);
 const name = `software_migration_test_${process.pid}`;
 assert.ok(port >= 1024 && port !== 5432, 'Use a dedicated disposable cluster on a non-default port');
@@ -172,6 +174,29 @@ async function run() {
       await db('asset_software').where(values).update({ version: fixture.version });
       assert.equal((await db('asset_software').where(values).first()).install_key, 'legacy');
       await assert.rejects(db('asset_software').insert({ ...values, install_key: 'side-by-side' }), { code: '23514' });
+    }
+    if (earlyDeployment) {
+      // Recreate the first published migration, including its Knex ledger entry.
+      // It switched keys immediately and had neither the toggle nor the trigger.
+      await db.raw('ALTER TABLE asset_software DROP CONSTRAINT asset_software_legacy_writers_check');
+      await db.raw('ALTER TABLE asset_software DROP CONSTRAINT asset_software_pkey');
+      await db.raw('ALTER TABLE asset_software ADD PRIMARY KEY (tenant, asset_id, software_id, install_id)');
+      await db.raw('ALTER TABLE asset_software ALTER COLUMN install_key DROP DEFAULT');
+      await db.raw('ALTER TABLE asset_software DROP COLUMN installation_write_toggle');
+      const { tenant, asset_id, software_id } = await db('asset_software').first();
+      const slot = db('asset_software').where({ tenant, asset_id, software_id });
+      const sibling = { tenant, asset_id, software_id, install_key: 'early-sibling' };
+      await db('asset_software').insert({
+        ...sibling, architecture: 'arm64', last_installed_at: '2026-12-01T12:00:00Z', inventory_source: 'ninjaone',
+      });
+      const before = await slot.clone().orderBy('install_id');
+      assert.equal(before.length, 2);
+      assert.deepEqual((await migrate([original, distribute, candidate]))[1], []);
+      await cutoverSoftwareInstallations(db);
+      assert.deepEqual(await slot.clone().orderBy('install_id'),
+        before.map(row => ({ ...row, installation_write_toggle: false })));
+      await assert.rejects(slot.clone().update({ version: 'legacy overwrite' }), { code: '55000' });
+      await db('asset_software').where(sibling).delete();
     }
     await cutoverSoftwareInstallations(db);
     await cutoverSoftwareInstallations(db);

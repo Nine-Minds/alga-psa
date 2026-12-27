@@ -17,18 +17,33 @@ async function cutoverSoftwareInstallations(knex) {
       SELECT conname, pg_get_constraintdef(oid) AS definition FROM pg_constraint
       WHERE conrelid = 'public.asset_software'::regclass
     `);
-    if (!constraints.some(row => row.conname === 'asset_software_legacy_writers_check')) {
-      if (constraints.some(row => row.definition === 'PRIMARY KEY (tenant, asset_id, software_id, install_id)')) {
-        const { rows: [guard] } = await trx.raw(`
-          SELECT EXISTS (
-            SELECT FROM pg_trigger WHERE tgrelid = 'public.asset_software'::regclass
-              AND tgname = 'asset_software_installation_writer_guard' AND tgenabled = 'O'
-          ) AS enabled
-        `);
-        if (guard.enabled) return;
-        throw new Error('Software installation primary key is active without the writer guard');
+    const staged = constraints.some(row => row.conname === 'asset_software_legacy_writers_check');
+    const expectedKey = staged ? 'PRIMARY KEY (tenant, asset_id, software_id)'
+      : 'PRIMARY KEY (tenant, asset_id, software_id, install_id)';
+    if (!constraints.some(row => row.definition === expectedKey)
+      || !constraints.some(row => row.definition === 'UNIQUE (tenant, asset_id, software_id, install_key)')) {
+      throw new Error('Expected the software installation expansion or the installation-level keys');
+    }
+    if (!staged) {
+      const { rows: [guard] } = await trx.raw(`
+        SELECT EXISTS (
+          SELECT FROM pg_attribute WHERE attrelid = 'public.asset_software'::regclass
+            AND attname = 'installation_write_toggle' AND NOT attisdropped
+        ) AS has_toggle, (
+          SELECT tgenabled FROM pg_trigger WHERE tgrelid = 'public.asset_software'::regclass
+            AND tgname = 'asset_software_installation_writer_guard'
+        ) AS trigger_state
+      `);
+      if (guard.has_toggle && guard.trigger_state === 'O') return;
+      if (guard.has_toggle || guard.trigger_state != null) {
+        throw new Error('Software installation writer guard is incomplete or disabled');
       }
-      throw new Error('Apply the software installation expansion before cutover');
+      // Early deployments already have both installation keys and may contain
+      // siblings. Knex has recorded the migration, so upgrade them in place.
+      await trx.raw(`
+        ALTER TABLE public.asset_software
+          ADD COLUMN IF NOT EXISTS installation_write_toggle boolean NOT NULL DEFAULT false
+      `);
     }
     const { rows: inbound } = await trx.raw(`
       SELECT conname FROM pg_constraint
@@ -55,12 +70,14 @@ async function cutoverSoftwareInstallations(knex) {
         BEFORE UPDATE ON public.asset_software FOR EACH ROW
         EXECUTE FUNCTION public.fence_legacy_software_installation_update()
     `);
-    await trx.raw('ALTER TABLE public.asset_software DROP CONSTRAINT asset_software_legacy_writers_check');
-    await trx.raw('ALTER TABLE public.asset_software DROP CONSTRAINT asset_software_pkey');
-    await trx.raw(`
-      ALTER TABLE public.asset_software
-        ADD CONSTRAINT asset_software_pkey PRIMARY KEY (tenant, asset_id, software_id, install_id)
-    `);
+    if (staged) {
+      await trx.raw('ALTER TABLE public.asset_software DROP CONSTRAINT asset_software_legacy_writers_check');
+      await trx.raw('ALTER TABLE public.asset_software DROP CONSTRAINT asset_software_pkey');
+      await trx.raw(`
+        ALTER TABLE public.asset_software
+          ADD CONSTRAINT asset_software_pkey PRIMARY KEY (tenant, asset_id, software_id, install_id)
+      `);
+    }
     await trx.raw('ALTER TABLE public.asset_software ALTER COLUMN install_key DROP DEFAULT');
   });
 }

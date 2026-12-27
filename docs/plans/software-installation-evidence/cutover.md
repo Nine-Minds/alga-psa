@@ -25,6 +25,8 @@ The asset-row lock covers both the installation pre-image and the timestamp of t
 
    The command locks the installation table and switches the primary key, removes the legacy insert default, and enables an update trigger in one transaction. Every installation-aware update flips a stored boolean, including last-seen refreshes and removals. An old insert without a key or an old update without the toggle fails at the database before it can change any rows. Asset and tenant deletion can still cascade. The command can be rerun after a successful activation.
 
+   Early review databases may already have this migration in the Knex ledger and both installation-level keys in place. Run the same command with writers drained. If both the toggle and trigger are absent, it adds them in place, preserving existing installation IDs and siblings. Leave the ledger and keys intact. A partially installed or disabled guard requires inspection before resuming writes.
+
 4. Check tenant/status totals, original rows in both directions, view grants, and physical shard indexes and constraints. Resume the new writers. Monitor failed inventory jobs and check a known side-by-side title on its asset and client views.
 
 A failed expansion rolls back the columns and constraints together. A failed activation leaves the expanded schema in place with the legacy key. Check the Knex migration ledger, constraints and row totals before retrying. Once activation succeeds, recover forward with installation-aware writers or restore the validated pre-cutover snapshot while writers are quiesced. The original key cannot represent multiple installations of one title on an asset.
@@ -36,8 +38,10 @@ Use fresh, disposable local database clusters listening on non-default loopback 
 ```sh
 SOFTWARE_TEST_PORT=15436 node docs/plans/software-installation-evidence/verify-migration.cjs --fresh
 SOFTWARE_TEST_PORT=15436 node docs/plans/software-installation-evidence/verify-migration.cjs
+SOFTWARE_TEST_PORT=15436 node docs/plans/software-installation-evidence/verify-migration.cjs --early-deployment
 SOFTWARE_TEST_PORT=15437 node docs/plans/software-installation-evidence/verify-migration.cjs --citus --fresh
 SOFTWARE_TEST_PORT=15437 node docs/plans/software-installation-evidence/verify-migration.cjs --citus
+SOFTWARE_TEST_PORT=15437 node docs/plans/software-installation-evidence/verify-migration.cjs --citus --early-deployment
 ```
 
 The upgrade fixture has 120,000 installs across 12 tenants, 40 assets per tenant and 250 titles per asset. It reuses logical asset and software UUIDs across tenants and includes inactive rows with nullable publisher, version and path. It checks bidirectional `EXCEPT ALL`, catalog and tenant/status totals, view grants and dependencies, duplicate keys, foreign keys, cascades, and Citus shard-side definitions. It forces late DDL failure on both databases by replacing the target view name with a table, then checks that the pre-migration state survived. Both database runs hold a reader lock and verify lock-timeout recovery.
