@@ -21,7 +21,7 @@ import {
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { normalizeGtin } from '@alga-psa/core';
 import { getDeletionConfig, validateDeletion } from '@alga-psa/core/server';
-import { deleteServiceWithValidation } from '@alga-psa/shared/billingClients';
+import { canAccessCatalogDeletionDependencies, deleteServiceWithValidation } from '@alga-psa/shared/billingClients';
 import { resolveCatalogTaxRateIdForCreate } from '@alga-psa/shared/billingClients/defaultTaxRate';
 import {
   InvalidDefaultTaxRateError,
@@ -943,6 +943,9 @@ export const deleteService = withAuth(async (
 
     try {
         const { knex } = await createTenantKnex();
+        if (!await canAccessCatalogDeletionDependencies(knex, tenant, _user)) {
+            return permissionError('Permission denied: Cannot delete services', 'msp/service-catalog:errors.permissions.deleteServices');
+        }
         const { itemKind, ...result } = await deleteServiceWithValidation(knex, tenant, serviceId, _user.user_id);
         if (result.deleted === true) {
             safeRevalidate('/msp/billing');
@@ -985,7 +988,13 @@ export interface ProductAssociationCheck {
  * Returns information about any associations that would block deletion.
  */
 export const checkProductCanBeDeleted = withAuth(async (_user, { tenant }, serviceId: string): Promise<ProductAssociationCheck | ServiceActionError> => {
+    if (!await hasPermission(_user, 'service', 'delete')) {
+        return permissionError('Permission denied: Cannot delete services/products', 'msp/service-catalog:errors.permissions.deleteServicesProducts');
+    }
     const { knex: db } = await createTenantKnex();
+    if (!await canAccessCatalogDeletionDependencies(db, tenant, _user)) {
+        return permissionError('Permission denied: Cannot delete services/products', 'msp/service-catalog:errors.permissions.deleteServicesProducts');
+    }
 
     try {
         const config = getDeletionConfig('service')!;
@@ -1025,6 +1034,9 @@ export const deleteProductPermanently = withAuth(async (
     const { knex: db } = await createTenantKnex();
 
     try {
+        if (!await canAccessCatalogDeletionDependencies(db, tenant, user)) {
+            return permissionError('Permission denied: Cannot delete services/products', 'msp/service-catalog:errors.permissions.deleteServicesProducts');
+        }
         const result = await deleteServiceWithValidation(db, tenant, serviceId, user.user_id);
         if (result.code === 'NOT_FOUND') {
             return actionError('Product not found', 'msp/service-catalog:errors.product.notFound');

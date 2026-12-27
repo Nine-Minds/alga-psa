@@ -1,11 +1,12 @@
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
+import { RequestLocalAuthorizationCache, resolveNarrowedReadScope } from '@alga-psa/authorization';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { applySystemTaskPatch } from '../lib/projects/projectTaskWriteCore';
 import { lockTenantBilling } from './billingMutationLock';
 import { detachProductDocuments } from '../lib/productDocuments';
-import type { DeletionValidationResult, IService, IServicePrice, IServiceCategory, ISO8601String } from '@alga-psa/types';
+import type { DeletionValidationResult, IService, IServicePrice, IServiceCategory, ISO8601String, IUserWithRoles } from '@alga-psa/types';
 
 export type ServiceListOptions = {
   search?: string;
@@ -215,6 +216,22 @@ export async function updateService(
     .returning('*');
 
   return updated as IService;
+}
+
+/** Catalog deletion checks dependencies and clears references across the tenant. */
+export async function canAccessCatalogDeletionDependencies(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles
+): Promise<boolean> {
+  const requestCache = new RequestLocalAuthorizationCache();
+  for (const resourceType of ['project', 'ticket', 'time_entry']) {
+    // Filtering dependencies would hide blockers and leave some references intact.
+    if (await resolveNarrowedReadScope(knex, { tenant, user, resourceType, requestCache })) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export async function deleteServiceWithValidation(

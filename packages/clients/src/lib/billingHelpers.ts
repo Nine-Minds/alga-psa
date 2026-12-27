@@ -57,6 +57,7 @@ import {
   createService,
   updateService,
   deleteService,
+  canAccessCatalogDeletionDependencies,
   getServiceCategories,
   getServices,
   getServiceTypesForSelection,
@@ -408,7 +409,13 @@ export const deleteServiceAsync = withAuth(async (
   { tenant },
   serviceId: string
 ): Promise<void> => {
+  if (!await hasPermission(user, 'service', 'delete')) {
+    return permissionError('Permission denied: Cannot delete services', 'msp/service-catalog:errors.permissions.deleteServices');
+  }
   const { knex } = await createTenantKnex();
+  if (!await canAccessCatalogDeletionDependencies(knex, tenant, user)) {
+    return permissionError('Permission denied: Cannot delete services', 'msp/service-catalog:errors.permissions.deleteServices');
+  }
   await deleteService(knex, tenant, serviceId, user.user_id);
 });
 

@@ -18,6 +18,8 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 const state = vi.hoisted(() => ({
   trx: undefined as unknown as Knex.Transaction,
   tenant: '',
+  allowServiceDelete: true,
+  narrowedResource: '' as string,
   user: { user_id: '', user_type: 'internal', roles: [] },
 }));
 
@@ -29,7 +31,13 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
 }));
 vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/auth/rbac')>(),
-  hasPermission: async () => true,
+  hasPermission: async (_user: unknown, resource: string, action: string) =>
+    resource !== 'service' || action !== 'delete' || state.allowServiceDelete,
+}));
+vi.mock('@alga-psa/authorization', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/authorization')>(),
+  resolveNarrowedReadScope: async (_db: unknown, { resourceType }: { resourceType: string }) =>
+    resourceType === state.narrowedResource ? { bundleRules: [] } : null,
 }));
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(),
@@ -109,6 +117,8 @@ beforeAll(async () => {
 }, 300_000);
 
 beforeEach(async () => {
+  state.allowServiceDelete = true;
+  state.narrowedResource = '';
   state.trx = await db.transaction();
   state.tenant = randomUUID();
   state.user.user_id = randomUUID();
@@ -131,6 +141,27 @@ afterAll(async () => {
 });
 
 describe('entity deletion external mapping cleanup', () => {
+  it.each([
+    ['missing delete permission', false, ''],
+    ['narrowed project scope', true, 'project'],
+    ['narrowed ticket scope', true, 'ticket'],
+    ['narrowed time-entry scope', true, 'time_entry'],
+  ] as const)(
+    'protects catalog rows, mappings and dependency details with %s',
+    async (_description, allowServiceDelete, narrowedResource) => {
+      state.allowServiceDelete = allowServiceDelete;
+      state.narrowedResource = narrowedResource;
+      const id = await seedItem('product');
+      const mappingId = await seedMapping(id);
+
+      for (const action of [deleteServiceAsync, deleteService, checkProductCanBeDeleted, deleteProductPermanently]) {
+        expect(await action(id)).toMatchObject({ permissionError: expect.stringMatching(/^Permission denied:/) });
+        expect(await item(id)).toBeDefined();
+        expect(await mapping(mappingId)).toBeDefined();
+      }
+    }
+  );
+
   it('T001 removes live QBO and tombstoned Xero mappings and allows immediate remapping', async () => {
     const id = await seedItem();
     const qbo = await seedMapping(id, { externalId: 'qbo-item' });
@@ -255,6 +286,8 @@ describe('entity deletion external mapping cleanup', () => {
   ])('T004 clears shared nullable references and mappings through %s', async (_name, remove) => {
     const id = await seedItem('product');
     const mapped = await seedMapping(id);
+    await state.trx('service_prices').insert({ tenant: state.tenant, service_id: id, currency_code: 'USD', rate: 100 });
+    await state.trx('service_rate_tiers').insert({ tenant: state.tenant, service_id: id, min_quantity: 1, rate: 100 });
     await state.trx('service_request_definitions').insert({
       tenant: state.tenant, name: 'Linked request', linked_service_id: id, linked_service_name_snapshot: 'Mapped item',
     });
@@ -289,6 +322,8 @@ describe('entity deletion external mapping cleanup', () => {
 
     expect(await remove(id)).toBeUndefined();
     expect(await item(id)).toBeUndefined();
+    expect(await table('service_prices').where({ service_id: id }).first()).toBeUndefined();
+    expect(await table('service_rate_tiers').where({ service_id: id }).first()).toBeUndefined();
     expect(await mapping(mapped)).toBeUndefined();
     for (const name of ['projects', 'project_phases', 'project_tasks', 'project_template_tasks']) {
       expect(await table(name).first()).toMatchObject({ service_id: null });
