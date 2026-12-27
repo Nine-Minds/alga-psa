@@ -64,6 +64,7 @@ import { EventCatalogModel } from '../models/eventCatalog';
 import {
   filterConversationWorkflowSchemaRefs,
   filterVisibleWorkflowEvents,
+  getHiddenConversationWorkflowEventNames,
   isConversationWorkflowContractVisible,
   isConversationWorkflowSchemaVisible,
 } from '../lib/featureGatedEvents';
@@ -4231,6 +4232,7 @@ export const listWorkflowEventsAction = withAuth(async (user, { tenant }, input:
   const rows = await WorkflowRuntimeEventModelV2.list(knex, {
     tenantId: tenant ?? null,
     eventName: parsed.eventName,
+    excludedEventNames: await getHiddenConversationWorkflowEventNames(tenant),
     correlationKey: parsed.correlationKey,
     from: parsed.from ?? defaultFrom,
     to: parsed.to,
@@ -4277,6 +4279,8 @@ export const listWorkflowEventsPagedAction = withAuth(async (user, { tenant }, i
     'error_message'
   );
 
+  const excludedEventNames = await getHiddenConversationWorkflowEventNames(tenant);
+  if (excludedEventNames.length) query.whereNotIn('event_name', excludedEventNames);
   if (parsed.eventName) {
     query.where('event_name', parsed.eventName);
   }
@@ -4405,6 +4409,8 @@ export const listWorkflowEventSummaryAction = withAuth(async (user, { tenant }, 
       knex.raw('count(case when error_message is not null then 1 end) as error')
     );
 
+  const excludedEventNames = await getHiddenConversationWorkflowEventNames(tenant);
+  if (excludedEventNames.length) query.whereNotIn('event_name', excludedEventNames);
   if (parsed.eventName) {
     query.where('event_name', parsed.eventName);
   }
@@ -4432,7 +4438,8 @@ export const getWorkflowEventAction = withAuth(async (user, { tenant }, input: u
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'read', knex);
 
-  const event = await WorkflowRuntimeEventModelV2.getById(knex, parsed.eventId, tenant);
+  const excludedEventNames = await getHiddenConversationWorkflowEventNames(tenant);
+  const event = await WorkflowRuntimeEventModelV2.getById(knex, parsed.eventId, tenant, excludedEventNames);
   if (!event) {
     return throwHttpError(404, 'Event not found');
   }

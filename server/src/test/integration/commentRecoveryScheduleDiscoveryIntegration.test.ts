@@ -60,6 +60,8 @@ describe('comment recovery schedule discovery (PostgreSQL)', () => {
       expect((await fixture.table('ticket_comment_attachments').where({ attachment_id: fixture.attachment }).first()).cleanup_completed_at).toBeTruthy();
       expect(publish).toHaveBeenCalledOnce();
 
+      // The capability resolver must see this fixture on the same transaction.
+      vi.spyOn(dbModule, 'getAdminConnection').mockResolvedValue(trx);
       const conversation = randomUUID(), message = randomUUID(), operation = randomUUID(), thread = randomUUID();
       await fixture.table('conversations').insert({
         tenant: fixture.tenant, conversation_id: conversation, owner_type: 'ticket', owner_id: fixture.ticket,

@@ -17,6 +17,10 @@ async function canSeeConversationEvent(tenantId: string | undefined): Promise<bo
   ));
 }
 
+export async function getHiddenConversationWorkflowEventNames(tenantId: string | null | undefined): Promise<string[]> {
+  return await canSeeConversationEvent(tenantId ?? undefined) ? [] : [conversationEvent];
+}
+
 export async function isConversationWorkflowContractVisible(
   tenantId: string | null | undefined,
   eventNames: readonly unknown[],

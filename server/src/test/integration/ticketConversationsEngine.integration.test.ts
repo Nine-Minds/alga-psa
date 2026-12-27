@@ -1390,7 +1390,7 @@ describe('T016: named conversation workflow events', () => {
     });
   });
 
-  it('recovers the committed intent with the same event ID after an ambiguous transport failure', async () => {
+  it('preserves the committed intent during forced closure and recovers it with rollout off', async () => {
     const { owner, tech } = await world();
     const conversationId = await storeRow(owner);
     const request = messageInput('T016-PRIVATE-RECOVERY-BODY');
@@ -1408,6 +1408,17 @@ describe('T016: named conversation workflow events', () => {
 
     // Advance the expired lease without waiting for the recovery interval.
     await receipt().update({ workflow_event_due_at: new Date(0) });
+    setFlag(false);
+    expect(await isTicketConversationsOpen(owner.tenant, 'serve')).toBe(true);
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    const paused = await receipt().first();
+    await reconcileConversationMessageEvents(appDb, owner.tenant);
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(1);
+    expect(await receipt().first()).toEqual(paused);
+
+    delete process.env.FORCE_CAPABILITIES;
+    expect(await isTicketConversationsOpen(owner.tenant, 'start')).toBe(false);
+    expect(await isTicketConversationsOpen(owner.tenant, 'serve')).toBe(true);
     const anotherTenant = await createTenant();
     await reconcileConversationMessageEvents(appDb, anotherTenant);
     expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(1);

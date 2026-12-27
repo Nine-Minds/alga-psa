@@ -3,6 +3,7 @@ import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
 import { publishStoredWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { ticketConversationMessageAddedEventPayloadSchema } from '@alga-psa/event-schemas';
+import { isTicketConversationsOpen } from './gate';
 
 const TABLE = 'conversation_message_publications';
 const EVENT_TYPE = 'TICKET_CONVERSATION_MESSAGE_ADDED';
@@ -22,9 +23,10 @@ export async function dispatchConversationMessageEvent(
   const receipt = () => tenantDb(conn, tenant).table(TABLE).where({
     operation_id: operationId, comment_id: commentId,
   });
-  const now = new Date();
-  const lease = new Date(now.getTime() + LEASE_MS);
   try {
+    if (!await isTicketConversationsOpen(tenant, 'serve')) return;
+    const now = new Date();
+    const lease = new Date(now.getTime() + LEASE_MS);
     const [claimed] = await receipt().where('workflow_event_due_at', '<=', now)
       .update({ workflow_event_due_at: lease }).returning('workflow_event_payload');
     if (!claimed) return;
