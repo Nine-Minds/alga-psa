@@ -297,6 +297,7 @@ function mapInboundDelivery(row: InboundWebhookDeliveryRow): InboundWebhookDeliv
 function mapWebhookRowToDispatchWebhook(row: InboundWebhookRow) {
   return {
     tenant: row.tenant,
+    inbound_webhook_id: row.inbound_webhook_id,
     slug: row.slug,
     handler_type: row.handler_type,
     handler_config: row.handler_config ?? {},

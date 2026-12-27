@@ -415,7 +415,7 @@ describe('T013: /msp/settings/project-settings i18n coverage', () => {
   it('ProjectSettings.tsx wires settings keys', () => {
     const source = read('./settings/ProjectSettings.tsx');
     expect(source).toContain("useTranslation");
-    expect(getLeaf(pseudo, 'settings.page.title')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'settings.page.tabs.projectNumbering')).toMatch(pseudoPattern('xx'));
   });
 
   it('ProjectStatusSettings.tsx wires status config keys', () => {

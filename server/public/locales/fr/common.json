@@ -1791,7 +1791,8 @@
       "returnLink": "Revenir dans AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Consultez l'activité des e-mails sortants et dépannez la livraison des notifications."
+      "emailLogs": "Consultez l'activité des e-mails sortants et dépannez la livraison des notifications.",
+      "accountManagement": "Gérez votre forfait, vos licences, vos modules complémentaires et vos informations de paiement."
     }
   },
   "feedback": {

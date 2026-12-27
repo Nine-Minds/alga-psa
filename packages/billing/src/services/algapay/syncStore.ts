@@ -1339,6 +1339,12 @@ export function createKnexAlgaPaySyncTx(
   return buildSyncTx(trx, baseTx, now, options);
 }
 
+export async function lockAlgaPayConnectionSync(trx: Knex.Transaction, tenant: string, connectionId: string) {
+  await trx.raw('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
+    `algapay:sync:${tenant}:${connectionId}`,
+  ]);
+}
+
 export function createKnexAlgaPaySyncStore(
   knex: Knex | Knex.Transaction,
   now: () => Date = () => new Date(),
@@ -1354,9 +1360,7 @@ export function createKnexAlgaPaySyncStore(
     rootKnex,
     async connectionTransaction(tenant, connectionId, fn) {
       return knex.transaction(async (trx) => {
-        await trx.raw('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
-          `algapay:sync:${tenant}:${connectionId}`,
-        ]);
+        await lockAlgaPayConnectionSync(trx, tenant, connectionId);
         return fn(createKnexAlgaPaySyncTx(trx, now, options));
       });
     },

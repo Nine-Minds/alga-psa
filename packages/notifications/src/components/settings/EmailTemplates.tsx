@@ -11,6 +11,7 @@ import { Input } from "@alga-psa/ui/components/Input";
 import { Label } from "@alga-psa/ui/components/Label";
 import { TextArea } from "@alga-psa/ui/components/TextArea";
 import { DataTable } from "@alga-psa/ui/components/DataTable";
+import { SettingsRow, SettingsSection } from "@alga-psa/ui/components/SettingsSection";
 import { ColumnDefinition } from "@alga-psa/types";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@alga-psa/ui/components/Tabs";
 import { ChevronDown, ChevronRight, CornerDownRight, MoreVertical, Filter, Check, XCircle, Send, BookOpen } from "lucide-react";
@@ -101,6 +102,19 @@ interface TemplateRow {
 type EmailTemplateRow = CategoryRow | TemplateRow;
 
 export function EmailTemplates() {
+  const { t } = useTranslation('msp/settings');
+
+  return (
+    <SettingsSection
+      title={t('notifications.sections.emailTemplates.title', 'Email templates')}
+      description={t('notifications.sections.emailTemplates.description', 'Manage email notification templates')}
+    >
+      <EmailTemplatesContent />
+    </SettingsSection>
+  );
+}
+
+function EmailTemplatesContent() {
   const { t } = useTranslation('msp/settings');
   const { data: session } = useSession();
   const [templates, setTemplates] = useState<{
@@ -353,10 +367,12 @@ export function EmailTemplates() {
 
   const flatList = buildFlatList();
 
+  // The minimum widths keep every column on screen in the right half of a settings section.
   const columns: ColumnDefinition<EmailTemplateRow>[] = [
     {
       title: t('notifications.emailTemplatesUi.columns.name', 'Name'),
       dataIndex: 'name',
+      minWidth: '200px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') {
           const isExpanded = expandedCategories.has(record.name);
@@ -405,6 +421,7 @@ export function EmailTemplates() {
       title: t('notifications.emailTemplatesUi.fields.language', 'Language'),
       dataIndex: 'language',
       width: '100px',
+      minWidth: '90px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') return null;
         return <span className="text-sm">{(record as TemplateRow).language}</span>;
@@ -413,6 +430,7 @@ export function EmailTemplates() {
     {
       title: t('notifications.emailTemplatesUi.fields.subject', 'Subject'),
       dataIndex: 'subject',
+      minWidth: '160px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') return null;
         return <span className="text-sm text-gray-600 break-words">{(record as TemplateRow).subject}</span>;
@@ -421,7 +439,7 @@ export function EmailTemplates() {
     {
       title: t('notifications.emailTemplatesUi.columns.actions', 'Actions'),
       dataIndex: 'id',
-      width: '15%',
+      minWidth: '190px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') {
           return (
@@ -448,7 +466,7 @@ export function EmailTemplates() {
         const tplRecord = record as TemplateRow;
         if (tplRecord.isCustom) {
           return (
-            <div className="flex space-x-2" onClick={(e) => e.stopPropagation()}>
+            <div className="flex flex-wrap gap-toolbar" onClick={(e) => e.stopPropagation()}>
               <Button
                 id={`edit-template-${tplRecord.systemTemplate.id}`}
                 size="sm"
@@ -468,7 +486,7 @@ export function EmailTemplates() {
           );
         } else {
           return (
-            <div className="flex space-x-2" onClick={(e) => e.stopPropagation()}>
+            <div className="flex flex-wrap gap-toolbar" onClick={(e) => e.stopPropagation()}>
               <Button
                 id={`view-template-${tplRecord.systemTemplate.id}`}
                 variant="outline"
@@ -494,26 +512,25 @@ export function EmailTemplates() {
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between">
-        <p className="text-sm text-gray-600">
-          {t('notifications.emailTemplatesUi.description', 'Each event type has a standard template that can be customized. You can either use the standard template or create a custom version.')}
-        </p>
+    <>
+      <p className="text-sm text-muted-foreground">
+        {t('notifications.emailTemplatesUi.description', 'Each event type has a standard template that can be customized. You can either use the standard template or create a custom version.')}
+      </p>
 
-        <div className="ml-4 flex shrink-0 items-center gap-2">
-          <Button
-            id="open-email-template-variable-reference"
-            variant="outline"
-            size="sm"
-            className="flex items-center gap-2 whitespace-nowrap"
-            onClick={() => setIsVariableReferenceOpen(true)}
-          >
-            <BookOpen className="h-4 w-4" />
-            {t('notifications.emailTemplatesUi.actions.variableReference', 'Variable reference')}
-          </Button>
+      <SettingsRow>
+        <Button
+          id="open-email-template-variable-reference"
+          variant="outline"
+          size="sm"
+          className="flex items-center gap-2 whitespace-nowrap"
+          onClick={() => setIsVariableReferenceOpen(true)}
+        >
+          <BookOpen className="h-4 w-4" />
+          {t('notifications.emailTemplatesUi.actions.variableReference', 'Variable reference')}
+        </Button>
 
-          {/* Language Filter */}
-          <DropdownMenu>
+        {/* Language Filter */}
+        <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               id="language-filter-btn"
@@ -564,9 +581,8 @@ export function EmailTemplates() {
               </>
             )}
           </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
+        </DropdownMenu>
+      </SettingsRow>
 
       <DataTable
         id="email-templates-table"
@@ -606,7 +622,7 @@ export function EmailTemplates() {
         isOpen={isVariableReferenceOpen}
         onClose={() => setIsVariableReferenceOpen(false)}
       />
-    </div>
+    </>
   );
 }
 
