@@ -255,6 +255,16 @@ function isRegExpArg(node: ts.Node): boolean {
   );
 }
 
+// A string literal that is one unbroken base64 token is an opaque binary
+// payload (e.g. packages/email/src/priorSystemBodies.generated.ts, brotli data
+// split across literals), never rendered text. The ZAR/SEK heuristic (R or kr
+// before a digit) matches noise in such payloads, and the noise moves every
+// time the payload is regenerated, so it cannot be held to a known-list count.
+const OPAQUE_BASE64 = /^[A-Za-z0-9+/]{32,}={0,2}$/;
+function isOpaqueBase64(text: string): boolean {
+  return OPAQUE_BASE64.test(text);
+}
+
 function scanFile(absFile: string, out: Violation[]): void {
   const text = fs.readFileSync(absFile, "utf8");
   if (!CANDIDATE.test(text)) return;
@@ -282,7 +292,9 @@ function scanFile(absFile: string, out: Violation[]): void {
 
   const visit = (node: ts.Node): void => {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-      if (AMOUNT.test(node.text) && !isReplaceArg(node) && !isRegExpArg(node)) {
+      if (isOpaqueBase64(node.text)) {
+        // opaque binary payload, not text
+      } else if (AMOUNT.test(node.text) && !isReplaceArg(node) && !isRegExpArg(node)) {
         record(node, node.text);
       } else if (BARE_SYMBOL.test(node.text) && isJsxValueContext(node)) {
         record(node, `bare '${node.text}' in JSX`);
@@ -355,6 +367,14 @@ describe("hardcoded currency (source)", () => {
   it("uses portable paths for known-list matching", () => {
     expect(normalizePath("packages\\notifications\\seed.ts")).toBe("packages/notifications/seed.ts");
     expect(normalizePath("packages/notifications/seed.ts")).toBe("packages/notifications/seed.ts");
+  });
+
+  it("treats unbroken base64 tokens as opaque payloads, not text", () => {
+    expect(isOpaqueBase64("NfH1EUkPaqXYnFrl9pdwt+0VKF+DB+u8zfCGOoQB9onFtd0LZeJKD8qBFsn6")).toBe(true);
+    expect(isOpaqueBase64("3U/iaGxRov630lmSf4OEHmO9cBEAgHTDkDsC0So//R68z/454Yp7GfY++cdb")).toBe(true);
+    expect(isOpaqueBase64("Total R100")).toBe(false);
+    expect(isOpaqueBase64("$10")).toBe(false);
+    expect(isOpaqueBase64("R100")).toBe(false);
   });
 
   it('no user-visible hardcoded "$" outside the known list', () => {

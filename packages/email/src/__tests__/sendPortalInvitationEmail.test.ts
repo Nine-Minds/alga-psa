@@ -72,11 +72,15 @@ function createFakeTemplateKnex(rows: TemplateRow[]): Knex {
     where(...args: unknown[]) {
       return createQuery(table, { ...filters, ...normalizeFilters(args) });
     },
+    // The shared resolver's last resort: a legacy row with no language.
+    whereNull(column: string) {
+      return createQuery(table, { ...filters, [normalizeColumn(column)]: null });
+    },
     async first() {
       return rows.find(
         (row) =>
           row.__table === table &&
-          Object.entries(filters).every(([key, value]) => (row as Record<string, unknown>)[key] === value)
+          Object.entries(filters).every(([key, value]) => ((row as Record<string, unknown>)[key] ?? (value === null ? null : undefined)) === value)
       );
     },
   });

@@ -21,6 +21,8 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: (table: string) => ({
       where: (cond: { name: string; language_code: string }) => ({
+        // The shared resolver's last resort, a legacy row with no language: none in this fake.
+        whereNull: () => ({ first: async () => undefined }),
         first: async () => {
           mocks.lookups.push({ table, ...cond });
           if (mocks.missing.has(cond.name)) return undefined;

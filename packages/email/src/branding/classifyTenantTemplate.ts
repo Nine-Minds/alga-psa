@@ -19,6 +19,12 @@ import type {
 export interface ClassifiableTemplate {
   subject: string;
   html_content: string;
+  /**
+   * Set only on a row that is an untouched derivation: the palette it was stamped in, which the
+   * caller has already resolved the row's content in. Such a row is the tool's own, whatever
+   * palette that was. Rows without it are judged by their content alone.
+   */
+  derived_palette?: EmailPaletteTokens | null;
 }
 
 export interface ClassifyTenantTemplateInput {
@@ -56,6 +62,11 @@ export function copiedFromSystemRowFor<T extends { name: string; language_code: 
   const sourceName = copiedFrom?.[name];
   if (!sourceName) return null;
   return systemRows.find((row) => row.name === sourceName && row.language_code === language) ?? null;
+}
+
+function sameEmailPalette(a: EmailPaletteTokens, b: EmailPaletteTokens): boolean {
+  return (Object.keys(a) as (keyof EmailPaletteTokens)[]).every((key) => a[key] === b[key])
+    && Object.keys(a).length === Object.keys(b).length;
 }
 
 /** Does the row equal this stock template with the applied palette substituted, subject included? */
@@ -104,7 +115,7 @@ function equalsBrandedStock(
  * with the tenant's own words in it is a different thing, and the mode above is
  * what keeps it.
  */
-const withoutBrandAssets = (html: string): string =>
+export const withoutBrandAssets = (html: string): string =>
   normalizeDescriptionVariable(normalizeChangesBox(stripGradientFallback(stripOrphanedBrandFooter(
     stripBrandAttribution(removeBrandLogo(html), { footerRow: 'shipped-slogan' }),
   ))));
@@ -122,6 +133,12 @@ export function classifyTenantTemplate(input: ClassifyTenantTemplateInput): Tena
   const { tenantRow, systemRow, appliedPalette } = input;
 
   if (!tenantRow) return { state: 'system', differs: [] };
+
+  // Ours, but in another palette than the applied one: never a hand edit. It reads as the standard
+  // template not yet branded in the applied palette, which an apply rebuilds from the system row.
+  if (tenantRow.derived_palette && !sameEmailPalette(tenantRow.derived_palette, appliedPalette ?? STOCK_EMAIL_PALETTE)) {
+    return { state: 'system', differs: [] };
+  }
 
   // With no palette applied yet the expected HTML is the system template
   // itself, so an untouched clone counts as branded: rewriting its colors can
