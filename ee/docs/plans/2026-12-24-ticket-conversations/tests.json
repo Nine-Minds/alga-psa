@@ -258,7 +258,7 @@
   {
     "id": "T027",
     "description": "Migrated database: AI context per audience and asker, an injection fixture that cannot widen it, and a result discarded after an access change",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F072",
       "F073"
