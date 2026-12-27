@@ -473,9 +473,13 @@ export function EntraTenantMappingTable({
     );
   }, []);
 
-  // The minimum widths let all nine columns stand in a 1440 px window with the menu open.
+  // With the menu open and a page scrollbar, a 1440 px window leaves the table about 1109 px.
+  // The minimum widths stay under that (1095 px), so all nine columns stand; the columns
+  // between the first and the last give up side padding rather than text.
   // A heading wraps instead of widening its column, which would push the last one out.
   const wrappingHeader = 'whitespace-normal hyphens-auto [overflow-wrap:anywhere]';
+  const tightHeader = `${wrappingHeader} px-2`;
+  const tightCell = '!px-2';
   const mappingColumns: ColumnDefinition<MappingTenantRow>[] = [
     {
       title: t('integrations.entra.tenantMapping.columns.entraTenant'),
@@ -494,16 +498,18 @@ export function EntraTenantMappingTable({
       title: t('integrations.entra.tenantMapping.columns.primaryDomain'),
       dataIndex: 'primaryDomain',
       width: '150px',
-      minWidth: '105px',
-      headerClassName: wrappingHeader,
+      minWidth: '100px',
+      headerClassName: tightHeader,
+      cellClassName: tightCell,
       render: (_value, row) => row.primaryDomain || '—',
     },
     {
       title: t('integrations.entra.tenantMapping.columns.status'),
       dataIndex: 'state',
       width: '120px',
-      minWidth: '108px',
-      headerClassName: wrappingHeader,
+      minWidth: '100px',
+      headerClassName: tightHeader,
+      cellClassName: tightCell,
       render: (_value, row) => {
         const state = row.isSkipped ? 'skipped' : row.state;
         const variant: BadgeVariant =
@@ -529,8 +535,9 @@ export function EntraTenantMappingTable({
       title: t('integrations.entra.tenantMapping.columns.suggestedClient'),
       dataIndex: 'candidates',
       width: '190px',
-      minWidth: '112px',
-      headerClassName: wrappingHeader,
+      minWidth: '105px',
+      headerClassName: tightHeader,
+      cellClassName: tightCell,
       sortable: false,
       render: (_value, row) => {
         const topCandidate = row.candidates[0];
@@ -552,8 +559,9 @@ export function EntraTenantMappingTable({
       title: t('integrations.entra.tenantMapping.columns.selectClient'),
       dataIndex: 'selectedClientId',
       width: '230px',
-      minWidth: '195px',
-      headerClassName: wrappingHeader,
+      minWidth: '198px',
+      headerClassName: tightHeader,
+      cellClassName: tightCell,
       sortable: false,
       render: (_value, row) => (
         <div className={loading ? 'pointer-events-none opacity-50' : ''}>
@@ -579,8 +587,9 @@ export function EntraTenantMappingTable({
       title: t('integrations.entra.tenantMapping.columns.portalAccessGroup'),
       dataIndex: 'selectedEntitlementGroupId',
       width: '220px',
-      minWidth: '128px',
-      headerClassName: wrappingHeader,
+      minWidth: '121px',
+      headerClassName: tightHeader,
+      cellClassName: tightCell,
       sortable: false,
       render: (_value, row) => {
         const options = groupOptionsByTenant[row.managedTenantId] || [];
@@ -632,8 +641,9 @@ export function EntraTenantMappingTable({
       title: t('integrations.entra.tenantMapping.columns.provisioningModeOverride'),
       dataIndex: 'selectedProvisioningMode',
       width: '200px',
-      minWidth: '128px',
-      headerClassName: wrappingHeader,
+      minWidth: '121px',
+      headerClassName: tightHeader,
+      cellClassName: tightCell,
       sortable: false,
       render: (_value, row) => (
         <select
@@ -667,8 +677,9 @@ export function EntraTenantMappingTable({
       title: t('integrations.entra.tenantMapping.columns.defaultRole'),
       dataIndex: 'selectedDefaultRoleName',
       width: '160px',
-      minWidth: '92px',
-      headerClassName: wrappingHeader,
+      minWidth: '95px',
+      headerClassName: tightHeader,
+      cellClassName: tightCell,
       sortable: false,
       render: (_value, row) => (
         <input
@@ -682,10 +693,12 @@ export function EntraTenantMappingTable({
       ),
     },
     {
+      // The id keeps this column in view in every language when a narrower window hides others.
+      id: 'actions',
       title: t('integrations.entra.tenantMapping.columns.actions'),
       dataIndex: 'managedTenantId',
       width: '176px',
-      minWidth: '124px',
+      minWidth: '130px',
       headerClassName: wrappingHeader,
       sortable: false,
       render: (_value, row) => (
