@@ -402,11 +402,14 @@ describe('S18 ticket conversation attention', () => {
       return { ok: true };
     });
     fireEvent.click(screen.getByRole('button', { name: 'Reopen' }));
-    expect(await screen.findByRole('button', { name: 'Mark done', exact: true })).toBeEnabled();
+    const markDone = await screen.findByRole('button', { name: 'Mark done' });
+    expect(markDone).toBeEnabled();
     expect(status).toHaveBeenLastCalledWith('ticket-a', a.conversationId, 'open');
-    fireEvent.click(screen.getByRole('button', { name: 'Mark done', exact: true }));
+    expect(await chooseA()).not.toHaveAccessibleName(/ · Done$/);
+    fireEvent.click(markDone);
     expect(await screen.findByRole('button', { name: 'Reopen' })).toBeEnabled();
     expect(status).toHaveBeenLastCalledWith('ticket-a', a.conversationId, 'done');
+    expect(await chooseA()).toHaveAccessibleName(/ · Done$/);
     expect(read).toHaveBeenCalledTimes(1);
   });
 
