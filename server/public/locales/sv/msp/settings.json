@@ -5081,6 +5081,7 @@
           "link": "Länk",
           "product": "Produkt"
         },
+        "description": "Vad en källa har läst, körning för körning: mellanlagrade sidor, avvisade rader och observationer samt de avtal som berörs.",
         "loading": "Läser in körningshistorik, mellanlagrade sidor och observationer...",
         "noObservations": "Inga observationer har lagrats för den här källan ännu.",
         "noRuns": "Inga inhämtningskörningar har registrerats för den här källan ännu.",
@@ -5218,7 +5219,8 @@
         "stale": "Inaktuell",
         "removed": "Borttagen"
       }
-    }
+    },
+    "heading": "Integrationsinställningar"
   },
   "orgChart": {
     "emptyState": "Inga användare är tillgängliga.",
