@@ -97,6 +97,9 @@ export interface ListTableProps {
   onSortChange: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
 }
 
+/** Paging alone, for rows that arrive in an order of their own: the table then sorts the page it shows. */
+export type ListPagingProps = Omit<ListTableProps, 'onSortChange'>;
+
 interface ServerSortProps {
   manualSorting: true;
   sortBy?: string;
@@ -105,6 +108,8 @@ interface ServerSortProps {
 
 export interface ListController<F extends readonly ListFilter[]> extends ListToolbarController {
   query: ListQuery<F>;
+  /** Instead of `table`, where neither the server nor the address keeps the sort. */
+  paging: ListPagingProps;
   setFilter: <K extends keyof ListFilterValues<F>>(key: K, value: ListFilterValues<F>[K]) => void;
   setPage: (page: number) => void;
   /**
@@ -336,6 +341,17 @@ export function useListController<const F extends readonly ListFilter[], Row ext
 
   const setPage = (page: number) => setState((previous) => (previous.page === page ? previous : { ...previous, page }));
 
+  // Loaded rows can become fewer than the page needs; while none are loaded yet the page only waits.
+  const paging: ListPagingProps = {
+    currentPage: rows ? Math.min(state.page, lastPageOf(matching.current.length, pageSize)) : state.page,
+    onPageChange: setPage,
+    pageSize,
+    onItemsPerPageChange: (size) => {
+      change(() => ({ pageSize: size }));
+      onPageSizeChange?.(size);
+    },
+  };
+
   const controller: ListController<F> = {
     id,
     search: search && { placeholder: search.placeholder, draft, setDraft, flush },
@@ -347,6 +363,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
       change(() => ({ search: '', values: defaultValues }));
     },
     query,
+    paging,
     setFilter: setValue,
     setPage,
     applyView: (preset, extra = {}) => {
@@ -362,15 +379,8 @@ export function useListController<const F extends readonly ListFilter[], Row ext
     openRecord,
   };
 
-  // Loaded rows can become fewer than the page needs; while none are loaded yet the page only waits.
   const table: ListTableProps = {
-    currentPage: rows ? Math.min(state.page, lastPageOf(matching.current.length, pageSize)) : state.page,
-    onPageChange: setPage,
-    pageSize,
-    onItemsPerPageChange: (size) => {
-      change(() => ({ pageSize: size }));
-      onPageSizeChange?.(size);
-    },
+    ...paging,
     onSortChange: (by, direction) => change(() => ({ sort: { by, direction } })),
   };
 

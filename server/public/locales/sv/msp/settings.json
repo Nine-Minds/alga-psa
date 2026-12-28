@@ -214,8 +214,7 @@
     "filter": {
       "all": "Alla användare",
       "active": "Aktiva användare",
-      "inactive": "Inaktiva användare",
-      "selectStatus": "Välj status"
+      "inactive": "Inaktiva användare"
     },
     "tabs": {
       "list": "Lista",
@@ -1348,9 +1347,7 @@
         "unknownClient": "Okänd kund"
       },
       "filter": {
-        "client": "Kund",
-        "allClients": "Alla kunder",
-        "clear": "Rensa filter"
+        "client": "Kund"
       },
       "predicate": {
         "fields": {
@@ -2128,8 +2125,7 @@
       },
       "description": "Varje händelsetyp har en standardmall som kan anpassas. Du kan använda standardmallen eller skapa en egen version.",
       "filter": {
-        "languages": "Språk",
-        "reset": "Återställ"
+        "languages": "Språk"
       },
       "test": {
         "sentTo": "Testmeddelandet har skickats till {{recipient}}",

@@ -214,8 +214,7 @@
     "filter": {
       "all": "Alle gebruikers",
       "active": "Actieve gebruikers",
-      "inactive": "Inactieve gebruikers",
-      "selectStatus": "Status selecteren"
+      "inactive": "Inactieve gebruikers"
     },
     "tabs": {
       "list": "Lijst",
@@ -1348,9 +1347,7 @@
         "unknownClient": "Onbekende klant"
       },
       "filter": {
-        "client": "Klant",
-        "allClients": "Alle klanten",
-        "clear": "Filter wissen"
+        "client": "Klant"
       },
       "predicate": {
         "fields": {
@@ -2128,8 +2125,7 @@
       },
       "description": "Elk gebeurtenistype heeft een standaardsjabloon dat kan worden aangepast. U kunt het standaardsjabloon gebruiken of een aangepaste versie maken.",
       "filter": {
-        "languages": "Talen",
-        "reset": "Resetten"
+        "languages": "Talen"
       },
       "test": {
         "sentTo": "Test-e-mail verzonden naar {{recipient}}",

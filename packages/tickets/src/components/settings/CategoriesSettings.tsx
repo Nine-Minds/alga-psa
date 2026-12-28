@@ -29,6 +29,9 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { DeleteEntityDialog } from '@alga-psa/ui';
@@ -77,7 +80,6 @@ const CategoriesSettings = (): React.JSX.Element => {
   const [conflictResolutions, setConflictResolutions] = useState<Record<string, { action: 'skip' | 'rename' | 'reorder', newName?: string, newOrder?: number }>>({});
   const [importTargetBoard, setImportTargetBoard] = useState<string>('');
   const [boards, setBoards] = useState<IBoard[]>([]);
-  const [boardFilter, setBoardFilter] = useState<string>('all');
   const [showCopyDialog, setShowCopyDialog] = useState(false);
   const [copySourceBoard, setCopySourceBoard] = useState('');
   const [copyTargetBoard, setCopyTargetBoard] = useState('');
@@ -88,16 +90,6 @@ const CategoriesSettings = (): React.JSX.Element => {
     setCopySourceBoard('');
     setCopyTargetBoard('');
     setSelectedCopyCategories([]);
-  };
-
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
   };
 
   useEffect(() => {
@@ -345,6 +337,26 @@ const CategoriesSettings = (): React.JSX.Element => {
     }
   };
 
+  const activeBoards = boards.filter(board => !board.is_inactive);
+  // A category without its parent on the board stays out, so the rows cannot be matched one by one.
+  const list = useListController({
+    id: 'categories',
+    filters: [
+      selectFilter({
+        key: 'board',
+        name: t('fields.board', 'Board'),
+        options: [
+          { value: 'all', label: t('settings.categories.allBoards', 'All boards') },
+          ...activeBoards.map(board => ({ value: board.board_id || '', label: board.board_name || '' })),
+        ],
+        optionsLoadLater: true,
+        all: 'all',
+      }),
+    ],
+    address: { prefix: 'categories.' },
+  });
+  const boardFilter = list.query.values.board;
+
   // Filter categories based on selected board while maintaining hierarchy
   const getFilteredCategories = () => {
     if (boardFilter === 'all') {
@@ -371,7 +383,6 @@ const CategoriesSettings = (): React.JSX.Element => {
   
   const filteredCategories = getFilteredCategories();
 
-  const activeBoards = boards.filter(board => !board.is_inactive);
   // Standard identity survives a type switch. Only an ITIL board locks its standard rows,
   // including inactive boards whose categories still appear in the All filter.
   const itilBoardIds = new Set(
@@ -476,23 +487,11 @@ const CategoriesSettings = (): React.JSX.Element => {
   return (
     <>
       <SettingsSection
+        wide
         title={t('settings.categories.title', 'Categories')}
         description={t('settings.categories.sectionDescription', 'Sort the tickets of a board by subject. Each category belongs to one board and can have subcategories.')}
       >
-        <SettingsRow>
-          <CustomSelect
-            value={boardFilter}
-            onValueChange={setBoardFilter}
-            options={[
-              { value: 'all', label: t('settings.categories.allBoards', 'All boards') },
-              ...activeBoards.map(ch => ({
-                value: ch.board_id || '',
-                label: ch.board_name || ''
-              }))
-            ]}
-            placeholder={t('settings.categories.filterByBoard', 'Filter by board')}
-          />
-        </SettingsRow>
+        <ListFilterToolbar controller={list} />
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
@@ -503,10 +502,7 @@ const CategoriesSettings = (): React.JSX.Element => {
           data={filteredCategories}
           columns={columns}
           pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
+          {...list.paging}
         />
         {selectedBoardIsItil && (
           <Alert>

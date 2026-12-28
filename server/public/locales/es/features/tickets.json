@@ -1434,7 +1434,6 @@
       "title": "Categorías",
       "sectionDescription": "Clasifique los tickets de un tablero por tema. Cada categoría pertenece a un tablero y puede tener subcategorías.",
       "allBoards": "Todos los foros",
-      "filterByBoard": "Filtrar por tablero",
       "addCategory": "Agregar categoría",
       "importStandardCategories": "Importar desde categorías estándar",
       "copyToBoard": "Copiar categorías a otro tablero",

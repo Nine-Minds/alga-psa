@@ -1434,7 +1434,6 @@
       "title": "Categories",
       "sectionDescription": "Sort the tickets of a board by subject. Each category belongs to one board and can have subcategories.",
       "allBoards": "All boards",
-      "filterByBoard": "Filter by board",
       "addCategory": "Add category",
       "importStandardCategories": "Import from standard categories",
       "copyToBoard": "Copy categories to another board",

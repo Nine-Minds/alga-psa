@@ -426,7 +426,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/notifications/src/components/settings/EmailBrandingPanel.tsx', 7],
   ['packages/notifications/src/components/settings/EmailBrandingTab.tsx', 1],
   ['packages/notifications/src/components/settings/EmailTemplatePreview.tsx', 3],
-  ['packages/notifications/src/components/settings/EmailTemplates.tsx', 28],
+  ['packages/notifications/src/components/settings/EmailTemplates.tsx', 26],
   ['packages/notifications/src/components/settings/InternalNotificationCategories.tsx', 6],
   ['packages/notifications/src/components/settings/InternalNotificationPreferences.tsx', 1],
   ['packages/notifications/src/components/settings/NotificationCategories.tsx', 7],

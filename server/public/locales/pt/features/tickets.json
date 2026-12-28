@@ -1434,7 +1434,6 @@
       "title": "Categorias",
       "sectionDescription": "Organize os tickets de um quadro por assunto. Cada categoria pertence a um quadro e pode ter subcategorias.",
       "allBoards": "Todos os quadros",
-      "filterByBoard": "Filtrar por quadro",
       "addCategory": "Adicionar categoria",
       "importStandardCategories": "Importar de categorias padrão",
       "copyToBoard": "Copiar categorias para outro quadro",

@@ -5,6 +5,7 @@ import { IUser, DeletionValidationResult } from '@alga-psa/types';
 import UserDetails from './UserDetails';
 import { useDrawer, DeleteEntityDialog } from "@alga-psa/ui";
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import type { ListTableProps } from '@alga-psa/ui/hooks/useListController';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import { getContactAvatarUrlAction, getUserAvatarUrlAction } from '@alga-psa/user-composition/actions/avatarActions';
 import { deleteUser } from '@alga-psa/users/actions/user-actions/userActions';
@@ -29,9 +30,11 @@ interface UserListProps {
   onDeleteSuccess: () => void;
   onUpdate: () => void;
   selectedClientId?: string | null;
+  /** Page, page size and sort, kept by the list controller of the screen. */
+  table: ListTableProps & { initialSorting?: Array<{ id: string; desc: boolean }> };
 }
 
-const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, selectedClientId = null }) => {
+const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, selectedClientId = null, table }) => {
   const { t } = useTranslation('msp/settings');
   const [userToDelete, setUserToDelete] = useState<IUser | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -365,6 +368,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
         data={visibleUsers}
         columns={columns}
         pagination={true}
+        {...table}
       />
 
       <DeleteEntityDialog

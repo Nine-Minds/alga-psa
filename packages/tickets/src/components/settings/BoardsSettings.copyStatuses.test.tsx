@@ -177,6 +177,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
   useTranslation: () => ({
     t: (key: string) => key,
   }),

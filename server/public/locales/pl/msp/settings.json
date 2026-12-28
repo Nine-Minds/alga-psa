@@ -216,8 +216,7 @@
     "filter": {
       "all": "Wszyscy użytkownicy",
       "active": "Aktywni użytkownicy",
-      "inactive": "Nieaktywni użytkownicy",
-      "selectStatus": "Wybierz status"
+      "inactive": "Nieaktywni użytkownicy"
     },
     "tabs": {
       "list": "Lista",
@@ -1354,9 +1353,7 @@
         "unknownClient": "Nieznany klient"
       },
       "filter": {
-        "client": "Klient",
-        "allClients": "Wszyscy klienci",
-        "clear": "Wyczyść filtr"
+        "client": "Klient"
       },
       "predicate": {
         "fields": {
@@ -2134,8 +2131,7 @@
       },
       "description": "Każdy typ zdarzenia ma standardowy szablon, który można dostosować. Możesz użyć standardowego szablonu lub utworzyć wersję niestandardową.",
       "filter": {
-        "languages": "Języki",
-        "reset": "Resetuj"
+        "languages": "Języki"
       },
       "test": {
         "sentTo": "Testowy e-mail wysłany do {{recipient}}",

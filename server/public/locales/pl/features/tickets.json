@@ -1442,7 +1442,6 @@
       "title": "Kategorie",
       "sectionDescription": "Porządkowanie zgłoszeń tablicy według tematu. Każda kategoria należy do jednej tablicy i może mieć podkategorie.",
       "allBoards": "Wszystkie tablice",
-      "filterByBoard": "Filtruj według tablicy",
       "addCategory": "Dodaj kategorię",
       "importStandardCategories": "Importuj ze standardowych kategorii",
       "copyToBoard": "Kopiuj kategorie do innej tablicy",

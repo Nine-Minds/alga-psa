@@ -214,8 +214,7 @@
     "filter": {
       "all": "Alle Benutzer",
       "active": "Aktive Benutzer",
-      "inactive": "Inaktive Benutzer",
-      "selectStatus": "Status auswählen"
+      "inactive": "Inaktive Benutzer"
     },
     "tabs": {
       "list": "Liste",
@@ -1348,9 +1347,7 @@
         "unknownClient": "Unbekannter Kunde"
       },
       "filter": {
-        "client": "Kunde",
-        "allClients": "Alle Kunden",
-        "clear": "Filter zurücksetzen"
+        "client": "Kunde"
       },
       "predicate": {
         "fields": {
@@ -2128,8 +2125,7 @@
       },
       "description": "Jeder Ereignistyp verfügt über eine Standardvorlage, die angepasst werden kann. Sie können die Standardvorlage verwenden oder eine benutzerdefinierte Version erstellen.",
       "filter": {
-        "languages": "Sprachen",
-        "reset": "Zurücksetzen"
+        "languages": "Sprachen"
       },
       "test": {
         "sentTo": "Test-E-Mail gesendet an {{recipient}}",

@@ -214,8 +214,7 @@
     "filter": {
       "all": "Todos os usuários",
       "active": "Usuários ativos",
-      "inactive": "Usuários inativos",
-      "selectStatus": "Selecione o status"
+      "inactive": "Usuários inativos"
     },
     "tabs": {
       "list": "Lista",
@@ -1348,9 +1347,7 @@
         "unknownClient": "Cliente desconhecido"
       },
       "filter": {
-        "client": "Cliente",
-        "allClients": "Todos os clientes",
-        "clear": "Limpar filtro"
+        "client": "Cliente"
       },
       "predicate": {
         "fields": {
@@ -2128,8 +2125,7 @@
       },
       "description": "Cada tipo de evento tem um modelo padrão que pode ser personalizado. Você pode usar o modelo padrão ou criar uma versão personalizada.",
       "filter": {
-        "languages": "Idiomas",
-        "reset": "Redefinir"
+        "languages": "Idiomas"
       },
       "test": {
         "sentTo": "E-mail de teste enviado para {{recipient}}",

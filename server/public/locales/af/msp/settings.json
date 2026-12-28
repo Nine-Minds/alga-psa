@@ -214,8 +214,7 @@
     "filter": {
       "all": "Alle gebruikers",
       "active": "Aktiewe gebruikers",
-      "inactive": "Onaktiewe gebruikers",
-      "selectStatus": "Kies status"
+      "inactive": "Onaktiewe gebruikers"
     },
     "tabs": {
       "list": "Lys",
@@ -1348,9 +1347,7 @@
         "unknownClient": "Onbekende kliënt"
       },
       "filter": {
-        "client": "Kliënt",
-        "allClients": "Alle kliënte",
-        "clear": "Vee filter uit"
+        "client": "Kliënt"
       },
       "predicate": {
         "fields": {
@@ -2128,8 +2125,7 @@
       },
       "description": "Elke gebeurtenistipe het ’n standaardsjabloon wat u kan aanpas. U kan die standaardsjabloon gebruik of ’n pasgemaakte weergawe skep.",
       "filter": {
-        "languages": "Tale",
-        "reset": "Stel terug"
+        "languages": "Tale"
       },
       "test": {
         "sentTo": "Toetsboodskap per e-pos aan {{recipient}} gestuur.",

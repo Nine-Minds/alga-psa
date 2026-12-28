@@ -1434,7 +1434,6 @@
       "title": "Catégories",
       "sectionDescription": "Classez les tickets d’un tableau par sujet. Chaque catégorie appartient à un tableau et peut avoir des sous-catégories.",
       "allBoards": "Tous les tableaux",
-      "filterByBoard": "Filtrer par carte",
       "addCategory": "Ajouter une catégorie",
       "importStandardCategories": "Importer à partir des catégories standard",
       "copyToBoard": "Copier les catégories vers un autre tableau",

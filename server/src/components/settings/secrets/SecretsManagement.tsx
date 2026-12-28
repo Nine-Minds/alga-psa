@@ -22,9 +22,9 @@ import { Plus, Trash2, Edit, Key, AlertTriangle } from 'lucide-react';
 import SecretDialog from './SecretDialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
-import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const isReturnedActionError = (value: unknown) =>
@@ -44,18 +44,16 @@ export default function SecretsManagement() {
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [storagePosture, setStoragePosture] = useState<TenantSecretStoragePosture>({ writable: false });
 
-  // Search/filter state
-  const [searchQuery, setSearchQuery] = useState('');
-
-  // Filter secrets based on search query
-  const filteredSecrets = useMemo(() => {
-    if (!searchQuery.trim()) return secrets;
-    const query = searchQuery.toLowerCase();
-    return secrets.filter(s =>
-      s.name.toLowerCase().includes(query) ||
-      (s.description?.toLowerCase().includes(query) ?? false)
-    );
-  }, [secrets, searchQuery]);
+  const list = useListController({
+    id: 'secrets',
+    search: { placeholder: t('secrets.list.search') },
+    filters: [],
+    rows: secrets,
+    match: (secret, { search }) => {
+      const term = search.trim().toLowerCase();
+      return secret.name.toLowerCase().includes(term) || Boolean(secret.description?.toLowerCase().includes(term));
+    },
+  });
 
   const loadSecrets = useCallback(async () => {
     try {
@@ -219,24 +217,13 @@ export default function SecretsManagement() {
           </p>
         )}
 
-        <SettingsRow>
-          <SearchInput
-            id="secrets-search"
-            placeholder={t('secrets.list.search')}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onClear={() => setSearchQuery('')}
-            containerClassName="w-64"
-            className="w-full"
-          />
-        </SettingsRow>
+        <ListFilterToolbar controller={list} />
 
         <DataTable
           id="secrets-table"
-          data={filteredSecrets}
           columns={columns}
           pagination={true}
-          resetPageKey={searchQuery}
+          {...list.table}
         />
       </div>
 
