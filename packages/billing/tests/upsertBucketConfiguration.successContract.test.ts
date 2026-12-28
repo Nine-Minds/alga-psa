@@ -27,7 +27,8 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, tenant: string) => ({
     table: (table: string) => ({
       where: () => ({
-        first: vi.fn(async () => null),
+        forUpdate: vi.fn(),
+        first: vi.fn(async () => table === 'contract_lines' ? { contract_line_id: 'line-1' } : null),
         select: () => ({
           first: vi.fn(async () => null),
         }),

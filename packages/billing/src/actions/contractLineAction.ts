@@ -2,7 +2,7 @@
 'use server'
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import ContractLine from '../models/contractLine';
-import { resolveMembershipTarget, type MembershipTargetMode } from '../lib/billing/contractLineMembershipTarget';
+import { lockMembershipTarget, resolveMembershipTarget, type MembershipTargetMode } from '../lib/billing/contractLineMembershipTarget';
 import { DeletionValidationResult, IContractLine, IContractLineFixedConfig } from '@alga-psa/types'; // Added IContractLineFixedConfig
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { Knex } from 'knex'; // Import Knex type
@@ -234,7 +234,8 @@ export const updateContractLine = withAuth(async (
     user,
     { tenant },
     planId: string,
-    updateData: Partial<IContractLine>
+    updateData: Partial<IContractLine>,
+    mode: MembershipTargetMode = 'auto',
 ): Promise<IContractLine | ContractLineActionError> => {
     try {
         const { knex } = await createTenantKnex();
@@ -247,13 +248,14 @@ export const updateContractLine = withAuth(async (
                 throw new Error('Permission denied: Cannot update contract lines');
             }
 
-            await lockTenantBilling(trx, tenant);
-            await assertContractLineClientScope(trx, tenant, user, planId);
+            const target = await lockMembershipTarget(trx, tenant, planId, mode);
+            if (target.kind === 'live') await assertContractLineClientScope(trx, tenant, user, planId);
             const { line: enrichedPlan, updatedFields, isTemplate, presentationOnly } = await updateContractLineInTransaction(
                 trx,
                 tenant,
                 planId,
                 updateData,
+                target.kind,
             );
             // Template lines have no service periods; invoice text is presentation only.
             if (isTemplate || presentationOnly) {

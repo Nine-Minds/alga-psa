@@ -43,6 +43,7 @@ trx.transaction = async (cb: (t: any) => unknown) => cb(trx);
 vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: trx }),
+  runWithTenant: async (_tenant: string, work: () => unknown) => work(),
   tenantDb: (connection: any) => ({ table: (table: string) => connection(table) }),
   withTransaction: async (_db: unknown, cb: (t: any) => unknown) => cb(trx),
 }));
@@ -50,9 +51,17 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: any) =>
     (...args: unknown[]) =>
-      fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      fn({ user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: async () => [{
+      msp: true,
+      permissions: ['read', 'create', 'update', 'delete'].map((action) => ({ resource: 'billing', action, msp: true })),
+    }],
+  },
+}));
 vi.mock('../src/actions/contractLineServiceConfigurationActions', () => ({}));
 
 const TENANT = 'tenant-1';

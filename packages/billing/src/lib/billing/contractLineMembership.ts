@@ -2,8 +2,7 @@
 // tenant id, so they must never be reachable as action endpoints. The actions in
 // ../../actions/contractLineServiceActions.ts own auth and wrap these.
 import { assertContractLineClientScope } from './contractLineClientScope';
-import { resolveMembershipTarget, type MembershipTarget, type MembershipTargetMode } from './contractLineMembershipTarget';
-import { lockTenantBilling } from './billingMutationLock';
+import { lockMembershipTarget, type MembershipTarget, type MembershipTargetMode } from './contractLineMembershipTarget';
 import { tenantDb } from '@alga-psa/db';
 import { assertMspResourcePermission, MspPermissionError } from '@alga-psa/authorization/rbac';
 import type { Knex } from 'knex';
@@ -25,6 +24,8 @@ import { fetchCurrencyCatalogRates } from '../../repositories/contractLineReposi
 import type {
   ContractLineServiceMembershipChanges,
 } from '../../actions/contractLineServiceActions';
+
+export { lockMembershipTarget } from './contractLineMembershipTarget';
 
 type TenantScopedKnex = Knex | Knex.Transaction;
 
@@ -378,21 +379,6 @@ async function removeServiceFromLiveContractLine(
 export interface MembershipWriteState {
   membershipExists: boolean;
   configurationExists: boolean;
-}
-
-// Every live writer takes the tenant billing lock first, matching other billing
-// writers that can attach or replace a line. Both line types then use the same
-// parent row lock before inspecting their membership and configuration rows.
-export async function lockMembershipTarget(
-  trx: Knex.Transaction,
-  tenant: string,
-  contractLineId: string,
-  mode: MembershipTargetMode = 'auto',
-): Promise<MembershipTarget> {
-  await lockTenantBilling(trx, tenant);
-  const target = await resolveMembershipTarget(trx, tenant, contractLineId, mode, true);
-  if (target) return target;
-  throw new Error(`Contract line ${contractLineId} not found`);
 }
 
 export async function authorizeMembershipWrite(

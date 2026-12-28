@@ -941,6 +941,117 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     }
   }, 60_000);
 
+  it('saves line settings on the parent selected by the read', async () => {
+    const { getContractLineById, updateContractLine } = await import('@alga-psa/billing/actions/contractLineAction');
+    const { updateContractLineRate } = await import('@alga-psa/billing/actions/contractActions');
+    const lineId = await insertLiveLine();
+    await insertTemplateLine(lineId);
+    const live = () => t('contract_lines').where({ contract_line_id: lineId }).first();
+    const template = () => t('contract_template_lines').where({ template_line_id: lineId }).first();
+    await runWithTenant(tenantId, () => asFullUser(async () => {
+      const templateBefore = await template();
+      expect(await getContractLineById(lineId)).toMatchObject({ contract_line_name: (await live()).contract_line_name });
+      expect(await updateContractLine(lineId, {
+        contract_line_name: 'Live line edited',
+        invoice_line_subtitle: 'Live invoice subtitle',
+      })).toMatchObject({ contract_line_name: 'Live line edited', invoice_line_subtitle: 'Live invoice subtitle' });
+      expect(await template()).toEqual(templateBefore);
+
+      const liveAfter = await live();
+      expect(await getContractLineById(lineId, 'template')).toMatchObject({ contract_line_name: templateBefore.template_line_name });
+      expect(await updateContractLine(lineId, {
+        contract_line_name: 'Template line edited',
+        invoice_line_subtitle: 'Template invoice subtitle',
+      }, 'template')).toMatchObject({
+        contract_line_name: 'Template line edited', invoice_line_subtitle: 'Template invoice subtitle',
+      });
+      expect(await template()).toMatchObject({
+        template_line_name: 'Template line edited', invoice_line_subtitle: 'Template invoice subtitle',
+      });
+      expect(await live()).toEqual(liveAfter);
+      expect(await updateContractLineRate(templateBefore.template_id, lineId, 4200)).toBeUndefined();
+      expect(Number((await template()).custom_rate)).toBe(4200);
+      expect(await live()).toEqual(liveAfter);
+    }));
+  }, 60_000);
+
+  it.each(['Hourly', 'Usage', 'Bucket'] as const)(
+    'saves %s settings on the selected parent without changing the other parent',
+    async (kind) => {
+      const actions = await import('@alga-psa/billing/actions/contractLineServiceConfigurationActions');
+      const lineId = await insertLiveLine();
+      await insertTemplateLine(lineId);
+      const { serviceId } = await insertService('Shared configuration');
+      const lineType = kind === 'Bucket' ? 'Hourly' : kind;
+      const billingMethod = lineType === 'Hourly' ? 'hourly' : 'usage';
+      await t('service_catalog').where({ service_id: serviceId }).update({ billing_method: billingMethod });
+      await t('contract_lines').where({ contract_line_id: lineId }).update({ contract_line_type: lineType });
+      await t('contract_template_lines').where({ template_line_id: lineId }).update({ line_type: lineType });
+
+      await runWithTenant(tenantId, () => asFullUser(async () => {
+        const rates = (amount: number) => lineType === 'Hourly' ? { hourly_rate: amount } : { base_rate: amount };
+        expect(typeof await addServiceToContractLine(lineId, serviceId, 1, 1000, lineType, rates(1000))).toBe('string');
+        expect(typeof await addServiceToContractLine(
+          lineId, serviceId, 1, 2000, lineType, rates(2000), undefined, 'template',
+        )).toBe('string');
+        const liveId = (await liveConfig(lineId, serviceId)).config_id;
+        const templateId = (await templateConfig(lineId, serviceId)).config_id;
+        const type = kind.toLowerCase();
+        const templateSettings = () => t(`contract_template_line_service_${type}_config`).where({ config_id: templateId }).first();
+        const liveTable = kind === 'Hourly' ? 'contract_line_service_hourly_configs' : 'contract_line_service_usage_config';
+        const liveSettings = () => t(liveTable).where({ config_id: liveId }).first();
+        const livePool = () => t('contract_line_buckets').where({ contract_line_id: lineId }).first();
+
+        expect(await actions.getConfigurationForService(lineId, serviceId)).toMatchObject({ config_id: liveId });
+        expect(await actions.getConfigurationForService(lineId, serviceId, 'template')).toMatchObject({ config_id: templateId });
+        if (kind === 'Bucket') {
+          const seed = (overage_rate: number, mode: 'live' | 'template') =>
+            actions.upsertPlanServiceBucketConfigurationAction(lineId, serviceId, {
+              total_minutes: 60, overage_rate, billing_period: 'monthly',
+            }, mode);
+          expect(await seed(1000, 'live')).toMatchObject({ configId: expect.any(String) });
+          expect(await seed(2000, 'template')).toEqual({ configId: templateId });
+          expect(Number((await livePool()).overage_rate)).toBe(1000);
+          expect(Number((await templateSettings()).overage_rate)).toBe(2000);
+        } else {
+          const rateKey = kind === 'Hourly' ? 'hourly_rate' : 'base_rate';
+          expect(Number((await liveSettings())[rateKey])).toBe(1000);
+          expect(Number((await templateSettings())[rateKey])).toBe(2000);
+        }
+        const templateBefore = await templateSettings();
+        if (kind === 'Hourly') {
+          expect(await actions.upsertPlanServiceHourlyConfiguration(lineId, serviceId, { hourly_rate: 3000 })).toBe(liveId);
+          expect(Number((await liveSettings()).hourly_rate)).toBe(3000);
+        } else if (kind === 'Usage') {
+          expect(await actions.upsertPlanServiceConfiguration({ contractLineId: lineId, serviceId, base_rate: 3000 })).toBe(liveId);
+          expect(Number((await liveSettings()).base_rate)).toBe(3000);
+        } else {
+          const pool = await actions.upsertPlanServiceBucketConfigurationAction(lineId, serviceId, {
+            total_minutes: 120, overage_rate: 3000, billing_period: 'monthly',
+          });
+          expect(pool).toMatchObject({ configId: (await livePool()).bucket_id });
+          expect(Number((await livePool()).overage_rate)).toBe(3000);
+        }
+        expect(await templateSettings()).toEqual(templateBefore);
+
+        const liveAfter = kind === 'Bucket' ? await livePool() : await liveSettings();
+        if (kind === 'Hourly') {
+          expect(await actions.upsertPlanServiceHourlyConfiguration(lineId, serviceId, { hourly_rate: 4000 }, 'template')).toBe(templateId);
+          expect(Number((await templateSettings()).hourly_rate)).toBe(4000);
+        } else if (kind === 'Usage') {
+          expect(await actions.upsertPlanServiceConfiguration({ contractLineId: lineId, serviceId, base_rate: 4000 }, 'template')).toBe(templateId);
+          expect(Number((await templateSettings()).base_rate)).toBe(4000);
+        } else {
+          expect(await actions.upsertPlanServiceBucketConfigurationAction(lineId, serviceId, {
+            total_minutes: 180, overage_rate: 4000, billing_period: 'monthly',
+          }, 'template')).toEqual({ configId: templateId });
+          expect(Number((await templateSettings()).overage_rate)).toBe(4000);
+        }
+        expect(kind === 'Bucket' ? await livePool() : await liveSettings()).toEqual(liveAfter);
+      }));
+    }, 60_000,
+  );
+
   async function whileParentLocked<T>(
     kind: 'template' | 'live',
     lineId: string,

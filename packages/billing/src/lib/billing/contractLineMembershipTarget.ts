@@ -1,6 +1,7 @@
 import { tenantDb } from '@alga-psa/db';
 import type { IContractTemplateLine } from '@alga-psa/types';
 import type { Knex } from 'knex';
+import { lockTenantBilling } from './billingMutationLock';
 
 export type MembershipTargetMode = 'auto' | 'live' | 'template';
 
@@ -27,4 +28,19 @@ export async function resolveMembershipTarget(
     const line = await template.first();
     if (line) return { kind: 'template', line };
   }
+}
+
+// Every live writer takes the tenant billing lock first, matching other billing
+// writers that can attach or replace a line. Both line types then use the same
+// parent row lock before inspecting their membership and configuration rows.
+export async function lockMembershipTarget(
+  trx: Knex.Transaction,
+  tenant: string,
+  contractLineId: string,
+  mode: MembershipTargetMode = 'auto',
+): Promise<MembershipTarget> {
+  await lockTenantBilling(trx, tenant);
+  const target = await resolveMembershipTarget(trx, tenant, contractLineId, mode, true);
+  if (target) return target;
+  throw new Error(`Contract line ${contractLineId} not found`);
 }

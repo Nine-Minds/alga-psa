@@ -118,6 +118,12 @@ Membership reads and writes resolve the live parent first and fall back to the t
 
 The review rerun passed 76 PostgreSQL integration tests, 64 unit and component tests and nine authorization coverage tests. The template-service integration suite uses a persisted MSP fixture with billing grants. The checks passed with `npm run typecheck -w @alga-psa/billing`, including tooling tests, and `npm run typecheck -w server -- --incremental --tsBuildInfoFile .next-draft-billing/server-recovery.tsbuildinfo`.
 
+### Settings and configuration saves
+
+Line settings and hourly, usage and bucket configuration saves now use the same live-first parent resolver as their reads. The writing transaction takes the tenant billing lock and locks the selected parent. `ContractTemplateDetail.tsx` explicitly selects the template parent when saving settings. Template rate saves skip reconciliation of live billing obligations.
+
+Four PostgreSQL regressions in `contractLineServiceMembershipAuthz.integration.test.ts` exercise the default live target and explicit template saves with distinct values under a shared ID. They verify that each write preserves the other parent's values. The follow-up passed all 80 tests across the membership authorization, template service types, mid-period true-up and per-seat integration suites. All 100 tests across the 10 affected unit, component and authorization coverage suites passed. The billing workspace typecheck, including tooling, and the incremental server typecheck passed again.
+
 ## Restoring the Seattle workspace after offline review
 
 The application server, the system `alga-workspace-stack.service` Compose watcher and the user `alga-workspace-source.timer` are stopped. PostgreSQL and the other previously running dependencies remain available. The temporary manual-start override has been removed.
