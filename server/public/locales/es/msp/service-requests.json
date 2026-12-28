@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Solicitudes de servicio",
-    "description": "Gestiona las definiciones de solicitudes de servicio en borrador, publicadas y archivadas.",
     "showArchived": "Mostrar archivadas",
     "showArchivedWithCount": "Mostrar archivadas ({{count}})",
     "createBlank": "Crear en blanco",

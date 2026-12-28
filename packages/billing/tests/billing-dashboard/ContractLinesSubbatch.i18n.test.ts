@@ -355,10 +355,9 @@ describe('MSP contract-lines sub-batch i18n wiring contract', () => {
     ]);
   });
 
-  it('T037: ContractLinesOverview heading/button/columns are translated', () => {
+  it('T037: ContractLinesOverview button/columns are translated', () => {
     const source = read('../../src/components/billing-dashboard/contract-lines/ContractLinesOverview.tsx');
     expectSourceHasKeys(source, [
-      'overview.heading',
       'overview.actions.addContractLinePreset',
       'overview.columns.contractLineName',
       'overview.columns.billingFrequency',
@@ -476,7 +475,6 @@ describe('MSP contract-lines sub-batch i18n wiring contract', () => {
     const allKeys = flattenLeafKeys(EN);
     expect(allKeys.length).toBeGreaterThan(400);
     expect(getLeaf(EN, 'dialog.title.add')).toBe('Add contract line preset');
-    expect(getLeaf(EN, 'overview.heading')).toBe('Contract line presets');
     expect(getLeaf(EN, 'forms.tierEditor.cardTitle')).toBe('Pricing tiers');
   });
 

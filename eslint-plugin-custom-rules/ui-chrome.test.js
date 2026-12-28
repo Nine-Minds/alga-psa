@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import tsParser from '@typescript-eslint/parser';
 import { RuleTester } from 'eslint';
 import uiBackNav from './ui-back-nav.js';
+import uiListSpacing from './ui-list-spacing.js';
 import uiPageHeading from './ui-page-heading.js';
 import uiRawButton from './ui-raw-button.js';
 import uiSettingsGroup from './ui-settings-group.js';
@@ -24,9 +25,12 @@ const ruleTester = new RuleTester({
 
 for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-back-nav', rule: uiBackNav, fixture: 'back-nav', count: 11, occurrence: '<a href="/msp">← Home</a>' },
+  { name: 'ui-list-spacing', rule: uiListSpacing, fixture: 'list-spacing', count: 10, occurrence: '<ListPage className="p-6" />' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
-  { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 5, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
+  { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 10, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
+  { name: 'ui-settings-group by SettingsSection', rule: uiSettingsGroup, fixture: 'uses-settings-section', count: 3, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
+  { name: 'ui-settings-group by SettingsPart', rule: uiSettingsGroup, fixture: 'uses-settings-part', count: 1, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
 ]) {
   const filename = path.join(FIXTURES, dir, `${fixture}.fixture.tsx`);
   const code = fs.readFileSync(filename, 'utf8');
@@ -73,14 +77,57 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   });
 }
 
-ruleTester.run('ui-settings-group outside settings', uiSettingsGroup, {
+ruleTester.run('ui-list-spacing outside list pages', uiListSpacing, {
   valid: [
     {
-      name: 'a card title on another page is not counted',
-      code: 'const card = <CardTitle>Open tickets</CardTitle>;',
+      name: 'a page without the list page frame is not counted',
+      code: 'const card = <div className="p-6 gap-4" />;',
       filename: path.join(FIXTURES, 'dashboard.fixture.tsx'),
       options,
     },
   ],
   invalid: [],
+});
+
+const settingsFile = path.join(FIXTURES, 'components/settings/other.fixture.tsx');
+const otherFile = path.join(FIXTURES, 'dashboard.fixture.tsx');
+const surplus = (count, line) => [{ messageId: 'overCeiling', data: { count, ceiling: 0 }, ...(line && { line }) }];
+
+ruleTester.run('ui-settings-group scope, sub-headings and descriptions', uiSettingsGroup, {
+  valid: [
+    { name: 'a card title and a sub-heading on another page', code: 'const a = <Card><CardTitle>Open tickets</CardTitle><h4>Today</h4></Card>;', filename: otherFile },
+    { name: 'a described group outside the settings folders', code: 'const a = <SettingsSection title="A" description="B" />;', filename: otherFile },
+    { name: 'a description that a spread may carry', code: 'const a = <SettingsSection {...props} />;', filename: settingsFile },
+    { name: 'the UI kit test page', code: 'const a = <SettingsSection title="A"><h4>B</h4></SettingsSection>;', filename: '/repo/server/src/app/msp/test/ui-kit/page.tsx' },
+    { name: 'the SLA dashboard', code: 'const a = <CardTitle>Breaches</CardTitle>;', filename: '/repo/packages/sla/src/components/dashboard/SlaDashboard.tsx' },
+    ...['Dialog', 'DialogContent', 'ConfirmationDialog', 'Drawer', 'Alert', 'AlertDescription'].map((name) => ({
+      name: `a sub-heading inside <${name}>`,
+      code: `const a = <${name}><div><h4>A</h4><h5>B</h5><h6>C</h6></div></${name}>;`,
+      filename: settingsFile,
+    })),
+  ].map((test) => ({ ...test, options })),
+  invalid: [
+    ...['h4', 'h5', 'h6'].map((tag) => ({
+      name: `<${tag}> in a settings folder`,
+      code: `const a = <${tag}>A</${tag}>;`,
+      filename: settingsFile,
+      errors: surplus(1),
+    })),
+    { name: 'what stands before the first SettingsSection', code: 'const a = <CardTitle>A</CardTitle>;\nconst b = <SettingsSection title="B" description="C" />;', filename: otherFile, errors: surplus(1, 1) },
+    { name: 'a file that only imports a layout component', code: 'import { SettingsRow } from "@alga-psa/ui/components/SettingsSection";\nconst a = <h4>A</h4>;', filename: otherFile, errors: surplus(1, 2) },
+    { name: 'a form that a settings screen draws from another file', code: 'const a = <h4>A</h4>;', filename: '/repo/packages/sla/src/components/SlaPolicyForm.tsx', errors: surplus(1) },
+    ...['', 'description', 'description=""', 'description={""}', 'description={undefined}', 'description={null}'].map((attribute) => ({
+      name: `a group with ${attribute || 'no description'}`,
+      code: `const a = <SettingsSection title="A" ${attribute} />;`,
+      filename: settingsFile,
+      errors: surplus(1),
+    })),
+    ...['CardTitle', 'h2', 'h3'].map((tag) => ({
+      name: `<${tag}> inside a dialog`,
+      code: `const a = <Dialog><${tag}>A</${tag}></Dialog>;`,
+      filename: settingsFile,
+      errors: surplus(1),
+    })),
+    { name: 'a sub-heading inside a provider named after a drawer', code: 'const a = <DrawerProvider><h4>A</h4></DrawerProvider>;', filename: settingsFile, errors: surplus(1) },
+  ].map((test) => ({ ...test, options })),
 });

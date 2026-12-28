@@ -24,7 +24,7 @@ import { mainStreamCommentCondition as stubCommentCondition } from '../../../../
 const REPO = path.resolve(__dirname, '../../../..');
 const ROOTS = ['packages', 'shared', 'server', 'ee', 'services'];
 /** Skipped wherever they are: installed, built or test-only by convention. */
-const SKIP_DIRECTORY = /^(node_modules|dist|__tests__|\.next.*)$/;
+const SKIP_DIRECTORY = /^(node_modules|dist|__tests__|\.next.*|\.ee-combined-migrations-.*)$/;
 /**
  * Skipped by path only. A name such as `migrations` or `test` also names production code (the
  * migration jobs, the `/test` API routes), so nothing is skipped by those names.

@@ -144,7 +144,7 @@ export default function Extensions({ embedded = false }: {
   const list = (
     <>
       {loading && (
-        <div className="flex justify-center items-center py-12">
+        <div className="flex justify-center items-center p-card">
           <LoadingIndicator
             layout="stacked"
             text={t('list.loading')}
@@ -205,7 +205,7 @@ export default function Extensions({ embedded = false }: {
           <DialogHeader>
             <DialogTitle>{viewing.name}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p>
               <strong>{t('list.dialogVersion')}</strong> {viewing.manifest.version}
             </p>
@@ -261,7 +261,7 @@ function ExtensionsTable({
           {extension.description && (
             <div className="text-sm text-muted-foreground truncate">{extension.description}</div>
           )}
-          <div className="mt-1 flex items-center gap-2">
+          <div className="mt-label flex items-center gap-toolbar">
             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
               extension.is_enabled ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'
             }`}>
@@ -308,7 +308,7 @@ function ExtensionsTable({
       title: t('list.colDomain'),
       dataIndex: 'id',
       render: (_v, extension) => (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-label">
           <div className="text-sm text-foreground truncate">
             {installInfo[extension.id]?.domain ? (
               <a
@@ -336,14 +336,14 @@ function ExtensionsTable({
       headerClassName: 'text-right sticky right-0 bg-card z-20',
       cellClassName: 'sticky right-0 bg-card z-10',
       render: (_v, extension) => (
-        <div className="grid grid-cols-2 gap-2 justify-items-stretch">
+        <div className="grid grid-cols-2 gap-toolbar justify-items-stretch">
           <Button
             id={`extension-view-${extension.id}`}
             variant="outline"
             size="xs"
             onClick={() => onView(extension)}
           >
-            <EyeIcon className="h-3.5 w-3.5 mr-1" />
+            <EyeIcon className="h-3.5 w-3.5 me-label" />
             {t('list.view')}
           </Button>
           <Button
@@ -353,7 +353,7 @@ function ExtensionsTable({
             asChild
           >
             <Link href={`/msp/settings/extensions/${extension.id}/settings`}>
-              <Settings className="h-3.5 w-3.5 mr-1" />
+              <Settings className="h-3.5 w-3.5 me-label" />
               {t('list.settings')}
             </Link>
           </Button>
@@ -375,12 +375,12 @@ function ExtensionsTable({
           >
             {extension.is_enabled ? (
               <>
-                <XCircleIcon className="h-3.5 w-3.5 mr-1" />
+                <XCircleIcon className="h-3.5 w-3.5 me-label" />
                 {t('list.disable')}
               </>
             ) : (
               <>
-                <CheckCircleIcon className="h-3.5 w-3.5 mr-1" />
+                <CheckCircleIcon className="h-3.5 w-3.5 me-label" />
                 {t('list.enable')}
               </>
             )}
@@ -400,7 +400,7 @@ function ExtensionsTable({
             asChild
           >
             <Link href={`/msp/extensions/${extension.id}/debug`}>
-              <Terminal className="h-3.5 w-3.5 mr-1" />
+              <Terminal className="h-3.5 w-3.5 me-label" />
               {t('list.debug')}
             </Link>
           </Button>

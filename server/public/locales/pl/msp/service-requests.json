@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Zgłoszenia serwisowe",
-    "description": "Zarządzaj definicjami zgłoszeń serwisowych w stanie wersji roboczej, opublikowanej i zarchiwizowanej.",
     "showArchived": "Pokaż zarchiwizowane",
     "showArchivedWithCount": "Pokaż zarchiwizowane ({{count}})",
     "createBlank": "Utwórz pusty",

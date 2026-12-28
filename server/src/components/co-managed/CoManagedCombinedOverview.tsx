@@ -75,9 +75,9 @@ export default function CoManagedCombinedOverview({ search, admitted, showPool =
   ];
 
   return (
-    <div id="co-managed-combined-overview" className="space-y-4">
+    <div id="co-managed-combined-overview" className="space-y-head">
       {result && showPool && (
-        <div id="co-managed-overview-pool" className="flex flex-wrap gap-x-8 gap-y-3">
+        <div id="co-managed-overview-pool" className="flex flex-wrap gap-block">
           <BentoStat value={result.pool.purchased} label={t('coManaged.capacity', { defaultValue: 'Purchased' })} />
           <BentoStat value={result.pool.allocated} label={t('coManaged.allocated', { defaultValue: 'Allocated to clients' })} />
           <BentoStat value={result.pool.available} label={t('coManaged.available', { defaultValue: 'Available' })} />

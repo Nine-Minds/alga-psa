@@ -2721,6 +2721,7 @@
         "description": "Esporti i record e i file di questo spazio di lavoro come pacchetto AMP, ZIP CSV o entrambi. I download scadono dopo sette giorni. I segreti sono esclusi. Per passare a un nuovo spazio di lavoro, includa i file e carichi lì il pacchetto AMP {{version}} in Impostazioni > Importa/esporta.",
         "activeExplanation": "Viene eseguita una sola esportazione alla volta. Attenda il termine di quella in corso oppure la annulli.",
         "progress": "{{entity}} · {{rows}} record · {{files}} file",
+        "progressPdfs": "Creazione dei PDF delle fatture: {{done}} di {{total}}",
         "empty": {
           "title": "Nessuna esportazione finora",
           "amp": "AMP è un archivio convalidato di record e file. Un amministratore può importare un pacchetto AMP {{version}} con file in un nuovo spazio di lavoro. L’esportazione indica che cosa resterebbe indietro.",
@@ -2759,7 +2760,7 @@
       },
       "dialog": {
         "title": "Nuova esportazione",
-        "scope": "Questa esportazione comprende l’intero portafoglio di questo tenant: clienti, contatti, ticket con i relativi commenti, asset, progetti, documenti, articoli della knowledge base, contratti, fatture, preventivi e tempo fatturabile. Credenziali, sessioni, connessioni ad altri sistemi, registri e preferenze personali di visualizzazione non vengono mai inclusi. Qualsiasi altro record o dato aziendale escluso è elencato nell’esportazione completata.",
+        "scope": "Questa esportazione comprende l’intero portafoglio di questo tenant: clienti, contatti, ticket con i relativi commenti, asset, progetti, documenti, articoli della knowledge base, contratti, fatture, preventivi, tempo fatturabile e il registro di audit delle modifiche registrate. Credenziali, sessioni, connessioni ad altri sistemi, registri tecnici e preferenze personali di visualizzazione non vengono mai inclusi, e nemmeno le voci di audit su credenziali, password e accesso. Qualsiasi altro record o dato aziendale escluso è elencato nell’esportazione completata.",
         "estimateTotals": "{{records}} record · {{files}} file · {{bytes}}",
         "estimateMore": "e altri {{types}} tipi di record",
         "recordsOnlyOffer": "Esporti solo i record e l’esportazione rientrerà nei limiti. I file vengono elencati come esclusione, così nulla va perso in silenzio.",
@@ -2768,6 +2769,7 @@
         "formatHelp": "Scelga AMP {{version}} con i file per importare i dati in un nuovo spazio di lavoro. CSV fornisce un foglio di calcolo per tipo di record e non può essere reimportato.",
         "includeFilesLabel": "Includi i file",
         "includeFilesHelp": "Il contenuto di documenti e allegati viaggia con i record. Disattivi questa opzione per esportare solo i record.",
+        "invoicePdfs": "Fatture e note di credito finalizzate senza un PDF confermabile come quello emesso: {{number}}. L’esportazione crea un PDF per ciascuna e lo contrassegna come creato per l’esportazione, il che richiede più tempo.",
         "start": "Avvia esportazione",
         "starting": "Avvio…"
       },
@@ -2784,6 +2786,15 @@
         "exclusions": "Escluso da questa esportazione",
         "downloads": "Cronologia dei download",
         "noDownloads": "Nessuno ha ancora scaricato questa esportazione."
+      },
+      "invoicePdfs": {
+        "title": "PDF di fatture e note di credito finalizzate",
+        "stored": "Il PDF salvato con la fattura, invariato",
+        "rendered": "Creato per questa esportazione il {{date}}, perché non è stato possibile confermare nessun PDF salvato come quello emesso. Può differire da ciò che il cliente ha ricevuto, e il nome del file lo indica.",
+        "missing": "Nessun PDF: non è stato possibile confermare nessun PDF salvato come quello emesso, né crearne uno. Esegua di nuovo l’esportazione per riprovare.",
+        "missingList": "Senza PDF",
+        "showAll": "Mostra tutti ({{number}})",
+        "showFirst": "Mostra solo i primi {{number}}"
       },
       "exclusionReasons": {
         "secret": "Segreti, mai esportati",
@@ -2822,19 +2833,42 @@
         "REFERENCE_CLEARED": "{{entity}}: il collegamento a “{{target}}” è stato rimosso perché la sua destinazione non è in questa esportazione. I record stessi viaggiano.",
         "RECORDS_NOT_CARRIED": "{{entity}}: non fa parte di questa esportazione. Questi record restano nello spazio di lavoro esportato.",
         "DETAILS_NOT_CARRIED": "{{entity}}: i record viaggiano senza questi dati: {{fields}}.",
+        "PART_NOT_CARRIED": "{{entity}} ({{count}}): restano nell’area di lavoro esportata: {{fields}}.",
         "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): arrivano con lo stato «annullato» e non si ripetono più.",
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): arrivano con lo stato «annullato».",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): arrivano con lo stato «terminato» e non è più possibile partecipare.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): arrivano disattivate.",
         "ARRIVES_PAUSED": "{{entity}} ({{count}}): il loro orologio SLA arriva in pausa.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): restano solo nel registro di audit e non compaiono tra le attività.",
+        "ARRIVES_AS_AUDIT_HISTORY": "{{entity}} ({{count}}): sono conservate come cronologia dello spazio di lavoro esportato, non come modifiche fatte in questo.",
+        "AUDIT_SECURITY_WITHHELD": "Voci del registro di audit escluse per sicurezza e mai esportate ({{count}}): {{fields}}.",
+        "AUDIT_ENTRIES_NOT_CARRIED": "Voci del registro di audit che restano nello spazio di lavoro esportato ({{count}}): {{fields}}.",
+        "AUDIT_DETAILS_WITHHELD": "Voci del registro di audit incluse senza alcuni dettagli ({{count}}): restano esclusi i riferimenti tecnici, le righe di fattura sostituite e i campi il cui nome indica un segreto.",
+        "INVOICE_PDFS_RENDERED": "Fatture e note di credito finalizzate senza un PDF salvato confermabile come quello emesso ({{count}}): l’esportazione ne contiene uno creato apposta, che può differire da ciò che il cliente ha ricevuto.",
+        "INVOICE_PDF_MISSING": "Una fattura o nota di credito finalizzata viaggia senza PDF: non è stato possibile confermare nessun PDF salvato come quello emesso, né crearne uno.",
         "unknown": "Questo pacchetto segnala un'esclusione che questa versione non descrive: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: i record viaggiano, ma alcuni dei loro dati di fatturazione no. Questi dati restano nello spazio di lavoro esportato.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} cartelle di documenti di record eliminati o non presenti in questa esportazione sono state escluse."
       },
+      "withheldAuditGroups": {
+        "credential_vault": "accessi e modifiche alla cassaforte delle credenziali",
+        "sign_in": "password, accesso e dispositivi mobili",
+        "connection_secrets": "chiavi, caselle di posta e connessioni ad altri sistemi",
+        "agent_subscriptions": "sottoscrizioni agli eventi degli agenti IA",
+        "payment_accounts": "metodi di pagamento e account dei fornitori di pagamento",
+        "source_downloads": "download dei file di importazione",
+        "workflow_log": "configurazione e registro di esecuzione dei workflow, tranne le modifiche ai clienti e i preventivi convertiti",
+        "service_requests": "elaborazione delle richieste di servizio",
+        "board_notifications": "regole di notifica delle bacheche",
+        "portal_invitations": "pulizia degli inviti scaduti al portale",
+        "accounting_reads": "consultazioni nel sistema contabile",
+        "shared_work": "lavoro condiviso con un’altra organizzazione",
+        "other": "altre operazioni"
+      },
       "uncarriedAreas": {
         "contract_pricing": "Pacchetti di contratto, pianificazioni dei blocchi e prezzi unitari",
         "marketplace_pricing": "Regole di prezzo del marketplace e collegamenti alle quantità dei contratti",
+        "marketplace_quantity_updates": "Registro delle variazioni di quantità ricavate dagli abbonamenti del marketplace",
         "discounts": "Sconti",
         "contract_templates": "Modelli e preimpostazioni di contratto",
         "materials": "Materiali di ticket e progetti",
@@ -2935,7 +2969,13 @@
         "inbound_defaults": "valori predefiniti dei ticket in entrata",
         "calendar": "calendario in cui si trovano",
         "document_template": "modello di documento da cui sono stati creati",
-        "service_request": "condizione della richiesta di servizio"
+        "service_request": "condizione della richiesta di servizio",
+        "provider_offer_costs": "costi inseriti a mano o da un file per le offerte di un fornitore connesso",
+        "provider_cost_calculations": "prezzi calcolati dai costi di un fornitore connesso",
+        "subscription_quantity_links": "collegamenti che ricavano la quantità da un abbonamento del fornitore e le relative anomalie",
+        "open_marketplace_issues": "anomalie ancora aperte",
+        "draft_invoice_evidence": "dati di fatture non finalizzate",
+        "provider_renewal_rules": "regole per una connessione, un abbonamento o un’offerta di un fornitore"
       },
       "limits": {
         "packageBytes": "I file di questo tenant ammontano a {{actual}} byte, più dei {{value}} byte che un pacchetto può contenere.",
@@ -3914,7 +3954,22 @@
         "contract_line_presets": "Preimpostazioni della riga di contratto",
         "contract_line_preset_services": "Servizi delle preimpostazioni della riga di contratto",
         "contract_line_preset_fixed_configs": "Impostazioni a tariffa fissa delle preimpostazioni della riga di contratto",
-        "contract_line_preset_prepaid_blocks": "Blocchi prepagati delle preimpostazioni della riga di contratto"
+        "contract_line_preset_prepaid_blocks": "Blocchi prepagati delle preimpostazioni della riga di contratto",
+        "marketplace_supplier_offers": "Offerte fornitori del marketplace",
+        "marketplace_offer_costs": "Costi delle offerte fornitori del marketplace",
+        "marketplace_pricing_policies": "Criteri di prezzo del marketplace",
+        "marketplace_pricing_policy_versions": "Versioni dei criteri di prezzo del marketplace",
+        "marketplace_pricing_assignments": "Regole di prezzo del marketplace di prodotti e contratti",
+        "marketplace_pricing_decisions": "Calcoli dei prezzi del marketplace",
+        "marketplace_pricing_publications": "Prezzi pubblicati del marketplace",
+        "marketplace_quantity_links": "Collegamenti alle quantità del marketplace dei contratti",
+        "marketplace_pricing_review_issues": "Anomalie di prezzo del marketplace",
+        "marketplace_reconciliation_issues": "Anomalie di fatturazione del marketplace",
+        "marketplace_reconciliation_issue_events": "Cronologia delle anomalie di fatturazione del marketplace",
+        "marketplace_invoice_evidence": "Costi e margini del marketplace delle fatture",
+        "marketplace_invoice_evidence_segments": "Righe di costi e margini del marketplace delle fatture",
+        "marketplace_renewal_rules": "Regole sui termini di rinnovo del marketplace",
+        "audit_entries": "Voci del registro di audit"
       },
       "states": {
         "uploaded": "Caricato",
@@ -3952,8 +4007,7 @@
         "comment": "Commento",
         "asset": "Asset",
         "product": "Prodotto",
-        "vendor": "Fornitore",
-        "audit_logs": "Registri di controllo"
+        "vendor": "Fornitore"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Sono presenti ticket predisposti per l’importazione, ma manca la configurazione (bacheca, mappature di stati e priorità, cliente richiedente predefinito).",
@@ -3979,6 +4033,8 @@
         "AMP_29_REQUIRED": "Questa tabella richiede AMP 2.9.0 o una versione successiva.",
         "AMP_210_REQUIRED": "Questa tabella richiede AMP 2.10.0 o una versione successiva.",
         "AMP_211_REQUIRED": "Questa tabella richiede AMP 2.11.0 o una versione successiva.",
+        "AMP_212_REQUIRED": "Questa tabella richiede AMP 2.12.0 o una versione successiva.",
+        "AMP_213_REQUIRED": "Questa tabella richiede AMP 2.13.0 o una versione successiva.",
         "CONTRACT_DATE_INVALID": "Usa date valide per il contratto nel formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Il contratto termina prima della data di inizio.",
         "TIME_ENTRY_DURATION_INVALID": "La durata dell’inserimento ore deve essere un numero intero di minuti compreso tra 0 e 2147483647.",
@@ -4300,8 +4356,10 @@
           "title": "Record presenti qui che l’importazione sostituisce o modifica",
           "text": "Uno spazio di lavoro può avere un solo prodotto con lo stesso SKU o codice a barre e un solo fornitore o una sola ubicazione di magazzino con lo stesso nome. Un record che diventa quello del pacchetto ne assume tutti i campi, anche quelli vuoti.",
           "products": "Prodotti: {{number}}. Vengono sostituiti anche i loro prezzi, i prezzi dei fornitori, le impostazioni di magazzino e i componenti dei kit.",
+          "pricing": "Prodotti che assumono anche i prezzi del marketplace del pacchetto: {{number}}. Le loro regole di prezzo vengono disattivate e le loro offerte fornitori scollegate.",
           "vendors": "Fornitori: {{number}}. Vengono sostituiti i dati di contatto, i termini di pagamento, il numero di conto e le note.",
           "locations": "Ubicazioni di magazzino: {{number}}. Vengono sostituiti il tipo, l’indirizzo e l’assegnazione, e anche se sono attive o predefinite.",
+          "offers": "Offerte fornitori del marketplace: {{number}}. Il pacchetto contiene le stesse offerte, quindi queste ne assumono i valori, il prodotto e i costi. Gli altri costi inseriti qui non contano più. Un’offerta proveniente da un listino prezzi non può essere conservata così com’è.",
           "byName": "“{{here}}” diventa “{{incoming}}”",
           "bySku": "“{{here}}” diventa “{{incoming}}” (stesso SKU: {{value}})",
           "byBarcode": "“{{here}}” diventa “{{incoming}}” (stesso codice a barre: {{value}})",
@@ -4411,6 +4469,15 @@
         "currencies": "Altre valute dei modelli a cui manca un importo necessario per un nuovo contratto, come nell’area di lavoro esportata: {{number}}. Completi i prezzi nel modello prima di usare quella valuta.",
         "discounts": "Sconti predefiniti per una riga o un servizio eliminati nell’area di lavoro esportata: {{number}}. Li corregga nel modello prima di creare un contratto da esso."
       },
+      "marketplacePricing": {
+        "title": "Prezzi del marketplace",
+        "policies": "Criteri di prezzo: attivi: {{active}}; archiviati: {{archived}}.",
+        "assignments": "Regole di prezzo di prodotti e contratti: attive: {{on}}; in attesa di un fornitore: {{held}}.",
+        "quantityLinks": "Collegamenti alle quantità dei contratti: attivi: {{on}}; in attesa di un fornitore: {{held}}.",
+        "waitsFor": "Le regole in attesa di un fornitore sono arrivate disattivate, perché hanno bisogno delle sue offerte o dei suoi abbonamenti: {{names}}. Dopo aver connesso il fornitore qui, imposti di nuovo l’offerta o l’abbonamento sul prodotto o sulla voce di contratto.",
+        "history": "Calcoli dei prezzi: {{calculations}}. Prezzi pubblicati: {{publications}}. Fatture con costi e margini: {{invoices}}.",
+        "disagreements": "Record del marketplace che si contraddicevano nell’area di lavoro esportata: {{number}}. Sono stati copiati così com’erano."
+      },
       "adjustments": {
         "title": "Modificato per adattarsi a questo spazio di lavoro",
         "clients": "I clienti il cui nome è già in uso qui sono stati importati con «(imported)» dopo il nome: {{names}}.",
@@ -4422,7 +4489,9 @@
         "folders": "Le cartelle di documenti il cui record non è nel pacchetto sono state escluse ({{number}}): {{names}}.",
         "workflowVersions": "Le versioni di workflow già presenti qui sono state escluse, perché i workflow di qui mantengono le proprie: {{number}}.",
         "costRates": "Le tariffe del costo del lavoro delle persone che qui ne hanno già di proprie sono state escluse: {{number}}.",
-        "timeSheets": "I fogli ore già presenti qui mantengono il proprio stato, diverso da quello nel pacchetto: {{names}}."
+        "timeSheets": "I fogli ore già presenti qui mantengono il proprio stato, diverso da quello nel pacchetto: {{names}}.",
+        "productPricing": "I prodotti già presenti qui assumono i prezzi del marketplace del pacchetto. Le loro regole di prezzo sono state disattivate e le loro offerte fornitori scollegate: {{names}}.",
+        "offerCosts": "Le offerte fornitori già presenti qui assumono i costi del pacchetto. Gli altri costi inseriti qui non contano più: {{names}}."
       },
       "next": {
         "title": "Che cosa fare ora",

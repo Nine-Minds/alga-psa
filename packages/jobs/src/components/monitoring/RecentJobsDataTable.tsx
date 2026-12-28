@@ -55,10 +55,11 @@ const ID_SUFFIX = /:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 const displayJobType = (type: string): string => type.replace(ID_SUFFIX, '');
 
 interface RecentJobsDataTableProps {
+  title: React.ReactNode;
   initialData?: JobRecord[];
 }
 
-export default function RecentJobsDataTable({ initialData = [] }: RecentJobsDataTableProps) {
+export default function RecentJobsDataTable({ title, initialData = [] }: RecentJobsDataTableProps) {
   const { t } = useTranslation('msp/jobs');
   const [selectedJobId, setSelectedJobId] = React.useState<string | null>(null);
   const [data, setData] = React.useState<JobRecord[]>(initialData);
@@ -297,7 +298,8 @@ export default function RecentJobsDataTable({ initialData = [] }: RecentJobsData
 
   return (
     <div className="w-full">
-      <div className="mb-3 flex justify-end">
+      <div className="mb-head flex items-center justify-between gap-toolbar">
+        <h2 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">{title}</h2>
         <ShareActionsMenu
           id="recent-jobs-share-actions"
           triggerSize="sm"

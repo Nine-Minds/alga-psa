@@ -2,6 +2,7 @@ import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { SettingsPart, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { ArrowLeft, ChevronLeft } from 'lucide-react';
 
 export function Clean({ t, dateNavigator }) {
@@ -19,6 +20,11 @@ export function Clean({ t, dateNavigator }) {
       <Button id="previous-period" onClick={dateNavigator.goBack} disabled={!dateNavigator.canGoBack}>
         <ChevronLeft />
       </Button>
+      <SettingsSections>
+        <SettingsSection title="Currency" description={t('currency.description')}>
+          <SettingsPart title="Rounding" />
+        </SettingsSection>
+      </SettingsSections>
     </>
   );
 }
