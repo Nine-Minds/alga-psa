@@ -23,7 +23,7 @@ const fixtures = vi.hoisted(() => {
 });
 vi.mock('next/navigation', () => ({ useSearchParams: () => null, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => fixtures.translation }));
-vi.mock('@alga-psa/client-portal/actions', () => ({ getClientTickets: async () => fixtures.tickets, updateTicketStatus: vi.fn(), getClientPortalTicketStatuses: async () => [] }));
+vi.mock('@alga-psa/client-portal/actions', () => ({ getClientTickets: async () => fixtures.tickets, isInClientContactGroup: async () => false, updateTicketStatus: vi.fn(), getClientPortalTicketStatuses: async () => [] }));
 vi.mock('@alga-psa/reference-data/actions', () => ({ getTicketStatuses: async () => [], getAllPriorities: async () => [] }));
 vi.mock('@alga-psa/tickets/actions/ticketCategoryActions', () => ({ getTicketCategories: async () => fixtures.categories }));
 vi.mock('@alga-psa/tickets/actions/ticketDisplaySettings', () => ({ getTicketingDisplaySettings: async () => ({ responseStateTrackingEnabled: false }) }));

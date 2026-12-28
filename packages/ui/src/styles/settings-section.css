@@ -33,8 +33,9 @@
 }
 
 /* A second subject has a line above it. Directly at the top of a group there is nothing to divide;
-   first inside a wrapper is not first in the group, so only a direct child counts. */
-[data-settings-group] > [data-settings-part]:first-child {
+   a part in a wrapper counts only when that wrapper is first in the group. */
+[data-settings-group] > [data-settings-part]:first-child,
+[data-settings-group] > :first-child > [data-settings-part]:first-child {
   border-top-width: 0;
   padding-top: 0;
 }

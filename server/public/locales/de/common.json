@@ -142,6 +142,7 @@
     "printOptions": "Druckoptionen",
     "resetPrintOptions": "Druckoptionen zurücksetzen",
     "share": "Teilen",
+    "moreActions": "Weitere Aktionen",
     "done": "Fertig",
     "continue": "Weiter",
     "printSelected": "Ausgewählte drucken ({{count}})",
@@ -2673,7 +2674,10 @@
     "workflow": "Zurück zum Workflow",
     "workflowEvents": "Zurück zu den Ereignissen",
     "deadLetter": "Zurück zur Dead-Letter-Liste",
-    "tasks": "Zurück zu den Aufgaben"
+    "tasks": "Zurück zu den Aufgaben",
+    "accountingIntegrations": "Zurück zu den Buchhaltungsintegrationen",
+    "telephonyProviders": "Zurück zu den Telefonieanbietern",
+    "integrationProviders": "Zurück zu Google und Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Kategorie einschließen",

@@ -1327,7 +1327,9 @@
       "notConfigured": "Nenhum endereço de email está configurado para este cliente.",
       "billingProfile": "Perfil de faturamento",
       "billingProfileNamed": "Perfil de faturação: {{name}}",
-      "billingProfileDefault": "o perfil predefinido do cliente"
+      "billingProfileDefault": "o perfil predefinido do cliente",
+      "onlyCopies_one": "Nenhum destinatário principal. {{count}} pessoa deve receber uma cópia, mas a fatura precisa primeiro de um contato ou e-mail de cobrança.",
+      "onlyCopies_other": "Nenhum destinatário principal. {{count}} pessoas devem receber cópias, mas a fatura precisa primeiro de um contato ou e-mail de cobrança."
     },
     "fields": {
       "due": "Devido",

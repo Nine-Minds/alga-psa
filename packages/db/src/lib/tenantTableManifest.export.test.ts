@@ -4,12 +4,27 @@ import path from 'node:path';
 import { TENANT_TABLE_MANIFEST, tenantExportOrder } from './tenantTableManifest';
 
 describe('tenant export order', () => {
-  it('is the declared export ranks, 56 unique names', () => {
+  it('is the declared export ranks, 63 unique names', () => {
     const order = tenantExportOrder();
-    expect(order).toHaveLength(56);
-    expect(new Set(order).size).toBe(56);
+    expect(order).toHaveLength(63);
+    expect(new Set(order).size).toBe(63);
     expect(order).toContain('tenant_payment_terms');
     expect(order.every(t => TENANT_TABLE_MANIFEST.some(e => e.table === t))).toBe(true);
+  });
+
+  it('exports drafts after their conversations and message receipts after their comments', () => {
+    const order = tenantExportOrder();
+    expect(order).toContain('conversations');
+    expect(order).toContain('comments');
+    expect(order).toContain('conversation_drafts');
+    expect(order.indexOf('conversations')).toBeLessThan(order.indexOf('conversation_drafts'));
+    expect(order).toContain('conversation_message_publications');
+    expect(order.indexOf('conversations')).toBeLessThan(order.indexOf('conversation_message_publications'));
+    expect(order.indexOf('comments')).toBeLessThan(order.indexOf('conversation_message_publications'));
+    for (const table of ['conversation_message_events', 'conversation_participants']) {
+      expect(order).toContain(table);
+      expect(order.indexOf('conversations')).toBeLessThan(order.indexOf(table));
+    }
   });
 
   it('exports fixed-fee service entries alongside ticket materials', () => {

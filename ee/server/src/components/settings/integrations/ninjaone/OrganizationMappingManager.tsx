@@ -13,7 +13,6 @@ import { buildRmmPeopleModeOptions, RmmUserContactMappingPanel } from '@alga-psa
 import { RmmOrganizationClientChangeDialog } from '@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog';
 import { RmmOrganizationBillingProfileSelect } from '@alga-psa/integrations/components/settings/integrations/RmmOrganizationBillingProfileSelect';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Building2, Link2, Link2Off, RefreshCw, Check } from 'lucide-react';
@@ -28,6 +27,7 @@ import {
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { lookupClientsByIds, useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { getAllContacts } from '@alga-psa/clients/actions';
 import { RmmOrganizationMapping } from '../../../../interfaces/rmm.interfaces';
 import type { IContact, ColumnDefinition } from '@alga-psa/types';
@@ -267,19 +267,14 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
 
   if (isLoading) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Building2 className="h-5 w-5" />
-            {t('integrations.rmm.ninjaone.title', { defaultValue: 'Organization mappings' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-center py-8 text-muted-foreground">
-            {t('integrations.rmm.ninjaone.loading', { defaultValue: 'Loading organization mappings...' })}
-          </div>
-        </CardContent>
-      </Card>
+      <SettingsSection
+        title={t('integrations.rmm.ninjaone.title', { defaultValue: 'Organization mappings' })}
+        description={t('integrations.rmm.ninjaone.description', { defaultValue: 'Map NinjaOne organizations to Alga companies to enable device sync' })}
+      >
+        <div className="text-sm text-muted-foreground">
+          {t('integrations.rmm.ninjaone.loading', { defaultValue: 'Loading organization mappings...' })}
+        </div>
+      </SettingsSection>
     );
   }
 
@@ -296,6 +291,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.organization', { defaultValue: 'NinjaOne organization' }),
       dataIndex: 'external_organization_name',
+      minWidth: '150px',
       render: (_v, mapping) => (
         <>
           <div className="font-medium">
@@ -310,6 +306,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.company', { defaultValue: 'Alga company' }),
       dataIndex: 'client_id',
+      minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => {
         const isSaving = savingMappingId === mapping.mapping_id;
@@ -335,6 +332,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => {
         const isSaving = savingMappingId === mapping.mapping_id;
@@ -361,6 +359,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      minWidth: '150px',
       sortable: false,
       render: (_v, mapping) => (
         <CustomSelect
@@ -368,7 +367,6 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
           value={mapping.contact_assignment_mode ?? 'suggest'}
           onValueChange={(mode) => handlePeopleModeChange(mapping.mapping_id, mode)}
           options={peopleModeOptions}
-          className="min-w-[160px]"
         />
       ),
     },
@@ -376,6 +374,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      minWidth: '150px',
       sortable: false,
       render: (_v, mapping) => (
         <RmmOrganizationBillingProfileSelect
@@ -389,6 +388,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.autoSync', { defaultValue: 'Auto-sync' }),
       dataIndex: 'auto_sync_assets',
+      minWidth: '80px',
       sortable: false,
       headerClassName: 'text-center',
       cellClassName: 'text-center',
@@ -411,6 +411,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       title: t('integrations.rmm.ninjaone.columns.status', { defaultValue: 'Status' }),
       id: 'mapping_status',
       dataIndex: 'client_id',
+      minWidth: '90px',
       sortable: false,
       width: '4rem',
       headerClassName: 'text-center',
@@ -442,110 +443,96 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
         if (pending) void handleCompanyChangeConfirmed(pending.mappingId, pending.clientId);
       }}
     />
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Building2 className="h-5 w-5" />
-              {t('integrations.rmm.ninjaone.title', { defaultValue: 'Organization mappings' })}
-            </CardTitle>
-            <CardDescription>
-              {t('integrations.rmm.ninjaone.description', { defaultValue: 'Map NinjaOne organizations to Alga companies to enable device sync' })}
-            </CardDescription>
-          </div>
-          <Button
-            id="ninjaone-sync-organizations-btn"
-            variant="outline"
-            size="sm"
-            onClick={handleSyncOrganizations}
-            disabled={isSyncing}
-          >
-            {isSyncing ? (
-              <>
-                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                {t('integrations.rmm.ninjaone.syncing', { defaultValue: 'Syncing...' })}
-              </>
-            ) : (
-              <>
-                <RefreshCw className="mr-2 h-4 w-4" />
-                {t('integrations.rmm.ninjaone.refreshButton', { defaultValue: 'Refresh organizations' })}
-              </>
-            )}
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {successMessage && (
-          <Alert variant="success">
-            <AlertDescription>{successMessage}</AlertDescription>
-          </Alert>
-        )}
-
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-
-        {/* Summary */}
-        <div className="flex gap-4 text-sm text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <Link2 className="h-4 w-4 text-green-500" />
-            {t('integrations.rmm.ninjaone.summary.mapped', { defaultValue: '{{count}} mapped', count: mappedCount })}
-          </span>
-          <span className="flex items-center gap-1">
-            <Link2Off className="h-4 w-4 text-amber-500" />
-            {t('integrations.rmm.ninjaone.summary.unmapped', { defaultValue: '{{count}} unmapped', count: unmappedCount })}
-          </span>
-        </div>
-
-        {mappings.length === 0 ? (
-          <div className="rounded-lg border border-dashed p-8 text-center">
-            <Building2 className="mx-auto h-10 w-10 text-muted-foreground/50" />
-            <p className="mt-2 text-sm text-muted-foreground">
-              {t('integrations.rmm.ninjaone.empty.title', { defaultValue: 'No organizations synced yet.' })}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t('integrations.rmm.ninjaone.empty.hint', { defaultValue: 'Click "Refresh organizations" to fetch organizations from NinjaOne.' })}
-            </p>
-          </div>
-        ) : (
-          <div className="rounded-lg border">
+    <SettingsSection
+      wide
+      title={t('integrations.rmm.ninjaone.title', { defaultValue: 'Organization mappings' })}
+      description={t('integrations.rmm.ninjaone.description', { defaultValue: 'Map NinjaOne organizations to Alga companies to enable device sync' })}
+      actions={(
+        <Button
+          id="ninjaone-sync-organizations-btn"
+          variant="outline"
+          size="sm"
+          onClick={handleSyncOrganizations}
+          disabled={isSyncing}
+        >
+          {isSyncing ? (
             <>
-              <DataTable
-                id="ninjaone-org-mappings"
-                data={mappings}
-                columns={columns}
-                pagination
-              />
-              {/* FR-D8: one Signed-in users panel per mapped organization. */}
-              {mappings
-                .filter((m) => m.client_id)
-                .map((m) => (
-                  <div key={`signed-in-${m.mapping_id}`} className="mt-4 border-t pt-4">
-                    <div className="mb-2 text-sm font-medium">
-                      {m.external_organization_name || m.external_organization_id}
-                    </div>
-                    <RmmUserContactMappingPanel
-                      mappingId={m.mapping_id}
-                      clientId={m.client_id ?? null}
-                      contacts={contacts}
-                      idPrefix={`ninjaone-signed-in-${m.mapping_id}`}
-                    />
-                  </div>
-                ))}
+              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+              {t('integrations.rmm.ninjaone.syncing', { defaultValue: 'Syncing...' })}
             </>
-          </div>
-        )}
+          ) : (
+            <>
+              <RefreshCw className="mr-2 h-4 w-4" />
+              {t('integrations.rmm.ninjaone.refreshButton', { defaultValue: 'Refresh organizations' })}
+            </>
+          )}
+        </Button>
+      )}
+    >
+      {successMessage && (
+        <Alert variant="success">
+          <AlertDescription>{successMessage}</AlertDescription>
+        </Alert>
+      )}
 
-        {unmappedCount > 0 && (
-          <p className="text-xs text-muted-foreground">
-            {t('integrations.rmm.ninjaone.unmappedNote', { defaultValue: 'Devices from unmapped organizations will not be synced. Map each organization to an Alga company to enable device synchronization.' })}
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {/* Summary */}
+      <div className="flex gap-4 text-sm text-muted-foreground">
+        <span className="flex items-center gap-1">
+          <Link2 className="h-4 w-4 text-green-500" />
+          {t('integrations.rmm.ninjaone.summary.mapped', { defaultValue: '{{count}} mapped', count: mappedCount })}
+        </span>
+        <span className="flex items-center gap-1">
+          <Link2Off className="h-4 w-4 text-amber-500" />
+          {t('integrations.rmm.ninjaone.summary.unmapped', { defaultValue: '{{count}} unmapped', count: unmappedCount })}
+        </span>
+      </div>
+
+      {mappings.length === 0 ? (
+        <div className="rounded-lg border border-dashed p-8 text-center">
+          <Building2 className="mx-auto h-10 w-10 text-muted-foreground/50" />
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t('integrations.rmm.ninjaone.empty.title', { defaultValue: 'No organizations synced yet.' })}
           </p>
-        )}
-      </CardContent>
-    </Card>
+          <p className="text-xs text-muted-foreground">
+            {t('integrations.rmm.ninjaone.empty.hint', { defaultValue: 'Click "Refresh organizations" to fetch organizations from NinjaOne.' })}
+          </p>
+        </div>
+      ) : (
+        <>
+          <DataTable
+            id="ninjaone-org-mappings"
+            data={mappings}
+            columns={columns}
+            pagination
+          />
+          {/* FR-D8: one Signed-in users panel per mapped organization. */}
+          {mappings
+            .filter((m) => m.client_id)
+            .map((m) => (
+              <RmmUserContactMappingPanel
+                key={`signed-in-${m.mapping_id}`}
+                organizationName={m.external_organization_name || m.external_organization_id}
+                mappingId={m.mapping_id}
+                clientId={m.client_id ?? null}
+                contacts={contacts}
+                idPrefix={`ninjaone-signed-in-${m.mapping_id}`}
+              />
+            ))}
+        </>
+      )}
+
+      {unmappedCount > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t('integrations.rmm.ninjaone.unmappedNote', { defaultValue: 'Devices from unmapped organizations will not be synced. Map each organization to an Alga company to enable device synchronization.' })}
+        </p>
+      )}
+    </SettingsSection>
     {renderQuickAddContact({
       isOpen: !!quickAddContactFor,
       onClose: () => setQuickAddContactFor(null),

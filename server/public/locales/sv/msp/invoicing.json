@@ -1327,7 +1327,9 @@
       "notConfigured": "Ingen e-postadress har konfigurerats för den här kunden.",
       "billingProfile": "Faktureringsprofil",
       "billingProfileNamed": "Faktureringsprofil: {{name}}",
-      "billingProfileDefault": "kundens standardprofil"
+      "billingProfileDefault": "kundens standardprofil",
+      "onlyCopies_one": "Ingen huvudmottagare. {{count}} person ska få en kopia, men fakturan behöver först en faktureringskontakt eller en e-postadress för fakturering.",
+      "onlyCopies_other": "Ingen huvudmottagare. {{count}} personer ska få kopior, men fakturan behöver först en faktureringskontakt eller en e-postadress för fakturering."
     },
     "fields": {
       "due": "Förfaller",

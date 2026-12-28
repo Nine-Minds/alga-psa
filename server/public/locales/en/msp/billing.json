@@ -1090,6 +1090,7 @@
       "paymentNotFound": "No settled AlgaPay payment matching that reference was found on this invoice.",
       "currencyMismatch": "Payment currency does not match the invoice currency and requires manual review.",
       "openDisputeBlocksRefund": "Cannot refund a payment while an open dispute is active.",
+      "refundRefreshRequired": "Refresh the invoice and select the settled payment again. If the refund is still unavailable, review its AlgaPay history before retrying.",
       "refundExceedsRemaining": "Refund amount exceeds the remaining refundable balance for this payment."
     },
     "adjustments": {
@@ -1099,7 +1100,20 @@
       "disabled": "AlgaPay adjustments are disabled for this account.",
       "noCapacity": "The settlement has no eligible amount for this choice.",
       "mappingRequired": "Resolve the adjustment item, revenue and tax mappings before quoting.",
-      "capacityExceeded": "Reduce the adjustment to the remaining eligible amount."
+      "capacityExceeded": "Reduce the adjustment to the remaining eligible amount.",
+      "pendingAch": "Wait for the ACH payment to settle before reviewing adjustment options.",
+      "achServiceConfirmation": "Refunding ACH payments requires confirmation of support from AlgaPay.",
+      "unsupportedCashMethod": "Verify the original payment method. Cash refunds require a settled card payment.",
+      "refundConnectionUnavailable": "Restore the AlgaPay merchant connection before requesting a refund.",
+      "refundsDisabled": "Enable refunds on the AlgaPay merchant connection before requesting a refund.",
+      "missingRefundGrant": "Reauthorize the AlgaPay connection with refund permission before requesting a refund.",
+      "refundWriterUnavailable": "Reconcile the AlgaPay connection and invoice delegation with the active writer before requesting a refund.",
+      "invalidRefundPayload": "Review the original payment reference and refund details before trying again.",
+      "openDispute": "Resolve the open AlgaPay dispute before making an adjustment.",
+      "invalidSubmission": "Check the adjustment details and provide a valid reason.",
+      "staleQuote": "The adjustment quote has changed. Refresh it and review the updated amounts.",
+      "submissionConflict": "This submission key was already used for a different adjustment.",
+      "submissionFailed": "The adjustment could not be reserved. Try again with the same submission key."
     },
     "alerts": {
       "openReviewQueue": "Open review queue",

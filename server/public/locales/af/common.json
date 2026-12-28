@@ -142,6 +142,7 @@
     "printOptions": "Drukopsies",
     "resetPrintOptions": "Stel drukopsies terug",
     "share": "Deel",
+    "moreActions": "Meer aksies",
     "done": "Klaar",
     "continue": "Gaan voort",
     "printSelected": "Druk seleksie ({{count}})",
@@ -2675,7 +2676,10 @@
     "workflow": "Terug na werkvloei",
     "workflowEvents": "Terug na gebeurtenisse",
     "deadLetter": "Terug na mislukte uitvoerings",
-    "tasks": "Terug na take"
+    "tasks": "Terug na take",
+    "accountingIntegrations": "Terug na boekhoudingsintegrasies",
+    "telephonyProviders": "Terug na telefonieverskaffers",
+    "integrationProviders": "Terug na Google en Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Sluit kategorie in",

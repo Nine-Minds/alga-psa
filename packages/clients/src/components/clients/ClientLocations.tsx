@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { formatPostalAddress } from '@alga-psa/core/address';
 import { displayAddressField, displayCountry } from '@alga-psa/core/formatters';
 import type { IClientLocation } from '@alga-psa/types';
 import { 
@@ -115,7 +116,6 @@ interface LocationCardProps {
   onEdit: (location: IClientLocation) => void;
   onDelete: (locationId: string) => void;
   onSetDefault: (locationId: string) => void;
-  formatAddress: (location: IClientLocation) => string;
   showActions?: boolean;
   /** The people who work here. The card shows a count that expands to their names. */
   contacts?: ClientLocationContact[];
@@ -143,12 +143,19 @@ const LocationDetailField: React.FC<{
   return <div {...automationIdProps}>{children}</div>;
 };
 
-const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete, onSetDefault, formatAddress, showActions = true, contacts = [], renderEquipment }) => {
+const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete, onSetDefault, showActions = true, contacts = [], renderEquipment }) => {
   const { t } = useTranslation('msp/clients');
   const [areContactsExpanded, setAreContactsExpanded] = useState(false);
   const [isEquipmentExpanded, setIsEquipmentExpanded] = useState(false);
   const locationLabel = location.location_name || t('clients.locations.card.unnamed', 'Unnamed location');
-  const formattedAddress = formatAddress(location);
+  const formattedAddress = formatPostalAddress([
+    displayAddressField(location.address_line1),
+    location.address_line2,
+    location.address_line3,
+    displayAddressField(location.city),
+    formatPostalAddress([location.state_province, location.postal_code], { separator: ' ' }),
+    displayCountry(location.country_name, location.country_code),
+  ]);
 
   return (
     <ReflectionContainer 
@@ -866,48 +873,6 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     }));
   };
 
-  const formatAddress = (location: IClientLocation) => {
-    const addressParts: string[] = [];
-    
-    // Combine address lines (address_line1, address_line2, address_line3)
-    const addressLines = [
-      displayAddressField(location.address_line1),
-      location.address_line2,
-      location.address_line3
-    ].filter(Boolean);
-
-    if (addressLines.length > 0) {
-      addressParts.push(addressLines.join(', '));
-    }
-
-    // Add city if present
-    const cityDisplay = displayAddressField(location.city);
-    if (cityDisplay) {
-      addressParts.push(cityDisplay);
-    }
-    
-    // Add state/province and postal code together (space-separated, not comma-separated)
-    const statePostalParts: string[] = [];
-    if (location.state_province) {
-      statePostalParts.push(location.state_province);
-    }
-    if (location.postal_code) {
-      statePostalParts.push(location.postal_code);
-    }
-    if (statePostalParts.length > 0) {
-      addressParts.push(statePostalParts.join(' '));
-    }
-    
-    // Add country if present (placeholder 'Unknown'/'XX' is omitted)
-    const countryDisplay = displayCountry(location.country_name, location.country_code);
-    if (countryDisplay) {
-      addressParts.push(countryDisplay);
-    }
-    
-    // Join all major address components with comma-space
-    return addressParts.join(', ');
-  };
-
   // Read-only mode - show all locations
   if (!isEditing) {
     if (isLocationsLoading) {
@@ -932,7 +897,6 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             onEdit={() => {}} // No-op in read-only mode
             onDelete={() => {}} // No-op in read-only mode
             onSetDefault={() => {}} // No-op in read-only mode
-            formatAddress={formatAddress}
             showActions={false}
             contacts={showContacts ? contactsByLocation[location.location_id] ?? [] : []}
             renderEquipment={
@@ -1284,7 +1248,6 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 onEdit={handleEditLocation}
                 onDelete={handleDeleteLocation}
                 onSetDefault={handleSetDefault}
-                formatAddress={formatAddress}
                 contacts={showContacts ? contactsByLocation[location.location_id] ?? [] : []}
                 renderEquipment={
                   renderLocationEquipment

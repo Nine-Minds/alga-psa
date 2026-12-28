@@ -42,7 +42,8 @@
   "myRequests": {
     "title": "Mijn aanvragen",
     "browseServices": "Services doorbladeren",
-    "empty": "U heeft nog geen serviceaanvragen ingediend.",
+    "empty": "Geen serviceaanvragen om weer te geven.",
+    "unnamedRequest": "Naamloze aanvraag",
     "columns": {
       "request": "Aanvraag",
       "submitted": "Ingediend",

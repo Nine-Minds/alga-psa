@@ -142,6 +142,7 @@
     "printOptions": "Afdrukopties",
     "resetPrintOptions": "Afdrukopties resetten",
     "share": "Delen",
+    "moreActions": "Meer acties",
     "done": "Klaar",
     "continue": "Doorgaan",
     "printSelected": "Geselecteerde afdrukken ({{count}})",
@@ -2675,7 +2676,10 @@
     "workflow": "Terug naar workflow",
     "workflowEvents": "Terug naar gebeurtenissen",
     "deadLetter": "Terug naar dead-letter",
-    "tasks": "Terug naar taken"
+    "tasks": "Terug naar taken",
+    "accountingIntegrations": "Terug naar boekhoudintegraties",
+    "telephonyProviders": "Terug naar telefonieproviders",
+    "integrationProviders": "Terug naar Google en Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Categorie opnemen",

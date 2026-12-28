@@ -1880,7 +1880,8 @@
       "hint": "Los cargos de este contrato se facturan a este perfil, salvo que una línea lo sustituya."
     },
     "billingTiming": {
-      "label": "Momento de facturación"
+      "label": "Momento de facturación",
+      "templateHelp": "Cada línea conserva el momento de facturación definido en la plantilla. Puede consultarlo en «{{templateLines}}» y «{{reviewCreate}}»."
     }
   },
   "wizardFixed": {

@@ -3,6 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import type { PartialBlock } from "@blocknote/core";
+import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import { Button } from "@alga-psa/ui/components/Button";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
@@ -52,6 +53,7 @@ interface TicketResolutionDialogProps {
   currentUserId?: string | null;
   statusOptions: { value: string; label: string }[];
   isSubmitting?: boolean;
+  warning?: string | null;
   /** Ticket client, used to suggest its contacts in Cc/Bcc. */
   clientId?: string | null;
   /**
@@ -94,6 +96,7 @@ export default function TicketResolutionDialog({
   currentUserId,
   statusOptions,
   isSubmitting = false,
+  warning,
   clientId,
   allowEmailRecipients = false,
   onClose,
@@ -240,6 +243,11 @@ export default function TicketResolutionDialog({
         footer={footer}
       >
         <DialogContent>
+          {warning && (
+            <Alert id={`${id}-open-email-warning`} variant="warning">
+              <AlertDescription>{warning}</AlertDescription>
+            </Alert>
+          )}
           <form id={formId} className="space-y-4" onSubmit={handleSubmit}>
             <p className="mb-4 text-sm text-[rgb(var(--color-text-600))]">
               {t(

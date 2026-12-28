@@ -2,6 +2,7 @@ import logger from '@alga-psa/core/logger';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { ACCEPTABLE_AREAS, BLOCKING_AREAS, RECORD_AREAS, STAY_BEHIND_REASONS, UNCARRIED_DETAIL_LABELS, type BillingDetail, type UncarriedDetail } from './uncarriedRecords';
 import { UNDECIDED_TENANT_SETTINGS } from './workspaceSettings';
@@ -22,8 +23,9 @@ const OWN_ROWS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
  */
 export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; details: Partial<Record<UncarriedDetail, readonly string[]>> }>> = {
   organizations: { table: 'clients', details: { automatic_invoicing: ['auto_invoice'], inbound_defaults: ['inbound_ticket_defaults_id'] } },
-  contacts: { table: 'contacts', details: { portal: ['portal_visibility_group_id'], inbound_defaults: ['inbound_ticket_defaults_id'] } },
-  tickets: { table: 'tickets', details: { bundle: ['master_ticket_id', 'duplicated_from_ticket_id'] } },
+  contacts: { table: 'contacts', details: { inbound_defaults: ['inbound_ticket_defaults_id'] } },
+  // The contact group a ticket is shared with stays behind with the groups.
+  tickets: { table: 'tickets', details: { bundle: ['master_ticket_id', 'duplicated_from_ticket_id'], portal: ['contact_group_id'] } },
   ticket_comments: { table: 'comments', details: { scheduled_publication: ['publish_state'] } },
   assets: { table: 'assets', details: { asset_holder: ['holder_id'] } },
   calendar_entries: { table: 'schedule_entries', details: { work_link: ['work_item_type'], calendar: ['calendar_id'] } },
@@ -161,7 +163,7 @@ export async function declareUncarriedData(trx: Knex.Transaction, tenant: string
     if (!columns.length) return [];
     const query = ownRows(own, table);
     // A deleted comment is not exported, so nothing of it is missing.
-    if (entity === 'ticket_comments') query.whereNull('deleted_at');
+    if (entity === 'ticket_comments') query.whereNull('deleted_at').whereRaw('?', [mainStreamCommentSql(trx, 'comments')]);
     const row = await query.select(columns.map((column, index) => {
       const remainder = REMAINDERS[`${table}.${column}`];
       if (remainder) return trx.raw(`bool_or(${remainder}) as ??`, [`c${index}`]);

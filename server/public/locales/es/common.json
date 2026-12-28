@@ -142,6 +142,7 @@
     "printOptions": "Opciones de impresión",
     "resetPrintOptions": "Restablecer opciones de impresión",
     "share": "Compartir",
+    "moreActions": "Más acciones",
     "done": "Listo",
     "continue": "Continuar",
     "printSelected": "Imprimir seleccionados ({{count}})",
@@ -2675,7 +2676,10 @@
     "workflow": "Volver al flujo de trabajo",
     "workflowEvents": "Volver a eventos",
     "deadLetter": "Volver a mensajes fallidos",
-    "tasks": "Volver a las tareas"
+    "tasks": "Volver a las tareas",
+    "accountingIntegrations": "Volver a integraciones contables",
+    "telephonyProviders": "Volver a proveedores de telefonía",
+    "integrationProviders": "Volver a Google y Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Incluir categoría",

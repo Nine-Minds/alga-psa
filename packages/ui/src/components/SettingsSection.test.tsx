@@ -74,6 +74,21 @@ describe('SettingsSection', () => {
   });
 });
 
+describe('the badges of a group', () => {
+  it('stand beside the title, outside the heading and the fold button', () => {
+    const { rerender } = render(<SettingsSection title="PBX API" badges={<span>Connected</span>}><input /></SettingsSection>);
+    const heading = screen.getByRole('heading', { name: 'PBX API' });
+    expect(heading.parentElement).toContainElement(screen.getByText('Connected'));
+    expect(heading.parentElement).toHaveClass('flex-wrap');
+    rerender(
+      <SettingsSection title="PBX API" badges={<span>Connected</span>} collapse={{ id: 'fold', collapsed: false, onToggle: vi.fn() }}>
+        <input />
+      </SettingsSection>,
+    );
+    expect(document.getElementById('fold')).not.toContainElement(screen.getByText('Connected'));
+  });
+});
+
 describe('SettingsRow', () => {
   it('stands its controls on the toolbar step and wraps', () => {
     render(<SettingsRow><input /><button>Add client</button></SettingsRow>);
