@@ -22,6 +22,10 @@ import {
   type MicrosoftGraphSendMailPayload,
 } from '@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter';
 import { extractGraphBodyCorrelationIds } from '@alga-psa/shared/services/email/microsoftGraphDiagnostics';
+import {
+  describeMicrosoftGraphFailureForLog,
+  microsoftCorrelationIdForLog,
+} from '@alga-psa/shared/services/email/emailLogRedaction';
 import type { EmailProviderConfig as InboundEmailProviderConfig } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
 
 const SIMPLE_ATTACHMENT_LIMIT = 3 * 1024 * 1024;
@@ -74,9 +78,8 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
       this.initialized = true;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      logger.error(`[MicrosoftGraphEmailProvider:${this.providerId}] Initialization failed`, {
-        error: message,
-      });
+      logger.error(`[MicrosoftGraphEmailProvider:${this.providerId}] Initialization failed`,
+        describeMicrosoftGraphFailureForLog(error));
       throw new EmailProviderError(
         `Microsoft Graph initialization failed: ${message}`,
         this.providerId,
@@ -95,8 +98,7 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
       const metadata = await this.adapter!.sendMail(payload);
       logger.info(`[MicrosoftGraphEmailProvider:${this.providerId}] Email accepted by Microsoft Graph`, {
         tenantId,
-        mailbox: this.mailbox,
-        requestId: metadata.requestId,
+        requestId: microsoftCorrelationIdForLog(metadata.requestId),
       });
 
       return {
@@ -387,9 +389,7 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
     }
 
     logger.error(`[MicrosoftGraphEmailProvider:${this.providerId}] Send failed`, {
-      status,
-      code,
-      requestId,
+      ...describeMicrosoftGraphFailureForLog({ status, code, requestId }),
       retryable,
     });
 

@@ -115,3 +115,36 @@ export function describeErrorForLog(error: unknown): ErrorLogSummary {
     stack: text(read(error, 'stack')),
   };
 }
+
+const MICROSOFT_GRAPH_LOG_CODES = new Set([
+  'ErrorAccessDenied', 'ErrorSendAsDenied', 'ErrorItemNotFound', 'ErrorInvalidIdMalformed',
+  'InvalidAuthenticationToken', 'InvalidRequest', 'BadRequest', 'Forbidden',
+  'ResourceNotFound', 'TooManyRequests', 'ServiceUnavailable', 'InternalServerError',
+]);
+
+/** Microsoft correlation identifiers are GUIDs. Drop arbitrary header or body text. */
+export function microsoftCorrelationIdForLog(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value)
+    ? value
+    : undefined;
+}
+
+/** For Microsoft logs, the exception message and stack may echo credentials. */
+export function describeMicrosoftGraphFailureForLog(error: unknown) {
+  const response = read(error, 'response');
+  const status = read(response, 'status') ?? read(error, 'status');
+  const code = read(read(read(response, 'data'), 'error'), 'code') ?? read(error, 'code');
+  const headers = read(response, 'headers');
+  const requestId =
+    microsoftCorrelationIdForLog(read(error, 'requestId')) ??
+    microsoftCorrelationIdForLog(readHeader(headers, 'request-id')) ??
+    microsoftCorrelationIdForLog(readHeader(headers, 'client-request-id'));
+
+  return {
+    status: typeof status === 'number' && Number.isInteger(status) && status >= 100 && status <= 599
+      ? status
+      : undefined,
+    code: typeof code === 'string' && MICROSOFT_GRAPH_LOG_CODES.has(code) ? code : undefined,
+    requestId,
+  };
+}
