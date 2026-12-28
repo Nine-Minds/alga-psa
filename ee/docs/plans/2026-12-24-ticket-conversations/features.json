@@ -291,7 +291,7 @@
     "id": "F033",
     "area": "Attention",
     "description": "Closing a ticket warns about open email conversations without blocking",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -399,7 +399,7 @@
     "id": "F045",
     "area": "Navigator",
     "description": "The navigator shows the author's own draft marker, unread counts and Done state",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]

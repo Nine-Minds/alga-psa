@@ -23,6 +23,8 @@ export interface ConversationAttention {
   status: ConversationStatus;
   /** Messages by others, not deleted, past the viewer's read position. */
   unreadCount: number;
+  /** The viewer has an active personal draft in this named conversation. */
+  hasDraft: boolean;
   readPosition: number;
   follow: ConversationFollowState;
 }
