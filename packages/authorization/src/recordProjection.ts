@@ -448,6 +448,10 @@ export function projectRecordByRedactions<T extends Record<string, any>>(
 const ids = (...names: string[]) => names;
 
 /** Canonical project resource names shared by action projections and REST source descriptors. */
+export const PROJECT_CLIENT_IDENTITY_FIELDS = [
+  'client_id', 'client_name', 'clientName', 'clientId', 'client', 'clients',
+  'clients.client_id', 'clients.client_name', 'p.client_id', 'c.client_id', 'c.client_name',
+] as const;
 export const PROJECT_RESOURCE_ALIASES = ['project', 'projects'] as const;
 /** Canonical identities shared by action projections and REST source descriptors. */
 export const PROJECT_IDENTITY_ALIASES = ids(

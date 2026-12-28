@@ -114,6 +114,8 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
       // Refresh project metadata after update
       const updatedMetadata = await projectSource.project.metadata(projectId);
       if (isReturnedActionError(updatedMetadata)) {
+        setProjectMetadata(null);
+        setMetadataAccess({ projectId, status: 'denied' });
         handleError(getErrorMessage(updatedMetadata));
         return;
       }
@@ -137,6 +139,8 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
       // Refresh project metadata after update
       const updatedMetadata = await projectSource.project.metadata(projectId);
       if (isReturnedActionError(updatedMetadata)) {
+        setProjectMetadata(null);
+        setMetadataAccess({ projectId, status: 'denied' });
         handleError(getErrorMessage(updatedMetadata));
         return;
       }
@@ -158,6 +162,8 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
       // Refresh project metadata after update
       const updatedMetadata = await projectSource.project.metadata(projectId);
       if (isReturnedActionError(updatedMetadata)) {
+        setProjectMetadata(null);
+        setMetadataAccess({ projectId, status: 'denied' });
         handleError(getErrorMessage(updatedMetadata));
         return;
       }
