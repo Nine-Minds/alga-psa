@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Serviceaanvragen",
-    "description": "Beheer concept-, gepubliceerde en gearchiveerde serviceaanvraagdefinities.",
     "showArchived": "Gearchiveerde tonen",
     "showArchivedWithCount": "Gearchiveerde tonen ({{count}})",
     "createBlank": "Leeg aanmaken",

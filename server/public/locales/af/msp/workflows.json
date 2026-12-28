@@ -694,11 +694,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Beheerpaneel vir werkvloeie",
-      "controlPanelDescription": "Bestuur skedules, uitvoerings, gebeurtenisse en die gebeurteniskatalogus.",
       "designerTitle": "Werkvloeiontwerper",
       "designerDescription": "Bou en onderhou werkvloei-outomatiserings.",
-      "editorTitle": "Werkvloeiredigeerder",
-      "editorDescription": "Kies ’n werkvloei om te wysig of skep ’n nuwe werkvloei."
+      "editorTitle": "Werkvloeiredigeerder"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +707,14 @@
         "deadLetter": "Mislukte uitvoerings"
       },
       "quota": {
-        "consumedLabel": "Verbruik",
         "consumedUnit": "verbruik",
         "loading": "Laai tans...",
         "planLimit": "Limiet van {{limit}}",
-        "remainingLabel": "Oorblywend",
         "remainingUnit": "oorblywend",
         "resetsOn": "Word op {{date}} teruggestel",
         "title": "Werkvloeiaksies",
         "unavailable": "Onbeskikbaar",
         "unlimitedPlan": "Onbeperkte plan",
-        "unlimitedRemaining": "Onbeperk",
         "unlimited": "Onbeperk"
       }
     },
@@ -3175,9 +3170,7 @@
       "entityName": "skedule"
     },
     "heading": {
-      "reflectionLabel": "Werkvloeiskedules",
-      "title": "Skedules",
-      "description": "Bestuur herbruikbare werkvloeiskedules en hul gestoorde dataladings."
+      "reflectionLabel": "Werkvloeiskedules"
     },
     "actions": {
       "new": "Nuwe skedule",

@@ -23,6 +23,8 @@ import {
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { ListPage } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import { MoreVertical, Edit, Send, Copy, Download, Trash2, RefreshCw, Bell, FileText, XCircle, FilePenLine } from 'lucide-react';
 import { REVISABLE_QUOTE_STATUSES, type ColumnDefinition, type IQuoteDocumentTemplate, type IQuoteListItem, type QuoteStatus } from '@alga-psa/types';
 import { listQuotes, downloadQuotePdf, deleteQuote, duplicateQuote, sendQuote, resendQuote, sendQuoteReminder, createQuoteRevision } from '../../../actions/quoteActions';
@@ -238,7 +240,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
 
   if (filteredByStatus.length === 0) {
     return (
-      <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+      <div className="rounded-md border border-dashed border-border p-card text-center text-sm text-muted-foreground">
         {t('quotesTab.empty.byCategory', { defaultValue: 'No quotes in this category.' })}
       </div>
     );
@@ -247,9 +249,9 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
   return (
     <PanelGroup direction="horizontal" className="min-h-[600px]">
       <Panel defaultSize={60} minSize={30} onResize={() => setTableKey((prev) => prev + 1)}>
-        <div className="space-y-3 pr-1">
+        <div className="space-y-head pe-label">
           {clientOptions.length > 1 && (
-            <div className="flex flex-col gap-1 text-sm font-medium text-foreground">
+            <div className="flex flex-col gap-label text-sm font-medium text-foreground">
               <label htmlFor={`quotes-client-filter-${subtab}`}>{t('quotesTab.filters.client', { defaultValue: 'Client' })}</label>
               <div className="w-fit min-w-[220px]">
                 <CustomSelect
@@ -283,7 +285,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
       </PanelResizeHandle>
 
       <Panel defaultSize={40} minSize={25}>
-        <div className="pl-2">
+        <div className="ps-label">
           <QuotePreviewPanel
             key={`preview-${selectedQuoteId}`}
             quoteId={selectedQuoteId}
@@ -626,9 +628,9 @@ const QuotesTab: React.FC = () => {
   if (isLoading) {
     return (
       <Card>
-        <div className="p-4">
+        <div className="p-card">
           <LoadingIndicator
-            className="py-12 text-muted-foreground"
+            className="text-muted-foreground"
             layout="stacked"
             spinnerProps={{ size: 'md' }}
             text={t('quotesTab.loading', { defaultValue: 'Loading quotes...' })}
@@ -640,18 +642,15 @@ const QuotesTab: React.FC = () => {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">{t('quotesTab.title', { defaultValue: 'Quotes' })}</h2>
-        <div className="flex flex-wrap gap-2">
-          <Button id="quotes-new-quote" onClick={() => router.push('/msp/billing?tab=quotes&quoteId=new')}>
-            {t('common.actions.newQuote', { defaultValue: 'New quote' })}
-          </Button>
-        </div>
-      </div>
+    <ListPage edge="shell">
+      <PageHeaderActions>
+        <Button id="quotes-new-quote" onClick={() => router.push('/msp/billing?tab=quotes&quoteId=new')}>
+          {t('common.actions.newQuote', { defaultValue: 'New quote' })}
+        </Button>
+      </PageHeaderActions>
 
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertTitle>{t('quotesTab.title', { defaultValue: 'Quotes' })}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
@@ -764,7 +763,7 @@ const QuotesTab: React.FC = () => {
         onClose={() => setSendDialogState({ isOpen: false, quoteId: null, clientId: null })}
         onConfirm={(payload) => void handleConfirmSendQuote(payload)}
       />
-    </div>
+    </ListPage>
   );
 };
 

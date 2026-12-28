@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Solicitações de serviço",
-    "description": "Gerencie definições de solicitação de serviço de rascunho, publicadas e arquivadas.",
     "showArchived": "Mostrar arquivado",
     "showArchivedWithCount": "Mostrar arquivado ({{count}})",
     "createBlank": "Criar em branco",

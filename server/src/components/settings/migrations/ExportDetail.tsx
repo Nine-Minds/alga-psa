@@ -10,10 +10,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import Spinner from '@alga-psa/ui/components/Spinner';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { cancelTenantExport, getTenantExportDetails } from '@/lib/migrations/tenantExportActions';
 import { useExportDownload } from './useExportDownload';
 import { useExportExpiry } from './useExportExpiry';
-import { UNFINISHED_CLOCKS, exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
+import { INVOICE_PDF_COUNTS, UNFINISHED_CLOCKS, exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import type { TenantExportDetails } from '@/lib/migrations/types';
 import {
   exportArtifactLabel,
@@ -23,6 +24,7 @@ import {
   exportExclusionDetailMessage,
   exportExclusionReasonLabel,
   exportFailureMessage,
+  exportProgressMessage,
   exportRestoreBadge,
   exportStateBadge,
   formatMigrationBytes,
@@ -34,6 +36,10 @@ import {
 } from './migrationUi';
 
 const ACTIVE_REFRESH_MS = 5_000;
+/** How many invoice numbers the screen names before the reader asks for all of them. */
+const LISTED_INVOICES = 50;
+/** Said in the card about invoice PDFs. */
+const INVOICE_PDF_CODES = ['INVOICE_PDFS_RENDERED', 'INVOICE_PDF_MISSING'];
 
 interface ExportDetailProps {
   exportJobId: string;
@@ -108,6 +114,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
 
   const byReason = new Map<string, string[]>();
   for (const exclusion of record?.exclusions ?? []) {
+    if (INVOICE_PDF_CODES.includes(exclusion.code ?? '')) continue;
     byReason.set(exclusion.reason, [
       ...(byReason.get(exclusion.reason) ?? []),
       exportExclusionDetailMessage(exclusion, t),
@@ -117,7 +124,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
   // Exclusions have their own card and the byte index its own artifact; every
   // other table of the snapshot is a count, with a label and a CSV of its own.
   const counts = Object.entries(record?.rowCounts ?? {})
-    .filter(([entity, count]) => count > 0 && !['exclusions', 'attachments', UNFINISHED_CLOCKS].includes(entity))
+    .filter(([entity, count]) => count > 0 && !['exclusions', 'attachments', UNFINISHED_CLOCKS, ...Object.values<string>(INVOICE_PDF_COUNTS)].includes(entity))
     .sort(([, left], [, right]) => right - left);
   const badge = displayState ? exportStateBadge(displayState, t) : null;
 
@@ -191,12 +198,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                 )}
                 {active && record.progress?.entity && (
                   <p className="text-muted-foreground">
-                    {t('importExport.export.home.progress', {
-                      defaultValue: '{{entity}} · {{rows}} records · {{files}} files',
-                      entity: migrationEntityLabel(record.progress.entity, t),
-                      rows: formatMigrationCount(record.progress.rows, i18n.language),
-                      files: formatMigrationCount(record.progress.files, i18n.language),
-                    })}
+                    {exportProgressMessage(record.progress, t, i18n.language)}
                   </p>
                 )}
               </CardContent>
@@ -267,6 +269,8 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
               </Card>
             )}
 
+            <InvoicePdfs record={record} />
+
             {byReason.size > 0 && (
               <Card>
                 <CardHeader>
@@ -322,6 +326,51 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
         )}
       </div>
     </SettingsPageFrame>
+  );
+};
+
+/** Where the PDF of every finalized invoice and credit note came from, and which have none. */
+const InvoicePdfs = ({ record }: { record: TenantExportDetails['export'] }): React.JSX.Element | null => {
+  const { t, i18n } = useTranslation('msp/settings');
+  const [showAll, setShowAll] = useState(false);
+  const [stored, rendered, missing] = [INVOICE_PDF_COUNTS.stored, INVOICE_PDF_COUNTS.rendered_for_export, INVOICE_PDF_COUNTS.none].map(key => record.rowCounts[key] ?? 0);
+  if (!stored && !rendered && !missing) return null;
+  const statement = (code: string) => record.exclusions.find(exclusion => exclusion.code === code);
+  const numbers = statement('INVOICE_PDF_MISSING')?.names ?? [];
+  const listed = showAll ? numbers : numbers.slice(0, LISTED_INVOICES);
+  const lines: Array<[string, number, string]> = [
+    ['stored', stored, t('importExport.export.invoicePdfs.stored', { defaultValue: 'The PDF stored with the invoice, unchanged' })],
+    ['rendered', rendered, t('importExport.export.invoicePdfs.rendered', {
+      defaultValue: 'Made for this export on {{date}}, because no stored PDF could be confirmed as the issued one. It may differ from what the client received, and its file name says so.',
+      date: formatMigrationTimestamp(statement('INVOICE_PDFS_RENDERED')?.fields ?? record.completedAt, i18n.language),
+    })],
+    ['missing', missing, t('importExport.export.invoicePdfs.missing', { defaultValue: 'No PDF: no stored PDF could be confirmed as the issued one, and none could be made. Run the export again to try once more.' })],
+  ];
+  return (
+    <SettingsSection id="tenant-export-invoice-pdfs" title={t('importExport.export.invoicePdfs.title', { defaultValue: 'PDFs of finalized invoices and credit notes' })}>
+      <ul className="space-y-1 text-sm">
+        {lines.filter(([, count]) => count > 0).map(([key, count, label]) => (
+          <li key={key} className="flex justify-between gap-6">
+            <span className="text-muted-foreground">{label}</span>
+            <span className="font-medium text-foreground">{formatMigrationCount(count, i18n.language)}</span>
+          </li>
+        ))}
+      </ul>
+      {numbers.length > 0 && (
+        <div className="text-sm">
+          <p className="font-medium text-foreground">{t('importExport.export.invoicePdfs.missingList', { defaultValue: 'Without a PDF' })}</p>
+          <p id="tenant-export-invoices-without-pdf" className="mt-1 break-words text-muted-foreground">{listed.join(', ')}</p>
+          {numbers.length > LISTED_INVOICES && (
+            <Button id="tenant-export-invoices-without-pdf-button" className="mt-2" variant="outline" size="sm" aria-expanded={showAll} aria-controls="tenant-export-invoices-without-pdf"
+              onClick={() => setShowAll(shown => !shown)}>
+              {showAll
+                ? t('importExport.export.invoicePdfs.showFirst', { defaultValue: 'Show the first {{number}} only', number: LISTED_INVOICES })
+                : t('importExport.export.invoicePdfs.showAll', { defaultValue: 'Show all {{number}}', number: formatMigrationCount(numbers.length, i18n.language) })}
+            </Button>
+          )}
+        </div>
+      )}
+    </SettingsSection>
   );
 };
 

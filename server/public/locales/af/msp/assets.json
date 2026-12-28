@@ -116,7 +116,6 @@
   },
   "assetDashboardClient": {
     "title": "Batewerkruimte",
-    "description": "Werk op groot skaal met filters, gestoorde aansigte en grootmaataksies.",
     "reflection": {
       "label": "Batekontrolepaneel"
     },
@@ -1522,7 +1521,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Onderhoud",
-    "description": "Bestuur voorkomende onderhoud vir al u kliënte se bates hier.",
     "assetsLink": "Bates",
     "notRecorded": "Nie aangeteken nie",
     "system": "Stelsel",
@@ -3121,7 +3119,6 @@
   },
   "checkoutLedger": {
     "title": "Uitreikings",
-    "description": "Alle uitreikings van bates, lisensies en voorraad: wie wat het, wanneer dit terugbesorg moet word en of dit aanvaar is.",
     "filters": {
       "itemKind": "Artikelsoort",
       "holderKind": "Houersoort",

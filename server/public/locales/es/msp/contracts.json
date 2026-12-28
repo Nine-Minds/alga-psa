@@ -1326,7 +1326,6 @@
         "renewing": "En renovación",
         "snoozed": "Pospuesto"
       },
-      "title": "Próximas renovaciones",
       "type": {
         "evergreen": "Perpetuo",
         "fixedTerm": "Plazo fijo"

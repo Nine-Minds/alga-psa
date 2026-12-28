@@ -668,7 +668,6 @@
     "loading": "Betalingsinstellingen laden..."
   },
   "serviceCategories": {
-    "title": "Servicecategorieën",
     "description": "Optionele groepen voor uw producten. Categorieën bepalen de kolom en het filter Categorie op het tabblad Producten en staan los van Servicetypen, die verplicht zijn en worden gebruikt in rapportages en tijdregistratie.",
     "dialog": {
       "addTitle": "Servicecategorie toevoegen",
@@ -733,8 +732,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Aangepaste servicetypen",
-    "description": "Beheer de aangepaste servicetypen van uw organisatie.",
     "loading": "Servicetypen laden...",
     "dialog": {
       "addTitle": "Aangepast servicetype toevoegen",
@@ -946,7 +943,6 @@
     }
   },
   "products": {
-    "title": "Producten",
     "loading": "Producten laden",
     "thisProduct": "dit product",
     "actions": {

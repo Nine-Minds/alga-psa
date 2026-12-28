@@ -466,10 +466,12 @@ const ACTIVE_PERMISSIONS = [
  * Features that exist in only one edition contribute their permission entries
  * from a directory of `*.cjs` modules (each exporting an array of entries in the
  * shape above) instead of a literal in this file. Two layouts are searched: the
- * source checkout (`ee/server/permission-catalog`) and the packaged Temporal
- * worker image (`./contributions`, copied by ee/temporal-workflows/Dockerfile).
- * A directory that does not exist contributes nothing, so a CE checkout is
- * unchanged. Contributions join ACTIVE_PERMISSIONS before anything reads it, so
+ * source checkout (`ee/server/permission-catalog`) and the packaged Enterprise
+ * images (`./contributions`, copied by ee/server/Dockerfile and
+ * ee/temporal-workflows/Dockerfile). A directory that does not exist contributes
+ * nothing, so a CE checkout is unchanged — and an Enterprise layout that forgets
+ * the copy silently gets the CE catalog; see "Enterprise contributions" in
+ * ./README.md. Contributions join ACTIVE_PERMISSIONS before anything reads it, so
  * onboarding, seeds, reconciliation and `catalogVersion` all see them.
  */
 const CONTRIBUTION_DIRECTORIES = [

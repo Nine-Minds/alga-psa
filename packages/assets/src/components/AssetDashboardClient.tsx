@@ -87,7 +87,16 @@ import {
 import { Monitor, Server, Smartphone, Printer, Network, Boxes, Clock, AlertTriangle, TrendingUp, Filter, MoreVertical, ChevronDown, RefreshCw, X, Settings2, Trash2, MapPin, CircleDot, UserPlus, LogIn, LogOut } from 'lucide-react';
 import { MAX_LABELS_PER_REQUEST } from '@alga-psa/types';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarEnd,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useListViews } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
 import {
@@ -1711,6 +1720,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   } = usePrintColumnSelection('print-columns:assets-list', printColumns);
 
   const [isPrintOptionsOpen, setIsPrintOptionsOpen] = useState(false);
+  const [isLabelIntakeOpen, setIsLabelIntakeOpen] = useState(false);
 
   const { triggerPrint: triggerPrintAssets, isPreparing: isPreparingAssetPrint } = usePrintAction({
     onBeforePrint: preparePrintAssets,
@@ -1718,534 +1728,533 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   });
 
   return (
-    <div className="relative p-6">
-      <div className="space-y-6">
-          <PageHeader
-            title={t('assetDashboardClient.title', { defaultValue: 'Asset workspace' })}
-            subtitle={t('assetDashboardClient.description', {
-              defaultValue: 'Operate at scale with filters, saved views, and bulk actions.'
-            })}
-            actions={
-              <>
-                <ShareActionsMenu
-                  id="assets-share-actions"
-                  triggerSize="sm"
-                  tooltip={t('actions.print', { defaultValue: 'Print' })}
-                  actions={[
-                    {
-                      id: 'assets-share-print',
-                      icon: Printer,
-                      label: selectedAssetIds.length > 0
-                        ? t('actions.printSelected', {
-                            count: selectedAssetIds.length,
-                            defaultValue: 'Print selected ({{count}})',
-                          })
-                        : t('actions.print', { defaultValue: 'Print' }),
-                      onSelect: () => { void triggerPrintAssets(); },
-                      disabled: isPreparingAssetPrint,
-                    },
-                    {
-                      id: 'assets-share-print-options',
-                      icon: Settings2,
-                      label: t('actions.printOptions', { defaultValue: 'Print options' }),
-                      onSelect: () => setIsPrintOptionsOpen(true),
-                    },
-                  ] satisfies ShareAction[]}
-                />
-                <Button
-                  id="refresh-assets-button"
-                  variant="ghost"
-                  size="sm"
-                  className="gap-2"
-                  onClick={() => { void handleAssetAdded(); }}
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  {t('assetDashboardClient.actions.refreshData', { defaultValue: 'Refresh data' })}
+    <ListPage className="relative">
+      <ListPageHeading
+        title={t('assetDashboardClient.title', { defaultValue: 'Asset workspace' })}
+        actions={
+          <ListPageActions id="assets-page" controls={
+            <ShareActionsMenu
+              id="assets-share-actions"
+              tooltip={t('actions.print', { defaultValue: 'Print' })}
+              actions={[
+                {
+                  id: 'assets-share-print',
+                  icon: Printer,
+                  label: selectedAssetIds.length > 0
+                    ? t('actions.printSelected', {
+                        count: selectedAssetIds.length,
+                        defaultValue: 'Print selected ({{count}})',
+                      })
+                    : t('actions.print', { defaultValue: 'Print' }),
+                  onSelect: () => { void triggerPrintAssets(); },
+                  disabled: isPreparingAssetPrint,
+                },
+                {
+                  id: 'assets-share-print-options',
+                  icon: Settings2,
+                  label: t('actions.printOptions', { defaultValue: 'Print options' }),
+                  onSelect: () => setIsPrintOptionsOpen(true),
+                },
+              ] satisfies ShareAction[]}
+            />
+          } secondary={[
+            {
+              id: 'refresh-assets-button',
+              icon: RefreshCw,
+              label: t('assetDashboardClient.actions.refreshData', { defaultValue: 'Refresh data' }),
+              onSelect: () => { void handleAssetAdded(); },
+            },
+            ...(canCreate ? [
+              {
+                id: 'full-add-asset-button',
+                label: t('assetDashboardClient.actions.fullAdd', { defaultValue: 'Full add' }),
+                href: '/msp/assets/new',
+              },
+              {
+                id: 'label-first-asset-intake-button',
+                label: t('labelFirstIntake.start', { defaultValue: 'Label-first intake' }),
+                onSelect: () => setIsLabelIntakeOpen(true),
+              },
+            ] : []),
+          ]} primary={canCreate && <QuickAddAsset onAssetAdded={() => { void handleAssetAdded(); }} />} />
+        }
+      />
+      {canCreate && <LabelFirstAssetIntake isOpen={isLabelIntakeOpen} onClose={() => setIsLabelIntakeOpen(false)} />}
+
+      <ListCard>
+        <ListToolbarSurface {...withDataAutomationId({ id: 'asset-toolbar-card' })}>
+        <div className="space-y-head">
+        <ListToolbarRow>
+            <div className="relative flex-1 min-w-64 max-w-md">
+              <SearchInput
+                id="asset-search-input"
+                placeholder={t('assetDashboardClient.filters.searchPlaceholder', {
+                  defaultValue: 'Search by name, tag, serial number, or source ID'
+                })}
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                onClear={() => setSearchTerm('')}
+                className="w-full text-sm"
+              />
+            </div>
+              <Button
+                id="asset-filters-clear-button"
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+                disabled={!hasActiveFilters}
+              >
+              {t('assetDashboardClient.filters.reset', { defaultValue: 'Reset' })}
+              </Button>
+            <div className="relative w-44">
+              <SearchInput
+                id="asset-source-id-filter"
+                placeholder={t('assetDashboardClient.filters.sourceIdPlaceholder', {
+                  defaultValue: 'Source ID'
+                })}
+                aria-label={t('assetDashboardClient.filters.sourceIdLabel', {
+                  defaultValue: 'Filter by source ID'
+                })}
+                value={sourceIdFilter}
+                onChange={(event) => setSourceIdFilter(event.target.value)}
+                onClear={() => setSourceIdFilter('')}
+                className="w-full text-sm font-mono"
+              />
+            </div>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button id="status-filter-button" variant="ghost" size="sm" className="gap-1">
+                  <Filter className="h-4 w-4" />
+                  {t('assetDashboardClient.filters.status', { defaultValue: 'Status' })}
+                  <ChevronDown className="h-4 w-4" />
                 </Button>
-                {canCreate && (
-                  <Button asChild id="full-add-asset-button" variant="outline">
-                    <Link href="/msp/assets/new">{t('assetDashboardClient.actions.fullAdd', { defaultValue: 'Full add' })}</Link>
-                  </Button>
-                )}
-                {canCreate && <LabelFirstAssetIntake />}
-                {canCreate && <QuickAddAsset onAssetAdded={() => { void handleAssetAdded(); }} />}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-48">
+                {statusFilterOptions.map(({ value: status }: { value: string }) => (
+                  <DropdownMenuItem key={status} id={`filter-status-${status}`} onSelect={(event) => event.preventDefault()}>
+                    <Checkbox
+                      id={`status-checkbox-${status}`}
+                      checked={statusFilters.includes(status)}
+                      onChange={() => toggleFilterValue(statusFilters, status, setStatusFilters)}
+                      className="mr-2"
+                    />
+                    <span>{getAssetStatusLabel(status)}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {/* F075: only offered once the list is narrowed to one client,
+                because a group belongs to a client. */}
+            {clientGroups.length > 0 ? (
+              <CustomSelect
+                id="group-filter-select"
+                value={groupFilter}
+                onValueChange={setGroupFilter}
+                options={[
+                  { value: '', label: t('assetDashboardClient.filters.allGroups', { defaultValue: 'All groups' }) },
+                  ...clientGroups.map((group) => ({ value: group.group_id, label: group.name })),
+                ]}
+                className="min-w-[180px]"
+              />
+            ) : null}
+
+            <CustomSelect
+              id="ownership-filter-select"
+              value={ownershipFilter}
+              onValueChange={(value) => setOwnershipFilter(value as '' | 'client' | 'msp')}
+              options={[
+                { value: '', label: t('assetDashboardClient.filters.ownership.any', { defaultValue: 'Any ownership' }) },
+                { value: 'client', label: t('assetDashboardClient.filters.ownership.client', { defaultValue: 'Client-owned' }) },
+                { value: 'msp', label: t('assetDashboardClient.filters.ownership.msp', { defaultValue: 'MSP-owned' }) },
+              ]}
+              className="min-w-[160px]"
+            />
+            <CustomSelect
+              id="in-custody-filter-select"
+              value={inCustodyFilter}
+              onValueChange={(value) => setInCustodyFilter(value as '' | 'yes' | 'no')}
+              options={[
+                { value: '', label: t('assetDashboardClient.filters.custody.any', { defaultValue: 'Any custody' }) },
+                { value: 'yes', label: t('assetDashboardClient.filters.custody.inCustody', { defaultValue: 'In MSP custody' }) },
+                { value: 'no', label: t('assetDashboardClient.filters.custody.notInCustody', { defaultValue: 'Not in MSP custody' }) },
+              ]}
+              className="min-w-[160px]"
+            />
+            {checkoutEnabled ? (
+              <>
+                <CustomSelect
+                  id="holder-kind-filter-select"
+                  value={holderKindFilter}
+                  onValueChange={(value) => setHolderKindFilter(value as '' | CheckoutHolderKind)}
+                  options={[
+                    { value: '', label: t('assetDashboardClient.filters.holderKind.any', { defaultValue: 'Any holder' }) },
+                    ...DEFAULT_CHECKOUT_HOLDER_KINDS.map((kind) => ({ value: kind, label: holderKindLabel(t, kind) })),
+                  ]}
+                  className="min-w-[150px]"
+                />
+                <CustomSelect
+                  id="overdue-filter-select"
+                  value={overdueFilter}
+                  onValueChange={(value) => setOverdueFilter(value as '' | 'overdue')}
+                  options={[
+                    { value: '', label: t('assetDashboardClient.filters.overdue.any', { defaultValue: 'Any due date' }) },
+                    { value: 'overdue', label: t('assetDashboardClient.filters.overdue.overdue', { defaultValue: 'Overdue' }) },
+                  ]}
+                  className="min-w-[150px]"
+                />
+                <CustomSelect
+                  id="acceptance-filter-select"
+                  value={acceptanceFilter}
+                  onValueChange={(value) => setAcceptanceFilter(value as '' | CheckoutAcceptanceState)}
+                  options={[
+                    { value: '', label: t('assetDashboardClient.filters.acceptance.any', { defaultValue: 'Any acceptance' }) },
+                    ...(['pending', 'accepted', 'declined', 'not_required'] as const).map((state) => ({
+                      value: state,
+                      label: acceptanceStateLabel(t, state),
+                    })),
+                  ]}
+                  className="min-w-[160px]"
+                />
               </>
-            }
-          />
-
-          <Card className="p-4 space-y-4" {...withDataAutomationId({ id: 'asset-toolbar-card' })}>
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-1 items-center gap-3">
-                <div className="relative flex-1 max-w-md">
-                  <SearchInput
-                    id="asset-search-input"
-                    placeholder={t('assetDashboardClient.filters.searchPlaceholder', {
-                      defaultValue: 'Search by name, tag, serial number, or source ID'
-                    })}
-                    value={searchTerm}
-                    onChange={(event) => setSearchTerm(event.target.value)}
-                    onClear={() => setSearchTerm('')}
-                    className="w-full h-9 text-sm"
-                  />
-                </div>
-                  <Button
-                    id="asset-filters-clear-button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={clearFilters}
-                    disabled={!hasActiveFilters}
-                  >
-                  {t('assetDashboardClient.filters.reset', { defaultValue: 'Reset' })}
-                  </Button>
-                  <ListViewPicker id="assets-view-picker" controller={listViews} />
-                </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative w-44">
-                  <SearchInput
-                    id="asset-source-id-filter"
-                    placeholder={t('assetDashboardClient.filters.sourceIdPlaceholder', {
-                      defaultValue: 'Source ID'
-                    })}
-                    aria-label={t('assetDashboardClient.filters.sourceIdLabel', {
-                      defaultValue: 'Filter by source ID'
-                    })}
-                    value={sourceIdFilter}
-                    onChange={(event) => setSourceIdFilter(event.target.value)}
-                    onClear={() => setSourceIdFilter('')}
-                    className="w-full h-9 text-sm font-mono"
-                  />
-                </div>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button id="status-filter-button" variant="ghost" size="sm" className="gap-1">
-                      <Filter className="h-4 w-4" />
-                      {t('assetDashboardClient.filters.status', { defaultValue: 'Status' })}
-                      <ChevronDown className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-48">
-                    {statusFilterOptions.map(({ value: status }: { value: string }) => (
-                      <DropdownMenuItem key={status} id={`filter-status-${status}`} onSelect={(event) => event.preventDefault()}>
-                        <Checkbox
-                          id={`status-checkbox-${status}`}
-                          checked={statusFilters.includes(status)}
-                          onChange={() => toggleFilterValue(statusFilters, status, setStatusFilters)}
-                          className="mr-2"
-                        />
-                        <span>{getAssetStatusLabel(status)}</span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                {/* F075: only offered once the list is narrowed to one client,
-                    because a group belongs to a client. */}
-                {clientGroups.length > 0 ? (
-                  <CustomSelect
-                    id="group-filter-select"
-                    value={groupFilter}
-                    onValueChange={setGroupFilter}
-                    options={[
-                      { value: '', label: t('assetDashboardClient.filters.allGroups', { defaultValue: 'All groups' }) },
-                      ...clientGroups.map((group) => ({ value: group.group_id, label: group.name })),
-                    ]}
-                    className="min-w-[180px]"
-                  />
-                ) : null}
-
-                <CustomSelect
-                  id="ownership-filter-select"
-                  value={ownershipFilter}
-                  onValueChange={(value) => setOwnershipFilter(value as '' | 'client' | 'msp')}
-                  options={[
-                    { value: '', label: t('assetDashboardClient.filters.ownership.any', { defaultValue: 'Any ownership' }) },
-                    { value: 'client', label: t('assetDashboardClient.filters.ownership.client', { defaultValue: 'Client-owned' }) },
-                    { value: 'msp', label: t('assetDashboardClient.filters.ownership.msp', { defaultValue: 'MSP-owned' }) },
-                  ]}
-                  className="min-w-[160px]"
-                />
-                <CustomSelect
-                  id="in-custody-filter-select"
-                  value={inCustodyFilter}
-                  onValueChange={(value) => setInCustodyFilter(value as '' | 'yes' | 'no')}
-                  options={[
-                    { value: '', label: t('assetDashboardClient.filters.custody.any', { defaultValue: 'Any custody' }) },
-                    { value: 'yes', label: t('assetDashboardClient.filters.custody.inCustody', { defaultValue: 'In MSP custody' }) },
-                    { value: 'no', label: t('assetDashboardClient.filters.custody.notInCustody', { defaultValue: 'Not in MSP custody' }) },
-                  ]}
-                  className="min-w-[160px]"
-                />
-                {checkoutEnabled ? (
-                  <>
-                    <CustomSelect
-                      id="holder-kind-filter-select"
-                      value={holderKindFilter}
-                      onValueChange={(value) => setHolderKindFilter(value as '' | CheckoutHolderKind)}
-                      options={[
-                        { value: '', label: t('assetDashboardClient.filters.holderKind.any', { defaultValue: 'Any holder' }) },
-                        ...DEFAULT_CHECKOUT_HOLDER_KINDS.map((kind) => ({ value: kind, label: holderKindLabel(t, kind) })),
-                      ]}
-                      className="min-w-[150px]"
-                    />
-                    <CustomSelect
-                      id="overdue-filter-select"
-                      value={overdueFilter}
-                      onValueChange={(value) => setOverdueFilter(value as '' | 'overdue')}
-                      options={[
-                        { value: '', label: t('assetDashboardClient.filters.overdue.any', { defaultValue: 'Any due date' }) },
-                        { value: 'overdue', label: t('assetDashboardClient.filters.overdue.overdue', { defaultValue: 'Overdue' }) },
-                      ]}
-                      className="min-w-[150px]"
-                    />
-                    <CustomSelect
-                      id="acceptance-filter-select"
-                      value={acceptanceFilter}
-                      onValueChange={(value) => setAcceptanceFilter(value as '' | CheckoutAcceptanceState)}
-                      options={[
-                        { value: '', label: t('assetDashboardClient.filters.acceptance.any', { defaultValue: 'Any acceptance' }) },
-                        ...(['pending', 'accepted', 'declined', 'not_required'] as const).map((state) => ({
-                          value: state,
-                          label: acceptanceStateLabel(t, state),
-                        })),
-                      ]}
-                      className="min-w-[160px]"
-                    />
-                  </>
-                ) : null}
-                <CustomSelect
-                  id="audit-filter-select"
-                  value={auditFilter}
-                  onValueChange={(value) => setAuditFilter(value as '' | 'present' | 'missing' | 'never' | 'stale90')}
-                  options={[
-                    { value: '', label: t('assetDashboardClient.filters.audit.any', { defaultValue: 'Any audit result' }) },
-                    { value: 'present', label: t('assetDashboardClient.filters.audit.present', { defaultValue: 'Last audit: present' }) },
-                    { value: 'missing', label: t('assetDashboardClient.filters.audit.missing', { defaultValue: 'Last audit: missing' }) },
-                    { value: 'never', label: t('assetDashboardClient.filters.audit.never', { defaultValue: 'Never audited' }) },
-                    { value: 'stale90', label: t('assetDashboardClient.filters.audit.stale', { defaultValue: 'Not audited in 90 days' }) },
-                  ]}
-                  className="min-w-[180px]"
-                />
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button id="type-filter-button" variant="ghost" size="sm" className="gap-1">
-                      <Filter className="h-4 w-4" />
-                      {t('assetDashboardClient.filters.type', { defaultValue: 'Type' })}
-                      <ChevronDown className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-52">
-                    {typeFilterOptions.map((type) => (
-                      <DropdownMenuItem key={type} id={`filter-type-${type}`} onSelect={(event) => event.preventDefault()}>
-                        <Checkbox
-                          id={`type-checkbox-${type}`}
-                          checked={typeFilters.includes(type)}
-                          onChange={() => toggleFilterValue(typeFilters, type, setTypeFilters)}
-                          className="mr-2"
-                        />
-                        <span>{getAssetTypeLabel(type)}</span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button id="agent-status-filter-button" variant="ghost" size="sm" className="gap-1">
-                      <Monitor className="h-4 w-4" />
-                      {t('assetDashboardClient.filters.agent', { defaultValue: 'Agent' })}
-                      <ChevronDown className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-48">
-                    {agentStatusOptions.map(({ value }) => (
-                      <DropdownMenuItem key={value} id={`filter-agent-${value}`} onSelect={(event) => event.preventDefault()}>
-                        <Checkbox
-                          id={`agent-checkbox-${value}`}
-                          checked={agentStatusFilters.includes(value)}
-                          onChange={() => toggleFilterValue(agentStatusFilters, value, setAgentStatusFilters)}
-                          className="mr-2"
-                        />
-                        <span>{getAgentStatusLabel(value)}</span>
-                      </DropdownMenuItem>
-                    ))}
-                    <DropdownMenuSeparator />
-                    {rmmManagedOptions.map(({ value, label }) => (
-                      <DropdownMenuItem key={value} id={`filter-rmm-${value}`} onSelect={(event) => event.preventDefault()}>
-                        <Checkbox
-                          id={`rmm-checkbox-${value}`}
-                          checked={rmmManagedFilter.includes(value)}
-                          onChange={() => toggleFilterValue(rmmManagedFilter, value, setRmmManagedFilter)}
-                          className="mr-2"
-                        />
-                        <span>{label}</span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button id="column-chooser-button" variant="ghost" size="sm" className="gap-1">
-                      {t('assetDashboardClient.filters.columns', { defaultValue: 'Columns' })}
-                      <ChevronDown className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56">
-                    {(Object.keys(columnLibrary) as ColumnKey[]).map((key) => (
-                      <DropdownMenuItem key={key} id={`column-toggle-${key}`} onSelect={(event) => event.preventDefault()}>
-                        <Checkbox
-                          id={`column-checkbox-${key}`}
-                          checked={visibleColumnIds.includes(key)}
-                          onChange={() => toggleColumn(key)}
-                          className="mr-2"
-                        />
-                        <span className="inline-block first-letter:uppercase">
-                          {t(`assetDashboardClient.columns.${key}`, {
-                            defaultValue: key.replace('_', ' ')
-                          })}
-                        </span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                <div className="flex items-center gap-1 border-l border-gray-200 pl-2 ml-1">
-                  <ClientPicker
-                    id="asset-client-filter"
-                    selectedClientId={clientFilters[0] ?? null}
-                    onSelect={(clientId) => setClientFilters(clientId ? [clientId] : [])}
-                    filterState={clientFilterState}
-                    onFilterStateChange={setClientFilterState}
-                    clientTypeFilter={clientTypeFilter}
-                    onClientTypeFilterChange={setClientTypeFilter}
-                    placeholder={t('assetDashboardClient.filters.client.placeholder', { defaultValue: 'Client' })}
-                    fitContent
-                    triggerVariant="ghost"
-                    triggerSize="sm"
-                    className="min-w-[200px]"
-                    triggerButtonClassName="gap-1"
-                  />
-                  {clientFilters.length > 0 && (
-                    <Button
-                      id="asset-client-filter-clear"
-                      variant="ghost"
-                      size="sm"
-                      className="px-0 w-9"
-                      aria-label={t('assetDashboardClient.filters.client.clear', {
-                        defaultValue: 'Clear client filter'
-                      })}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        setClientFilters([]);
-                      }}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {(sourceIdFilter.trim().length > 0 || statusFilters.length > 0 || typeFilters.length > 0 || clientFilters.length > 0 || agentStatusFilters.length > 0 || rmmManagedFilter.length > 0) && (
-              <div className="flex flex-wrap gap-2" {...withDataAutomationId({ id: 'active-filters-bar' })}>
-                {sourceIdFilter.trim() && (
-                  <Badge key="source-id-pill" variant="outline" className="flex items-center gap-2">
-                    {t('assetDashboardClient.activeFilters.sourceId', {
-                      defaultValue: 'Source ID: {{value}}',
-                      value: sourceIdFilter.trim()
-                    })}
-                    <Button
-                      id="remove-source-id-filter"
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      onClick={() => setSourceIdFilter('')}
-                    >
-                      ×
-                    </Button>
-                  </Badge>
-                )}
-                {statusFilters.map((status) => (
-                  <Badge key={`status-pill-${status}`} variant="outline" className="flex items-center gap-2">
-                    {t('assetDashboardClient.activeFilters.status', {
-                      defaultValue: 'Status: {{value}}',
-                      value: getAssetStatusLabel(status)
-                    })}
-                    <Button
-                      id={`remove-status-${status}`}
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      onClick={() => toggleFilterValue(statusFilters, status, setStatusFilters)}
-                    >
-                      ×
-                    </Button>
-                  </Badge>
-                ))}
-                {typeFilters.map((type) => (
-                  <Badge key={`type-pill-${type}`} variant="outline" className="flex items-center gap-2">
-                    {t('assetDashboardClient.activeFilters.type', {
-                      defaultValue: 'Type: {{value}}',
-                      value: getAssetTypeLabel(type)
-                    })}
-                    <Button
-                      id={`remove-type-${type}`}
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      onClick={() => toggleFilterValue(typeFilters, type, setTypeFilters)}
-                    >
-                      ×
-                    </Button>
-                  </Badge>
-                ))}
-                {clientFilters.map((clientId) => {
-                  const label = clientFilterLabels[clientId] ?? t('assetDashboardClient.filters.client.placeholder', { defaultValue: 'Client' });
-                  return (
-                    <Badge key={`client-pill-${clientId}`} variant="outline" className="flex items-center gap-2">
-                      {t('assetDashboardClient.activeFilters.client', {
-                        defaultValue: 'Client: {{value}}',
-                        value: label
-                      })}
-                      <Button
-                        id={`remove-client-${clientId}`}
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        onClick={() => toggleFilterValue(clientFilters, clientId, setClientFilters)}
-                      >
-                        ×
-                      </Button>
-                    </Badge>
-                  );
-                })}
-                {agentStatusFilters.map((status) => {
-                  const label = getAgentStatusLabel(status);
-                  return (
-                    <Badge key={`agent-pill-${status}`} variant="outline" className="flex items-center gap-2">
-                      {t('assetDashboardClient.activeFilters.agent', {
-                        defaultValue: 'Agent: {{value}}',
-                        value: label
-                      })}
-                      <Button
-                        id={`remove-agent-${status}`}
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        onClick={() => toggleFilterValue(agentStatusFilters, status, setAgentStatusFilters)}
-                      >
-                        ×
-                      </Button>
-                    </Badge>
-                  );
-                })}
-                {rmmManagedFilter.map((filter) => {
-                  const label = rmmManagedOptions.find(opt => opt.value === filter)?.label || filter;
-                  return (
-                    <Badge key={`rmm-pill-${filter}`} variant="outline" className="flex items-center gap-2">
-                      {label}
-                      <Button
-                        id={`remove-rmm-${filter}`}
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        onClick={() => toggleFilterValue(rmmManagedFilter, filter, setRmmManagedFilter)}
-                      >
-                        ×
-                      </Button>
-                    </Badge>
-                  );
-                })}
-              </div>
-            )}
-          </Card>
-
-          <Card className="p-6 space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4" {...withDataAutomationId({ id: 'asset-metrics-strip' })}>
-              <SummaryTile
-                id="metric-total-assets"
-                title={t('assetDashboardClient.metrics.totalAssets.title', { defaultValue: 'Total assets' })}
-                helper={t('assetDashboardClient.metrics.totalAssets.helper', { defaultValue: 'Across all clients' })}
-                icon={<Boxes className="h-4 w-4 text-blue-500" />}
-                value={totalAssets}
-                isLoading={loading}
-              />
-              <SummaryTile
-                id="metric-active-schedules"
-                title={t('assetDashboardClient.metrics.activeSchedules.title', { defaultValue: 'Active schedules' })}
-                helper={t('assetDashboardClient.metrics.activeSchedules.helper', { defaultValue: 'Lifecycle automation' })}
-                icon={<TrendingUp className="h-4 w-4 text-emerald-500" />}
-                value={maintenanceStats.totalSchedules}
-                isLoading={loading}
-              />
-              <SummaryTile
-                id="metric-overdue-maintenance"
-                title={t('assetDashboardClient.metrics.overdueMaintenance.title', { defaultValue: 'Maintenance overdue' })}
-                helper={t('assetDashboardClient.metrics.overdueMaintenance.helper', { defaultValue: 'Needs attention' })}
-                icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}
-                value={maintenanceStats.overdueMaintenances}
-                isLoading={loading}
-              />
-              <SummaryTile
-                id="metric-upcoming-maintenance"
-                title={t('assetDashboardClient.metrics.upcomingMaintenance.title', { defaultValue: 'Upcoming maintenance' })}
-                helper={t('assetDashboardClient.metrics.upcomingMaintenance.helper', { defaultValue: 'Next 30 days' })}
-                icon={<Clock className="h-4 w-4 text-violet-500" />}
-                value={maintenanceStats.upcomingMaintenances}
-                isLoading={loading}
-              />
-            </div>
-
-            <AssetTypeBreakdownCard
-              getTypeLabel={getAssetTypeLabel}
-              counts={assetTypeCounts}
-              activeTypes={typeFilters}
-              onSelectType={(slug) => toggleFilterValue(typeFilters, slug, setTypeFilters)}
+            ) : null}
+            <CustomSelect
+              id="audit-filter-select"
+              value={auditFilter}
+              onValueChange={(value) => setAuditFilter(value as '' | 'present' | 'missing' | 'never' | 'stale90')}
+              options={[
+                { value: '', label: t('assetDashboardClient.filters.audit.any', { defaultValue: 'Any audit result' }) },
+                { value: 'present', label: t('assetDashboardClient.filters.audit.present', { defaultValue: 'Last audit: present' }) },
+                { value: 'missing', label: t('assetDashboardClient.filters.audit.missing', { defaultValue: 'Last audit: missing' }) },
+                { value: 'never', label: t('assetDashboardClient.filters.audit.never', { defaultValue: 'Never audited' }) },
+                { value: 'stale90', label: t('assetDashboardClient.filters.audit.stale', { defaultValue: 'Not audited in 90 days' }) },
+              ]}
+              className="min-w-[180px]"
             />
 
-            <ShortcutActiveRegion id="assets-shortcut-region" className="outline-none">
-              <DataTable
-                id="asset-table"
-                data={assets}
-                columns={columns}
-                pagination
-                pageSize={pageSize}
-                currentPage={currentPage}
-                totalItems={totalAssets}
-                onPageChange={setCurrentPage}
-                onItemsPerPageChange={setPageSize}
-                onRowClick={(asset) => openAssetRecordPage(asset.asset_id)}
-                manualSorting={true}
-                sortBy={sortBy}
-                sortDirection={sortDirection}
-                onSortChange={handleTableSortChange}
-                columnSizing={columnSizing}
-                onColumnSizingChange={setColumnSizing}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button id="type-filter-button" variant="ghost" size="sm" className="gap-1">
+                  <Filter className="h-4 w-4" />
+                  {t('assetDashboardClient.filters.type', { defaultValue: 'Type' })}
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-52">
+                {typeFilterOptions.map((type) => (
+                  <DropdownMenuItem key={type} id={`filter-type-${type}`} onSelect={(event) => event.preventDefault()}>
+                    <Checkbox
+                      id={`type-checkbox-${type}`}
+                      checked={typeFilters.includes(type)}
+                      onChange={() => toggleFilterValue(typeFilters, type, setTypeFilters)}
+                      className="mr-2"
+                    />
+                    <span>{getAssetTypeLabel(type)}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button id="agent-status-filter-button" variant="ghost" size="sm" className="gap-1">
+                  <Monitor className="h-4 w-4" />
+                  {t('assetDashboardClient.filters.agent', { defaultValue: 'Agent' })}
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-48">
+                {agentStatusOptions.map(({ value }) => (
+                  <DropdownMenuItem key={value} id={`filter-agent-${value}`} onSelect={(event) => event.preventDefault()}>
+                    <Checkbox
+                      id={`agent-checkbox-${value}`}
+                      checked={agentStatusFilters.includes(value)}
+                      onChange={() => toggleFilterValue(agentStatusFilters, value, setAgentStatusFilters)}
+                      className="mr-2"
+                    />
+                    <span>{getAgentStatusLabel(value)}</span>
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                {rmmManagedOptions.map(({ value, label }) => (
+                  <DropdownMenuItem key={value} id={`filter-rmm-${value}`} onSelect={(event) => event.preventDefault()}>
+                    <Checkbox
+                      id={`rmm-checkbox-${value}`}
+                      checked={rmmManagedFilter.includes(value)}
+                      onChange={() => toggleFilterValue(rmmManagedFilter, value, setRmmManagedFilter)}
+                      className="mr-2"
+                    />
+                    <span>{label}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button id="column-chooser-button" variant="ghost" size="sm" className="gap-1">
+                  {t('assetDashboardClient.filters.columns', { defaultValue: 'Columns' })}
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {(Object.keys(columnLibrary) as ColumnKey[]).map((key) => (
+                  <DropdownMenuItem key={key} id={`column-toggle-${key}`} onSelect={(event) => event.preventDefault()}>
+                    <Checkbox
+                      id={`column-checkbox-${key}`}
+                      checked={visibleColumnIds.includes(key)}
+                      onChange={() => toggleColumn(key)}
+                      className="mr-2"
+                    />
+                    <span className="inline-block first-letter:uppercase">
+                      {t(`assetDashboardClient.columns.${key}`, {
+                        defaultValue: key.replace('_', ' ')
+                      })}
+                    </span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <div className="flex items-center gap-label border-l border-gray-200 pl-toolbar">
+              <ClientPicker
+                id="asset-client-filter"
+                selectedClientId={clientFilters[0] ?? null}
+                onSelect={(clientId) => setClientFilters(clientId ? [clientId] : [])}
+                filterState={clientFilterState}
+                onFilterStateChange={setClientFilterState}
+                clientTypeFilter={clientTypeFilter}
+                onClientTypeFilterChange={setClientTypeFilter}
+                placeholder={t('assetDashboardClient.filters.client.placeholder', { defaultValue: 'Client' })}
+                fitContent
+                triggerVariant="ghost"
+                triggerSize="sm"
+                className="min-w-[200px]"
+                triggerButtonClassName="gap-1"
               />
-            </ShortcutActiveRegion>
-            <div className="app-print-root app-print-only">
-              <PrintableTable
-                title={selectedAssetIds.length > 0
-                  ? t('assetDashboardClient.print.selectedTitle', {
-                      count: selectedAssetIds.length,
-                      defaultValue: 'Selected assets',
-                    })
-                  : t('assetDashboardClient.print.title', { defaultValue: 'Assets' })}
-                subtitle={t('assetDashboardClient.print.subtitle', {
-                  count: printAssets.length,
-                  defaultValue: '{{count}} assets',
-                })}
-                rows={printAssets}
-                columns={selectedAssetPrintColumns}
-                getRowKey={(asset) => asset.asset_id}
-                emptyMessage={t('assetDashboardClient.print.noAssets', { defaultValue: 'No assets to print' })}
-              />
+              {clientFilters.length > 0 && (
+                <Button
+                  id="asset-client-filter-clear"
+                  variant="ghost"
+                  size="sm"
+                  className="w-control px-0"
+                  aria-label={t('assetDashboardClient.filters.client.clear', {
+                    defaultValue: 'Clear client filter'
+                  })}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setClientFilters([]);
+                  }}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
             </div>
-          </Card>
-      </div>
+            <ListToolbarEnd>
+              <ListViewPicker id="assets-view-picker" controller={listViews} />
+            </ListToolbarEnd>
+        </ListToolbarRow>
+
+        {(sourceIdFilter.trim().length > 0 || statusFilters.length > 0 || typeFilters.length > 0 || clientFilters.length > 0 || agentStatusFilters.length > 0 || rmmManagedFilter.length > 0) && (
+          <div className="flex flex-wrap gap-toolbar" {...withDataAutomationId({ id: 'active-filters-bar' })}>
+            {sourceIdFilter.trim() && (
+              <Badge key="source-id-pill" variant="outline" className="flex items-center gap-2">
+                {t('assetDashboardClient.activeFilters.sourceId', {
+                  defaultValue: 'Source ID: {{value}}',
+                  value: sourceIdFilter.trim()
+                })}
+                <Button
+                  id="remove-source-id-filter"
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6"
+                  onClick={() => setSourceIdFilter('')}
+                >
+                  ×
+                </Button>
+              </Badge>
+            )}
+            {statusFilters.map((status) => (
+              <Badge key={`status-pill-${status}`} variant="outline" className="flex items-center gap-2">
+                {t('assetDashboardClient.activeFilters.status', {
+                  defaultValue: 'Status: {{value}}',
+                  value: getAssetStatusLabel(status)
+                })}
+                <Button
+                  id={`remove-status-${status}`}
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6"
+                  onClick={() => toggleFilterValue(statusFilters, status, setStatusFilters)}
+                >
+                  ×
+                </Button>
+              </Badge>
+            ))}
+            {typeFilters.map((type) => (
+              <Badge key={`type-pill-${type}`} variant="outline" className="flex items-center gap-2">
+                {t('assetDashboardClient.activeFilters.type', {
+                  defaultValue: 'Type: {{value}}',
+                  value: getAssetTypeLabel(type)
+                })}
+                <Button
+                  id={`remove-type-${type}`}
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6"
+                  onClick={() => toggleFilterValue(typeFilters, type, setTypeFilters)}
+                >
+                  ×
+                </Button>
+              </Badge>
+            ))}
+            {clientFilters.map((clientId) => {
+              const label = clientFilterLabels[clientId] ?? t('assetDashboardClient.filters.client.placeholder', { defaultValue: 'Client' });
+              return (
+                <Badge key={`client-pill-${clientId}`} variant="outline" className="flex items-center gap-2">
+                  {t('assetDashboardClient.activeFilters.client', {
+                    defaultValue: 'Client: {{value}}',
+                    value: label
+                  })}
+                  <Button
+                    id={`remove-client-${clientId}`}
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6"
+                    onClick={() => toggleFilterValue(clientFilters, clientId, setClientFilters)}
+                  >
+                    ×
+                  </Button>
+                </Badge>
+              );
+            })}
+            {agentStatusFilters.map((status) => {
+              const label = getAgentStatusLabel(status);
+              return (
+                <Badge key={`agent-pill-${status}`} variant="outline" className="flex items-center gap-2">
+                  {t('assetDashboardClient.activeFilters.agent', {
+                    defaultValue: 'Agent: {{value}}',
+                    value: label
+                  })}
+                  <Button
+                    id={`remove-agent-${status}`}
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6"
+                    onClick={() => toggleFilterValue(agentStatusFilters, status, setAgentStatusFilters)}
+                  >
+                    ×
+                  </Button>
+                </Badge>
+              );
+            })}
+            {rmmManagedFilter.map((filter) => {
+              const label = rmmManagedOptions.find(opt => opt.value === filter)?.label || filter;
+              return (
+                <Badge key={`rmm-pill-${filter}`} variant="outline" className="flex items-center gap-2">
+                  {label}
+                  <Button
+                    id={`remove-rmm-${filter}`}
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6"
+                    onClick={() => toggleFilterValue(rmmManagedFilter, filter, setRmmManagedFilter)}
+                  >
+                    ×
+                  </Button>
+                </Badge>
+              );
+            })}
+          </div>
+        )}
+        </div>
+        </ListToolbarSurface>
+
+        <ListCardBody className="space-y-block">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-block" {...withDataAutomationId({ id: 'asset-metrics-strip' })}>
+          <SummaryTile
+            id="metric-total-assets"
+            title={t('assetDashboardClient.metrics.totalAssets.title', { defaultValue: 'Total assets' })}
+            helper={t('assetDashboardClient.metrics.totalAssets.helper', { defaultValue: 'Across all clients' })}
+            icon={<Boxes className="h-4 w-4 text-blue-500" />}
+            value={totalAssets}
+            isLoading={loading}
+          />
+          <SummaryTile
+            id="metric-active-schedules"
+            title={t('assetDashboardClient.metrics.activeSchedules.title', { defaultValue: 'Active schedules' })}
+            helper={t('assetDashboardClient.metrics.activeSchedules.helper', { defaultValue: 'Lifecycle automation' })}
+            icon={<TrendingUp className="h-4 w-4 text-emerald-500" />}
+            value={maintenanceStats.totalSchedules}
+            isLoading={loading}
+          />
+          <SummaryTile
+            id="metric-overdue-maintenance"
+            title={t('assetDashboardClient.metrics.overdueMaintenance.title', { defaultValue: 'Maintenance overdue' })}
+            helper={t('assetDashboardClient.metrics.overdueMaintenance.helper', { defaultValue: 'Needs attention' })}
+            icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}
+            value={maintenanceStats.overdueMaintenances}
+            isLoading={loading}
+          />
+          <SummaryTile
+            id="metric-upcoming-maintenance"
+            title={t('assetDashboardClient.metrics.upcomingMaintenance.title', { defaultValue: 'Upcoming maintenance' })}
+            helper={t('assetDashboardClient.metrics.upcomingMaintenance.helper', { defaultValue: 'Next 30 days' })}
+            icon={<Clock className="h-4 w-4 text-violet-500" />}
+            value={maintenanceStats.upcomingMaintenances}
+            isLoading={loading}
+          />
+        </div>
+
+        <AssetTypeBreakdownCard
+          getTypeLabel={getAssetTypeLabel}
+          counts={assetTypeCounts}
+          activeTypes={typeFilters}
+          onSelectType={(slug) => toggleFilterValue(typeFilters, slug, setTypeFilters)}
+        />
+
+        <ShortcutActiveRegion id="assets-shortcut-region" className="outline-none">
+          <DataTable
+            id="asset-table"
+            data={assets}
+            columns={columns}
+            pagination
+            pageSize={pageSize}
+            currentPage={currentPage}
+            totalItems={totalAssets}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={setPageSize}
+            onRowClick={(asset) => openAssetRecordPage(asset.asset_id)}
+            manualSorting={true}
+            sortBy={sortBy}
+            sortDirection={sortDirection}
+            onSortChange={handleTableSortChange}
+            columnSizing={columnSizing}
+            onColumnSizingChange={setColumnSizing}
+          />
+        </ShortcutActiveRegion>
+        <div className="app-print-root app-print-only">
+          <PrintableTable
+            title={selectedAssetIds.length > 0
+              ? t('assetDashboardClient.print.selectedTitle', {
+                  count: selectedAssetIds.length,
+                  defaultValue: 'Selected assets',
+                })
+              : t('assetDashboardClient.print.title', { defaultValue: 'Assets' })}
+            subtitle={t('assetDashboardClient.print.subtitle', {
+              count: printAssets.length,
+              defaultValue: '{{count}} assets',
+            })}
+            rows={printAssets}
+            columns={selectedAssetPrintColumns}
+            getRowKey={(asset) => asset.asset_id}
+            emptyMessage={t('assetDashboardClient.print.noAssets', { defaultValue: 'No assets to print' })}
+          />
+        </div>
+        </ListCardBody>
+      </ListCard>
       <PrintOptionsDialog
         id="assets-print-options-dialog"
         open={isPrintOptionsOpen}
@@ -2709,7 +2718,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         assetId: ticketDialogAsset?.asset_id,
         assetName: ticketDialogAsset?.name,
       })}
-    </div>
+    </ListPage>
   );
 }
 
@@ -2724,8 +2733,8 @@ type SummaryTileProps = {
 
 function SummaryTile({ id, title, helper, value, icon, isLoading }: SummaryTileProps) {
   return (
-    <Card className="p-4" {...withDataAutomationId({ id })}>
-      <div className="flex items-center gap-3">
+    <Card className="p-tile" {...withDataAutomationId({ id })}>
+      <div className="flex items-center gap-block">
         <div className="rounded-lg bg-gray-100 p-2 text-gray-700">
           {icon}
         </div>
