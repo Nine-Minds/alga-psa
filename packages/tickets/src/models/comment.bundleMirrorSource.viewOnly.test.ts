@@ -14,6 +14,7 @@ vi.mock('@alga-psa/db', () => ({
       const builder: Record<string, unknown> = {
         select: () => builder,
         where: () => builder,
+        whereRaw: () => builder,
         first: () => Promise.resolve(state.existingComment),
         update: (data: Record<string, unknown>) => {
           state.updatePayloads.push(data);
@@ -49,7 +50,7 @@ describe('Comment.update view-only fields', () => {
 
   it('never persists bundle_mirror_source even when it is smuggled into the payload', async () => {
     const updated = await Comment.update(
-      {} as never,
+      { raw: vi.fn() } as never,
       'tenant-1',
       'comment-1',
       {

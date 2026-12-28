@@ -51,7 +51,7 @@ export function ContractLineRateDialog({ plan, onClose, onSave }: ContractLineRa
       isOpen={true}
       onClose={onClose}
       title={t('contractLineRate.title', {
-        defaultValue: 'Set Custom Rate for {{name}}',
+        defaultValue: 'Set custom rate for {{name}}',
         name: plan.contract_line_name,
       })}
       className="max-w-md"
@@ -70,7 +70,7 @@ export function ContractLineRateDialog({ plan, onClose, onSave }: ContractLineRa
             type="button"
             onClick={() => (document.getElementById('contract-line-rate-form') as HTMLFormElement | null)?.requestSubmit()}
           >
-            {t('contractLineRate.actions.saveRate', { defaultValue: 'Save Rate' })}
+            {t('contractLineRate.actions.saveRate', { defaultValue: 'Save rate' })}
           </Button>
         </div>
       )}

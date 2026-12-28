@@ -5,7 +5,7 @@ import { Card } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { PlusCircle } from 'lucide-react';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { portalAssetStatusLabel, portalAssetStatusVariant } from './portalAssetStatus';
 
 // Extension numerics are nullable ("unknown", never 0) — show that instead of a bare "null cores".
@@ -32,10 +32,11 @@ interface AssetDetailsProps {
 
 export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }: AssetDetailsProps) {
   const { t } = useTranslation('client-portal');
+  const { formatDate } = useFormatters();
   // Helper function to format dates
-  const formatDate = (dateString: string | undefined) => {
+  const formatAssetDate = (dateString: string | undefined) => {
     if (!dateString) return t('assets.details.notAvailable', { defaultValue: 'N/A' });
-    return new Date(dateString).toLocaleDateString('en-US', {
+    return formatDate(dateString, {
       year: 'numeric',
       month: 'short',
       day: 'numeric'
@@ -47,7 +48,7 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
     if (asset.workstation) {
       return (
         <div className="mt-4">
-          <h3 className="text-sm font-medium text-gray-500">{t('assets.details.workstationTitle', { defaultValue: 'Workstation Details' })}</h3>
+          <h3 className="text-sm font-medium text-gray-500">{t('assets.details.workstationTitle', { defaultValue: 'Workstation details' })}</h3>
           <div className="mt-2 grid grid-cols-2 gap-4">
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.os', { defaultValue: 'OS' })}</p>
@@ -73,14 +74,14 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
     if (asset.network_device) {
       return (
         <div className="mt-4">
-          <h3 className="text-sm font-medium text-gray-500">{t('assets.details.networkDeviceTitle', { defaultValue: 'Network Device Details' })}</h3>
+          <h3 className="text-sm font-medium text-gray-500">{t('assets.details.networkDeviceTitle', { defaultValue: 'Network device details' })}</h3>
           <div className="mt-2 grid grid-cols-2 gap-4">
             <div>
-              <p className="text-sm text-gray-500">{t('assets.details.deviceType', { defaultValue: 'Device Type' })}</p>
+              <p className="text-sm text-gray-500">{t('assets.details.deviceType', { defaultValue: 'Device type' })}</p>
               <p className="mt-1">{asset.network_device.device_type}</p>
             </div>
             <div>
-              <p className="text-sm text-gray-500">{t('assets.details.ipAddress', { defaultValue: 'IP Address' })}</p>
+              <p className="text-sm text-gray-500">{t('assets.details.ipAddress', { defaultValue: 'IP address' })}</p>
               <p className="mt-1">{asset.network_device.management_ip}</p>
             </div>
             <div>
@@ -99,7 +100,7 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
     if (asset.server) {
       return (
         <div className="mt-4">
-          <h3 className="text-sm font-medium text-gray-500">{t('assets.details.serverTitle', { defaultValue: 'Server Details' })}</h3>
+          <h3 className="text-sm font-medium text-gray-500">{t('assets.details.serverTitle', { defaultValue: 'Server details' })}</h3>
           <div className="mt-2 grid grid-cols-2 gap-4">
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.os', { defaultValue: 'OS' })}</p>
@@ -132,14 +133,14 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
       {/* Basic Information */}
       <Card>
         <div className="p-4">
-          <h2 className="text-lg font-medium text-gray-900">{t('assets.details.basicInformation', { defaultValue: 'Basic Information' })}</h2>
+          <h2 className="text-lg font-medium text-gray-900">{t('assets.details.basicInformation', { defaultValue: 'Basic information' })}</h2>
           <div className="mt-4 grid grid-cols-2 gap-4">
             <div>
-              <p className="text-sm text-gray-500">{t('assets.details.assetTag', { defaultValue: 'Asset Tag' })}</p>
+              <p className="text-sm text-gray-500">{t('assets.details.assetTag', { defaultValue: 'Asset tag' })}</p>
               <p className="mt-1">{asset.asset_tag}</p>
             </div>
             <div>
-              <p className="text-sm text-gray-500">{t('assets.details.serialNumber', { defaultValue: 'Serial Number' })}</p>
+              <p className="text-sm text-gray-500">{t('assets.details.serialNumber', { defaultValue: 'Serial number' })}</p>
               <p className="mt-1">{asset.serial_number || t('assets.details.notAvailable', { defaultValue: 'N/A' })}</p>
             </div>
             <div>
@@ -173,12 +174,12 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
               <p className="mt-1">{asset.location || t('assets.details.notAvailable', { defaultValue: 'N/A' })}</p>
             </div>
             <div>
-              <p className="text-sm text-gray-500">{t('assets.details.purchaseDate', { defaultValue: 'Purchase Date' })}</p>
-              <p className="mt-1">{formatDate(asset.purchase_date)}</p>
+              <p className="text-sm text-gray-500">{t('assets.details.purchaseDate', { defaultValue: 'Purchase date' })}</p>
+              <p className="mt-1">{formatAssetDate(asset.purchase_date)}</p>
             </div>
             <div>
-              <p className="text-sm text-gray-500">{t('assets.details.warrantyEndDate', { defaultValue: 'Warranty End Date' })}</p>
-              <p className="mt-1">{formatDate(asset.warranty_end_date)}</p>
+              <p className="text-sm text-gray-500">{t('assets.details.warrantyEndDate', { defaultValue: 'Warranty end date' })}</p>
+              <p className="mt-1">{formatAssetDate(asset.warranty_end_date)}</p>
             </div>
           </div>
         </div>

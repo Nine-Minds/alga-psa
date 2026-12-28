@@ -33,7 +33,7 @@ type TaxRateActionError = ActionMessageError | ActionPermissionError;
 
 class TenantDefaultTaxRateDeleteError extends Error {
   constructor() {
-    super('This tax rate is the tenant default. Choose a different default in Billing Settings before deleting it.');
+    super('This tax rate is the tenant default. Choose a different default in Billing settings before deleting it.');
     this.name = 'TenantDefaultTaxRateDeleteError';
   }
 }
@@ -43,7 +43,7 @@ function tenantDefaultDeleteResult(): DeleteTaxRateResult {
     success: false,
     canDelete: false,
     code: 'IS_DEFAULT',
-    message: 'This tax rate is the tenant default. Choose a different default in Billing Settings before deleting it.',
+    message: 'This tax rate is the tenant default. Choose a different default in Billing settings before deleting it.',
     dependencies: [{
       type: 'tenant_default_tax_rate',
       count: 1,
@@ -53,7 +53,7 @@ function tenantDefaultDeleteResult(): DeleteTaxRateResult {
     alternatives: [{
       action: 'replace_default',
       label: 'Choose a replacement default',
-      description: 'Set another rate as the tenant default in Billing Settings → Tax Rates, then delete this one.',
+      description: 'Set another rate as the tenant default in Billing settings → Tax rates, then delete this one.',
     }],
   };
 }
@@ -98,9 +98,9 @@ function taxRateActionErrorFrom(error: unknown): TaxRateActionError | null {
           'This tax rate is the tenant default and these changes would make it invalid. Choose a different default first, then edit this rate.',
           'msp/billing-settings:errors.taxRate.defaultMutationBlocked'
         );
-      case 'This tax rate is the tenant default. Choose a different default in Billing Settings before deleting it.':
+      case 'This tax rate is the tenant default. Choose a different default in Billing settings before deleting it.':
         return actionError(
-          'This tax rate is the tenant default. Choose a different default in Billing Settings before deleting it.',
+          'This tax rate is the tenant default. Choose a different default in Billing settings before deleting it.',
           'msp/billing-settings:errors.taxRate.defaultDeleteBlocked'
         );
     }

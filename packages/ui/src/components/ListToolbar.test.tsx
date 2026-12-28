@@ -24,6 +24,12 @@ describe('ListFilterChips remove label', () => {
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
 
+  it('gives the full label on hover, because a long label is cut off', () => {
+    const label = 'Contact group = Approvers · A client with a long name';
+    render(<ListFilterChips chips={[{ key: 'group', label, onRemove: vi.fn(), removeLabel: 'Remove' }]} />);
+    expect(screen.getByText(label)).toHaveAttribute('title', label);
+  });
+
   it('renders no English literal of its own for the remove control', () => {
     const source = readFileSync(resolve(__dirname, 'ListToolbar.tsx'), 'utf8');
     expect(source).not.toMatch(/aria-label=["'`]Remove/);
@@ -40,7 +46,7 @@ describe('ListFilterChips remove label', () => {
 describe('ListPageHeading', () => {
   it('is a PageHeader with the list spacing', () => {
     const { container } = render(<ListPageHeading title="Tickets" subtitle="All boards" actions={<button>Add</button>} />);
-    expect(container.querySelector('[data-page-header]')).toHaveClass('mb-6');
+    expect(container.querySelector('[data-page-header]')).toHaveClass('mb-page-head');
     expect(screen.getByRole('heading', { level: 1, name: 'Tickets' })).toBeInTheDocument();
     expect(screen.getByText('All boards')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();

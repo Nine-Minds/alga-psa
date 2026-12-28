@@ -30,7 +30,8 @@
     "expiration": "Ablaufdatum",
     "source": "Quelle",
     "actions": "Aktionen",
-    "validFrom": "Gültig ab {{date}}"
+    "validFrom": "Gültig ab {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} Std."
   },
   "status": {
     "pending": "Ausstehend",
@@ -136,7 +137,8 @@
     "burnTicketLinkWithTitle": "Ticket Nr. {{number}} · {{title}}",
     "burnTicketLinkUntitled": "Ticket",
     "burnTaskLink": "Aufgabe: {{title}}",
-    "burnTaskLinkUntitled": "Projektaufgabe"
+    "burnTaskLinkUntitled": "Projektaufgabe",
+    "hours": "{{hours}} Std."
   },
   "expire": {
     "error": "Der Stundenblock konnte nicht als verfallen markiert werden.",

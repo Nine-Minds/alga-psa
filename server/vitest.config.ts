@@ -256,6 +256,7 @@ export default defineConfig({
       // every CI lane (e.g. workspace-unit never builds it).
       { find: /^@alga-psa\/db\/tenantDb$/, replacement: path.resolve(__dirname, '../packages/db/src/lib/tenantDb.ts') },
       { find: /^@alga-psa\/db\/writeAdmission$/, replacement: path.resolve(__dirname, '../packages/db/src/writeAdmission.ts') },
+      { find: /^@alga-psa\/db\/writeOrigin$/, replacement: path.resolve(__dirname, '../packages/db/src/lib/writeOrigin.ts') },
       // Same as workDate: ./reassignTicketResources maps to src/lib, not a mirror path.
       { find: /^@alga-psa\/db\/reassignTicketResources$/, replacement: path.resolve(__dirname, '../packages/db/src/lib/reassignTicketResources.ts') },
 
@@ -269,6 +270,7 @@ export default defineConfig({
       { find: /^@alga-psa\/workflow-streams\/(.*)$/, replacement: path.resolve(__dirname, '../packages/workflow-streams/src/streams/$1') },
       { find: /^@alga-psa\/validation$/, replacement: path.resolve(__dirname, '../packages/validation/src/index.ts') },
       { find: /^@alga-psa\/conversations$/, replacement: path.resolve(__dirname, '../packages/conversations/src/index.ts') },
+      { find: /^@alga-psa\/conversations\/server$/, replacement: path.resolve(__dirname, '../packages/conversations/src/server.ts') },
       { find: /^@alga-psa\/conversations\/files$/, replacement: path.resolve(__dirname, '../packages/conversations/src/files/index.ts') },
       { find: /^@alga-psa\/conversations\/files\/(.*)$/, replacement: path.resolve(__dirname, '../packages/conversations/src/files/$1.ts') },
       { find: /^@alga-psa\/co-managed$/, replacement: path.resolve(__dirname, '../packages/co-managed/src/index.ts') },

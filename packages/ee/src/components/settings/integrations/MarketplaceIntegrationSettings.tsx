@@ -17,7 +17,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
     <div className="py-8 text-center text-muted-foreground" id="marketplace-ce-placeholder">
       <p className="text-lg font-medium">
         {t('integrations.marketplace.proFeature.title', {
-          defaultValue: 'Enterprise Edition Feature',
+          defaultValue: 'Enterprise Edition feature',
         })}
       </p>
       <p className="mt-2 text-sm">

@@ -25,7 +25,7 @@ export function ProcessingSettingsCard({ form, title, description }: Props) {
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="labelFilters">{t('forms.gmail.processing.labelFiltersLabel', {
-              defaultValue: 'Gmail Labels to Monitor',
+              defaultValue: 'Gmail labels to monitor',
             })}</Label>
             <Input
               id="labelFilters"

@@ -443,4 +443,22 @@ describe('contract line API: mid-period quantity true-ups', () => {
     expect(Number(invoiceAfter.subtotal) - Number(invoiceBefore.subtotal)).toBe(delta);
     expect(Number(invoiceAfter.total_amount ?? invoiceAfter.total)).toBeGreaterThan(Number(invoiceBefore.total_amount ?? invoiceBefore.total));
   }, HOOK_TIMEOUT);
+
+  it('replaces a true-up whose settled draft was deleted, without recalculating the missing invoice', async () => {
+    const { service, lineId, serviceId, januaryCycle } = await hostLineWithSeats();
+    await service.updatePlanService(lineId, serviceId, mid() as any, apiContext as any);
+    const generated: any = await generateInvoiceForCycle(januaryCycle);
+    expect(generated, JSON.stringify(generated)).toHaveProperty('invoice_id');
+    expect((await adjustments(lineId))[0].settled_invoice_id).toBe(generated.invoice_id);
+    const { deleteDraftInvoice } = await import('@alga-psa/billing/actions/invoiceModification');
+    expect(await deleteDraftInvoice(generated.invoice_id)).toEqual({ success: true });
+
+    const recalc = vi.spyOn(BillingEngine.prototype, 'recalculateInvoice');
+    await service.updatePlanService(lineId, serviceId, mid({ quantity: 30, expected_version: 1 }) as any, apiContext as any);
+    expect(recalc).not.toHaveBeenCalled();
+    const rows = await adjustments(lineId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ status: 'pending', settled_invoice_id: null });
+    expect(Number(rows[0].new_quantity)).toBe(30);
+  }, HOOK_TIMEOUT);
 });

@@ -4,7 +4,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { isEnterprise } from '@alga-psa/core/features';
-import { IUser } from '@alga-psa/types';
+import { IUser, normalizeDateOnly } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import {
   availabilitySettingSchema,
@@ -47,6 +47,13 @@ export interface IAvailabilityException {
   reason?: string;
   created_at: Date;
   updated_at: Date;
+}
+
+function normalizeAvailabilityException(
+  row: Omit<IAvailabilityException, 'date'> & { date: string | Date }
+): IAvailabilityException {
+  // pg may return DATE as local midnight. Normalize before crossing the server boundary.
+  return { ...row, date: normalizeDateOnly(row.date) };
 }
 
 export interface AvailabilitySettingsResult<T> {
@@ -726,7 +733,7 @@ export const addAvailabilityException = withAuth(async (
           })
           .first();
 
-        return updated as IAvailabilityException;
+        return normalizeAvailabilityException(updated);
       }
 
       // Create new exception
@@ -748,7 +755,7 @@ export const addAvailabilityException = withAuth(async (
         })
         .first();
 
-      return created as IAvailabilityException;
+      return normalizeAvailabilityException(created);
     });
 
     return { success: true, data: exception };
@@ -793,7 +800,7 @@ export const getAvailabilityExceptions = withAuth(async (
       return await query;
     });
 
-    return { success: true, data: exceptions as IAvailabilityException[] };
+    return { success: true, data: exceptions.map(normalizeAvailabilityException) };
   } catch (error) {
     console.error('Error fetching availability exceptions:', error);
     const message = availabilityActionErrorMessage(error, 'Failed to fetch availability exceptions');

@@ -102,6 +102,22 @@ describe('MCP subscriptions on the Webhooks screen', () => {
     expect(byId('admin-webhooks-new')).not.toBeInTheDocument();
   });
 
+  it('says that the subscriptions are loading, also while the table is still empty', async () => {
+    let answer: (rows: unknown[]) => void = () => undefined;
+    actions.listWebhooks.mockImplementation(({ scope }) => (
+      scope === 'mcp' ? new Promise((resolve) => { answer = resolve; }) : Promise.resolve([ownWebhook])
+    ));
+    const user = userEvent.setup();
+    render(<AdminWebhooksSetup />);
+    await screen.findByText('Ticket feed');
+
+    await user.click(byId('webhooks-owner-scope-mcp')!);
+    expect(await screen.findByText(en.security.webhooks.list.loading)).toBeInTheDocument();
+    answer([subscription]);
+    await screen.findByText('https://client.example.org/callback');
+    expect(screen.queryByText(en.security.webhooks.list.loading)).not.toBeInTheDocument();
+  });
+
   it('opens on the subscriptions from the settings link and filters them by owner', async () => {
     nav.query = 'tab=webhooks&owner=mcp';
     const user = userEvent.setup();

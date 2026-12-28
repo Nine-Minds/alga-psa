@@ -17,7 +17,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, options, value, onValueChange }: any) => (
     <select id={id} value={value} onChange={(event) => onValueChange(event.target.value)}>
-      <option value="">Select Service</option>
+      <option value="">Select service</option>
       {options.map((option: any) => (
         <option key={option.value} value={option.value}>{option.label}</option>
       ))}
@@ -27,7 +27,7 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 vi.mock('./contracts/ServicePicker', () => ({
   ServicePicker: ({ id, options, value, onChange }: any) => (
     <select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
-      <option value="">Select Service</option>
+      <option value="">Select service</option>
       {options.map((option: any) => (
         <option key={option.value} value={option.value}>{option.label}</option>
       ))}
@@ -369,7 +369,7 @@ it('reflects the effective tax treatment on the collapsed row', () => {
   taxable.unmount();
 
   render(collapsed(null));
-  expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
+  expect(screen.getByText('(Non-taxable)')).toBeTruthy();
 });
 
 describe('collapsed taxability label under delegated tax (Xero)', () => {
@@ -389,26 +389,26 @@ describe('collapsed taxability label under delegated tax (Xero)', () => {
 
   it('T012a: shows "(Non-Taxable)" for an explicit Non-taxable selection (tax_rate_id null)', () => {
     render(collapsed({ tax_rate_id: null }, true));
-    expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
+    expect(screen.getByText('(Non-taxable)')).toBeTruthy();
   });
 
   it('T012b: shows "(Non-Taxable)" for a loaded charge persisted as non_taxable', () => {
     render(collapsed({ tax_rate_id: undefined, tax_treatment: 'non_taxable' }, true));
-    expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
+    expect(screen.getByText('(Non-taxable)')).toBeTruthy();
   });
 
   it.each([
     ['no choice', { tax_rate_id: undefined }],
     ['persisted taxable', { tax_rate_id: undefined, tax_treatment: 'taxable' }],
     ['legacy null treatment', { tax_rate_id: undefined, tax_treatment: null }],
-  ])('T012c: provider-taxed no-rate line (%s) does not show "(Non-Taxable)"', (_label, patch) => {
+  ])('T012c: provider-taxed no-rate line (%s) does not show "(Non-taxable)"', (_label, patch) => {
     render(collapsed(patch, true));
     expect(screen.getByText('Support')).toBeTruthy();
-    expect(screen.queryByText('(Non-Taxable)')).toBeNull();
+    expect(screen.queryByText('(Non-taxable)')).toBeNull();
   });
 
   it('T012d: a non-delegated draft is unchanged', () => {
     render(collapsed({ tax_rate_id: null }, false));
-    expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
+    expect(screen.getByText('(Non-taxable)')).toBeTruthy();
   });
 });

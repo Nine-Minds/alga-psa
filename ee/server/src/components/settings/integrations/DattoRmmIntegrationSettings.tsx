@@ -264,7 +264,7 @@ export function DattoRmmIntegrationSettings() {
         return;
       }
 
-      setSuccess(t('integrations.rmm.datto.success.saved', { defaultValue: 'Datto RMM configuration saved. Run Test Connection to activate it.' }));
+      setSuccess(t('integrations.rmm.datto.success.saved', { defaultValue: 'Datto RMM configuration saved. Run Test connection to activate it.' }));
       toast({ title: t('integrations.rmm.datto.toasts.savedTitle', { defaultValue: 'Saved' }), description: t('integrations.rmm.datto.toasts.savedDescription', { defaultValue: 'Datto RMM configuration updated.' }) });
 
       // Clear sensitive fields after save; status will reflect what is stored.
@@ -292,7 +292,7 @@ export function DattoRmmIntegrationSettings() {
       const account = res.accountName || t('integrations.rmm.datto.success.unnamedAccount', { defaultValue: 'your account' });
       setSuccess(
         t('integrations.rmm.datto.success.connection', {
-          defaultValue: 'Connection successful. Account: {{account}}. Sites: {{sites}}, Devices: {{devices}}.',
+          defaultValue: 'Connection successful. Account: {{account}}. Sites: {{sites}}, devices: {{devices}}.',
           account,
           sites: res.siteCount ?? '-',
           devices: res.deviceCount ?? '-',
@@ -367,7 +367,7 @@ export function DattoRmmIntegrationSettings() {
         return;
       }
       setSuccess(
-        t('integrations.rmm.datto.success.siteSyncCompleted', { defaultValue: 'Site sync completed. Processed: {{processed}}, Created: {{created}}, Updated: {{updated}}, Failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
+        t('integrations.rmm.datto.success.siteSyncCompleted', { defaultValue: 'Site sync completed. Processed: {{processed}}, created: {{created}}, updated: {{updated}}, failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
       );
       if (res.errors?.length) {
         setError(t('integrations.rmm.datto.errors.someSitesFailed', { defaultValue: 'Some sites failed to sync: {{errors}}', errors: res.errors.slice(0, 3).join('; ') }));
@@ -402,7 +402,7 @@ export function DattoRmmIntegrationSettings() {
         return;
       }
       setSuccess(
-        t('integrations.rmm.datto.success.deviceSyncCompleted', { defaultValue: 'Device sync completed. Processed: {{processed}}, Created: {{created}}, Updated: {{updated}}, Failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
+        t('integrations.rmm.datto.success.deviceSyncCompleted', { defaultValue: 'Device sync completed. Processed: {{processed}}, created: {{created}}, updated: {{updated}}, failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
       );
       if (res.errors?.length) {
         setError(t('integrations.rmm.datto.errors.someDevicesFailed', { defaultValue: 'Some devices failed to sync: {{errors}}', errors: res.errors.slice(0, 3).join('; ') }));
@@ -467,7 +467,7 @@ export function DattoRmmIntegrationSettings() {
         return;
       }
       setSuccess(t('integrations.rmm.datto.success.clientsCreated', {
-        defaultValue: 'Created {{created}} clients and linked {{linked}} existing clients. Skipped: {{skipped}}, Failed: {{failed}}',
+        defaultValue: 'Created {{created}} clients and linked {{linked}} existing clients. Skipped: {{skipped}}, failed: {{failed}}',
         created: res.created,
         linked: res.linked,
         skipped: res.skipped,
@@ -519,7 +519,7 @@ export function DattoRmmIntegrationSettings() {
         return;
       }
       setSuccess(
-        t('integrations.rmm.datto.success.alertBackfillCompleted', { defaultValue: 'Alert backfill completed. Processed: {{processed}}, Created: {{created}}, Updated: {{updated}}, Failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
+        t('integrations.rmm.datto.success.alertBackfillCompleted', { defaultValue: 'Alert backfill completed. Processed: {{processed}}, created: {{created}}, updated: {{updated}}, failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
       );
       if (res.errors?.length) {
         setError(t('integrations.rmm.datto.errors.someAlertsFailed', { defaultValue: 'Some alerts failed to upsert: {{errors}}', errors: res.errors.slice(0, 3).join('; ') }));
@@ -544,7 +544,7 @@ export function DattoRmmIntegrationSettings() {
         return;
       }
       setSuccess(
-        t('integrations.rmm.datto.success.softwareIngestionCompleted', { defaultValue: 'Software ingestion completed. Processed: {{processed}}, Installed/Updated: {{created}}, Assets Updated: {{updated}}, Failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
+        t('integrations.rmm.datto.success.softwareIngestionCompleted', { defaultValue: 'Software ingestion completed. Processed: {{processed}}, installed/updated: {{created}}, assets updated: {{updated}}, failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
       );
       if (res.errors?.length) {
         setError(t('integrations.rmm.datto.errors.someSoftwareFailed', { defaultValue: 'Some devices failed to ingest software: {{errors}}', errors: res.errors.slice(0, 3).join('; ') }));
@@ -587,7 +587,7 @@ export function DattoRmmIntegrationSettings() {
 
   const siteMappingColumns: ColumnDefinition<(typeof siteMappings)[number]>[] = [
     {
-      title: t('integrations.rmm.datto.mappings.site', { defaultValue: 'Datto Site' }),
+      title: t('integrations.rmm.datto.mappings.site', { defaultValue: 'Datto site' }),
       dataIndex: 'external_organization_name',
       render: (_v, m) => (
         <div className="min-w-0">
@@ -616,7 +616,7 @@ export function DattoRmmIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.datto.mappings.client', { defaultValue: 'Alga Client' }),
+      title: t('integrations.rmm.datto.mappings.client', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id',
       sortable: false,
       render: (_v, m) => (
@@ -676,7 +676,7 @@ export function DattoRmmIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.datto.mappings.defaultContact', { defaultValue: 'Default Contact' }),
+      title: t('integrations.rmm.datto.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
       sortable: false,
       render: (_v, m) => (
@@ -858,19 +858,19 @@ export function DattoRmmIntegrationSettings() {
             {connectionSummary && (
               <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
                 <div className="rounded border bg-background p-2">
-                  <div className="text-muted-foreground">{t('integrations.rmm.datto.counts.mappedSites', { defaultValue: 'Mapped Sites' })}</div>
+                  <div className="text-muted-foreground">{t('integrations.rmm.datto.counts.mappedSites', { defaultValue: 'Mapped sites' })}</div>
                   <div className="text-sm font-semibold">{connectionSummary.counts.mappedSites}</div>
                 </div>
                 <div className="rounded border bg-background p-2">
-                  <div className="text-muted-foreground">{t('integrations.rmm.datto.counts.syncedDevices', { defaultValue: 'Synced Devices' })}</div>
+                  <div className="text-muted-foreground">{t('integrations.rmm.datto.counts.syncedDevices', { defaultValue: 'Synced devices' })}</div>
                   <div className="text-sm font-semibold">{connectionSummary.counts.syncedDevices}</div>
                 </div>
                 <div className="rounded border bg-background p-2">
-                  <div className="text-muted-foreground">{t('integrations.rmm.datto.counts.activeAlerts', { defaultValue: 'Active Alerts' })}</div>
+                  <div className="text-muted-foreground">{t('integrations.rmm.datto.counts.activeAlerts', { defaultValue: 'Active alerts' })}</div>
                   <div className="text-sm font-semibold">{connectionSummary.counts.activeAlerts}</div>
                 </div>
                 <div className="rounded border bg-background p-2">
-                  <div className="text-muted-foreground">{t('integrations.rmm.datto.counts.lastSync', { defaultValue: 'Last Sync' })}</div>
+                  <div className="text-muted-foreground">{t('integrations.rmm.datto.counts.lastSync', { defaultValue: 'Last sync' })}</div>
                   <div className="text-sm font-semibold">
                     {connectionSummary.lastSyncAt ? new Date(connectionSummary.lastSyncAt).toLocaleString() : t('integrations.rmm.datto.counts.never', { defaultValue: 'Never' })}
                   </div>
@@ -1009,7 +1009,7 @@ export function DattoRmmIntegrationSettings() {
               <RefreshCw className={`h-4 w-4 mr-2 ${testing ? 'animate-spin' : ''}`} />
               {testing
                 ? t('integrations.rmm.datto.actions.testing', { defaultValue: 'Testing...' })
-                : t('integrations.rmm.datto.actions.testConnection', { defaultValue: 'Test Connection' })}
+                : t('integrations.rmm.datto.actions.testConnection', { defaultValue: 'Test connection' })}
             </Button>
 
             <Button
@@ -1046,7 +1046,7 @@ export function DattoRmmIntegrationSettings() {
               <div className="space-y-1">
                 <div className="text-sm font-medium">{t('integrations.rmm.datto.sections.sites', { defaultValue: 'Sites' })}</div>
                 <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.datto.sections.sitesDescription', { defaultValue: 'Sync Datto sites into Alga site mappings, then map them to Alga Clients.' })}
+                  {t('integrations.rmm.datto.sections.sitesDescription', { defaultValue: 'Sync Datto sites into Alga site mappings, then map them to Alga clients.' })}
                 </div>
               </div>
               <Button
@@ -1058,7 +1058,7 @@ export function DattoRmmIntegrationSettings() {
                 <RefreshCw className={`h-4 w-4 mr-2 ${syncingSites ? 'animate-spin' : ''}`} />
                 {syncingSites
                   ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
-                  : t('integrations.rmm.datto.actions.syncSites', { defaultValue: 'Sync Sites' })}
+                  : t('integrations.rmm.datto.actions.syncSites', { defaultValue: 'Sync sites' })}
               </Button>
             </div>
 
@@ -1087,9 +1087,9 @@ export function DattoRmmIntegrationSettings() {
           <div className="rounded-md border bg-background p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
-                <div className="text-sm font-medium">{t('integrations.rmm.datto.sections.siteMapping', { defaultValue: 'Site Mapping' })}</div>
+                <div className="text-sm font-medium">{t('integrations.rmm.datto.sections.siteMapping', { defaultValue: 'Site mapping' })}</div>
                 <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.datto.sections.siteMappingDescription', { defaultValue: 'Assign each Datto site to an Alga Client and control auto-sync per site. Suggestions come from the site name or its Autotask company name and are never applied automatically.' })}
+                  {t('integrations.rmm.datto.sections.siteMappingDescription', { defaultValue: 'Assign each Datto site to an Alga client and control auto-sync per site. Suggestions come from the site name or its Autotask company name and are never applied automatically.' })}
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -1123,7 +1123,7 @@ export function DattoRmmIntegrationSettings() {
 
             {siteMappings.length === 0 ? (
               <div className="text-sm text-muted-foreground">
-                {t('integrations.rmm.datto.sections.siteMappingEmpty', { defaultValue: 'No sites found. Run "Sync Sites" first.' })}
+                {t('integrations.rmm.datto.sections.siteMappingEmpty', { defaultValue: 'No sites found. Run "Sync sites" first.' })}
               </div>
             ) : (
               <DataTable
@@ -1171,7 +1171,7 @@ export function DattoRmmIntegrationSettings() {
               <div className="space-y-1">
                 <div className="text-sm font-medium">{t('integrations.rmm.datto.sections.devices', { defaultValue: 'Devices' })}</div>
                 <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.datto.sections.devicesDescription', { defaultValue: 'Sync Datto devices into Alga Assets for sites with auto-sync turned on.' })}
+                  {t('integrations.rmm.datto.sections.devicesDescription', { defaultValue: 'Sync Datto devices into Alga assets for sites with auto-sync turned on.' })}
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1184,7 +1184,7 @@ export function DattoRmmIntegrationSettings() {
                   <RefreshCw className={`h-4 w-4 mr-2 ${syncingDevices ? 'animate-spin' : ''}`} />
                   {syncingDevices
                     ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
-                    : t('integrations.rmm.datto.actions.syncDevices', { defaultValue: 'Sync Devices' })}
+                    : t('integrations.rmm.datto.actions.syncDevices', { defaultValue: 'Sync devices' })}
                 </Button>
                 <Button
                   id="datto-rmm-ingest-software"
@@ -1196,7 +1196,7 @@ export function DattoRmmIntegrationSettings() {
                   <RefreshCw className={`h-4 w-4 mr-2 ${ingestingSoftware ? 'animate-spin' : ''}`} />
                   {ingestingSoftware
                     ? t('integrations.rmm.datto.actions.ingesting', { defaultValue: 'Ingesting...' })
-                    : t('integrations.rmm.datto.actions.ingestSoftware', { defaultValue: 'Ingest Software' })}
+                    : t('integrations.rmm.datto.actions.ingestSoftware', { defaultValue: 'Ingest software' })}
                 </Button>
               </div>
             </div>
@@ -1228,7 +1228,7 @@ export function DattoRmmIntegrationSettings() {
               <div className="space-y-1">
                 <div className="text-sm font-medium">{t('integrations.rmm.datto.sections.alerts', { defaultValue: 'Alerts' })}</div>
                 <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.datto.sections.alertsDescription', { defaultValue: 'Alerts are polled on the schedule configured under Alert automation below. Use Sync Alerts to pull open alerts now.' })}
+                  {t('integrations.rmm.datto.sections.alertsDescription', { defaultValue: 'Alerts are polled on the schedule configured under Alert automation below. Use Sync alerts to pull open alerts now.' })}
                 </div>
               </div>
               <Button
@@ -1241,7 +1241,7 @@ export function DattoRmmIntegrationSettings() {
                 <RefreshCw className={`h-4 w-4 mr-2 ${backfillingAlerts ? 'animate-spin' : ''}`} />
                 {backfillingAlerts
                   ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
-                  : t('integrations.rmm.datto.actions.syncAlerts', { defaultValue: 'Sync Alerts' })}
+                  : t('integrations.rmm.datto.actions.syncAlerts', { defaultValue: 'Sync alerts' })}
               </Button>
             </div>
 
@@ -1318,7 +1318,7 @@ export function DattoRmmIntegrationSettings() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor="datto-rmm-webhook-header-name">{t('integrations.rmm.datto.webhook.headerName', { defaultValue: 'Custom Header Name' })}</Label>
+                    <Label htmlFor="datto-rmm-webhook-header-name">{t('integrations.rmm.datto.webhook.headerName', { defaultValue: 'Custom header name' })}</Label>
                     <div className="flex items-center gap-2">
                       <Input id="datto-rmm-webhook-header-name" value={webhookInfo.headerName} readOnly />
                       <Button
@@ -1333,7 +1333,7 @@ export function DattoRmmIntegrationSettings() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor="datto-rmm-webhook-secret">{t('integrations.rmm.datto.webhook.secret', { defaultValue: 'Header Secret' })}</Label>
+                    <Label htmlFor="datto-rmm-webhook-secret">{t('integrations.rmm.datto.webhook.secret', { defaultValue: 'Header secret' })}</Label>
                     <div className="flex items-center gap-2">
                       <Input
                         id="datto-rmm-webhook-secret"
@@ -1361,7 +1361,7 @@ export function DattoRmmIntegrationSettings() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor="datto-rmm-webhook-body-template">{t('integrations.rmm.datto.webhook.bodyTemplate', { defaultValue: 'Body Template (alert triggered)' })}</Label>
+                    <Label htmlFor="datto-rmm-webhook-body-template">{t('integrations.rmm.datto.webhook.bodyTemplate', { defaultValue: 'Body template (alert triggered)' })}</Label>
                     <div className="flex items-start gap-2">
                       <TextArea id="datto-rmm-webhook-body-template" value={webhookInfo.bodyTemplate} readOnly rows={10} />
                       <Button
@@ -1376,7 +1376,7 @@ export function DattoRmmIntegrationSettings() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor="datto-rmm-webhook-resolve-body-template">{t('integrations.rmm.datto.webhook.resolveBodyTemplate', { defaultValue: 'Body Template (alert resolved)' })}</Label>
+                    <Label htmlFor="datto-rmm-webhook-resolve-body-template">{t('integrations.rmm.datto.webhook.resolveBodyTemplate', { defaultValue: 'Body template (alert resolved)' })}</Label>
                     <div className="flex items-start gap-2">
                       <TextArea id="datto-rmm-webhook-resolve-body-template" value={webhookInfo.resolveBodyTemplate} readOnly rows={10} />
                       <Button

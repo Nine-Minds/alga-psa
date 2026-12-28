@@ -15,7 +15,7 @@ export default function CoManagedProjectTaskQueueLink() {
   return <CoManagedFeatureBoundary mode="serves">
     <div className="mb-3 flex justify-end">
       <Button id="co-managed-shared-tasks-link" asChild variant="outline" size="sm">
-        <Link href="/msp/co-management/tasks">{t('coManaged.sharedTasks.link', { defaultValue: 'Shared Tasks' })}</Link>
+        <Link href="/msp/co-management/tasks">{t('coManaged.sharedTasks.link', { defaultValue: 'Shared tasks' })}</Link>
       </Button>
     </div>
   </CoManagedFeatureBoundary>;

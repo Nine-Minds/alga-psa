@@ -10,6 +10,7 @@ import { formatCalendarDate, formatCurrencyFromMinorUnits, formatDateOnly } from
 import { useDateFormat } from '@alga-psa/ui/lib/dateFormat/useDateFormat';
 import type { IHourBlock, IHourBlockAllocation, IHourBlockAuditEntry } from '@alga-psa/types';
 import HourBlockCoverageNotice from './HourBlockCoverageNotice';
+import { HOURS_FORMAT } from './hoursFormat';
 import { getHourBlockDetail } from '@alga-psa/billing/actions/hourBlockActions';
 
 interface HourBlockDetailDrawerProps {
@@ -70,7 +71,7 @@ function auditLabel(t: TranslateFn, entry: IHourBlockAuditEntry): string {
 
 export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetailDrawerProps) {
   const { t } = useTranslation('msp/hour-blocks');
-  const { locale } = useFormatters();
+  const { locale, formatNumber } = useFormatters();
   const dateFormat = useDateFormat();
 
   const [data, setData] = useState<{
@@ -122,7 +123,7 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
                 <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
                   {t('detail.title', { defaultValue: 'Hour block details' })}
                 </h3>
-                <Badge>{data.block.status}</Badge>
+                <Badge>{t(`status.${data.block.status}`, { defaultValue: data.block.status })}</Badge>
               </div>
               <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
                 {data.block.service_name ?? data.block.service_id}
@@ -141,19 +142,19 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
               <div className="rounded-md bg-[rgb(var(--color-border-100))] p-3">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.total', { defaultValue: 'Total' })}</p>
                 <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
-                  {(Number(data.block.total_minutes) / 60).toFixed(1)} hrs
+                  {t('detail.hours', { hours: formatNumber(Number(data.block.total_minutes) / 60, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
               <div className="rounded-md bg-[rgb(var(--color-border-100))] p-3">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.remaining', { defaultValue: 'Remaining' })}</p>
                 <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
-                  {remainingHours.toFixed(1)} hrs
+                  {t('detail.hours', { hours: formatNumber(remainingHours, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
               <div className="rounded-md bg-[rgb(var(--color-border-100))] p-3">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.used', { defaultValue: 'Used' })}</p>
                 <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
-                  {usedHours.toFixed(1)} hrs
+                  {t('detail.hours', { hours: formatNumber(usedHours, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
             </div>
@@ -218,6 +219,10 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
                 <ul className="divide-y divide-[rgb(var(--color-border-100))] rounded-md border border-[rgb(var(--color-border-100))]">
                   {data.allocations.map((allocation) => {
                     const label = burnLinkLabel(t, allocation);
+                    const hours = t('detail.hours', {
+                      hours: formatNumber(allocation.minutes / 60, HOURS_FORMAT),
+                      defaultValue: '{{hours}} hrs',
+                    });
                     const linkHref =
                       allocation.work_item_type === 'ticket' && allocation.work_item_id
                         ? `/msp/tickets/${encodeURIComponent(allocation.work_item_id)}`
@@ -237,12 +242,12 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
                             <p className="truncate font-medium text-[rgb(var(--color-text-900))]">{label}</p>
                           ) : (
                             <p className="truncate font-medium text-[rgb(var(--color-text-900))]">
-                              {(allocation.minutes / 60).toFixed(1)} hrs
+                              {hours}
                             </p>
                           )}
                           <p className="truncate text-xs text-[rgb(var(--color-text-500))]">
                             <span className="font-semibold text-[rgb(var(--color-text-700))]">
-                              {(allocation.minutes / 60).toFixed(1)} hrs
+                              {hours}
                             </span>
                             {allocation.user_name ? ` · ${allocation.user_name}` : ''}
                             {allocation.entry_date ? ` · ${formatCalendarDate(allocation.entry_date, dateFormat.datePattern) ?? ''}` : ''}

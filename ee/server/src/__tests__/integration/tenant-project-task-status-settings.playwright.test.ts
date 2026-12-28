@@ -68,7 +68,7 @@ test.describe('Tenant Task Status Library Management', () => {
   async function gotoTaskStatusSettings(page: Page) {
     // Use domcontentloaded to avoid hanging on networkidle due to SSE/long polls
     await page.goto(settingsUrl, { waitUntil: 'domcontentloaded', timeout: 120_000 });
-    await page.waitForSelector('text=Task Status Library', { timeout: 60_000 });
+    await page.waitForSelector('text=Task status library', { timeout: 60_000 });
   }
 
   test('navigate to tenant task status settings', async ({ page }) => {
@@ -87,7 +87,7 @@ test.describe('Tenant Task Status Library Management', () => {
     await gotoTaskStatusSettings(page);
 
     // Verify the task status library page loads
-    await expect(page.locator('text=Task Status Library')).toBeVisible();
+    await expect(page.locator('text=Task status library')).toBeVisible();
     await expect(page.locator('text=Manage your organization\'s project task statuses')).toBeVisible();
 
     // Verify create button is present
@@ -113,7 +113,7 @@ test.describe('Tenant Task Status Library Management', () => {
 
     // Verify dialog is open
     await expect(page.locator('#status-form-dialog')).toBeVisible();
-    await expect(page.locator('text=Create Status')).toBeVisible();
+    await expect(page.locator('text=Create status')).toBeVisible();
 
     // Enter status name
     await page.locator('#status-name').fill('Code Review');
@@ -192,7 +192,7 @@ test.describe('Tenant Task Status Library Management', () => {
     await page.waitForSelector('#status-form-dialog');
 
     // Verify dialog is open with existing data
-    await expect(page.locator('text=Edit Status')).toBeVisible();
+    await expect(page.locator('text=Edit status')).toBeVisible();
     await expect(page.locator('#status-name')).toHaveValue('Testing');
 
     // Change the name

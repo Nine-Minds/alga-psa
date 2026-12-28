@@ -27,7 +27,7 @@ test('upgraded billing sources generate a correctly priced invoice without consu
     await expect(due).toHaveCount(1);
     await due.getByRole('checkbox').check();
     await page.locator('#preview-selected-button').click();
-    const preview = page.getByRole('dialog', { name: 'Invoice Preview', exact: true });
+    const preview = page.getByRole('dialog', { name: 'Invoice preview', exact: true });
     // Retained source: four regular hours at $150, one overtime hour at $225,
     // one usage unit at $50, then ten percent tax.
     await expect(preview).toContainText('$962.50');

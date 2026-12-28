@@ -295,7 +295,7 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
     <Dialog
       isOpen={isOpen}
       onClose={handleClose}
-      title={t('importDialog.title', { defaultValue: 'Import Articles' })}
+      title={t('importDialog.title', { defaultValue: 'Import articles' })}
       className="max-w-lg"
       id="kb-import-dialog"
       footer={footer}
@@ -405,7 +405,7 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
             </div>
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">
-                {t('importDialog.fields.articleType', { defaultValue: 'Article Type' })}
+                {t('importDialog.fields.articleType', { defaultValue: 'Article type' })}
               </label>
               <CustomSelect
                 options={articleTypeOptions}

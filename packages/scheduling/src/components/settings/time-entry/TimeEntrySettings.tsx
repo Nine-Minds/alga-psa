@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Settings, Calendar, AlertCircle } from 'lucide-react';
 import CustomTabs, { TabContent } from "@alga-psa/ui/components/CustomTabs";
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import TimePeriodSettings from './TimePeriodSettings';
@@ -69,6 +70,7 @@ const TimeEntrySettings: React.FC = () => {
       content: <TimePeriodList permissions={permissions} />,
     },
   ];
+  useTabCrumb(permissions.loaded && permissions.read && tabContent.find((tab) => tab.id === activeTab)?.label);
 
   if (!permissions.loaded) {
     return (
@@ -82,26 +84,22 @@ const TimeEntrySettings: React.FC = () => {
   // technician-only user) gets the refusal instead of an editor they cannot use.
   if (!permissions.read) {
     return (
-      <div className="p-4">
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>{t('timeEntry.accessDenied')}</AlertDescription>
-        </Alert>
-      </div>
+      <Alert variant="destructive">
+        <AlertCircle className="h-4 w-4" />
+        <AlertDescription>{t('timeEntry.accessDenied')}</AlertDescription>
+      </Alert>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <CustomTabs
-        tabs={tabContent}
-        defaultTab={activeTab}
-        onTabChange={(tab) => {
-          setActiveTab(tab);
-          updateURL(tab);
-        }}
-      />
-    </div>
+    <CustomTabs
+      tabs={tabContent}
+      defaultTab={activeTab}
+      onTabChange={(tab) => {
+        setActiveTab(tab);
+        updateURL(tab);
+      }}
+    />
   );
 };
 

@@ -39,7 +39,7 @@ function ExpirationCaption({ settings }: { settings: ICreditExpirationSettings }
         : ''}
       {' · '}
       <Link href="/msp/settings/billing" className="text-[rgb(var(--color-primary-600))] hover:underline">
-        {t('settings.editInSettings', { defaultValue: 'Edit in Billing Settings' })}
+        {t('settings.editInSettings', { defaultValue: 'Edit in billing settings' })}
       </Link>
     </>
   );
@@ -53,7 +53,7 @@ export default function CreditsPageClient({ settings }: CreditsPageClientProps) 
   return (
     <div className="container mx-auto py-6 space-y-6">
       <PageHeader
-        title={t('page.title', { defaultValue: 'Credit Management' })}
+        title={t('page.title', { defaultValue: 'Credit management' })}
         subtitle={settingsError ? undefined : <ExpirationCaption settings={settings} />}
         actions={<AddCreditButton />}
       />

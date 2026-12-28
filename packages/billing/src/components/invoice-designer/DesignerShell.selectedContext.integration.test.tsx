@@ -83,7 +83,7 @@ describe('DesignerShell selected context header', () => {
     expect(selected?.textContent).toContain('(text)');
 
     const selectedNodeType = document.querySelector('[data-automation-id="designer-selected-node-type"]');
-    expect(selectedNodeType?.textContent?.trim()).toBe('Text Block');
+    expect(selectedNodeType?.textContent?.trim()).toBe('Text block');
     expect(selectedNodeType?.textContent).not.toMatch(/\btext\b/);
   });
 
@@ -137,10 +137,10 @@ describe('DesignerShell selected context header', () => {
     render(<DesignerShell />);
 
     const selectedNodeType = document.querySelector('[data-automation-id="designer-selected-node-type"]');
-    expect(selectedNodeType?.textContent).toContain('Data Field');
+    expect(selectedNodeType?.textContent).toContain('Data field');
 
     const fieldType = document.querySelector('[data-automation-id="designer-selected-field-type"]');
-    expect(fieldType?.textContent).toContain('Due Date');
+    expect(fieldType?.textContent).toContain('Due date');
   });
 
   it('shows selected node type details in the inspector for table nodes', () => {
@@ -188,6 +188,6 @@ describe('DesignerShell selected context header', () => {
     render(<DesignerShell />);
 
     const selectedNodeType = document.querySelector('[data-automation-id="designer-selected-node-type"]');
-    expect(selectedNodeType?.textContent).toContain('Line Items Table');
+    expect(selectedNodeType?.textContent).toContain('Line items table');
   });
 });

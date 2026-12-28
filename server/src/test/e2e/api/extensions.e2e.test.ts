@@ -58,6 +58,9 @@ describe('Extensions API – Install endpoint', () => {
         }
 
         await env.db('tenant_extension_install').where({ tenant_id: env.tenant, registry_id: registryId }).delete();
+        await env.db('extension_bundle')
+          .whereIn('version_id', env.db('extension_version').where({ registry_id: registryId }).select('id'))
+          .delete();
         await env.db('extension_version').where({ registry_id: registryId }).delete();
         await env.db('extension_registry').where({ id: registryId }).delete();
       } catch (error) {
@@ -73,7 +76,7 @@ describe('Extensions API – Install endpoint', () => {
     await stopApiServerIfStarted();
   }, 60_000);
 
-  it('enforces edition availability and installs an enterprise extension version', async () => {
+  it('enforces edition, permission, tier and package availability on install', async () => {
     if (process.env.E2E_EDITION === 'community') {
       const response = await env.apiClient.post('/api/v1/extensions/install', { registryId: randomUUID(), version: '1.0.0' });
       expect(response.status, JSON.stringify(response.data)).toBe(501);
@@ -95,6 +98,7 @@ describe('Extensions API – Install endpoint', () => {
       name: 'extension-e2e',
       display_name: 'Extension E2E',
       description: 'E2E extension registry entry',
+      owner_tenant_id: env.tenant,
       created_at: new Date(),
       updated_at: new Date(),
     });
@@ -131,34 +135,27 @@ describe('Extensions API – Install endpoint', () => {
       await env.db('tenants').where({ tenant: env.tenant }).update({ plan: tenantRow.plan });
     }
 
-    const response = await env.apiClient.post('/api/v1/extensions/install',
-      { registryId, version },
-      {
-        headers: {
-          'x-tenant-id': env.tenant,
-        },
-      },
-    );
+    const install = () => env.apiClient.post('/api/v1/extensions/install', { registryId, version }, {
+      headers: { 'x-tenant-id': env.tenant },
+    });
 
-    expect(response.status, JSON.stringify(response.data)).toBe(202);
-    expect(response.ok).toBe(true);
+    // A version without a package is refused before storage is asked.
+    const withoutPackage = await install();
+    expect(withoutPackage.status, JSON.stringify(withoutPackage.data)).toBe(409);
+    expect(withoutPackage.data).toMatchObject({ success: false, code: 'EXTENSION_BUNDLE_NOT_AVAILABLE' });
 
-    const payload = response.data as { data?: any };
-    expect(payload?.data?.success).toBe(true);
-    expect(payload?.data?.installId).toBeTruthy();
+    // This lane has no bundle storage, so the package cannot be confirmed. The accepted install (202) is
+    // covered with storage by ee/server ext-bundles-routes-auth.integration.test.ts.
+    await env.db('extension_bundle').insert({
+      id: randomUUID(),
+      version_id: versionId,
+      content_hash: `sha256:${'a'.repeat(64)}`,
+      created_at: new Date(),
+    });
+    const unconfirmed = await install();
+    expect(unconfirmed.status, JSON.stringify(unconfirmed.data)).toBe(503);
+    expect(unconfirmed.data).toMatchObject({ success: false, code: 'EXTENSION_BUNDLE_CHECK_FAILED' });
 
-    const installRow = await env.db('tenant_extension_install')
-      .where({ tenant_id: env.tenant, registry_id: registryId })
-      .first();
-
-    expect(installRow).toBeTruthy();
-    expect(installRow?.version_id).toBe(versionId);
-
-    const configRow = await env.db('tenant_extension_install_config')
-      .where({ install_id: installRow?.id })
-      .first();
-
-    expect(configRow).toBeTruthy();
-    expect(configRow?.tenant_id).toBe(env.tenant);
+    expect(await env.db('tenant_extension_install').where({ tenant_id: env.tenant, registry_id: registryId }).first()).toBeUndefined();
   }, 60_000);
 });

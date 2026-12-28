@@ -100,7 +100,7 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
   if (licenseError) {
     return (
       <div id="license-detail-error" role="alert" className="p-6 text-sm text-[rgb(var(--badge-error-text))]">
-        {licenseError instanceof Error ? licenseError.message : t('licenses.errors.loadFailed', { defaultValue: 'Unable to load license.' })}
+        {licenseError instanceof Error ? licenseError.message : t('licenses.errors.loadFailed', { defaultValue: 'Unable to load licenses.' })}
       </div>
     );
   }

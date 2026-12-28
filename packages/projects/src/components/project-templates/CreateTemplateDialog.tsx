@@ -161,7 +161,7 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
       >
         {isSubmitting
           ? t('templates.create.creating', 'Creating...')
-          : t('templates.create.create', 'Create Template')}
+          : t('templates.create.create', 'Create template')}
       </Button>
     </div>
   );
@@ -170,7 +170,7 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
     <Dialog
       isOpen={true}
       onClose={guard.requestClose}
-      title={t('templates.create.title', 'Create Template from Project')}
+      title={t('templates.create.title', 'Create template from project')}
       className="max-w-[600px]"
       footer={footer}
     >
@@ -179,7 +179,7 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('templates.create.sourceProjectLabel', 'Source Project *')}
+                {t('templates.create.sourceProjectLabel', 'Source project *')}
               </label>
               <CustomSelect
                 id="source-project"
@@ -196,7 +196,7 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('templates.create.templateNameLabel', 'Template Name *')}
+                {t('templates.create.templateNameLabel', 'Template name *')}
               </label>
               <Input
                 id="template-name"
@@ -235,7 +235,7 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                   setFormData({ ...formData, category: e.target.value })
                 }
-                placeholder={t('templates.create.categoryPlaceholder', 'e.g., Software Development, Network Setup')}
+                placeholder={t('templates.create.categoryPlaceholder', 'e.g., Software development, Network setup')}
                 list="category-suggestions"
               />
               <datalist id="category-suggestions">

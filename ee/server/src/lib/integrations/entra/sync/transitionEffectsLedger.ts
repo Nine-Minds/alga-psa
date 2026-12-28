@@ -1,11 +1,13 @@
 import { randomUUID } from 'crypto';
 import type { Knex } from 'knex';
+import logger from '@alga-psa/core/logger';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { compareCanonical, normalizeEntraId } from '../ownership/criteria';
 import {
   ENTRA_PENDING_RECONCILIATION_LINK_STATUS,
   acquireEntraIdentityTransitionLock,
+  lockAndValidateManagedDirectoryMappings,
   normalizeJsonbObject,
   selectCanonicalEntraLinkForUpdate,
 } from './transitionCommitGuards';
@@ -14,6 +16,10 @@ import {
   entraCoManagedSeatTransitionEffectHandler,
   registerEntraCoManagedContactAuthorityGuard,
 } from './coManagedSeatTransitionEffect';
+import {
+  ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE,
+  entraClientPortalTransitionEffectHandler,
+} from './clientPortalTransitionEffect';
 import {
   ENTRA_LEGACY_CO_MANAGED_SEAT_REVIEW_EFFECT_TYPE,
   type EntraLegacyCoManagedSeatReviewStatus,
@@ -39,7 +45,9 @@ export type EntraTransitionEffectStatus =
 
 export const DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_ATTEMPTS = 5;
 export const DEFAULT_ENTRA_TRANSITION_EFFECT_BACKOFF_BASE_MS = 30_000;
+export const DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_BACKOFF_EXPONENT = 7;
 export const DEFAULT_ENTRA_TRANSITION_EFFECT_IN_PROGRESS_LEASE_MS = 5 * 60_000;
+export const DEFAULT_ENTRA_TRANSITION_EFFECT_DRAIN_MAX_BATCHES = 100;
 
 export interface EntraTransitionEffectPlanContext {
   readonly tenantId: string;
@@ -312,10 +320,26 @@ export class EntraTransitionEffectRegistry {
 }
 
 /**
- * Default process-wide effect handler registry. Includes the built-in Slice S11
- * co-managed seat reconciliation handler automatically.
+ * Default process-wide effect handler registry. Includes the built-in Slice S10
+ * client-portal access reconciliation handler and Slice S11 co-managed seat
+ * reconciliation handler automatically.
  */
 export const defaultEntraTransitionEffectRegistry = new EntraTransitionEffectRegistry();
+
+/**
+ * Idempotently registers the built-in S10 client-portal access reconciliation
+ * effect handler onto `registry` (defaults to `defaultEntraTransitionEffectRegistry`).
+ * Returns `true` when newly registered and `false` when already registered.
+ */
+export function registerEntraClientPortalTransitionEffect(
+  registry: EntraTransitionEffectRegistry = defaultEntraTransitionEffectRegistry
+): boolean {
+  if (registry.has(ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE)) {
+    return false;
+  }
+  registry.register(entraClientPortalTransitionEffectHandler);
+  return true;
+}
 
 /**
  * Idempotently registers the built-in S11 co-managed seat reconciliation effect
@@ -333,6 +357,7 @@ export function registerEntraCoManagedSeatTransitionEffect(
   return true;
 }
 
+registerEntraClientPortalTransitionEffect(defaultEntraTransitionEffectRegistry);
 registerEntraCoManagedSeatTransitionEffect(defaultEntraTransitionEffectRegistry);
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -497,6 +522,24 @@ export interface DrainPendingEntraTransitionEffectsInput {
   /** When true (explicit recovery/replay), ignores `next_attempt_at` backoff. */
   readonly ignoreBackoff?: boolean;
   /**
+   * When true (default in `drainAllPendingEntraTransitionEffectsWithDb` and
+   * sync-level drains), exhausted rows (`attempt_count >= max_attempts`) remain
+   * recoverable once their capped backoff cooldown expires (or immediately when
+   * `ignoreBackoff` is true), strictly ordered behind non-exhausted rows so
+   * repeatedly failing rows can never starve healthy runnable work.
+   */
+  readonly retryExhausted?: boolean;
+  /**
+   * When true (or when `limit` is omitted and `drainAllBatches` is not false),
+   * drains in bounded batches until no eligible work remains. When an explicit
+   * `limit` is supplied without `drainAllBatches: true`, executes a single batch
+   * of at most `limit` rows so callers asserting single-batch pagination keep
+   * exact single-batch semantics.
+   */
+  readonly drainAllBatches?: boolean;
+  /** Safety bound on the number of batches per drain invocation (defaults to 100). */
+  readonly maxBatches?: number;
+  /**
    * Lease timeout (in milliseconds) after which a stranded `in_progress` row
    * (e.g., from a crashed worker) becomes eligible to be reclaimed.
    * Defaults to 5 minutes (`DEFAULT_ENTRA_TRANSITION_EFFECT_IN_PROGRESS_LEASE_MS`).
@@ -534,9 +577,10 @@ function isEligibleForExecution(
   effect: EntraPersistedTransitionEffect,
   nowMs: number,
   ignoreBackoff: boolean,
-  inProgressLeaseMs: number
+  inProgressLeaseMs: number,
+  retryExhausted: boolean
 ): boolean {
-  if (effect.attemptCount >= effect.maxAttempts) {
+  if (!retryExhausted && effect.attemptCount >= effect.maxAttempts) {
     return false;
   }
   if (effect.status === 'pending' || effect.status === 'failed') {
@@ -579,6 +623,7 @@ async function claimEffectForExecution(
     getNowMs: () => number;
     ignoreBackoff: boolean;
     inProgressLeaseMs: number;
+    retryExhausted: boolean;
   }
 ): Promise<EntraPersistedTransitionEffect | null> {
   return withTransaction(knex, async (trx) => {
@@ -612,7 +657,8 @@ async function claimEffectForExecution(
         mapped,
         claimedAtMs,
         params.ignoreBackoff,
-        params.inProgressLeaseMs
+        params.inProgressLeaseMs,
+        params.retryExhausted
       )
     ) {
       return null;
@@ -681,19 +727,27 @@ async function markEffectFailed(
   params: {
     tenantId: string;
     effectId: string;
+    transitionId: string | null;
+    effectType: string;
+    phase: EntraTransitionEffectPhase;
     entraTenantId: string;
     entraObjectId: string;
     attemptCount: number;
+    maxAttempts: number;
     errorMessage: string;
     errorCode: string | null;
     getNowMs: () => number;
     backoffBaseMs: number;
   }
 ): Promise<boolean> {
-  const exponent = Math.max(0, Math.min(params.attemptCount - 1, 10));
+  const exponent = Math.max(
+    0,
+    Math.min(params.attemptCount - 1, DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_BACKOFF_EXPONENT)
+  );
   const delayMs = params.backoffBaseMs * Math.pow(2, exponent);
 
-  return withTransaction(knex, async (trx) => {
+  let nextAttemptAtIso = '';
+  const applied = await withTransaction(knex, async (trx) => {
     await acquireEntraIdentityTransitionLock(trx, {
       tenantId: params.tenantId,
       entraTenantId: params.entraTenantId,
@@ -701,7 +755,7 @@ async function markEffectFailed(
     });
     const failedAtMs = params.getNowMs();
     const failedAtIso = new Date(failedAtMs).toISOString();
-    const nextAttemptAt = new Date(failedAtMs + delayMs).toISOString();
+    nextAttemptAtIso = new Date(failedAtMs + delayMs).toISOString();
     const updated = await tenantDb(trx, params.tenantId)
       .table('entra_transition_pending_effects')
       .where({
@@ -711,13 +765,35 @@ async function markEffectFailed(
       })
       .update({
         status: 'failed',
-        next_attempt_at: nextAttemptAt,
+        next_attempt_at: nextAttemptAtIso,
         last_error: params.errorMessage,
         last_error_code: params.errorCode,
         updated_at: failedAtIso,
       });
     return Number(updated) > 0;
   });
+
+  if (applied && params.maxAttempts > 0 && params.attemptCount >= params.maxAttempts) {
+    logger.error(
+      'Entra transition effect reached max attempts and requires operator attention; recovery retry scheduled after cooldown',
+      {
+        tenantId: params.tenantId,
+        effectId: params.effectId,
+        transitionId: params.transitionId,
+        effectType: params.effectType,
+        phase: params.phase,
+        entraTenantId: params.entraTenantId,
+        entraObjectId: params.entraObjectId,
+        attemptCount: params.attemptCount,
+        maxAttempts: params.maxAttempts,
+        errorCode: params.errorCode,
+        error: params.errorMessage,
+        nextAttemptAt: nextAttemptAtIso,
+      }
+    );
+  }
+
+  return applied;
 }
 
 /**
@@ -804,16 +880,25 @@ async function isBlockPhaseComplete(
 }
 
 /**
- * Final link promotion under the strict lock order (Step 3 -> Step 4 -> Step 5):
- * promotes a `pending_reconciliation` canonical link to `is_active = true,
- * link_status = 'active'` ONLY AFTER zero unfinished effects remain across
- * BOTH `'block'` and `'enable'` phases, exact `transitionId` metadata matches
- * (when scoped), and no active-contact uniqueness conflict exists.
+ * Final link promotion under the strict lock order (Steps 1 -> 2 -> 3 -> 4 -> 5):
+ *   1. `entra_managed_tenants` (`FOR SHARE`)
+ *   2. Active confirmed `entra_client_tenant_mappings` (`ORDER BY mapping_id ASC`, `FOR SHARE`)
+ *   3. Per-identity advisory lock
+ *   4. Canonical `entra_contact_links` row (`FOR UPDATE`)
+ *   5. `entra_transition_pending_effects` check
+ *
+ * Promotes a `pending_reconciliation` canonical link to `is_active = true,
+ * link_status = 'active'` ONLY AFTER verifying the destination client mapping
+ * (and specific destination `mapping_id` when recorded) is still actively mapped,
+ * zero unfinished effects remain across BOTH `'block'` and `'enable'` phases,
+ * exact `transitionId` metadata matches (when scoped), and no active-contact
+ * uniqueness conflict exists.
  */
 async function promotePendingLinkIfReady(
   knex: Knex,
   params: {
     tenantId: string;
+    managedTenantId?: string | null;
     entraTenantId: string;
     entraObjectId: string;
     transitionId?: string | null;
@@ -826,6 +911,17 @@ async function promotePendingLinkIfReady(
       : null;
 
   return withTransaction(knex, async (trx) => {
+    // Steps 1 & 2: lock entra_managed_tenants (FOR SHARE) and active confirmed
+    // entra_client_tenant_mappings (ORDER BY mapping_id ASC, FOR SHARE) BEFORE
+    // acquiring the per-identity advisory lock (Step 3) and entra_contact_links (Step 4).
+    const { managedTenantId: lockedManagedTenantId, activeMappings } =
+      await lockAndValidateManagedDirectoryMappings(trx, {
+        tenantId: params.tenantId,
+        managedTenantId: params.managedTenantId,
+        entraTenantId: params.entraTenantId,
+        allowMissingDirectory: true,
+      });
+
     // Step 3: per-identity advisory lock.
     await acquireEntraIdentityTransitionLock(trx, {
       tenantId: params.tenantId,
@@ -846,18 +942,59 @@ async function promotePendingLinkIfReady(
     }
 
     const linkMetadata = normalizeJsonbObject(link.metadata);
-    if (scopedTransitionId) {
-      const pendingMarker =
-        typeof linkMetadata.pendingReconciliationTransitionId === 'string'
-          ? linkMetadata.pendingReconciliationTransitionId.trim()
-          : '';
-      if (pendingMarker !== scopedTransitionId) {
-        return false;
+    const pendingMarker =
+      typeof linkMetadata.pendingReconciliationTransitionId === 'string'
+        ? linkMetadata.pendingReconciliationTransitionId.trim()
+        : '';
+    if (scopedTransitionId && pendingMarker !== scopedTransitionId) {
+      return false;
+    }
+
+    // Verify the destination client mapping is still actively mapped (never
+    // promote a pending link onto a retired/unmapped/retargeted mapping).
+    const linkClientId = link.client_id ? String(link.client_id).trim() : '';
+    if (!lockedManagedTenantId || !linkClientId || activeMappings.length === 0) {
+      return false;
+    }
+
+    const db = tenantDb(trx, params.tenantId);
+
+    let expectedDestinationMappingId =
+      typeof linkMetadata.pendingReconciliationMappingId === 'string' &&
+      linkMetadata.pendingReconciliationMappingId.trim().length > 0
+        ? linkMetadata.pendingReconciliationMappingId.trim()
+        : null;
+
+    if (!expectedDestinationMappingId && pendingMarker) {
+      try {
+        const transitionRow = (await db
+          .table('entra_contact_link_transitions')
+          .where({ transition_id: pendingMarker })
+          .first(['to_mapping_id'])) as { to_mapping_id?: unknown } | undefined;
+        if (
+          transitionRow?.to_mapping_id &&
+          String(transitionRow.to_mapping_id).trim().length > 0
+        ) {
+          expectedDestinationMappingId = String(transitionRow.to_mapping_id).trim();
+        }
+      } catch {
+        // Partial unit-test DB doubles may not stub the append-only transition history table.
       }
     }
 
+    const targetMappingStillActive = expectedDestinationMappingId
+      ? activeMappings.some(
+          (mapping) =>
+            mapping.mappingId === expectedDestinationMappingId &&
+            mapping.clientId === linkClientId
+        )
+      : activeMappings.some((mapping) => mapping.clientId === linkClientId);
+
+    if (!targetMappingStillActive) {
+      return false;
+    }
+
     // Step 5: verify ZERO unfinished effects remain across BOTH 'block' and 'enable'.
-    const db = tenantDb(trx, params.tenantId);
     const unfinishedEffect = await db
       .table('entra_transition_pending_effects')
       .where({
@@ -886,6 +1023,7 @@ async function promotePendingLinkIfReady(
     const promotedAtIso = new Date(params.getNowMs()).toISOString();
     const updatedMetadata = { ...linkMetadata };
     delete updatedMetadata.pendingReconciliationTransitionId;
+    delete updatedMetadata.pendingReconciliationMappingId;
     updatedMetadata.lastReconciledAt = promotedAtIso;
 
     await db
@@ -908,31 +1046,26 @@ async function promotePendingLinkIfReady(
   });
 }
 
-/**
- * Drains pending cross-boundary transition effects for a tenant while strictly
- * enforcing:
- *   1. Never holds an open DB transaction while executing any effect handler.
- *   2. Strict block-before-enable barrier per identity: ALL `'block'` effects
- *      must reach `status = 'completed'` before any `'enable'` effect executes.
- *   3. Deferred link activation: a `pending_reconciliation` canonical link is
- *      promoted to `is_active = true, link_status = 'active'` ONLY AFTER ALL
- *      required `'block'` AND `'enable'` effects have completed.
- *   4. Lease-fenced commits: late completion/failure commits after lease loss
- *      cannot overwrite a newer claim or completed row.
- *   5. Idempotent deduplicated retries: already-`'completed'` effects are never
- *      re-executed; failed effects record error/backoff and retry cleanly.
- */
-export async function drainPendingEntraTransitionEffectsWithDb(
+interface SingleBatchDrainState {
+  readonly excludedEffectIds: Set<string>;
+  readonly skipPendingLinkIdentityKeys: Set<string>;
+}
+
+async function drainSingleBatchEntraTransitionEffectsWithDb(
   knex: Knex,
-  input: DrainPendingEntraTransitionEffectsInput
+  input: DrainPendingEntraTransitionEffectsInput,
+  batchLimit: number,
+  directoryScope: { managedTenantId: string | null; entraTenantId: string | null },
+  batchState?: SingleBatchDrainState
 ): Promise<DrainPendingEntraTransitionEffectsResult> {
   const registry = input.registry ?? defaultEntraTransitionEffectRegistry;
   const ignoreBackoff = Boolean(input.ignoreBackoff);
+  const retryExhausted = Boolean(input.retryExhausted);
   const inProgressLeaseMs = Math.max(
     0,
     input.inProgressLeaseMs ?? DEFAULT_ENTRA_TRANSITION_EFFECT_IN_PROGRESS_LEASE_MS
   );
-  const limit = Math.max(1, Math.min(input.limit ?? 200, 1000));
+  const limit = Math.max(1, Math.min(batchLimit, 1000));
   const backoffBaseMs = Math.max(
     1,
     input.backoffBaseMs ?? DEFAULT_ENTRA_TRANSITION_EFFECT_BACKOFF_BASE_MS
@@ -946,24 +1079,6 @@ export async function drainPendingEntraTransitionEffectsWithDb(
 
   const db = tenantDb(knex, input.tenantId);
 
-  // Intersect (managedTenantId, entraTenantId) upfront so conflicting selectors
-  // scan neither pending effects nor pending links and promote nothing.
-  const directoryScope = await resolveScopedEntraTenantFilter(db, {
-    managedTenantId: input.managedTenantId,
-    entraTenantId: input.entraTenantId,
-  });
-  if (directoryScope.empty) {
-    return {
-      processed: 0,
-      completed: 0,
-      failed: 0,
-      skipped: 0,
-      linksPromoted: 0,
-      blockedByIncompleteBlockPhase: 0,
-      outcomes: [],
-    };
-  }
-
   const applyRetryEligibilityWhereRaw = (
     query: Knex.QueryBuilder,
     nowMsValue: number
@@ -973,20 +1088,36 @@ export async function drainPendingEntraTransitionEffectsWithDb(
     }
     const nowIsoValue = new Date(nowMsValue).toISOString();
     const leaseCutoffValue = new Date(nowMsValue - inProgressLeaseMs).toISOString();
+    const attemptGuard = retryExhausted ? '' : 'attempt_count < max_attempts AND ';
     if (ignoreBackoff) {
       query.whereRaw(
-        `(attempt_count < max_attempts AND (status IN ('pending', 'failed') OR (status = 'in_progress' AND (last_attempted_at IS NULL OR last_attempted_at <= ?))))`,
+        `(${attemptGuard}(status IN ('pending', 'failed') OR (status = 'in_progress' AND (last_attempted_at IS NULL OR last_attempted_at <= ?))))`,
         [leaseCutoffValue]
       );
     } else {
       query.whereRaw(
-        `(attempt_count < max_attempts AND ((status IN ('pending', 'failed') AND (next_attempt_at IS NULL OR next_attempt_at <= ?)) OR (status = 'in_progress' AND (last_attempted_at IS NULL OR last_attempted_at <= ?))))`,
+        `(${attemptGuard}((status IN ('pending', 'failed') AND (next_attempt_at IS NULL OR next_attempt_at <= ?)) OR (status = 'in_progress' AND (last_attempted_at IS NULL OR last_attempted_at <= ?))))`,
         [nowIsoValue, leaseCutoffValue]
       );
     }
   };
 
+  const applyAntiStarvationOrder = (query: Knex.QueryBuilder): void => {
+    // Always prioritize fresh/non-exhausted work strictly ahead of exhausted
+    // recovery retries so repeatedly failing rows can never starve healthy rows.
+    if (retryExhausted && typeof query.orderByRaw === 'function') {
+      query.orderByRaw(`CASE WHEN attempt_count < max_attempts THEN 0 ELSE 1 END ASC`);
+    }
+    if (typeof query.orderBy === 'function') {
+      query.orderBy('created_at', 'asc').orderBy('effect_id', 'asc');
+    }
+  };
+
   const scanNowMs = currentNowMs();
+  const excludedIdsArray =
+    batchState && batchState.excludedEffectIds.size > 0
+      ? Array.from(batchState.excludedEffectIds)
+      : [];
 
   const effectsQuery = db
     .table('entra_transition_pending_effects')
@@ -1004,8 +1135,11 @@ export async function drainPendingEntraTransitionEffectsWithDb(
   if (scopedTransitionId) {
     effectsQuery.andWhere('transition_id', scopedTransitionId);
   }
-  // Filter ineligible (exhausted, backed-off, unexpired in_progress lease) AND
-  // block-gated `'enable'` rows before applying batch `limit` so blocked `'enable'`
+  if (excludedIdsArray.length > 0 && typeof effectsQuery.whereNotIn === 'function') {
+    effectsQuery.whereNotIn('effect_id', excludedIdsArray);
+  }
+  // Filter ineligible (exhausted when !retryExhausted, backed-off, unexpired in_progress lease)
+  // AND block-gated `'enable'` rows before applying batch `limit` so blocked `'enable'`
   // rows cannot starve their own `'block'` row (even when sharing `created_at` and
   // sorting earlier by UUID `effect_id`) or other identities' runnable effects.
   // `isBlockPhaseComplete` and `claimEffectForExecution` remain authoritative under lock.
@@ -1017,9 +1151,7 @@ export async function drainPendingEntraTransitionEffectsWithDb(
       [input.tenantId]
     );
   }
-  if (typeof effectsQuery.orderBy === 'function') {
-    effectsQuery.orderBy('created_at', 'asc').orderBy('effect_id', 'asc');
-  }
+  applyAntiStarvationOrder(effectsQuery);
   if (typeof effectsQuery.limit === 'function') {
     effectsQuery.limit(limit);
   }
@@ -1027,7 +1159,8 @@ export async function drainPendingEntraTransitionEffectsWithDb(
   const rawEffects = (await effectsQuery.select('*')) as Array<Record<string, unknown>>;
   const effects = (Array.isArray(rawEffects) ? rawEffects : [])
     .filter((row) => Boolean(row?.effect_id))
-    .map((row) => mapPendingEffectRow(row, input.tenantId));
+    .map((row) => mapPendingEffectRow(row, input.tenantId))
+    .filter((effect) => !batchState?.excludedEffectIds.has(effect.effectId));
 
   // Also include any canonical links stuck in pending_reconciliation whose
   // effects already completed (e.g., crash right after final effect completion),
@@ -1085,7 +1218,13 @@ export async function drainPendingEntraTransitionEffectsWithDb(
 
   for (const linkRow of Array.isArray(rawPendingLinks) ? rawPendingLinks : []) {
     if (linkRow?.entra_tenant_id && linkRow?.entra_object_id) {
-      ensureGroup(String(linkRow.entra_tenant_id), String(linkRow.entra_object_id));
+      const et = String(linkRow.entra_tenant_id);
+      const eo = String(linkRow.entra_object_id);
+      const key = `${normalizeEntraId(et) ?? et}|${normalizeEntraId(eo) ?? eo}`;
+      if (batchState?.skipPendingLinkIdentityKeys.has(key) && !groupsByKey.has(key)) {
+        continue;
+      }
+      ensureGroup(et, eo);
     }
   }
 
@@ -1119,10 +1258,12 @@ export async function drainPendingEntraTransitionEffectsWithDb(
       getNowMs: currentNowMs,
       ignoreBackoff,
       inProgressLeaseMs,
+      retryExhausted,
     });
 
     if (!claimed) {
       skipped += 1;
+      batchState?.excludedEffectIds.add(effect.effectId);
       outcomes.push({
         effectId: effect.effectId,
         transitionId: effect.transitionId,
@@ -1139,6 +1280,7 @@ export async function drainPendingEntraTransitionEffectsWithDb(
     processed += 1;
     const recordStaleLeaseOutcome = (): void => {
       skipped += 1;
+      batchState?.excludedEffectIds.add(claimed.effectId);
       outcomes.push({
         effectId: claimed.effectId,
         transitionId: claimed.transitionId,
@@ -1160,9 +1302,13 @@ export async function drainPendingEntraTransitionEffectsWithDb(
       const applied = await markEffectFailed(knex, {
         tenantId: input.tenantId,
         effectId: claimed.effectId,
+        transitionId: claimed.transitionId,
+        effectType: claimed.effectType,
+        phase: claimed.phase,
         entraTenantId: claimed.entraTenantId,
         entraObjectId: claimed.entraObjectId,
         attemptCount: claimed.attemptCount,
+        maxAttempts: claimed.maxAttempts,
         errorMessage,
         errorCode,
         getNowMs: currentNowMs,
@@ -1173,6 +1319,7 @@ export async function drainPendingEntraTransitionEffectsWithDb(
         return;
       }
       failed += 1;
+      batchState?.excludedEffectIds.add(claimed.effectId);
       outcomes.push({
         effectId: claimed.effectId,
         transitionId: claimed.transitionId,
@@ -1222,9 +1369,13 @@ export async function drainPendingEntraTransitionEffectsWithDb(
       const applied = await markEffectFailed(knex, {
         tenantId: input.tenantId,
         effectId: claimed.effectId,
+        transitionId: claimed.transitionId,
+        effectType: claimed.effectType,
+        phase: claimed.phase,
         entraTenantId: claimed.entraTenantId,
         entraObjectId: claimed.entraObjectId,
         attemptCount: claimed.attemptCount,
+        maxAttempts: claimed.maxAttempts,
         errorMessage,
         errorCode,
         getNowMs: currentNowMs,
@@ -1235,6 +1386,7 @@ export async function drainPendingEntraTransitionEffectsWithDb(
         return;
       }
       failed += 1;
+      batchState?.excludedEffectIds.add(claimed.effectId);
       outcomes.push({
         effectId: claimed.effectId,
         transitionId: claimed.transitionId,
@@ -1268,6 +1420,10 @@ export async function drainPendingEntraTransitionEffectsWithDb(
     });
 
     if (!blockComplete) {
+      batchState?.skipPendingLinkIdentityKeys.add(key);
+      for (const enableEffect of group.enableEffects) {
+        batchState?.excludedEffectIds.add(enableEffect.effectId);
+      }
       if (group.enableEffects.length > 0) {
         blockedByIncompleteBlockPhase += group.enableEffects.length;
       } else if (filteredBlockedEnablesInSql) {
@@ -1314,10 +1470,11 @@ export async function drainPendingEntraTransitionEffectsWithDb(
       if (scopedTransitionId) {
         newlyUnblockedQuery.andWhere('transition_id', scopedTransitionId);
       }
-      applyRetryEligibilityWhereRaw(newlyUnblockedQuery, currentNowMs());
-      if (typeof newlyUnblockedQuery.orderBy === 'function') {
-        newlyUnblockedQuery.orderBy('created_at', 'asc').orderBy('effect_id', 'asc');
+      if (excludedIdsArray.length > 0 && typeof newlyUnblockedQuery.whereNotIn === 'function') {
+        newlyUnblockedQuery.whereNotIn('effect_id', excludedIdsArray);
       }
+      applyRetryEligibilityWhereRaw(newlyUnblockedQuery, currentNowMs());
+      applyAntiStarvationOrder(newlyUnblockedQuery);
       if (typeof newlyUnblockedQuery.limit === 'function') {
         newlyUnblockedQuery.limit(remainingBudget);
       }
@@ -1328,7 +1485,11 @@ export async function drainPendingEntraTransitionEffectsWithDb(
       const newlyUnblocked = (Array.isArray(rawNewlyUnblocked) ? rawNewlyUnblocked : [])
         .filter((row) => Boolean(row?.effect_id))
         .map((row) => mapPendingEffectRow(row, input.tenantId))
-        .filter((effect) => !existingEnableIds.has(effect.effectId));
+        .filter(
+          (effect) =>
+            !existingEnableIds.has(effect.effectId) &&
+            !batchState?.excludedEffectIds.has(effect.effectId)
+        );
       if (newlyUnblocked.length > 0) {
         group.enableEffects.push(...newlyUnblocked);
         remainingBudget = Math.max(0, remainingBudget - newlyUnblocked.length);
@@ -1341,9 +1502,11 @@ export async function drainPendingEntraTransitionEffectsWithDb(
     }
 
     // Final activation: promote `pending_reconciliation` link to active ONLY AFTER
-    // all required `'block'` AND `'enable'` effects have completed.
+    // all required `'block'` AND `'enable'` effects have completed and the target
+    // mapping is verified active.
     const promoted = await promotePendingLinkIfReady(knex, {
       tenantId: input.tenantId,
+      managedTenantId: directoryScope.managedTenantId,
       entraTenantId: group.entraTenantId,
       entraObjectId: group.entraObjectId,
       transitionId: scopedTransitionId,
@@ -1351,6 +1514,8 @@ export async function drainPendingEntraTransitionEffectsWithDb(
     });
     if (promoted) {
       linksPromoted += 1;
+    } else if (group.blockEffects.length === 0 && group.enableEffects.length === 0) {
+      batchState?.skipPendingLinkIdentityKeys.add(key);
     }
   }
 
@@ -1363,6 +1528,142 @@ export async function drainPendingEntraTransitionEffectsWithDb(
     blockedByIncompleteBlockPhase,
     outcomes,
   };
+}
+
+/**
+ * Drains pending cross-boundary transition effects for a tenant while strictly
+ * enforcing:
+ *   1. Never holds an open DB transaction while executing any effect handler.
+ *   2. Strict block-before-enable barrier per identity: ALL `'block'` effects
+ *      must reach `status = 'completed'` before any `'enable'` effect executes.
+ *   3. Deferred link activation: a `pending_reconciliation` canonical link is
+ *      promoted to `is_active = true, link_status = 'active'` ONLY AFTER ALL
+ *      required `'block'` AND `'enable'` effects have completed.
+ *   4. Lease-fenced commits: late completion/failure commits after lease loss
+ *      cannot overwrite a newer claim or completed row.
+ *   5. Idempotent deduplicated retries: already-`'completed'` effects are never
+ *      re-executed; failed effects record error/backoff and retry cleanly.
+ *
+ * When `limit` is omitted (or `drainAllBatches: true`), drains in bounded
+ * batches (200 rows per batch by default) until no eligible work remains so
+ * large moves (>200 movers) complete both `'block'` and `'enable'` phases in
+ * one drain invocation without infinite-looping on persistently failing rows.
+ * When an explicit `limit` is passed without `drainAllBatches: true`, runs a
+ * single batch of at most `limit` rows.
+ */
+export async function drainPendingEntraTransitionEffectsWithDb(
+  knex: Knex,
+  input: DrainPendingEntraTransitionEffectsInput
+): Promise<DrainPendingEntraTransitionEffectsResult> {
+  const db = tenantDb(knex, input.tenantId);
+
+  // Intersect (managedTenantId, entraTenantId) upfront so conflicting selectors
+  // scan neither pending effects nor pending links and promote nothing.
+  const directoryScope = await resolveScopedEntraTenantFilter(db, {
+    managedTenantId: input.managedTenantId,
+    entraTenantId: input.entraTenantId,
+  });
+  if (directoryScope.empty) {
+    return {
+      processed: 0,
+      completed: 0,
+      failed: 0,
+      skipped: 0,
+      linksPromoted: 0,
+      blockedByIncompleteBlockPhase: 0,
+      outcomes: [],
+    };
+  }
+
+  const shouldDrainAllBatches =
+    input.drainAllBatches === true ||
+    (input.drainAllBatches !== false && input.limit === undefined);
+  const batchLimit = Math.max(1, Math.min(input.limit ?? 200, 1000));
+
+  if (!shouldDrainAllBatches) {
+    return drainSingleBatchEntraTransitionEffectsWithDb(
+      knex,
+      input,
+      batchLimit,
+      directoryScope
+    );
+  }
+
+  const maxBatches = Math.max(
+    1,
+    Math.min(input.maxBatches ?? DEFAULT_ENTRA_TRANSITION_EFFECT_DRAIN_MAX_BATCHES, 500)
+  );
+  const batchState: SingleBatchDrainState = {
+    excludedEffectIds: new Set<string>(),
+    skipPendingLinkIdentityKeys: new Set<string>(),
+  };
+
+  let processed = 0;
+  let completed = 0;
+  let failed = 0;
+  let skipped = 0;
+  let linksPromoted = 0;
+  let blockedByIncompleteBlockPhase = 0;
+  const outcomes: DrainedEntraTransitionEffectOutcome[] = [];
+
+  for (let batchIndex = 0; batchIndex < maxBatches; batchIndex += 1) {
+    const batch = await drainSingleBatchEntraTransitionEffectsWithDb(
+      knex,
+      input,
+      batchLimit,
+      directoryScope,
+      batchState
+    );
+
+    processed += batch.processed;
+    completed += batch.completed;
+    failed += batch.failed;
+    skipped += batch.skipped;
+    linksPromoted += batch.linksPromoted;
+    blockedByIncompleteBlockPhase += batch.blockedByIncompleteBlockPhase;
+    outcomes.push(...batch.outcomes);
+
+    if (batch.processed === 0 && batch.linksPromoted === 0) {
+      break;
+    }
+  }
+
+  return {
+    processed,
+    completed,
+    failed,
+    skipped,
+    linksPromoted,
+    blockedByIncompleteBlockPhase,
+    outcomes,
+  };
+}
+
+/**
+ * Sync-level bounded-batch transition effect drainer: drains ALL eligible
+ * batches (preserving per-identity block-before-enable ordering across batches)
+ * and re-arms exhausted effects (`retryExhausted: true` by default) once their
+ * cooldown expires so previously exhausted effects remain recoverable by later
+ * sync runs without starving healthy runnable rows.
+ */
+export async function drainAllPendingEntraTransitionEffectsWithDb(
+  knex: Knex,
+  input: DrainPendingEntraTransitionEffectsInput
+): Promise<DrainPendingEntraTransitionEffectsResult> {
+  return drainPendingEntraTransitionEffectsWithDb(knex, {
+    ...input,
+    drainAllBatches: true,
+    retryExhausted: input.retryExhausted ?? true,
+  });
+}
+
+export async function drainAllPendingEntraTransitionEffects(
+  input: DrainPendingEntraTransitionEffectsInput
+): Promise<DrainPendingEntraTransitionEffectsResult> {
+  return runWithTenant(input.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return drainAllPendingEntraTransitionEffectsWithDb(knex, input);
+  });
 }
 
 export async function drainPendingEntraTransitionEffects(
@@ -1421,6 +1722,7 @@ export interface IncompleteEntraTransitionReconciliationSummary {
   readonly syncRunId: string | null;
   readonly payload: Record<string, unknown>;
   readonly blockedByIncompleteBlockPhase: boolean;
+  readonly exhausted: boolean;
   readonly manualReviewRequired: boolean;
   readonly nextAttemptAt: string | null;
   readonly lastAttemptedAt: string | null;
@@ -1533,6 +1835,13 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
   if (scopedTransitionId) {
     query.andWhere('e.transition_id', scopedTransitionId);
   }
+  if (typeof query.orderByRaw === 'function') {
+    // Surface exhausted incomplete effects ahead of healthy retrying work so
+    // operator attention items are never buried behind normal backlog.
+    query.orderByRaw(
+      `CASE WHEN e.status IN ('pending', 'in_progress', 'failed') AND e.max_attempts > 0 AND e.attempt_count >= e.max_attempts THEN 0 ELSE 1 END ASC`
+    );
+  }
   if (typeof query.orderBy === 'function') {
     query.orderBy('e.created_at', 'desc').orderBy('e.effect_id', 'asc');
   }
@@ -1604,6 +1913,11 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
     const entraObjectId = String(row.entra_object_id);
     const identityKey = `${normalizeEntraId(entraTenantId) ?? entraTenantId}|${normalizeEntraId(entraObjectId) ?? entraObjectId}`;
     const phase = String(row.phase) as EntraTransitionEffectPhase;
+    const status = String(row.status) as EntraTransitionEffectStatus;
+    const attemptCount = Number(row.attempt_count ?? 0);
+    const maxAttempts = Number(row.max_attempts ?? DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_ATTEMPTS);
+    const isIncomplete = status === 'pending' || status === 'in_progress' || status === 'failed';
+    const exhausted = isIncomplete && maxAttempts > 0 && attemptCount >= maxAttempts;
 
     return {
       effectId: String(row.effect_id),
@@ -1620,9 +1934,9 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
       entraObjectId,
       phase,
       effectType: String(row.effect_type),
-      status: String(row.status) as EntraTransitionEffectStatus,
-      attemptCount: Number(row.attempt_count ?? 0),
-      maxAttempts: Number(row.max_attempts ?? DEFAULT_ENTRA_TRANSITION_EFFECT_MAX_ATTEMPTS),
+      status,
+      attemptCount,
+      maxAttempts,
       lastError: row.last_error ? String(row.last_error) : null,
       lastErrorCode: row.last_error_code ? String(row.last_error_code) : null,
       sourceClientId: row.source_client_id ? String(row.source_client_id) : null,
@@ -1641,7 +1955,8 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
       payload: normalizeJsonbObject(row.payload),
       blockedByIncompleteBlockPhase:
         phase === 'enable' && identitiesWithUnfinishedBlock.has(identityKey),
-      manualReviewRequired: false,
+      exhausted,
+      manualReviewRequired: exhausted,
       nextAttemptAt: toIsoOrNull(row.next_attempt_at),
       lastAttemptedAt: toIsoOrNull(row.last_attempted_at),
       createdAt: toIsoOrNull(row.created_at) ?? new Date().toISOString(),
@@ -1813,6 +2128,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
           syncRunId: null,
           payload: { reason: 'pending_link_promotion' },
           blockedByIncompleteBlockPhase: false,
+          exhausted: false,
           manualReviewRequired: false,
           nextAttemptAt: null,
           lastAttemptedAt: null,
@@ -2047,6 +2363,7 @@ export async function listIncompleteEntraTransitionReconciliationsWithDb(
         syncRunId: reviewRow.sync_run_id ? String(reviewRow.sync_run_id) : null,
         payload: mergedPayload,
         blockedByIncompleteBlockPhase: false,
+        exhausted: false,
         manualReviewRequired: true,
         nextAttemptAt: null,
         lastAttemptedAt: null,

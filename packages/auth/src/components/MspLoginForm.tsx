@@ -66,7 +66,7 @@ export default function MspLoginForm({
   const updateForm = useRegisterUIComponent<FormComponent>({
     id: 'msp-login-form',
     type: 'form',
-    label: 'MSP Login'
+    label: 'MSP login'
   });
 
   const persistRememberedEmail = async () => {
@@ -134,8 +134,8 @@ export default function MspLoginForm({
         // attempt, so the captcha challenge is left alone.
         onError({
           type: 'error',
-          title: t('signIn.errors.ssoRequiredTitle', 'Single Sign-On Required'),
-          message: t('signIn.errors.ssoRequiredMessage', 'Your organization requires single sign-on. Use one of the single sign-on options below to sign in.')
+          title: t('signIn.errors.ssoRequiredTitle', 'Single sign-on required'),
+          message: t('signIn.errors.ssoRequiredMessage', 'Your organization requires single sign-on. Use one of the single sign-on options to sign in.')
         });
       } else if (result?.code === 'CAPTCHA_REQUIRED') {
         await captcha.requireCaptcha();
@@ -143,7 +143,7 @@ export default function MspLoginForm({
       } else if (result?.code === 'RATE_LIMITED') {
         onError({
           type: 'error',
-          title: t('signIn.errors.rateLimitedTitle', 'Too Many Attempts'),
+          title: t('signIn.errors.rateLimitedTitle', 'Too many attempts'),
           message: t('signIn.errors.rateLimitedMessage', 'Too many failed sign-in attempts. Please wait a few minutes before trying again.')
         });
       } else if (result?.code === 'TENANT_REQUIRED') {
@@ -158,7 +158,7 @@ export default function MspLoginForm({
         }
         onError({
           type: 'error',
-          title: t('signIn.errors.failedTitle', 'Sign-in Failed'),
+          title: t('signIn.errors.failedTitle', 'Sign-in failed'),
           message: t('signIn.errors.failedMessage', 'Invalid email or password. Please try again.')
         });
       } else if (result?.url) {

@@ -6,6 +6,7 @@
  * Legacy client.ts exports are maintained for backward compatibility.
  */
 
+import { INVOICE_COPY_RECIPIENT_LIMIT } from '@alga-psa/shared/billingClients/invoiceCopyRecipientRules';
 import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { z } from 'zod';
 import { normalizeLocale } from '@alga-psa/core/i18n/config';
@@ -394,11 +395,52 @@ export const clientBillingProfileResponseSchema = z.object({
   billing_cycle: z.string().nullable(),
   payment_terms: z.string().nullable(),
   preferred_payment_method: z.string().nullable(),
+  no_invoice_copies: z.boolean(),
   created_at: z.string().nullable(),
   updated_at: z.string().nullable()
 });
 
 export type ClientBillingProfileResponse = z.infer<typeof clientBillingProfileResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Invoice copy recipients
+// ---------------------------------------------------------------------------
+
+/** One person to copy: a contact, optionally at one of their additional addresses, or a plain address. */
+export const invoiceCopyRecipientInputSchema = z.object({
+  contact_name_id: uuidSchema.optional(),
+  contact_email_address: z.string().nullable().optional(),
+  email: z.string().optional(),
+  name: z.string().nullable().optional()
+}).strict();
+
+/** PUT replaces the whole list. Strict, so `no_copies` on the client's own list is refused, not ignored. */
+export const setInvoiceCopyRecipientsSchema = z.object({
+  recipients: z.array(invoiceCopyRecipientInputSchema).max(INVOICE_COPY_RECIPIENT_LIMIT)
+}).strict();
+
+export const setBillingProfileInvoiceCopyRecipientsSchema = setInvoiceCopyRecipientsSchema.extend({
+  no_copies: z.boolean().optional()
+});
+
+export const invoiceCopyRecipientsResponseSchema = z.object({
+  recipients: z.array(z.object({
+    recipient_id: uuidSchema,
+    contact_name_id: uuidSchema.nullable(),
+    contact_email_address: z.string().nullable(),
+    name: z.string().nullable(),
+    email: z.string().nullable(),
+    status: z.enum(['send', 'skipped']),
+    skip_reason: z.enum(['inactive_contact', 'invalid_email', 'contact_not_on_client', 'address_removed', 'duplicate']).nullable()
+  }))
+});
+
+export const billingProfileInvoiceCopyRecipientsResponseSchema = invoiceCopyRecipientsResponseSchema.extend({
+  no_copies: z.boolean()
+});
+
+export type InvoiceCopyRecipientsResponse = z.infer<typeof invoiceCopyRecipientsResponseSchema>;
+export type BillingProfileInvoiceCopyRecipientsResponse = z.infer<typeof billingProfileInvoiceCopyRecipientsResponseSchema>;
 
 export type ClientMergePreviewRequest = z.infer<typeof clientMergePreviewRequestSchema>;
 export type ClientMergeRequest = z.infer<typeof clientMergeRequestSchema>;

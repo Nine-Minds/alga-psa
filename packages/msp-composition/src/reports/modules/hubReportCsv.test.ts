@@ -173,11 +173,11 @@ describe('contract reports CSV', () => {
   it('exports the summary in major units plus all four tables', () => {
     const csv = toCsv(buildContractReportsCsv(data, t));
 
-    expect(csv).toContain('Active Contracts,7');
-    expect(csv).toContain('Renewal Decisions Due,2');
+    expect(csv).toContain('Active contracts,7');
+    expect(csv).toContain('Renewal decisions due,2');
     // Minor units are converted once, in the builder, so the file matches the screen.
     expect(csv).toContain('Fixed MRR (USD),4500');
-    expect(csv).toContain('YTD Revenue (USD),12000');
+    expect(csv).toContain('YTD revenue (USD),12000');
     expect(csv).toContain('Managed Care,Acme,USD,2500,Fixed,9000,Active');
     expect(csv).toContain('Backup Plus,Globex,2027-01-31,57,USD,800,Fixed');
     expect(csv).toContain('Block 20,Acme,20,13,7,65,0');

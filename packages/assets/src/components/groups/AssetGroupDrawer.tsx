@@ -28,6 +28,7 @@ import { isAssetActionError, assetActionErrorMessage } from '../../actions/asset
 import { getAsset } from '../../actions/assetActions';
 import { getClientContactsForAssets, getClientLocationsForAssets } from '../../actions/clientLookupActions';
 import { ClientAssetMultiSelect } from '../ClientAssetMultiSelect';
+import { useAssetTypeLabel } from '../shared/useAssetTypeOptions';
 import { formatClientLocation } from '../../lib/formatClientLocation';
 import { matchAssetCacheKeys } from '../../lib/assetCacheKeys';
 
@@ -50,6 +51,7 @@ export function AssetGroupDrawer({
   const { t } = useTranslation('msp/assets');
   const { mutate } = useSWRConfig();
   const [group, setGroup] = useState<AssetGroup | null>(null);
+  const typeLabel = useAssetTypeLabel((group?.members ?? []).map((member) => member.asset_type));
   const [loadingGroup, setLoadingGroup] = useState(true);
   const [name, setName] = useState('');
   const [contacts, setContacts] = useState<IContact[]>([]);
@@ -121,7 +123,7 @@ export function AssetGroupDrawer({
       <div id="asset-group-drawer" className="p-6 text-sm text-[rgb(var(--color-text-500))]" role="status">
         {loadingGroup
           ? t('common.states.loading', { defaultValue: 'Loading...' })
-          : t('errors.permissions.readAssets', { defaultValue: 'You do not have permission to view this group.' })}
+          : t('errors.permissions.readAssets', { defaultValue: 'Permission denied: Cannot read assets' })}
       </div>
     );
   }
@@ -313,7 +315,7 @@ export function AssetGroupDrawer({
                 {member.asset_name}
               </Link>
               <span className="flex items-center gap-2">
-                <span className="text-xs text-[rgb(var(--color-text-500))]">{member.asset_type}</span>
+                <span className="text-xs text-[rgb(var(--color-text-500))]">{typeLabel(member.asset_type)}</span>
                 <Button
                   id={`asset-group-remove-member-${member.asset_id}`}
                   variant="ghost"

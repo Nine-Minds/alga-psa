@@ -148,14 +148,21 @@ describe('addClientTicketComment response source metadata', () => {
               return { select: async () => [] };
             }
 
+            // The contact is in no contact group.
+            if (table === 'client_portal_visibility_group_contacts as cvgc') {
+              const query: any = { join: () => query, where: () => query, select: () => query, orderBy: async () => [] };
+              return query;
+            }
+
             if (table === 'contacts') {
               return {
                 where: () => ({
                   first: async () => ({
                     contact_name_id: 'contact-1',
                     client_id: 'client-1',
-                    portal_visibility_group_id: null,
                   }),
+                  // Nobody reports to the contact.
+                  whereNotNull: () => ({ select: async () => [] }),
                 }),
               };
             }
@@ -266,14 +273,21 @@ describe('addClientTicketComment response source metadata', () => {
               return { select: async () => [] };
             }
 
+            // The contact is in no contact group.
+            if (table === 'client_portal_visibility_group_contacts as cvgc') {
+              const query: any = { join: () => query, where: () => query, select: () => query, orderBy: async () => [] };
+              return query;
+            }
+
             if (table === 'contacts') {
               return {
                 where: () => ({
                   first: async () => ({
                     contact_name_id: 'contact-1',
                     client_id: 'client-1',
-                    portal_visibility_group_id: null,
                   }),
+                  // Nobody reports to the contact.
+                  whereNotNull: () => ({ select: async () => [] }),
                 }),
               };
             }
@@ -373,14 +387,21 @@ describe('addClientTicketComment response source metadata', () => {
               return { select: async () => [] };
             }
 
+            // The contact is in no contact group.
+            if (table === 'client_portal_visibility_group_contacts as cvgc') {
+              const query: any = { join: () => query, where: () => query, select: () => query, orderBy: async () => [] };
+              return query;
+            }
+
             if (table === 'contacts') {
               return {
                 where: () => ({
                   first: async () => ({
                     contact_name_id: 'contact-1',
                     client_id: 'client-1',
-                    portal_visibility_group_id: null,
                   }),
+                  // Nobody reports to the contact.
+                  whereNotNull: () => ({ select: async () => [] }),
                 }),
               };
             }
@@ -409,6 +430,7 @@ describe('addClientTicketComment response source metadata', () => {
                     // Ownership lookup: comment_id + user_id + visibility guards
                     const ownershipBuilder: any = {
                       whereNull: vi.fn(() => ownershipBuilder),
+                      whereRaw: vi.fn(() => ownershipBuilder),
                       first: vi.fn().mockResolvedValue({
                         comment_id: 'comment-1',
                         ticket_id: TICKET_1,

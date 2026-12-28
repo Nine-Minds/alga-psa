@@ -67,7 +67,7 @@ export function TaskInbox({ className = '' }: TaskInboxProps) {
           {selectedTaskId && (
             <BackNav id="back-to-task-list" onBack={() => setSelectedTaskId(null)} backTo="tasks" />
           )}
-          <h1 className="text-2xl font-bold">{t('taskInbox.title', { defaultValue: 'Task Inbox' })}</h1>
+          <h1 className="text-2xl font-bold">{t('taskInbox.title', { defaultValue: 'Task inbox' })}</h1>
         </div>
         
         {selectedTaskId ? (
@@ -91,7 +91,7 @@ export function TaskInbox({ className = '' }: TaskInboxProps) {
                   {t('taskInbox.tabs.completed', { defaultValue: 'Completed' })}
                 </TabsTrigger>
                 <TabsTrigger value="all">
-                  {t('taskInbox.tabs.all', { defaultValue: 'All Tasks' })}
+                  {t('taskInbox.tabs.all', { defaultValue: 'All tasks' })}
                 </TabsTrigger>
               </TabsList>
             </Tabs>
