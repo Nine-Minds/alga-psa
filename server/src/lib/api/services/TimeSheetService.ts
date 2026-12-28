@@ -223,6 +223,8 @@ export class TimeSheetService extends BaseService<any> {
   private toApiTimeSheetRow(row: any): any {
     if (!row) return row;
     const out = { ...row };
+    // The legacy column can still exist for rolling upgrades. Details attach history separately.
+    delete out.notes;
     if ('period_start' in out && out.period_start != null) out.period_start = formatDbDate(out.period_start);
     if ('period_end' in out && out.period_end != null) out.period_end = formatDbDate(out.period_end);
     for (const key of ['total_hours', 'billable_hours', 'entry_count'] as const) {
@@ -466,7 +468,7 @@ export class TimeSheetService extends BaseService<any> {
 
   async update(id: string, data: UpdateTimeSheetData, context: ServiceContext): Promise<any> {
     // approval_status is derived state: a supplied status is a *request* for a transition, never a column write.
-    const { approval_status: requestedStatus, change_reason, detailed_feedback, ...fields } = data;
+    const { approval_status: requestedStatus, change_reason, detailed_feedback } = data;
 
     // Allow an external time source to own the record before looking it up in the native store. In particular,
     // a delegated DRAFT update may legitimately refer to an id that does not exist in the native time_sheets table.
@@ -500,14 +502,7 @@ export class TimeSheetService extends BaseService<any> {
           throw new ConflictError('Cannot modify approved time sheets');
         }
   
-        // time_sheets has no updated_at column: write only the caller's fields.
-        if (Object.keys(fields).length > 0) {
-          await this.buildTenantScopedQuery(trx, context)
-            .where({ [this.primaryKey]: id })
-            .update(fields);
-        }
-
-        // Same transaction, after the field write: a refused transition rolls the other fields back too.
+        // The update request only carries transition inputs. The transition owns all native writes.
         if (requestedStatus !== undefined && requestedStatus !== existing.approval_status) {
           await transitionTimeSheet(trx, existing, requestedStatus, context, {
             change_reason,

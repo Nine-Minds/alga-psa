@@ -15,6 +15,9 @@ export async function register() {
       console.error('Failed to register the billing catalog context loader:', error);
     }
 
+    const { registerEmailConversationKindAtBoot } = await import('./lib/conversations/emailConversationBoot');
+    await registerEmailConversationKindAtBoot();
+
     try {
       const { initializeTelemetry } = await import('./lib/telemetry/initialization');
       await initializeTelemetry();

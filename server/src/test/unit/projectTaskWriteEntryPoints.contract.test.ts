@@ -1,6 +1,7 @@
 /**
  * A project task changes through one module, shared/lib/projects/projectTaskWriteCore.ts, because that is where the
  * change is announced. A write that goes around it is invisible to webhooks, workflows, search and trackers.
+ * The same holds for the items of a task's checklist.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -20,35 +21,41 @@ const DERIVED_WRITERS: Record<string, string> = {
 const ENTRY_POINTS: Record<string, string[]> = {
   'packages/projects/src/actions/projectTaskActions.ts': [
     'createProjectTask', 'moveProjectTaskStatus', 'moveProjectTaskToPhase', 'assignProjectTask', 'deleteProjectTasks',
-    'reorderProjectTask', 'reorderProjectTasksByWbs',
+    'reorderProjectTask', 'reorderProjectTasksByWbs', 'saveProjectTaskChecklist', 'addProjectTaskChecklistItems',
+    'updateProjectTaskChecklistItem', 'deleteProjectTaskChecklistItem',
   ],
   'packages/projects/src/models/projectTask.ts': ['createProjectTask', 'updateProjectTask'],
   'packages/projects/src/models/project.ts': ['deleteProjectTasks', 'updateProjectTask', 'remapProjectTaskStatuses'],
   'packages/projects/src/actions/projectTaskStatusActions.ts': ['remapProjectTaskStatuses'],
-  'packages/projects/src/services/applyProjectTemplate.ts': ['createProjectTask'],
+  'packages/projects/src/services/applyProjectTemplate.ts': ['createProjectTask', 'addProjectTaskChecklistItems'],
   'packages/projects/src/lib/recordsImport/projectTaskRowImporter.ts': ['createProjectTask'],
   'packages/projects/src/actions/inboundActions.ts': ['createProjectTask', 'moveProjectTaskStatus'],
   'packages/user-activities/src/actions/activityStatusActions.ts': ['moveProjectTaskStatus', 'updateProjectTask'],
   'packages/scheduling/src/lib/timeEntryWriteCore.ts': ['applySystemTaskPatch'],
   'packages/users/src/actions/user-actions/userActions.ts': ['applySystemTaskPatch'],
-  'packages/billing/src/models/service.ts': ['applySystemTaskPatch'],
-  'packages/billing/src/actions/serviceActions.ts': ['applySystemTaskPatch'],
-  'server/src/lib/api/services/ProjectService.ts': ['createProjectTask', 'updateProjectTask', 'deleteProjectTasks'],
+  'shared/billingClients/services.ts': ['applySystemTaskPatch'],
+  'server/src/lib/api/services/ProjectService.ts': [
+    'createProjectTask', 'updateProjectTask', 'deleteProjectTasks', 'addProjectTaskChecklistItems', 'updateProjectTaskChecklistItem',
+    'deleteProjectTaskChecklistItem',
+  ],
   'shared/workflow/runtime/actions/businessOperations/projects.ts': [
     'createProjectTask', 'updateProjectTask', 'moveProjectTaskToPhase', 'assignProjectTask', 'deleteProjectTasks',
+    'addProjectTaskChecklistItems',
   ],
   'shared/workflow/runtime/actions/businessOperations/timeDomain.ts': ['applySystemTaskPatch'],
 };
 
-/** These reach the core through ProjectTaskModel, which only delegates to it. */
+/** These reach the core through the project task model or shared catalog deletion. */
 const MODEL_ENTRY_POINTS: Record<string, string> = {
   'packages/projects/src/actions/projectTaskActions.ts': 'ProjectTaskModel.updateTask(',
   'server/src/lib/co-managed/editProjectTask.ts': 'ProjectTaskModel.updateTask(',
+  'packages/billing/src/models/service.ts': 'deleteServiceWithValidation(',
+  'packages/billing/src/actions/serviceActions.ts': 'deleteServiceWithValidation(',
 };
 
 const TASK_EVENTS = 'shared/lib/projects/projectTaskEvents.ts';
 /** A caller of the core that also publishes one of these announces its change twice. */
-const PUBLISHES_TASK_CHANGE = /eventType:\s*['"`]PROJECT_TASK_(?:CREATED|UPDATED|DELETED|ASSIGNED|UNASSIGNED|STATUS_CHANGED|COMPLETED)['"`]/;
+const PUBLISHES_TASK_CHANGE = /eventType:\s*['"`]PROJECT_TASK_(?:CREATED|UPDATED|DELETED|ASSIGNED|UNASSIGNED|STATUS_CHANGED|COMPLETED|CHECKLIST_UPDATED)['"`]/;
 /** Tags live in their own tables, so the core never sees them change. */
 const OTHER_PUBLISHERS = new Set(['packages/tags/src/actions/tagActions.ts']);
 
@@ -66,22 +73,22 @@ function* sourceFiles(directory: string): Generator<string> {
 }
 
 /** Lines on which a statement that names the table also writes. */
-function directTaskWrites(source: string): number[] {
+function directTaskWrites(source: string, table = 'project_tasks'): number[] {
   const lineOf = (index: number) => source.slice(0, index).split('\n').length;
   const lines: number[] = [];
-  for (const match of source.matchAll(/project_tasks(?:\s+as\s+\w+)?['"`]/g)) {
+  for (const match of source.matchAll(new RegExp(`${table}(?:\\s+as\\s+\\w+)?['"\`]`, 'g'))) {
     const end = source.indexOf(';', match.index);
     const statement = source.slice(match.index, end === -1 ? undefined : end);
     if (/\.\s*(?:insert|update|upsert|del|delete|merge|increment|decrement)\s*\(/.test(statement)) lines.push(lineOf(match.index));
   }
-  for (const match of source.matchAll(/\b(?:UPDATE|INSERT\s+INTO|DELETE\s+FROM)\s+"?project_tasks\b/gi)) lines.push(lineOf(match.index));
+  for (const match of source.matchAll(new RegExp(`\\b(?:UPDATE|INSERT\\s+INTO|DELETE\\s+FROM)\\s+"?${table}\\b`, 'gi'))) lines.push(lineOf(match.index));
   return lines;
 }
 
 /** Writes that queue task events: the core, and what carries it into a caller's transaction. */
 const QUEUES_TASK_EVENTS = new RegExp(`\\b(?:${[
   ...new Set(Object.values(ENTRY_POINTS).flat()),
-  'ProjectTaskModel\\.(?:addTask|updateTask)', 'applyProjectTemplate', 'persistTimeEntry', 'logSession', 'createWorkflowTimeEntry',
+  'ProjectTaskModel\\.(?:addTask|updateTask)', 'applyProjectTemplate', 'deleteServiceWithValidation', 'persistTimeEntry', 'logSession', 'createWorkflowTimeEntry',
 ].join('|')})\\(`);
 
 /**
@@ -129,6 +136,21 @@ describe('project task writes', () => {
     expect(offenders, `write project_tasks through ${CORE}`).toEqual([]);
   });
 
+  it('go through the shared core for checklist items too', { timeout: 120_000 }, () => {
+    expect(directTaskWrites(read(CORE), 'task_checklist_items')).not.toEqual([]);
+    const offenders: string[] = [];
+    for (const root of ['packages', 'server/src', 'shared', 'ee', 'services']) {
+      for (const file of sourceFiles(path.join(repoRoot, root))) {
+        const relative = path.relative(repoRoot, file).split(path.sep).join('/');
+        if (relative === CORE) continue;
+        const source = readFileSync(file, 'utf8');
+        if (!source.includes('task_checklist_items')) continue;
+        offenders.push(...directTaskWrites(source, 'task_checklist_items').map((line) => `${relative}:${line}`));
+      }
+    }
+    expect(offenders, `write task_checklist_items through ${CORE}`).toEqual([]);
+  });
+
   it('are announced by the core alone', { timeout: 120_000 }, () => {
     expect(read(TASK_EVENTS)).toMatch(PUBLISHES_TASK_CHANGE);
     const offenders: string[] = [];
@@ -163,7 +185,7 @@ describe('project task writes', () => {
     for (const name of functions) expect(source, name).toContain(`${name}(`);
   });
 
-  it.each(Object.entries(MODEL_ENTRY_POINTS))('%s calls the model that delegates to the core', (file, call) => {
+  it.each(Object.entries(MODEL_ENTRY_POINTS))('%s delegates to a caller of the core', (file, call) => {
     expect(read(file)).toContain(call);
   });
 

@@ -146,6 +146,7 @@
     "printOptions": "Opcje drukowania",
     "resetPrintOptions": "Resetuj opcje drukowania",
     "share": "Udostępnij",
+    "moreActions": "Więcej akcji",
     "done": "Gotowe",
     "continue": "Kontynuuj",
     "printSelected": "Drukuj zaznaczone ({{count}})",
@@ -1799,7 +1800,8 @@
       "returnLink": "Wróć do AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Przeglądaj aktywność wychodzących wiadomości email i rozwiązuj problemy z dostarczaniem powiadomień."
+      "emailLogs": "Przeglądaj aktywność wychodzących wiadomości email i rozwiązuj problemy z dostarczaniem powiadomień.",
+      "accountManagement": "Zarządzaj planem, licencjami, dodatkami i danymi płatności."
     }
   },
   "feedback": {

@@ -25,7 +25,7 @@ export default async function MyServiceRequestsPage() {
     submitted_at:
       submission.submitted_at instanceof Date
         ? submission.submitted_at.toISOString()
-        : String(submission.submitted_at),
+        : submission.submitted_at,
     created_ticket_id: submission.created_ticket_id,
     ticket_number: submission.ticket_number,
   }));
@@ -51,6 +51,7 @@ export default async function MyServiceRequestsPage() {
           rows={rows}
           labels={{
             request: t('myRequests.columns.request'),
+            unnamedRequest: t('myRequests.unnamedRequest'),
             submitted: t('myRequests.columns.submitted'),
             status: t('myRequests.columns.status'),
             ticket: t('myRequests.columns.ticket', 'Ticket'),

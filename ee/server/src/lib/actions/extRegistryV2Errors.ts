@@ -9,3 +9,14 @@ export class ExtensionUpdateBlockedError extends Error {
   }
 }
 
+/** The tenant holds no copy of the package this version runs from. */
+export const EXTENSION_BUNDLE_NOT_AVAILABLE_CODE = 'EXTENSION_BUNDLE_NOT_AVAILABLE';
+/** Storage could not be asked whether the tenant holds a copy. */
+export const EXTENSION_BUNDLE_CHECK_FAILED_CODE = 'EXTENSION_BUNDLE_CHECK_FAILED';
+
+/** HTTP status for a refusal over the package of a version; undefined for any other outcome. */
+export function bundleRefusalStatus(code: string | undefined): 409 | 503 | undefined {
+  if (code === EXTENSION_BUNDLE_NOT_AVAILABLE_CODE) return 409;
+  if (code === EXTENSION_BUNDLE_CHECK_FAILED_CODE) return 503;
+  return undefined;
+}

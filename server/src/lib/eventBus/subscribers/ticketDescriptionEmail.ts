@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
@@ -48,6 +49,7 @@ export async function resolveTicketRawDescription(
       .table('comments')
       .select('note')
       .where({ ticket_id: ticket.ticket_id })
+      .whereRaw('?', [mainStreamCommentSql(commentFallback.db, 'comments')])
       .orderBy('created_at', 'asc')
       .first();
     if (descriptionComment?.note) {

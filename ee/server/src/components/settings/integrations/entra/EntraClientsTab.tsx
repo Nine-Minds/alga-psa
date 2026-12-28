@@ -20,6 +20,11 @@ import {
 } from '@alga-psa/integrations/actions';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { ContactPreflightReport } from './ContactPreflightReport';
+import {
+  EntraMappingUnmapDialog,
+  type EntraMappingLifecycleTarget,
+} from './EntraMappingUnmapDialog';
+import { EntraMappingRemapDialog } from './EntraMappingRemapDialog';
 
 /** Two hundred mapped clients is a real number; ten rows a page is the app default. */
 const CLIENTS_PAGE_SIZE = 10;
@@ -41,13 +46,73 @@ import { ManagedTenantUserFilterPanel } from './ManagedTenantUserFilterPanel';
 interface EntraClientsTabProps {
   mappings: EntraConfirmedMapping[];
   loading: boolean;
+  sharedDirectoryWrites?: boolean;
   onChanged: () => void | Promise<void>;
   /** Where a tenant with nothing mapped has to go next. */
   onOpenConnection?: () => void;
 }
 
-function clientLabel(mapping: EntraConfirmedMapping): string {
-  return mapping.clientName || mapping.displayName || mapping.primaryDomain || mapping.entraTenantId;
+function clientLabel(mapping: EntraConfirmedMapping, unnamedFallback: string): string {
+  return mapping.clientName || mapping.displayName || mapping.primaryDomain || unnamedFallback;
+}
+
+function summarizePartitionCriteria(
+  mapping: EntraConfirmedMapping,
+  t: (key: string, options?: Record<string, unknown>) => string
+): string[] {
+  const criteria = mapping.partitionCriteria;
+  if (!criteria) return [];
+  const parts: string[] = [];
+  if (criteria.groupIds?.length) {
+    parts.push(
+      criteria.groupIds.length === 1
+        ? t('integrations.entra.sharedDirectory.ruleSummary.groupOne')
+        : t('integrations.entra.sharedDirectory.ruleSummary.groupMany', {
+            count: criteria.groupIds.length,
+          })
+    );
+  }
+  if (criteria.emailDomains?.length) {
+    parts.push(
+      t('integrations.entra.sharedDirectory.ruleSummary.emailDomains', {
+        values: criteria.emailDomains.join(', '),
+      })
+    );
+  }
+  if (criteria.upnSuffixes?.length) {
+    parts.push(
+      t('integrations.entra.sharedDirectory.ruleSummary.upnSuffixes', {
+        values: criteria.upnSuffixes.join(', '),
+      })
+    );
+  }
+  if (criteria.companyNames?.length) {
+    parts.push(
+      t('integrations.entra.sharedDirectory.ruleSummary.companyNames', {
+        values: criteria.companyNames.join(', '),
+      })
+    );
+  }
+  if (criteria.departments?.length) {
+    parts.push(
+      t('integrations.entra.sharedDirectory.ruleSummary.departments', {
+        values: criteria.departments.join(', '),
+      })
+    );
+  }
+  return parts;
+}
+
+function toLifecycleTarget(mapping: EntraConfirmedMapping): EntraMappingLifecycleTarget {
+  return {
+    mappingId: mapping.mappingId || '',
+    managedTenantId: mapping.managedTenantId,
+    clientId: mapping.clientId,
+    clientName: mapping.clientName,
+    displayName: mapping.displayName,
+    primaryDomain: mapping.primaryDomain,
+    revision: mapping.revision,
+  };
 }
 
 /**
@@ -60,10 +125,12 @@ function clientLabel(mapping: EntraConfirmedMapping): string {
 export function EntraClientsTab({
   mappings,
   loading,
+  sharedDirectoryWrites = false,
   onChanged,
   onOpenConnection,
 }: EntraClientsTabProps): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
+  const unnamedDirectoryLabel = t('integrations.entra.tenantMapping.unnamedDirectory');
   const [search, setSearch] = React.useState('');
   const [filter, setFilter] = React.useState<EntraClientFilter>('all');
   const [expanded, setExpanded] = React.useState<string | null>(null);
@@ -78,8 +145,40 @@ export function EntraClientsTab({
   );
   const [previewByRow, setPreviewByRow] = React.useState<Record<string, EntraPreflightResponse>>({});
   const [unlinkTarget, setUnlinkTarget] = React.useState<EntraConfirmedMapping | null>(null);
+  const [remapTarget, setRemapTarget] = React.useState<EntraConfirmedMapping | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [message, setMessage] = React.useState<string | null>(null);
+
+  const managedTenantCounts = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const mapping of mappings) {
+      counts.set(mapping.managedTenantId, (counts.get(mapping.managedTenantId) ?? 0) + 1);
+    }
+    return counts;
+  }, [mappings]);
+
+  const isSharedManagedTenant = React.useCallback(
+    (managedTenantId: string) => (managedTenantCounts.get(managedTenantId) ?? 0) > 1,
+    [managedTenantCounts]
+  );
+
+  const getRowKey = React.useCallback(
+    (mapping: EntraConfirmedMapping): string =>
+      isSharedManagedTenant(mapping.managedTenantId)
+        ? `${mapping.managedTenantId}-${mapping.mappingId || mapping.clientId}`
+        : mapping.managedTenantId,
+    [isSharedManagedTenant]
+  );
+
+  const siblingClientIdsByManagedTenant = React.useMemo(() => {
+    const byManagedTenant = new Map<string, string[]>();
+    for (const mapping of mappings) {
+      const list = byManagedTenant.get(mapping.managedTenantId) ?? [];
+      list.push(mapping.clientId);
+      byManagedTenant.set(mapping.managedTenantId, list);
+    }
+    return byManagedTenant;
+  }, [mappings]);
 
   const filterCounts = countEntraClientsByFilter(mappings);
   const visible = sortEntraClientsWorstFirst(
@@ -88,7 +187,7 @@ export function EntraClientsTab({
       .filter((mapping) => {
         const needle = search.trim().toLowerCase();
         if (!needle) return true;
-        return [mapping.clientName, mapping.displayName, mapping.primaryDomain, mapping.entraTenantId]
+        return [mapping.clientName, mapping.displayName, mapping.primaryDomain]
           .filter(Boolean)
           .some((value) => String(value).toLowerCase().includes(needle));
       })
@@ -100,49 +199,58 @@ export function EntraClientsTab({
    * client's user count costs, and the row says so while it runs.
    */
   const runPreview = React.useCallback(async (mapping: EntraConfirmedMapping) => {
-    setBusyRow({ id: mapping.managedTenantId, action: 'preview' });
+    const key = getRowKey(mapping);
+    setBusyRow({ id: key, action: 'preview' });
     // Expand first, so the spinner appears where the report will.
-    setExpanded(mapping.managedTenantId);
+    setExpanded(key);
     setError(null);
     setMessage(null);
     try {
-      const result = await runEntraPreflight({ managedTenantId: mapping.managedTenantId });
+      const scopeByClient =
+        sharedDirectoryWrites || isSharedManagedTenant(mapping.managedTenantId);
+      const result = await runEntraPreflight(
+        scopeByClient
+          ? { managedTenantId: mapping.managedTenantId, clientId: mapping.clientId }
+          : { managedTenantId: mapping.managedTenantId }
+      );
       if ('error' in result) {
         setError(result.error || t('integrations.entra.pilot.errors.preflightFailed'));
         // Nothing to show, so do not leave an empty panel hanging open.
         setExpanded((current) =>
-          current === mapping.managedTenantId && !previewByRow[mapping.managedTenantId]
+          current === key && !previewByRow[key]
             ? null
             : current
         );
         return;
       }
       if (result.data) {
-        setPreviewByRow((current) => ({ ...current, [mapping.managedTenantId]: result.data! }));
+        setPreviewByRow((current) => ({ ...current, [key]: result.data! }));
       }
     } finally {
       setBusyRow(null);
     }
-  }, [previewByRow, t]);
+  }, [getRowKey, isSharedManagedTenant, previewByRow, sharedDirectoryWrites, t]);
 
   const handlePreview = React.useCallback(async (mapping: EntraConfirmedMapping) => {
+    const key = getRowKey(mapping);
     // Preview was write-only: the cache it filled was never read, so a second
     // click re-ran a Graph round trip and inserted another preflight row into
     // run history, and the expanded panel had no way to close. It toggles now,
     // and the panel carries "Check again" for a deliberate re-run.
-    if (expanded === mapping.managedTenantId) {
+    if (expanded === key) {
       setExpanded(null);
       return;
     }
-    if (previewByRow[mapping.managedTenantId]) {
-      setExpanded(mapping.managedTenantId);
+    if (previewByRow[key]) {
+      setExpanded(key);
       return;
     }
     await runPreview(mapping);
-  }, [expanded, previewByRow, runPreview]);
+  }, [expanded, getRowKey, previewByRow, runPreview]);
 
   const handleSync = React.useCallback(async (mapping: EntraConfirmedMapping) => {
-    setBusyRow({ id: mapping.managedTenantId, action: 'sync' });
+    const key = getRowKey(mapping);
+    setBusyRow({ id: key, action: 'sync' });
     setError(null);
     setMessage(null);
     try {
@@ -150,6 +258,7 @@ export function EntraClientsTab({
         scope: 'single-client',
         clientId: mapping.clientId,
         managedTenantId: mapping.managedTenantId,
+        ...(mapping.mappingId ? { mappingId: mapping.mappingId } : {}),
       });
       if ('error' in result) {
         setError(result.error || t('integrations.entra.pilot.errors.syncFailed'));
@@ -159,14 +268,18 @@ export function EntraClientsTab({
         setError(t('integrations.entra.console.errors.syncNotStarted'));
         return;
       }
-      setMessage(t('integrations.entra.pilot.started', { client: clientLabel(mapping) }));
+      setMessage(
+        t('integrations.entra.pilot.started', {
+          client: clientLabel(mapping, unnamedDirectoryLabel),
+        })
+      );
       // The preview described a sync that has now happened; keeping it on
       // screen would describe contacts that already exist.
       setPreviewByRow((current) => {
-        const { [mapping.managedTenantId]: _done, ...rest } = current;
+        const { [key]: _done, ...rest } = current;
         return rest;
       });
-      setExpanded((current) => (current === mapping.managedTenantId ? null : current));
+      setExpanded((current) => (current === key ? null : current));
       const runReference =
         result.data && 'workflowId' in result.data
           ? result.data.workflowId || result.data.runId
@@ -181,7 +294,9 @@ export function EntraClientsTab({
       });
       await onChanged();
       setMessage(
-        t('integrations.entra.console.clients.syncFinished', { client: clientLabel(mapping) })
+        t('integrations.entra.console.clients.syncFinished', {
+          client: clientLabel(mapping, unnamedDirectoryLabel),
+        })
       );
     } catch (trackingError) {
       setError(
@@ -192,13 +307,14 @@ export function EntraClientsTab({
     } finally {
       setBusyRow(null);
     }
-  }, [onChanged, t]);
+  }, [getRowKey, onChanged, t, unnamedDirectoryLabel]);
 
   const handleUnlink = React.useCallback(async () => {
     if (!unlinkTarget) return;
+    const key = getRowKey(unlinkTarget);
     // Unlink runs from the dialog, which has its own confirming state; the row
     // only needs to stop accepting clicks.
-    setBusyRow({ id: unlinkTarget.managedTenantId, action: 'sync' });
+    setBusyRow({ id: key, action: 'sync' });
     setError(null);
     setMessage(null);
     try {
@@ -212,14 +328,16 @@ export function EntraClientsTab({
         return;
       }
       setMessage(
-        t('integrations.entra.console.clients.unlinked', { client: clientLabel(unlinkTarget) })
+        t('integrations.entra.console.clients.unlinked', {
+          client: clientLabel(unlinkTarget, unnamedDirectoryLabel),
+        })
       );
       setUnlinkTarget(null);
       await onChanged();
     } finally {
       setBusyRow(null);
     }
-  }, [onChanged, t, unlinkTarget]);
+  }, [getRowKey, onChanged, t, unlinkTarget, unnamedDirectoryLabel]);
 
   if (loading) {
     return <div className="h-24 animate-pulse rounded-md bg-muted" id="entra-clients-loading" />;
@@ -229,17 +347,32 @@ export function EntraClientsTab({
     {
       title: t('integrations.entra.console.lastRun.columns.client'),
       dataIndex: 'clientName',
-      render: (_value, mapping) => (
-        <div className="min-w-0">
-          {/* The client is what the operator scans for, so it is the only
-              semibold in the row; the domain is the disambiguator, not a
-              column of its own. */}
-          <span className="font-semibold">{clientLabel(mapping)}</span>
-          <span className="mt-0.5 block font-mono text-xs text-muted-foreground">
-            {mapping.primaryDomain || mapping.entraTenantId}
-          </span>
-        </div>
-      ),
+      render: (_value, mapping) => {
+        const isShared = isSharedManagedTenant(mapping.managedTenantId);
+        const directorySubtitle =
+          isShared && mapping.displayName && mapping.primaryDomain
+            ? `${mapping.displayName} · ${mapping.primaryDomain}`
+            : mapping.primaryDomain || mapping.displayName || unnamedDirectoryLabel;
+        const ruleSummary = summarizePartitionCriteria(mapping, t);
+        return (
+          <div className="min-w-0">
+            {/* The client is what the operator scans for, so it is the only
+                semibold in the row; the domain is the disambiguator, not a
+                column of its own. */}
+            <span className="font-semibold">
+              {clientLabel(mapping, unnamedDirectoryLabel)}
+            </span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              {directorySubtitle}
+            </span>
+            {ruleSummary.length > 0 ? (
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                {ruleSummary.join(' · ')}
+              </span>
+            ) : null}
+          </div>
+        );
+      },
     },
     {
       title: t('integrations.entra.console.clients.columns.users'),
@@ -248,9 +381,10 @@ export function EntraClientsTab({
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (_value, mapping) => {
-        const syncing = busyRow?.id === mapping.managedTenantId && busyRow.action === 'sync';
+        const key = getRowKey(mapping);
+        const syncing = busyRow?.id === key && busyRow.action === 'sync';
         return (
-          <div id={`entra-client-user-count-${mapping.managedTenantId}`}>
+          <div id={`entra-client-user-count-${key}`}>
             <span>{mapping.userCount}</span>
             {syncing ? (
               <span className="block text-xs font-normal text-muted-foreground">
@@ -290,14 +424,15 @@ export function EntraClientsTab({
     {
       title: t('integrations.entra.tenantMapping.columns.actions'),
       dataIndex: 'managedTenantId',
-      width: '250px',
+      width: sharedDirectoryWrites ? '310px' : '250px',
       sortable: false,
       headerClassName: 'sr-only',
       render: (_value, mapping) => {
-        const isExpanded = expanded === mapping.managedTenantId;
+        const key = getRowKey(mapping);
+        const isExpanded = expanded === key;
         // Every control in a working row is disabled — you cannot sync a client
         // mid-preview — but only the one actually running says so.
-        const busy = busyRow?.id === mapping.managedTenantId;
+        const busy = busyRow?.id === key;
         const previewing = busy && busyRow?.action === 'preview';
         const syncing = busy && busyRow?.action === 'sync';
         return (
@@ -306,7 +441,7 @@ export function EntraClientsTab({
                 leads. Sync writes to contacts and is not the loudest thing on
                 a 200-row table. */}
             <Button
-              id={`entra-client-preview-${mapping.managedTenantId}`}
+              id={`entra-client-preview-${key}`}
               type="button"
               size="xs"
               variant="soft"
@@ -320,7 +455,7 @@ export function EntraClientsTab({
                   : t('integrations.entra.pilot.actions.preview')}
             </Button>
             <Button
-              id={`entra-client-sync-${mapping.managedTenantId}`}
+              id={`entra-client-sync-${key}`}
               type="button"
               size="xs"
               variant="outline"
@@ -331,8 +466,20 @@ export function EntraClientsTab({
                 ? t('integrations.entra.console.clients.syncing')
                 : t('integrations.entra.console.clients.sync')}
             </Button>
+            {sharedDirectoryWrites && mapping.mappingId ? (
+              <Button
+                id={`entra-client-remap-${key}`}
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => setRemapTarget(mapping)}
+                disabled={busy}
+              >
+                {t('integrations.entra.sharedDirectory.actions.remap')}
+              </Button>
+            ) : null}
             <Button
-              id={`entra-client-unlink-${mapping.managedTenantId}`}
+              id={`entra-client-unlink-${key}`}
               type="button"
               size="xs"
               variant="ghost"
@@ -448,9 +595,10 @@ export function EntraClientsTab({
           pagination={visible.length > CLIENTS_PAGE_SIZE}
           pageSize={CLIENTS_PAGE_SIZE}
           expandedRowRender={(mapping) => {
-            if (expanded !== mapping.managedTenantId) return null;
-            const preview = previewByRow[mapping.managedTenantId];
-            const busy = busyRow?.id === mapping.managedTenantId && busyRow.action === 'preview';
+            const key = getRowKey(mapping);
+            if (expanded !== key) return null;
+            const preview = previewByRow[key];
+            const busy = busyRow?.id === key && busyRow.action === 'preview';
 
             // A first read has nothing to show yet; a re-check keeps the old
             // report on screen and marks the button busy, so the panel does
@@ -459,7 +607,7 @@ export function EntraClientsTab({
               return (
                 <div
                   className="flex items-start gap-3"
-                  id={`entra-client-preview-loading-${mapping.managedTenantId}`}
+                  id={`entra-client-preview-loading-${key}`}
                   aria-busy="true"
                 >
                   <Loader2
@@ -469,7 +617,7 @@ export function EntraClientsTab({
                   <div className="min-w-0">
                     <p className="text-sm font-medium">
                       {t('integrations.entra.console.clients.previewLoading', {
-                        client: clientLabel(mapping),
+                        client: clientLabel(mapping, unnamedDirectoryLabel),
                       })}
                     </p>
                     <p className="text-sm text-muted-foreground">
@@ -491,21 +639,56 @@ export function EntraClientsTab({
         />
       )}
 
-      <ConfirmationDialog
-        id="entra-client-unlink-dialog"
-        isOpen={unlinkTarget !== null}
-        onClose={() => setUnlinkTarget(null)}
-        onConfirm={() => handleUnlink()}
-        isConfirming={Boolean(unlinkTarget && busyRow?.id === unlinkTarget.managedTenantId)}
-        title={t('integrations.entra.console.clients.unlinkConfirm.title', {
-          client: unlinkTarget ? clientLabel(unlinkTarget) : '',
-        })}
-        message={t('integrations.entra.console.clients.unlinkConfirm.body', {
-          client: unlinkTarget ? clientLabel(unlinkTarget) : '',
-        })}
-        confirmLabel={t('integrations.entra.console.clients.unlink')}
-        cancelLabel={t('integrations.entra.settings.actions.cancel')}
-      />
+      {sharedDirectoryWrites && unlinkTarget?.mappingId ? (
+        <EntraMappingUnmapDialog
+          isOpen={unlinkTarget !== null}
+          onClose={() => setUnlinkTarget(null)}
+          mapping={toLifecycleTarget(unlinkTarget)}
+          onCompleted={async () => {
+            const label = unlinkTarget ? clientLabel(unlinkTarget, unnamedDirectoryLabel) : '';
+            setUnlinkTarget(null);
+            setMessage(t('integrations.entra.console.clients.unlinked', { client: label }));
+            await onChanged();
+          }}
+        />
+      ) : (
+        <ConfirmationDialog
+          id="entra-client-unlink-dialog"
+          isOpen={unlinkTarget !== null}
+          onClose={() => setUnlinkTarget(null)}
+          onConfirm={() => handleUnlink()}
+          isConfirming={Boolean(unlinkTarget && busyRow?.id === getRowKey(unlinkTarget))}
+          title={t('integrations.entra.console.clients.unlinkConfirm.title', {
+            client: unlinkTarget ? clientLabel(unlinkTarget, unnamedDirectoryLabel) : '',
+          })}
+          message={t('integrations.entra.console.clients.unlinkConfirm.body', {
+            client: unlinkTarget ? clientLabel(unlinkTarget, unnamedDirectoryLabel) : '',
+          })}
+          confirmLabel={t('integrations.entra.console.clients.unlink')}
+          cancelLabel={t('integrations.entra.settings.actions.cancel')}
+        />
+      )}
+
+      {sharedDirectoryWrites ? (
+        <EntraMappingRemapDialog
+          isOpen={remapTarget !== null && Boolean(remapTarget.mappingId)}
+          onClose={() => setRemapTarget(null)}
+          mapping={remapTarget?.mappingId ? toLifecycleTarget(remapTarget) : null}
+          siblingClientIds={
+            remapTarget
+              ? (siblingClientIdsByManagedTenant.get(remapTarget.managedTenantId) ?? [])
+              : []
+          }
+          onCompleted={async () => {
+            const label = remapTarget ? clientLabel(remapTarget, unnamedDirectoryLabel) : '';
+            setRemapTarget(null);
+            setMessage(
+              t('integrations.entra.sharedDirectory.feedback.remapped', { client: label })
+            );
+            await onChanged();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

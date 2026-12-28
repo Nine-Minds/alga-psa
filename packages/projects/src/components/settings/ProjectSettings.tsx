@@ -74,19 +74,14 @@ const ProjectSettings = (): React.JSX.Element => {
   };
 
   return (
-    <div className="p-6 bg-[rgb(var(--color-app-ground))] min-h-screen">
-      <h2 className="text-xl font-bold mb-4 text-gray-800">
-        {t('settings.page.title', 'Project settings')}
-      </h2>
-      <CustomTabs
-        tabs={tabs}
-        defaultTab={activeTab}
-        onTabChange={(tab) => {
-          setActiveTab(tab);
-          updateURL(tab);
-        }}
-      />
-    </div>
+    <CustomTabs
+      tabs={tabs}
+      defaultTab={activeTab}
+      onTabChange={(tab) => {
+        setActiveTab(tab);
+        updateURL(tab);
+      }}
+    />
   );
 };
 

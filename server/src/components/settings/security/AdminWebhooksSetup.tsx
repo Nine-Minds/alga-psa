@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card } from '@alga-psa/ui/components/Card';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -359,8 +361,8 @@ export default function AdminWebhooksSetup() {
   ];
 
   return (
-    <div>
-      <div className="mb-6 inline-block">
+    <SettingsSections>
+      <div className="w-fit">
         <ViewSwitcher
           currentView={activeTab}
           onChange={setActiveTab}
@@ -374,7 +376,7 @@ export default function AdminWebhooksSetup() {
       ) : (
         <OutboundWebhooksSetup />
       )}
-    </div>
+    </SettingsSections>
   );
 }
 
@@ -726,6 +728,7 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.list.columns.name'),
       dataIndex: 'name',
+      minWidth: '220px',
       render: (_value, webhook) => (
         <div>
           <div className="font-medium text-gray-900">{webhook.name}</div>
@@ -739,6 +742,7 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.list.columns.handler'),
       dataIndex: 'handlerType',
+      minWidth: '150px',
       render: (_value, webhook) => (
         <div>
           <div className="text-sm text-gray-900">{formatInboundHandlerLabel(webhook, t)}</div>
@@ -751,6 +755,7 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.list.columns.lastDelivery'),
       dataIndex: 'updatedAt',
+      minWidth: '120px',
       render: (_value, webhook) => formatDateTime(
         (lastDeliveries[webhook.inboundWebhookId]?.receivedAt as string | undefined) ?? null,
         locale,
@@ -760,6 +765,7 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.list.columns.active'),
       dataIndex: 'isActive',
+      minWidth: '90px',
       render: (_value, webhook) => (
         <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${
           webhook.isActive
@@ -777,6 +783,7 @@ function InboundWebhooksListView() {
       dataIndex: 'inboundWebhookId',
       sortable: false,
       width: '64px',
+      minWidth: '64px',
       render: (_value, webhook) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -934,11 +941,13 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.deliveryLog.columns.received'),
       dataIndex: 'receivedAt',
+      minWidth: '130px',
       render: (value) => formatDateTime(value as string | null, locale, neverLabel),
     },
     {
       title: t('security.webhooks.inbound.deliveryLog.columns.status'),
       dataIndex: 'dispatchStatus',
+      minWidth: '110px',
       render: (value) => (
         <Badge
           variant={getInboundDeliveryStatusBadgeVariant(value as InboundWebhookDispatchStatus)}
@@ -951,11 +960,13 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.deliveryLog.columns.response'),
       dataIndex: 'responseStatus',
+      minWidth: '100px',
       render: (value) => value ?? t('security.webhooks.deliveries.noResponseCode'),
     },
     {
       title: t('security.webhooks.inbound.deliveryLog.columns.duration'),
       dataIndex: 'durationMs',
+      minWidth: '90px',
       render: (value) => value == null
         ? t('security.webhooks.deliveries.noResponseCode')
         : t('security.webhooks.inbound.deliveryLog.durationMs', { duration: value as number }),
@@ -965,6 +976,7 @@ function InboundWebhooksListView() {
       dataIndex: 'deliveryId',
       sortable: false,
       width: '80px',
+      minWidth: '80px',
       render: (_value, delivery) => (
         <Button
           id={`inbound-webhook-delivery-view-${delivery.deliveryId}`}
@@ -1208,95 +1220,78 @@ function InboundWebhooksListView() {
   );
 
   return (
-    <div className="space-y-6">
+    <SettingsSections>
       {inboundViewMode === 'list' ? (
-        <>
-      <Card className="p-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div>
-            <h2 className="text-2xl font-semibold">{t('security.webhooks.inbound.title')}</h2>
-            <p className="mt-1 max-w-2xl text-sm text-gray-600">
-              {t('security.webhooks.inbound.description')}
-            </p>
-          </div>
-          <Button
-            id="inbound-webhooks-new"
-            onClick={handleNewInboundWebhook}
-          >
-            {t('security.webhooks.inbound.newWebhook')}
-          </Button>
-        </div>
-
-        {error ? (
-          <div className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
-            {error}
-          </div>
-        ) : null}
-      </Card>
-
-      <Card className="p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-semibold">{t('security.webhooks.inbound.list.title')}</h3>
-          <div className="text-sm text-gray-500">
-            {loading
+        <SettingsSection
+          title={t('security.webhooks.inbound.title')}
+          description={t('security.webhooks.inbound.description')}
+        >
+          {error ? (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
+          <SettingsPart
+            title={t('security.webhooks.inbound.list.title')}
+            help={loading
               ? t('security.webhooks.inbound.list.loading')
               : t('security.webhooks.inbound.list.configuredCount', { count: webhooks.length })}
-          </div>
-        </div>
-
-        {webhooks.length === 0 && !loading ? (
-          <div className="rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500">
-            {t('security.webhooks.inbound.list.empty')}
-          </div>
-        ) : (
-          <DataTable<InboundWebhookConfig>
-            id="inbound-webhooks-table"
-            data={webhooks}
-            columns={columns}
-            pagination
-            currentPage={tableCurrentPage}
-            onPageChange={setTableCurrentPage}
-            pageSize={tablePageSize}
-            onItemsPerPageChange={handleTablePageSizeChange}
-          />
-        )}
-      </Card>
-        </>
-      ) : (
-        <Card className="p-6">
-          <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-            <div className="flex min-w-0 items-start gap-3">
-              <BackNav id="inbound-webhook-deliveries-back" onBack={handleBackToInboundList} backTo="inboundWebhooks" />
-              <div className="min-w-0">
-                <h2 className="text-xl font-semibold">
-                  {t('security.webhooks.inbound.deliveryLog.title')}
-                </h2>
-                <p className="mt-1 text-sm text-gray-600">
-                  {viewingWebhook?.name ?? ''}
-                </p>
-                {viewingWebhook ? (
-                  <p className="mt-1 font-mono text-xs text-gray-500">{viewingWebhook.slug}</p>
-                ) : null}
-              </div>
-            </div>
-            <div className="max-w-xs">
-              <CustomSelect
-                id="inbound-webhook-deliveries-status-filter"
-                label={t('security.webhooks.inbound.deliveryLog.columns.status')}
-                value={inboundDeliveryStatusFilter}
-                onValueChange={(value) => {
-                  setInboundDeliveryStatusFilter(value as InboundWebhookDispatchStatus | 'all');
-                  setInboundDeliveryPageNumber(1);
-                }}
-                options={inboundDeliveryStatusOptions}
+          >
+            {webhooks.length === 0 && !loading ? (
+              <p className="text-sm text-muted-foreground">
+                {t('security.webhooks.inbound.list.empty')}
+              </p>
+            ) : (
+              <DataTable<InboundWebhookConfig>
+                id="inbound-webhooks-table"
+                data={webhooks}
+                columns={columns}
+                pagination
+                currentPage={tableCurrentPage}
+                onPageChange={setTableCurrentPage}
+                pageSize={tablePageSize}
+                onItemsPerPageChange={handleTablePageSizeChange}
               />
-            </div>
-          </div>
+            )}
+            <SettingsRow>
+              <Button id="inbound-webhooks-new" onClick={handleNewInboundWebhook}>
+                {t('security.webhooks.inbound.newWebhook')}
+              </Button>
+            </SettingsRow>
+          </SettingsPart>
+        </SettingsSection>
+      ) : (
+        <SettingsSection
+          title={(
+            <span className="flex items-center gap-2">
+              <BackNav id="inbound-webhook-deliveries-back" onBack={handleBackToInboundList} backTo="inboundWebhooks" />
+              {t('security.webhooks.inbound.deliveryLog.title')}
+            </span>
+          )}
+          description={viewingWebhook ? (
+            <>
+              {viewingWebhook.name}
+              <span className="block font-mono text-xs">{viewingWebhook.slug}</span>
+            </>
+          ) : undefined}
+        >
+          <SettingsRow>
+            <CustomSelect
+              id="inbound-webhook-deliveries-status-filter"
+              label={t('security.webhooks.inbound.deliveryLog.columns.status')}
+              value={inboundDeliveryStatusFilter}
+              onValueChange={(value) => {
+                setInboundDeliveryStatusFilter(value as InboundWebhookDispatchStatus | 'all');
+                setInboundDeliveryPageNumber(1);
+              }}
+              options={inboundDeliveryStatusOptions}
+            />
+          </SettingsRow>
 
           {error ? (
-            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
-              {error}
-            </div>
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           ) : null}
 
           {inboundDeliveryPage && inboundDeliveryPage.data.length > 0 ? (
@@ -1310,11 +1305,11 @@ function InboundWebhooksListView() {
               pageSize={inboundDeliveryPage.limit}
             />
           ) : (
-            <div className="rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500">
+            <p className="text-sm text-muted-foreground">
               {t('security.webhooks.inbound.deliveryLog.empty')}
-            </div>
+            </p>
           )}
-        </Card>
+        </SettingsSection>
       )}
 
       <Dialog
@@ -2105,7 +2100,7 @@ function InboundWebhooksListView() {
         cancelLabel={t('security.webhooks.inbound.dialog.cancel')}
         isConfirming={isReplayInFlight}
       />
-    </div>
+    </SettingsSections>
   );
 }
 
@@ -2524,6 +2519,7 @@ function OutboundWebhooksSetup() {
     {
       title: t('security.webhooks.list.columns.name'),
       dataIndex: 'name',
+      minWidth: '170px',
       render: (_value, webhook) => (
         <div>
           <div className="font-medium text-gray-900">{webhook.name}</div>
@@ -2539,6 +2535,7 @@ function OutboundWebhooksSetup() {
     {
       title: t('security.webhooks.list.columns.status'),
       dataIndex: 'healthStatus',
+      minWidth: '90px',
       render: (_value, webhook) => (
         <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${getHealthBadgeClasses(webhook.healthStatus)}`}>
           {t(`security.webhooks.health.${webhook.healthStatus}`, { defaultValue: webhook.healthStatus })}
@@ -2548,11 +2545,13 @@ function OutboundWebhooksSetup() {
     {
       title: t('security.webhooks.list.columns.lastDelivery'),
       dataIndex: 'lastDeliveryAt',
+      minWidth: '100px',
       render: (value) => formatDateTime(value as string | null, locale, neverLabel),
     },
     {
       title: t('security.webhooks.list.columns.success'),
       dataIndex: 'successRate',
+      minWidth: '90px',
       render: (value) => formatPercent(value as number),
     },
     {
@@ -2560,6 +2559,7 @@ function OutboundWebhooksSetup() {
       dataIndex: 'webhookId',
       sortable: false,
       width: '64px',
+      minWidth: '64px',
       render: (_value, webhook) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -2605,16 +2605,19 @@ function OutboundWebhooksSetup() {
       {
         title: t('security.webhooks.mcp.columns.owner'),
         dataIndex: 'ownerName',
+        minWidth: '120px',
         render: (_value, webhook) => <McpSubscriptionOwner subscription={webhook} />,
       },
       {
         title: t('security.webhooks.mcp.columns.connection'),
         dataIndex: 'connectionName',
+        minWidth: '100px',
         render: (value) => (value as string | null) ?? '—',
       },
       {
         title: t('security.webhooks.mcp.columns.expires'),
         dataIndex: 'expiresAt',
+        minWidth: '110px',
         render: (value) => <McpSubscriptionExpiry expiresAt={value as string | null} />,
       },
       ...otherColumns.filter((column) => column.dataIndex !== 'successRate'),
@@ -2626,231 +2629,225 @@ function OutboundWebhooksSetup() {
     setTableCurrentPage(1);
   }, []);
 
+  const webhookList = webhooks.length === 0 && !loading ? (
+    <p className="text-sm text-muted-foreground">
+      {t(isMcpView ? 'security.webhooks.mcp.empty' : 'security.webhooks.list.empty')}
+    </p>
+  ) : (
+    <DataTable<WebhookSettingsView>
+      // Each view has its own columns, so sorting must not carry over.
+      key={ownerScope}
+      id="admin-webhooks-table"
+      data={webhooks}
+      columns={visibleColumns}
+      pagination
+      currentPage={tableCurrentPage}
+      onPageChange={setTableCurrentPage}
+      pageSize={tablePageSize}
+      onItemsPerPageChange={handleTablePageSizeChange}
+      rowClassName={(record) =>
+        selectedWebhookId === record.webhookId ? 'bg-primary-50/50' : ''
+      }
+    />
+  );
+
   return (
-    <div className="space-y-6">
+    <SettingsSections>
       {viewMode === 'list' ? (
       <>
-      {isEnterprise ? (
-        <div id="webhooks-owner-scope" className="inline-block">
-          <ViewSwitcher
-            currentView={ownerScope}
-            onChange={(scope) => showOwner(scope)}
-            options={[
-              { value: 'tenant', label: t('security.webhooks.mcp.scope.webhooks'), id: 'webhooks-owner-scope-tenant' },
-              { value: 'mcp', label: t('security.webhooks.mcp.scope.subscriptions'), id: 'webhooks-owner-scope-mcp' },
-            ]}
-            className="inline-flex"
-            aria-label={t('security.webhooks.mcp.scope.label')}
-          />
-        </div>
-      ) : null}
-      <Card className="p-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div>
-            <h2 className="text-2xl font-semibold">{t(isMcpView ? 'security.webhooks.mcp.title' : 'security.webhooks.title')}</h2>
-            <p className="mt-1 max-w-2xl text-sm text-gray-600">
-              {t(isMcpView ? 'security.webhooks.mcp.description' : 'security.webhooks.description')}
-            </p>
-          </div>
-          {isMcpView ? (
-            <CustomSelect
-              id="webhooks-owner-filter"
-              label={t('security.webhooks.mcp.ownerFilter')}
-              value={ownerUserId}
-              onValueChange={(owner) => showOwner('mcp', owner)}
+        {isEnterprise ? (
+          <div id="webhooks-owner-scope" className="w-fit">
+            <ViewSwitcher
+              currentView={ownerScope}
+              onChange={(scope) => showOwner(scope)}
               options={[
-                { value: ALL_OWNERS, label: t('security.webhooks.mcp.allOwners') },
-                ...owners.map((owner) => ({
-                  value: owner.ownerUserId,
-                  label: owner.ownerName ?? t('security.webhooks.mcp.unknownOwner'),
-                })),
+                { value: 'tenant', label: t('security.webhooks.mcp.scope.webhooks'), id: 'webhooks-owner-scope-tenant' },
+                { value: 'mcp', label: t('security.webhooks.mcp.scope.subscriptions'), id: 'webhooks-owner-scope-mcp' },
               ]}
+              className="inline-flex"
+              aria-label={t('security.webhooks.mcp.scope.label')}
             />
-          ) : (
-            <Button
-              id="admin-webhooks-new"
-              onClick={handleNewClick}
-            >
-              {t('security.webhooks.newWebhook')}
-            </Button>
-          )}
-        </div>
-
-        {stats ? (
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
-            <div className="rounded-lg border border-gray-200 p-4">
-              <div className="text-sm text-gray-500">{t(isMcpView ? 'security.webhooks.mcp.total' : 'security.webhooks.stats.total')}</div>
-              <div className="mt-2 text-2xl font-semibold">{stats.total}</div>
-            </div>
-            <div className="rounded-lg border border-gray-200 p-4">
-              <div className="text-sm text-gray-500">{t('security.webhooks.stats.active')}</div>
-              <div className="mt-2 text-2xl font-semibold">{stats.active}</div>
-            </div>
-            <div className="rounded-lg border border-gray-200 p-4">
-              <div className="text-sm text-gray-500">{t('security.webhooks.stats.autoDisabled')}</div>
-              <div className="mt-2 text-2xl font-semibold">{stats.autoDisabled}</div>
-            </div>
           </div>
         ) : null}
-
-        <Dialog
-          isOpen={revealedSecret !== null}
-          onClose={() => setRevealedSecret(null)}
-          title={t('security.webhooks.secret.label')}
+        <SettingsSection
+          title={t(isMcpView ? 'security.webhooks.mcp.title' : 'security.webhooks.title')}
+          description={t(isMcpView ? 'security.webhooks.mcp.description' : 'security.webhooks.description')}
         >
-          <DialogContent>
-            <div className="space-y-4">
-              <p className="text-sm text-gray-500">
-                {t('security.webhooks.secret.warning')}
-              </p>
-              <div className="rounded-md bg-gray-50 p-4">
-                <code className="break-all text-sm">{revealedSecret ?? ''}</code>
+          {statusMessage ? (
+            <Alert variant="info">
+              <AlertDescription>{statusMessage}</AlertDescription>
+            </Alert>
+          ) : null}
+          {error ? (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
+          {stats ? (
+            <div className="grid grid-cols-1 gap-field sm:grid-cols-3">
+              <div className="rounded-lg border border-border p-tile">
+                <div className="text-sm text-muted-foreground">{t(isMcpView ? 'security.webhooks.mcp.total' : 'security.webhooks.stats.total')}</div>
+                <div className="text-2xl font-semibold">{stats.total}</div>
               </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Button
-                  id="webhook-secret-copy"
-                  className="w-full"
-                  onClick={async () => {
-                    if (!revealedSecret) return;
-                    try {
-                      await navigator.clipboard.writeText(revealedSecret);
-                      setStatusMessage(t('security.webhooks.secret.copied'));
-                    } catch {
-                      setError(t('security.webhooks.secret.copyFailed'));
-                    }
-                  }}
-                >
-                  {t('security.webhooks.secret.copy')}
-                </Button>
-                <Button
-                  id="webhook-secret-download"
-                  variant="outline"
-                  className="w-full"
-                  onClick={() => {
-                    if (!revealedSecret) return;
-                    // Derive a sensible filename from the selected webhook;
-                    // fall back to a generic name when the dialog opens
-                    // during create and `selectedWebhook` hasn't refreshed yet.
-                    const safeName = (selectedWebhook?.name ?? 'webhook')
-                      .toLowerCase()
-                      .replace(/[^a-z0-9-_]+/g, '-')
-                      .replace(/^-+|-+$/g, '')
-                      || 'webhook';
-                    const blob = new Blob([revealedSecret], { type: 'text/plain' });
-                    const url = URL.createObjectURL(blob);
-                    const link = document.createElement('a');
-                    link.href = url;
-                    link.download = `${safeName}-signing-secret.txt`;
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                    URL.revokeObjectURL(url);
-                  }}
-                >
-                  {t('security.webhooks.secret.download')}
-                </Button>
+              <div className="rounded-lg border border-border p-tile">
+                <div className="text-sm text-muted-foreground">{t('security.webhooks.stats.active')}</div>
+                <div className="text-2xl font-semibold">{stats.active}</div>
               </div>
-              <div className="flex justify-end">
-                <Button
-                  id="webhook-secret-close"
-                  variant="ghost"
-                  onClick={() => setRevealedSecret(null)}
-                >
-                  {t('security.webhooks.secret.close')}
-                </Button>
+              <div className="rounded-lg border border-border p-tile">
+                <div className="text-sm text-muted-foreground">{t('security.webhooks.stats.autoDisabled')}</div>
+                <div className="text-2xl font-semibold">{stats.autoDisabled}</div>
               </div>
             </div>
-          </DialogContent>
-        </Dialog>
+          ) : null}
 
-        {statusMessage ? (
-          <div className="mt-6 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-            {statusMessage}
-          </div>
-        ) : null}
-
-        {error ? (
-          <div className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
-            {error}
-          </div>
-        ) : null}
-      </Card>
-
-      <Card className="p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-semibold">{t(isMcpView ? 'security.webhooks.mcp.title' : 'security.webhooks.list.title')}</h3>
-          <div className="text-sm text-gray-500">
-            {loading
-              ? t('security.webhooks.list.loading')
-              : isMcpView
-                ? null
+          {isMcpView ? (
+            <>
+              <SettingsRow>
+                <CustomSelect
+                  id="webhooks-owner-filter"
+                  label={t('security.webhooks.mcp.ownerFilter')}
+                  value={ownerUserId}
+                  onValueChange={(owner) => showOwner('mcp', owner)}
+                  options={[
+                    { value: ALL_OWNERS, label: t('security.webhooks.mcp.allOwners') },
+                    ...owners.map((owner) => ({
+                      value: owner.ownerUserId,
+                      label: owner.ownerName ?? t('security.webhooks.mcp.unknownOwner'),
+                    })),
+                  ]}
+                />
+              </SettingsRow>
+              {loading ? (
+                <p className="text-sm text-muted-foreground">{t('security.webhooks.list.loading')}</p>
+              ) : null}
+              {webhookList}
+            </>
+          ) : (
+            <SettingsPart
+              title={t('security.webhooks.list.title')}
+              help={loading
+                ? t('security.webhooks.list.loading')
                 : t('security.webhooks.list.configuredCount', { count: webhooks.length })}
-          </div>
-        </div>
-
-        {webhooks.length === 0 && !loading ? (
-          <div className="rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500">
-            {t(isMcpView ? 'security.webhooks.mcp.empty' : 'security.webhooks.list.empty')}
-          </div>
-        ) : (
-          <DataTable<WebhookSettingsView>
-            // Each view has its own columns, so sorting must not carry over.
-            key={ownerScope}
-            id="admin-webhooks-table"
-            data={webhooks}
-            columns={visibleColumns}
-            pagination
-            currentPage={tableCurrentPage}
-            onPageChange={setTableCurrentPage}
-            pageSize={tablePageSize}
-            onItemsPerPageChange={handleTablePageSizeChange}
-            rowClassName={(record) =>
-              selectedWebhookId === record.webhookId ? 'bg-primary-50/50' : ''
-            }
-          />
-        )}
-      </Card>
+            >
+              {webhookList}
+              <SettingsRow>
+                <Button id="admin-webhooks-new" onClick={handleNewClick}>
+                  {t('security.webhooks.newWebhook')}
+                </Button>
+              </SettingsRow>
+            </SettingsPart>
+          )}
+        </SettingsSection>
       </>
       ) : (
-        <Card className="p-6">
-          {statusMessage ? (
-            <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-              {statusMessage}
-            </div>
-          ) : null}
-
-          {error ? (
-            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
-              {error}
-            </div>
-          ) : null}
-
-          <DeliveriesTabBody
-            back={<BackNav id="webhook-back-to-list" onBack={handleBackToList} backTo="webhooks" />}
-            selectedWebhook={selectedWebhook}
-            deliveries={deliveries}
-            deliveryPage={deliveryPage}
-            totalDeliveryPages={totalDeliveryPages}
-            testing={testing}
-            rotating={rotating}
-            saving={saving}
-            retryingFailed={retryingFailed}
-            neverLabel={neverLabel}
-            noResponseCodeLabel={noResponseCodeLabel}
-            onSendTest={handleSendTest}
-            onRotateSecret={handleRotateSecret}
-            onToggleActive={handleToggleActive}
-            onDelete={handleDeleteFromRow}
-            onRetry={handleRetryDelivery}
-            onRetryFailed={handleRetryFailedDeliveries}
-            onLoadDeliveries={(webhookId, page) => {
-              void loadDeliveries(webhookId, page);
-            }}
-            t={t}
-          />
-        </Card>
+        <DeliveriesTabBody
+          messages={(
+            <>
+              {statusMessage ? (
+                <Alert variant="info">
+                  <AlertDescription>{statusMessage}</AlertDescription>
+                </Alert>
+              ) : null}
+              {error ? (
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              ) : null}
+            </>
+          )}
+          back={<BackNav id="webhook-back-to-list" onBack={handleBackToList} backTo="webhooks" />}
+          selectedWebhook={selectedWebhook}
+          deliveries={deliveries}
+          deliveryPage={deliveryPage}
+          totalDeliveryPages={totalDeliveryPages}
+          testing={testing}
+          rotating={rotating}
+          saving={saving}
+          retryingFailed={retryingFailed}
+          neverLabel={neverLabel}
+          noResponseCodeLabel={noResponseCodeLabel}
+          onSendTest={handleSendTest}
+          onRotateSecret={handleRotateSecret}
+          onToggleActive={handleToggleActive}
+          onDelete={handleDeleteFromRow}
+          onRetry={handleRetryDelivery}
+          onRetryFailed={handleRetryFailedDeliveries}
+          onLoadDeliveries={(webhookId, page) => {
+            void loadDeliveries(webhookId, page);
+          }}
+          t={t}
+        />
       )}
 
+      <Dialog
+        isOpen={revealedSecret !== null}
+        onClose={() => setRevealedSecret(null)}
+        title={t('security.webhooks.secret.label')}
+      >
+        <DialogContent>
+          <div className="space-y-4">
+            <p className="text-sm text-gray-500">
+              {t('security.webhooks.secret.warning')}
+            </p>
+            <div className="rounded-md bg-gray-50 p-4">
+              <code className="break-all text-sm">{revealedSecret ?? ''}</code>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button
+                id="webhook-secret-copy"
+                className="w-full"
+                onClick={async () => {
+                  if (!revealedSecret) return;
+                  try {
+                    await navigator.clipboard.writeText(revealedSecret);
+                    setStatusMessage(t('security.webhooks.secret.copied'));
+                  } catch {
+                    setError(t('security.webhooks.secret.copyFailed'));
+                  }
+                }}
+              >
+                {t('security.webhooks.secret.copy')}
+              </Button>
+              <Button
+                id="webhook-secret-download"
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  if (!revealedSecret) return;
+                  // Derive a sensible filename from the selected webhook;
+                  // fall back to a generic name when the dialog opens
+                  // during create and `selectedWebhook` hasn't refreshed yet.
+                  const safeName = (selectedWebhook?.name ?? 'webhook')
+                    .toLowerCase()
+                    .replace(/[^a-z0-9-_]+/g, '-')
+                    .replace(/^-+|-+$/g, '')
+                    || 'webhook';
+                  const blob = new Blob([revealedSecret], { type: 'text/plain' });
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.download = `${safeName}-signing-secret.txt`;
+                  document.body.appendChild(link);
+                  link.click();
+                  document.body.removeChild(link);
+                  URL.revokeObjectURL(url);
+                }}
+              >
+                {t('security.webhooks.secret.download')}
+              </Button>
+            </div>
+            <div className="flex justify-end">
+              <Button
+                id="webhook-secret-close"
+                variant="ghost"
+                onClick={() => setRevealedSecret(null)}
+              >
+                {t('security.webhooks.secret.close')}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         isOpen={isFormDialogOpen}
@@ -2892,7 +2889,7 @@ function OutboundWebhooksSetup() {
           </Button>
         </DialogFooter>
       </Dialog>
-    </div>
+    </SettingsSections>
   );
 }
 
@@ -3170,6 +3167,7 @@ function deliveryMessage(delivery: WebhookDeliveryView, t: TFunc): string | null
 
 function DeliveriesTabBody(props: {
   back: React.ReactNode;
+  messages: React.ReactNode;
   selectedWebhook: WebhookSettingsView | null;
   deliveries: WebhookDeliveryPage | null;
   deliveryPage: number;
@@ -3190,7 +3188,7 @@ function DeliveriesTabBody(props: {
   t: TFunc;
 }) {
   const {
-    back, selectedWebhook, deliveries, deliveryPage, totalDeliveryPages,
+    back, messages, selectedWebhook, deliveries, deliveryPage, totalDeliveryPages,
     testing, rotating, saving, retryingFailed, neverLabel, noResponseCodeLabel,
     onSendTest, onRotateSecret, onToggleActive, onDelete, onRetry, onRetryFailed, onLoadDeliveries, t,
   } = props;
@@ -3200,139 +3198,130 @@ function DeliveriesTabBody(props: {
     (delivery) => !delivery.isTest && ['failed', 'abandoned', 'wait_expired'].includes(delivery.status),
   );
 
-  if (!selectedWebhook) return <>{back}</>;
+  if (!selectedWebhook) return <>{messages}{back}</>;
 
   return (
-    <div>
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
+    <SettingsSection
+      title={(
+        <span className="flex items-center gap-2">
           {back}
-          <div className="min-w-0">
-            <h3 className="text-lg font-semibold">{selectedWebhook.name}</h3>
-            <p className="mt-1 break-all text-sm text-gray-600">{selectedWebhook.url}</p>
-            <p className="mt-2 text-sm text-gray-600">
-              {t('security.webhooks.detail.summary', {
-                total: selectedWebhook.totalDeliveries,
-                successful: selectedWebhook.successfulDeliveries,
-                failed: selectedWebhook.failedDeliveries,
-              })}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {!selectedWebhook.isMcpManaged && (
-            <>
-              <Button
-                id="webhook-test"
-                size="sm"
-                variant="ghost"
-                onClick={() => void onSendTest()}
-                disabled={testing}
-              >
-                {testing
-                  ? t('security.webhooks.detail.sending')
-                  : t('security.webhooks.detail.sendTest')}
-              </Button>
-              <Button
-                id="webhook-retry-failed"
-                size="sm"
-                variant="ghost"
-                onClick={() => void onRetryFailed()}
-                disabled={retryingFailed || !hasRetryableDeliveries}
-              >
-                {retryingFailed
-                  ? t('security.webhooks.detail.retryingFailed')
-                  : t('security.webhooks.detail.retryFailed')}
-              </Button>
-              <Button
-                id="webhook-rotate-secret"
-                size="sm"
-                variant="ghost"
-                onClick={() => void onRotateSecret()}
-                disabled={rotating}
-              >
-                {rotating
-                  ? t('security.webhooks.detail.rotating')
-                  : t('security.webhooks.detail.rotateSecret')}
-              </Button>
-            </>
-          )}
+          <span className="min-w-0 break-words">{selectedWebhook.name}</span>
+        </span>
+      )}
+      description={(
+        <>
+          <span className="block break-all">{selectedWebhook.url}</span>
+          {t('security.webhooks.detail.summary', {
+            total: selectedWebhook.totalDeliveries,
+            successful: selectedWebhook.successfulDeliveries,
+            failed: selectedWebhook.failedDeliveries,
+          })}
+        </>
+      )}
+    >
+      {messages}
+      <SettingsRow>
+        {!selectedWebhook.isMcpManaged && (
+          <>
+            <Button
+              id="webhook-test"
+              variant="outline"
+              onClick={() => void onSendTest()}
+              disabled={testing}
+            >
+              {testing
+                ? t('security.webhooks.detail.sending')
+                : t('security.webhooks.detail.sendTest')}
+            </Button>
+            <Button
+              id="webhook-retry-failed"
+              variant="outline"
+              onClick={() => void onRetryFailed()}
+              disabled={retryingFailed || !hasRetryableDeliveries}
+            >
+              {retryingFailed
+                ? t('security.webhooks.detail.retryingFailed')
+                : t('security.webhooks.detail.retryFailed')}
+            </Button>
+            <Button
+              id="webhook-rotate-secret"
+              variant="outline"
+              onClick={() => void onRotateSecret()}
+              disabled={rotating}
+            >
+              {rotating
+                ? t('security.webhooks.detail.rotating')
+                : t('security.webhooks.detail.rotateSecret')}
+            </Button>
+          </>
+        )}
+        <Button
+          id="webhook-pause-resume"
+          variant="outline"
+          onClick={() => void onToggleActive()}
+          disabled={saving}
+        >
+          {selectedWebhook.isActive
+            ? t('security.webhooks.list.actions.pause')
+            : t('security.webhooks.list.actions.resume')}
+        </Button>
+        {selectedWebhook.isMcpManaged && (
           <Button
-            id="webhook-pause-resume"
-            size="sm"
-            variant="ghost"
-            onClick={() => void onToggleActive()}
+            id="webhook-delete"
+            variant="outline"
+            onClick={() => void onDelete(selectedWebhook)}
             disabled={saving}
           >
-            {selectedWebhook.isActive
-              ? t('security.webhooks.list.actions.pause')
-              : t('security.webhooks.list.actions.resume')}
+            {t('security.webhooks.form.delete')}
           </Button>
-          {selectedWebhook.isMcpManaged && (
-            <Button
-              id="webhook-delete"
-              size="sm"
-              variant="ghost"
-              onClick={() => void onDelete(selectedWebhook)}
-              disabled={saving}
-            >
-              {t('security.webhooks.form.delete')}
-            </Button>
-          )}
-        </div>
-      </div>
+        )}
+      </SettingsRow>
 
       {selectedWebhook.isMcpManaged && <McpSubscriptionSummary subscription={selectedWebhook} />}
 
-      <div className="mt-6">
-        <div className="mb-3 flex items-center justify-between">
-          <h4 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-            {t('security.webhooks.deliveries.title')}
-          </h4>
-          <div className="text-xs text-gray-500">
-            {t('security.webhooks.deliveries.page', { page: deliveryPage, total: totalDeliveryPages })}
-          </div>
-        </div>
-
+      <SettingsPart
+        title={t('security.webhooks.deliveries.title')}
+        help={t('security.webhooks.deliveries.page', { page: deliveryPage, total: totalDeliveryPages })}
+      >
         {!deliveries || deliveries.data.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500">
+          <p className="text-sm text-muted-foreground">
             {t('security.webhooks.deliveries.empty')}
-          </div>
+          </p>
         ) : (
-          <div className="space-y-3">
+          <>
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200 text-sm">
-                <thead>
-                  <tr className="text-left text-gray-500">
-                    <th className="py-2 pr-4 font-medium">{t('security.webhooks.deliveries.columns.event')}</th>
-                    <th className="py-2 pr-4 font-medium">{t('security.webhooks.deliveries.columns.status')}</th>
-                    <th className="py-2 pr-4 font-medium">{t('security.webhooks.deliveries.columns.attempted')}</th>
-                    <th className="py-2 pr-4 font-medium">{t('security.webhooks.deliveries.columns.response')}</th>
-                    <th className="py-2 pr-4 font-medium">{t('security.webhooks.deliveries.columns.action')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('security.webhooks.deliveries.columns.event')}</TableHead>
+                    <TableHead>{t('security.webhooks.deliveries.columns.status')}</TableHead>
+                    <TableHead>{t('security.webhooks.deliveries.columns.attempted')}</TableHead>
+                    <TableHead>{t('security.webhooks.deliveries.columns.response')}</TableHead>
+                    <TableHead>{t('security.webhooks.deliveries.columns.action')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {deliveries.data.map((delivery) => (
-                    <tr key={delivery.deliveryId}>
-                      <td className="py-3 pr-4 align-top">
+                    <TableRow key={delivery.deliveryId}>
+                      <TableCell className="align-top">
                         <div className="font-medium text-gray-900">{delivery.eventType}</div>
                         <div className="mt-1 break-all text-xs text-gray-500">{delivery.eventId}</div>
                         {delivery.isTest ? (
                           <div className="mt-1 text-xs text-blue-600">{t('security.webhooks.deliveries.testBadge')}</div>
                         ) : null}
-                      </td>
-                      <td className="py-3 pr-4 align-top">
+                      </TableCell>
+                      <TableCell className="align-top">
                         <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${getDeliveryBadgeClasses(delivery.status)}`}>
                           {t(`security.webhooks.deliveryStatus.${delivery.status}`, { defaultValue: delivery.status })}
                         </span>
                         <div className="mt-1 text-xs text-gray-500">
                           {t('security.webhooks.deliveries.attempt', { number: delivery.attemptNumber })}
                         </div>
-                      </td>
-                      <td className="py-3 pr-4 align-top text-gray-700">
+                      </TableCell>
+                      <TableCell className="align-top">
                         {formatDateTime(delivery.attemptedAt, locale, neverLabel)}
-                      </td>
-                      <td className="py-3 pr-4 align-top">
+                      </TableCell>
+                      <TableCell className="align-top">
                         <div className="text-gray-700">
                           {delivery.responseStatusCode ?? noResponseCodeLabel}
                           {delivery.durationMs !== null ? ` • ${delivery.durationMs} ms` : ''}
@@ -3340,8 +3329,8 @@ function DeliveriesTabBody(props: {
                         <div className="mt-1 max-w-md whitespace-pre-wrap break-words text-xs text-gray-500">
                           {deliveryMessage(delivery, t) ?? delivery.responseBody ?? t('security.webhooks.deliveries.noResponseBody')}
                         </div>
-                      </td>
-                      <td className="py-3 pr-0 align-top">
+                      </TableCell>
+                      <TableCell className="align-top">
                         {!delivery.isTest && !selectedWebhook.isMcpManaged ? (
                           <Button
                             id={`retry-delivery-${delivery.deliveryId}`}
@@ -3352,18 +3341,17 @@ function DeliveriesTabBody(props: {
                             {t('security.webhooks.deliveries.retry')}
                           </Button>
                         ) : null}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
 
-            <div className="flex items-center justify-between">
+            <SettingsRow>
               <Button
                 id="webhook-deliveries-prev"
-                size="sm"
-                variant="ghost"
+                variant="outline"
                 onClick={() => {
                   if (deliveryPage > 1) {
                     void onLoadDeliveries(selectedWebhook.webhookId, deliveryPage - 1);
@@ -3375,8 +3363,7 @@ function DeliveriesTabBody(props: {
               </Button>
               <Button
                 id="webhook-deliveries-next"
-                size="sm"
-                variant="ghost"
+                variant="outline"
                 onClick={() => {
                   if (deliveryPage < totalDeliveryPages) {
                     void onLoadDeliveries(selectedWebhook.webhookId, deliveryPage + 1);
@@ -3386,10 +3373,10 @@ function DeliveriesTabBody(props: {
               >
                 {t('security.webhooks.deliveries.next')}
               </Button>
-            </div>
-          </div>
+            </SettingsRow>
+          </>
         )}
-      </div>
-    </div>
+      </SettingsPart>
+    </SettingsSection>
   );
 }

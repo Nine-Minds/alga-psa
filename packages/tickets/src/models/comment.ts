@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { resolveVoicemailComments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { reconcileCommentAttachments, withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 import type { Knex } from 'knex';
@@ -115,6 +116,7 @@ const Comment = {
       if (audience) commentsQuery.whereRaw('?', [audience.commentVisible('comments.comment_id')]);
       const rows = await commentsQuery
         .where('comments.ticket_id', ticket_id)
+        .whereRaw('?', [mainStreamCommentSql(knexOrTrx, 'comments')])
         .orderBy('comments.created_at', 'asc');
 
       const comments = await resolveVoicemailComments(knexOrTrx, tenant, rows);
@@ -150,7 +152,8 @@ const Comment = {
     try {
       const query = tenantScopedTable<IComment>(knexOrTrx, 'comments', tenant)
         .select('comments.*')
-        .where('comments.comment_id', id);
+        .where('comments.comment_id', id)
+        .whereRaw('?', [mainStreamCommentSql(knexOrTrx, 'comments')]);
       const audience = internalReader ? admitInternalReaderAudienceSql(knexOrTrx, tenant, internalReader) : null;
       if (audience) query.whereRaw('?', [audience.commentVisible('comments.comment_id')]);
       const comment = await query.first();
@@ -372,6 +375,7 @@ const Comment = {
       const existingComment = await tenantScopedTable<IComment>(trx, 'comments', tenant)
         .select('comment_id', 'parent_comment_id', 'thread_id', 'user_id')
         .where('comment_id', id)
+        .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
         .first();
 
       if (!existingComment) {
@@ -445,12 +449,13 @@ const Comment = {
   }),
 
   /** Delete a row already loaded by the command, retaining thread/attachment semantics. */
-  deleteRecord: (knexOrTrx: Knex | Knex.Transaction, tenant: string, existingComment: IComment): Promise<void> => withTransaction(knexOrTrx, async (trx) => {
+  deleteRecord: (knexOrTrx: Knex | Knex.Transaction, tenant: string, existingComment: IComment,
+    { withdrawNativeAttachments = true } = {}): Promise<void> => withTransaction(knexOrTrx, async (trx) => {
     const id = existingComment.comment_id;
     try {
       if (existingComment.tenant !== tenant || !id) throw new Error('Invalid comment identity');
 
-      await withdrawCommentAttachments(trx, tenant, id);
+      if (withdrawNativeAttachments) await withdrawCommentAttachments(trx, tenant, id);
 
       const child = await tenantScopedTable<IComment>(trx, 'comments', tenant)
         .select('comment_id')
