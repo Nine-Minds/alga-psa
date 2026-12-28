@@ -103,7 +103,10 @@ vi.mock('@alga-psa/storage/StorageService', () => ({ StorageService: {} }));
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: async () => ({ getAppSecret: async () => 'test-attachment-secret' }),
 }));
-vi.mock('@alga-psa/shared/lib/commentAudience', () => ({ admitInternalReaderAudienceSql: () => null }));
+vi.mock('@alga-psa/shared/lib/commentAudience', () => ({
+  admitInternalReaderAudienceSql: () => null,
+  mainStreamCommentSql: () => null,
+}));
 vi.mock('@alga-psa/shared/lib/tickets/boardNotificationRules', () => ({}));
 vi.mock('@alga-psa/formatting/blocknoteUtils', () => ({
   formatBlockNoteContent: () => ({ html: '<p>Example comment</p>', text: 'Example comment' }),

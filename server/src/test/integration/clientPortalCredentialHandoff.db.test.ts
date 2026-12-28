@@ -156,6 +156,8 @@ function exchange(handoff: URL, returnPath = handoff.searchParams.get('return'))
 
 describe('client credentials and appointment-domain handoff', () => {
   beforeAll(async () => {
+    // The password hash is keyed by this secret, so hash with the one sign-in verifies against.
+    vi.stubEnv('NEXTAUTH_SECRET', authSecret);
     db = await createTestDbConnection({ recreate: false });
     await db('tenants').insert([
       { tenant, client_name: 'Appointment handoff fixture', email },

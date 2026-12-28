@@ -29,7 +29,7 @@ interface Harness {
 }
 
 /** Queries one ordinary PSA team invitation issues, excluding BEGIN/COMMIT (see the switch-off case). */
-const PSA_INVITATION_QUERY_BUDGET = 14;
+const PSA_INVITATION_QUERY_BUDGET = 15;
 
 /**
  * A PSA team invitation never reads the co-managed switch's state: no relationship, entitlement,
@@ -101,7 +101,7 @@ export function registerCoManagedProvisioningTests({ getDb, prepare, delivery, a
         // The PSA budget: role, existing user, the tenant's invitation-validity setting; seat lock,
         // the email's pending invitation, pending seats, seat lock, tenant row, licensed users, the
         // refreshed invitation, the service's pending invitation and existing-user identity reads,
-        // its insert; the MSP's name. BEGIN/COMMIT are not queries.
+        // its insert; the tenant's domains for the link; the MSP's name. BEGIN/COMMIT are not queries.
         expect(ordinary.filter(sql => !/^(BEGIN|COMMIT);?$/.test(sql))).toHaveLength(PSA_INVITATION_QUERY_BUDGET);
         expectNoCoManagedSwitchReads([...ordinary, ...captured]);
         const createdInvitation = await sponsor.table('user_invitations').where({ invitation_id: acceptedByAction.invitationId }).first();
