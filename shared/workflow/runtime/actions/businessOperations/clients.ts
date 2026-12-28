@@ -2101,7 +2101,7 @@ export function registerClientActions(): void {
           patch.contact_name_id = input.contact_id ?? null;
         }
         // Changing the client without naming a contact clears the previous client's requester.
-        await prepareTicketContactPatch(tx.trx, tx.tenantId, ticket, patch);
+        await prepareTicketContactPatch(tx.trx, tx.tenantId, ticket as { client_id: string }, patch);
 
         if (Object.prototype.hasOwnProperty.call(input, 'location_id')) {
           patch.location_id = input.location_id ?? null;

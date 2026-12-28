@@ -656,7 +656,9 @@ function planVisibilityGroupRenames(
  * The engine compares these IDs with stored ones, and with each other, as strings, while Postgres
  * matches a UUID in either case. Every caller-supplied ID is lower-cased once, on the way in.
  */
-function canonicalMergeIds<T extends Pick<ClientMergeInput, 'sourceClientId' | 'targetClientId'> & Partial<ClientMergeInput>>(input: T): T {
+function canonicalMergeIds<T extends Pick<ClientMergeInput, 'sourceClientId' | 'targetClientId'>
+  & Partial<Omit<ClientMergeInput, 'contactLocationAssignments'>>
+  & { contactLocationAssignments?: readonly ContactLocationAssignment[] }>(input: T): T {
   return {
     ...input,
     sourceClientId: canonicalUuid(input.sourceClientId),
