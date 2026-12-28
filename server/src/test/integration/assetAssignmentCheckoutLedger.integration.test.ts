@@ -506,6 +506,7 @@ describe('T007 — every existing assignment path writes the checkout ledger thr
 
     // 4. RMM org move closes open checkout + asset_assignments and preserves assets.status
     await db.transaction((trx) => moveRmmOrganizationAssets(trx, fx.tenantId, {
+      authorizedAssetIds: [aAuto.asset_id, aFollow.asset_id],
       integrationId,
       provider: 'tacticalrmm',
       externalOrganizationId: 'org-acme',

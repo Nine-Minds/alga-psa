@@ -6,7 +6,7 @@
  * surface in list summaries or audit details.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   createHuduClientMock,
@@ -51,11 +51,19 @@ const {
   };
 });
 
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (handler: (...args: any[]) => unknown) => (...args: unknown[]) =>
+    handler(ctx.user, { tenant: ctx.tenant }, ...args),
+  hasPermission: async () => true,
+}));
+vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: async () => undefined }));
+
 vi.mock('@alga-psa/core/logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock('@alga-psa/db', () => ({
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...((await importOriginal()) as typeof import('@alga-psa/db')),
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   withTransaction: vi.fn(async (_knex: unknown, callback: (trx: unknown) => Promise<unknown>) => {
     return callback({ raw: async () => undefined });
@@ -525,5 +533,53 @@ describe('huduCredentialSource — resolveByIds (association-driven entity lists
     const results = await huduCredentialSource.resolveByIds(ctx, ['hudu:101:42']);
 
     expect(results[0]).toEqual({ ref: 'hudu:101:42', summary: null, prune: false });
+  });
+});
+
+
+describe('T010 Hudu external write admission', () => {
+  afterEach(async () => {
+    const { resetWriteAdmissionResolver } = await import('@alga-psa/db');
+    resetWriteAdmissionResolver();
+  });
+
+  it('allows an active workspace to write through and audit the created credential', async () => {
+    const { createTenantKnex, registerWriteAdmissionResolver } = await import('@alga-psa/db');
+    const productDb = (() => ({
+      where: () => ({ first: async () => ({ product_code: 'co_managed' }) }),
+    })) as unknown as Awaited<ReturnType<typeof createTenantKnex>>['knex'];
+    vi.mocked(createTenantKnex).mockResolvedValueOnce({ knex: productDb, tenant: ctx.tenant });
+    const admit = vi.fn(async () => ({ canWrite: true as const }));
+    registerWriteAdmissionResolver(admit);
+    const createAssetPassword = vi.fn(async () => huduRecord());
+    createHuduClientMock.mockResolvedValue({ createAssetPassword });
+    await expect(huduCredentialSource.create(ctx, { clientId: CLIENT_ID, name: 'Fixture' }))
+      .resolves.toMatchObject({ id: 'hudu:101:42' });
+    expect(admit).toHaveBeenCalledOnce();
+    expect(createAssetPassword).toHaveBeenCalledOnce();
+    expect(writeCredentialAuditMock).toHaveBeenCalledOnce();
+  });
+
+  it.each(['read_only', 'pending_acceptance'] as const)('refuses all external writes for a %s workspace', async (state) => {
+    const { createTenantKnex, registerWriteAdmissionResolver } = await import('@alga-psa/db');
+    const productDb = (() => ({
+      where: () => ({ first: async () => ({ product_code: 'co_managed' }) }),
+    })) as unknown as Awaited<ReturnType<typeof createTenantKnex>>['knex'];
+    vi.mocked(createTenantKnex).mockResolvedValueOnce({ knex: productDb, tenant: ctx.tenant });
+    const { CoManagedLifecycleError } = await import('@alga-psa/licensing/lifecycle-error');
+    const denial = new CoManagedLifecycleError({ state, canWrite: false, graceEndsAt: null });
+    registerWriteAdmissionResolver(async () => ({ canWrite: false, denial }));
+    const { huduCredentialSource } = await import('@ee/lib/credentials/huduSource');
+    await expect(huduCredentialSource.create(ctx, { clientId: CLIENT_ID, name: 'Fixture' })).rejects.toBe(denial);
+    await expect(huduCredentialSource.update(ctx, 'hudu:101:42', { name: 'Fixture' })).rejects.toBe(denial);
+    await expect(huduCredentialSource.remove(ctx, 'hudu:101:42')).rejects.toBe(denial);
+    const { createCredential, updateCredential, deleteCredential } = await import('@ee/lib/actions/credentials/credentialActions');
+    await expect(createCredential({ destination: 'hudu', clientId: CLIENT_ID, name: 'Fixture' }))
+      .resolves.toEqual({ ok: false, code: denial.code });
+    await expect(updateCredential('hudu:101:42', { name: 'Fixture' }))
+      .resolves.toEqual({ ok: false, code: denial.code });
+    await expect(deleteCredential('hudu:101:42')).rejects.toMatchObject({ code: denial.code });
+    expect(createHuduClientMock).not.toHaveBeenCalled();
+    expect(writeCredentialAuditMock).not.toHaveBeenCalled();
   });
 });

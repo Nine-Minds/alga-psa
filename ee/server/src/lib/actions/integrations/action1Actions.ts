@@ -1,5 +1,6 @@
 'use server';
 
+import { authorizeRmmMappingUpdate, RmmOrganizationMappingNotFoundError } from '@alga-psa/integrations/lib/rmm/mappingAuthorization';
 import { z } from 'zod';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -8,7 +9,6 @@ import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { TIER_FEATURES, type IUserWithRoles } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import { moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
-import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createAssetReadContext, isAssetClientActionAllowed } from '@alga-psa/authorization/assetReadAuthorization';
 import {
   ACTION1_ALERT_SIGNAL_IDS, ACTION1_CLIENT_ID_SECRET, ACTION1_CLIENT_SECRET_SECRET, ACTION1_INLINE_SOFTWARE_LIMIT,
@@ -234,14 +234,12 @@ export const updateAction1Mapping = action('update', async (user, tenant, input:
     if (!integration) throw new Action1Error('Action1 is not configured.');
     const mapping = await db.table('rmm_organization_mappings')
       .where({ integration_id: integration.integration_id, mapping_id: mappingId }).forUpdate().first();
-    if (!mapping) throw new Action1Error('Organization mapping not found.');
+    if (!mapping) throw new RmmOrganizationMappingNotFoundError();
+    const authorizedAssetIds = await authorizeRmmMappingUpdate(trx, tenant, user, {
+      mapping, provider: ACTION1_PROVIDER, nextClientId: clientId,
+    });
     if (parsed.data.expectedClientId !== undefined && mapping.client_id !== parsed.data.expectedClientId) {
       throw new Action1Error('The organization mapping changed. Reload settings before changing its client.');
-    }
-    if (clientId) {
-      if (!await db.table('clients').where({ client_id: clientId }).first('client_id')) throw new Action1Error('Client not found.');
-      const clientScope = await createClientScopeContext(trx, tenant, user);
-      if (!await clientScope.permits('client', clientId)) throw new Action1Error('Permission denied: Cannot map this client.');
     }
     const clientChanged = clientId !== mapping.client_id;
     if (clientChanged && !await hasPermission(user, 'asset', 'update')) throw new Action1Error('Permission denied: Cannot move assets.');
@@ -250,6 +248,7 @@ export const updateAction1Mapping = action('update', async (user, tenant, input:
       ...(clientChanged ? { default_contact_id: null, billing_profile_id: null } : {}), updated_at: trx.fn.now(),
     });
     if (clientChanged && clientId) await moveRmmOrganizationAssets(trx, tenant, {
+      authorizedAssetIds,
       integrationId: integration.integration_id, provider: ACTION1_PROVIDER,
       externalOrganizationId: mapping.external_organization_id, newClientId: clientId, actorUserId: user.user_id,
     });

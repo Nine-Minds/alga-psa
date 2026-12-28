@@ -1,5 +1,6 @@
 'use server';
 
+import { authorizeRmmMappingUpdate, RmmOrganizationMappingNotFoundError } from '@alga-psa/integrations/lib/rmm/mappingAuthorization';
 import { withAuth } from '@alga-psa/auth';
 import type { Knex } from 'knex';
 import { moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
@@ -442,7 +443,21 @@ export const updateTaniumOrganizationMapping = withAdvancedAssetsAccess(async (
       const trxDb = tenantDb(trx, tenant);
       const existing = await trxDb.table('rmm_organization_mappings')
         .where({ mapping_id: input.mappingId })
-        .first('client_id', 'integration_id', 'external_organization_id');
+        .forUpdate().first('client_id', 'integration_id', 'external_organization_id');
+      if (!existing) throw new RmmOrganizationMappingNotFoundError();
+      const requestedClientId = input.clientId;
+      const requestedContactId = input.defaultContactId;
+      const authorizedAssetIds = await authorizeRmmMappingUpdate(trx, tenant, user, {
+        mapping: existing,
+        provider: 'tanium',
+        nextClientId: requestedClientId,
+        contactId: requestedContactId,
+        billingProfileId: input.billingProfileId,
+      });
+      if (requestedClientId !== undefined && requestedClientId !== existing.client_id && requestedContactId === undefined) {
+        patch.default_contact_id = null;
+      }
+
 
       // FR-F1: validated against the client the mapping ends up on, and
       // cleared by a client change whatever else the patch carries.
@@ -460,6 +475,7 @@ export const updateTaniumOrganizationMapping = withAdvancedAssetsAccess(async (
       const nextClientId = patch.client_id as string | null | undefined;
       if (nextClientId && existing && String(existing.client_id ?? '') !== String(nextClientId)) {
         await moveRmmOrganizationAssets(trx, tenant, {
+          authorizedAssetIds,
           integrationId: String(existing.integration_id),
           provider: 'tanium',
           externalOrganizationId: String(existing.external_organization_id),
@@ -471,6 +487,7 @@ export const updateTaniumOrganizationMapping = withAdvancedAssetsAccess(async (
 
     return { success: true };
   } catch (error) {
+    if (error instanceof RmmOrganizationMappingNotFoundError) return { success: false, error: error.message };
     return { success: false, error: sanitizeError(error, 'Unable to update the Tanium organization mapping.') };
   }
 });

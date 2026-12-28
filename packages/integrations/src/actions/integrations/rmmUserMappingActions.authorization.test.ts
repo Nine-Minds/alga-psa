@@ -46,6 +46,7 @@ const h = vi.hoisted(() => {
 });
 
 vi.mock('@alga-psa/auth', () => ({
+  getApiKeyUserOverride: () => undefined,
   withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user-1', user_type: 'internal', roles: [] }, { tenant: 'tenant-1' }, ...args),
   hasPermission: vi.fn(async () => true),
 }));

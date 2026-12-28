@@ -6,7 +6,8 @@
  */
 
 import { withAuth, hasPermission, getApiKeyUserOverride } from '@alga-psa/auth';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import type { Knex } from 'knex';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import {
   createAssetReadContext,
   isAssetActionAllowed,
@@ -44,24 +45,20 @@ export type ManagedAssetRow = {
 
 /**
  * The record-level decision behind every RMM action on an asset. False means the user may not read it, which
- * callers answer exactly as for a missing asset so ids cannot be probed; a readable asset that `update` is
- * narrowed away from is refused out loud. Coarse RBAC is the caller's to check first.
+ * callers answer exactly as for a missing asset so ids cannot be probed. Coarse RBAC is the caller's to check first.
  */
 export async function isRmmAssetAccessible(
+  knex: Knex,
   user: AssetAuthUser,
   tenant: string,
   asset: { asset_id: string; client_id: string | null },
   action: 'read' | 'update'
 ): Promise<boolean> {
-  const { knex } = await createTenantKnex();
   // Bundles assigned to an API key take part in the decision: the request-scoped identity carries the key id.
   const apiKeyId = (getApiKeyUserOverride() as AssetAuthUser | undefined)?.apiKeyId ?? user.apiKeyId;
   const context = await createAssetReadContext(knex, tenant, { ...user, apiKeyId });
   if (!(await isAssetActionAllowed(knex, tenant, context, asset, 'read'))) return false;
-  if (action === 'update' && !(await isAssetActionAllowed(knex, tenant, context, asset, 'update'))) {
-    throw new Error('Permission denied: Cannot update assets');
-  }
-  return true;
+  return action === 'read' || isAssetActionAllowed(knex, tenant, context, asset, 'update');
 }
 
 /**
@@ -69,33 +66,50 @@ export async function isRmmAssetAccessible(
  * caller can reach a provider adapter without it.
  */
 async function loadAuthorizedManagedAsset(
+  knex: Knex,
   user: AssetAuthUser,
   tenant: string,
   assetId: string,
   action: 'read' | 'update'
 ): Promise<ManagedAssetRow | null> {
-  const { knex } = await createTenantKnex();
   const row = await tenantDb(knex, tenant)
     .table('assets')
     .where({ asset_id: assetId })
     .first(['client_id', 'asset_type', 'name', 'rmm_provider', 'rmm_device_id', 'agent_status', 'last_seen_at', 'last_rmm_sync_at']);
   if (!row) return null;
   const record = { asset_id: assetId, client_id: (row as { client_id: string | null }).client_id };
-  return (await isRmmAssetAccessible(user, tenant, record, action)) ? (row as ManagedAssetRow) : null;
+  return (await isRmmAssetAccessible(knex, user, tenant, record, action)) ? (row as ManagedAssetRow) : null;
 }
 
 /**
- * Resolves the provider adapter for an asset the user may update, or throws with
- * the message the page and API routes translate for the user.
+ * Authorizes the managed asset before a caller can resolve a provider adapter.
  */
+export async function loadRmmDeviceAsset(
+  user: AssetAuthUser,
+  tenant: string,
+  assetId: string,
+  requireExecution: boolean
+): Promise<ManagedAssetRow & { rmm_provider: string; rmm_device_id: string }> {
+  const { knex } = await createTenantKnex();
+  const asset = await withTransaction(knex, async (trx) => {
+    const row = await loadAuthorizedManagedAsset(trx, user, tenant, assetId, 'update');
+    if (row && requireExecution && !await hasPermission(user as any, 'rmm', 'execute_command', trx)) {
+      throw new RmmExecutionPermissionError();
+    }
+    return row;
+  });
+  if (!asset) throw new Error('Asset not found');
+  if (!asset.rmm_provider || !asset.rmm_device_id) throw new Error('Asset is not managed by an RMM');
+  return { ...asset, rmm_provider: asset.rmm_provider, rmm_device_id: asset.rmm_device_id };
+}
+
 export async function resolveDevice(
   user: AssetAuthUser,
   tenant: string,
-  assetId: string
+  assetId: string,
+  requireExecution = false
 ): Promise<{ asset: ManagedAssetRow; ref: RmmAssetDeviceRef; actions: RmmAssetDeviceActions }> {
-  const asset = await loadAuthorizedManagedAsset(user, tenant, assetId, 'update');
-  if (!asset) throw new Error('Asset not found');
-  if (!asset.rmm_provider || !asset.rmm_device_id) throw new Error('Asset is not managed by an RMM');
+  const asset = await loadRmmDeviceAsset(user, tenant, assetId, requireExecution);
 
   const actions = await resolveRmmAssetDeviceActions(asset.rmm_provider);
   if (!actions) {
@@ -113,6 +127,9 @@ export async function requireAssetPermission(user: unknown, action: 'read' | 'up
   if (!(await hasPermission(user as any, 'asset', action))) {
     throw new Error(`Permission denied: Cannot ${action} assets`);
   }
+  if (action === 'update' && !(await hasPermission(user as any, 'asset', 'read'))) {
+    throw new Error('Permission denied: Cannot read assets');
+  }
 }
 
 /**
@@ -126,6 +143,12 @@ export async function isOperationClosed(user: unknown, tenant: string, operation
   return isAssetOperationClosedForUser(knex, tenant, user as any, operation);
 }
 
+export class RmmExecutionPermissionError extends Error {
+  constructor() {
+    super('Permission denied: Cannot execute RMM commands');
+  }
+}
+
 export const OPERATION_CLOSED_MESSAGE = 'Permission denied: Cannot run remote or RMM actions on assets';
 
 /**
@@ -134,13 +157,17 @@ export const OPERATION_CLOSED_MESSAGE = 'Permission denied: Cannot run remote or
  * not read: the page renders its "not managed" state from null.
  */
 export async function loadAssetRmmData(user: AssetAuthUser, tenant: string, assetId: string): Promise<RmmApiReadResult | null> {
-  const asset = await loadAuthorizedManagedAsset(user, tenant, assetId, 'read');
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, (trx) => loadCachedData(trx, user, tenant, assetId));
+}
+
+async function loadCachedData(knex: Knex, user: AssetAuthUser, tenant: string, assetId: string): Promise<RmmApiReadResult | null> {
+  const asset = await loadAuthorizedManagedAsset(knex, user, tenant, assetId, 'read');
   if (!asset?.rmm_provider) return null;
 
   const table = asset.asset_type === 'server' ? 'server_assets' : asset.asset_type === 'workstation' ? 'workstation_assets' : null;
   if (!table) return null;
 
-  const { knex } = await createTenantKnex();
   const ext = await tenantDb(knex, tenant)
     .table(table)
     .where({ asset_id: assetId })
@@ -195,7 +222,6 @@ export const getAssetRmmDataForApi = withAuth(async (user, { tenant }, assetId: 
 /** API refresh preserves update authorization and returns the source discriminator for response projection. */
 export const refreshAssetRmmDataForApi = withAuth(async (user, { tenant }, assetId: string): Promise<RmmApiReadResult | null> => {
   await requireAssetPermission(user, 'update');
-  await requireAssetPermission(user, 'read');
   if (await isOperationClosed(user, tenant, 'rmm_refresh')) throw new Error(OPERATION_CLOSED_MESSAGE);
   const { ref, actions } = await resolveDevice(user, tenant, assetId);
   await actions.refresh(ref);

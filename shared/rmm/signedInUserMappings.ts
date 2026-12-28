@@ -422,8 +422,16 @@ export async function mapSignedInUserToContact(
 export async function listSignedInUsersForOrganization(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  args: { integrationId: string; externalOrganizationId: string }
+  args: {
+    integrationId: string;
+    externalOrganizationId: string;
+    authorize(request: { clientId: string; assetIds: string[] }): Promise<{
+      assetIds: readonly string[];
+      permitsContact(contactId: string): Promise<boolean>;
+    }>;
+  }
 ): Promise<RmmSignedInUserRow[]> {
+  if (typeof args.authorize !== 'function') throw new RmmUserMappingAuthorizationError();
   const mapping = await table(conn, tenant, 'rmm_organization_mappings')
     .where({
       integration_id: args.integrationId,
@@ -444,7 +452,10 @@ export async function listSignedInUsersForOrganization(
     })
     .select<Array<{ asset_id: string }>>('asset_id');
 
-  const signedIn = await signedInUsersForAssets(conn, tenant, assets.map((asset) => String(asset.asset_id)));
+  const candidates = assets.map((asset) => String(asset.asset_id));
+  const approved = await args.authorize({ clientId: mapping.client_id, assetIds: candidates });
+  const approvedIds = new Set(approved.assetIds);
+  const signedIn = await signedInUsersForAssets(conn, tenant, candidates.filter((id) => approvedIds.has(id)));
 
   // `CORP\jdoe` and `jdoe@acme.com` are different keys on purpose: they are
   // different identifiers and an MSP may want to map them separately.
@@ -462,7 +473,7 @@ export async function listSignedInUsersForOrganization(
   for (const [key, bucket] of grouped) {
     const sample = [...bucket.samples][0];
     const normalized = normalizeRmmUsername(sample)!;
-    const match = await matchContactForRmmUser(
+    const candidate = await matchContactForRmmUser(
       conn,
       tenant,
       mapping.client_id,
@@ -470,6 +481,7 @@ export async function listSignedInUsersForOrganization(
       integration.provider,
       normalized
     );
+    const match = candidate && await approved.permitsContact(candidate.contactId) ? candidate : null;
     const contactName = match
       ? (await table(conn, tenant, 'contacts')
           .where({ contact_name_id: match.contactId })

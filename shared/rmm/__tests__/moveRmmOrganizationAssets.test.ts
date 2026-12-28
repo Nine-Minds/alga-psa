@@ -172,8 +172,11 @@ beforeEach(() => {
   });
 });
 
-const move = () =>
+const move = async () =>
   moveRmmOrganizationAssets(h.knexMock, TENANT, {
+    authorizedAssetIds: await findRmmOrganizationAssetIds(h.knexMock, TENANT, {
+      provider: 'tacticalrmm', externalOrganizationId: 'org-1',
+    }),
     integrationId: 'integration-1',
     provider: 'tacticalrmm',
     externalOrganizationId: 'org-1',
@@ -260,10 +263,37 @@ describe('moveRmmOrganizationAssets', () => {
     expect(h.dbState.assets.find((row) => row.asset_id === 'other-tenant')?.client_id).toBe(OLD_CLIENT);
   });
 
+  it('T005 refuses a move without an approved asset set', async () => {
+    h.dbState.assets.push(asset('untouched'));
+    // @ts-expect-error Call sites must supply the approved set.
+    await expect(moveRmmOrganizationAssets(h.knexMock, TENANT, {
+      integrationId: 'integration-1',
+      provider: 'tacticalrmm',
+      externalOrganizationId: 'org-1',
+      newClientId: NEW_CLIENT,
+    })).rejects.toThrow('requires an approved asset set');
+    expect(h.dbState.assets[0].client_id).toBe(OLD_CLIENT);
+    expect(h.dbState.asset_history).toEqual([]);
+  });
+
+  it('T005 moves only the approved assets even if another asset is in the organization', async () => {
+    h.dbState.assets.push(asset('approved'), asset('unapproved'));
+    await moveRmmOrganizationAssets(h.knexMock, TENANT, {
+      integrationId: 'integration-1',
+      provider: 'tacticalrmm',
+      externalOrganizationId: 'org-1',
+      newClientId: NEW_CLIENT,
+      authorizedAssetIds: ['approved'],
+    });
+    expect(h.dbState.assets.find((row) => row.asset_id === 'approved')?.client_id).toBe(NEW_CLIENT);
+    expect(h.dbState.assets.find((row) => row.asset_id === 'unapproved')?.client_id).toBe(OLD_CLIENT);
+  });
+
   it('still records the move when there is no actor', async () => {
     h.dbState.assets.push(asset('a1'));
 
     await moveRmmOrganizationAssets(h.knexMock, TENANT, {
+      authorizedAssetIds: ['a1'],
       integrationId: 'integration-1',
       provider: 'tacticalrmm',
       externalOrganizationId: 'org-1',

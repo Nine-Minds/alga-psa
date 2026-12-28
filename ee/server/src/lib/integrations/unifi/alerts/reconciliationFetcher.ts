@@ -1,3 +1,5 @@
+import { assertTenantTierAccess } from '@alga-psa/licensing';
+import { TIER_FEATURES } from '@alga-psa/types';
 /** UniFi adapter for the shared, durable observation-derived condition lifecycle. */
 import type {
   NormalizedRmmAlertEvent,
@@ -274,6 +276,7 @@ export function createUniFiAlertFetcher(overrides: Partial<UniFiAlertFetcherDeps
     tenantId: string;
     integrationId: string;
   }): Promise<RmmActiveAlertSnapshot> => {
+    await assertTenantTierAccess(tenantId, TIER_FEATURES.ADVANCED_ASSETS);
     const knex = await deps.getKnex();
     await initializeUniFiConditionState(knex, tenantId, integrationId);
     const db = tenantDb(knex, tenantId);

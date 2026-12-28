@@ -24,9 +24,9 @@ import { TIER_FEATURES } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import { createTenantKnex } from 'server/src/lib/db';
 import { getHuduIntegration } from '../../integrations/hudu/huduIntegrationRepository';
-import { getHuduCompanyMappingRows } from '../../integrations/hudu/companyMapping';
+import { getHuduCompanyMappingRows, resolveHuduCompanyIdForClient } from '../../integrations/hudu/companyMapping';
 import { nativeCredentialSource } from '../../credentials/nativeSource';
-import { huduCredentialSource, isHuduCredentialId } from '../../credentials/huduSource';
+import { buildHuduCredentialId, huduCredentialSource, isHuduCredentialId } from '../../credentials/huduSource';
 import { isCoManagedLifecycleError } from '@alga-psa/licensing/lifecycle-error';
 import {
   addCredentialToEntity as serviceAddCredentialToEntity,
@@ -399,6 +399,16 @@ export const revealCredential = withCredentialAccess(
       });
     }
     return result;
+  }
+);
+
+export const revealHuduCredentialForClient = withCredentialAccess(
+  'reveal',
+  async (user, { tenant }, clientId: string, passwordId: string | number): Promise<CredentialRevealResult> => {
+    const { knex } = await createTenantKnex(tenant);
+    const companyId = await resolveHuduCompanyIdForClient(knex, tenant, clientId);
+    if (!companyId) return { state: 'not_found' };
+    return huduCredentialSource.reveal(sourceContext(user, tenant), buildHuduCredentialId(companyId, passwordId), clientId);
   }
 );
 

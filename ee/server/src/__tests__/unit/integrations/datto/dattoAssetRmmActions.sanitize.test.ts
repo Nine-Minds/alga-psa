@@ -26,6 +26,7 @@ vi.mock('@alga-psa/db', () => {
   });
   return {
     createTenantKnex: vi.fn(async () => ({ knex: {} })),
+    withTransaction: async (conn: unknown, callback: (trx: unknown) => unknown) => callback(conn),
     tenantDb: () => ({ table: () => q }),
   };
 });

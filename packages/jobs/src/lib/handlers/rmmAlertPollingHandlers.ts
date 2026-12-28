@@ -272,6 +272,10 @@ export async function rmmAlertReconciliationHandler(
       { tenantId: data.tenantId, integrationId: data.integrationId, provider: data.provider }
     );
   } catch (error) {
+    if (data.provider === 'unifi' && error instanceof Error && error.name === 'TierAccessError') {
+      logger.info('[RmmAlertReconciliationJob] Skipping: tenant entitlement required', data);
+      return;
+    }
     const reconnectRequired = await isReconnectRequiredFailure(error, () =>
       tenantScopedTable(adminKnex, 'rmm_integrations', data.tenantId)
         .where({ integration_id: data.integrationId })
@@ -509,6 +513,7 @@ export async function rmmDeviceSyncHandler(
     // integration is an expected state, not a job failure: return so the
     // message is acked instead of redelivered. The re-read is needed because
     // the Temporal adapter loses the error type.
+    if (data.provider === 'unifi' && error instanceof Error && error.name === 'TierAccessError') return;
     const reconnectRequired = await isReconnectRequiredFailure(error, () =>
       tenantScopedTable(adminKnex, 'rmm_integrations', data.tenantId)
         .where({ integration_id: data.integrationId })

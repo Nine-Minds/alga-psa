@@ -47,6 +47,8 @@ const createHuduClientMock = vi.fn(async () => ({
   getAssetPassword: getAssetPasswordMock,
 }));
 
+const huduScopeAllowed = vi.fn();
+
 const revealAuditMock = vi.fn();
 
 const loggerInfoMock = vi.fn();
@@ -102,6 +104,7 @@ vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', () => ({
 vi.mock('@ee/lib/integrations/hudu/companyMapping', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   resolveHuduCompanyIdForClient: resolveCompanyIdMock,
+  resolveClientIdForHuduCompany: async (_db: unknown, _tenant: string, company: string) => company === '101' ? CLIENT_1 : null,
 }));
 
 // Keep HuduRequestError (instanceof checks) real; fake only the factory.
@@ -112,6 +115,16 @@ vi.mock('@ee/lib/integrations/hudu/huduClient', async (importOriginal) => ({
 
 vi.mock('@ee/lib/integrations/hudu/revealAudit', () => ({
   writeHuduPasswordRevealAudit: revealAuditMock,
+}));
+
+vi.mock('@ee/lib/credentials/credentialAuthorization', () => ({
+  createCredentialAuthorizationContext: async () => ({}),
+  authorizeCredentialRecord: huduScopeAllowed,
+}));
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...((await importOriginal()) as typeof import('@alga-psa/db')),
+  createTenantKnex: createTenantKnexMock,
+  withTransaction: async (db: unknown, fn: (trx: unknown) => unknown) => fn(db),
 }));
 
 // Dynamic import: a static import would invoke the partial module factory
@@ -189,6 +202,7 @@ beforeEach(() => {
   clearHuduReferenceCache();
 
   hasPermissionMock.mockResolvedValue(true);
+  huduScopeAllowed.mockResolvedValue(true);
   isEnabledMock.mockResolvedValue(true);
   assertTierAccessMock.mockResolvedValue(undefined);
 
@@ -398,12 +412,12 @@ describe('T066: unmapped client short-circuits without any Hudu call', () => {
     expect(getHuduIntegrationMock).not.toHaveBeenCalled();
   });
 
-  it('revealHuduPassword also returns unmapped without fetching', async () => {
+  it('revealHuduPassword returns not_found for an unmapped client without fetching', async () => {
     const { revealHuduPassword } = await importActions();
 
     const result = await revealHuduPassword('unmapped-client-id', 42);
 
-    expect(result).toEqual({ state: 'unmapped' });
+    expect(result).toEqual({ state: 'not_found' });
     expect(createHuduClientMock).not.toHaveBeenCalled();
     expect(getAssetPasswordMock).not.toHaveBeenCalled();
     expect(revealAuditMock).not.toHaveBeenCalled();
@@ -448,19 +462,23 @@ describe('T067: revealHuduPassword — single live GET, transient value, zero pe
     ]);
     expect(logged).not.toContain(PASSWORD_VALUE);
     expect(logged).not.toContain(OTP_VALUE);
-    expect(loggerInfoMock).toHaveBeenCalledWith(
-      '[HuduDataActions] password revealed',
-      { tenant: TENANT, clientId: CLIENT_1, huduPasswordId: '42', huduCompanyId: '101' }
-    );
     consoleSpies.forEach((spy) => spy.mockRestore());
   });
 
-  it('is read-gated (technician view flow; the audit is the compensating control)', async () => {
+  it('T009 requires credential reveal permission before fetching from Hudu', async () => {
     const { revealHuduPassword } = await importActions();
+    hasPermissionMock.mockImplementation(async (_user, resource) => resource === 'system_settings');
+    await expect(revealHuduPassword(CLIENT_1, 42)).rejects.toThrow(/credential reveal/);
+    expect(createHuduClientMock).not.toHaveBeenCalled();
+    expect(revealAuditMock).not.toHaveBeenCalled();
+  });
 
-    await revealHuduPassword(CLIENT_1, 42);
-
-    expect(hasPermissionMock).toHaveBeenCalledWith(internalUser, 'system_settings', 'read');
+  it('T009 returns the same missing result for a client denied by the credential bundle', async () => {
+    const { revealHuduPassword } = await importActions();
+    huduScopeAllowed.mockResolvedValue(false);
+    expect(await revealHuduPassword(CLIENT_1, 42)).toEqual({ state: 'not_found' });
+    expect(createHuduClientMock).not.toHaveBeenCalled();
+    expect(revealAuditMock).not.toHaveBeenCalled();
   });
 
   it('returns not_found when the record belongs to another company (no cross-company leak)', async () => {
@@ -490,13 +508,17 @@ describe('T068: every reveal is audited (who/when/which, never the value)', () =
   it('writes the audit entry before returning the value', async () => {
     const { revealHuduPassword } = await importActions();
 
+    const { huduCredentialSource } = await import('@ee/lib/credentials/huduSource');
+    const reveal = vi.spyOn(huduCredentialSource, 'reveal');
     await revealHuduPassword(CLIENT_1, 42);
-
+    expect(reveal).toHaveBeenCalledOnce();
+    expect(reveal).toHaveBeenCalledWith(expect.objectContaining({ tenant: TENANT }), 'hudu:101:42', CLIENT_1);
+    reveal.mockRestore();
     expect(revealAuditMock).toHaveBeenCalledTimes(1);
     expect(revealAuditMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
       userId: 'user-1',
       clientId: CLIENT_1,
-      huduPasswordId: 42,
+      huduPasswordId: '42',
       huduCompanyId: '101',
     });
     const auditPayload = JSON.stringify(revealAuditMock.mock.calls);

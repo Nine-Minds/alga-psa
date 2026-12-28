@@ -165,3 +165,94 @@ All plan completion flags remain open. Begin review with the inherited RMM gate 
 - EE server typecheck retry with `NODE_OPTIONS=--max-old-space-size=12288` passed with exit 0.
 - The first independent EE build exited 1 when the webpack build worker exhausted its 8 GiB V8 heap and aborted. AssemblyScript compilation succeeded on that attempt. The retry uses prebuilt dependencies, two Next.js build CPUs and a 16 GiB worker heap, matching the workspace build settings.
 - The offline EE build retry passed with exit 0. Webpack compilation completed, 78 static pages generated and build trace collection finished. Next.js skipped built-in validation as configured. The separate server and EE typechecks above supplied type validation.
+
+## Draft implementation
+
+This section supersedes the baseline reconciliation above. The draft extends the inherited asset read and update checks at `5e1b1711f0`. The asset lookup, kernel decision, and applicable command permission now share a transaction. The same resolved coordinates are handed to the provider after admission. Refresh keeps the asset update requirement and also confirms coarse asset read before provider work. The existing role grants for the dedicated execution permission are unchanged. The asset page and remote-control probe use the command gate for availability. Read and update denials use the same response as missing records.
+
+Mapping mutations lock the mapping and authorize the existing and proposed client scopes, referenced contact and billing profile, and each affected asset. The move helper takes the approved IDs and does not rescan a wider set. Client merge uses a separate bulk move path and requires global client, asset, and integration scope when absorbing RMM records. Shared ingestion does not call the move helper. It updates existing RMM records without moving their client.
+
+| Move path | Call site and admission | Executable evidence |
+| --- | --- | --- |
+| Tactical | Shared authorizer in `packages/integrations/src/actions/integrations/tacticalRmmActions.ts:764` | T004 on migrated Postgres and the T005 provider matrix |
+| NinjaOne | Shared authorizer in `ee/server/src/lib/actions/integrations/ninjaoneActions.ts:807` | T005 provider matrix |
+| Datto mapping | Shared authorizer in `ee/server/src/lib/actions/integrations/dattoRmmActions.ts:713` | T005 provider matrix |
+| Datto manual discovery and provisioning | Shared authorizer before the mapping and asset move in `ee/server/src/lib/integrations/datto/siteClientProvisioning.ts:151-172`. Manual entry points pass the actor at `dattoRmmActions.ts:550` and `:764`. A newly created client and its defaults roll back with the move if authorization fails. | T005 manual provisioning rollback in `dattoSiteClientProvisioning.test.ts:128` |
+| Datto scheduled discovery | The tenant-owned device sync strategy calls provisioning at `ee/server/src/lib/integrations/datto/deviceSyncStrategy.ts:76` with no user principal. It only provisions newly discovered sites when the integration opts in. It supplies the tenant's asset set to the same approved-set move at `siteClientProvisioning.ts:172`. | Opt-in and opt-out provisioning tests in `dattoSiteClientProvisioning.test.ts:244-269` |
+| Level | Shared authorizer in `ee/server/src/lib/actions/integrations/levelIoActions.ts:552` | T005 provider matrix |
+| Tanium | Shared authorizer in `ee/server/src/lib/actions/integrations/taniumActions.ts:477` | T005 provider matrix |
+| Huntress | Shared authorizer in `ee/server/src/lib/actions/integrations/huntressActions.ts:475` | T005 provider matrix and T008 handler admission matrix |
+| Action1 | Shared authorizer in `ee/server/src/lib/actions/integrations/action1Actions.ts:250` | T005 provider matrix |
+| Xcitium | Shared authorizer in `ee/server/src/lib/actions/integrations/xcitiumActions.ts:119` | T005 provider matrix |
+| Client merge | Global client, asset and integration decisions in `packages/clients/src/actions/clientMergeActions.ts:77`, before preview at `:132` and merge at `:151`. The merge engine owns the bulk write. | T005 invokes the merge action and checks that a global-scope denial stops the engine. The checkout-ledger suite covers a successful merge. |
+| Shared ingestion | The existing-asset patch leaves ownership to the move path in `shared/rmm/sharedAssetIngestionService.ts:372-398`. Assignment resolution uses the asset's current client at `:407-415`. | Existing T138 in `packages/integrations/src/lib/rmm/sharedAssetIngestionService.test.ts:348` preserves the owner and assignee after the provider reports the device under a different mapped client. |
+
+The T005 provider matrix in `ee/server/src/__tests__/unit/integrations/rmmMappingMoveAuthorization.test.ts` counts every direct production call to the shared move helper. Its denial cases compare missing and inaccessible mappings, with zero mapping updates or move calls. The separate checkout-ledger integration covers successful RMM organization moves and client merges on migrated PostgreSQL.
+
+Tactical secret retrieval and rotation now require MSP settings update and an unscoped integration decision. The integration row serializes generation and explicit rotation in settings. New values carry a format marker so the one-time fleet command can skip already migrated tenants and resume after individual failures. The fleet script checks provider readback and keeps provider exception details out of its reports. No real secrets were read or changed for rotation verification.
+
+Huntress handlers require explicit MSP system settings permissions and the existing tier. Hudu's legacy action goes through the vault's Credentials tier, reveal permission and shared credential source, including its record scope and fail-closed audit. The source enforces co-managed write admission before creating a provider client. Sessionless UniFi device sync and alert reconciliation check Advanced Assets at the tenant boundary. Scheduled entitlement denials are acknowledged, and a denied device sync records a reason without moving its cursor.
+
+### Acceptance evidence
+
+| Requirement | Regression coverage |
+| --- | --- |
+| T001 | Migrated Postgres and real authorization kernel. The read-narrowed fixture matches missing-asset behavior, records zero provider calls, and permits in-scope actions. |
+| T002 | Provider dispatch tests deny reboot, script and remote access without execution permission, before adapter resolution, and confirm refresh remains available. Asset-page command availability uses the same gate without resolving an adapter. |
+| T003 | API-key-specific bundle through the real middleware identity and all four REST endpoints, with successful in-scope requests and no provider calls on denial. |
+| T004 | Migrated Postgres compares mapping, assets, group membership and history after denied changes. Also covers inaccessible current and destination clients, mismatched contact and billing profile, and an authorized move. |
+| T005 | Direct caller inventory guard, a denying authorizer for each settings action, Datto manual provisioning rollback, the separate client merge global gate, and approval-set enforcement in the move helper. |
+| T006 | Scoped mapping enumeration, count and telemetry on Postgres, including a matched contact withheld without permission. A throwing or absent listing callback is rejected before any `current_user` query. |
+| T007 | Real settings and bundle decisions before provider access, authorized rotation and webhook acceptance. The settings component hides the secret and rotation controls on denial and requires confirmation before rotating. |
+| T008 | Exported Huntress action inventory and per-handler admission matrix. The mapping move is covered by T005. |
+| T009 | Legacy Hudu entry-point tests cover permission denial before provider access, scoped denial, a single successful audit, and fail-closed audit errors. |
+| T010 | Hudu source and vault action tests cover both lifecycle refusals before creating a Hudu client. Existing successful write-through cases still exercise audit calls. |
+| T011 | Tenant admission at both UniFi provider boundaries, HTTP 403 for the on-demand route, and one acknowledged scheduled attempt with the required failure or skip behavior. |
+| T012 | Separate migrated-Postgres client update-only fixture preserves readable telemetry and denies commands without provider calls or writes. The inherited same-team fixture also passes through the shared boundary. |
+| T013 | In-memory tenant secret provider and migrated-Postgres tenant rows cover dry run, rotate, rerun, per-tenant failure, invalidation and rejection of retired values by the real webhook route. A runbook contract checks operator instructions. |
+
+### Verification results
+
+- Focused server Vitest: 122 passed. EE server Vitest: 189 passed. Integrations Vitest: 9 passed. Shared RMM move suite: 7 passed.
+- Migrated Postgres workspace runner: 47 passed across asset RMM authorization and co-managed asset seat behavior, using an isolated test database.
+- The clients package prebuild passed before the offline EE application build. This ensures the build picks up the new client merge gate.
+- Both repository typechecks passed. Server used a 14 GiB Node heap and EE server used 12 GiB.
+
+
+## Recovery verification
+
+Wire Up remained complete in run `41cd4d41-5d22-4504-ae37-dceda883f18f`. On 2026-12-28 UTC the registered service and direct Tailscale probe returned HTTP 200, with Postgres and Redis ready. The active production bundle reported revision `5e1b1711f0a94aa5791db4354e4873c41ded7d62` and was stale relative to the staged draft. The previous offline build stopped without a build ID or final exit receipt.
+
+The recovery pass made missing and inaccessible organization mappings return the same result, including before Action1 and Xcitium stale-mapping messages. The asset page now uses the record gate for both commands and refresh. T012 checks that both are hidden for an asset outside update scope while cached telemetry remains available. The approval set, mapping rollback and API-key narrowing checks use the existing transaction and provider fixtures.
+
+The Tactical executable shell entry and TSX module loading were corrected and exercised against a disposable tenant inventory and a private filesystem secret provider. The direct CLI preview preserved the test fixture. Rotate changed it once, the rerun preserved the replacement, and invalidation deleted it. Captured output omitted both test values. T007 and T013 also exercise acceptance and rejection through the real webhook route using in-memory test secrets. The inherited webhook comparison at `server/src/app/api/webhooks/tacticalrmm/route.ts:48-52` already rejects mismatched and absent stored secrets with HTTP 401.
+
+### Rollout decisions
+
+- Every provider requires `rmm:execute_command` for device commands and remote control. Existing catalog grants are Admin-only by default. Review role assignments for MSP technicians and managers who need command access. Refresh requires asset read and update, including both record decisions.
+- Huntress requires an MSP principal with the existing Integrations entitlement and the appropriate System Settings permission. Tactical webhook retrieval and rotation use System Settings update plus unscoped RMM integration authorization.
+- Hudu legacy reveal keeps the integration tab's settings read gate and uses the credential vault's additional Credentials entitlement and reveal authorization. Confirm the combined entitlement on the supported Hudu tiers during human review. Co-managed lifecycle admission precedes Hudu client creation and is checked again immediately before update and delete after remote ownership lookup.
+- UniFi enforces Advanced Assets at both sessionless provider boundaries. Downgrades stop synchronization and reconciliation. Scheduled runs record the entitlement outcome and acknowledge it without resubmitting the failed attempt. Whether to centralize entitlement handling across more providers remains a separate design decision.
+- After deployment, schedule Tactical fleet remediation and use the runbook. Each affected tenant needs the new value configured in Tactical. Expect rejected alerts between rotation or invalidation and reconfiguration. Review permission and tier effects in release notes.
+
+### Regression results at recovery
+
+| Suite | Passed |
+| --- | ---: |
+| Focused server dispatch, REST, webhook and sync tests | 122 |
+| Focused EE Hudu, Huntress, Datto, mapping and UniFi tests | 189 |
+| Integrations action and settings tests | 9 |
+| Shared RMM move tests | 7 |
+| Workspace DB runner, disposable migrated Postgres | 47 |
+| Existing shared ingestion, including ownership preservation | 17 |
+| Checkout ledger, disposable migrated Postgres | 7 |
+
+Both repository typechecks passed with 14 GiB for the server and 12 GiB for EE. A separate TypeScript compile of the listing interface verified that the callback is mandatory, and the migrated-Postgres query spy verified enforcement before telemetry selection. The clients package prebuild contains the client-merge admission and was retained for the offline production build.
+
+The asset action resolver at `packages/integrations/src/lib/rmm/assetDeviceActions.ts:33-77` supports Tactical RMM, NinjaOne, Datto, Xcitium and Action1. The dispatch tests cover those providers behind the shared execution gate and verify existing behavior for a provider without a device-action adapter. The separate organization move inventory above covers all providers with a production move path.
+
+### Offline EE build
+
+The recovery build ran `npm run build:ee` with the prebuilt dependencies, a 16 GiB Node heap, two Next.js build workers and a separate output directory. It exited 0 after Webpack compilation, 78 static pages and build trace collection. Build ID `build-1798423670379` and the server file and trace manifests were present. The build log and exit receipt are under `/tmp/alga-rmm-recovery.WOrMcU/` on the verification workstation. Generated output was moved there as well.
+
+The build-start index fingerprint matches the staged application sources. Subsequent changes were limited to repository plan records, the rotation runbook and a stronger test-only inventory assertion. The inventory regression passed after that edit. Before the implementation commit, a second Tailscale probe at 02:42 UTC confirmed the registered service was still ready on the earlier revision.

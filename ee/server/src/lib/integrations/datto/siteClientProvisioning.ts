@@ -11,13 +11,15 @@
  * (case-insensitively, exactly one) is linked rather than duplicated.
  * CLIENT_CREATED is published after commit, as the client actions do.
  */
+import { authorizeRmmMappingUpdate } from '@alga-psa/integrations/lib/rmm/mappingAuthorization';
+import type { AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
 import type { Knex } from 'knex';
 
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { createClientWithDefaults } from '@alga-psa/shared/models/clientCreation';
-import { moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
+import { findRmmOrganizationAssetIds, moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
 import { resolveProductCode } from '@alga-psa/types';
 import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
 
@@ -96,6 +98,7 @@ async function provisionOne(
     defaultCurrency: string;
     skipTaxSettings: boolean;
     actorUserId?: string;
+    actor?: AssetAuthUser;
   }
 ): Promise<{ outcome: 'created' | 'linked'; clientId: string; clientName: string; createdAt?: string }> {
   const { tenant, mapping, clientName } = args;
@@ -145,6 +148,15 @@ async function provisionOne(
     };
   }
 
+  // Scheduled discovery is tenant-owned. Manual calls carry the authenticated principal.
+  const authorizedAssetIds = args.actor
+    ? await authorizeRmmMappingUpdate(trx, tenant, args.actor, {
+        mapping, provider: PROVIDER, nextClientId: client.client_id,
+      })
+    : await findRmmOrganizationAssetIds(trx, tenant, {
+        provider: PROVIDER, externalOrganizationId: String(mapping.external_organization_id),
+      });
+
   // Only claim a site that is still unmapped: an admin may have mapped it
   // while this ran, and their choice wins (the created client rolls back).
   const claimed = await db.table('rmm_organization_mappings')
@@ -158,6 +170,7 @@ async function provisionOne(
   // Assets left on the site from an earlier mapping follow it, as they do when
   // an admin picks a client.
   await moveRmmOrganizationAssets(trx, tenant, {
+    authorizedAssetIds,
     integrationId: String(mapping.integration_id),
     provider: PROVIDER,
     externalOrganizationId: String(mapping.external_organization_id),
@@ -179,6 +192,7 @@ async function provisionOne(
 export async function provisionClientsForDattoSites(args: {
   tenant: string;
   actorUserId?: string;
+  actor?: AssetAuthUser;
   mappingIds?: string[];
   siteUids?: string[];
 }): Promise<DattoSiteClientProvisioningResult> {
@@ -246,7 +260,7 @@ export async function provisionClientsForDattoSites(args: {
 
       try {
         const provisioned = await withTransaction(knex, (trx: Knex.Transaction) =>
-          provisionOne(trx, { tenant, mapping, clientName, defaultCurrency, skipTaxSettings, actorUserId })
+          provisionOne(trx, { tenant, mapping, clientName, defaultCurrency, skipTaxSettings, actorUserId, actor: args.actor })
         );
         results.push({
           ...base,
@@ -317,6 +331,7 @@ export async function provisionClientsForNewDattoSitesIfEnabled(args: {
   tenant: string;
   newSiteUids: string[] | undefined;
   actorUserId?: string;
+  actor?: AssetAuthUser;
 }): Promise<DattoSiteClientProvisioningResult | null> {
   if (!args.newSiteUids?.length) return null;
   const { knex } = await createTenantKnex();
@@ -328,6 +343,7 @@ export async function provisionClientsForNewDattoSitesIfEnabled(args: {
   return provisionClientsForDattoSites({
     tenant: args.tenant,
     actorUserId: args.actorUserId,
+    actor: args.actor,
     siteUids: args.newSiteUids,
   });
 }

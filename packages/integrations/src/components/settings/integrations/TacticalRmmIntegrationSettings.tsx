@@ -1,5 +1,6 @@
 'use client';
 
+import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { rmmMappingErrorMessage } from './rmmMappingErrors';
 import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
@@ -25,6 +26,7 @@ import {
   getTacticalRmmConnectionSummary,
   getTacticalRmmSettings,
   getTacticalRmmWebhookInfo,
+  rotateTacticalRmmWebhookSecret,
   ingestTacticalRmmSoftwareInventory,
   listTacticalRmmOrganizationMappings,
   saveTacticalRmmConfiguration,
@@ -96,6 +98,7 @@ export function TacticalRmmIntegrationSettings() {
   const [clientFilterState, setClientFilterState] = React.useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = React.useState<'all' | 'company' | 'individual'>('all');
   const [webhookInfo, setWebhookInfo] = React.useState<Awaited<ReturnType<typeof getTacticalRmmWebhookInfo>>['webhook'] | null>(null);
+  const [confirmWebhookRotation, setConfirmWebhookRotation] = React.useState(false);
   const [showWebhookSecret, setShowWebhookSecret] = React.useState(false);
   const [integrationId, setIntegrationId] = React.useState<string | null>(null);
 
@@ -154,9 +157,27 @@ export function TacticalRmmIntegrationSettings() {
 
   const loadWebhookInfo = React.useCallback(async () => {
     const res = await getTacticalRmmWebhookInfo();
-    if (!res.success) return;
-    setWebhookInfo(res.webhook || null);
+    setShowWebhookSecret(false);
+    setWebhookInfo(res.success ? res.webhook ?? null : null);
   }, []);
+
+  const rotateWebhook = async () => {
+    try {
+      const result = await rotateTacticalRmmWebhookSecret();
+      setShowWebhookSecret(false);
+      setWebhookInfo(result.success ? result.webhook ?? null : null);
+      if (!result.success) throw new Error(result.error);
+      setConfirmWebhookRotation(false);
+    } catch {
+      setShowWebhookSecret(false);
+      setWebhookInfo(null);
+      setConfirmWebhookRotation(false);
+      toast({
+        title: t('integrations.rmm.tactical.webhook.rotateFailed', { defaultValue: 'Webhook rotation failed' }),
+        variant: 'destructive',
+      });
+    }
+  };
 
   React.useEffect(() => {
     void loadWebhookInfo();
@@ -942,6 +963,23 @@ export function TacticalRmmIntegrationSettings() {
 
             {webhookInfo ? (
               <div className="space-y-3">
+                <Button
+                  id="tacticalrmm-rotate-webhook-secret"
+                  type="button"
+                  variant="outline"
+                  onClick={() => setConfirmWebhookRotation(true)}
+                >
+                  {t('integrations.rmm.tactical.webhook.rotate', { defaultValue: 'Rotate webhook secret' })}
+                </Button>
+                <ConfirmationDialog
+                  id="tacticalrmm-confirm-webhook-rotation"
+                  isOpen={confirmWebhookRotation}
+                  onClose={() => setConfirmWebhookRotation(false)}
+                  onConfirm={rotateWebhook}
+                  title={t('integrations.rmm.tactical.webhook.rotate', { defaultValue: 'Rotate webhook secret' })}
+                  message={t('integrations.rmm.tactical.webhook.rotateImpact', { defaultValue: 'Alerts will be rejected until you update the shared secret in Tactical.' })}
+                  confirmLabel={t('integrations.rmm.tactical.webhook.rotateConfirm', { defaultValue: 'Rotate secret' })}
+                />
                 <div className="space-y-1">
                   <Label htmlFor="tacticalrmm-webhook-url">{t('integrations.rmm.tactical.webhook.url', { defaultValue: 'Webhook URL' })}</Label>
                   <div className="flex items-center gap-2">
@@ -1003,7 +1041,7 @@ export function TacticalRmmIntegrationSettings() {
               </div>
             ) : (
               <div className="text-sm text-muted-foreground">
-                {t('integrations.rmm.tactical.webhook.unavailable', { defaultValue: 'Webhook information unavailable. (Requires settings read permission.)' })}
+                {t('integrations.rmm.tactical.webhook.unavailable', { defaultValue: 'Webhook information requires permission to manage the Tactical integration.' })}
               </div>
             )}
           </div>

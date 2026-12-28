@@ -15,7 +15,7 @@
  * server-side from the reveal-time otp_secret; the seed is discarded.
  */
 
-import { createTenantKnex, withTransaction } from '@alga-psa/db';
+import { admitOperationalWrite, createTenantKnex, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import type {
   CredentialListFilter,
@@ -358,7 +358,7 @@ export class HuduCredentialSource implements CredentialSource {
     return resolveHuduRecordClientId(knex, ctx, companyId, id);
   }
 
-  async reveal(ctx: CredentialSourceContext, id: string): Promise<CredentialRevealResult> {
+  async reveal(ctx: CredentialSourceContext, id: string, expectedClientId?: string): Promise<CredentialRevealResult> {
     try {
       const { companyId, passwordId } = parseHuduCredentialId(id);
       const { knex } = await createTenantKnex(ctx.tenant);
@@ -366,7 +366,7 @@ export class HuduCredentialSource implements CredentialSource {
       // bundle that excludes the owning client. Resolves to null for unmapped
       // companies AND out-of-scope clients — indistinguishable to the caller.
       const clientId = await resolveHuduRecordClientId(knex, ctx, companyId, id);
-      if (!clientId) {
+      if (!clientId || (expectedClientId && clientId !== expectedClientId)) {
         return { state: 'not_found' };
       }
 
@@ -459,6 +459,7 @@ export class HuduCredentialSource implements CredentialSource {
       description: input.description ?? null,
     };
 
+    await admitOperationalWrite(knex, ctx.tenant, 'credentials', 'hudu:create');
     const client = await createHuduClient(ctx.tenant);
     const created = await client.createAssetPassword(payload);
     clearCachedHuduList(ctx.tenant, huduCompanyId, 'asset_passwords');
@@ -492,6 +493,7 @@ export class HuduCredentialSource implements CredentialSource {
       throw Object.assign(new Error('Client is not mapped to this Hudu company.'), { code: 'HUDU_UNMAPPED' });
     }
 
+    await admitOperationalWrite(knex, ctx.tenant, 'credentials', 'hudu:update');
     const client = await createHuduClient(ctx.tenant);
     // Confirm the numeric password id actually belongs to the claimed company
     // before PUT (an unverified id could hit another company's record).
@@ -505,6 +507,7 @@ export class HuduCredentialSource implements CredentialSource {
     if (input.url !== undefined) payload.url = input.url || null;
     if (input.description !== undefined) payload.description = input.description || null;
 
+    await admitOperationalWrite(knex, ctx.tenant, 'credentials', 'hudu:update');
     const updated = await client.updateAssetPassword(Number(passwordId), payload);
     clearCachedHuduList(ctx.tenant, companyId, 'asset_passwords');
 
@@ -529,9 +532,11 @@ export class HuduCredentialSource implements CredentialSource {
       throw Object.assign(new Error('Credential not found'), { code: 'CREDENTIAL_NOT_FOUND' });
     }
 
+    await admitOperationalWrite(knex, ctx.tenant, 'credentials', 'hudu:delete');
     const client = await createHuduClient(ctx.tenant);
     await requireHuduRecordInCompany(client, passwordId, companyId);
 
+    await admitOperationalWrite(knex, ctx.tenant, 'credentials', 'hudu:delete');
     await client.deleteAssetPassword(Number(passwordId));
     clearCachedHuduList(ctx.tenant, companyId, 'asset_passwords');
 

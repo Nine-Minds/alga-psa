@@ -7,6 +7,7 @@ const publishWorkflowEvent = vi.fn(async (_event: any) => undefined);
 const billingProfile = vi.fn(async (..._args: any[]) => undefined);
 const defaultContract = vi.fn(async (..._args: any[]) => undefined);
 const taxSettings = vi.fn(async (..._args: any[]) => undefined);
+const authorizeMapping = vi.hoisted(() => vi.fn());
 const moveAssets = vi.fn(async (..._args: any[]) => undefined);
 
 /** Snapshots the tables so a throwing callback rolls back like a transaction. */
@@ -57,7 +58,11 @@ vi.mock('@alga-psa/shared/billingClients/defaultContract', () => ({
 vi.mock('@alga-psa/shared/billingClients/defaultTaxRate', () => ({
   initializeClientDefaultTax: (...args: any[]) => taxSettings(...args),
 }));
+vi.mock('@alga-psa/integrations/lib/rmm/mappingAuthorization', () => ({
+  authorizeRmmMappingUpdate: authorizeMapping,
+}));
 vi.mock('@alga-psa/shared/rmm/moveRmmOrganizationAssets', () => ({
+  findRmmOrganizationAssetIds: async () => [],
   moveRmmOrganizationAssets: (...args: any[]) => moveAssets(...args),
 }));
 vi.mock('@alga-psa/shared/rmm/sharedAssetIngestionService', () => ({
@@ -118,6 +123,21 @@ describe('provisionClientsForDattoSites', () => {
       default_billing_settings: [{ default_currency_code: 'EUR' }],
       tenants: [{ product_code: 'psa' }],
     });
+  });
+
+  it('T005 rolls back manual provisioning when the actor cannot move the site', async () => {
+    authorizeMapping.mockRejectedValueOnce(new Error('Denied by RMM mapping scope'));
+    const before = JSON.parse(JSON.stringify(db.tables));
+    const result = await provisionClientsForDattoSites({
+      tenant: TENANT,
+      actorUserId: 'user-1',
+      actor: { user_id: 'user-1', user_type: 'internal' },
+      mappingIds: ['map-site-new'],
+    });
+    expect(result.failed).toBe(1);
+    expect(db.tables).toEqual(before);
+    expect(moveAssets).not.toHaveBeenCalled();
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
   });
 
   it('creates a client for a new site and links a site whose name already exists', async () => {
