@@ -64,10 +64,11 @@ describe('NinjaOne remote access: per-asset authorization', () => {
   let unrestricted: any;
   let readOnly: any;
   let narrowed: any;
+  let withoutExecute: any;
 
   const db = () => tenantDb(holder.knex, holder.tenant);
 
-  async function createTechnician(actions: Array<'read' | 'update'>): Promise<any> {
+  async function createTechnician(actions: Array<'read' | 'update'>, canExecute = true): Promise<any> {
     const userId = randomUUID();
     await db().table('users').insert({
       tenant: holder.tenant, user_id: userId, username: `ninja-authz-${userId}`, email: `${userId}@example.invalid`,
@@ -75,12 +76,16 @@ describe('NinjaOne remote access: per-asset authorization', () => {
     });
     const roleId = randomUUID();
     await db().table('roles').insert({ tenant: holder.tenant, role_id: roleId, role_name: `ninja-${roleId.slice(0, 8)}`, msp: true, client: false });
-    for (const action of actions) {
-      let permission = await db().table('permissions').where({ resource: 'asset', action, msp: true }).first('permission_id');
+    const grants = [
+      ...actions.map((action) => ({ resource: 'asset', action })),
+      ...(canExecute ? [{ resource: 'rmm', action: 'execute_command' }] : []),
+    ];
+    for (const { resource, action } of grants) {
+      let permission = await db().table('permissions').where({ resource, action, msp: true }).first('permission_id');
       if (!permission) {
         permission = { permission_id: randomUUID() };
         await db().table('permissions').insert({
-          tenant: holder.tenant, permission_id: permission.permission_id, resource: 'asset', action, msp: true, client: false,
+          tenant: holder.tenant, permission_id: permission.permission_id, resource, action, msp: true, client: false,
         });
       }
       await db().table('role_permissions').insert({ tenant: holder.tenant, role_id: roleId, permission_id: permission.permission_id });
@@ -134,6 +139,7 @@ describe('NinjaOne remote access: per-asset authorization', () => {
     restricted = await createTechnician(['read', 'update']);
     readOnly = await createTechnician(['read']);
     narrowed = await createTechnician(['read', 'update']);
+    withoutExecute = await createTechnician(['read', 'update'], false);
     await assignBundle(restricted.user_id, 'read', 'selected_clients', { selectedClientIds: [clientA] });
     await assignBundle(narrowed.user_id, 'update', 'same_team');
 
@@ -161,9 +167,14 @@ describe('NinjaOne remote access: per-asset authorization', () => {
     expect(await observe(assetA)).toEqual(refused(NOT_PERMITTED));
   });
 
-  it('refuses a readable asset that update is narrowed away from', async () => {
-    holder.user = narrowed;
+  it('requires rmm:execute_command and says so', async () => {
+    holder.user = withoutExecute;
     expect(await observe(assetA)).toEqual(refused(NOT_PERMITTED));
+  });
+
+  it('answers a readable asset that update is narrowed away from like a missing one', async () => {
+    holder.user = narrowed;
+    expect(await observe(assetA)).toEqual(refused(MISSING));
   });
 
   it('honours the seat closure on remote access', async () => {

@@ -30,7 +30,12 @@ vi.mock('../../../actions/integrations/rmmAlertRuleActions', () => ({
 vi.mock('../../../actions/clientLookupActions', () => ({ getIntegrationContacts: async () => [] }));
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { createInstance } = await import('i18next');
-  const { default: integrations } = await import('../../../../../../server/public/locales/en/msp/integrations.json');
+  const { readFileSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  // Read, not imported: an import would make this package depend on the server app.
+  const integrations = JSON.parse(
+    readFileSync(resolve(__dirname, '../../../../../../server/public/locales/en/msp/integrations.json'), 'utf8'),
+  );
   const i18n = createInstance();
   await i18n.init({ lng: 'en', fallbackLng: 'en', resources: { en: { translation: integrations } } });
   return { useTranslation: () => ({ t: i18n.t.bind(i18n) }) };

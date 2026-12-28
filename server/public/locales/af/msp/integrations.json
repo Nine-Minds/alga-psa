@@ -3634,7 +3634,7 @@
           "secretCopied": "Webhook-geheim na die knipbord gekopieer.",
           "unavailable": "Webhook-inligting vereis toestemming om die Tactical-integrasie te bestuur.",
           "rotate": "Roteer webhook-geheim",
-          "rotateImpact": "Waarskuwings sal geweier word totdat jy die gedeelde geheim in Tactical bywerk.",
+          "rotateImpact": "Waarskuwings sal geweier word totdat u die gedeelde geheim in Tactical bywerk.",
           "rotateConfirm": "Roteer geheim",
           "rotateFailed": "Webhook-rotasie het misluk",
           "url": "Webhook-URL",

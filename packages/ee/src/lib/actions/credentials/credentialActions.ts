@@ -30,6 +30,7 @@ export async function createCredential(..._args: unknown[]): Promise<never> { re
 export async function updateCredential(..._args: unknown[]): Promise<never> { return unavailable(); }
 export async function deleteCredential(..._args: unknown[]): Promise<never> { return unavailable(); }
 export async function revealCredential(..._args: unknown[]): Promise<never> { return unavailable(); }
+export async function revealHuduCredentialForClient(..._args: unknown[]): Promise<never> { return unavailable(); }
 export async function revealCredentialOtpSeed(..._args: unknown[]): Promise<never> { return unavailable(); }
 export async function setCredentialRestriction(..._args: unknown[]): Promise<never> { return unavailable(); }
 export async function addCredentialToEntity(..._args: unknown[]): Promise<never> { return unavailable(); }

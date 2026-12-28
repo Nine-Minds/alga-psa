@@ -1070,7 +1070,7 @@ export const getNinjaOneRemoteAccessUrl = withAdvancedAssetsAccess(async (user, 
         throw new Error('Asset not found');
       }
       if (!await hasPermission(user, 'rmm', 'execute_command', trx)) {
-        throw new Error('Permission denied: Cannot execute RMM commands');
+        throw new Error('Insufficient permissions to execute RMM commands');
       }
       return row;
     });

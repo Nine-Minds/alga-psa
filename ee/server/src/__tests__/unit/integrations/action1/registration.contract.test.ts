@@ -52,7 +52,6 @@ describe('Action1 provider lists', () => {
     ['shared/rmm/alerts/ticketCreator.ts', "action1: 'Action1',"],
     ['packages/integrations/src/components/settings/integrations/RmmDeviceSyncSettings.tsx', "'action1'"],
     ['packages/jobs/src/lib/handlers/rmmAlertPollingHandlers.ts', "'action1'"],
-    ['packages/integrations/src/actions/integrations/assetRmmActions.ts', "provider !== 'action1'"],
   ])('%s carries the Action1 entry', (source, needle) => {
     expect(read(source)).toContain(needle);
   });

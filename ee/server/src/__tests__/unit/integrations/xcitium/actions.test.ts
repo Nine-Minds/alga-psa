@@ -1,19 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
-  deniedPermissions: [] as string[], mapping: undefined as any, allowed: true, tier: vi.fn(), query: vi.fn(), getSecret: vi.fn(), setSecret: vi.fn(), build: vi.fn(), discover: vi.fn(), sync: vi.fn(), list: vi.fn(), batch: vi.fn(),
+  deniedPermissions: [] as string[], mapping: undefined as any, allowed: true, scopeAllowed: true, tier: vi.fn(), query: vi.fn(), getSecret: vi.fn(), setSecret: vi.fn(), build: vi.fn(), discover: vi.fn(), sync: vi.fn(), list: vi.fn(), batch: vi.fn(),
   version: '2026-11-25 12:00:00.123456+00', updateCount: 1, writes: [] as any[], filters: [] as any[], existing: undefined as any,
 }));
-vi.mock('@alga-psa/auth', () => ({ withAuth: (handler: any) => handler }));
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (handler: any) => handler,
+  getApiKeyUserOverride: () => undefined,
+  hasPermission: async (_user: unknown, resource: string, operation: string) =>
+    h.allowed && !h.deniedPermissions.includes(`${resource}:${operation}`),
+}));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, resource: string, operation: string) => h.allowed && !h.deniedPermissions.includes(`${resource}:${operation}`) }));
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: h.tier }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: async () => ({ getTenantSecret: h.getSecret, setTenantSecret: h.setSecret }) }));
-vi.mock('@alga-psa/shared/rmm/moveRmmOrganizationAssets', () => ({ moveRmmOrganizationAssets: vi.fn() }));
+vi.mock('@alga-psa/shared/rmm/moveRmmOrganizationAssets', () => ({
+  moveRmmOrganizationAssets: vi.fn(),
+  findRmmOrganizationAssetIds: async () => [],
+}));
 // The client/asset-scope kernel is infrastructure (see OPAQUE_PATH in
 // readAuthorizationCoverage.contract.test.ts); these actions' own tests cover
 // the hasPermission boundary, not the kernel's own scope narrowing.
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({ createClientScopeContext: async () => ({ permits: async () => h.allowed }) }));
 vi.mock('@alga-psa/authorization/assetReadAuthorization', () => ({
-  createAssetReadContext: async () => ({}),
+  createAssetReadContext: async () => ({
+    subject: {}, requestCache: {},
+    authorizationKernel: { authorizeResource: async () => ({ allowed: h.allowed && h.scopeAllowed }) },
+  }),
+  isAssetActionAllowed: async () => h.allowed,
   isAssetClientReadAllowed: async () => h.allowed,
   isAssetClientActionAllowed: async () => h.allowed,
 }));
@@ -26,7 +38,8 @@ vi.mock('@alga-psa/db', () => {
     const query: any = {
       where: (filter: any) => { h.filters.push({ tenant, table, filter }); return query; },
       forUpdate: () => query,
-      first: async () => table === 'rmm_integrations' ? h.existing : table === 'rmm_organization_mappings' ? h.mapping : undefined,
+      first: async () => table === 'rmm_integrations' ? h.existing : table === 'rmm_organization_mappings' ? h.mapping
+        : table === 'clients' ? { client_id: 'client-a' } : undefined,
       select: () => query, orderBy: async () => [],
       insert: (patch: any) => { h.writes.push({ tenant, table, patch }); return query; },
       update: async (patch: any) => {
@@ -47,7 +60,7 @@ const user = { user_id: 'actor' };
 const context = { tenant: 'tenant-a' };
 // withAuth is replaced with its authenticated callback for these tests.
 const invoke = (action: unknown, ...args: unknown[]) => (action as any)(user, context, ...args);
-beforeEach(() => { vi.clearAllMocks(); h.allowed = true; h.deniedPermissions = []; h.mapping = undefined; h.updateCount = 1; h.writes = []; h.filters = []; h.existing = undefined; h.getSecret.mockResolvedValue('STORED-SECRET'); h.build.mockReset().mockResolvedValue({ knex: { fn: { now: () => 'now' } }, integration: { integration_id: 'integration', instance_url: 'https://example-msp.itsm-us1.comodo.com', updated_at: new Date('2026-11-25T12:00:00.123Z'), configuration_version: h.version }, client: { listCompanies: async () => [] } }); h.list.mockReset().mockResolvedValue({ clientId: null, devices: [] }); });
+beforeEach(() => { vi.clearAllMocks(); h.allowed = true; h.scopeAllowed = true; h.deniedPermissions = []; h.mapping = undefined; h.updateCount = 1; h.writes = []; h.filters = []; h.existing = undefined; h.getSecret.mockResolvedValue('STORED-SECRET'); h.build.mockReset().mockResolvedValue({ knex: { fn: { now: () => 'now' } }, integration: { integration_id: 'integration', instance_url: 'https://example-msp.itsm-us1.comodo.com', updated_at: new Date('2026-11-25T12:00:00.123Z'), configuration_version: h.version }, client: { listCompanies: async () => [] } }); h.list.mockReset().mockResolvedValue({ clientId: null, devices: [] }); });
 
 describe('Xcitium authenticated actions', () => {
   it.each([undefined, {}, { id: 10 }, { id: 10, uuid: 'invalid' }])('refuses unbounded device imports at the server action boundary', async selection => {
@@ -143,6 +156,17 @@ it('does not overwrite a mapping changed while the new-client form was open', as
     mappingId: '11111111-1111-4111-8111-111111111111', clientId: '33333333-3333-4333-8333-333333333333', expectedClientId: null, assignByOwner: false,
   });
   expect(result).toMatchObject({ success: false, error: expect.stringContaining('mapping changed') });
+  expect(h.writes).toEqual([]);
+});
+it('answers a mapping outside the caller scope like a missing one and writes nothing', async () => {
+  h.existing = { integration_id: 'integration' };
+  h.scopeAllowed = false;
+  h.mapping = { client_id: null };
+  const input = { mappingId: '11111111-1111-4111-8111-111111111111', clientId: '33333333-3333-4333-8333-333333333333', assignByOwner: false };
+  const excluded = await invoke(updateXcitiumMapping, input);
+  h.mapping = undefined;
+  expect(excluded).toEqual({ success: false, error: 'Mapping not found' });
+  expect(await invoke(updateXcitiumMapping, input)).toEqual(excluded);
   expect(h.writes).toEqual([]);
 });
 it.each(['asset:read', 'asset:create', 'asset:update'])('requires %s in addition to settings access', async permission => {

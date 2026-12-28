@@ -20,7 +20,10 @@ function action<A extends unknown[], R>(permission: 'read' | 'update', handler: 
     await assertTierAccess(TIER_FEATURES.ADVANCED_ASSETS);
     if (!await hasPermission(user, 'system_settings', permission)) return { success: false, error: 'Forbidden' };
     try { return { success: true, data: await handler(user, tenant, ...args) }; }
-    catch (error) { return { success: false, error: xcitiumErrorMessage(error) }; }
+    catch (error) {
+      if (error instanceof RmmOrganizationMappingNotFoundError) return { success: false, error: error.message };
+      return { success: false, error: xcitiumErrorMessage(error) };
+    }
   });
 }
 

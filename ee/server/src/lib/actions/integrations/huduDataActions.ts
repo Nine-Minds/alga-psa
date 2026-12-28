@@ -22,12 +22,13 @@ import type { IUserWithRoles } from '@alga-psa/types';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import { createTenantKnex } from 'server/src/lib/db';
-import { createHuduClient } from '../../integrations/hudu/huduClient';
+import { createHuduClient, HuduRequestError } from '../../integrations/hudu/huduClient';
 import type { HuduErrorKind } from '../../integrations/hudu/huduClient';
 import { getHuduIntegration } from '../../integrations/hudu/huduIntegrationRepository';
 import { resolveHuduCompanyIdForClient as resolveHuduCompanyIdForClientRow } from '../../integrations/hudu/companyMapping';
 import { toHuduAssetPasswordSummary } from '../../integrations/hudu/referenceData';
 import { revealHuduCredentialForClient } from '../credentials/credentialActions';
+import { huduActionErrorMessage } from './huduActionErrors';
 import {
   fetchCompanyList,
   fetchHuduCompanyAssets,
@@ -184,7 +185,16 @@ export const revealHuduPassword = withHuduSettingsAccess(
       case 'not_found':
         return { state: 'not_found' };
       default:
-        return { state: 'error', error: 'Unable to reveal the Hudu password. Please try again.' };
+        return {
+          state: 'error',
+          error: huduActionErrorMessage(
+            result.errorKind
+              ? new HuduRequestError({ kind: result.errorKind as HuduErrorKind, message: '' })
+              : undefined,
+            'Unable to reveal the Hudu password. Please try again.'
+          ),
+          ...(result.errorKind ? { errorKind: result.errorKind as HuduErrorKind } : {}),
+        };
     }
   }
 );

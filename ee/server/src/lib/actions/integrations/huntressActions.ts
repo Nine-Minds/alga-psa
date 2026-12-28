@@ -433,55 +433,60 @@ export const updateHuntressOrganizationMapping = withHuntressAccess(
     }
     // FR-G4: a client change moves the organization's assets in the same
     // transaction as the mapping update, so the two can never disagree.
-    await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const trxDb = tenantDb(trx, tenant);
-      const existing = await trxDb.table('rmm_organization_mappings')
-        .where({ mapping_id: mappingId })
-        .forUpdate().first('client_id', 'integration_id', 'external_organization_id', 'metadata');
-      if (!existing) throw new RmmOrganizationMappingNotFoundError();
-      const requestedClientId = updates.client_id;
-      if (requestedClientId !== undefined) {
-        const metadata = typeof existing.metadata === 'string' ? JSON.parse(existing.metadata) : existing.metadata;
-        changes.metadata = JSON.stringify({ ...metadata, auto_matched: false });
-      }
-      const requestedContactId = updates.default_contact_id;
-      const authorizedAssetIds = await authorizeRmmMappingUpdate(trx, tenant, user, {
-        mapping: existing,
-        provider: 'huntress',
-        nextClientId: requestedClientId,
-        contactId: requestedContactId,
-        billingProfileId: updates.billing_profile_id,
-      });
-      if (requestedClientId !== undefined && requestedClientId !== existing.client_id && requestedContactId === undefined) {
-        changes.default_contact_id = null;
-      }
-
-
-      // FR-F1: validated against the client the mapping ends up on, and
-      // cleared by a client change whatever else the patch carries.
-      const billingProfileId = await resolveMappingBillingProfileId(trx, tenant, {
-        existingClientId: existing?.client_id ?? null,
-        nextClientId: updates.client_id,
-        billingProfileId: updates.billing_profile_id,
-      });
-      if (typeof billingProfileId !== 'undefined') changes.billing_profile_id = billingProfileId;
-
-      await trxDb.table('rmm_organization_mappings')
-        .where({ mapping_id: mappingId })
-        .update({ ...changes, updated_at: trx.fn.now() });
-
-      const nextClientId = changes.client_id as string | null | undefined;
-      if (nextClientId && existing && String(existing.client_id ?? '') !== String(nextClientId)) {
-        await moveRmmOrganizationAssets(trx, tenant, {
-          authorizedAssetIds,
-          integrationId: String(existing.integration_id),
+    try {
+      await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const trxDb = tenantDb(trx, tenant);
+        const existing = await trxDb.table('rmm_organization_mappings')
+          .where({ mapping_id: mappingId })
+          .forUpdate().first('client_id', 'integration_id', 'external_organization_id', 'metadata');
+        if (!existing) throw new RmmOrganizationMappingNotFoundError();
+        const requestedClientId = updates.client_id;
+        if (requestedClientId !== undefined) {
+          const metadata = typeof existing.metadata === 'string' ? JSON.parse(existing.metadata) : existing.metadata;
+          changes.metadata = JSON.stringify({ ...metadata, auto_matched: false });
+        }
+        const requestedContactId = updates.default_contact_id;
+        const authorizedAssetIds = await authorizeRmmMappingUpdate(trx, tenant, user, {
+          mapping: existing,
           provider: 'huntress',
-          externalOrganizationId: String(existing.external_organization_id),
-          newClientId: String(nextClientId),
-          actorUserId: (user as { user_id?: string }).user_id ?? null,
+          nextClientId: requestedClientId,
+          contactId: requestedContactId,
+          billingProfileId: updates.billing_profile_id,
         });
-      }
-    });
+        if (requestedClientId !== undefined && requestedClientId !== existing.client_id && requestedContactId === undefined) {
+          changes.default_contact_id = null;
+        }
+
+
+        // FR-F1: validated against the client the mapping ends up on, and
+        // cleared by a client change whatever else the patch carries.
+        const billingProfileId = await resolveMappingBillingProfileId(trx, tenant, {
+          existingClientId: existing?.client_id ?? null,
+          nextClientId: updates.client_id,
+          billingProfileId: updates.billing_profile_id,
+        });
+        if (typeof billingProfileId !== 'undefined') changes.billing_profile_id = billingProfileId;
+
+        await trxDb.table('rmm_organization_mappings')
+          .where({ mapping_id: mappingId })
+          .update({ ...changes, updated_at: trx.fn.now() });
+
+        const nextClientId = changes.client_id as string | null | undefined;
+        if (nextClientId && existing && String(existing.client_id ?? '') !== String(nextClientId)) {
+          await moveRmmOrganizationAssets(trx, tenant, {
+            authorizedAssetIds,
+            integrationId: String(existing.integration_id),
+            provider: 'huntress',
+            externalOrganizationId: String(existing.external_organization_id),
+            newClientId: String(nextClientId),
+            actorUserId: (user as { user_id?: string }).user_id ?? null,
+          });
+        }
+      });
+    } catch (error) {
+      if (error instanceof RmmOrganizationMappingNotFoundError) return { success: false, error: error.message };
+      throw error;
+    }
 
     revalidatePath(SETTINGS_PATH);
     return { success: true };

@@ -53,14 +53,22 @@ vi.mock('@alga-psa/core/secrets', () => ({
 }));
 // Session, tier and permission kernel: the only mocked layer. Their own gates
 // are covered by the mocked unit suite.
-vi.mock('@alga-psa/auth', () => ({ withAuth: (handler: any) => handler }));
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (handler: any) => handler,
+  getApiKeyUserOverride: () => undefined,
+  hasPermission: async () => true,
+}));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: async () => undefined }));
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({ permits: async () => true }),
 }));
 vi.mock('@alga-psa/authorization/assetReadAuthorization', () => ({
-  createAssetReadContext: async () => ({}),
+  createAssetReadContext: async () => ({
+    subject: {}, requestCache: {},
+    authorizationKernel: { authorizeResource: async () => ({ allowed: true }) },
+  }),
+  isAssetActionAllowed: async () => true,
   isAssetClientActionAllowed: async () => true,
 }));
 // Only the pg-boss/Temporal runner itself is stubbed: reconcileRmmPollingSchedules,

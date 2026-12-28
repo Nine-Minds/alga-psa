@@ -105,12 +105,9 @@ describe('T005 organization move admission', () => {
   });
 
   it.each(mappingActions)('denies %s before updating a mapping or moving its assets', async (provider, _path, invoke) => {
-    const capture = () => invoke().catch((error: unknown) => ({
-      success: false,
-      error: error instanceof Error ? error.message : String(error),
-    }));
-    const denied = await capture();
-    expect(denied).toMatchObject({ success: false });
+    // Returned, not thrown: the settings screens render this message.
+    const denied = await invoke();
+    expect(denied).toEqual({ success: false, error: 'Mapping not found' });
     expect(fixture.authorize).toHaveBeenCalledOnce();
     expect(fixture.authorize).toHaveBeenCalledWith(
       db.knex,
@@ -119,7 +116,7 @@ describe('T005 organization move admission', () => {
       expect.objectContaining({ provider, nextClientId: newClientId }),
     );
     fixture.missingMapping = true;
-    expect(await capture()).toEqual(denied);
+    expect(await invoke()).toEqual(denied);
     expect(fixture.authorize).toHaveBeenCalledOnce();
     expect(fixture.update).not.toHaveBeenCalled();
     expect(fixture.move).not.toHaveBeenCalled();
