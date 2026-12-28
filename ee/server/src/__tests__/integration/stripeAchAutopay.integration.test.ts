@@ -8,6 +8,7 @@ import { verifyPaymentLinkToken } from '@alga-psa/billing/lib/payments/paymentLi
 
 const mocks = vi.hoisted(() => ({
   db: null as unknown,
+  owner: null as string | null,
   publish: vi.fn(async (_event: { eventType: string }, _options?: { eventId?: string; strict?: boolean }) => undefined),
   sendEmail: vi.fn(),
   notifyTerminalStatus: vi.fn(),
@@ -36,10 +37,18 @@ vi.mock('../../lib/payments/stripeWebhookEvents', () => ({ reconcileStripeWebhoo
 vi.mock('../../lib/temporal/invoiceAutopay', () => ({
   signalInvoiceAutopay: vi.fn(), signalProfileAutopayChanged: vi.fn(), startInvoiceAutopay: vi.fn(),
 }));
-vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
-  resolveInvoiceCollectionOwner: async () => ({ owner: 'direct' }),
-  ownerPermitsDirectAutopay: (owner: string) => owner === 'direct',
-}));
+vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', async (
+  importOriginal: () => Promise<typeof import('@alga-psa/billing/services/invoiceCollectionOwner')>,
+) => {
+  const collection = await importOriginal();
+  return {
+    ...collection,
+    // Auto-pay uses the real resolver, so worker environment differences stay visible here.
+    resolveInvoiceCollectionOwner: async (input: Parameters<typeof collection.resolveInvoiceCollectionOwner>[0]) =>
+      mocks.owner ? { owner: mocks.owner }
+        : input.purpose === 'autopay' ? collection.resolveInvoiceCollectionOwner(input) : { owner: 'direct' },
+  };
+});
 vi.mock('@alga-psa/email', () => ({ getSystemEmailService: async () => ({ sendEmail: mocks.sendEmail }) }));
 vi.mock('@alga-psa/tenancy/lib/tenantPortalUrl', async (importOriginal: () => Promise<typeof import('@alga-psa/tenancy/lib/tenantPortalUrl')>) => ({
   ...await importOriginal(),
@@ -146,6 +155,7 @@ describe('direct Stripe ACH settlement with isolated Postgres', () => {
   beforeAll(async () => { mocks.db = db = await createTestDbConnection({ runSeeds: false }); }, 590_000);
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.owner = null;
     vi.stubEnv('NEXTAUTH_SECRET', 'stripe-ach-integration-fixture');
     mocks.sendEmail.mockReset().mockResolvedValue({ success: true });
     mocks.publish.mockReset().mockResolvedValue(undefined);
@@ -199,6 +209,34 @@ describe('direct Stripe ACH settlement with isolated Postgres', () => {
     expect(await db('payment_methods').where({ tenant: fixture.tenant, payment_method_id: fixture.methodId }).first())
       .toMatchObject({ status: 'requires_update', brand: null, exp_month: null, exp_year: null });
     expect(await fixture.autopay.prepareInvoiceAutopay(fixture.invoiceId)).toMatchObject({ status: 'skip' });
+  });
+
+  it.each([
+    ['temporal worker', 'enterprise', ''],
+    ['worker without an edition', '', ''],
+    ['web server', 'enterprise', 'enterprise'],
+  ])('submits the debit under the %s environment', async (_name, edition, publicEdition) => {
+    vi.stubEnv('EDITION', edition);
+    vi.stubEnv('NEXT_PUBLIC_EDITION', publicEdition);
+    const fixture = await seed();
+    await fixture.enroll();
+    const scheduled = await fixture.autopay.prepareInvoiceAutopay(fixture.invoiceId);
+    if (!('attemptId' in scheduled)) throw new Error('Expected scheduled debit');
+    const intent = intentFor(fixture, scheduled.attemptId);
+    mocks.provider.chargeSavedPaymentMethod.mockResolvedValue({ status: 'processing', paymentIntentId: intent.id });
+    mocks.provider.getAutopayIntent.mockResolvedValue(intent);
+    expect(await fixture.autopay.executeAttempt(scheduled.attemptId)).toMatchObject({ status: 'processing' });
+    expect(mocks.provider.chargeSavedPaymentMethod).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['algapay', 'offline'])('never debits a bank account when the invoice owner becomes %s', async (owner) => {
+    const fixture = await seed();
+    await fixture.enroll();
+    const scheduled = await fixture.autopay.prepareInvoiceAutopay(fixture.invoiceId);
+    if (!('attemptId' in scheduled)) throw new Error('Expected scheduled debit');
+    mocks.owner = owner;
+    expect(await fixture.autopay.executeAttempt(scheduled.attemptId)).toMatchObject({ status: 'cancelled' });
+    expect(mocks.provider.chargeSavedPaymentMethod).not.toHaveBeenCalled();
   });
 
   it('requires USD enrollment and checks actual invoice currency before submitting', async () => {

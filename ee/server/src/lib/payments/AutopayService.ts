@@ -344,7 +344,7 @@ export class AutopayService {
     const profile = await this.table('client_billing_profiles').where({ billing_profile_id: attempt.billing_profile_id, is_active: true }).first();
     const provider = createStripePaymentProvider(this.tenantId);
     const { owner } = await resolveInvoiceCollectionOwner({ tenantId: this.tenantId, invoiceId: attempt.invoice_id, purpose: 'autopay', knex: this.knex });
-    const eligible = (config?.settings as any)?.autopayEnabled === true && owner === 'direct'
+    const eligible = (config?.settings as any)?.autopayEnabled === true && ownerPermitsDirectAutopay(owner)
       && profile && method && await this.bankMethodIsChargeable(method, profile);
     if (!eligible) {
       await this.cancelUnsubmittedBankAttempt(attempt.attempt_id);
