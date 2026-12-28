@@ -142,6 +142,7 @@
     "printOptions": "Afdrukopties",
     "resetPrintOptions": "Afdrukopties resetten",
     "share": "Delen",
+    "moreActions": "Meer acties",
     "done": "Klaar",
     "continue": "Doorgaan",
     "printSelected": "Geselecteerde afdrukken ({{count}})",

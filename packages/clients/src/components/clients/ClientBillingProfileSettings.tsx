@@ -12,6 +12,7 @@ import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
+  handleError,
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
@@ -90,23 +91,28 @@ export function ClientBillingProfileSettings({
     preferredPaymentMethod: null,
     tenantDefaultPaymentTerms: DEFAULT_PAYMENT_TERMS,
   });
-  const [cardOnFile, setCardOnFile] = useState<ClientBillingProfileCardOnFile | null>(null);
+  const [cardOnFile, setCardOnFile] = useState<ClientBillingProfileCardOnFile | null>();
   const [legacyPaymentTerms, setLegacyPaymentTerms] = useState<string | null>(null);
   const [copyRecipients, setCopyRecipients] = useState<InvoiceCopyRecipientsState | null>(null);
   const [copyRecipientsChanged, setCopyRecipientsChanged] = useState(false);
   const [copyGroups, setCopyGroups] = useState<InvoiceCopyGroup[]>([]);
   const [storedNoCopies, setStoredNoCopies] = useState(false);
 
+  const cardLoadError = t('clientBillingProfileSettings.cardLoadError', { defaultValue: 'Could not load the saved card.' });
+  const settingsLoadError = t('common:messages.loadError', { defaultValue: 'Failed to load data' });
   const load = useCallback(async () => {
     setIsLoading(true);
     try {
       const [result, card, copies] = await Promise.all([
         getClientBillingProfileSettings({ clientId, billingProfileId }),
-        getClientBillingProfileCardOnFile({ clientId, billingProfileId }),
+        getClientBillingProfileCardOnFile({ clientId, billingProfileId }).catch((error: unknown) => {
+          handleError(error, cardLoadError);
+          return undefined;
+        }),
         getInvoiceCopyRecipients({ clientId, billingProfileId }),
       ]);
       if (isReturnedActionError(result)) {
-        toast.error(getErrorMessage(result));
+        handleError(result, settingsLoadError);
         return;
       }
       // Payment terms used to be free text here. A value that is not one of
@@ -127,7 +133,12 @@ export function ClientBillingProfileSettings({
       });
       setEffective(result.effective as unknown as Record<string, unknown>);
       setClientValues(result.clientValues);
-      setCardOnFile(isReturnedActionError(card) ? null : card);
+      if (isReturnedActionError(card)) {
+        handleError(card, cardLoadError);
+        setCardOnFile(undefined);
+      } else {
+        setCardOnFile(card);
+      }
       setStoredNoCopies(Boolean(result.stored.no_invoice_copies));
       setCopyRecipientsChanged(false);
       if (isReturnedActionError(copies)) {
@@ -140,10 +151,12 @@ export function ClientBillingProfileSettings({
         // Not awaited: the settings need not wait for an optional way to fill the list.
         void loadInvoiceCopyGroups(clientId).then(setCopyGroups);
       }
+    } catch (error) {
+      handleError(error, settingsLoadError);
     } finally {
       setIsLoading(false);
     }
-  }, [clientId, billingProfileId]);
+  }, [clientId, billingProfileId, cardLoadError, settingsLoadError]);
 
   useEffect(() => {
     void load();
@@ -421,19 +434,21 @@ export function ClientBillingProfileSettings({
         </div>
       )}
 
-      <div>
-        <Label>
-          {t('clientBillingProfileSettings.cardOnFileLabel', { defaultValue: 'Saved card on file' })}
-        </Label>
-        <p id="profile-card-on-file" className="text-sm">
-          {cardOnFileText}
-        </p>
-        <p className="text-xs text-gray-500">
-          {t('clientBillingProfileSettings.cardOnFileHint', {
-            defaultValue: 'Saved cards are managed by the client in the client portal.',
-          })}
-        </p>
-      </div>
+      {cardOnFile !== undefined && (
+        <div>
+          <Label>
+            {t('clientBillingProfileSettings.cardOnFileLabel', { defaultValue: 'Saved card on file' })}
+          </Label>
+          <p id="profile-card-on-file" className="text-sm">
+            {cardOnFileText}
+          </p>
+          <p className="text-xs text-gray-500">
+            {t('clientBillingProfileSettings.cardOnFileHint', {
+              defaultValue: 'Saved cards are managed by the client in the client portal.',
+            })}
+          </p>
+        </div>
+      )}
 
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">

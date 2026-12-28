@@ -142,6 +142,7 @@
     "printOptions": "Druckoptionen",
     "resetPrintOptions": "Druckoptionen zurücksetzen",
     "share": "Teilen",
+    "moreActions": "Weitere Aktionen",
     "done": "Fertig",
     "continue": "Weiter",
     "printSelected": "Ausgewählte drucken ({{count}})",

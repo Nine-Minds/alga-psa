@@ -1598,5 +1598,65 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/components/schemas/AccessTeamHierarchyBodyV1",
     "reason": "PR #5069: The parent link request schema is unused because hierarchy relationship writes are unsupported."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets/post/responses/200",
+    "reason": "PR #5097: POST returns 201 for a successful create. The generic 200 was never emitted by this handler."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "PR #5097: The 201 schema describes the detailed time sheet the handler already returns, including its lifecycle history array."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}/put/requestBody/content/application~1json/schema/$ref",
+    "reason": "PR #5097: The PUT schema documents supported transition inputs. Existing valid requests can still send ignored scalar notes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}/put/responses/200/content/application~1json/schema/$ref",
+    "reason": "PR #5097: The PUT success schema describes the native time sheet row, which omits scalar notes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1CreateTimeSheetBody/properties/status",
+    "reason": "PR #5097: POST always creates a draft. The runtime already ignores the undocumented lifecycle input represented by this placeholder."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1CreateTimeSheetBody/properties/notes",
+    "reason": "PR #5097: Scalar notes are unsupported and ignored. The published request schema no longer advertises them as writable."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets/post/responses/200",
+    "reason": "PR #5097: POST returns 201 for a successful create. The generic 200 was never emitted by this handler."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "PR #5097: The 201 schema describes the detailed time sheet the handler already returns, including its lifecycle history array."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}/put/requestBody/content/application~1json/schema/$ref",
+    "reason": "PR #5097: The PUT schema documents supported transition inputs. Existing valid requests can still send ignored scalar notes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}/put/responses/200/content/application~1json/schema/$ref",
+    "reason": "PR #5097: The PUT success schema describes the native time sheet row, which omits scalar notes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1CreateTimeSheetBody/properties/status",
+    "reason": "PR #5097: POST always creates a draft. The runtime already ignores the undocumented lifecycle input represented by this placeholder."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1CreateTimeSheetBody/properties/notes",
+    "reason": "PR #5097: Scalar notes are unsupported and ignored. The published request schema no longer advertises them as writable."
   }
 ]

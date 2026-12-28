@@ -177,7 +177,7 @@
     "id": "T019",
     "description": "Query budget: ticket open, comment add, portal ticket view and inbound reply counts are unchanged for tenants with no named conversations",
     "implemented": true,
-    "verificationNote": "S15 verified exact PostgreSQL counts for ticket.open (30), comment.add (22) and portal.ticketView (19) for tenants without named conversations with admission off and on. Inbound reply coverage remains with F065.",
+    "verificationNote": "S15 verified exact PostgreSQL statement counts for ticket.open (30), comment.add (22) and portal.ticketView (19) for tenants without named conversations with admission off and on. S24 verified inbound.replyHandling at the existing budget of 43 statements and 5 locks, with the formatted reply reaching its original ticket.",
     "featureIds": [
       "F039",
       "F065"
@@ -260,7 +260,7 @@
   {
     "id": "T027",
     "description": "Migrated database: AI context per audience and asker, an injection fixture that cannot widen it, and a result discarded after an access change",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F072",
       "F073"

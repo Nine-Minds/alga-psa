@@ -76,17 +76,6 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 }));
 vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => <span>{children}</span> }));
 vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => <>{children}</> }));
-vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
-  DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
-  DropdownMenuItem: ({ children, onSelect }: any) => <button type="button" onClick={onSelect}>{children}</button>,
-  DropdownMenuSeparator: () => null,
-}));
-vi.mock('@radix-ui/react-dropdown-menu', () => ({
-  Root: ({ children }: any) => <div>{children}</div>,
-  Trigger: ({ children }: any) => <>{children}</>,
-  Content: ({ children }: any) => <div>{children}</div>,
-  Item: ({ children }: any) => <div>{children}</div>,
-}));
 vi.mock('@alga-psa/ui/components/PrintButton', () => ({
   usePrintAction: () => ({ triggerPrint: vi.fn(), isPreparing: false }),
 }));
@@ -203,7 +192,8 @@ describe('Contacts — CSV import refreshes row tags', () => {
   }
 
   async function finishImport() {
-    fireEvent.click(screen.getByRole('button', { name: 'Upload CSV' }));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Print, import and export' }), { key: 'Enter' });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Upload CSV' }));
     fireEvent.click(await screen.findByText('finish-import'));
   }
 

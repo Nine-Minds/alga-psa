@@ -322,6 +322,13 @@ describe('hot-path query budget', () => {
       console.table(measured.steps.map(({ name, statements, locks }) => ({ name, statements, locks })));
       expect(measured.steps.map((s) => s.name)).toEqual([...STEP_NAMES]);
 
+      for (const run of runs) {
+        const inbound = run.steps.find((step) => step.name === 'inbound.replyHandling')!;
+        expect(inbound.tables).toContain('email_providers');
+        expect(inbound.tables).not.toContain('conversations');
+        expect(inbound.tables).not.toContain('inbound_email_quarantine');
+      }
+
       // The new-table denylist applies to what the scenario actually touched.
       const touched = new Set(runs.flatMap((r) => r.steps.flatMap((s) => s.tables)));
       const offenders = [...touched].filter((t) => matchesDenylist(t));

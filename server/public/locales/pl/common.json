@@ -146,6 +146,7 @@
     "printOptions": "Opcje drukowania",
     "resetPrintOptions": "Resetuj opcje drukowania",
     "share": "Udostępnij",
+    "moreActions": "Więcej akcji",
     "done": "Gotowe",
     "continue": "Kontynuuj",
     "printSelected": "Drukuj zaznaczone ({{count}})",

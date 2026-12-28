@@ -257,6 +257,7 @@
     "conversation_drafts": "distributed",
     "conversation_file_publications": "distributed",
     "conversation_files": "distributed",
+    "conversation_ai_runs": "distributed",
     "conversation_message_publications": "distributed",
     "conversations": "distributed",
     "count_lines": "distributed",

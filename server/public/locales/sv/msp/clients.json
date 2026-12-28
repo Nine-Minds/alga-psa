@@ -1541,6 +1541,9 @@
     "loadErrorDescription": "Det gick inte att läsa in anteckningarna. Försök igen."
   },
   "clientAutopay": {
+    "readDenied": "Du har inte behörighet att visa inställningarna för automatisk betalning.",
+    "loadError": "Det gick inte att läsa in inställningarna för automatisk betalning. Försök igen.",
+    "updateError": "Det gick inte att uppdatera inställningarna för automatisk betalning. Försök igen.",
     "setupLinkTitle": "Länk för kortregistrering",
     "setupLinkFallback": "Kopiera länken för att dela den med kunden.",
     "unknownUser": "Okänd användare",
@@ -2150,6 +2153,7 @@
     "emptyWarning": "Välj minst ett segment eller stäng av begränsningen för att visa alla."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Det gick inte att läsa in det sparade kortet.",
     "saved": "Faktureringsprofilens inställningar har sparats",
     "inherited": "Ärvt: {{value}}",
     "notSet": "Inte angivet",
