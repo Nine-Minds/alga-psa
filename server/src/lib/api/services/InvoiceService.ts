@@ -1413,15 +1413,20 @@ export class InvoiceService extends BaseService<IInvoice> {
     const deliveryRows = (conn: Knex) => tenantDb(conn, context.tenant)
       .table<InvoiceEmailDeliveryRow>(INVOICE_EMAIL_LEDGER.table).where(operation.key);
 
-    const { invoice, recipients } = await withTransaction(knex, async (trx) => {
+    const { invoice, finalizationId, recipients } = await withTransaction(knex, async (trx) => {
       const invoice = await this.lockInvoiceForSend(trx, data.invoice_id, context);
-      if (!operation.recipients.length) return { invoice, recipients: [] };
+      // Pre-migration invoices use their own ID until the canonical finalizer assigns a version.
+      const finalizationId = invoice.finalization_id ?? invoice.invoice_id;
+      if (!operation.recipients.length) return { invoice, finalizationId, recipients: [] };
 
       const existing = await deliveryRows(trx);
       if (existing.some((row) => row.request_fingerprint !== operation.fingerprint)) {
         throw new ConflictError('This delivery ID was used with different email options. Use a new delivery ID for a new send.');
       }
-      if (existing.some((row) => row.invoice_finalized_at.getTime() !== new Date(invoice.finalized_at).getTime())) {
+      if (existing.some((row) => row.invoice_finalization_id === null)) {
+        throw new ConflictError('This delivery predates invoice version tracking. Verify the prior delivery before using a new delivery ID.');
+      }
+      if (existing.some((row) => row.invoice_finalization_id !== finalizationId)) {
         throw new ConflictError('The invoice was finalized again. Use a new delivery ID to send this version.');
       }
       if (!existing.length || existing.some(({ state }) => state === 'pending' || state === 'failed')) {
@@ -1434,9 +1439,10 @@ export class InvoiceService extends BaseService<IInvoice> {
           recipient,
           request_fingerprint: operation.fingerprint,
           invoice_finalized_at: invoice.finalized_at,
+          invoice_finalization_id: finalizationId,
         })),
       ).returning('*');
-      return { invoice, recipients };
+      return { invoice, finalizationId, recipients };
     });
 
     const outstanding = recipients.filter(({ state }) => state === 'pending' || state === 'failed');
@@ -1453,16 +1459,17 @@ export class InvoiceService extends BaseService<IInvoice> {
         try {
           claimed = await withTransaction(knex, async (trx) => {
             const current = await this.lockInvoiceForSend(trx, data.invoice_id, context);
-            if (new Date(current.updated_at).getTime() !== new Date(invoice.updated_at).getTime() ||
-                new Date(current.finalized_at).getTime() !== new Date(invoice.finalized_at).getTime()) {
+            if ((current.finalization_id ?? current.invoice_id) !== finalizationId ||
+                new Date(current.updated_at).getTime() !== new Date(invoice.updated_at).getTime()) {
               throw new ConflictError('The invoice changed during delivery. Review it before retrying.');
             }
             await this.assertInvoiceEmailDeliveryAllowed(trx, current, context);
             const row = await readDelivery<InvoiceEmailDeliveryRow>(trx, INVOICE_EMAIL_LEDGER, context.tenant, key);
-            if (row?.attempts !== candidate.attempts) return false;
+            if (!row || row.invoice_finalization_id !== finalizationId || row.attempts !== candidate.attempts) return false;
             return claimDelivery(trx, INVOICE_EMAIL_LEDGER, context.tenant, key, {
               request_fingerprint: operation.fingerprint,
               invoice_finalized_at: current.finalized_at,
+              invoice_finalization_id: finalizationId,
               attempts: 1,
             });
           });

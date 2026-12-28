@@ -13,7 +13,7 @@ export const INVOICE_EMAIL_LEDGER: DeliveryLedger = {
 export interface InvoiceEmailDeliveryRow {
   recipient: string;
   request_fingerprint: string;
-  invoice_finalized_at: Date;
+  invoice_finalization_id: string | null;
   state: 'pending' | 'sending' | 'sent' | 'failed';
   attempts: number;
   completed_at: Date | null;

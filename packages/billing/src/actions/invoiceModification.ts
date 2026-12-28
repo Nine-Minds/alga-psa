@@ -1403,6 +1403,7 @@ export async function finalizeInvoiceWithKnex(
       .update({
         status: derivedStatus,
         finalized_at: finalizedAtValue,
+        finalization_id: uuidv4(),
         updated_at: toISODate(Temporal.Now.plainDateISO()),
         ...identityUpdates
       });
@@ -1879,6 +1880,7 @@ export const unfinalizeInvoice = withAuth(async (
     // environments only toggle the status flag without storing finalized_at.
     const updatedFields: Record<string, unknown> = {
       finalized_at: null,
+      finalization_id: null,
       updated_at: toISODate(Temporal.Now.plainDateISO())
     };
 
