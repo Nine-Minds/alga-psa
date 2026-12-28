@@ -278,10 +278,23 @@ describe('ContractLineService client-owned mutation paths', () => {
             return builder;
           },
           async first() {
-            return { client_id: 'client-1' };
+            return { contract_id: 'contract-1', is_active: true, owner_client_id: 'client-1' };
           },
         };
 
+        return builder;
+      }
+
+      // The removal rule: assignments of the contract, then invoiced periods and bucket usage of the line.
+      // After it, the line's unbilled periods and scheduled prepaid block are retired.
+      if ([
+        'client_contracts', 'contract_line_service_configuration', 'invoice_charge_details', 'bucket_usage as bu',
+        'recurring_service_periods', 'contract_line_prepaid_blocks', 'contract_line_block_issuances',
+      ].includes(table)) {
+        const builder: any = { first: async () => undefined, pluck: async () => [], update: async () => 0 };
+        for (const method of ['join', 'where', 'whereNot', 'whereIn', 'whereNotIn', 'whereNotNull', 'orderBy', 'count', 'forUpdate', 'clone']) {
+          builder[method] = () => builder;
+        }
         return builder;
       }
 
@@ -289,6 +302,10 @@ describe('ContractLineService client-owned mutation paths', () => {
         const builder = {
           where() {
             return builder;
+          },
+          // The client-scope check: a line without a contract has no client to authorize.
+          async first() {
+            return undefined;
           },
           async update(payload: Record<string, unknown>) {
             updatePayload = payload;
@@ -313,13 +330,13 @@ describe('ContractLineService client-owned mutation paths', () => {
     const context = { tenant: 'tenant-1', userId: 'user-1' } as any;
 
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex });
-    const validateSafeUnassignment = vi
-      .spyOn(service as any, 'validateSafeUnassignment')
-      .mockResolvedValue(undefined);
 
     await service.unassignPlanFromClient('live-line-1', context);
 
-    expect(validateSafeUnassignment).toHaveBeenCalledWith('live-line-1', 'client-1', context, trx);
+    expect(observedTables).toEqual(expect.arrayContaining([
+      'invoice_charge_details', 'bucket_usage as bu', 'recurring_service_periods', 'contract_line_block_issuances',
+    ]));
+    expect(observedTables).not.toContain('invoices');
     expect(updatePayload).toMatchObject({ is_active: false });
     expect(observedTables).not.toContain('client_contract_lines');
   });

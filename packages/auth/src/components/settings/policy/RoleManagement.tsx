@@ -13,7 +13,7 @@ import { ManagedRoleBadge, ManagedRoleNotice } from './ManagedRoleNotice';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import GenericDialog from '@alga-psa/ui/components/GenericDialog';
-import { Card, CardHeader, CardContent, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -199,6 +199,7 @@ export default function RoleManagement() {
     {
       title: t('roleManagement.columns.roleNameRequired'),
       dataIndex: 'role_name',
+      minWidth: '160px',
       render: (_: unknown, record: IRole) => (
         <span className="flex items-center gap-2">
           {record.role_name}
@@ -209,11 +210,13 @@ export default function RoleManagement() {
     {
       title: t('roleManagement.fields.description'),
       dataIndex: 'description',
+      minWidth: '180px',
     },
     {
       title: t('roleManagement.columns.portal'),
       dataIndex: 'role_id',
       width: '150px',
+      minWidth: '120px',
       render: (_, record) => {
         const portals: string[] = [];
         if (record.msp) portals.push(t('roleManagement.portal.mspShort'));
@@ -273,33 +276,23 @@ export default function RoleManagement() {
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>{t('roleManagement.title')}</CardTitle>
-              <CardDescription>
-                {t('roleManagement.description')}
-              </CardDescription>
-            </div>
-            <Button 
-              id="create-role-btn" 
-              onClick={() => setIsCreateDialogOpen(true)}
-            >
-              {t('roleManagement.actions.addRole')}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <DataTable
-            id="roles-table"
-            data={roles}
-            columns={columns}
-            pagination={false}
-            pageSize={999}
-          />
-        </CardContent>
-      </Card>
+      <SettingsSection title={t('roleManagement.title')} description={t('roleManagement.description')}>
+        <DataTable
+          id="roles-table"
+          data={roles}
+          columns={columns}
+          pagination={false}
+          pageSize={999}
+        />
+        <SettingsRow>
+          <Button
+            id="create-role-btn"
+            onClick={() => setIsCreateDialogOpen(true)}
+          >
+            {t('roleManagement.actions.addRole')}
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
 
       {/* Read-only inspection of a capability-owned role */}
       <GenericDialog

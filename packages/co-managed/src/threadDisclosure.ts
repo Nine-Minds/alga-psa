@@ -2,7 +2,7 @@ import { coManagedAttachmentParent } from './attachmentParent';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { assertCoManagedOperationalWrite } from '@alga-psa/licensing/lifecycle';
-import { resolveCommentAudience, resolveCommentAudienceForRead, type CommentAudience } from '@alga-psa/shared/lib/commentAudience';
+import { mainStreamThreadSql, resolveCommentAudience, resolveCommentAudienceForRead, type CommentAudience } from '@alga-psa/shared/lib/commentAudience';
 import { retainCoManagedSharedConversationBeforeReduction } from './conversationParticipationEvidence';
 import { type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
 import { snapshotCoManagedSessionActor, assertCoManagedSessionUnexpired, isCoManagedUuid, type CoManagedSessionActor } from './sharedWorkIdentity';
@@ -15,7 +15,8 @@ async function lockedThread(context: CoManagedSharedWorkContext, reference: CoMa
   const { trx, actor, resource } = context;
   if (reference.storeTenant !== resource.tenant) deny();
   const owner = tenantDb(trx, resource.tenant);
-  const thread = await owner.table('comment_threads').where({ thread_id: reference.threadId, ...coManagedAttachmentParent(resource) }).forUpdate().first();
+  const thread = await owner.table('comment_threads').where({ thread_id: reference.threadId, ...coManagedAttachmentParent(resource) })
+    .whereRaw('?', [mainStreamThreadSql(trx, 'comment_threads')]).forUpdate().first();
   if (!thread) deny();
   const audience = resolveCommentAudience(thread);
   if (actor.tenant !== resource.tenant && audience === 'organization_private') deny();

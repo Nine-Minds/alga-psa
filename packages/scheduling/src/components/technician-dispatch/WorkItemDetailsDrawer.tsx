@@ -256,20 +256,6 @@ export function WorkItemDetailsDrawer({
 
                     const appointmentRequest = result.data as any;
 
-                    // Format date and time safely
-                    const formatDateValue = (date: any) => {
-                        if (!date) {
-                            return t('details.messages.notAvailable', { defaultValue: 'N/A' });
-                        }
-                        if (date instanceof Date) {
-                            return formatLocaleDate(date);
-                        }
-                        if (typeof date === 'string') {
-                            return formatLocaleDate(new Date(date));
-                        }
-                        return String(date);
-                    };
-
                     const formatTime = (time: any) => {
                         if (!time) {
                             return t('details.messages.notAvailable', { defaultValue: 'N/A' });
@@ -371,7 +357,9 @@ export function WorkItemDetailsDrawer({
                                         <div className="font-semibold text-gray-700">
                                             {t('details.fields.requestedDate', { defaultValue: 'Requested date' })}
                                         </div>
-                                        <div>{formatDateValue(appointmentRequest.requested_date)}</div>
+                                        <div>{appointmentRequest.requested_date
+                                            ? formatLocaleDate(appointmentRequest.requested_date)
+                                            : t('details.messages.notAvailable', { defaultValue: 'N/A' })}</div>
                                     </div>
                                     <div>
                                         <div className="font-semibold text-gray-700">

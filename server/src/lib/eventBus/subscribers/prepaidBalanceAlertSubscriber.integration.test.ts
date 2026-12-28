@@ -903,6 +903,11 @@ describe('prepaid balance alert scan (DB-backed)', () => {
       ? JSON.parse(after[0].payload)
       : after[0].payload as Record<string, unknown>;
     expect(payload.usedPercent).toBe(110);
+
+    // A deactivated line is not watched any more, and its alert closes.
+    await db('contract_lines').where({ tenant: tenantId }).update({ is_active: false });
+    await handlePrepaidBalanceAlertScanRequested(scanEvent(tenantId));
+    expect(await openAlerts(tenantId)).toEqual([]);
   });
 
   // -------------------------------------------------------------------------

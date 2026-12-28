@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { isValidEmail } from '@alga-psa/core';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -41,6 +42,7 @@ import {
 } from '../../actions/invoiceCopyRecipientActions';
 import BillingProfileContacts from './BillingProfileContacts';
 import InvoiceCopyRecipientsField, { toCopyRecipientInputs } from './InvoiceCopyRecipientsField';
+import { loadInvoiceCopyGroups, type InvoiceCopyGroup } from './loadInvoiceCopyGroups';
 
 /**
  * A billing profile's own bill-to identity, tax, PO, and delivery settings
@@ -64,6 +66,7 @@ const isReturnedActionError = (value: unknown) =>
 interface ClientBillingProfileSettingsProps {
   clientId: string;
   billingProfileId: string;
+  onSaved?: () => void;
 }
 
 type Draft = Record<string, string | boolean | null>;
@@ -74,6 +77,7 @@ const INHERIT_VALUE = '__inherit__';
 export function ClientBillingProfileSettings({
   clientId,
   billingProfileId,
+  onSaved,
 }: ClientBillingProfileSettingsProps) {
   const { t } = useTranslation('msp/clients');
   // Option labels live in `features/billing`, shared with tenant billing settings.
@@ -91,6 +95,7 @@ export function ClientBillingProfileSettings({
   const [legacyPaymentTerms, setLegacyPaymentTerms] = useState<string | null>(null);
   const [copyRecipients, setCopyRecipients] = useState<InvoiceCopyRecipientsState | null>(null);
   const [copyRecipientsChanged, setCopyRecipientsChanged] = useState(false);
+  const [copyGroups, setCopyGroups] = useState<InvoiceCopyGroup[]>([]);
   const [storedNoCopies, setStoredNoCopies] = useState(false);
 
   const cardLoadError = t('clientBillingProfileSettings.cardLoadError', { defaultValue: 'Could not load the saved card.' });
@@ -140,8 +145,11 @@ export function ClientBillingProfileSettings({
         // Without billing:read the list is left out, like the client's other billing fields.
         if (!isActionPermissionError(copies)) toast.error(getErrorMessage(copies));
         setCopyRecipients(null);
+        setCopyGroups([]);
       } else {
         setCopyRecipients(copies);
+        // Not awaited: the settings need not wait for an optional way to fill the list.
+        void loadInvoiceCopyGroups(clientId).then(setCopyGroups);
       }
     } catch (error) {
       handleError(error, settingsLoadError);
@@ -199,6 +207,7 @@ export function ClientBillingProfileSettings({
       toast.success(
         t('clientBillingProfileSettings.saved', { defaultValue: 'Billing profile settings saved' }),
       );
+      onSaved?.();
       await load();
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -393,6 +402,9 @@ export function ClientBillingProfileSettings({
               clientId={clientId}
               recipients={copyRecipients.recipients}
               candidates={copyRecipients.candidates}
+              groups={copyGroups}
+              noMainRecipient={!copyRecipients.hasOtherMainRecipient
+                && !isValidEmail(draft.billing_email as string | null)}
               onChange={(recipients) => {
                 setCopyRecipients({ ...copyRecipients, recipients });
                 setCopyRecipientsChanged(true);

@@ -946,7 +946,6 @@
   },
   "settings": {
     "page": {
-      "title": "Impostazioni progetto",
       "tabs": {
         "projectNumbering": "Numerazione progetto",
         "projectStatuses": "Stati progetto",

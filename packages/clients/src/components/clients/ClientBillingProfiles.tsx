@@ -45,12 +45,14 @@ interface ClientBillingProfilesProps {
   /** Preloaded by the billing-setup bundle; absent callers fetch their own. */
   initialProfiles?: ClientBillingProfile[];
   initialAutopayByProfileId?: Partial<Record<string, AutopayOverviewResult>>;
+  /** A profile, its settings or the choice of default was saved. */
+  onChanged?: () => void;
 }
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
-const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId, initialProfiles, initialAutopayByProfileId }) => {
+const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId, initialProfiles, initialAutopayByProfileId, onChanged }) => {
   const { t } = useTranslation('msp/clients');
   const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
   const [profiles, setProfiles] = useState<ClientBillingProfile[]>(initialProfiles ?? []);
@@ -109,6 +111,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
           return false;
         }
         toast.success(successMessage);
+        onChanged?.();
         await reload();
         return true;
       } catch (error) {
@@ -118,7 +121,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
         setBusyProfileId(null);
       }
     },
-    [reload],
+    [reload, onChanged],
   );
 
   const handleCreate = async () => {
@@ -321,6 +324,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                       <ClientBillingProfileSettings
                         clientId={clientId}
                         billingProfileId={profile.billing_profile_id}
+                        onSaved={onChanged}
                       />
                     </div>
                   )}

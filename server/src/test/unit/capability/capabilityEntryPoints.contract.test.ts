@@ -63,12 +63,12 @@ export const ENTRY_POINT_FAMILIES: readonly EntryPointFamily[] = [
   // server/src/components/co-managed/CoManagedFeatureBoundary.tsx.
   { id: 'server-ui', glob: 'server/src/components/co-managed/**', capability: 'co-managed', ruleA: false },
   { id: 'package-ui', glob: 'packages/co-managed/src/components/**', capability: 'co-managed', ruleA: false },
-  // Ticket conversations (L0a). The directories do not exist yet: L1 (actions, routes) and L3 (UI) create them
-  // and raise these counts in their own diffs. A non-zero count at L0a means the glob is matching unrelated code.
+  // Ticket conversation surfaces are counted as their entry points land.
   { id: 'tc-ticket-ui', glob: 'packages/tickets/src/components/ticket/conversations/**', capability: 'ticket-conversations', ruleA: false },
   { id: 'tc-package-actions', glob: 'packages/conversations/src/**/actions*', capability: 'ticket-conversations', ruleA: true },
   { id: 'tc-ticket-actions', glob: 'packages/tickets/src/actions/**/conversation*', capability: 'ticket-conversations', ruleA: true },
   { id: 'tc-rest-routes', glob: 'server/src/app/api/**/tickets/**/conversations/**', capability: 'ticket-conversations', ruleA: true },
+  { id: 'tc-rest-controller', glob: 'server/src/lib/api/controllers/ApiTicketConversationController.ts', capability: 'ticket-conversations', ruleA: true },
 ];
 
 export const ENTRY_POINT_GLOBS: readonly string[] = ENTRY_POINT_FAMILIES.map((f) => f.glob);
@@ -77,8 +77,7 @@ export const ENTRY_POINT_GLOBS: readonly string[] = ENTRY_POINT_FAMILIES.map((f)
  * Registry sanity, written out literally (not derived from the registry): the
  * exact family set and, per family, how many production files it matches at
  * HEAD. Deleting a family, swapping one for another, or narrowing a glob so it
- * stops matching files all fail. A card that adds co-managed entry points
- * updates the count in the same diff. The `tc-*` families are pinned at 0 until L1/L3 land.
+ * stops matching files all fail. Update the count when adding an entry point.
  */
 export const EXPECTED_FAMILY_FILE_COUNTS: Readonly<Record<string, { glob: string; files: number }>> = {
   'rsc-pages': { glob: 'server/src/app/msp/co-manag*/**', files: 17 },
@@ -104,7 +103,8 @@ export const EXPECTED_FAMILY_FILE_COUNTS: Readonly<Record<string, { glob: string
   'tc-ticket-ui': { glob: 'packages/tickets/src/components/ticket/conversations/**', files: 0 },
   'tc-package-actions': { glob: 'packages/conversations/src/**/actions*', files: 0 },
   'tc-ticket-actions': { glob: 'packages/tickets/src/actions/**/conversation*', files: 0 },
-  'tc-rest-routes': { glob: 'server/src/app/api/**/tickets/**/conversations/**', files: 0 },
+  'tc-rest-routes': { glob: 'server/src/app/api/**/tickets/**/conversations/**', files: 3 },
+  'tc-rest-controller': { glob: 'server/src/lib/api/controllers/ApiTicketConversationController.ts', files: 1 },
 };
 
 /**
@@ -213,12 +213,14 @@ export const ADAPTER_EXPORTS = new Set([
   'canDiscoverSeatTrial',
   // The ticket-conversations guard (start or serve), from @alga-psa/conversations/server.
   'isTicketConversationsOpen',
+  'withTicketConversationCapability',
   'requireTicketConversations',
 ]);
 
 /** Guards that name no capability argument because they gate exactly one. */
 export const FIXED_CAPABILITY_ADAPTERS = new Map<string, CapabilityKey>([
   ['isTicketConversationsOpen', 'ticket-conversations'],
+  ['withTicketConversationCapability', 'ticket-conversations'],
   ['requireTicketConversations', 'ticket-conversations'],
 ]);
 
@@ -357,7 +359,9 @@ export function ruleA(files: SourceFile[]): string[] {
   const out: string[] = [];
   for (const f of files.filter((x) => isEntryPoint(x.path))) {
     const sf = parse(f);
-    const capability = entryPointFamily(f.path)!.capability;
+    const family = entryPointFamily(f.path)!;
+    const capability = family.capability;
+    const isConversationController = family.id === 'tc-rest-controller';
     let adapterPos = Infinity;
     let dbAwaitPos = Infinity;
     let wrongCapability: string | null = null;
@@ -379,7 +383,7 @@ export function ruleA(files: SourceFile[]): string[] {
       if (ts.isAwaitExpression(n)) {
         let touches = false;
         const inner = (c: ts.Node) => {
-          if (ts.isIdentifier(c) && DB_TOUCHING.has(c.text)) touches = true;
+          if (ts.isIdentifier(c) && (DB_TOUCHING.has(c.text) || (isConversationController && c.text === 'getConnection'))) touches = true;
           ts.forEachChild(c, inner);
         };
         inner(n.expression);
@@ -397,7 +401,7 @@ export function ruleA(files: SourceFile[]): string[] {
       );
       continue;
     }
-    const orderSensitive = /(^|\/)(page\.tsx?|route\.ts)$|\/actions?[^/]*\.tsx?$|\/lib\/actions\//.test(f.path);
+    const orderSensitive = isConversationController || /(^|\/)(page\.tsx?|route\.ts)$|\/actions?[^/]*\.tsx?$|\/lib\/actions\//.test(f.path);
     if (orderSensitive && dbAwaitPos < adapterPos) {
       out.push(`capabilityEntryPoints: ${f.path} awaits database work before calling its '${capability}' capability adapter`);
     }

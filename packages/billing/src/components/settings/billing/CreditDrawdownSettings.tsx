@@ -200,7 +200,6 @@ const CreditDrawdownSettings = (): React.JSX.Element => {
           label={t('general.creditDrawdown.fields.order.label', {
             defaultValue: 'Credit application order'
           })}
-          className="!w-fit"
           containerClassName="mb-0"
         />
       </SettingsField>
@@ -218,7 +217,6 @@ const CreditDrawdownSettings = (): React.JSX.Element => {
           label={t('general.creditDrawdown.fields.serviceTypes.label', {
             defaultValue: 'Eligible service types'
           })}
-          className="!w-fit"
           containerClassName="mb-0"
         />
       </SettingsField>

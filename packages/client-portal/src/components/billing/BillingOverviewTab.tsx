@@ -49,6 +49,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
   onViewAllQuotes,
 }) => {
   const { t } = useTranslation('features/billing');
+  const { t: tCommon } = useTranslation('common');
   // State for plan details dialog
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false);
   // What the customer is billed on: a line that follows the client's billing
@@ -78,6 +79,8 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
               <p className="mt-1 text-sm text-gray-500">{formatBilledCadence(t, billedCadence)}</p>
               <p className="mt-2 text-sm text-gray-500">{cadenceOwnerDescription}</p>
             </>
+          ) : !isLoading ? (
+            <p className="mt-2 text-lg text-muted-foreground">{tCommon('common.noData')}</p>
           ) : (
             <>
               <Skeleton className="mt-2 h-8 w-3/4" />
@@ -91,12 +94,13 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
         id="view-plan-details-button"
         className="mt-4 w-full"
         variant="outline"
+        disabled={!contractLine}
         onClick={() => setIsPlanDialogOpen(true)}
       >
         {t('viewContractLineDetails')}
       </Button>
     </Card>
-  ), [cadenceOwnerDescription, contractLine, t]);
+  ), [cadenceOwnerDescription, contractLine, isLoading, t, tCommon]);
 
   // Find the most recent unpaid invoice for the "Next Invoice" card
   const nextInvoice = useMemo(() => {

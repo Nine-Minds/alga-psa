@@ -32,8 +32,9 @@ const ViewSwitcher = <T extends string>({
   return (
     <div
       className={cn(
-        'flex items-center border border-[rgb(var(--color-border-200))] rounded-md overflow-hidden',
-        isCompact ? 'h-control-xs' : 'h-control',
+        'flex w-fit max-w-full flex-wrap items-stretch border border-[rgb(var(--color-border-200))] rounded-md overflow-hidden',
+        // A minimum: in a narrow place the options stand under each other, so no label is cut.
+        isCompact ? 'min-h-control-xs' : 'min-h-control',
         className
       )}
       role="group"
@@ -51,7 +52,7 @@ const ViewSwitcher = <T extends string>({
             variant={isActive ? (isCompact ? 'soft' : 'default') : (isCompact ? 'ghost' : 'outline')}
             size={isCompact ? 'xs' : 'sm'}
             onClick={() => onChange(option.value)}
-            className="rounded-none border-0 h-full"
+            className="rounded-none border-0 h-auto grow"
             aria-pressed={isActive}
             disabled={option.disabled}
           >

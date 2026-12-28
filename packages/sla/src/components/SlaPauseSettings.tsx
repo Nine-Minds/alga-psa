@@ -10,10 +10,9 @@ import {
   bulkUpdateStatusSlaPauseConfigs,
 } from '../actions';
 import { getResponseStateTrackingSetting, updateResponseStateTrackingSetting } from '../actions';
-import { Switch } from '@alga-psa/ui/components/Switch';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@alga-psa/ui/components/Card';
+import { SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Label } from '@alga-psa/ui/components/Label';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -233,131 +232,104 @@ export function SlaPauseSettings() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Global SLA Settings */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('sla.pauseSettings.global.title', { defaultValue: 'Global SLA settings' })}</CardTitle>
-          <CardDescription>
-            {t('sla.pauseSettings.global.description', { defaultValue: 'Configure global behavior for SLA timer pausing' })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {/* Response State Tracking toggle */}
-          <div className="flex items-center space-x-4">
-            <Switch
-              id="response-state-tracking"
-              checked={responseStateTrackingEnabled}
-              onCheckedChange={handleResponseStateTrackingChange}
-            />
-            <div className="space-y-1">
-              <Label htmlFor="response-state-tracking" className="text-base font-medium">
-                {t('sla.pauseSettings.global.responseTracking.label', { defaultValue: 'Track response state on tickets' })}
-              </Label>
-              <p className="text-sm text-muted-foreground">
-                {t('sla.pauseSettings.global.responseTracking.description', { defaultValue: 'When enabled, tickets automatically track who needs to respond next (awaiting client or awaiting internal response). This also controls the visibility of response state badges and filters.' })}
-              </p>
-            </div>
-          </div>
+    <SettingsSections>
+      <SettingsSection
+        title={t('sla.pauseSettings.global.title', { defaultValue: 'Global SLA settings' })}
+        description={t('sla.pauseSettings.global.description', { defaultValue: 'Configure global behavior for SLA timer pausing' })}
+      >
+        <SettingsSwitchField
+          id="response-state-tracking"
+          checked={responseStateTrackingEnabled}
+          onCheckedChange={handleResponseStateTrackingChange}
+          label={t('sla.pauseSettings.global.responseTracking.label', { defaultValue: 'Track response state on tickets' })}
+          help={t('sla.pauseSettings.global.responseTracking.description', { defaultValue: 'When enabled, tickets automatically track who needs to respond next (awaiting client or awaiting internal response). This also controls the visibility of response state badges and filters.' })}
+        />
 
-          {/* Pause on Awaiting Client toggle */}
-          <div className={`flex items-center space-x-4 ${!responseStateTrackingEnabled ? 'opacity-50' : ''}`}>
-            <Switch
-              id="pause-on-awaiting-client"
-              checked={slaSettings?.pause_on_awaiting_client ?? false}
-              onCheckedChange={handleGlobalSettingChange}
-              disabled={!responseStateTrackingEnabled}
-            />
-            <div className="space-y-1">
-              <Label htmlFor="pause-on-awaiting-client" className="text-base font-medium">
-                {t('sla.pauseSettings.global.pauseOnAwaitingClient.label', { defaultValue: 'Automatically pause SLA when awaiting client response' })}
-              </Label>
-              <p className="text-sm text-muted-foreground">
+        <div className={responseStateTrackingEnabled ? undefined : 'opacity-50'}>
+          <SettingsSwitchField
+            id="pause-on-awaiting-client"
+            checked={slaSettings?.pause_on_awaiting_client ?? false}
+            onCheckedChange={handleGlobalSettingChange}
+            disabled={!responseStateTrackingEnabled}
+            label={t('sla.pauseSettings.global.pauseOnAwaitingClient.label', { defaultValue: 'Automatically pause SLA when awaiting client response' })}
+            help={(
+              <>
                 {t('sla.pauseSettings.global.pauseOnAwaitingClient.description', { defaultValue: 'When enabled, the SLA timer will automatically pause when a ticket is marked as awaiting a response from the client. The timer will resume when the client responds or the ticket status changes.' })}
-              </p>
-              {!responseStateTrackingEnabled && (
-                <p className="text-sm text-amber-600">
-                  {t('sla.pauseSettings.global.pauseOnAwaitingClient.requiresTracking', { defaultValue: 'Enable response state tracking above to use this option.' })}
-                </p>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+                {!responseStateTrackingEnabled && (
+                  <span className="block text-amber-600">
+                    {t('sla.pauseSettings.global.pauseOnAwaitingClient.requiresTracking', { defaultValue: 'Enable response state tracking above to use this option.' })}
+                  </span>
+                )}
+              </>
+            )}
+          />
+        </div>
+      </SettingsSection>
 
-      {/* Per-Status Pause Configuration */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('sla.pauseSettings.perStatus.title', { defaultValue: 'Per-status pause configuration' })}</CardTitle>
-          <CardDescription>
-            {t('sla.pauseSettings.perStatus.description', { defaultValue: 'Configure which ticket statuses should pause the SLA timer. When a ticket is moved to a status with pausing enabled, the SLA timer will stop until the ticket is moved to another status.' })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {statusPauseStates.length === 0 ? (
-            <p className="text-muted-foreground">{t('sla.pauseSettings.perStatus.empty', { defaultValue: 'No ticket statuses found.' })}</p>
-          ) : (
-            <>
-              <div className="space-y-3">
-                {statusPauseStates.map((state) => (
-                  <div
-                    key={state.statusId}
-                    className="flex items-center space-x-3 py-2 border-b border-gray-100 last:border-0"
+      <SettingsSection
+        title={t('sla.pauseSettings.perStatus.title', { defaultValue: 'Per-status pause configuration' })}
+        description={t('sla.pauseSettings.perStatus.description', { defaultValue: 'Configure which ticket statuses should pause the SLA timer. When a ticket is moved to a status with pausing enabled, the SLA timer will stop until the ticket is moved to another status.' })}
+      >
+        {statusPauseStates.length === 0 ? (
+          <p className="text-muted-foreground">{t('sla.pauseSettings.perStatus.empty', { defaultValue: 'No ticket statuses found.' })}</p>
+        ) : (
+          <>
+            <div className="divide-y divide-border">
+              {statusPauseStates.map((state) => (
+                <div key={state.statusId} className="flex items-center gap-3 py-line first:pt-0">
+                  <Checkbox
+                    id={`status-pause-${state.statusId}`}
+                    checked={state.pausesSla}
+                    onChange={(e) => handleStatusPauseChange(state.statusId, e.target.checked)}
+                  />
+                  <Label
+                    htmlFor={`status-pause-${state.statusId}`}
+                    className="flex-1 cursor-pointer"
                   >
-                    <Checkbox
-                      id={`status-pause-${state.statusId}`}
-                      checked={state.pausesSla}
-                      onChange={(e) => handleStatusPauseChange(state.statusId, e.target.checked)}
-                    />
-                    <Label
-                      htmlFor={`status-pause-${state.statusId}`}
-                      className="flex-1 cursor-pointer"
-                    >
-                      <span className="block font-medium">{state.statusName}</span>
-                      <span className="block text-xs text-muted-foreground">{state.boardName}</span>
-                    </Label>
-                    {state.pausesSla !== state.originalPausesSla && (
-                      <span className="text-xs text-amber-600 font-medium">{t('sla.pauseSettings.perStatus.modified', { defaultValue: 'Modified' })}</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex items-center justify-between mt-6 pt-4 border-t">
-                <div className="text-sm text-muted-foreground">
-                  {hasUnsavedChanges
-                    ? t('sla.pauseSettings.perStatus.modifiedCount', {
-                        defaultValue_one: '{{count}} status modified',
-                        defaultValue_other: '{{count}} statuses modified',
-                        count: changedItems.length
-                      })
-                    : t('sla.pauseSettings.perStatus.noUnsavedChanges', { defaultValue: 'No unsaved changes' })}
-                </div>
-                <FormActions
-                  id="status-pause-configs"
-                  saveId="save-status-pause-configs"
-                  mode="edit"
-                  isSaving={isSaving}
-                  saveDisabled={!hasUnsavedChanges}
-                  onSave={handleSaveStatusConfigs}
-                >
-                  {hasUnsavedChanges && (
-                    <Button
-                      id="reset-status-pause-changes"
-                      variant="outline"
-                      onClick={handleResetChanges}
-                      disabled={isSaving}
-                    >
-                      {t('sla.pauseSettings.perStatus.resetChanges', { defaultValue: 'Reset changes' })}
-                    </Button>
+                    <span className="block font-medium">{state.statusName}</span>
+                    <span className="block text-xs text-muted-foreground">{state.boardName}</span>
+                  </Label>
+                  {state.pausesSla !== state.originalPausesSla && (
+                    <span className="text-xs text-amber-600 font-medium">{t('sla.pauseSettings.perStatus.modified', { defaultValue: 'Modified' })}</span>
                   )}
-                </FormActions>
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+                </div>
+              ))}
+            </div>
+
+            <SettingsRow className="items-center">
+              <FormActions
+                id="status-pause-configs"
+                saveId="save-status-pause-configs"
+                mode="edit"
+                isSaving={isSaving}
+                saveDisabled={!hasUnsavedChanges}
+                onSave={handleSaveStatusConfigs}
+              >
+                {hasUnsavedChanges && (
+                  <Button
+                    id="reset-status-pause-changes"
+                    variant="outline"
+                    onClick={handleResetChanges}
+                    disabled={isSaving}
+                  >
+                    {t('sla.pauseSettings.perStatus.resetChanges', { defaultValue: 'Reset changes' })}
+                  </Button>
+                )}
+              </FormActions>
+              <span className="text-sm text-muted-foreground">
+                {hasUnsavedChanges
+                  ? t('sla.pauseSettings.perStatus.modifiedCount', {
+                      defaultValue_one: '{{count}} status modified',
+                      defaultValue_other: '{{count}} statuses modified',
+                      count: changedItems.length
+                    })
+                  : t('sla.pauseSettings.perStatus.noUnsavedChanges', { defaultValue: 'No unsaved changes' })}
+              </span>
+            </SettingsRow>
+          </>
+        )}
+      </SettingsSection>
+    </SettingsSections>
   );
 }
 
