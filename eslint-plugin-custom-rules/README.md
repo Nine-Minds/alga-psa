@@ -37,7 +37,7 @@ Prevents imports from legacy extension system paths, enforcing use of v2 APIs.
 
 ### `ui-back-nav`, `ui-list-spacing`, `ui-page-heading`, `ui-raw-button`, `ui-settings-group`, `ui-view-switcher-class`
 
-Stop new hand-made back controls, `<h1>` page titles and raw `<button>` elements in `.tsx` files outside `packages/ui` and `packages/ui-kit`. `ui-settings-group` looks at settings, profile and account screens only and stops hand-made groups there: `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` and `<h3>` instead of `SettingsSection`. `ui-list-spacing` looks at every file that renders `<ListPage>` and counts margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`), instead of the named steps. `ui-view-switcher-class` counts each `<ViewSwitcher>` whose `className` sets a colour, border, height or text size.
+Stop new hand-made back controls, `<h1>` page titles and raw `<button>` elements in `.tsx` files outside `packages/ui` and `packages/ui-kit`. `ui-settings-group` looks at settings screens only; see [below](#ui-settings-group). `ui-list-spacing` looks at every file that renders `<ListPage>` and counts margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`), instead of the named steps. `ui-view-switcher-class` counts each `<ViewSwitcher>` whose `className` sets a colour, border, height or text size.
 
 These rules are ratchets. Each counts its occurrences in a file and compares the count with that file's ceiling in `ui-chrome-baseline.json`; a file that is not listed has a ceiling of zero. A count above the ceiling fails, and so does one below it, until the ceiling is lowered:
 
@@ -50,6 +50,24 @@ npm run lint:ui-chrome:check                      # dead entries and comments th
 `ui-chrome-ratchet.js` holds the shared logic and `ui-chrome-scope.js` the file scope.
 
 **Documentation**: See [Page chrome](../docs/ui/design_guidelines.md#page-chrome) for the rules and the exception path, and [View switcher](../docs/ui/design_guidelines.md#view-switcher) for the look of the switcher.
+
+#### `ui-settings-group`
+
+Stops hand-made groups on settings screens. It counts:
+
+- `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` and `<h3>`: use `SettingsSection`.
+- `<h4>`, `<h5>` and `<h6>`: use `SettingsPart`. Inside a dialog, drawer or alert they are not judged by this rule and belong to the dialogs and forms rules.
+- A `SettingsSection` without a `description`, or with an empty one. A spread (`{...props}`) counts as a description.
+
+A file is a settings screen when its path is in `SETTINGS_FILE` (settings, profile and account folders, and two folders of settings forms), or when it uses a component of the settings layout: `SettingsSections`, `SettingsSection`, `SettingsPageFrame`, `SettingsField`, `SettingsSwitchField`, `SettingsPart`, `SettingsRow`, `SettingsFacts` or `SettingsFact`. The UI kit test page (`server/src/app/msp/test`) is left out, because it shows hand-made cards on purpose.
+
+**What it cannot see.** The rule reads one file at a time. When a settings screen draws a child component from another file, and that file is outside the settings folders and uses no layout component, a heading in it is not counted. `ClientLocations`, `CoManagedPoolEditor`, `TaxRateDetailPanel` and `BoardHeader` are such files.
+
+A check for them belongs in `scripts/ui-chrome-baseline.mjs --check`, which already lists every linted file. It would:
+
+1. Take the files that `ui-settings-group` treats as settings screens and resolve their imports, static and dynamic, through path aliases and barrel files.
+2. Keep the imported components that the screen draws.
+3. Fail when such a file holds a counted element and is neither a settings screen itself nor on a short list of exceptions with reasons (dialogs, drawers, notification cards).
 
 ## Testing
 

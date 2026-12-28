@@ -759,6 +759,7 @@ export class AlgaPaySyncEngine {
           route,
           store: this.deps.store,
           clock: this.clock,
+          externalReferenceResolver: this.deps.externalReferenceResolver,
         };
         capturedContext = ctx;
         return handler.execute(ctx);
