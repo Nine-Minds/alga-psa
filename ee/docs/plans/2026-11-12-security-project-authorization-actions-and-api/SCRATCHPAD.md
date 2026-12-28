@@ -243,3 +243,34 @@ Verify the served commit against the published repair SHA before collecting live
 Start with two permitted actors, one unrestricted and one with a project read or update mask, and a third actor outside the update or delete scope. Seed a project with a phase whose name and description can be masked, a task with identifiable checklist text, and a distinct term that appears only in an indexed task comment. Reproduce the checklist, phase response and comment-search cases above. Include the visible phase write and confirm its persistence, the masked read and search controls, and the denied actions in the UI. Capture the REST checklist 404, empty collection and projected fields, along with the REST mutation refusal under a narrower action scope.
 
 Attach a repeatable HTML walkthrough for the repair SHA with the fixtures, actor permissions, navigation, actions and expected outcomes. Include candidate project changes, the phase picker and tree, structure ownership, template clone and entitlement, status management, deletion and metadata concealment, REST authorization and affected UI denial handling. Browser behavior, live indexing of new comments and rendering of masked fields remain for that review. Draft Implementation used PostgreSQL and in-process handlers without starting the application or switching server modes.
+
+### Comment search authorization follow-up
+
+At `e32e473fbe`, a PostgreSQL fixture with a real comment, thread and indexed body still returned the project when the caller held `project:read` and lacked `project_task:read`. The new task-read assertion failed while the other 21 search cases passed.
+
+Project list search now requires the same coarse task-read permission as native comment reads. Its final projected query admits comment rows through the current comment, owning task, thread and root. It checks the native audience with the shared SQL visibility predicate and resolves staff, requester and governed seat readers through the shared reader admission. When the workspace uses tracked co-managed collaboration, the comment relation also requires native session and task admission. Ordinary project hits still use the project decision when comment admission fails.
+
+The search branch of `redactionsBlockTaskComments` permits a phase-only mask because phase columns do not supply the comment body or its copied task and project labels. The native comment endpoints keep the existing conservative guard over the complete response and mutation inputs. Search also applies the task-identity and comment-body projection checks. Indexed ACLs continue to constrain candidate lookup. Final matching requires current audience and ownership, so an old ACL entry cannot keep a private or deleted comment searchable.
+
+The PostgreSQL search cases use actual `project_task_comments` and `comment_threads` rows, indexed text, and injected project decisions and coarse permissions. A real seat arrangement and resolver subject exercise private, shared-IT and requester audiences for a governed reader. The fixture changes a thread's audience and tombstones a comment with the old index entry still present. It checks that an unrelated phase mask preserves admitted comments, hidden content suppresses them, and ordinary project hits survive. The co-managed case enables the capability, sets the workspace product and uses an absent session to exercise the native admission denial. That case does not verify a successful live session.
+
+Use the four-file PostgreSQL command above with `PGOPTIONS='-c enable_nestloop=off -c jit=off'` and a fresh benchmark output path. For the focused regressions, omit the planner settings and run only `projectActions.searchRedaction.db.test.ts`. The existing benchmark uses a description-mask policy and synthetic index rows. It checks ordinary search performance and result counts under that policy. The separate real-thread fixtures exercise comment admission.
+
+The human walkthrough should additionally compare a project-only hit with a comment-only hit for a reader lacking task read, then check the same comment after a thread audience change. Verify the served review revision before collecting evidence. No app server startup or browser verification was used for this follow-up.
+
+The comment-specific unit checks run in process:
+
+```sh
+npm -w packages/projects exec -- vitest run taskCommentAuthorization.test.ts \
+  projectTaskCommentActions.authorization.test.ts projectActionsTenantScoped.contract.test.ts
+npm -w server exec -- vitest run projectTaskCommentService.authorization.test.ts \
+  projectTaskCommentRoutes.test.ts projectTaskCommentRestRedaction.test.ts \
+  projectAuthorizationParity.contract.test.ts apiProjectChildRedactionResponses.test.ts \
+  readAuthorizationCoverage.contract.test.ts searchAuthorizationRegression.test.ts
+npm -w packages/projects run typecheck && npm -w packages/projects run build
+NODE_OPTIONS=--max-old-space-size=23000 npm -w server run typecheck
+```
+
+The final four-suite run passed 72 PostgreSQL cases, including 23 search cases and the 10,000-row benchmark. With the session planner settings above, median action times were 2,231 ms for common, 145 ms for rare, 106 ms for no match, 6,700 ms for mixed inclusion and exclusion and 6,642 ms for exclusion only. Counts were 625, 1, 0, 625 and 1,250. Default-planner latency remains unverified.
+
+The broad projects unit run passed 1,197 tests. The final focused authorization and tenant-scope rerun passed 28, and the server comment, projection and authorization shard passed 31. The projects package typecheck and build and the full server TypeScript check passed. The full Next.js build remains unverified.

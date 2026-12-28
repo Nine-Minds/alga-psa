@@ -43,7 +43,7 @@ vi.mock('../projectReadAuthorization', () => ({
   }),
 }));
 
-import { withTaskCommentAccess, withTaskCommentBatchReadAccess } from './taskCommentAuthorization';
+import { redactionsBlockTaskComments, withTaskCommentAccess, withTaskCommentBatchReadAccess } from './taskCommentAuthorization';
 
 const me = { user_id: 'me', tenant: 't1', user_type: 'internal' } as any;
 const run = (target: any, action: any, work = vi.fn(async () => 'ok')) =>
@@ -76,6 +76,15 @@ describe('withTaskCommentAccess', () => {
       await expect(run(target, action, work)).rejects.toThrow('taskCommentId' in target ? 'Comment not found' : 'Task not found');
       expect(work).not.toHaveBeenCalled();
     }
+  });
+
+  it('permits projected comment search under a phase-only mask and preserves the native guard', async () => {
+    const decision = { allowed: true, redactedFields: ['project_phases.description'] };
+    state.decisionOverrides.P1 = { read: decision, update: decision };
+    expect(redactionsBlockTaskComments(decision.redactedFields, 'search')).toBe(false);
+    expect(redactionsBlockTaskComments(['project_task_comments.note'], 'search')).toBe(true);
+    await expect(run({ taskId: 'T1' }, 'read')).rejects.toThrow('Task not found');
+    await expect(run({ taskId: 'T1' }, 'create')).rejects.toThrow('Task not found');
   });
 
   it.each([

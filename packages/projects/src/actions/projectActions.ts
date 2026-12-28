@@ -59,6 +59,7 @@ import { assertProjectActionAllowed, assertProjectCreateAllowed, assertProjectRe
 import { resolveProjectDeletionEffects, type ProjectDeletionRoot } from '../lib/projectDeletionFootprint';
 import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, authorizeAndProjectProjectRecords, authorizeProjectRecordsForDisplay, isWholeProjectRedacted, projectRecord, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
+import { canReadTaskComments, createSearchableTaskCommentRelation, redactionsBlockTaskComments } from '../lib/taskComments/taskCommentAuthorization';
 import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';
 import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import {
@@ -780,6 +781,8 @@ export const searchProjectListIds = withAuth(async (
   const clientScopeBindings = isInternalUser || !user.clientId ? [] : [user.clientId];
 
   return await withTransaction(knex, async (trx: Knex.Transaction) => {
+    const canReadComments = await canReadTaskComments(trx, user as IUserWithRoles);
+    const searchTypes = PROJECT_LIST_SEARCH_TYPES.filter(type => type !== 'project_task_comment' || canReadComments);
     const scopedDb = tenantDb(trx, tenant);
     const searchIndex = tenantScopedDerivedTableSql(scopedDb, 'app_search_index', 'si');
     const projects = tenantScopedDerivedTableSql(scopedDb, 'projects', 'p');
@@ -867,7 +870,7 @@ export const searchProjectListIds = withAuth(async (
       ...searchIndex.bindings,
       ...projectTaskCommentJoin.bindings,
       ...projectPhaseJoin.bindings,
-      [...PROJECT_LIST_SEARCH_TYPES], ['project:read'], user.user_id, isInternalUser, user.user_id,
+      searchTypes, ['project:read'], user.user_id, isInternalUser, user.user_id,
       ...clientScopeBindings,
       ...projects.bindings,
     ]);
@@ -884,6 +887,7 @@ export const searchProjectListIds = withAuth(async (
     const projectionsByRedaction = new Map<string, {
       ids: string[];
       policy: ReturnType<typeof createRecordProjectionPolicy>;
+      commentsAllowed: boolean;
     }>();
     candidateProjects.forEach((project, index) => {
       const decision = decisions[index];
@@ -895,6 +899,7 @@ export const searchProjectListIds = withAuth(async (
         projection = {
           ids: [],
           policy: createRecordProjectionPolicy(redactions, PROJECT_RECORD_SOURCE),
+          commentsAllowed: !redactionsBlockTaskComments(redactions, 'search'),
         };
         projectionsByRedaction.set(key, projection);
       }
@@ -908,7 +913,17 @@ export const searchProjectListIds = withAuth(async (
       projections.flatMap(({ ids, policy }) => policy.readable(field, source) ? [] : ids);
     const hiddenProjectNumberIds = hiddenIds('project_number');
     const hiddenTaskIds = hiddenIds('task_id', PROJECT_TASK_RECORD_SOURCE);
-    const hiddenCommentIds = hiddenIds('body', PROJECT_TASK_COMMENT_SEARCH_SOURCE);
+    const commentProjectIds = canReadComments ? projections.flatMap(({ ids, policy, commentsAllowed }) =>
+      commentsAllowed && policy.readable('task_id', PROJECT_TASK_RECORD_SOURCE)
+        && policy.readable('body', PROJECT_TASK_COMMENT_SEARCH_SOURCE) ? ids : [],
+    ) : [];
+    const commentRelation = await createSearchableTaskCommentRelation(trx, tenant, user as IUserWithRoles, commentProjectIds);
+    const commentSql = commentRelation?.query.toSQL();
+    const projectedSearchTypes = commentSql ? searchTypes : searchTypes.filter(type => type !== 'project_task_comment');
+    const commentJoin = commentSql ? `LEFT JOIN (${commentSql.sql}) visible_comment
+      ON si.object_type = 'project_task_comment' AND visible_comment.tenant = si.tenant
+      AND visible_comment.task_comment_id = si.object_id::uuid
+      AND visible_comment.task_id = pt.task_id AND visible_comment.project_id = p.project_id` : '';
     const projectIdExpression = `CASE
       WHEN si.object_type = 'project' THEN si.object_id::uuid
       WHEN si.object_type = 'project_task_comment' THEN ph.project_id
@@ -967,11 +982,11 @@ export const searchProjectListIds = withAuth(async (
           ${projectTaskCommentJoin.sql}
           ${projectPhaseJoin.sql}
           JOIN ${projects.sql} ON p.tenant = si.tenant AND p.project_id = ${projectIdExpression}
+          ${commentJoin}
           LEFT JOIN ${clients.sql} ON c.tenant = p.tenant AND c.client_id = p.client_id
           WHERE NOT (si.object_type = 'project_phase' AND p.project_id = ANY(?::uuid[]))
             AND NOT (si.object_type = 'project_task' AND p.project_id = ANY(?::uuid[]))
-            AND NOT (si.object_type = 'project_task_comment'
-              AND (p.project_id = ANY(?::uuid[]) OR p.project_id = ANY(?::uuid[])))
+            ${commentSql ? "AND (si.object_type <> 'project_task_comment' OR visible_comment.task_comment_id IS NOT NULL)" : ''}
         ),
         searchable_with_vector AS (
           SELECT
@@ -1040,13 +1055,12 @@ export const searchProjectListIds = withAuth(async (
       ...projectTaskCommentJoin.bindings,
       ...projectPhaseJoin.bindings,
       ...projects.bindings,
+      ...(commentSql?.bindings ?? []),
       ...clients.bindings,
       hiddenIds('phase_id', PROJECT_PHASE_RECORD_SOURCE),
       hiddenTaskIds,
-      hiddenTaskIds,
-      hiddenCommentIds,
       allowedProjectIds,
-      [...PROJECT_LIST_SEARCH_TYPES],
+      projectedSearchTypes,
       ['project:read'],
       user.user_id,
       isInternalUser,

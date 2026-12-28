@@ -5,12 +5,17 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import knexLib, { type Knex } from 'knex';
+import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
+import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
+import { resetCoManagedWorkspaceCache } from '@alga-psa/co-managed/coManagedWorkspace';
 
 const testState = vi.hoisted(() => ({
   trx: null as any,
   tenant: '',
   user: { user_id: '', user_type: 'internal', roles: [] as unknown[] } as Record<string, unknown>,
-  decisions: new Map<string, { allowed: boolean; redactedFields: string[] }>(),
+  decisions: new Map<string, { allowed: boolean; redactedFields: string[]; governed?: boolean }>(),
+  canReadTask: true,
+  serveCoManaged: false,
 }));
 
 vi.mock('@alga-psa/db', async () => ({
@@ -21,8 +26,19 @@ vi.mock('@alga-psa/db', async () => ({
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: unknown[]) => fn(testState.user, { tenant: testState.tenant }, ...args),
   withOptionalAuth: (fn: any) => (...args: unknown[]) => fn(testState.user, { tenant: testState.tenant }, ...args),
+  getSession: async () => null,
+  getApiKeyUserOverride: () => null,
 }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/core/capability', async (original) => {
+  const capability = await original<typeof import('@alga-psa/core/capability')>();
+  return {
+    ...capability,
+    serves: async (...args: Parameters<typeof capability.serves>) =>
+      args[0] === 'co-managed' ? { served: testState.serveCoManaged } : capability.serves(...args),
+  };
+});
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async (_user, resource, action) =>
+  resource !== 'project_task' || action !== 'read' || testState.canReadTask) }));
 vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => ({
   ...await original<typeof import('@alga-psa/authorization/projectReadAuthorization')>(),
   createProjectActionDecider: async () => async (project: { project_id?: string }) => testState.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] },
@@ -54,11 +70,14 @@ beforeEach(async () => {
   testState.trx = await knex.transaction();
   testState.user = { user_id: userId, user_type: 'internal', roles: [] };
   testState.decisions.clear();
+  testState.canReadTask = true;
+  testState.serveCoManaged = false;
 });
 
 afterEach(async () => {
   if (testState.trx) await testState.trx.rollback();
   testState.trx = null;
+  resetCoManagedWorkspaceCache();
 });
 
 const makeProject = async (name: string, number: string) => {
@@ -83,6 +102,22 @@ const addIndexEntry = async (entry: {
     source_updated_at: new Date(),
   });
 };
+
+async function addTaskComment(taskId: string, title: string, subtitle: string, body: string, audience = 'requester') {
+  const commentId = randomUUID();
+  const threadId = randomUUID();
+  const isInternal = audience !== 'requester';
+  await testState.trx('comment_threads').insert({
+    tenant, thread_id: threadId, project_task_id: taskId, root_comment_id: commentId,
+    collaboration_audience: audience, is_internal: isInternal,
+  });
+  await testState.trx('project_task_comments').insert({
+    tenant, task_comment_id: commentId, task_id: taskId, thread_id: threadId, user_id: userId,
+    note: body, markdown_content: body, author_type: 'internal',
+  });
+  await addIndexEntry({ type: 'project_task_comment', id: commentId, parentId: taskId, title, subtitle, body });
+  return { commentId, threadId };
+}
 
 describe('project list search respects effective redacted fields', () => {
   it('does not return a project for its hidden name or fragment copied into project, phase, task, or comment entries', async () => {
@@ -199,7 +234,7 @@ describe('project list search respects effective redacted fields', () => {
     await addIndexEntry({ type: 'project', id: projectId, parentId: null, title: 'Visible child search parent' });
     await addIndexEntry({ type: 'project_phase', id: phaseId, parentId: projectId, title: 'MoonGalleon', subtitle: 'Visible child search parent', body: 'IodineCanister' });
     await addIndexEntry({ type: 'project_task', id: taskId, parentId: projectId, title: 'CobaltNightingale', subtitle: 'Visible child search parent', body: 'ZitherMonolith' });
-    await addIndexEntry({ type: 'project_task_comment', id: randomUUID(), parentId: taskId, title: 'CobaltNightingale', subtitle: 'Visible child search parent', body: 'MarzipanTelescope' });
+    await addTaskComment(taskId, 'CobaltNightingale', 'Visible child search parent', 'MarzipanTelescope');
 
     expect(await searchProjectListIds('IodineCanister')).toContain(projectId);
     expect(await searchProjectListIds('ZitherMonolith')).toContain(projectId);
@@ -251,13 +286,76 @@ describe('project list search respects effective redacted fields', () => {
     await testState.trx('project_tasks').insert({
       tenant, task_id: taskId, phase_id: phaseId, task_name: 'Review shipment', wbs_code: 'comment-task',
     });
-    await addIndexEntry({
-      type: 'project_task_comment', id: randomUUID(), parentId: taskId, title: 'Review shipment',
-      subtitle: 'Receiving schedule', body: 'QuartzSemaphore confirmed the delivery',
-    });
+    await addIndexEntry({ type: 'project', id: projectId, parentId: null, title: 'Receiving schedule' });
+    await addTaskComment(taskId, 'Review shipment', 'Receiving schedule', 'QuartzSemaphore confirmed the delivery');
     testState.decisions.set(projectId, { allowed, redactedFields: fields });
 
     expect(await searchProjectListIds('QuartzSemaphore')).toEqual(found ? [projectId] : []);
+  });
+
+  it('requires task read and the current thread audience without suppressing ordinary project matches', async () => {
+    const projectId = await makeProject('DispatchSchedule', 'PRJ-9178');
+    const phaseId = randomUUID();
+    const taskId = randomUUID();
+    await testState.trx('project_phases').insert({
+      tenant, phase_id: phaseId, project_id: projectId, phase_name: 'Dispatch', status: 'open',
+      order_number: 1, wbs_code: 'dispatch',
+    });
+    await testState.trx('project_tasks').insert({
+      tenant, task_id: taskId, phase_id: phaseId, task_name: 'Shipment review', wbs_code: 'review',
+    });
+    await addIndexEntry({ type: 'project', id: projectId, parentId: null, title: 'DispatchSchedule' });
+    const note = await addTaskComment(taskId, 'Shipment review', 'DispatchSchedule', 'OpalSemaphore');
+    await addTaskComment(taskId, 'Shipment review', 'DispatchSchedule', 'SapphireSemaphore', 'organization_private');
+    const shared = await addTaskComment(taskId, 'Shipment review', 'DispatchSchedule', 'JasperSemaphore', 'shared_it');
+    testState.decisions.set(projectId, { allowed: true, redactedFields: ['project_phases.description'], governed: true });
+
+    testState.canReadTask = false;
+    expect(await searchProjectListIds('OpalSemaphore')).toEqual([]);
+    expect(await searchProjectListIds('DispatchSchedule')).toEqual([projectId]);
+    testState.canReadTask = true;
+    expect(await searchProjectListIds('SapphireSemaphore')).toEqual([projectId]);
+
+    const arrangementId = randomUUID();
+    await testState.trx('co_managed_seat_arrangements').insert({
+      tenant, arrangement_id: arrangementId, client_id: clientId, allocation_id: randomUUID(), state: 'active',
+    });
+    await retainBuiltinResolverSubject(testState.trx, { tenant, userId }, CO_MANAGED_SEAT_RESOLVER_ID);
+    await testState.trx('co_managed_seat_assignments').insert({
+      tenant, assignment_id: randomUUID(), arrangement_id: arrangementId, user_id: userId, state: 'active',
+    });
+    expect(await searchProjectListIds('SapphireSemaphore')).toEqual([]);
+    expect(await searchProjectListIds('JasperSemaphore')).toEqual([projectId]);
+    expect(await searchProjectListIds('OpalSemaphore')).toEqual([projectId]);
+
+    // The index still says the comment is searchable after the thread becomes private.
+    await testState.trx('comment_threads').where({ tenant, thread_id: note.threadId })
+      .update({ collaboration_audience: 'organization_private', is_internal: true });
+    expect(await searchProjectListIds('OpalSemaphore')).toEqual([]);
+    await testState.trx('project_task_comments').where({ tenant, task_comment_id: shared.commentId })
+      .update({ deleted_at: new Date() });
+    expect(await searchProjectListIds('JasperSemaphore')).toEqual([]);
+    expect(await searchProjectListIds('DispatchSchedule')).toEqual([projectId]);
+  });
+
+  it('preserves project matches when a co-managed workspace requires a tracked session for comments', async () => {
+    const projectId = await makeProject('TransitSchedule', 'PRJ-9179');
+    const phaseId = randomUUID();
+    const taskId = randomUUID();
+    await testState.trx('project_phases').insert({
+      tenant, phase_id: phaseId, project_id: projectId, phase_name: 'Transit', status: 'open',
+      order_number: 1, wbs_code: 'transit',
+    });
+    await testState.trx('project_tasks').insert({
+      tenant, task_id: taskId, phase_id: phaseId, task_name: 'Review shipment', wbs_code: 'review',
+    });
+    await addIndexEntry({ type: 'project', id: projectId, parentId: null, title: 'TransitSchedule' });
+    await addTaskComment(taskId, 'Review shipment', 'TransitSchedule', 'CitrineSemaphore', 'organization_private');
+    await testState.trx('tenants').where({ tenant }).update({ product_code: 'co_managed' });
+    testState.serveCoManaged = true;
+
+    expect(await searchProjectListIds('CitrineSemaphore')).toEqual([]);
+    expect(await searchProjectListIds('TransitSchedule')).toEqual([projectId]);
   });
 
   it.each(['projects.project_id', 'projects.project_number'])('suppresses search hits when %s is hidden', async redaction => {
