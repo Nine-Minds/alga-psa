@@ -63,6 +63,13 @@ describe('co-managed project task editor', () => {
     expect(screen.queryByText(/changed since you opened it/)).toBeNull();
   });
 
+  it('does not offer assignment on a loaded task whose revision is hidden', async () => {
+    mocks.snapshot.mockResolvedValue({ ...snapshot(), revision: null });
+    render(<CoManagedProjectTaskEditor {...props} />);
+    await screen.findByDisplayValue('Patch servers');
+    expect(screen.queryByRole('button', { name: 'Assign to me' })).toBeNull();
+  });
+
   it('adopts the conflict projection for assignment before reloading the draft', async () => {
     mocks.edit.mockResolvedValueOnce({
       success: false, error: 'CONFLICT', reason: 'revision',

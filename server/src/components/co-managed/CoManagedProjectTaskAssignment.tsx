@@ -13,7 +13,7 @@ import { newCoManagedOperationId } from './coManagedOperationId';
  */
 export default function CoManagedProjectTaskAssignment({ customerTenant, relationshipId, taskId, userId, revision, assigneeName, isAssigned = false, assignedToMe = false, canAssign = true, onChanged }: {
   customerTenant: string; relationshipId: string; taskId: string; userId: string;
-  revision: number | null; assigneeName?: string | null; isAssigned?: boolean | null; assignedToMe?: boolean; /** False on a view-only grant: assigning creates the MSP reference row, which a view-only project does not offer. */ canAssign?: boolean; onChanged?: (assigneeName?: string | null) => void;
+  revision: number | null; assigneeName?: string | null; isAssigned?: boolean | null; assignedToMe?: boolean; /** False on a view-only grant (assigning creates the MSP reference row) or when the redaction policy would refuse the assignment. */ canAssign?: boolean; onChanged?: (assigneeName?: string | null) => void;
 }) {
   const { t } = useTranslation('msp/licensing');
   const [receipt, setReceipt] = useState<{

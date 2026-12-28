@@ -35,7 +35,7 @@ const read = (over: Partial<CoManagedSharedProjectRead> = {}): CoManagedSharedPr
       reference: { revision: 3, isAssigned: true, assigneeName: 'Quinn', assignedToMe: true } },
     { taskId: 't2', taskName: 'Unassigned', phaseId: PH, statusMappingId: 'm1', dueDate: null, wbsCode: '1.2', orderKey: 'b', taskCreatedAt: '2026-09-01T08:00:00.000Z', taskUpdatedAt: '2026-10-01T10:00:00.000Z', reference: null },
   ],
-  redactedFields: [], hiddenTaskFields: [],
+  redactedFields: [], hiddenTaskFields: [], assignmentAvailable: true,
   ...over,
 });
 
@@ -215,14 +215,42 @@ describe('shared project editTask', () => {
     expect(edit).not.toHaveBeenCalled();
   });
 
+  it('does not prompt for an assignment the current policy would refuse', async () => {
+    const data = read({ assignmentAvailable: false });
+    data.tasks[1].reference = { revision: null, isAssigned: false, assigneeName: null, assignedToMe: null };
+    const { source, edit, assignmentAvailable } = build(data);
+    expect(assignmentAvailable()).toBe(false);
+    expect(await source.editTask({ taskId: 't2', changes: { task_name: 'x' } })).toEqual({ ok: false, code: 'failed', message: 'This task cannot be edited.' });
+    expect(await source.tasks.updateStatus('t2', 'm2')).toEqual({ actionError: 'This task cannot be edited.' });
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it('follows the latest screen read for assignment availability after a refresh', async () => {
+    let available = false;
+    const data = () => {
+      const next = read({ assignmentAvailable: available });
+      next.tasks[1].reference = { revision: null, isAssigned: false, assigneeName: null, assignedToMe: null };
+      return next;
+    };
+    const handle = createCoManagedSharedProjectDataSource({ customerTenant: 'c1', relationshipId: 'r1', projectId: P, backHref: '/b',
+      load: async () => data(), edit: vi.fn() as never }, data());
+    for (const [next, message] of [[true, 'Assign this task to edit it'], [false, 'This task cannot be edited.']] as const) {
+      available = next;
+      expect(await handle.refresh()).toBe(true);
+      expect(handle.assignmentAvailable()).toBe(next);
+      expect(await handle.source.editTask({ taskId: 't2', changes: { task_name: 'x' } })).toMatchObject({ message });
+    }
+  });
+
   it.each(['revision', 'customer_drift'] as const)('maps a %s conflict to the fresh task and adopts the fresh baseline', async reason => {
     const edit = vi.fn()
       .mockResolvedValueOnce({ success: false, error: 'CONFLICT', reason, snapshot: { revision: 5, taskUpdatedAt: '2026-10-03T00:00:00.000Z', values: { task_name: 'Renamed' }, isAssigned: null, assignee: null, assignedToMe: null } })
       .mockResolvedValueOnce({ success: true, receipt: { revision: 6, taskUpdatedAt: '2026-10-04T00:00:00.000Z' } });
-    const { source, baselineOf } = build({}, edit);
+    const { source, baselineOf, assignmentAvailable } = build({ assignmentAvailable: false }, edit);
     const result = await source.editTask({ taskId: 't1', changes: { task_name: 'Mine' } });
     expect(result).toMatchObject({ ok: false, code: 'conflict', task: { task_name: 'Renamed' } });
     expect(baselineOf('t1')).toEqual({ revision: 5, isAssigned: null, assigneeName: null, assignedToMe: false });
+    expect(assignmentAvailable()).toBe(false);
     expect(await source.tasks.get('t1')).toMatchObject({ assigned_to_name: undefined });
     await source.editTask({ taskId: 't1', changes: { task_name: 'Retry' } });
     expect(edit).toHaveBeenLastCalledWith('t1', expect.objectContaining({ expectedRevision: 5, expectedTaskUpdatedAt: '2026-10-03T00:00:00.000Z' }));

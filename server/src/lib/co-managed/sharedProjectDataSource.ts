@@ -65,6 +65,8 @@ export interface LoadedCoManagedSharedProjectDataSource {
   refresh(): Promise<boolean>;
   /** The MSP reference as last loaded or saved (display name only), for the drawer's assignment panel. */
   baselineOf(taskId: string): { revision: number | null; assigneeName: string | null; isAssigned: boolean | null; assignedToMe: boolean } | null;
+  /** Whether the latest screen read says the current policy lets a task be assigned. */
+  assignmentAvailable(): boolean;
   /** Status display names by mapping id, for the history panel. */
   statusNames(): Record<string, string>;
   /** Called after a refresh and after every edit receipt or conflict; returns an unsubscribe. */
@@ -160,7 +162,7 @@ export function createCoManagedSharedProjectDataSource(deps: CoManagedSharedProj
     if (!Object.keys(changes).length) return { ok: true, task: toTask(row) as never };
     const baseline = baselines.get(request.taskId);
     if (!baseline || baseline.revision === null) {
-      if (row.reference?.isAssigned === false) return { ok: false, code: 'not_found', message: 'Assign this task to edit it' };
+      if (row.reference?.isAssigned === false && read.assignmentAvailable) return { ok: false, code: 'not_found', message: 'Assign this task to edit it' };
       return { ok: false, code: 'failed', message: 'This task cannot be edited.' };
     }
     if (baseline.taskUpdatedAt === null) return { ok: false, code: 'refused', refusedFields: Object.keys(changes) };
@@ -295,6 +297,7 @@ export function createCoManagedSharedProjectDataSource(deps: CoManagedSharedProj
       const row = rows.get(taskId);
       return row ? { revision: baselines.get(taskId)?.revision ?? null, assigneeName: row.reference?.assigneeName ?? null, isAssigned: row.reference?.isAssigned ?? null, assignedToMe: row.reference?.assignedToMe === true } : null;
     },
+    assignmentAvailable: () => read.assignmentAvailable,
     statusNames: () => Object.fromEntries(Object.values(read.statusesByPhase).flat().concat(read.statuses).map(status => [status.statusMappingId, status.name ?? ''])),
     subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };

@@ -310,6 +310,78 @@ describe('CM L3c task editing and assignment', () => {
     }
   });
 
+  it('prompts for assignment only when the current policy lets the assignment succeed', async () => {
+    const project = await seedL3cProject(db, world, 'Assignment availability', ['Unassigned task']);
+    await shareProject(db, world, project.projectId, true);
+    const [taskId] = project.taskIds;
+    const target = { customerTenant: world.customer, relationshipId: world.relationshipId, projectId: project.projectId };
+    const load = () => getCoManagedSharedProjectScreen(db, actor(), target);
+    const edit = vi.fn(async (id: string, request: CoManagedProjectEditRequest) => ({ success: true as const,
+      receipt: await editCoManagedProjectTask(db, actor(), resource(id), request, writeCoManagedSharedTask) }));
+    const assign = () => assignCoManagedProjectTask(db, actor(), resource(taskId), { assignee: self(), expectedRevision: null });
+    const assignmentAudits = () => db('audit_logs')
+      .where({ tenant: world.customer, record_id: taskId, operation: 'co_managed_project_task_assignment' });
+    const revisionField = 'co_managed_project_task_references.revision';
+    try {
+      await changeRedactions([revisionField]);
+      const handle = (await loadCoManagedSharedProjectDataSource({ ...target, load, edit, backHref: '/back' }))!;
+      const rename = () => handle.source.editTask({ taskId, changes: { task_name: 'Changed' } });
+      expect(handle.baselineOf(taskId)).toMatchObject({ isAssigned: false, revision: null });
+      expect(await rename()).toMatchObject({ ok: false, message: 'This task cannot be edited.' });
+      expect(await handle.source.tasks.updateStatus(taskId, uuidv4())).toEqual({ actionError: 'This task cannot be edited.' });
+      expect(edit).not.toHaveBeenCalled();
+      expect((await load()).assignmentAvailable).toBe(false);
+      await expect(assign()).rejects.toSatisfy(isCoManagedSharedWorkError);
+      expect(await referenceRow(taskId)).toBeUndefined();
+      expect(await assignmentAudits()).toHaveLength(0);
+
+      await changeRedactions([]);
+      expect(await handle.refresh()).toBe(true);
+      expect(handle.assignmentAvailable()).toBe(true);
+      expect(await rename()).toMatchObject({ ok: false, message: 'Assign this task to edit it' });
+      expect(await assign()).toMatchObject({ revision: 1 });
+      expect(await referenceRow(taskId)).toMatchObject({ revision: 1, assigned_to: world.technician.userId });
+      expect(await assignmentAudits()).toHaveLength(1);
+      expect(await handle.refresh()).toBe(true);
+      expect(await rename()).toMatchObject({ ok: true });
+      expect(await taskRow(taskId)).toMatchObject({ task_name: 'Changed' });
+    } finally {
+      await changeRedactions([]);
+    }
+  });
+
+  it('reports assignment as unavailable when only the update policy hides the revision', async () => {
+    const project = await seedL3cProject(db, world, 'Update-only availability', ['Unassigned task']);
+    await shareProject(db, world, project.projectId, true);
+    const [taskId] = project.taskIds;
+    const target = { customerTenant: world.customer, relationshipId: world.relationshipId, projectId: project.projectId };
+    const { sponsor_client_id } = await db('co_management_relationships')
+      .where({ tenant: world.customer, relationship_id: world.relationshipId }).first('sponsor_client_id');
+    const tenant = world.sponsor, bundleId = uuidv4(), revisionId = uuidv4();
+    await db('authorization_bundles').insert({ tenant, bundle_id: bundleId, bundle_key: 'assignment-update-redaction',
+      name: 'Assignment update redaction', is_system: false, status: 'active' });
+    await db('authorization_bundle_revisions').insert({ tenant, revision_id: revisionId, bundle_id: bundleId, revision_number: 1, lifecycle_state: 'published' });
+    await db('authorization_bundles').where({ tenant, bundle_id: bundleId }).update({ published_revision_id: revisionId });
+    await db('authorization_bundle_rules').insert({ tenant, bundle_id: bundleId, revision_id: revisionId,
+      resource_type: 'project', action: 'update', position: 0, template_key: 'selected_clients',
+      constraint_key: 'hide_sensitive_fields', effect: 'narrow',
+      config: JSON.stringify({ selectedClientIds: [sponsor_client_id], redactedFields: ['co_managed_project_task_references.revision'] }),
+    });
+    await db('authorization_bundle_assignments').insert({ tenant, bundle_id: bundleId, target_type: 'user', target_id: world.technician.userId, status: 'active' });
+    try {
+      const screen = await getCoManagedSharedProjectScreen(db, actor(), target);
+      // The read projection alone shows nothing hidden; only the update policy does.
+      expect(screen.redactedFields).toEqual([]);
+      expect(screen.assignmentAvailable).toBe(false);
+      await expect(assignCoManagedProjectTask(db, actor(), resource(taskId), { assignee: self(), expectedRevision: null }))
+        .rejects.toSatisfy(isCoManagedSharedWorkError);
+      expect(await referenceRow(taskId)).toBeUndefined();
+    } finally {
+      await db('authorization_bundle_assignments').where({ tenant, bundle_id: bundleId }).delete();
+    }
+    expect((await getCoManagedSharedProjectScreen(db, actor(), target)).assignmentAvailable).toBe(true);
+  });
+
   it('serves only project-wide editor statuses and rejects hidden phase-local selections', async () => {
     const project = await seedL3cProject(db, world, 'Editor status projection', ['Scoped task', 'Default task']);
     await shareProject(db, world, project.projectId, true);

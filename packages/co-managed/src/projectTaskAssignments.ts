@@ -5,8 +5,8 @@ import { coManagedReadWriteRedactions, withCoManagedSharedWork, type CoManagedSh
 import { coManagedAssigneeOption, type CoManagedAssignee } from './sharedWorkAssignees';
 import { snapshotCoManagedSessionActor, isCoManagedUuid, CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { coManagedTaskFieldAliases, isCoManagedTaskResourceHidden, projectCoManagedRow } from './sharedWorkProjection';
-import { CO_MANAGED_TASK_REFERENCE_FIELDS } from './projectTaskReference';
+import { coManagedTaskFieldAliases } from './sharedWorkProjection';
+import { isCoManagedTaskAssignmentTargetHidden, projectCoManagedTaskAssignmentReceipt } from './projectTaskReference';
 import { CoManagedTaskEditError } from './projectTaskEditing';
 import { readCoManagedCustomerOrganizationName } from './projectTaskQueue';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
@@ -38,20 +38,16 @@ export async function assignCoManagedProjectTask(db: Knex, inputActor: CoManaged
   await assertCoManagedProjectWorkServed(actor.tenant);
   return withCoManagedSharedWork(db, actor, resource, 'update', async admitted => {
     const context = { ...admitted, redactedFields: coManagedReadWriteRedactions(admitted) };
-    if (isCoManagedTaskResourceHidden(context.redactedFields) || isCoManagedReadFieldHidden(context.redactedFields, coManagedTaskFieldAliases('task_id'))) throw new CoManagedSharedWorkError();
+    if (isCoManagedTaskAssignmentTargetHidden(context.redactedFields)) throw new CoManagedSharedWorkError();
     const projectReceipt = (receipt: CoManagedTaskAssignmentReceipt): CoManagedTaskAssignmentReceipt => {
-      const projected = projectCoManagedRow(context.redactedFields, {
-        referenceId: CO_MANAGED_TASK_REFERENCE_FIELDS.referenceId,
-        revision: { ...CO_MANAGED_TASK_REFERENCE_FIELDS.revision, required: true },
-        assigneeName: CO_MANAGED_TASK_REFERENCE_FIELDS.assigneeName,
-      }, receipt);
-      if (!projected?.referenceId || projected.revision == null) throw new CoManagedSharedWorkError();
-      return { referenceId: projected.referenceId, revision: projected.revision, assigneeName: projected.assigneeName };
+      const projected = projectCoManagedTaskAssignmentReceipt(context.redactedFields, receipt);
+      if (!projected) throw new CoManagedSharedWorkError();
+      return projected;
     };
     const { trx } = context, home = tenantDb(trx, actor.tenant), customer = tenantDb(trx, resource.tenant);
     const assignee: CoManagedAssignee = { tenant: actor.tenant, kind: request.assignee.kind, id: request.assignee.id.toLowerCase() };
     // The proposed assignee must pass the same access matrix as an acting technician.
-    const option = await coManagedAssigneeOption(context, assignee, { hidden: fields => isCoManagedTaskResourceHidden(fields) || isCoManagedReadFieldHidden(fields, coManagedTaskFieldAliases('task_id')) });
+    const option = await coManagedAssigneeOption(context, assignee, { hidden: isCoManagedTaskAssignmentTargetHidden });
     const relationship = await customer.table('co_management_relationships').where({ relationship_id: resource.relationshipId, sponsor_tenant: actor.tenant }).first('sponsor_client_id');
     if (!relationship) throw new CoManagedSharedWorkError();
     const taskQuery = customer.table('project_tasks as task').where('task.task_id', resource.id);

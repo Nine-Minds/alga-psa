@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { withCoManagedSharedWork, type CoManagedSharedResource } from './sharedWork';
+import { coManagedReadWriteRedactions, withCoManagedSharedWork, type CoManagedSharedResource } from './sharedWork';
 import { snapshotCoManagedSessionActor, isCoManagedUuid, CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 import { isCoManagedTaskResourceHidden, CO_MANAGED_PROJECT_FIELD_SOURCE, CO_MANAGED_PHASE_FIELD_SOURCE,
@@ -8,7 +8,7 @@ import { isCoManagedTaskResourceHidden, CO_MANAGED_PROJECT_FIELD_SOURCE, CO_MANA
 import { CO_MANAGED_PROJECT_COLUMNS as projectColumns, CO_MANAGED_PHASE_COLUMNS as phaseColumns,
   CO_MANAGED_TASK_COLUMNS as taskColumns, CO_MANAGED_STATUS_MAPPING_COLUMNS as statusColumns,
   canExposeCoManagedPhaseStatusMappings, coManagedTaskChangeAliases, projectCoManagedProjectCollaboration, coManagedHiddenColumns, coManagedProjectFamilyMask } from './projectFieldMask';
-import { projectCoManagedProjectTaskReferenceSummary, readCoManagedProjectTaskReferences, type CoManagedProjectTaskReferenceSummary } from './projectTaskReference';
+import { isCoManagedTaskAssignmentAvailable, projectCoManagedProjectTaskReferenceSummary, readCoManagedProjectTaskReferences, type CoManagedProjectTaskReferenceSummary } from './projectTaskReference';
 import { readCoManagedCustomerOrganizationName } from './projectTaskQueue';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
 
@@ -41,6 +41,8 @@ export interface CoManagedSharedProjectScreen {
   redactedFields: string[];
   /** Task fields (project_tasks column names) hidden from this reader, derived server-side so clients never need the redaction matcher. */
   hiddenTaskFields: string[];
+  /** False when the current read or update policy would refuse a task assignment. Names no hidden field. */
+  assignmentAvailable: boolean;
 }
 
 /** The `project_tasks` fields the native task drawer renders; mirrors PROJECT_TASK_SCREEN_FIELDS in @alga-psa/projects. */
@@ -189,6 +191,7 @@ export async function getCoManagedSharedProjectScreen(db: Knex, inputActor: CoMa
       project: { ...metadata, projectId, projectName: metadata.projectName!, organizationName },
       canCollaborate: projectCoManagedProjectCollaboration(redacted, Boolean(scope.can_collaborate)), phases, statuses, statusesByPhase, tasks, redactedFields: [...redacted],
       hiddenTaskFields: coManagedHiddenTaskFields(redacted),
+      assignmentAvailable: isCoManagedTaskAssignmentAvailable(coManagedReadWriteRedactions(context)),
     };
   });
 }

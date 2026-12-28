@@ -201,3 +201,10 @@ A category change clears the subcategory, so `editableFields` now offers `catego
 The Grid (Bento) category picker also disables when `subcategory_id` is frozen (from `4074601c06`, on main). Shared tickets never make `subcategory_id` editable, so that picker stays disabled on a shared ticket with or without a restriction. This repair does not change it.
 
 Checks: the shared-edit suite (12) and ITIL co-managed edit suite (3) with `DB_PORT=5432`, the data-source (11) and Entry gating (7) unit tests, and the co-managed package (819 passed, 4 skipped). The three policy cases failed before the fix. The Enterprise build was not rerun.
+
+## Repair: assignment prompt under a hidden reference revision (PR #5083 review)
+
+The shared project screen invited "Assign this task to edit it" and showed "Assign to me" even when
+`assignCoManagedProjectTask` would refuse the receipt (revision or reference ID hidden). The screen read now
+returns `assignmentAvailable`, computed by the predicate the command uses, over the merged read and update
+redactions. The server refusal is unchanged. The review guide's `unassigned-prompt` evidence predates this.

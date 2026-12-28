@@ -88,6 +88,8 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
   const assignmentSnapshot = status === 'conflict' ? conflictSnapshot.current : snapshot;
   const assignment = <CoManagedProjectTaskAssignment key={taskId} customerTenant={customerTenant} relationshipId={relationshipId} taskId={taskId} userId={userId}
     revision={assignmentSnapshot?.revision ?? null} assigneeName={assignmentSnapshot?.assignee?.name ?? null} isAssigned={assignmentSnapshot?.isAssigned ?? null}
+    // A loaded snapshot without a revision has it hidden, so an assignment would be refused.
+    canAssign={!assignmentSnapshot || assignmentSnapshot.revision != null}
     onChanged={() => { void reload(); }} />;
   const statusNames = Object.fromEntries(statuses.map(option => [option.statusMappingId, option.name]));
 

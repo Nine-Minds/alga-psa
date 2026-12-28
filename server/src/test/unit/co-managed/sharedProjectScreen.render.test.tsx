@@ -104,6 +104,7 @@ const TASK_ID = 'task-1';
 const readModel = (name = 'Patch servers') => ({
   project: { projectId: 'p1', projectName: 'Rollout', statusName: 'Active', isClosed: false, startDate: null, endDate: null, organizationName: 'Acme' },
   canCollaborate: true,
+  assignmentAvailable: true,
   phases: [{ phaseId: 'ph1', projectId: 'p1', phaseName: 'Phase 1', wbsCode: '1', orderKey: 'a' }],
   statuses: [
     { statusMappingId: 'm1', phaseId: null, name: 'To Do', customName: null, displayOrder: 1, isVisible: true, isClosed: false, color: null, icon: null },

@@ -37,7 +37,9 @@ it.each([
   { isAssigned: null, assigneeName: 'Quinn Tech', label: 'Assigned to Quinn Tech', canCollaborate: true },
   { isAssigned: true, assigneeName: null, label: 'Assigned (name hidden)', canCollaborate: true },
   { isAssigned: false, assigneeName: null, label: 'Not assigned', canCollaborate: true },
-])('shared task drawer displays $label (collaboration $canCollaborate)', async ({ isAssigned, assigneeName, label, canCollaborate }) => {
+  { isAssigned: false, assigneeName: null, label: 'Not assigned', canCollaborate: true, assignmentAvailable: false },
+  { isAssigned: true, assigneeName: 'Quinn Tech', label: 'Assigned to Quinn Tech', canCollaborate: true, assignmentAvailable: false },
+])('shared task drawer displays $label (collaboration $canCollaborate, assignable $assignmentAvailable)', async ({ isAssigned, assigneeName, label, canCollaborate, assignmentAvailable = true }) => {
   const data: CoManagedSharedProjectRead = {
     project: { projectId: 'project', projectName: 'Rollout', statusName: null, isClosed: null, startDate: null, endDate: null, organizationName: null },
     canCollaborate, phases: [], statuses: [], statusesByPhase: {},
@@ -46,11 +48,11 @@ it.each([
       orderKey: null, taskCreatedAt: null, taskUpdatedAt: null,
       reference: { revision: 3, isAssigned, assigneeName, assignedToMe: null },
     }],
-    redactedFields: [], hiddenTaskFields: [],
+    redactedFields: [], hiddenTaskFields: [], assignmentAvailable,
   };
   actions.load.mockResolvedValue(data);
   render(<CoManagedSharedProject customerTenant="customer" relationshipId="relationship" projectId="project" userId="user" />);
   await screen.findByText(label);
   if (isAssigned === null) expect(screen.queryByText(/Not assigned|Assigned \(name hidden\)/)).toBeNull();
-  expect(Boolean(screen.queryByRole('button', { name: 'Assign to me' }))).toBe(canCollaborate);
+  expect(Boolean(screen.queryByRole('button', { name: 'Assign to me' }))).toBe(canCollaborate && assignmentAvailable);
 });
