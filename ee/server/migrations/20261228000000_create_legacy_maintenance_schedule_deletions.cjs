@@ -3,6 +3,8 @@
 const tableName = 'legacy_maintenance_schedule_deletions';
 
 exports.up = async function up(knex) {
+  if (await knex.schema.hasTable(tableName)) return;
+
   await knex.schema.createTable(tableName, (table) => {
     table.text('namespace_id').notNullable();
     table.text('schedule_id').notNullable();

@@ -125,7 +125,9 @@ describe.skipIf(!connectionString)('legacy tracker data migration on PostgreSQL'
     for (const migration of jobMigrations) {
       await require(`../../../../../server/migrations/${migration}`).up(db);
     }
-    await require('../../../../server/migrations/20261228000000_create_legacy_maintenance_schedule_deletions.cjs').up(db);
+    const deletionMigration = require('../../../../server/migrations/20261228000000_create_legacy_maintenance_schedule_deletions.cjs');
+    await deletionMigration.up(db);
+    await deletionMigration.up(db);
   });
 
   afterAll(async () => {
