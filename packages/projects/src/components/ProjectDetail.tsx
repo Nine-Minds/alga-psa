@@ -3612,13 +3612,14 @@ export default function ProjectDetail({
     // display controls live inside the chart toolbar.
     if (viewMode === 'list' || viewMode === 'gantt') {
       return (
-        <div className="mb-4 space-y-3 flex-shrink-0">
-          {/* Top row: Title + Density + Pin + View Switcher */}
-          <div className="flex justify-between items-center">
-            <h2 className="text-xl font-bold">
+        <div className="@container mb-4 space-y-3 flex-shrink-0">
+          {/* Top row: Title + Density + Pin + View Switcher. The switcher stacks
+              first; under 36rem the controls go under the title. */}
+          <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 @[36rem]:flex-nowrap">
+            <h2 className="shrink-0 text-xl font-bold">
               {viewMode === 'gantt' ? t('projectDetail.timeline', 'Timeline') : t('projectDetail.taskList', 'Task list')}
             </h2>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 @[36rem]:flex-nowrap">
               {viewMode === 'list' && <ViewDensityControl
                 idPrefix="project-task-list-density"
                 value={listDensityLevel ?? PROJECT_LIST_DENSITY_DEFAULT}
@@ -3821,10 +3822,11 @@ export default function ProjectDetail({
 
     // Kanban view header
     return (
-      <div className="mb-4 space-y-3 flex-shrink-0">
-        {/* Top row: Title + Zoom Control + View Switcher */}
-        <div className="flex justify-between items-center">
-          <div>
+      <div className="@container mb-4 space-y-3 flex-shrink-0">
+        {/* Top row: Title + Zoom Control + View Switcher. A long phase description wraps
+            to 16rem first, then the switcher stacks; under 44rem the controls go under the title. */}
+        <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 @[44rem]:flex-nowrap">
+          <div className="flex-[1_1_16rem]">
             <h2 className="text-xl font-bold">
               {selectedPhase
                 ? t('projectDetail.kanbanBoardWithPhase', 'Kanban board: {{phaseName}}', { phaseName: selectedPhase.phase_name })
@@ -3844,7 +3846,7 @@ export default function ProjectDetail({
               <p className="text-sm text-gray-600 mt-0.5">{selectedPhase.description}</p>
             )}
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-[99] flex-wrap items-center gap-x-4 gap-y-2 @[44rem]:flex-nowrap">
             <KanbanZoomControl
               zoomLevel={kanbanZoomLevel}
               onZoomChange={setKanbanZoomLevel}

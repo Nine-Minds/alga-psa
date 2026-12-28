@@ -21,69 +21,45 @@ export type ViewSwitcherProps<T extends string> = {
   style?: React.CSSProperties;
 };
 
-/** Set on the group while it is stacked; inline styles cannot read an attribute. */
-const STACKED_STYLE = { '--alga-view-switcher-width': 'min-content', '--alga-view-switcher-basis': '100%' };
+/** Set on the group for the stack; inline styles cannot read an attribute. */
+const OPTION_BASIS = '--alga-view-switcher-basis';
 
 /**
- * Puts the options in one row, or all under each other when the row does not fit. It always tries
- * the row first and lets the browser wrap it: if an option went to a second line, it stacks. The
- * answer does not depend on the layout before, so the switcher cannot flip back and forth.
- * Mirrors `ViewSwitcher` in packages/ui.
+ * Shows one row if the browser can place it without wrapping, or else one stack. The group is
+ * equally wide in both layouts, so the answer does not depend on the layout before and the
+ * switcher cannot flip back and forth. Mirrors `ViewSwitcher` in packages/ui.
  */
-function useStackWhenNarrow() {
+function arrange(group: HTMLElement) {
+  // Trying the row must not shorten the page: that would move a page scrolled to its end.
+  const { height } = group.style;
+  group.style.height = getComputedStyle(group).height;
+  group.style.removeProperty(OPTION_BASIS);
+  const [first, ...others] = group.querySelectorAll<HTMLElement>('button');
+  const stacked = others.some((option) => option.offsetTop > first.offsetTop);
+  if (stacked) group.style.setProperty(OPTION_BASIS, '100%');
+  group.dataset.layout = stacked ? 'stack' : 'row';
+  group.style.height = height;
+}
+
+function useRowOrStack() {
   const groupRef = React.useRef<HTMLDivElement>(null);
   const widthRef = React.useRef<HTMLSpanElement>(null);
-  const arrangeRef = React.useRef<() => void>(() => {});
 
+  // Every render: a label or the number of options may have changed.
   React.useLayoutEffect(() => {
-    const group = groupRef.current;
-    const ownWidth = widthRef.current;
-    if (!group || !ownWidth || typeof ResizeObserver === 'undefined') return;
-    let watched: 'row' | 'stack' | null = null;
-    let frame = 0;
+    if (groupRef.current) arrange(groupRef.current);
+  });
 
-    const arrange = () => {
-      for (const name of Object.keys(STACKED_STYLE)) group.style.removeProperty(name);
-      const [first, ...others] = group.querySelectorAll<HTMLElement>('button');
-      const stacked = others.some((option) => option.offsetTop > first.offsetTop);
-      if (stacked) {
-        for (const [name, value] of Object.entries(STACKED_STYLE)) group.style.setProperty(name, value);
-      }
-
-      const layout = stacked ? 'stack' : 'row';
-      if (watched === layout) return;
-      watched = layout;
-      cancelAnimationFrame(frame);
-      if (stacked) {
-        ownObserver.disconnect();
-        // In the next frame: a new target inside a resize callback counts as a resize loop.
-        frame = requestAnimationFrame(() => {
-          for (let el = group.parentElement; el; el = el.parentElement) placeObserver.observe(el);
-        });
-      } else {
-        placeObserver.disconnect();
-        ownObserver.observe(ownWidth);
-      }
-    };
-
-    // A row gets narrower with its place: react before paint.
-    const ownObserver = new ResizeObserver(arrange);
-    // A stack keeps its width when its place grows: watch the elements around it.
-    const placeObserver = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(arrange);
+  // Watches an element without height: the group's own height changes with its layout, and a
+  // resize callback that resizes its target counts as a loop.
+  React.useLayoutEffect(() => {
+    if (!widthRef.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (groupRef.current) arrange(groupRef.current);
     });
-
-    arrangeRef.current = arrange;
-    return () => {
-      cancelAnimationFrame(frame);
-      ownObserver.disconnect();
-      placeObserver.disconnect();
-    };
+    observer.observe(widthRef.current);
+    return () => observer.disconnect();
   }, []);
-
-  // Every render: a label, or something beside the switcher, may have changed.
-  React.useLayoutEffect(() => arrangeRef.current());
 
   return { groupRef, widthRef };
 }
@@ -99,13 +75,13 @@ export function ViewSwitcher<T extends string>({
   style,
 }: ViewSwitcherProps<T>) {
   const { t } = useTranslation('common');
-  const { groupRef, widthRef } = useStackWhenNarrow();
+  const { groupRef, widthRef } = useRowOrStack();
   const containerStyle: React.CSSProperties = {
     display: 'inline-flex',
     flexWrap: 'wrap',
     position: 'relative',
     boxSizing: 'border-box',
-    width: 'var(--alga-view-switcher-width, auto)',
+    width: 'fit-content',
     minWidth: 'min-content',
     maxWidth: '100%',
     overflow: 'hidden',
@@ -150,7 +126,7 @@ function ViewSwitcherButton<T extends string>({
     justifyContent: 'center',
     gap: 6,
     padding: '0 12px',
-    flex: '0 1 var(--alga-view-switcher-basis, auto)',
+    flex: `1 0 var(${OPTION_BASIS}, auto)`,
     minHeight: 34,
     whiteSpace: 'nowrap',
     border: 'none',
