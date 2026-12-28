@@ -350,8 +350,10 @@ the first tenant; until then the capability stays closed.
 
 **Affected Areas:**
 - **Capability `ticket-conversations`:** flag term of the admission decision. Every tenant is
-  eligible, so the flag alone admits it. It is served to a tenant with at least one `conversations`
-  row, whatever the flag says.
+  eligible, so the flag alone admits new conversations. A tenant with at least one `conversations`
+  row continues to be served after rollout is disabled.
+- **Workflow Designer and Events Catalog:** `TICKET_CONVERSATION_MESSAGE_ADDED` is visible when
+  the tenant can start new conversations or is still served because it has stored conversations.
 - **Ticket screen (Entry, embedded drawers and Grid):** uses the server's capability decision. The
   navigator lists only named conversations the technician can read. Selecting Ticket opens that
   layout's existing stream and composer.
@@ -367,15 +369,19 @@ the first tenant; until then the capability stays closed.
   REST operations return HTTP 404 for a tenant with no stored conversations.
 - When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true`, and
   `served: true` once it has a conversation). New conversation appears on tickets where the server
-  returns a permitted audience for the technician. Before the first conversation is created, an
-  admitted tenant can list conversations via REST and gets an empty list.
+  returns a permitted audience for the technician, and `TICKET_CONVERSATION_MESSAGE_ADDED` appears
+  in the workflow designer and event catalog. Before the first conversation is created, an admitted
+  tenant can list conversations via REST and gets an empty list.
 - Turning the flag off stops creation and hides creation controls. A tenant with stored
   conversations remains served: technicians can still read conversations within their permitted
-  audiences on the ticket screen, and REST callers can still list, read and post. With the flag off
-  and no stored conversations, all four REST operations return HTTP 404.
+  audiences on the ticket screen, REST callers can still list, read and post, and their workflow
+  event remains in the catalog and event history. With the flag off and no stored conversations,
+  all four REST operations return HTTP 404 and the workflow event stays hidden.
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes admission and continued service regardless of
   the flag or stored conversations: it hides the conversation controls, stops named-list requests,
-  and makes all four REST operations return HTTP 404. Stored data is retained.
+  hides the workflow event and its schema from the catalog and event history, pauses conversation
+  event delivery without losing pending intents, and makes all four REST operations return HTTP 404.
+  Stored data is retained.
 - Pro parts (email conversations, held-reply release, AI) are also closed by edition and tier:
   `isTicketConversationsProAvailable(tenantId)` from `@alga-psa/licensing` is `false` on Community
   and below Pro. It does not read the flag, and the flag does not open it.

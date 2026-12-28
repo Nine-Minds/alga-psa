@@ -309,7 +309,7 @@
     "id": "F035",
     "area": "Workflow",
     "description": "Every published named-conversation message emits a catalogued workflow event without its name or body",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -318,7 +318,7 @@
     "id": "F036",
     "area": "Workflow",
     "description": "A workflow can filter that event by kind, direction, audience and author type",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]

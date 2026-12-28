@@ -142,7 +142,7 @@
   {
     "id": "T016",
     "description": "Workflow: the event fires once per published message with kind, direction, audience and author type, carries no name or body, and filters to an inbound email reply",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F035",
       "F036"
