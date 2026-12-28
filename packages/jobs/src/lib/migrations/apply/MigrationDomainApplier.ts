@@ -3,7 +3,7 @@ import { assetOrigin, assetOriginFields, billingProfileReference, clientBillingC
 import { IMMUTABLE_ENTITIES, jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
 import { clientInvoiceLayout } from '../layoutChoices';
 import { reconcileTransfer, type ComparedRecord } from './reconcileTransfer';
-import { isAligned, restoreDefaults, restoreMatchedRoleGrants } from './seededRowMatching';
+import { isAligned, replaceMarketplacePricing, restoreDefaults, restoreMatchedRoleGrants } from './seededRowMatching';
 import { restoreTenantSettings } from '../workspaceSettings';
 import { nativeJson } from './workspaceAppliers';
 import { notReconciled, requireTenantImporter } from '../tenantImportAdmission';
@@ -218,7 +218,10 @@ export class MigrationDomainApplier {
         await withTransaction(this.knex, trx => restoreDefaults(trx, context));
         await this.finalizeTenantBillingDefaults(context);
       }
-      if (context.admittedBy) await withTransaction(this.knex, trx => restoreMatchedRoleGrants(trx, context));
+      if (context.admittedBy) {
+        await withTransaction(this.knex, trx => restoreMatchedRoleGrants(trx, context));
+        await withTransaction(this.knex, trx => replaceMarketplacePricing(trx, context));
+      }
       await this.bindAttachmentOwners(migrationJobId, context);
       await finalizeAmpContent(this.knex, context, this.signal);
       if (targetPolicies?.transfer) {

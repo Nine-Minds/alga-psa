@@ -198,6 +198,9 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  // alga-2026-0002825: tenant export redaction policy names the service-period keys
+  // an audit entry may carry out of the tenant.
+  'packages/jobs/src/lib/migrations/auditEntryPolicy.ts',
   // alga-2026-0003661: marketplace fixed-text guard renders the contract panel with a
   // pricing preview fixture that carries service-period bounds.
   'server/src/test/unit/components/integrations/marketplaceHardcodedText.test.tsx',

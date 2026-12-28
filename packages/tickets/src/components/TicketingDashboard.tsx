@@ -81,6 +81,8 @@ import {
   ListFilterChips,
   ListFilterPanel,
   ListFilterRow,
+  ListPage,
+  ListPageActions,
   ListPageHeading,
   ListToolbarEnd,
   ListToolbarFiltersToggle,
@@ -2772,11 +2774,11 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   };
 
   return (
-    <>
+    <ListPage edge="shell">
     <ReflectionContainer id={id} label="Ticketing dashboard">
       <ListPageHeading
         title={t('dashboard.title', 'Ticketing dashboard')}
-        actions={<>
+        actions={<ListPageActions id={id} controls={
           <ShareActionsMenu
             id={`${id}-share-actions`}
             disabled={isLoadingMore && !hasSelection}
@@ -2821,12 +2823,11 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
               }]),
             ] satisfies ShareAction[]}
           />
-          {!workspaceReadOnly && (
-            <Button id="add-ticket-button" onClick={openQuickAddTicket}>
-              {t('dashboard.addTicket', 'Add ticket')}
-            </Button>
-          )}
-        </>}
+        } primary={!workspaceReadOnly && (
+          <Button id="add-ticket-button" onClick={openQuickAddTicket}>
+            {t('dashboard.addTicket', 'Add ticket')}
+          </Button>
+        )} />}
       />
       <BoardTabStrip
         id={`${id}-board-tabs`}
@@ -2844,7 +2845,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             onChange={handleListViewSelect}
           />
           {totalCount === 0 && !isLoadingMore && (
-            <p id={`${id}-list-view-empty`} className="px-1 py-2 text-sm text-[rgb(var(--color-text-500))]">
+            <p id={`${id}-list-view-empty`} className="py-head text-sm text-[rgb(var(--color-text-500))]">
               {t('dashboard.seatViews.empty', {
                 view: t(
                   namedViews?.find((view) => view.key === activeListViewKey)?.labelKey ?? 'dashboard.seatViews.all',
@@ -2860,7 +2861,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       <ListCard>
         {(changeCounts.newCount > 0 || changeCounts.updatedCount > 0) && (
           <button id="refresh-ticket-list-changes" type="button" onClick={() => void refreshChangedTickets()} disabled={isLoadingMore}
-            className="chip-primary mb-3 w-full rounded-md px-3 py-2 text-left text-sm font-medium hover:underline disabled:opacity-60"
+            className="chip-primary mb-block w-full rounded-md px-3 py-2 text-left text-sm font-medium hover:underline disabled:opacity-60"
             aria-live="polite">
             {changeCounts.newCount > 0 && changeCounts.updatedCount > 0
               ? t(`live.both.${changeCounts.newCount === 1 ? 'oneNew' : 'manyNew'}.${changeCounts.updatedCount === 1 ? 'oneUpdated' : 'manyUpdated'}`,
@@ -3198,7 +3199,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         ) : (
           <>
             {(showSelectAllBanner || allMatchingMode) && (
-              <Alert variant="info" className="mb-3">
+              <Alert variant="info" className="mb-block">
                 <AlertDescription className="flex items-center w-full">
                   {allMatchingMode ? (
                     <span className="text-sm">
@@ -3667,7 +3668,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         />
       )}
     </ReflectionContainer>
-    </>
+    </ListPage>
   );
 };
 

@@ -330,6 +330,28 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 
 ---
 
+## list-page-top — pattern
+
+- **What:** About 90 list pages each built their own top: page margin, title, action buttons, filter
+  row. The margin was 12, 24 or 36 px, about 35 lists had no title, and a few had two.
+- **Root cause (wrong layer):** the ticket list had shared pieces (`ListToolbar.tsx`), but nothing
+  owned the frame of a list page or where its buttons go. Each page answered that alone.
+- **Where:** `packages/ui/src/components/ListToolbar.tsx` (`ListPage`, `ListPageHeading`,
+  `ListPageActions`, `ListCardBody`, `ListToolbarSelectAll`),
+  `packages/ui/src/components/PageHeaderActions.tsx`, `SectionPageEdge` in the area layouts.
+- **Gate:** pattern. Frequency is saturated and the rules are settled
+  (`docs/ui/design_guidelines.md#list-pages`).
+- **Decisions:**
+  - The pieces hold no filter logic. Which filters a list has and how they are named belongs to the
+    List filters cards.
+  - The lint rule finds list pages by `<ListPage>`, so there is no list of pages to keep.
+  - `DataTable` is unchanged. A page puts select-all into its checkbox column's title.
+- **Axis-2 (how to land):** **staged-migration**, one area per commit.
+- **Status:** landed for all 90 lists. `ui-list-spacing` holds what is left at a ceiling: mostly
+  dialogs and the inner panels of pages that are part dashboard.
+
+---
+
 ## settings-tabs-twice — pattern
 
 - **What:** The settings tabs are listed twice: `settingsNavigationSections` in

@@ -30,7 +30,6 @@
       "description": "Ons vernieuwde factureringssysteem bevindt zich momenteel in de bètafase. Het kan zijn dat u problemen of onvolledige functies tegenkomt. We stellen uw geduld op prijs terwijl we de ervaring blijven verbeteren."
     },
     "errorPrefix": "Fout:",
-    "quoteTemplatesHeading": "Offertesjablonen",
     "tabs": {
       "quotes": "Offertes",
       "quoteLayouts": "Offerte-indelingen",
@@ -143,7 +142,6 @@
     "bucketHoursOverview": "Overzicht van bucketuren",
     "bucketLoadError": "De saldi van de urenbundels konden niet worden geladen. Probeer het opnieuw om de huidige saldi te bekijken.",
     "retryBucketBalances": "Saldi van urenbundels opnieuw laden",
-    "usageRecords": "Gebruiksrecords",
     "actions": {
       "addUsage": "Gebruik toevoegen",
       "updateUsage": "Gebruik bijwerken",
@@ -396,7 +394,6 @@
     }
   },
   "accountingExports": {
-    "title": "Boekhoudkundige exporten",
     "description": "Maak exportbatches, valideer toewijzingen en lever bestanden aan voor handmatige import in uw boekhoudsysteem.",
     "table": {
       "batch": "Partij",
@@ -842,11 +839,6 @@
     "more": "en nog {{count}}"
   },
   "payments": {
-    "header": {
-      "title": "AlgaPay-betalingen",
-      "description": "Monitor incasso's, uitbetalingen, synchronisatiestatus en beoordelingsconflicten en beheer uw AlgaPay-handelaarsverbinding.",
-      "staffDescription": "Monitor AlgaPay-incasso's, uitbetalingen, synchronisatiestatus en afstemmingsconflicten."
-    },
     "tabs": {
       "collections": "Incasso's",
       "payouts": "Uitbetalingen",
@@ -1514,7 +1506,6 @@
       "unmappedSubjects": "Niet-gekoppelde / dubbelzinnige objecten",
       "expectedUnusedCapacity": "Verwachte ongebruikte capaciteit"
     },
-    "title": "Marketplace-factureringsprobleemwachtrij",
     "varianceCodes": {
       "expected_pool_residual": "Verwacht poolrestant",
       "expected_contracted_commitment": "Verwachte contractuele verplichting",
