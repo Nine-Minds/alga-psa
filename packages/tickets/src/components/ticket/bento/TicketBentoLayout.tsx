@@ -1192,7 +1192,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               />
             }
           >
-          <TicketConversationNavigator id={`${id}-conversation-navigator`} ticketId={ticketId} native={dataSource.kind === "native"} readOnly={screenReadOnly}>
+          <TicketConversationNavigator id={`${id}-conversation-navigator`} ticketId={ticketId} readOnly={screenReadOnly}>
           <BentoTimelineTile
             id={`${id}-timeline-tile`}
             ticketId={ticketId}

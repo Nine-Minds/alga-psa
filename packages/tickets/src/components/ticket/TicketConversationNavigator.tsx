@@ -6,14 +6,11 @@ import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useCapability } from '@alga-psa/ui/hooks/useCapability';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import {
-  getTicketConversation,
-  getTicketConversationCreationAudiences,
-  listTicketConversations,
-  type TicketConversationDetail,
-} from '../../actions/ticketConversationActions';
+import type { TicketConversationDetail } from '../../actions/ticketConversationActions';
+import type { TicketNamedConversationMethods } from '../../lib/ticketDataSource';
 import { extractTicketRichTextPlainText } from '../../lib/ticketRichText';
 import { NewTicketConversationDialog } from './NewTicketConversationDialog';
+import { useTicketDataSource } from './TicketDataSourceContext';
 
 const TICKET = 'ticket';
 const LABEL_BREAKPOINT = 480;
@@ -33,14 +30,14 @@ function audienceLabel(t: Translate, audience: Conversation['audience']) {
 interface NavigatorProps {
   id: string;
   ticketId: string;
-  native: boolean;
   readOnly?: boolean;
   children: ReactNode;
 }
 
-export function TicketConversationNavigator({ id, ticketId, native, readOnly, children }: NavigatorProps) {
+export function TicketConversationNavigator({ id, ticketId, readOnly, children }: NavigatorProps) {
+  const { namedConversations } = useTicketDataSource();
   const { resolved, admitted, enabled } = useCapability('ticket-conversations');
-  const open = Boolean(native && ticketId && resolved && (admitted || enabled));
+  const open = Boolean(namedConversations && ticketId && resolved && (admitted || enabled));
   const [selection, setSelection] = useState<{ ticketId: string; conversationId: string } | null>(null);
   const selected = open && selection?.ticketId === ticketId ? selection.conversationId : null;
 
@@ -51,11 +48,12 @@ export function TicketConversationNavigator({ id, ticketId, native, readOnly, ch
 
   return (
     <>
-      {open && (
+      {open && namedConversations && (
         <ConversationSurface
           key={ticketId}
           id={id}
           ticketId={ticketId}
+          namedConversations={namedConversations}
           canStart={admitted && !readOnly}
           selected={selected}
           onSelect={selectConversation}
@@ -69,9 +67,10 @@ export function TicketConversationNavigator({ id, ticketId, native, readOnly, ch
   );
 }
 
-function ConversationSurface({ id, ticketId, canStart, selected, onSelect }: {
+function ConversationSurface({ id, ticketId, namedConversations, canStart, selected, onSelect }: {
   id: string;
   ticketId: string;
+  namedConversations: TicketNamedConversationMethods;
   canStart: boolean;
   selected: string | null;
   onSelect: (conversationId: string | null) => void;
@@ -87,7 +86,7 @@ function ConversationSurface({ id, ticketId, canStart, selected, onSelect }: {
 
   useEffect(() => {
     let active = true;
-    listTicketConversations(ticketId).then((result) => {
+    namedConversations.listTicketConversations(ticketId).then((result) => {
       if (!active) return;
       setRows(result);
       setListStatus('ready');
@@ -104,7 +103,7 @@ function ConversationSurface({ id, ticketId, canStart, selected, onSelect }: {
       setListStatus('error');
     });
     return () => { active = false; };
-  }, [ticketId, refresh, onSelect]);
+  }, [namedConversations, ticketId, refresh, onSelect]);
 
   useEffect(() => {
     setAudiences([]);
@@ -112,13 +111,13 @@ function ConversationSurface({ id, ticketId, canStart, selected, onSelect }: {
     setCreating(false);
     if (!canStart) return;
     let active = true;
-    getTicketConversationCreationAudiences(ticketId).then((result) => {
+    namedConversations.getTicketConversationCreationAudiences(ticketId).then((result) => {
       if (active) setAudiences(result);
     }).catch(() => {
       if (active) setAudienceError(true);
     });
     return () => { active = false; };
-  }, [ticketId, canStart]);
+  }, [namedConversations, ticketId, canStart]);
 
   const canCreate = canStart && audiences.length > 0;
   const current = rows.find(({ conversationId }) => conversationId === selected);
@@ -161,13 +160,20 @@ function ConversationSurface({ id, ticketId, canStart, selected, onSelect }: {
       )}
       {unavailable && <p role="alert" className="mb-block text-sm text-destructive">{t('navigator.readFailed')}</p>}
       {current && (
-        <NamedConversation key={current.conversationId} ticketId={ticketId} row={current} onUnavailable={removeUnavailable} />
+        <NamedConversation
+          key={current.conversationId}
+          ticketId={ticketId}
+          row={current}
+          getConversation={namedConversations.getTicketConversation}
+          onUnavailable={removeUnavailable}
+        />
       )}
       {creating && canCreate && (
         <NewTicketConversationDialog
           id={`${id}-create-dialog`}
           ticketId={ticketId}
           audiences={audiences.map((value) => ({ value, label: audienceLabel(t, value) }))}
+          createConversation={namedConversations.createTicketConversation}
           onClose={() => setCreating(false)}
           onCreated={(createdId) => {
             setCreating(false);
@@ -246,9 +252,10 @@ function ConversationChoices({ id, rows, selected, onSelect }: {
   );
 }
 
-function NamedConversation({ ticketId, row, onUnavailable }: {
+function NamedConversation({ ticketId, row, getConversation, onUnavailable }: {
   ticketId: string;
   row: Conversation;
+  getConversation: TicketNamedConversationMethods['getTicketConversation'];
   onUnavailable: (conversationId: string) => void;
 }) {
   const { t } = useTranslation('features/tickets');
@@ -256,7 +263,7 @@ function NamedConversation({ ticketId, row, onUnavailable }: {
   const [detail, setDetail] = useState<TicketConversationDetail | null | undefined>();
   useEffect(() => {
     let active = true;
-    getTicketConversation(ticketId, row.conversationId).then((result) => {
+    getConversation(ticketId, row.conversationId).then((result) => {
       if (!active) return;
       if (result) setDetail(result);
       else onUnavailable(row.conversationId);
@@ -264,7 +271,7 @@ function NamedConversation({ ticketId, row, onUnavailable }: {
       if (active) setDetail(null);
     });
     return () => { active = false; };
-  }, [ticketId, row.conversationId, onUnavailable]);
+  }, [getConversation, ticketId, row.conversationId, onUnavailable]);
 
   if (detail === null) return <p role="alert" className="text-sm text-destructive">{t('navigator.readFailed')}</p>;
 

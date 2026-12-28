@@ -5,6 +5,9 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Conversation } from '@alga-psa/conversations';
 import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
+import { nativeTicketDataSource } from '../../lib/nativeTicketDataSource';
+import { composeTicketDataSource } from '../../lib/ticketDataSource';
+import { TicketDataSourceProvider } from './TicketDataSourceContext';
 import {
   createTicketConversation,
   getTicketConversation,
@@ -76,12 +79,17 @@ function deferred<T>() {
 const privateRow = row('conversation-a', 'Escalation');
 const sharedRow = row('conversation-b', 'Triage', 'shared_it');
 
+const alternateDataSource = composeTicketDataSource(nativeTicketDataSource, { kind: 'alternate' });
+
 function view(flags: Record<string, boolean>, ticketId = 'ticket-a', native = true) {
+  const content = (
+    <TicketConversationNavigator id="ticket-navigator" ticketId={ticketId}>
+      <textarea aria-label="Native ticket composer" defaultValue="Unsent draft" />
+    </TicketConversationNavigator>
+  );
   return (
     <FeatureFlagBootstrapProvider initialFeatureFlags={flags}>
-      <TicketConversationNavigator id="ticket-navigator" ticketId={ticketId} native={native}>
-        <textarea aria-label="Native ticket composer" defaultValue="Unsent draft" />
-      </TicketConversationNavigator>
+      {native ? content : <TicketDataSourceProvider dataSource={alternateDataSource}>{content}</TicketDataSourceProvider>}
     </FeatureFlagBootstrapProvider>
   );
 }
@@ -192,14 +200,14 @@ describe('S15 ticket conversation navigator', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: '  Escalation  ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     fireEvent.submit(form);
-    expect(create).toHaveBeenCalledExactlyOnceWith('ticket-a', {
+    await waitFor(() => expect(create).toHaveBeenCalledExactlyOnceWith('ticket-a', {
       name: 'Escalation', audience: 'shared_it', creationOperationId: expect.stringMatching(/^[a-f0-9-]{36}$/),
-    });
+    }));
     await act(async () => first.resolve({ ok: false, code: 'CONVERSATION_UNAVAILABLE' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Could not create the conversation');
     fireEvent.submit(form);
     const operation = create.mock.calls[0][1];
-    expect(create.mock.calls[1]).toEqual(['ticket-a', operation]);
+    await waitFor(() => expect(create.mock.calls[1]).toEqual(['ticket-a', operation]));
     expect(await screen.findByRole('heading', { name: 'Escalation' })).toBeVisible();
     expect(await screen.findByText('No messages yet.')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();

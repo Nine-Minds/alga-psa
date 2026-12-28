@@ -9,17 +9,18 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { createTicketConversation } from '../../actions/ticketConversationActions';
+import type { TicketNamedConversationMethods } from '../../lib/ticketDataSource';
 
 interface Props {
   id: string;
   ticketId: string;
   audiences: { value: ConversationAudience; label: string }[];
+  createConversation: TicketNamedConversationMethods['createTicketConversation'];
   onClose: () => void;
   onCreated: (conversationId: string) => void;
 }
 
-export function NewTicketConversationDialog({ id, ticketId, audiences, onClose, onCreated }: Props) {
+export function NewTicketConversationDialog({ id, ticketId, audiences, createConversation, onClose, onCreated }: Props) {
   const { t } = useTranslation(['features/tickets', 'common']);
   const [name, setName] = useState('');
   const [audience, setAudience] = useState(audiences.find(({ value }) => value === 'organization_private')?.value ?? audiences[0].value);
@@ -47,7 +48,7 @@ export function NewTicketConversationDialog({ id, ticketId, audiences, onClose, 
       if (lastAttempt.current?.name !== trimmed || lastAttempt.current.audience !== audience) {
         lastAttempt.current = { name: trimmed, audience, creationOperationId: generateUUID() };
       }
-      const result = await createTicketConversation(ticketId, lastAttempt.current);
+      const result = await createConversation(ticketId, lastAttempt.current);
       if (result.ok) onCreated(result.conversation.conversationId);
       else setError(result.code === 'INVALID_CONVERSATION' ? 'name' : 'create');
     } catch {

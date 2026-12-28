@@ -4,9 +4,11 @@ const getTicketById = vi.fn().mockResolvedValue({ ticket_id: 't1' });
 const getTicketChecklistItems = vi.fn().mockResolvedValue([]);
 const getChecklistTemplatesForTicket = vi.fn();
 const getChecklistTemplates = vi.fn();
+const listTicketConversations = vi.fn().mockResolvedValue([]);
 vi.mock('../../actions/ticketActions', () => ({ getTicketById }));
 vi.mock('../../actions/checklists/ticketChecklistActions', () => ({ getTicketChecklistItems }));
 vi.mock('../../actions/checklists', () => ({ getChecklistTemplatesForTicket, getChecklistTemplates }));
+vi.mock('../../actions/ticketConversationActions', () => ({ listTicketConversations }));
 
 import { nativeTicketDataSource } from '../nativeTicketDataSource';
 import {
@@ -110,5 +112,15 @@ describe('native ticket data source contract', () => {
     });
     expect(await composed.materials.getTicketCatalogCategories?.()).toEqual([{ category_id: 'remote-category', category_name: 'Software' }]);
     expect(getTicketCatalogCategories).toHaveBeenCalledOnce();
+  });
+
+  it('forwards native namedConversations and drops them from alternate composed sources', async () => {
+    const rows = [{ conversationId: 'conv-1' }];
+    listTicketConversations.mockResolvedValueOnce(rows);
+    await expect(nativeTicketDataSource.namedConversations?.listTicketConversations('t1')).resolves.toBe(rows);
+    expect(listTicketConversations).toHaveBeenCalledWith('t1');
+
+    const alternate = composeTicketDataSource(nativeTicketDataSource, { kind: 'alternate' });
+    expect(alternate.namedConversations).toBeUndefined();
   });
 });
