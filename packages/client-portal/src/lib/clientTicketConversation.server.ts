@@ -7,14 +7,15 @@ import { mailboxOwnerReplyAuthorName } from '@alga-psa/shared/lib/tickets/mailbo
 import { redactCommentForClient, tombstoneCommentForClient } from '@alga-psa/tickets/lib/commentVisibility';
 import { getContactAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 
-export function portalPublicTicketComments(trx: Knex, tenant: string, ticketId: string): Knex.QueryBuilder {
+/** The comments the portal serves for one ticket, or for a batch of tickets. */
+export function portalPublicTicketComments(trx: Knex, tenant: string, ticketId: string | string[]): Knex.QueryBuilder {
   const scopedDb = tenantDb(trx, tenant);
   const conversationsQuery = scopedDb.table('comments');
   scopedDb.tenantJoin(conversationsQuery, 'comment_threads as ct', 'comments.thread_id', 'ct.thread_id', { type: 'left' });
   scopedDb.tenantJoin(conversationsQuery, 'comments as rc', 'rc.comment_id', 'ct.root_comment_id', { type: 'left' });
   return conversationsQuery
+    .whereIn('comments.ticket_id', Array.isArray(ticketId) ? ticketId : [ticketId])
     .where({
-      'comments.ticket_id': ticketId,
       'comments.is_internal': false,
       // Scheduled comments are an MSP-only draft state.  Keep this in the
       // query (rather than the UI) so portal callers cannot infer them.
@@ -34,6 +35,22 @@ export function portalPublicTicketComments(trx: Knex, tenant: string, ticketId: 
     // Audience is an additional restriction (never a grant): thread, root and comment flags must
     // agree on `requester`, so a damaged or relabelled row can only narrow what the portal sees.
     .whereRaw('?', [commentAudienceVisibleSql(trx, { kind: 'requester', tenant }, { thread: 'ct', root: 'rc', comment: 'comments', ownerTenant: 'comments.tenant' })]);
+}
+
+/**
+ * When the newest comment the portal serves on each ticket became readable. A scheduled comment
+ * counts from publication, not from when it was written. Deleted comments count: the conversation
+ * still shows their placeholder. Tickets with no served comment are absent.
+ */
+export async function latestPortalPublicCommentTimes(
+  trx: Knex, tenant: string, ticketIds: string[],
+): Promise<Map<string, Date>> {
+  if (ticketIds.length === 0) return new Map();
+  const rows: Array<{ ticket_id: string; latest_at: Date }> = await portalPublicTicketComments(trx, tenant, ticketIds)
+    .select('comments.ticket_id')
+    .max({ latest_at: trx.raw('COALESCE(??, ??)', ['comments.published_at', 'comments.created_at']) })
+    .groupBy('comments.ticket_id');
+  return new Map(rows.map(row => [row.ticket_id, row.latest_at]));
 }
 
 export function loadPortalPublicTicketComments(

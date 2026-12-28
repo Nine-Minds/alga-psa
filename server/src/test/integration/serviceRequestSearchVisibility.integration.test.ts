@@ -61,6 +61,8 @@ import {
 } from '../../../../packages/clients/src/actions/contactGroupActions';
 import { DashboardActivityTitle } from '../../../../packages/client-portal/src/components/dashboard/DashboardActivityTitle';
 import { recordServiceRequestSubmissionAudit } from '../../lib/service-requests/submissionAudit';
+import { addTicketCommentWithCache } from '@alga-psa/tickets/actions/optimizedTicketActions';
+import { publishScheduledCommentHandler } from '../../lib/jobs/handlers/publishScheduledCommentHandler';
 
 let db: Knex;
 let trx: Knex.Transaction;
@@ -77,6 +79,18 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(),
   createTenantKnex: async () => ({ knex: trx }),
   getConnection: async () => trx,
+}));
+
+vi.mock('server/src/lib/db/db', async (importOriginal) => ({
+  ...await importOriginal<typeof import('server/src/lib/db/db')>(),
+  getConnection: async () => trx,
+}));
+
+// The publication job's events have no bus here; the database transition is what is under test.
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/event-bus/publishers')>(),
+  publishBuiltWorkflowPayload: vi.fn(),
+  publishWorkflowEvent: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -313,6 +327,64 @@ async function expectPortalAndSearch(fixture: Fixture, expected: Marker[]) {
   }
 }
 
+const STALE_TICKET_UPDATE = new Date('2026-01-01T00:00:00Z');
+
+/** Two of the viewer's requests, each linked to a long-untouched ticket on a board the portal hides. */
+async function seedStaleLinkedTickets() {
+  const fixture = await seed();
+  const { tenant, table, ids, client, contactIds } = fixture;
+  const boardId = randomUUID();
+  const statusId = randomUUID();
+  await table('boards').insert({ tenant, board_id: boardId, board_name: 'Internal work', client_portal_visible: false });
+  await table('statuses').insert({ tenant, status_id: statusId, board_id: boardId, name: 'Open', status_type: 'ticket', item_type: 'ticket', order_number: 1, is_closed: false });
+  const link = async (submissionId: string, ticketNumber: string) => {
+    const ticketId = randomUUID();
+    await table('tickets').insert({
+      tenant, ticket_id: ticketId, ticket_number: ticketNumber, title: 'Linked request', board_id: boardId,
+      client_id: client, contact_name_id: contactIds.viewer, status_id: statusId, is_closed: false,
+      entered_at: STALE_TICKET_UPDATE, updated_at: STALE_TICKET_UPDATE,
+    });
+    await table('service_request_submissions').where({ submission_id: submissionId }).update({ created_ticket_id: ticketId });
+    return ticketId;
+  };
+  return { ...fixture, ticketId: await link(ids.viewer, '4001'), quietTicketId: await link(ids.direct, '4002') };
+}
+
+async function addFixtureComment(
+  { tenant, table, internal, ticketId }: Awaited<ReturnType<typeof seedStaleLinkedTickets>>,
+  comment: Record<string, unknown>, thread: Record<string, unknown> = {},
+) {
+  const commentId = randomUUID();
+  const threadId = randomUUID();
+  await table('comment_threads').insert({
+    tenant, thread_id: threadId, ticket_id: ticketId, root_comment_id: commentId,
+    is_internal: false, created_by: internal.user_id, ...thread,
+  });
+  await table('comments').insert({
+    tenant, comment_id: commentId, ticket_id: ticketId, thread_id: threadId, user_id: internal.user_id,
+    author_type: 'internal', is_internal: false, is_resolution: false, note: 'Fixture comment', ...comment,
+  });
+  return commentId;
+}
+
+/** `ticket_updated_at` for one submission, through every portal read that serves it. */
+async function portalTicketUpdateTimes(submissionId: string) {
+  const inList = (rows: Array<{ submission_id: string; ticket_updated_at?: Date | string | null }>) =>
+    rows.find(row => row.submission_id === submissionId)?.ticket_updated_at;
+  const times = [
+    inList(await listMyServiceRequestSubmissionsAction()),
+    inList(await listMyRecentServiceRequestsAction(10)),
+    inList((await readMyCatalogSubmissions(10)).recentSubmissions),
+    (await getMyServiceRequestSubmissionDetailAction(submissionId))?.ticket_updated_at,
+    (await getMyServiceRequestLinkedTicketAction(submissionId))?.ticket.ticket_updated_at,
+  ];
+  return times.map(time => time ? new Date(time) : time);
+}
+
+async function expectPortalTicketUpdateTime(submissionId: string, expected: Date) {
+  expect(await portalTicketUpdateTimes(submissionId)).toEqual(Array(5).fill(expected));
+}
+
 describe('service-request visibility across search and portal reads', () => {
   beforeAll(async () => {
     db = await createTestDbConnection({ runSeeds: false });
@@ -321,6 +393,78 @@ describe('service-request visibility across search and portal reads', () => {
   afterEach(async () => { await trx?.rollback(); });
   afterAll(async () => { await db?.destroy(); });
 
+
+  it('dates a request by a technician reply that leaves the ticket row untouched', async () => {
+    const fixture = await seedStaleLinkedTickets();
+    const { table, ids, internal, ticketId } = fixture;
+    const role = await table('user_roles').where({ user_id: internal.user_id }).first('role_id');
+    for (const action of ['read', 'update']) {
+      const flags = { resource: 'ticket', action, client: false, msp: true };
+      const permission = await table('permissions').where(flags).first('permission_id');
+      const permissionId = permission?.permission_id ?? randomUUID();
+      if (!permission) await table('permissions').insert({ tenant: fixture.tenant, permission_id: permissionId, ...flags });
+      await table('role_permissions').insert({ tenant: fixture.tenant, role_id: role.role_id, permission_id: permissionId });
+    }
+    await expectPortalTicketUpdateTime(ids.viewer, STALE_TICKET_UPDATE);
+
+    const portalViewer = viewer;
+    viewer = internal;
+    const reply = await addTicketCommentWithCache(ticketId, JSON.stringify([
+      { type: 'paragraph', content: [{ type: 'text', text: 'We are on it', styles: {} }] },
+    ]), false, false);
+    viewer = portalViewer;
+    expect(reply).toHaveProperty('comment_id');
+
+    const stored = await table('comments').where({ ticket_id: ticketId }).first('created_at', 'published_at');
+    expect((await table('tickets').where({ ticket_id: ticketId }).first('updated_at')).updated_at).toEqual(STALE_TICKET_UPDATE);
+    await expectPortalTicketUpdateTime(ids.viewer, stored.published_at ?? stored.created_at);
+    // The batched list lookup keeps each ticket's time to itself.
+    await expectPortalTicketUpdateTime(ids.direct, STALE_TICKET_UPDATE);
+
+    // A ticket change after the reply still wins.
+    const later = new Date('2099-06-01T00:00:00Z');
+    await table('tickets').where({ ticket_id: ticketId }).update({ updated_at: later });
+    await expectPortalTicketUpdateTime(ids.viewer, later);
+  });
+
+  it('dates a request only by comments the portal serves, and a scheduled one from publication', async () => {
+    const fixture = await seedStaleLinkedTickets();
+    const { tenant, table, ids, ticketId } = fixture;
+    const future = new Date('2099-01-01T00:00:00Z');
+
+    await addFixtureComment(fixture, { is_internal: true, created_at: future }, { is_internal: true });
+    await addFixtureComment(fixture, { created_at: future }, { is_internal: true });
+    await addFixtureComment(fixture, { created_at: future }, { is_internal: true, collaboration_audience: 'shared_it' });
+    const writtenAt = new Date('2026-02-01T00:00:00Z');
+    const scheduled = await addFixtureComment(fixture, {
+      created_at: writtenAt, publish_state: 'scheduled', scheduled_publish_at: new Date('2026-02-02T00:00:00Z'),
+    });
+    await expectPortalTicketUpdateTime(ids.viewer, STALE_TICKET_UPDATE);
+
+    await runWithTenant(tenant, () => publishScheduledCommentHandler({ tenantId: tenant, ticketId, commentId: scheduled }));
+    const { published_at: publishedAt } = await table('comments').where({ comment_id: scheduled }).first('published_at');
+    expect(publishedAt.getTime()).toBeGreaterThan(writtenAt.getTime());
+    await expectPortalTicketUpdateTime(ids.viewer, publishedAt);
+
+    // The conversation keeps a deleted reply as a placeholder, so the time does not move back.
+    await table('comments').where({ comment_id: scheduled }).update({ deleted_at: new Date() });
+    await expectPortalTicketUpdateTime(ids.viewer, publishedAt);
+  });
+
+  it.each(['created_ticket_id', 'ticket_updated_at'])('adds no reply time back when a policy hides %s', async (field) => {
+    const fixture = await seedStaleLinkedTickets();
+    await addFixtureComment(fixture, { created_at: new Date('2099-01-01T00:00:00Z') });
+    await publishPolicy(fixture, viewer, 'same_client', [field]);
+
+    const rows = await listMyServiceRequestSubmissionsAction();
+    const detail = await getMyServiceRequestSubmissionDetailAction(fixture.ids.viewer);
+    for (const row of [rows.find(item => item.submission_id === fixture.ids.viewer), detail]) {
+      expect(row).toBeTruthy();
+      expect(row).not.toHaveProperty('ticket_updated_at');
+    }
+    const linked = await getMyServiceRequestLinkedTicketAction(fixture.ids.viewer);
+    expect(linked?.ticket.ticket_updated_at ?? null).toBeNull();
+  });
 
   it.each(['same_client', 'client_portfolio'] as const)('serves and writes a hidden-board public conversation under %s', async (policy) => {
     const fixture = await seed();

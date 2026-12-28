@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { joinServiceRequestLinkedTicket, linkedTicketColumns } from './clientLinkedTicketQuery';
+import { joinServiceRequestLinkedTicket, linkedTicketColumns, withLatestPublicReplyTimes } from './clientLinkedTicketQuery';
 
 import type { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/auth';
@@ -52,13 +52,14 @@ export async function resolveServiceRequestLinkedTicket(
   const query = db.table('service_request_submissions as submission').where('submission.submission_id', submissionId);
   joinServiceRequestLinkedTicket(db, query, 'inner');
   if (lockForReply) query.forUpdate('submission', 'ticket');
-  const [row] = await selectReadableServiceRequests<ServiceRequestAuthorizationRow & Partial<LinkedTicketFields>>(trx, scope, query, {
+  const authorizedRows = await selectReadableServiceRequests<ServiceRequestAuthorizationRow & Partial<LinkedTicketFields>>(trx, scope, query, {
     columns: [
       'submission.submission_id', 'submission.contact_id', 'submission.client_id',
       'submission.requester_user_id', 'submission.submitted_by_user_id', ...linkedTicketColumns,
     ],
     limit: 1,
   });
+  const [row] = await withLatestPublicReplyTimes(trx, tenant, authorizedRows);
   if (!isUuidShaped(row?.created_ticket_id)) return null;
 
   return {

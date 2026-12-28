@@ -1,5 +1,10 @@
 import { canOpenTicketInPortalTicketsSurface, readablePortalTicketLinkIds } from '@alga-psa/authorization/portal/ticketAccess.server';
-import { joinServiceRequestLinkedTicket, linkedTicketColumns } from './clientLinkedTicketQuery';
+import {
+  joinServiceRequestLinkedTicket,
+  linkedTicketColumns,
+  withLatestPublicReplyTimes,
+  type LinkedTicketActivity,
+} from './clientLinkedTicketQuery';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { getFieldType, resolveFieldType } from '@alga-psa/ui/form-fields';
@@ -416,7 +421,7 @@ export async function listClientServiceRequestSubmissions(
   const db = tenantDb(knex, tenant);
   const query = db.table('service_request_submissions as submission');
   joinServiceRequestLinkedTicket(db, query);
-  const authorizedRows = await selectReadableServiceRequests(knex, readScope, query, {
+  const authorizedRows = await selectReadableServiceRequests<ServiceRequestAuthorizationRow & LinkedTicketActivity>(knex, readScope, query, {
     columns: [
       'submission.submission_id',
       'submission.request_name',
@@ -436,7 +441,8 @@ export async function listClientServiceRequestSubmissions(
   const visibleTicketIds = readScope.subject?.userId
     ? await readablePortalTicketLinkIds(knex, tenant, readScope.subject.userId, ticketIds)
     : new Set<string>();
-  return authorizedRows.map((row) => {
+  const rows = await withLatestPublicReplyTimes(knex, tenant, authorizedRows);
+  return rows.map((row) => {
     const {
       client_id: _clientId,
       contact_id: _contactId,
@@ -668,12 +674,13 @@ export async function getClientServiceRequestSubmissionDetail(
     requester_user_id?: string | null;
     submitted_by_user_id?: string | null;
   };
+  const [linkedRow] = await withLatestPublicReplyTimes(knex, tenant, [clientRow]);
   const requester = {
     clientId: rowClientId ?? readScope.contactVisibility?.clientId ?? '',
     contactId: submissionContactId,
   };
   return {
-    ...clientRow,
+    ...linkedRow,
     ...(clientRow.created_ticket_id && readScope.subject?.userId && {
       can_view_ticket_link: await canOpenTicketInPortalTicketsSurface(knex, tenant, readScope.subject.userId, clientRow.created_ticket_id),
     }),
