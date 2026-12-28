@@ -535,28 +535,41 @@ describe('contract billing trace (loadContractBillingTrace)', () => {
   }, HOOK_TIMEOUT);
 
   it('T014 rejects a legacy foreign work-item profile before loading or provisioning its tax settings', async () => {
-    const clientId = await createClient(tenantId, 'Moved Ticket Client', 'net_30');
-    await ensureDefaultBillingProfile({ db, tenantId }, clientId);
+    const { clientId, defaultId } = await seedBillableClient('Moved Ticket Client', 'net_30');
     const otherClientId = await createClient(tenantId, 'Profile Owner Client', 'net_30');
     const foreignProfile = await createBillingProfile({ db, tenantId }, otherClientId, 'Foreign Facility');
     await table('client_billing_profiles').where({ billing_profile_id: foreignProfile }).update({ is_tax_exempt: true });
-
-    const regionCode = 'TRACE-PROFILE';
-    await setupClientTaxConfiguration({ db, tenantId, clientId } as any, { regionCode });
-    const rate = await table('tax_rates').where({ region_code: regionCode }).first('tax_rate_id');
-    expect(rate?.tax_rate_id).toBeTruthy();
+    const cycleId = await seedCycle(clientId, defaultId);
+    const line = await seedHourlyLine(clientId, 'Legacy profile work');
+    const ticketId = await createTicket({ db, tenantId }, {
+      clientId, title: 'Legacy profile', ticketNumber: uuidv4(),
+    });
+    const entryId = await createApprovedTimeEntry({ db, tenantId }, {
+      userId, ticketId, serviceId: line.serviceId, contractLineId: line.contractLineId,
+      workDate: '2024-12-16', minutes: 60,
+    });
 
     const { BillingEngine } = await import('../../../../../packages/billing/src/lib/billing/billingEngine');
-    await db.transaction(async (trx) => {
+    const trx = await db.transaction();
+    try {
       const engine = BillingEngine.forTransaction(trx, tenantId);
-      await expect(engine['loadChargeComputeTaxContext']({
-        client: { client_id: clientId, is_tax_exempt: false },
-        locationId: null,
-        services: [rate],
-        workItemBillingProfileIds: [foreignProfile],
-      })).rejects.toThrow('profile does not belong to this client');
-      expect(await trx('client_tax_settings').where({ tenant: tenantId, client_id: clientId, billing_profile_id: foreignProfile })).toEqual([]);
-    });
+      const recurringTimingSelections = await engine.selectDueRecurringServicePeriodsForBillingWindow(
+        clientId, JANUARY_START, FEBRUARY_START,
+      );
+      const compute = () => engine.calculateBillingForExecutionWindow(clientId, JANUARY_START, FEBRUARY_START, {
+        recurringTimingSelections,
+        recurringTimingSelectionSource: 'persisted',
+      });
+      expect((await compute()).charges.length).toBeGreaterThan(0);
+      await trx.raw('ALTER TABLE tickets DROP CONSTRAINT tickets_billing_profile_owner_fk');
+      await trx('tickets').where({ tenant: tenantId, ticket_id: ticketId }).update({ billing_profile_id: foreignProfile });
+      await expect(compute()).rejects.toThrow('profile does not belong to this client');
+      expect(await trx('client_tax_settings').where({ tenant: tenantId, billing_profile_id: foreignProfile })).toEqual([]);
+      expect(await trx('invoices').where({ tenant: tenantId, billing_cycle_id: cycleId })).toEqual([]);
+      expect(await trx('time_entries').where({ tenant: tenantId, entry_id: entryId }).first('invoiced')).toEqual({ invoiced: false });
+    } finally {
+      await trx.rollback();
+    }
   }, HOOK_TIMEOUT);
 
   it('a line with no services cannot price time and is not flagged', async () => {

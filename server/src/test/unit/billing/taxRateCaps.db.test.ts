@@ -17,6 +17,15 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) => fn(context.user, { tenant: context.tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, _resource: string, operation: string) => context.denied !== operation }));
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: async () => [{
+      msp: true,
+      permissions: ['create', 'update', 'delete'].filter((action) => action !== context.denied)
+        .map((action) => ({ resource: 'tax_configuration', action, msp: true })),
+    }],
+  },
+}));
 vi.mock('@shared/services/productAccessGuard', () => {
   class ProductAccessError extends Error {}
   return { ProductAccessError, assertPsaOnlyTenantAccess: async () => { if (context.productDenied) throw new ProductAccessError(); } };
@@ -52,7 +61,11 @@ beforeAll(async () => {
 }, 300_000);
 afterAll(async () => { await db?.destroy(); });
 beforeEach(async () => {
-  context.db = await db.transaction(); context.tenant = randomUUID(); context.denied = ''; context.productDenied = false; context.user = { user_id: 'tax-fixture' };
+  context.db = await db.transaction();
+  context.tenant = randomUUID();
+  context.denied = '';
+  context.productDenied = false;
+  context.user = { user_id: randomUUID(), tenant: context.tenant, user_type: 'internal' };
   foreignTenant = randomUUID(); foreignRate = randomUUID(); clientId = randomUUID();
   for (const tenant of [context.tenant, foreignTenant]) {
     await context.db('tenants').insert({ tenant, client_name: 'Tax cap fixture', email: `tax-${tenant}@example.test` });

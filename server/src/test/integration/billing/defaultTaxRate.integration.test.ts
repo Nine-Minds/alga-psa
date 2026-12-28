@@ -24,26 +24,29 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   };
 });
 
+const mockUser = () => ({
+  user_id: '00000000-0000-0000-0000-0000000000aa',
+  tenant: mockState.tenantId,
+  user_type: 'internal',
+});
+
 function authModuleMock() {
   return {
     withAuth: (action: (...a: any[]) => any) => async (...args: any[]) =>
       action(
-        { user_id: '00000000-0000-0000-0000-0000000000aa', tenant: mockState.tenantId },
+        mockUser(),
         { tenant: mockState.tenantId },
         ...args,
       ),
     withOptionalAuth: (action: (...a: any[]) => any) => async (...args: any[]) =>
       action(
-        { user_id: '00000000-0000-0000-0000-0000000000aa', tenant: mockState.tenantId },
+        mockUser(),
         { tenant: mockState.tenantId },
         ...args,
       ),
     withAuthCheck: (action: (...a: any[]) => any) => async (...args: any[]) =>
-      action({ user_id: '00000000-0000-0000-0000-0000000000aa', tenant: mockState.tenantId }, ...args),
-    getCurrentUser: async () => ({
-      user_id: '00000000-0000-0000-0000-0000000000aa',
-      tenant: mockState.tenantId,
-    }),
+      action(mockUser(), ...args),
+    getCurrentUser: async () => mockUser(),
   };
 }
 
@@ -53,6 +56,14 @@ vi.mock('@alga-psa/auth', () => authModuleMock());
 vi.mock('@alga-psa/auth/withAuth', () => authModuleMock());
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: async () => permissionState.allowed,
+}));
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: async () => permissionState.allowed ? [{
+      msp: true,
+      permissions: ['create', 'update', 'delete'].map((action) => ({ resource: 'tax_configuration', action, msp: true })),
+    }] : [],
+  },
 }));
 vi.mock('@shared/services/productAccessGuard', () => ({
   assertPsaOnlyTenantAccess: async () => undefined,

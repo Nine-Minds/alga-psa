@@ -7,7 +7,7 @@ import { createUser } from '../../../../test-utils/testDataFactory';
 import { createSeatClient, ensureFixtureTenant } from '../../../../test-utils/perSeatFixtures';
 import { createBillingProfile, createTicket } from '../../../../test-utils/billingProfileTestHelpers';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
-import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
+import { ProjectModel } from '@alga-psa/projects/models';
 
 const testAuth = vi.hoisted(() => ({ user: { user_id: '', user_type: 'internal', tenant: '', roles: [] } }));
 const withAuth = vi.hoisted(() => (fn: (...args: any[]) => unknown) =>
@@ -75,6 +75,23 @@ describe('work item billing profile ownership', () => {
     const api = new TicketService();
     vi.spyOn(api as any, 'getKnex').mockResolvedValue({ knex: db, tenant: tenantId });
     const context = { tenant: tenantId, userId: testAuth.user.user_id, user: testAuth.user };
+    const boardId = randomUUID();
+    const statusId = randomUUID();
+    const priorityId = randomUUID();
+    await db('boards').insert({ tenant: tenantId, board_id: boardId, board_name: 'Profile ownership' });
+    await db('statuses').insert({
+      tenant: tenantId, board_id: boardId, status_id: statusId, status_type: 'ticket', name: 'Open', order_number: 0,
+    });
+    await db('priorities').insert({ tenant: tenantId, priority_id: priorityId, priority_name: 'Normal', item_type: 'ticket' });
+    const title = 'Rejected REST creation';
+    for (const billing_profile_id of [foreignProfile, archivedProfile]) {
+      await expect(api.create({
+        title, client_id: clientId, board_id: boardId, status_id: statusId, priority_id: priorityId, billing_profile_id,
+      }, context)).rejects.toMatchObject({
+        details: [{ path: ['billing_profile_id'], message: expect.stringMatching(/does not belong|archived/) }],
+      });
+    }
+    expect(await db('tickets').where({ tenant: tenantId, title })).toEqual([]);
     const canonical = [updateTicket, updateTicketWithCache] as const;
     for (const update of canonical) {
       const id = await createTicket({ db, tenantId }, {
@@ -130,25 +147,35 @@ describe('work item billing profile ownership', () => {
     });
   });
 
-  it('T017 validates project creation and update payloads and clears the profile on a move', async () => {
-    const projectId = randomUUID();
+  it('T017 validates project model and REST writes and clears the profile on a move', async () => {
+    const { ProjectService } = await import('server/src/lib/api/services/ProjectService');
+    const api = new ProjectService();
     await db.transaction(async (trx) => {
-      await expect(projectInsertWithCompletion(trx, tenantId, { client_id: clientId, billing_profile_id: foreignProfile }))
-        .rejects.toThrow('does not belong');
       const statusId = randomUUID();
       await trx('statuses').insert({
         tenant: tenantId, status_id: statusId, name: 'Open', status_type: 'project', is_closed: false, order_number: 0,
       });
-      const data = await projectInsertWithCompletion(trx, tenantId, {
-        tenant: tenantId, project_id: projectId, client_id: clientId, project_name: 'Ownership',
-        status: statusId, wbs_code: projectId, project_number: projectId, billing_profile_id: activeProfile,
-      });
-      await trx('projects').insert(data);
-      await expect(projectUpdateWithCompletion(trx, tenantId, projectId, { billing_profile_id: foreignProfile }))
-        .rejects.toThrow('does not belong');
-      const patch = await projectUpdateWithCompletion(trx, tenantId, projectId, { client_id: otherClientId });
-      const [moved] = await trx('projects').where({ tenant: tenantId, project_id: projectId }).update(patch).returning('*');
-      expect(moved).toMatchObject({ client_id: otherClientId, billing_profile_id: null });
+      const projectNumber = randomUUID();
+      const input = {
+        client_id: clientId, project_name: 'Ownership', status: statusId,
+        wbs_code: projectNumber, project_number: projectNumber,
+      };
+      const context = { tenant: tenantId, userId: testAuth.user.user_id, user: testAuth.user };
+      const create = (billing_profile_id: string) =>
+        ProjectModel.create(trx, tenantId, { ...input, billing_profile_id } as Parameters<typeof ProjectModel.create>[2]);
+      await expect(create(foreignProfile)).rejects.toThrow('does not belong');
+      await expect(api.create({ ...input, billing_profile_id: foreignProfile } as never, { ...context, db: trx }))
+        .rejects.toThrow('Validation failed');
+      const { project_id } = await create(activeProfile);
+      for (const billing_profile_id of [foreignProfile, archivedProfile]) {
+        await expect(ProjectModel.update(trx, tenantId, project_id, { billing_profile_id })).rejects.toThrow(/does not belong|archived/);
+        await expect(api.update(project_id, { billing_profile_id } as never, { ...context, db: trx }))
+          .rejects.toThrow('Validation failed');
+      }
+      expect(await trx('projects').where({ tenant: tenantId, project_id }).first('billing_profile_id'))
+        .toEqual({ billing_profile_id: activeProfile });
+      await expect(ProjectModel.update(trx, tenantId, project_id, { client_id: otherClientId }))
+        .resolves.toMatchObject({ client_id: otherClientId, billing_profile_id: null });
     });
-  });
+  }, 60_000);
 });

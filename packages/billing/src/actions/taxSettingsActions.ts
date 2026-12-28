@@ -63,6 +63,8 @@ function taxSettingsActionErrorFrom(error: unknown): TaxSettingsActionError | nu
       case 'No active tax rates found in the system to assign as default.':
       case 'Failed to create default tax settings':
         return actionError('Configure at least one active tax rate before creating default tax settings.', 'msp/billing-settings:errors.tax.defaultRequiresActiveRate');
+      case 'Tax rate not found':
+        return actionError('One of the selected tax records no longer exists. Please refresh and try again.', 'msp/billing-settings:errors.tax.referenceMissing');
       case 'Tax component not found':
         return actionError('Tax component not found. It may have been updated or deleted. Please refresh and try again.', 'msp/billing-settings:errors.tax.componentNotFound');
       case 'Tax threshold not found':
@@ -408,6 +410,7 @@ export const createTaxComponent = withAuth(async (
   component: Omit<ITaxComponent, 'tax_component_id' | 'tenant'>
 ): Promise<ITaxComponent | TaxSettingsActionError> => {
   return withTaxConfiguration(user, tenant, 'create', async (trx) => {
+    await requireTaxComponentRate(trx, tenant, component.tax_rate_id);
     const [createdComponent] = await tenantScopedTable<ITaxComponent>(trx, tenant, 'tax_components')
       .insert({ ...component, tax_component_id: uuid4(), tenant: tenant! })
       .returning('*');
@@ -416,6 +419,11 @@ export const createTaxComponent = withAuth(async (
   });
 });
 
+async function requireTaxComponentRate(trx: Knex.Transaction, tenant: string, taxRateId: string) {
+  const rate = await tenantScopedTable(trx, tenant, 'tax_rates')
+    .where({ tax_rate_id: taxRateId }).forShare().first('tax_rate_id');
+  if (!rate) throw new Error('Tax rate not found');
+}
 
 export const updateTaxComponent = withAuth(async (
   user,
@@ -425,6 +433,9 @@ export const updateTaxComponent = withAuth(async (
 ): Promise<ITaxComponent | TaxSettingsActionError> => {
   return withTaxConfiguration(user, tenant, 'update', async (trx) => {
     const { tenant: _tenant, tax_component_id: _id, ...changes } = component;
+    if (changes.tax_rate_id !== undefined) {
+      await requireTaxComponentRate(trx, tenant, changes.tax_rate_id);
+    }
     const [updatedComponent] = await tenantScopedTable<ITaxComponent>(trx, tenant, 'tax_components')
       .where({ tax_component_id: componentId })
       .update(changes)

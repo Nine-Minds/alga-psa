@@ -891,10 +891,18 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     };
     try {
       await tenantDb(holder, tenantId).table(table).where({ [key]: lineId }).forUpdate().first();
+      const { rows: [{ pid }] } = await holder.raw('select pg_backend_pid() as pid');
       db.on('query', onQuery);
       pending = second();
       await Promise.race([reached, pending.then(() => { throw new Error('Writer skipped the parent lock'); })]);
       db.removeListener('query', onQuery);
+      await vi.waitFor(async () => {
+        const { rows } = await db.raw(
+          'select pid from pg_stat_activity where ? = any(pg_blocking_pids(pid))',
+          [pid],
+        );
+        expect(rows).toHaveLength(1);
+      }, { timeout: 2_000 });
       await first(holder);
       await holder.commit();
       return await pending;
@@ -936,15 +944,17 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     expect(await configs()).toEqual([]);
   }, 60_000);
 
-  it('T012 locks the parent before a bulk edit changes membership', async () => {
+  it.each(['live', 'template'] as const)('T012 locks the %s parent before a bulk edit changes membership', async (kind) => {
     const { applyContractLineServiceMembershipChanges } = await import('@alga-psa/billing/actions/contractLineServiceActions');
-    const lineId = await insertTemplateLine();
+    const lineId = kind === 'live' ? await insertLiveLine() : await insertTemplateLine();
     const { serviceId: oldService } = await insertService('Old member');
     const { serviceId: newService } = await insertService('New member');
     await asFullUser(() => addServiceToContractLine(lineId, oldService, 1));
     authRef.user = asUser([...BOTH, 'billing:delete']);
-    const rows = () => t('contract_template_line_services').where({ template_line_id: lineId }).pluck('service_id');
-    await expect(whileParentLocked('template', lineId, async () => {
+    const members = kind === 'live' ? 'contract_line_services' : 'contract_template_line_services';
+    const lineKey = kind === 'live' ? 'contract_line_id' : 'template_line_id';
+    const rows = () => t(members).where({ [lineKey]: lineId }).pluck('service_id');
+    await expect(whileParentLocked(kind, lineId, async () => {
       expect(await rows()).toEqual([oldService]);
     }, () => applyContractLineServiceMembershipChanges(lineId, {
       removals: [oldService], additions: [{ serviceId: newService, quantity: 1 }],

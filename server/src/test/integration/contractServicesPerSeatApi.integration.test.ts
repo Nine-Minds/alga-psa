@@ -57,7 +57,7 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth: (action: (...args: any[]) => Promise<unknown>) =>
     (...args: any[]) =>
       action(
-        { user_id: 'per-seat-test-user', tenant: tenantId, user_type: 'internal', roles: [{ role_name: 'Admin' }] } as any,
+        { user_id: apiContext.userId, tenant: tenantId, user_type: 'internal', roles: [{ role_name: 'Admin' }] } as any,
         { tenant: tenantId },
         ...args,
       ),
@@ -142,8 +142,8 @@ describe('contract line API: per-seat recurring services', () => {
     db = await createTestDbConnection();
     await db.migrate.latest();
     tenantId = await ensureFixtureTenant(db);
-    setupCommonMocks({ tenantId, userId: 'per-seat-test-user', permissionCheck: () => true });
     apiContext = { tenant: tenantId, userId: await createContractLineApiUser(db, tenantId) };
+    setupCommonMocks({ tenantId, userId: apiContext.userId, permissionCheck: () => true });
     ({ createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions'));
     ({ syncRecurringServicePeriodsForContractLine } = await import('@alga-psa/billing/actions/recurringServicePeriodSync'));
     ({ ContractLineService } = await import('../../lib/api/services/ContractLineService'));

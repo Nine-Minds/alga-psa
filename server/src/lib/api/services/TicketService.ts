@@ -522,6 +522,8 @@ function audienceReader(context: ServiceContext): string | TicketServiceUser {
   return user && user.user_id === context.userId ? user : context.userId;
 }
 
+type CreateTicketServiceData = CreateTicketData & Pick<CreateTicketInput, 'billing_profile_id'>;
+
 export class TicketService extends BaseService<ITicket> {
   constructor() {
     super({
@@ -2000,16 +2002,16 @@ export class TicketService extends BaseService<ITicket> {
    */
     // Override for BaseService compatibility  
     async create(data: Partial<ITicket>, context: ServiceContext): Promise<ITicket>;
-    async create(data: CreateTicketData, context: ServiceContext): Promise<ITicket>;
-    async create(data: CreateTicketData | Partial<ITicket>, context: ServiceContext): Promise<ITicket> {
+    async create(data: CreateTicketServiceData, context: ServiceContext): Promise<ITicket>;
+    async create(data: CreateTicketServiceData | Partial<ITicket>, context: ServiceContext): Promise<ITicket> {
       // Ensure we have required fields for CreateTicketData
       if (!data.client_id || !data.title || !data.board_id || !data.status_id || !data.priority_id) {
         throw new ValidationError('Required ticket fields missing: client_id, title, board_id, status_id, priority_id');
       }
-      return this.createTicket(data as CreateTicketData, context);
+      return this.createTicket(data as CreateTicketServiceData, context);
     }
   
-    private async createTicket(data: CreateTicketData, context: ServiceContext): Promise<ITicket> {
+    private async createTicket(data: CreateTicketServiceData, context: ServiceContext): Promise<ITicket> {
       // Supplying entered_at marks the ticket as a historical import: it is created
       // silently (no TICKET_CREATED, no SLA, no notifications/webhooks/workflows).
       const isHistorical = data.entered_at !== undefined;
@@ -2072,7 +2074,7 @@ export class TicketService extends BaseService<ITicket> {
           board_id: data.board_id,
           client_id: data.client_id,
           location_id: data.location_id,
-          billing_profile_id: (data as Partial<ITicket>).billing_profile_id ?? inheritedBillingProfileId ?? undefined,
+          billing_profile_id: data.billing_profile_id ?? inheritedBillingProfileId ?? undefined,
           contact_id: data.contact_name_id, // Maps to contact_name_id in database
           status_id: data.status_id,
           category_id: data.category_id,

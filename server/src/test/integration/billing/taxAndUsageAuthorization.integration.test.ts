@@ -5,6 +5,7 @@ import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { ensureFixtureTenant, createSeatClient, createSeatCatalog } from '../../../../test-utils/perSeatFixtures';
 import { createFixedPlanAssignment, type BillingFixtureContext } from '../../../../test-utils/billingTestHelpers';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { tenantDb } from '@alga-psa/db';
 
 const actor = vi.hoisted(() => ({
   tenant: '',
@@ -69,6 +70,11 @@ let foreignLineId: string;
 let otherClientId: string;
 let bucketId: string;
 const table = (name: string) => db(name).where('tenant', actor.tenant);
+const parentScopedTaxTables = new Set(['tax_rate_thresholds', 'tax_holidays']);
+const snapshot = async (tables: string[]) => Promise.all(tables.map(async (name) => {
+  const query = parentScopedTaxTables.has(name) ? tenantDb(db, actor.tenant).parentScopedTable(name) : table(name);
+  return (await query.select('*')).map((row) => JSON.stringify(row)).sort();
+}));
 const newRate = (start_date = '2040-01-01') => ({
   region_code: 'US-NY', tax_percentage: 7, start_date, end_date: '2041-01-01',
 });
@@ -109,7 +115,7 @@ afterAll(async () => { await db?.destroy(); });
 
 describe('billing mutation authorization', () => {
   it('T001 denies usage dashboard reads and writes to portal and unprivileged service identities', async () => {
-    const before = await table('usage_tracking').where({ usage_id: usageId }).first();
+    const before = await snapshot(['usage_tracking']);
     const bucketBefore = await table('bucket_usage').where({ bucket_id: bucketId }).select('*');
     expect(bucketBefore).toHaveLength(1);
     const input = { client_id: clientId, service_id: serviceId, quantity: 2, usage_date: '2026-12-10', contract_line_id: contractLineId };
@@ -122,7 +128,7 @@ describe('billing mutation authorization', () => {
       ]);
       expect(results.every(isActionPermissionError)).toBe(true);
     }
-    expect(await table('usage_tracking').where({ usage_id: usageId }).first()).toEqual(before);
+    expect(await snapshot(['usage_tracking'])).toEqual(before);
     expect(await table('bucket_usage').where({ bucket_id: bucketId }).select('*')).toEqual(bucketBefore);
     actor.user.user_type = 'internal';
     await expect(usage.updateUsageRecord({ usage_id: usageId, quantity: 2, contract_line_id: contractLineId })).resolves.toMatchObject({ usage_id: usageId });
@@ -160,33 +166,41 @@ describe('billing mutation authorization', () => {
   });
 
   it('T004 guards all client billing helpers and rejects portal grants', async () => {
-    const before = await table('clients').where({ client_id: clientId }).first();
+    const { clientId } = await createSeatClient(db, actor.tenant);
+    const templateId = randomUUID();
+    await db('invoice_templates').insert({
+      tenant: actor.tenant, template_id: templateId, name: 'Tax authorization fixture', version: 1, templateAst: {},
+    });
+    const tables = ['clients', 'client_tax_settings', 'client_billing_cycles', 'recurring_service_periods', 'tax_rates', 'audit_logs'];
+    const before = await snapshot(tables);
     const mutations = [
       () => helpers.updateClientTaxSettingsAsync(clientId, { client_id: clientId, is_reverse_charge_applicable: true }),
       () => helpers.updateClientTaxExemptStatusAsync(clientId, false),
       () => helpers.addTaxRateAsync(newRate()),
-      () => helpers.updateClientBillingScheduleAsync({ clientId, billingCycle: 'monthly', anchor: {} }),
+      () => helpers.updateClientBillingScheduleAsync({ clientId, billingCycle: 'quarterly', anchor: {} }),
       () => helpers.createNextBillingCycleAsync(clientId),
-      () => helpers.setClientTemplateAsync(clientId, null),
+      () => helpers.setClientTemplateAsync(clientId, templateId),
     ];
     actor.grants = ['client:read'];
     expect((await Promise.all(mutations.map((invoke) => invoke()))).every(isActionPermissionError)).toBe(true);
     actor.user.user_type = 'client';
     actor.grants = ['client:update', 'billing:update', 'billing:create', 'tax_configuration:create'];
     expect((await Promise.all(mutations.map((invoke) => invoke()))).every(isActionPermissionError)).toBe(true);
-    expect(await table('clients').where({ client_id: clientId }).first()).toEqual(before);
+    expect(await snapshot(tables)).toEqual(before);
 
     actor.user.user_type = 'internal';
-    actor.grants = ['client:update', 'billing:update'];
+    actor.grants = ['billing:update'];
     actor.user.tenant = randomUUID();
     expect((await Promise.all(mutations.slice(0, 2).map((invoke) => invoke()))).every(isActionPermissionError)).toBe(true);
     actor.user.tenant = actor.tenant;
     await expect(helpers.createDefaultTaxSettingsAsync(clientId)).resolves.toMatchObject({ client_id: clientId });
     await expect(helpers.updateClientTaxSettingsAsync(clientId, { client_id: clientId, is_reverse_charge_applicable: true }))
       .resolves.toMatchObject({ is_reverse_charge_applicable: true });
-    await expect(helpers.updateClientBillingScheduleAsync({ clientId, billingCycle: 'monthly', anchor: {} }))
+    await expect(helpers.updateClientBillingScheduleAsync({ clientId, billingCycle: 'quarterly', anchor: {} }))
       .resolves.toEqual({ success: true });
-    await expect(helpers.setClientTemplateAsync(clientId, null)).resolves.toBeUndefined();
+    await expect(helpers.setClientTemplateAsync(clientId, templateId)).resolves.toBeUndefined();
+    expect(await table('clients').where({ client_id: clientId }).first('billing_cycle', 'invoice_template_id'))
+      .toEqual({ billing_cycle: 'quarterly', invoice_template_id: templateId });
     await expect(helpers.setClientTemplateAsync(randomUUID(), null)).resolves.toHaveProperty('permissionError');
   });
 
@@ -216,10 +230,21 @@ describe('billing mutation authorization', () => {
     const saved = await helpers.addTaxRateAsync(rate);
     expect(saved).toHaveProperty('tax_rate_id');
     if (!('tax_rate_id' in saved)) throw new Error('Tax rate fixture was not created');
-    await expect(rates.updateTaxRate({ ...rate, tax_rate_id: saved.tax_rate_id, description: 'Updated' }))
-      .resolves.toMatchObject({ description: 'Updated' });
+    const before = await snapshot(['tax_rates']);
+    for (const kind of ['client', 'internal']) {
+      actor.user.user_type = kind;
+      actor.grants = ['billing:create', 'billing:update', 'billing:delete'];
+      await expect(rates.updateTaxRate({ ...rate, tax_rate_id: saved.tax_rate_id, description: 'Denied' }))
+        .resolves.toHaveProperty('permissionError');
+      await expect(rates.deleteTaxRate(saved.tax_rate_id)).resolves.toMatchObject({ success: false });
+      expect(await snapshot(['tax_rates'])).toEqual(before);
+    }
+    actor.grants = ['tax_configuration:create', 'tax_configuration:update', 'tax_configuration:delete'];
     await expect(rates.addTaxRate(rate)).resolves.toHaveProperty('actionError');
     await expect(helpers.addTaxRateAsync(rate)).resolves.toHaveProperty('actionError');
+    expect(await snapshot(['tax_rates'])).toEqual(before);
+    await expect(rates.updateTaxRate({ ...rate, tax_rate_id: saved.tax_rate_id, description: 'Updated' }))
+      .resolves.toMatchObject({ description: 'Updated' });
     await expect(rates.deleteTaxRate(saved.tax_rate_id)).resolves.toMatchObject({ success: true });
   });
 
@@ -231,6 +256,8 @@ describe('billing mutation authorization', () => {
     await expect(tax.updateTenantTaxSettings(settings)).resolves.toHaveProperty('permissionError');
     expect(await table('tenant_settings').first()).toEqual(before);
     actor.user.user_type = 'internal';
+    await expect(tax.updateTenantTaxSettings(settings)).resolves.toHaveProperty('permissionError');
+    expect(await table('tenant_settings').first()).toEqual(before);
     actor.grants = ['tax_configuration:update'];
     await tax.updateTenantTaxSettings(settings);
     expect(await table('tenant_settings').first()).toMatchObject(settings);
@@ -259,7 +286,11 @@ describe('billing mutation authorization', () => {
       () => tax.createDefaultTaxSettings(clientId),
       () => tax.updateClientTaxExemptStatus(clientId, false),
     ];
-    const before = await table('tenant_settings').first();
+    const tables = [
+      'tenant_settings', 'tax_regions', 'tax_components', 'tax_rate_thresholds',
+      'tax_holidays', 'service_catalog', 'clients', 'client_tax_settings', 'audit_logs',
+    ];
+    const before = await snapshot(tables);
     actor.user.user_type = 'client';
     actor.grants = ['billing:update', 'client:update'];
     expect((await Promise.all([...invocations, ...clientMutations].map((run) => run()))).every(isActionPermissionError)).toBe(true);
@@ -268,15 +299,21 @@ describe('billing mutation authorization', () => {
     expect((await Promise.all([...invocations, ...clientMutations].map((run) => run()))).every(isActionPermissionError)).toBe(true);
     actor.grants = ['billing:update', 'client:update'];
     expect((await Promise.all(invocations.map((run) => run()))).every(isActionPermissionError)).toBe(true);
-    expect(await table('tenant_settings').first()).toEqual(before);
-    for (const run of clientMutations) expect(isActionPermissionError(await run())).toBe(false);
+    expect(await snapshot(tables)).toEqual(before);
+    actor.grants = ['billing:update'];
+    await expect(clientMutations[1]()).resolves.toMatchObject({ client_id: clientId });
+    await expect(clientMutations[0]()).resolves.toMatchObject({ is_reverse_charge_applicable: true });
+    actor.grants = ['client:update'];
+    await expect(clientMutations[2]()).resolves.toMatchObject({ is_tax_exempt: false });
   });
 
   it('T018 audits exemption changes from both paths and writes nothing on denial', async () => {
     const auditCount = () => table('audit_logs').where({ record_id: clientId }).orderBy('timestamp').select('audit_id', 'operation', 'details');
     const before = await auditCount();
-    await expect(helpers.updateClientTaxExemptStatusAsync(clientId, false)).resolves.toHaveProperty('permissionError');
+    const current = await table('clients').where({ client_id: clientId }).first();
+    await expect(helpers.updateClientTaxExemptStatusAsync(clientId, !current.is_tax_exempt)).resolves.toHaveProperty('permissionError');
     expect(await auditCount()).toEqual(before);
+    expect(await table('clients').where({ client_id: clientId }).first()).toEqual(current);
     actor.grants = ['client:update'];
     await expect(helpers.updateClientTaxExemptStatusAsync(clientId, false)).resolves.toMatchObject({ is_tax_exempt: false });
     await expect(tax.updateClientTaxExemptStatus(clientId, true)).resolves.toMatchObject({ is_tax_exempt: true });
@@ -286,5 +323,32 @@ describe('billing mutation authorization', () => {
       { operation: 'UPDATE', details: { action: 'TAX_EXEMPT_STATUS_CHANGE', client_id: clientId, new_status: false } },
       { operation: 'UPDATE', details: { action: 'TAX_EXEMPT_STATUS_CHANGE', client_id: clientId, new_status: true } },
     ]);
+  });
+
+  it('constrains a tax component’s parent rate to the authenticated tenant', async () => {
+    const foreignTenant = await ensureFixtureTenant(db);
+    await db('tax_regions').insert([foreignTenant, actor.tenant].map((tenant) => ({
+      tenant, region_code: 'TEST-COMPONENT', region_name: 'Component test',
+    })));
+    const rate = { ...newRate(), region_code: 'TEST-COMPONENT' };
+    const [foreignRate] = await db('tax_rates').insert({
+      tenant: foreignTenant, ...rate, tax_rate_id: randomUUID(),
+    }).returning('tax_rate_id');
+    const [ownRate] = await db('tax_rates').insert({
+      tenant: actor.tenant, ...rate, tax_rate_id: randomUUID(),
+    }).returning('tax_rate_id');
+    const input = { name: 'City tax', rate: 1, sequence: 1, is_compound: false };
+    actor.grants = ['tax_configuration:create', 'tax_configuration:update'];
+    const before = await snapshot(['tax_components']);
+    await expect(tax.createTaxComponent({ ...input, tax_rate_id: foreignRate.tax_rate_id }))
+      .resolves.toHaveProperty('actionError');
+    expect(await snapshot(['tax_components'])).toEqual(before);
+    const saved = await tax.createTaxComponent({ ...input, tax_rate_id: ownRate.tax_rate_id });
+    expect(saved).toHaveProperty('tax_component_id');
+    if (!('tax_component_id' in saved)) throw new Error('Tax component fixture was not created');
+    await expect(tax.updateTaxComponent(saved.tax_component_id, { tax_rate_id: foreignRate.tax_rate_id }))
+      .resolves.toHaveProperty('actionError');
+    expect(await table('tax_components').where({ tax_component_id: saved.tax_component_id }).first('tax_rate_id'))
+      .toEqual(ownRate);
   });
 });

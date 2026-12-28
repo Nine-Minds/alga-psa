@@ -6,6 +6,7 @@
  * permissions, custom roles and extra grants on default roles survive untouched.
  */
 import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { tenantDb } from '@alga-psa/db';
@@ -125,6 +126,9 @@ describe('permission catalog synchronization integration', () => {
 
   it('T009 synchronizes only MSP tax configuration grants on an existing tenant', async () => {
     const tenantId = await provisionTenant('psa');
+    await table(tenantId, 'roles').insert({
+      tenant: tenantId, role_id: randomUUID(), role_name: 'Custom billing', msp: true, client: false,
+    });
     const options = { resource: 'tax_configuration' };
     const first = await syncPermissionCatalog(ctx.db, tenantId, 'psa', options);
     const rates = await table(tenantId, 'permissions').select('*');

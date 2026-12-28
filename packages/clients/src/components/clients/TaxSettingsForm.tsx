@@ -43,6 +43,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId, canUpdateCl
   const [taxSettings, setTaxSettings] = useState<Omit<IClientTaxSettings, 'tenant'> | null>(null);
   const [originalSettings, setOriginalSettings] = useState<Omit<IClientTaxSettings, 'tenant'> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -56,6 +57,11 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId, canUpdateCl
   const [effectiveTaxSource, setEffectiveTaxSource] = useState<TaxSource>('internal');
 
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+    setError(null);
+    setSuccessMessage(null);
     const fetchData = async () => {
       try {
         const [settings, taxExemptStatus, overrideAllowed, effectiveSource] = await Promise.all([
@@ -65,27 +71,28 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId, canUpdateCl
           getEffectiveTaxSourceForClientAsync(clientId)
         ]);
 
+        if (!active) return;
         setTaxSettings(settings);
         setOriginalSettings(settings);
 
-        if (taxExemptStatus) {
-          setIsTaxExempt(taxExemptStatus.is_tax_exempt);
-          setTaxExemptionCertificate(taxExemptStatus.tax_exemption_certificate || '');
-          setOriginalTaxExempt(taxExemptStatus.is_tax_exempt);
-          setOriginalCertificate(taxExemptStatus.tax_exemption_certificate || '');
-        }
+        const exempt = taxExemptStatus?.is_tax_exempt ?? false;
+        const certificate = taxExemptStatus?.tax_exemption_certificate ?? '';
+        setIsTaxExempt(exempt);
+        setTaxExemptionCertificate(certificate);
+        setOriginalTaxExempt(exempt);
+        setOriginalCertificate(certificate);
 
         setCanOverrideTaxSource(overrideAllowed);
         setEffectiveTaxSource(effectiveSource.taxSource);
-
-        setLoading(false);
       } catch {
-        setError(t('taxSettingsForm.fetchError', { defaultValue: 'Error fetching tax settings' }));
-        setLoading(false);
+        if (active) setLoadError(t('taxSettingsForm.fetchError', { defaultValue: 'Error fetching tax settings' }));
+      } finally {
+        if (active) setLoading(false);
       }
     };
 
     fetchData();
+    return () => { active = false; };
   }, [clientId, t]);
 
   const handleCreateDefaultSettings = async () => {
@@ -199,14 +206,11 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId, canUpdateCl
     );
   }
 
-  if (error && !taxSettings) {
+  if (loadError) {
     return (
       <Alert variant="destructive">
         <AlertDescription>
-          {error}
-          <Button id="client-tax-create-default-settings-error" variant="outline" onClick={handleCreateDefaultSettings} disabled={!canUpdateBilling} className="mt-4">
-            {t('taxSettingsForm.createDefaultSettings', { defaultValue: 'Create default tax settings' })}
-          </Button>
+          {loadError}
         </AlertDescription>
       </Alert>
     );

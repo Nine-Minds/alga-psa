@@ -267,9 +267,8 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                         ? t('billingConfigForm.usingDefaultTemplate', { defaultValue: 'Using default template: {{name}}', name: defaultTemplate.name })
                         : t('billingConfigForm.invoiceTemplateHelp', { defaultValue: 'Select a template or use default' })}
                     onValueChange={handleSelectChange('invoice_template_id')}
-                    disabled={!canUpdateInvoiceTemplate}
+                    disabled={isLoadingTemplates || !canUpdateInvoiceTemplate}
                     options={templateOptions}
-                    disabled={isLoadingTemplates} // Use renamed state
                 />
             </div>
 

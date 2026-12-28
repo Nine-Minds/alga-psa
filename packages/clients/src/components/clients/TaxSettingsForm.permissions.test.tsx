@@ -13,9 +13,12 @@ const state = vi.hoisted(() => ({
   canCreateCycle: false,
   createRate: vi.fn(),
   createCycle: vi.fn(),
+  updateSchedule: vi.fn(),
   toastError: vi.fn(),
   displayError: vi.fn(),
   save: vi.fn(),
+  saveExemption: vi.fn(),
+  hasTaxSettings: true,
 }));
 vi.mock('./useClientBillingWritePermissions', () => ({ useClientBillingWritePermissions: () => state }));
 vi.mock('../../lib/billingHelpers', () => ({
@@ -23,11 +26,18 @@ vi.mock('../../lib/billingHelpers', () => ({
   getActiveTaxRegionsAsync: async () => [{ region_code: 'TEST', region_name: 'Test' }],
   addTaxRateAsync: state.createRate,
   createNextBillingCycleAsync: state.createCycle,
+  previewBillingPeriodsForScheduleAsync: async () => ({ periods: [], cadenceContext: CLIENT_CADENCE_SCHEDULE_CONTEXT }),
+  previewClientCadenceChangeAsync: async () => ({
+    unbilledPeriodsToRegenerate: 0, linesAffected: 0, clientCadenceLineCount: 0,
+  }),
+  updateClientBillingScheduleAsync: state.updateSchedule,
   getClientTaxExemptStatusAsync: async () => ({ is_tax_exempt: false }),
-  getClientTaxSettingsAsync: async () => ({ client_id: 'client', is_reverse_charge_applicable: false }),
+  getClientTaxSettingsAsync: async () => state.hasTaxSettings
+    ? { client_id: 'client', is_reverse_charge_applicable: false }
+    : null,
   canClientOverrideTaxSourceAsync: async () => false,
   getEffectiveTaxSourceForClientAsync: async () => ({ taxSource: 'internal' }),
-  updateClientTaxExemptStatusAsync: vi.fn(),
+  updateClientTaxExemptStatusAsync: state.saveExemption,
   updateClientTaxSettingsAsync: state.save,
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
@@ -60,7 +70,10 @@ beforeEach(() => {
   state.canCreateCycle = false;
   state.canCreateTaxRate = false;
   state.save.mockReset();
+  state.saveExemption.mockReset();
+  state.hasTaxSettings = true;
   state.createCycle.mockReset();
+  state.updateSchedule.mockReset();
   state.createRate.mockReset();
   state.toastError.mockReset();
   state.displayError.mockReset();
@@ -84,6 +97,28 @@ describe('T010 client tax controls', () => {
     await waitFor(() => expect(document.getElementById('client-tax-save-settings')).toBeEnabled());
     fireEvent.click(document.getElementById('client-tax-save-settings')!);
     expect(await screen.findByText('Billing change permission was revoked.')).toBeVisible();
+    expect(state.saveExemption).not.toHaveBeenCalled();
+  });
+
+  it('lets an exemption-only editor retry a denied save without client tax settings', async () => {
+    state.canUpdateClient = true;
+    state.hasTaxSettings = false;
+    state.saveExemption
+      .mockResolvedValueOnce({ permissionError: 'Exemption permission was revoked.' })
+      .mockResolvedValueOnce({ is_tax_exempt: true, tax_exemption_certificate: '' });
+    render(<TaxSettingsForm clientId="client" />);
+    const exemption = await screen.findByRole('switch');
+    expect(screen.getByRole('button', { name: 'Create default tax settings' })).toBeDisabled();
+    fireEvent.click(exemption);
+    const save = document.getElementById('client-tax-save-settings')!;
+    fireEvent.click(save);
+    expect(await screen.findByText('Exemption permission was revoked.')).toBeVisible();
+    expect(exemption).toBeChecked();
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    expect(await screen.findByText('Tax settings updated successfully')).toBeVisible();
+    expect(state.saveExemption).toHaveBeenCalledWith('client', true, '');
+    expect(state.save).not.toHaveBeenCalled();
   });
   it('gates rate creation and surfaces a returned refusal', async () => {
     const props = {
@@ -122,4 +157,19 @@ describe('T010 client tax controls', () => {
     expect(screen.getByRole('button', { name: 'Edit schedule' })).toBeDisabled();
   });
 
+  it('shows a server denial when an editor confirms a schedule change', async () => {
+    state.canUpdateBilling = true;
+    state.updateSchedule.mockResolvedValue({ permissionError: 'Schedule permission was revoked.' });
+    render(<ClientBillingSchedule clientId="client" initialConfig={{
+      billingCycle: 'monthly', cadenceContext: CLIENT_CADENCE_SCHEDULE_CONTEXT, anchor: { dayOfMonth: 1 },
+    } as never} />);
+    expect(await screen.findByRole('button', { name: 'Create next cycle' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit schedule' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Review changes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm & save' }));
+    await waitFor(() => expect(state.displayError).toHaveBeenCalledWith(
+      { permissionError: 'Schedule permission was revoked.' }, expect.any(String),
+    ));
+    expect(state.updateSchedule).toHaveBeenCalledWith(expect.objectContaining({ clientId: 'client' }));
+  });
 });
