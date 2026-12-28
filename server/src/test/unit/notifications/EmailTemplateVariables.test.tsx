@@ -185,14 +185,14 @@ describe('ticket detail variable insertion', () => {
   it.each([
     {
       path: 'ticket.assets',
-      field: 'HTML Content',
+      field: 'HTML content',
       replace: false,
       example: 'Office Printer',
       token: '{{#each ticket.assets}}{{name}}{{/each}}',
     },
     {
       path: 'ticket.materials',
-      field: 'Text Content',
+      field: 'Text content',
       replace: true,
       example: 'Toner cartridge: 2 \u00d7 45.00 = 90.00',
       token: '{{#each ticket.materials}}{{name}}: {{quantity}} \u00d7 {{rate}} = {{amount}}{{/each}}',

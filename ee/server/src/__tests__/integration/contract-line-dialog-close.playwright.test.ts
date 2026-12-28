@@ -25,7 +25,7 @@ const TEST_CONFIG = {
 };
 
 async function openAddContractLineDialog(page: Page) {
-  const dialogHeading = page.getByRole('heading', { name: 'Add Contract Line' });
+  const dialogHeading = page.getByRole('heading', { name: 'Add contract line' });
   await page.waitForSelector('[id="add-contract-line-button"]', { timeout: 15_000 });
   await page.locator('[id="add-contract-line-button"]').click();
   await expect(dialogHeading).toBeVisible({ timeout: 10_000 });

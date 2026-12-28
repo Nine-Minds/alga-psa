@@ -51,7 +51,7 @@ describe('Enterprise IMAP trusted authserv-ids', () => {
     updateEmailProvider.mockResolvedValue({ provider: provider([]) });
     const user = userEvent.setup();
     render(<ImapProviderForm tenant="tenant" onSuccess={vi.fn()} onCancel={vi.fn()} provider={provider(['mx.corp.example'])} />);
-    const field = screen.getByLabelText(/Trusted Authentication-Results Servers/i);
+    const field = screen.getByLabelText(/Trusted Authentication-Results servers/i);
     expect(field).toHaveValue('mx.corp.example');
     expect(screen.getByText(/Leave empty and Authentication-Results headers on this mailbox are not trusted/)).toBeInTheDocument();
 

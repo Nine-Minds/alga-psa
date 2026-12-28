@@ -553,11 +553,11 @@ describe('Schedules', () => {
 
     expect(screen.getByText('Schedule')).toBeInTheDocument();
     expect(screen.getByText('Workflow')).toBeInTheDocument();
-    expect(screen.getByText('Trigger Type')).toBeInTheDocument();
-    expect(screen.getByText('Next Fire / Run At')).toBeInTheDocument();
-    expect(screen.getByText('Last Fire')).toBeInTheDocument();
+    expect(screen.getByText('Trigger type')).toBeInTheDocument();
+    expect(screen.getByText('Next fire / run at')).toBeInTheDocument();
+    expect(screen.getByText('Last fire')).toBeInTheDocument();
     expect(screen.getByText('Status')).toBeInTheDocument();
-    expect(screen.getByText('Last Error')).toBeInTheDocument();
+    expect(screen.getByText('Last error')).toBeInTheDocument();
     expect(screen.getByText('Weekday billing')).toBeInTheDocument();
     expect(screen.getAllByText('Billing sync').length).toBeGreaterThan(0);
     expect(screen.getByText('Schema mismatch after publish')).toBeInTheDocument();
@@ -647,7 +647,7 @@ describe('Schedules', () => {
     expect(row).not.toBeNull();
     fireEvent.click(within(row as HTMLTableRowElement).getByText('Edit'));
 
-    await screen.findByRole('dialog', { name: 'Edit Schedule' });
+    await screen.findByRole('dialog', { name: 'Edit schedule' });
     await waitFor(() => {
       expect(screen.getByLabelText('Schedule name')).toHaveValue('Weekday billing');
       expect(screen.getByLabelText('Trigger type')).toHaveValue('recurring');
@@ -695,25 +695,25 @@ describe('Schedules', () => {
   it('requires workflow selection and schedule name before create can save', async () => {
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     expect(await screen.findByLabelText('Run at')).toBeInTheDocument();
-    expect(screen.getByText('Create Schedule', { selector: 'button' })).toBeDisabled();
+    expect(screen.getByText('Create schedule', { selector: 'button' })).toBeDisabled();
   });
 
   it('shows the runAt input for one-time schedules', async () => {
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     expect(await screen.findByLabelText('Run at')).toBeInTheDocument();
   });
 
   it('shows the recurring schedule builder and timezone input for recurring schedules', async () => {
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type'), { target: { value: 'recurring' } });
 
     expect(screen.getByLabelText('Frequency')).toBeInTheDocument();
@@ -726,8 +726,8 @@ describe('Schedules', () => {
   it('T012: shows recurring day-filter controls and calendar-source options only when relevant, including specific schedule options', async () => {
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type'), { target: { value: 'recurring' } });
 
     expect(screen.getByLabelText('Run on')).toHaveValue('any');
@@ -754,8 +754,8 @@ describe('Schedules', () => {
 
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type'), { target: { value: 'recurring' } });
     fireEvent.change(screen.getByLabelText('Run on'), { target: { value: 'business' } });
 
@@ -771,22 +771,22 @@ describe('Schedules', () => {
     fireEvent.change(screen.getByLabelText('Schedule name'), { target: { value: 'Filtered schedule without default' } });
     fireEvent.change(screen.getByLabelText('customerId'), { target: { value: 'C-510' } });
 
-    expect(screen.getByText('Create Schedule', { selector: 'button' })).toBeDisabled();
+    expect(screen.getByText('Create schedule', { selector: 'button' })).toBeDisabled();
 
     fireEvent.change(calendarSource, { target: { value: 'specific' } });
     const scheduleSelect = screen.getByLabelText('Business-hours schedule');
     fireEvent.change(scheduleSelect, { target: { value: 'bh-night' } });
 
     await waitFor(() => {
-      expect(screen.getByText('Create Schedule', { selector: 'button' })).toBeEnabled();
+      expect(screen.getByText('Create schedule', { selector: 'button' })).toBeEnabled();
     });
   });
 
   it('keeps UTC in the common timezone dropdown for new recurring schedules', async () => {
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type'), { target: { value: 'recurring' } });
 
     expect(screen.getByLabelText('Timezone')).toHaveValue('UTC');
@@ -796,8 +796,8 @@ describe('Schedules', () => {
   it('updates the recurrence summary when a custom timezone is entered', async () => {
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type'), { target: { value: 'recurring' } });
     fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: '__custom__' } });
     fireEvent.change(screen.getByLabelText('Custom timezone'), { target: { value: 'Pacific/Niue' } });
@@ -808,8 +808,8 @@ describe('Schedules', () => {
   it('updates the recurrence summary when a non-common timezone is chosen from browse all', async () => {
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type'), { target: { value: 'recurring' } });
     fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: '__browse_all__' } });
     fireEvent.change(screen.getByLabelText('Browse all time zones'), { target: { value: 'America/Chicago' } });
@@ -820,8 +820,8 @@ describe('Schedules', () => {
   it('creates a recurring schedule from the builder and saves the generated cron string', async () => {
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type'), { target: { value: 'recurring' } });
     fireEvent.change(await screen.findByLabelText('Workflow'), {
       target: { value: workflowFixtures[0].workflow_id }
@@ -832,7 +832,7 @@ describe('Schedules', () => {
     fireEvent.change(screen.getByLabelText('customerId'), { target: { value: 'C-300' } });
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '06:45' } });
     fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: 'America/Chicago' } });
-    fireEvent.click(screen.getByText('Create Schedule', { selector: 'button' }));
+    fireEvent.click(screen.getByText('Create schedule', { selector: 'button' }));
 
     await waitFor(() => {
       expect(actionMocks.createWorkflowScheduleAction).toHaveBeenCalledWith(expect.objectContaining({
@@ -852,8 +852,8 @@ describe('Schedules', () => {
   it('requires at least one weekday for weekly recurring schedules in builder mode', async () => {
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type'), { target: { value: 'recurring' } });
     fireEvent.change(await screen.findByLabelText('Workflow'), {
       target: { value: workflowFixtures[0].workflow_id }
@@ -867,15 +867,15 @@ describe('Schedules', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Choose at least one weekday.')).toBeInTheDocument();
-      expect(screen.getByText('Create Schedule', { selector: 'button' })).toBeDisabled();
+      expect(screen.getByText('Create schedule', { selector: 'button' })).toBeDisabled();
     });
   });
 
   it('renders schema-driven form fields for payload editing', async () => {
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     fireEvent.change(await screen.findByLabelText('Workflow'), {
       target: { value: workflowFixtures[0].workflow_id }
     });
@@ -887,22 +887,22 @@ describe('Schedules', () => {
   it('allows raw JSON payload editing in JSON mode', async () => {
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     fireEvent.change(await screen.findByLabelText('Workflow'), {
       target: { value: workflowFixtures[0].workflow_id }
     });
     await screen.findByLabelText('customerId');
 
-    fireEvent.click(screen.getByText('JSON Mode'));
+    fireEvent.click(screen.getByText('JSON mode'));
     expect(screen.getByLabelText('schedule-dialog-payload-json')).toBeInTheDocument();
   });
 
   it('blocks save and shows field-level issues when form mode payload is invalid', async () => {
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     fireEvent.change(await screen.findByLabelText('Workflow'), {
       target: { value: workflowFixtures[0].workflow_id }
     });
@@ -913,15 +913,15 @@ describe('Schedules', () => {
 
     await waitFor(() => {
       expect(screen.getAllByText('Required field missing.').length).toBeGreaterThan(0);
-      expect(screen.getByText('Create Schedule', { selector: 'button' })).toBeDisabled();
+      expect(screen.getByText('Create schedule', { selector: 'button' })).toBeDisabled();
     });
   });
 
   it('blocks save and shows schema issues when JSON mode payload is invalid', async () => {
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     fireEvent.change(await screen.findByLabelText('Workflow'), {
       target: { value: workflowFixtures[0].workflow_id }
     });
@@ -929,29 +929,29 @@ describe('Schedules', () => {
 
     fireEvent.change(screen.getByLabelText('Schedule name'), { target: { value: 'Daily sync' } });
     fireEvent.change(screen.getByLabelText('Run at'), { target: { value: '2026-03-10T09:00' } });
-    fireEvent.click(screen.getByText('JSON Mode'));
+    fireEvent.click(screen.getByText('JSON mode'));
     fireEvent.change(screen.getByLabelText('schedule-dialog-payload-json'), {
       target: { value: JSON.stringify({ notify: true }, null, 2) }
     });
 
     await waitFor(() => {
       expect(screen.getByText(/customerId: Required field missing\./)).toBeInTheDocument();
-      expect(screen.getByText('Create Schedule', { selector: 'button' })).toBeDisabled();
+      expect(screen.getByText('Create schedule', { selector: 'button' })).toBeDisabled();
     });
   });
 
   it('explains why inferred-schema workflows cannot be scheduled', async () => {
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     fireEvent.change(await screen.findByLabelText('Workflow'), {
       target: { value: workflowFixtures[2].workflow_id }
     });
 
     await waitFor(() => {
       expect(screen.getByText('Schedules are only supported for workflows with a pinned payload schema.')).toBeInTheDocument();
-      expect(screen.getByText('Create Schedule', { selector: 'button' })).toBeDisabled();
+      expect(screen.getByText('Create schedule', { selector: 'button' })).toBeDisabled();
     });
   });
 
@@ -963,8 +963,8 @@ describe('Schedules', () => {
 
     await renderSchedules();
 
-    fireEvent.click(screen.getByText('New Schedule'));
-    await screen.findByRole('dialog', { name: 'Create Schedule' });
+    fireEvent.click(screen.getByText('New schedule'));
+    await screen.findByRole('dialog', { name: 'Create schedule' });
     fireEvent.change(await screen.findByLabelText('Trigger type'), { target: { value: 'recurring' } });
     fireEvent.change(await screen.findByLabelText('Workflow'), {
       target: { value: workflowFixtures[0].workflow_id }
@@ -973,7 +973,7 @@ describe('Schedules', () => {
     fireEvent.change(screen.getByLabelText('Schedule name'), { target: { value: 'Filtered schedule' } });
     fireEvent.change(screen.getByLabelText('Run on'), { target: { value: 'business' } });
     fireEvent.change(screen.getByLabelText('customerId'), { target: { value: 'C-500' } });
-    fireEvent.click(screen.getByText('Create Schedule', { selector: 'button' }));
+    fireEvent.click(screen.getByText('Create schedule', { selector: 'button' }));
 
     await waitFor(() => {
       expect(screen.getByText('Business/non-business day filters require a default business-hours schedule or a specific override.')).toBeInTheDocument();

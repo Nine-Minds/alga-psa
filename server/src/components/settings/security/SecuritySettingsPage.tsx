@@ -7,7 +7,9 @@ import dynamic from 'next/dynamic';
 import CustomTabs, { TabContent } from "@alga-psa/ui/components/CustomTabs";
 import { useSearchParams } from 'next/navigation';
 import SettingsTabSkeleton from '@alga-psa/ui/components/skeletons/SettingsTabSkeleton';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
+import { SettingsSections } from '@alga-psa/ui/components/SettingsSection';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 function RoleManagementLoading() {
@@ -33,7 +35,7 @@ const PermissionsMatrix = dynamic(() => import('@alga-psa/auth/components/settin
 
 function UserRolesLoading() {
   const { t } = useTranslation('msp/profile');
-  return <SettingsTabSkeleton title={t('security.tabs.userRoles', { defaultValue: 'User Roles' })} description={t('security.loading.userRoles', { defaultValue: 'Loading user role configuration...' })} showDropdowns={true} />;
+  return <SettingsTabSkeleton title={t('security.tabs.userRoles', { defaultValue: 'User roles' })} description={t('security.loading.userRoles', { defaultValue: 'Loading user role configuration...' })} showDropdowns={true} />;
 }
 
 const UserRoleAssignment = dynamic(() => import('./UserRoleAssignment'), {
@@ -53,7 +55,7 @@ const PolicyManagement = dynamic(() => import('@enterprise/components/settings/p
 
 function ApiKeysLoading() {
   const { t } = useTranslation('msp/profile');
-  return <SettingsTabSkeleton title={t('security.tabs.apiKeys', { defaultValue: 'API Keys' })} description={t('security.loading.apiKeys', { defaultValue: 'Loading API key configuration...' })} />;
+  return <SettingsTabSkeleton title={t('security.tabs.apiKeys', { defaultValue: 'API keys' })} description={t('security.loading.apiKeys', { defaultValue: 'Loading API key configuration...' })} />;
 }
 
 const AdminApiKeysSetup = dynamic(() => import('./AdminApiKeysSetup'), {
@@ -75,7 +77,7 @@ function SsoLoading() {
   const { t } = useTranslation('msp/profile');
   return (
     <SettingsTabSkeleton
-      title={t('security.tabs.sso', { defaultValue: 'Single Sign-On' })}
+      title={t('security.tabs.sso', { defaultValue: 'Single sign-on' })}
       description={t('security.loading.sso', { defaultValue: 'Loading SSO management tools...' })}
       showTable
     />
@@ -219,20 +221,16 @@ const SecuritySettingsPage = (): React.JSX.Element => {
     },
     {
       id: 'single-sign-on',
-      label: t('security.tabs.sso', { defaultValue: 'Single Sign-On' }),
+      label: t('security.tabs.sso', { defaultValue: 'Single sign-on' }),
       content: (
-        <>
+        <SettingsSections>
           <Suspense fallback={<SsoLoading />}>
             <SsoBulkAssignment />
           </Suspense>
-          <div className="mt-6">
-            <KeycloakSsoSettings />
-          </div>
+          <KeycloakSsoSettings />
           <MspSsoAdvancedSection />
-          <div className="mt-6">
-            <LoginPolicySettings />
-          </div>
-        </>
+          <LoginPolicySettings />
+        </SettingsSections>
       ),
     },
     ...(isEnterpriseEdition
@@ -257,7 +255,7 @@ const SecuritySettingsPage = (): React.JSX.Element => {
     },
     {
       id: 'user-roles',
-      label: t('security.tabs.userRoles', { defaultValue: 'User Roles' }),
+      label: t('security.tabs.userRoles', { defaultValue: 'User roles' }),
       content: (
         <Suspense fallback={<UserRolesLoading />}>
           <UserRoleAssignment />
@@ -275,7 +273,7 @@ const SecuritySettingsPage = (): React.JSX.Element => {
     },
     {
       id: 'api-keys',
-      label: t('security.tabs.apiKeys', { defaultValue: 'API Keys' }),
+      label: t('security.tabs.apiKeys', { defaultValue: 'API keys' }),
       content: (
         <Suspense fallback={<ApiKeysLoading />}>
           <AdminApiKeysSetup />
@@ -302,35 +300,13 @@ const SecuritySettingsPage = (): React.JSX.Element => {
         </Suspense>
       ),
     },
-    /* {
-      label: "Security",
-      content: (
-        <Card>
-          <CardHeader>
-            <CardTitle>Security Settings</CardTitle>
-            <CardDescription>Manage security options for your organization</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-6">
-              <div className="flex items-center space-x-2">
-                <Switch
-                  id="two-factor-auth"
-                  checked={twoFactorAuth}
-                  onCheckedChange={setTwoFactorAuth}
-                />
-                <Label htmlFor="two-factor-auth">Two-Factor Authentication</Label>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      ),
-    } */
   ];
 
+  useTabCrumb(tabContent.find((tab) => tab.id === activeTab)?.label);
+
   return (
-    <div className="container mx-auto p-4">
-      <PageHeader className="mb-6" title={t('security.title')} />
-      <CustomTabs 
+    <SettingsPageFrame edge="bottom" title={t('security.title')} subtitle={t('security.description')}>
+      <CustomTabs
         tabs={tabContent}
         defaultTab={activeTab}
         onTabChange={(tab) => {
@@ -345,7 +321,7 @@ const SecuritySettingsPage = (): React.JSX.Element => {
           window.history.pushState({}, '', newUrl);
         }}
       />
-    </div>
+    </SettingsPageFrame>
   );
 };
 

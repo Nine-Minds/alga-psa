@@ -238,11 +238,11 @@ const TICKET_ORIGIN_OPTIONS: Array<{
   labelKey: string;
   fallback: string;
 }> = [
-  { value: TICKET_ORIGINS.INTERNAL, labelKey: 'origin.internal', fallback: 'Created Internally' },
-  { value: TICKET_ORIGINS.CLIENT_PORTAL, labelKey: 'origin.clientPortal', fallback: 'Created via Client Portal' },
-  { value: TICKET_ORIGINS.INBOUND_EMAIL, labelKey: 'origin.inboundEmail', fallback: 'Created via Inbound Email' },
+  { value: TICKET_ORIGINS.INTERNAL, labelKey: 'origin.internal', fallback: 'Created internally' },
+  { value: TICKET_ORIGINS.CLIENT_PORTAL, labelKey: 'origin.clientPortal', fallback: 'Created via client portal' },
+  { value: TICKET_ORIGINS.INBOUND_EMAIL, labelKey: 'origin.inboundEmail', fallback: 'Created via inbound email' },
   { value: TICKET_ORIGINS.API, labelKey: 'origin.api', fallback: 'Created via API' },
-  { value: TICKET_ORIGINS.RECURRING, labelKey: 'origin.recurring', fallback: 'Created by Recurring Schedule' },
+  { value: TICKET_ORIGINS.RECURRING, labelKey: 'origin.recurring', fallback: 'Created by recurring schedule' },
 ];
 
 function parseNumericInput(raw: string): number | null {
@@ -1131,7 +1131,7 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
               onChange={(e) => onUpdate({ deliver_email: (e.target as HTMLInputElement).checked })}
             />
             <Label htmlFor={`board-notification-rule-${index}-deliver-email`}>
-              {t('ticketing.boards.editor.sections.notificationsDeliverEmail', 'Send Email')}
+              {t('ticketing.boards.editor.sections.notificationsDeliverEmail', 'Send email')}
             </Label>
           </div>
           <div className="flex items-center gap-2">
@@ -1141,14 +1141,14 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
               onChange={(e) => onUpdate({ deliver_in_app: (e.target as HTMLInputElement).checked })}
             />
             <Label htmlFor={`board-notification-rule-${index}-deliver-in-app`}>
-              {t('ticketing.boards.editor.sections.notificationsDeliverInApp', 'Send In-App & Mobile Push')}
+              {t('ticketing.boards.editor.sections.notificationsDeliverInApp', 'Send in-app & mobile push')}
             </Label>
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
           {t(
             'ticketing.boards.editor.sections.notificationsDeliveryChannelsHelp',
-            'Unchecking Email while keeping In-App & Mobile Push enabled delivers native Alga Mobile push notifications without inbox clutter.'
+            'Unchecking Email while keeping In-app & mobile push enabled delivers native Alga Mobile push notifications without inbox clutter.'
           )}
         </p>
       </div>

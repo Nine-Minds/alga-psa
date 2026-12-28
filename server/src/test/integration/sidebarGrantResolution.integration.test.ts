@@ -56,8 +56,8 @@ const { syncPermissionCatalog } = nodeRequire(path.join(permissionsDir, 'syncPer
 
 /** Every menu tree the sidebar resolves permissions for (the co-managed group only renders when that capability is served). */
 const SECTIONS: NavigationSection[] = [...navigationSections, ...billingNavigationSections, CO_MANAGED_MENU_GROUP];
-/** Workflows > Dead Letter is gated by name on workflow:admin, outside requiredPermission. */
-const DEAD_LETTER = 'Workflows > Dead Letter (workflow:admin)';
+/** Workflows > Dead letter is gated by name on workflow:admin, outside requiredPermission. */
+const DEAD_LETTER = 'Workflows > Dead letter (workflow:admin)';
 
 function visibleEntries(grants: readonly string[]): Set<string> {
   const names = new Set<string>();
@@ -149,10 +149,10 @@ describe('sidebar grant resolution: main (getCurrentUserPermissions) vs PR #4393
   // Compared on the PR's menu, so the new 'Submit on behalf of…' row appears here only where the old
   // resolver would have hidden it too (no user:read). For every role it is a new row; see the guide.
   const TECHNICIAN_GAINS = [
-    'Service Requests > Submit on behalf of…',
-    'Tickets > Canned Responses',
-    'Tickets > Recurring Tickets',
-    'Tickets > Ticket Templates',
+    'Service requests > Submit on behalf of…',
+    'Tickets > Canned responses',
+    'Tickets > Recurring tickets',
+    'Tickets > Ticket templates',
   ];
 
   // alga-2026-0003313 merge: main's getCurrentUserPermissions no longer returns [] for a role without
@@ -183,16 +183,16 @@ describe('sidebar grant resolution: main (getCurrentUserPermissions) vs PR #4393
     }
   });
 
-  it('a custom role holding accounting_integrations:exports_execute without user:read sees Accounting Exports', () => {
+  it('a custom role holding accounting_integrations:exports_execute without user:read sees Accounting exports', () => {
     const { visible, ...diff } = results['psa:Custom: exports_execute only'];
     expect(diff).toEqual({ gained: [], lost: [], holdsUserRead: false });
-    expect(visible).toContain('Tracking & Reports > Accounting Exports');
+    expect(visible).toContain('Tracking & reports > Accounting exports');
   });
 
-  it('Accounting Exports, Dead Letter and the co-managed group change for no default role', () => {
+  it('Accounting exports, Dead letter and the co-managed group change for no default role', () => {
     for (const [key, diff] of Object.entries(results).filter(([k]) => !k.includes(':Custom'))) {
       for (const name of [...diff.gained, ...diff.lost]) {
-        expect(name, key).not.toMatch(/Accounting Exports|Dead Letter|Co-managed/i);
+        expect(name, key).not.toMatch(/Accounting exports|Dead letter|Co-managed/i);
       }
     }
   });

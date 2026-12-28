@@ -124,7 +124,7 @@ export function ContractLineFrequencyResolution({
             {selected
               ? t('clientCadenceFrequency.contractCadenceFrequencyUnsupported', {
                   defaultValue:
-                    "The contract's own schedule cannot bill {{frequency}}. Choose a supported frequency before saving, or set Cadence Owner back to the client's schedule.",
+                    "The contract's own schedule cannot bill {{frequency}}. Choose a supported frequency before saving, or set Cadence owner back to the client's schedule.",
                   frequency: formatCycle(selected),
                 })
               : t('clientCadenceFrequency.contractCadenceFrequencyRequired', {

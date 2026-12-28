@@ -158,7 +158,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'ticket-workload',
     titleKey: 'reportsPage.reportCatalog.ticketWorkload.title',
-    titleDefault: 'Ticket Workload',
+    titleDefault: 'Ticket workload',
     descriptionKey: 'reportsPage.reportCatalog.ticketWorkload.description',
     descriptionDefault: 'Created, closed, and currently open tickets grouped by status, priority, and assignee.',
     category: 'helpdesk',
@@ -174,7 +174,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'ticket-aging',
     titleKey: 'reportsPage.reportCatalog.ticketAging.title',
-    titleDefault: 'Ticket Aging',
+    titleDefault: 'Ticket aging',
     descriptionKey: 'reportsPage.reportCatalog.ticketAging.description',
     descriptionDefault: 'Open-ticket age buckets, response ownership, and oldest active tickets.',
     category: 'helpdesk',
@@ -189,7 +189,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'email-channel-health',
     titleKey: 'reportsPage.reportCatalog.emailChannelHealth.title',
-    titleDefault: 'Email Channel Health',
+    titleDefault: 'Email channel health',
     descriptionKey: 'reportsPage.reportCatalog.emailChannelHealth.description',
     descriptionDefault: 'Email intake volume, ticket creation speed, and mailbox connection health.',
     category: 'helpdesk',
@@ -205,7 +205,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'time-utilization',
     titleKey: 'reportsPage.reportCatalog.timeUtilization.title',
-    titleDefault: 'Time Utilization',
+    titleDefault: 'Time utilization',
     descriptionKey: 'reportsPage.reportCatalog.timeUtilization.description',
     descriptionDefault: 'Tracked work by person and service area for PSA operations.',
     category: 'operations',
@@ -223,7 +223,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'team-performance',
     titleKey: 'reportsPage.reportCatalog.teamPerformance.title',
-    titleDefault: 'Team Performance',
+    titleDefault: 'Team performance',
     descriptionKey: 'reportsPage.reportCatalog.teamPerformance.description',
     descriptionDefault: 'Team-level throughput and response ownership for multi-user workspaces.',
     category: 'operations',
@@ -238,7 +238,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'employee-utilization',
     titleKey: 'reportsPage.reportCatalog.employeeUtilization.title',
-    titleDefault: 'Employee Utilization',
+    titleDefault: 'Employee utilization',
     descriptionKey: 'reportsPage.reportCatalog.employeeUtilization.description',
     descriptionDefault: 'Hours worked against each team member’s weekly capacity.',
     category: 'operations',
@@ -253,7 +253,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'project-hours',
     titleKey: 'reportsPage.reportCatalog.projectHours.title',
-    titleDefault: 'Project Hours vs Estimates',
+    titleDefault: 'Project hours vs estimates',
     descriptionKey: 'reportsPage.reportCatalog.projectHours.description',
     descriptionDefault: 'Tracked hours against task estimates and project budgets, with the phases running long.',
     category: 'operations',
@@ -271,9 +271,9 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'client-service-summary',
     titleKey: 'reportsPage.reportCatalog.clientServiceSummary.title',
-    titleDefault: 'Client Service Summary',
+    titleDefault: 'Client service summary',
     descriptionKey: 'reportsPage.reportCatalog.clientServiceSummary.description',
-    descriptionDefault: 'A printable summary of tickets, service levels, hours, projects and satisfaction for one client.',
+    descriptionDefault: 'One client, one period: tickets, service levels, hours, prepaid balance, projects and satisfaction — printable for a review meeting.',
     category: 'operations',
     icon: 'file-bar-chart',
     products: ['psa'],
@@ -286,7 +286,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'sla',
     titleKey: 'reportsPage.reportCatalog.sla.title',
-    titleDefault: 'SLA Attainment',
+    titleDefault: 'SLA attainment',
     descriptionKey: 'reportsPage.reportCatalog.sla.description',
     descriptionDefault: 'Compliance rate, breaches by priority, technician and client, and the tickets at risk now.',
     category: 'service',
@@ -307,7 +307,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'sla-breach',
     titleKey: 'reportsPage.reportCatalog.slaBreach.title',
-    titleDefault: 'SLA Breach Rate',
+    titleDefault: 'SLA breach rate',
     descriptionKey: 'reportsPage.reportCatalog.slaBreach.description',
     descriptionDefault:
       'Response and resolution breach rates per technician and per client, with the breached tickets behind each rate.',
@@ -330,7 +330,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'csat-dashboard',
     titleKey: 'reportsPage.reportCatalog.csatDashboard.title',
-    titleDefault: 'CSAT Dashboard',
+    titleDefault: 'CSAT dashboard',
     descriptionKey: 'reportsPage.reportCatalog.csatDashboard.description',
     descriptionDefault: 'Survey response rate, satisfaction distribution and the issues customers raise most.',
     category: 'service',
@@ -348,7 +348,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'csat-analytics',
     titleKey: 'reportsPage.reportCatalog.csatAnalytics.title',
-    titleDefault: 'CSAT Analytics',
+    titleDefault: 'CSAT analytics',
     descriptionKey: 'reportsPage.reportCatalog.csatAnalytics.description',
     descriptionDefault: 'Response trend, rating distribution and the full response log with filters.',
     category: 'service',
@@ -365,7 +365,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'contract-reports',
     titleKey: 'reportsPage.reportCatalog.contractReports.title',
-    titleDefault: 'Contract Reports',
+    titleDefault: 'Contract reports',
     descriptionKey: 'reportsPage.reportCatalog.contractReports.description',
     descriptionDefault: 'Contract revenue, renewals due, bucket utilization and hour-block consumption.',
     category: 'billing',
@@ -410,7 +410,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'spend-by-billing-profile',
     titleKey: 'reportsPage.reportCatalog.spendByBillingProfile.title',
-    titleDefault: 'Spend by Billing Profile',
+    titleDefault: 'Spend by billing profile',
     descriptionKey: 'reportsPage.reportCatalog.spendByBillingProfile.description',
     descriptionDefault: 'What each billing profile was charged, and the charges behind the total.',
     category: 'billing',
@@ -433,7 +433,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'deferred-revenue',
     titleKey: 'reportsPage.reportCatalog.deferredRevenue.title',
-    titleDefault: 'Deferred Revenue',
+    titleDefault: 'Deferred revenue',
     descriptionKey: 'reportsPage.reportCatalog.deferredRevenue.description',
     descriptionDefault: 'Prepaid liability across clients: credit balances and unburned bucket hours by month.',
     category: 'billing',
@@ -450,7 +450,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'ar-aging',
     titleKey: 'reportsPage.reportCatalog.arAging.title',
-    titleDefault: 'AR Aging',
+    titleDefault: 'AR aging',
     descriptionKey: 'reportsPage.reportCatalog.arAging.description',
     descriptionDefault:
       'Outstanding invoice balances per client, aged into current, 1–30, 31–60, 61–90 and 90+ days.',
@@ -472,7 +472,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'opportunity-pipeline',
     titleKey: 'reportsPage.reportCatalog.opportunityPipeline.title',
-    titleDefault: 'Opportunity Pipeline',
+    titleDefault: 'Opportunity pipeline',
     descriptionKey: 'reportsPage.reportCatalog.opportunityPipeline.description',
     descriptionDefault: 'Weighted pipeline and forecast by stage and currency, with the deals behind each total.',
     category: 'sales',
@@ -496,7 +496,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'inventory-margin',
     titleKey: 'reportsPage.reportCatalog.inventoryMargin.title',
-    titleDefault: 'Margin Report',
+    titleDefault: 'Margin report',
     descriptionKey: 'reportsPage.reportCatalog.inventoryMargin.description',
     descriptionDefault: 'Per-product revenue, cost of goods sold, and margin from fulfilled sales orders.',
     category: 'inventory',
@@ -532,7 +532,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'inventory-ghost-usage',
     titleKey: 'reportsPage.reportCatalog.inventoryGhostUsage.title',
-    titleDefault: 'Ghost Usage',
+    titleDefault: 'Ghost usage',
     descriptionKey: 'reportsPage.reportCatalog.inventoryGhostUsage.description',
     descriptionDefault: 'Closed hardware tickets with no recorded parts — cost the shop may have eaten.',
     category: 'inventory',
@@ -550,7 +550,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'inventory-value',
     titleKey: 'reportsPage.reportCatalog.inventoryValue.title',
-    titleDefault: 'Inventory Value',
+    titleDefault: 'Inventory value',
     descriptionKey: 'reportsPage.reportCatalog.inventoryValue.description',
     descriptionDefault: 'Stock on hand valued at cost, by product and location, totalled per currency.',
     category: 'inventory',
@@ -572,7 +572,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'warranty-aging',
     titleKey: 'reportsPage.reportCatalog.warrantyAging.title',
-    titleDefault: 'Warranty Aging',
+    titleDefault: 'Warranty aging',
     descriptionKey: 'reportsPage.reportCatalog.warrantyAging.description',
     descriptionDefault:
       'Managed devices grouped by the warranty cover they have left, from already expired to 18 months out.',

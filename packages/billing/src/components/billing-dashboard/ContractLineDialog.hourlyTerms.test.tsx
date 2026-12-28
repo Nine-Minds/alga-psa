@@ -76,13 +76,13 @@ describe('ContractLineDialog hourly terms', () => {
       <ContractLineDialog
         onPlanAdded={vi.fn()}
         allServiceTypes={[]}
-        triggerButton={<button type="button">Add Contract Line Preset</button>}
+        triggerButton={<button type="button">Add contract line preset</button>}
       />,
     );
 
-    fireEvent.click(screen.getByText('Add Contract Line Preset'));
+    fireEvent.click(screen.getByText('Add contract line preset'));
     fireEvent.click(screen.getByText('Hourly'));
-    fireEvent.click(screen.getByText('Add Hourly Service'));
+    fireEvent.click(screen.getByText('Add hourly service'));
 
     await waitFor(() => {
       expect(container.querySelector('#minimum-billable-time')).not.toBeNull();
@@ -96,13 +96,13 @@ describe('ContractLineDialog hourly terms', () => {
       <ContractLineDialog
         onPlanAdded={vi.fn()}
         allServiceTypes={[]}
-        triggerButton={<button type="button">Add Contract Line Preset</button>}
+        triggerButton={<button type="button">Add contract line preset</button>}
       />,
     );
 
-    fireEvent.click(screen.getByText('Add Contract Line Preset'));
+    fireEvent.click(screen.getByText('Add contract line preset'));
     fireEvent.click(screen.getByText('Hourly'));
-    fireEvent.click(screen.getByText('Add Hourly Service'));
+    fireEvent.click(screen.getByText('Add hourly service'));
 
     await waitFor(() => {
       expect(container.querySelector('#minimum-billable-time')).not.toBeNull();
@@ -121,13 +121,13 @@ describe('ContractLineDialog hourly terms', () => {
       <ContractLineDialog
         onPlanAdded={vi.fn()}
         allServiceTypes={[]}
-        triggerButton={<button type="button">Add Contract Line Preset</button>}
+        triggerButton={<button type="button">Add contract line preset</button>}
       />,
     );
 
-    fireEvent.click(screen.getByText('Add Contract Line Preset'));
+    fireEvent.click(screen.getByText('Add contract line preset'));
     fireEvent.click(screen.getByText('Hourly'));
-    fireEvent.click(screen.getByText('Add Hourly Service'));
+    fireEvent.click(screen.getByText('Add hourly service'));
 
     await waitFor(() => {
       expect(container.querySelector('#minimum-billable-time')).not.toBeNull();

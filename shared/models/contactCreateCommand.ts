@@ -22,13 +22,6 @@ export interface CreateContactAsParams {
    */
   authorizeActor?: (trx: Knex.Transaction) => Promise<void>;
   /**
-   * Default true: the command queues `contact.created` on `trx` (published after commit). Set false only for a
-   * caller whose own rollbacks do not unwind queued hooks, i.e. one using raw `SAVEPOINT` SQL rather than knex
-   * savepoints (the ticket CSV import). That caller then owns the one publish and must queue it for the contacts
-   * that survive.
-   */
-  queueCreatedEvent?: boolean;
-  /**
    * Default false. Lets a contact be created with no email. Only the ticket CSV import sets it: its file carries
    * a contact name and nothing else. Every other caller keeps the email-required rule. A supplied email is still
    * validated; the command's authorization steps are unchanged. `findOrCreateContactAs` ignores it.
@@ -171,7 +164,7 @@ async function mayDiscloseHolder(
  */
 export async function createContactAs(
   trx: Knex.Transaction,
-  { tenant, actor, input, authorizeActor, queueCreatedEvent, allowMissingEmail }: CreateContactAsParams,
+  { tenant, actor, input, authorizeActor, allowMissingEmail }: CreateContactAsParams,
 ): Promise<IContact> {
   await assertContactCreateAllowed(trx, { tenant, actor, clientId: input.client_id, authorizeActor });
 
@@ -184,7 +177,7 @@ export async function createContactAs(
     }
   }
 
-  return insertContact(trx, tenant, actor, input, queueCreatedEvent, allowMissingEmail);
+  return insertContact(trx, tenant, actor, input, allowMissingEmail);
 }
 
 async function insertContact(
@@ -192,7 +185,6 @@ async function insertContact(
   tenant: string,
   actor: ContactCreateActor,
   input: CreateContactInput,
-  queueCreatedEvent = true,
   allowMissingEmail = false,
 ): Promise<IContact> {
   // The model's options are passed only for the one caller that relaxes the email rule; every other create
@@ -200,7 +192,7 @@ async function insertContact(
   const created = allowMissingEmail
     ? await ContactModel.createContact(input, tenant, trx, { allowMissingEmail: true })
     : await ContactModel.createContact(input, tenant, trx);
-  if (queueCreatedEvent) queueContactCreated(trx, tenant, created as any, { actorUserId: actor.user_id });
+  queueContactCreated(trx, tenant, created as any, { actorUserId: actor.user_id });
   return created;
 }
 
@@ -219,7 +211,7 @@ export interface FindOrCreateContactResult {
  */
 export async function findOrCreateContactAs(
   trx: Knex.Transaction,
-  { tenant, actor, input, authorizeActor, queueCreatedEvent }: CreateContactAsParams,
+  { tenant, actor, input, authorizeActor }: CreateContactAsParams,
 ): Promise<FindOrCreateContactResult> {
   await assertContactCreateAllowed(trx, { tenant, actor, clientId: input.client_id, authorizeActor });
 
@@ -248,7 +240,7 @@ export async function findOrCreateContactAs(
     }
   }
 
-  const created = await insertContact(trx, tenant, actor, input, queueCreatedEvent);
+  const created = await insertContact(trx, tenant, actor, input);
   return { contact: { ...created, client_name: await clientNameOf(trx, tenant, input.client_id) }, isNew: true };
 }
 

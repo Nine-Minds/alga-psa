@@ -133,7 +133,7 @@ describe('AppointmentRequestDetailsPage Teams UI', () => {
 
     await screen.findByText('Virtual Consultation');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel Request' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel appointment' }));
 
     expect(
       await screen.findByText(
@@ -147,7 +147,7 @@ describe('AppointmentRequestDetailsPage Teams UI', () => {
 
     await screen.findByText('Virtual Consultation');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel Request' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel appointment' }));
 
     expect(
       await screen.findByText('Are you sure you want to cancel this appointment request? This action cannot be undone.')
@@ -165,6 +165,6 @@ describe('AppointmentRequestDetailsPage Teams UI', () => {
 
     render(<AppointmentRequestDetailsPage />);
 
-    expect(await screen.findByRole('button', { name: 'Join Teams Meeting' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Join Teams meeting' })).toBeInTheDocument();
   });
 });

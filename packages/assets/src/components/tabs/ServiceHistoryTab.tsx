@@ -44,7 +44,7 @@ export const ServiceHistoryTab: React.FC<ServiceHistoryTabProps> = ({ asset }) =
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
           <CardTitle className="text-base font-semibold">
-            {t('serviceHistoryTab.title', { defaultValue: 'Service History' })}
+            {t('serviceHistoryTab.title', { defaultValue: 'Service history' })}
           </CardTitle>
           <Button 
             id="create-ticket-btn"
@@ -53,7 +53,7 @@ export const ServiceHistoryTab: React.FC<ServiceHistoryTabProps> = ({ asset }) =
             className="flex items-center gap-2"
           >
             <Ticket size={16} />
-            {t('serviceHistoryTab.actions.createTicket', { defaultValue: 'Create Ticket' })}
+            {t('serviceHistoryTab.actions.createTicket', { defaultValue: 'Create ticket' })}
           </Button>
         </CardHeader>
         <CardContent>
@@ -65,7 +65,7 @@ export const ServiceHistoryTab: React.FC<ServiceHistoryTabProps> = ({ asset }) =
                   <TableHead>{t('serviceHistoryTab.table.subject', { defaultValue: 'Subject' })}</TableHead>
                   <TableHead>{t('serviceHistoryTab.table.status', { defaultValue: 'Status' })}</TableHead>
                   <TableHead>{t('serviceHistoryTab.table.priority', { defaultValue: 'Priority' })}</TableHead>
-                  <TableHead>{t('serviceHistoryTab.table.dateLinked', { defaultValue: 'Date Linked' })}</TableHead>
+                  <TableHead>{t('serviceHistoryTab.table.dateLinked', { defaultValue: 'Date linked' })}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -119,7 +119,7 @@ export const ServiceHistoryTab: React.FC<ServiceHistoryTabProps> = ({ asset }) =
         prefilledClient: asset.client_id ? {
           id: asset.client_id,
           name: asset.client?.client_name || t('serviceHistoryTab.clientFallback', {
-            defaultValue: 'Unknown Client'
+            defaultValue: 'Unknown client'
           })
         } : undefined,
         assetId: asset.asset_id,

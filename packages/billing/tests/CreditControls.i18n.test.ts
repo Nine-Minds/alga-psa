@@ -25,7 +25,7 @@ describe('Credits control i18n wiring contract', () => {
     const source = read('../src/components/credits/AddCreditButton.tsx');
 
     expect(source).toContain("const { t, i18n } = useTranslation('msp/credits');");
-    expect(source).toContain("t('actions.addCredit', { defaultValue: 'Add Credit' })");
+    expect(source).toContain("t('actions.addCredit', { defaultValue: 'Add credit' })");
     expect(source).toContain("t('addCredit.fields.client', { defaultValue: 'Client' })");
     expect(source).toContain("t('addCredit.fields.amount', { defaultValue: 'Amount' })");
     expect(source).toContain("t('actions.cancel', { defaultValue: 'Cancel' })");

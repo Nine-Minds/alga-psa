@@ -74,7 +74,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
             )}
             <div>
                 <label className="text-sm font-medium block mb-2">
-                    {t('form.fields.documentName', { defaultValue: 'Document Name *' })}
+                    {t('form.fields.documentName', { defaultValue: 'Document name *' })}
                 </label>
                 <Input
                     id="document-name-input"
@@ -90,7 +90,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
 
             <div>
                 <label className="text-sm font-medium block mb-2">
-                    {t('form.fields.documentType', { defaultValue: 'Document Type *' })}
+                    {t('form.fields.documentType', { defaultValue: 'Document type *' })}
                 </label>
                 <Input
                     id="document-type-input"
@@ -122,7 +122,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
 
             <div>
                 <label className="text-sm font-medium block mb-2">
-                    {t('form.fields.contactNameId', { defaultValue: 'Contact Name ID' })}
+                    {t('form.fields.contactNameId', { defaultValue: 'Contact name ID' })}
                 </label>
                 <Input
                     id="contact-name-id-input"
@@ -152,7 +152,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
 
             <div>
                 <label className="text-sm font-medium block mb-2">
-                    {t('form.fields.orderNumber', { defaultValue: 'Order Number *' })}
+                    {t('form.fields.orderNumber', { defaultValue: 'Order number *' })}
                 </label>
                 <Input
                     id="order-number-input"
@@ -190,7 +190,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                     type="submit" 
                     className={`w-full ${errors.document_name || errors.type_id || errors.user_id || errors.order_number || errors.content ? 'opacity-50' : ''}`}
                 >
-                    {t('form.submit', { defaultValue: 'Create Document' })}
+                    {t('form.submit', { defaultValue: 'Create document' })}
                 </Button>
             </div>
         </form>

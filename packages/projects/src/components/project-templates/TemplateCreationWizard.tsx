@@ -99,12 +99,12 @@ export function TemplateCreationWizard({
 
   const steps = useMemo(
     () => [
-      t('templates.wizard.steps.basics', 'Template Basics'),
-      t('templates.wizard.steps.statusColumns', 'Task Status Columns'),
+      t('templates.wizard.steps.basics', 'Template basics'),
+      t('templates.wizard.steps.statusColumns', 'Task status columns'),
       t('templates.wizard.steps.phases', 'Phases'),
       t('templates.wizard.steps.tasks', 'Tasks'),
-      t('templates.wizard.steps.clientPortal', 'Client Portal'),
-      t('templates.wizard.steps.reviewCreate', 'Review & Create'),
+      t('templates.wizard.steps.clientPortal', 'Client portal'),
+      t('templates.wizard.steps.reviewCreate', 'Review & create'),
     ],
     [t]
   );
@@ -381,7 +381,7 @@ export function TemplateCreationWizard({
       isNextDisabled={isLoading}
       isSkipDisabled={REQUIRED_STEPS.includes(currentStep)}
       isLoading={isLoading}
-      finishLabel={t('templates.wizard.create', 'Create Template')}
+      finishLabel={t('templates.wizard.create', 'Create template')}
       backLabel={t('templates.wizard.back', 'Back')}
       skipLabel={t('templates.wizard.skip', 'Skip')}
       nextLabel={t('templates.wizard.next', 'Next')}
@@ -393,7 +393,7 @@ export function TemplateCreationWizard({
     <Dialog
       isOpen={open}
       onClose={guard.requestClose}
-      title={t('templates.wizard.title', 'Create New Project Template')}
+      title={t('templates.wizard.title', 'Create new project template')}
       className="max-w-4xl max-h-[90vh]"
       footer={footer}
     >

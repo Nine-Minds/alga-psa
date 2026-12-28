@@ -57,7 +57,7 @@ describe('pool editor: first co-managed purchase', () => {
 
   it.each([
     ['customer_unverified', 'We could not verify a Stripe billing account for this workspace. Contact support to have it linked.'],
-    ['no_current_pro', 'Co-managed seats require a current Pro subscription. Check your subscription in Account Management.'],
+    ['no_current_pro', 'Co-managed seats require a current Pro subscription. Check your subscription in Account management.'],
     ['offer_paused', 'New seat purchases are paused. Contact your account manager for an update.'],
     ['misconfigured', 'The co-managed seat offer is not configured correctly. Contact support for help.'],
     ['temporarily_unavailable', 'Pricing is temporarily unavailable. Please try again shortly.'],
@@ -175,7 +175,7 @@ describe('pool editor: first co-managed purchase', () => {
     fireEvent.change(await screen.findByLabelText('coManaged.howMany'), { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'coManaged.reviewPurchase' }));
     fireEvent.click(await screen.findByText('coManaged.confirmPurchase'));
-    expect(await screen.findByText('The checkout session expired. Review the purchase again.')).toBeInTheDocument();
+    expect(await screen.findByText('This checkout expired. Start a new purchase to continue.')).toBeInTheDocument();
     expect(screen.getByLabelText('coManaged.howMany')).toBeEnabled();
   });
 });

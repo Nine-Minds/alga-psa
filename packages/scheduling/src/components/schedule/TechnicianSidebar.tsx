@@ -113,7 +113,7 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
               variant="ghost"
               size="sm"
               onClick={() => onSetFocus(userId)}
-              tooltipText={t('sidebar.actions.viewWeek', { defaultValue: 'View Week' })}
+              tooltipText={t('sidebar.actions.viewWeek', { defaultValue: 'View week' })}
               tooltip={true}
               aria-label={t('sidebar.aria.viewWeek', {
                 defaultValue: 'View week for {{name}}',
@@ -131,7 +131,7 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
               onClick={() => onComparisonChange(userId, !isComparing)}
               tooltipText={
                 isComparing
-                  ? t('sidebar.actions.stopComparing', { defaultValue: 'Stop Comparing' })
+                  ? t('sidebar.actions.stopComparing', { defaultValue: 'Stop comparing' })
                   : t('sidebar.actions.compare', { defaultValue: 'Compare' })
               }
               tooltip={true}
@@ -161,7 +161,7 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
             disabled={people.length === 0}
           >
             <Layers className="h-4 w-4 mr-1" />
-            {t('sidebar.actions.compareAll', { defaultValue: 'Compare All' })}
+            {t('sidebar.actions.compareAll', { defaultValue: 'Compare all' })}
           </Button>
           <Button
             id="reset-selections-button"
@@ -176,7 +176,7 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
             }
           >
             <XCircle className="h-4 w-4 mr-1" />
-            {t('sidebar.actions.clearAll', { defaultValue: 'Clear All' })}
+            {t('sidebar.actions.clearAll', { defaultValue: 'Clear all' })}
           </Button>
         </div>
         {onShareMyCalendar && (

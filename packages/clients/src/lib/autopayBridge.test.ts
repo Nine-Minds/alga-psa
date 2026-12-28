@@ -9,9 +9,13 @@ const autopay = {
 };
 const savedMethods = { startSetup: vi.fn() };
 const AutopayService = { create: vi.fn(async () => autopay) };
+const moduleExports = vi.hoisted(() => ({ AutopayService: undefined as unknown }));
 const SavedPaymentMethodService = { create: vi.fn(async () => savedMethods) };
 
-vi.mock('@enterprise/lib/payments', () => ({ AutopayService, SavedPaymentMethodService }));
+vi.mock('@enterprise/lib/payments', () => ({
+  get AutopayService() { return moduleExports.AutopayService; },
+  SavedPaymentMethodService,
+}));
 
 import {
   disableBillingProfileAutopay,
@@ -33,6 +37,7 @@ describe('clients auto-pay bridge', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    moduleExports.AutopayService = AutopayService;
   });
 
   afterEach(() => {
@@ -44,12 +49,20 @@ describe('clients auto-pay bridge', () => {
     process.env.EDITION = 'ce';
     process.env.NEXT_PUBLIC_EDITION = 'community';
 
-    await expect(getAutopayProfileOverview('tenant-1', 'bp-1')).resolves.toBeNull();
+    await expect(getAutopayProfileOverview('tenant-1', 'bp-1')).resolves.toEqual({ enabled: false, status: 'unavailable' });
     await expect(startSavedPaymentMethodSetup('tenant-1', 'client-1', 'bp-1', undefined, true)).resolves.toBeNull();
     await expect(enrollBillingProfileAutopay('tenant-1', 'bp-1', 'pm-1', {})).resolves.toBe(false);
     await expect(disableBillingProfileAutopay('tenant-1', 'bp-1', 'msp_request', 'user-1')).resolves.toBe(false);
     expect(AutopayService.create).not.toHaveBeenCalled();
     expect(SavedPaymentMethodService.create).not.toHaveBeenCalled();
+  });
+
+  it('returns unavailable when the EE module has no auto-pay service', async () => {
+    process.env.EDITION = 'ee';
+    moduleExports.AutopayService = undefined;
+
+    await expect(getAutopayProfileOverview('tenant-1', 'bp-1')).resolves.toEqual({ enabled: false, status: 'unavailable' });
+    expect(AutopayService.create).not.toHaveBeenCalled();
   });
 
   it('delegates to the tenant-scoped EE services in enterprise builds', async () => {

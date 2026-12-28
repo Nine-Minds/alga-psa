@@ -163,7 +163,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
         ]);
         if (cancelled) return;
         if (isReturnedActionError(result)) {
-          handleError(result, t('clientPrepaidBalanceAlertSettings.loadError', { defaultValue: 'Failed to load settings' }));
+          handleError(result, t('clientPrepaidBalanceAlertSettings.loadError', { defaultValue: 'Failed to load prepaid balance alert settings' }));
           setLoadedClientId(null);
           setSettingsLoadState('failed');
           return;
@@ -171,7 +171,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
         if (!isUsableSettingsResult(result)) {
           handleError(
             new Error('Prepaid balance alert settings returned an unusable result'),
-            t('clientPrepaidBalanceAlertSettings.loadError', { defaultValue: 'Failed to load settings' })
+            t('clientPrepaidBalanceAlertSettings.loadError', { defaultValue: 'Failed to load prepaid balance alert settings' })
           );
           setLoadedClientId(null);
           setSettingsLoadState('failed');
@@ -218,7 +218,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
         setSettingsLoadState('loaded');
       } catch (error) {
         if (!cancelled) {
-          handleError(error, t('clientPrepaidBalanceAlertSettings.loadError', { defaultValue: 'Failed to load settings' }));
+          handleError(error, t('clientPrepaidBalanceAlertSettings.loadError', { defaultValue: 'Failed to load prepaid balance alert settings' }));
           setLoadedClientId(null);
           setSettingsLoadState('failed');
         }
@@ -338,7 +338,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
     } catch (error) {
       const message =
         getErrorMessage(error) ||
-        t('clientPrepaidBalanceAlertSettings.saveError', { defaultValue: 'Failed to save settings' });
+        t('clientPrepaidBalanceAlertSettings.saveError', { defaultValue: 'Failed to save prepaid balance alert settings' });
       handleError(error, message);
     } finally {
       setSaving(false);
@@ -384,7 +384,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
       <div className="mt-6">
         <div>
           <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
-            {t('clientPrepaidBalanceAlertSettings.title', { defaultValue: 'Prepaid Balance Alerts' })}
+            {t('clientPrepaidBalanceAlertSettings.title', { defaultValue: 'Prepaid balance alerts' })}
           </div>
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
@@ -416,7 +416,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
     <div className="mt-6">
       <div>
         <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
-          {t('clientPrepaidBalanceAlertSettings.title', { defaultValue: 'Prepaid Balance Alerts' })}
+          {t('clientPrepaidBalanceAlertSettings.title', { defaultValue: 'Prepaid balance alerts' })}
         </div>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
@@ -646,7 +646,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
               {contractTier !== 'inherit' && contractTier !== 'notify' && (
                 <>
                   <Input aria-label={t('clientPrepaidBalanceAlertSettings.replenishmentMinutes', { defaultValue: 'Bucket top-up minutes' })} type="number" min="0" step="1" value={contractBucketMinutes} onChange={(e) => setContractBucketMinutes(e.target.value)} placeholder={t('clientPrepaidBalanceAlertSettings.replenishmentMinutes', { defaultValue: 'Bucket top-up minutes' })} />
-                  <Input aria-label={t('clientPrepaidBalanceAlertSettings.replenishmentHorizon', { defaultValue: 'Replenishment horizon days' })} type="number" min="0" step="1" value={contractHorizonDays} onChange={(e) => setContractHorizonDays(e.target.value)} />
+                  <Input aria-label={t('clientPrepaidBalanceAlertSettings.replenishmentHorizon', { defaultValue: 'Skip top-ups within this many days of contract end' })} type="number" min="0" step="1" value={contractHorizonDays} onChange={(e) => setContractHorizonDays(e.target.value)} />
                 </>
               )}
               <Button id="save-prepaid-contract-replenishment" onClick={handleContractOverrideSave} disabled={savingContract}>

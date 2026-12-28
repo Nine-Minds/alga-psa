@@ -1,5 +1,5 @@
 import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, AMP_ENTITY_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
-import { ACCEPTABLE_AREAS, BLOCKING_AREAS, UNCARRIED_DETAIL_LABELS } from './uncarriedRecords';
+import { MONEY_AREAS, RECORD_AREAS, UNCARRIED_AREAS, UNCARRIED_DETAIL_LABELS } from './uncarriedRecords';
 import type { TenantExportExclusion, TransferGap } from './types';
 
 /**
@@ -48,9 +48,9 @@ const RECORD_CODES: ReadonlySet<string> = new Set(['DOMAIN_NOT_PROVISIONED', 'FI
 
 const isBilling = (entity: string | undefined): boolean =>
   entity != null && ((AMP_BILLING_TABLES as readonly string[]).includes(entity) || entity === 'services' || entity === 'time_records'
-    || Object.hasOwn(BLOCKING_AREAS, entity));
+    || MONEY_AREAS.has(entity));
 const isEntity = (name: string): boolean => (AMP_ENTITY_TABLES as readonly string[]).includes(name);
-const isSubject = (name: string): boolean => isEntity(name) || Object.hasOwn(BLOCKING_AREAS, name) || Object.hasOwn(ACCEPTABLE_AREAS, name);
+const isSubject = (name: string): boolean => isEntity(name) || Object.hasOwn(UNCARRIED_AREAS, name);
 
 /** `undefined` when the omission is one every export has. */
 export function gapCategory(statement: Pick<TenantExportExclusion, 'code' | 'entity' | 'fields'>): TransferGap['category'] | undefined {
@@ -92,7 +92,7 @@ function fileNameOf(detail: string): string | undefined {
   return detail.startsWith(UNREADABLE_FILE_DETAIL + FILE_NAME) ? detail.slice((UNREADABLE_FILE_DETAIL + FILE_NAME).length).slice(0, 300) : undefined;
 }
 
-const AREA_BY_LABEL = new Map(Object.entries({ ...BLOCKING_AREAS, ...ACCEPTABLE_AREAS }).map(([key, area]) => [area.label as string, key]));
+const AREA_BY_LABEL = new Map(Object.entries(UNCARRIED_AREAS).map(([key, area]) => [area.label, key]));
 const DETAIL_KEYS = (Object.entries(UNCARRIED_DETAIL_LABELS) as Array<[string, string]>).sort(([, left], [, right]) => right.length - left.length);
 
 /** The kinds of detail a "travels without" sentence lists. A label may itself contain a comma. */
@@ -132,7 +132,7 @@ export function readStatement(row: { package_record_id: unknown; detail: unknown
   if (id === 'managed-roles-excluded') return { code: 'MANAGED_ROLES', count: counted || 1 };
   if (id === notCarriedId('records', 'document_folders')) return { code: 'FOLDER_OWNER_UNAVAILABLE', count: counted || 1 };
   const [, kind, name] = /^not-carried:(records|details):([a-z_]+)$/.exec(id) ?? [];
-  if (kind === 'records' && Object.hasOwn(ACCEPTABLE_AREAS, name)) return { code: 'RECORDS_NOT_CARRIED', entity: name };
+  if (kind === 'records' && RECORD_AREAS.has(name)) return { code: 'RECORDS_NOT_CARRIED', entity: name };
   if (kind === 'details' && isEntity(name)) {
     const fields = detailKeys(/ travel without (.+)\.$/.exec(detail)?.[1] ?? '');
     if (fields) return { code: 'DETAILS_NOT_CARRIED', entity: name, fields };
@@ -196,7 +196,7 @@ export class TransferGaps {
 }
 
 /**
- * Record types an import writes cancelled, ended or switched off, so that nothing fires because
+ * Record types an import writes cancelled, ended, paused or switched off, so that nothing fires because
  * of it (`apply/workspaceAppliers.ts`). No package declares this: it is what an import does.
  */
 const CHANGED_ON_ARRIVAL = {
@@ -207,9 +207,14 @@ const CHANGED_ON_ARRIVAL = {
   workflow_tasks: 'ARRIVES_AS_HISTORY', workflow_history: 'ARRIVES_AS_HISTORY',
 } as const satisfies Partial<Record<AmpEntityType, string>>;
 
+/** The count, beside those of the record types, of tickets whose service level clock has not finished. They arrive paused. */
+export const UNFINISHED_CLOCKS = 'tickets.unfinished_clocks';
+/** The same tickets in a package. */
+export const hasUnfinishedClock = (ticket: Readonly<Record<string, unknown>>): boolean => ticket.policy_package_record_id != null && ticket.sla_resolution_at == null;
+
 export function changedOnArrival(counts: Readonly<Record<string, number | undefined>>): TransferGap[] {
-  return Object.entries(CHANGED_ON_ARRIVAL).flatMap(([entity, code]) => {
-    const count = counts[entity];
+  return [...Object.entries(CHANGED_ON_ARRIVAL), ['tickets', 'ARRIVES_PAUSED']].flatMap(([entity, code]) => {
+    const count = counts[code === 'ARRIVES_PAUSED' ? UNFINISHED_CLOCKS : entity];
     return count ? [{ category: 'changed' as const, reason: 'deferred', detail: `${entity}: ${code}`, code, entity, count }] : [];
   });
 }

@@ -62,25 +62,23 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
   useRegisterUIComponent({
     id: 'asset-details',
     type: 'container',
-    label: t('assetDetails.title', { defaultValue: 'Asset Details' })
+    label: t('assetDetails.title', { defaultValue: 'Asset details' })
   });
 
   const [maintenanceReport, setMaintenanceReport] = React.useState<AssetMaintenanceReport | null>(initialMaintenanceReport || null);
   const [isLoading, setIsLoading] = React.useState(!initialMaintenanceReport);
 
-  const toTitleCase = (value: string) =>
-    value
-      .replace(/_/g, ' ')
-      .replace(/\b\w/g, (match) => match.toUpperCase());
+  const formatLabel = (value: string) =>
+    value.replace(/_/g, ' ').replace(/^./, (match) => match.toUpperCase());
 
   const getAssetStatusLabel = useAssetStatusLabel();
 
   const getDeviceTypeLabel = (deviceType: NetworkDeviceAsset['device_type']) =>
-    t(`assetDetails.deviceTypes.${deviceType}`, { defaultValue: toTitleCase(deviceType) });
+    t(`assetDetails.deviceTypes.${deviceType}`, { defaultValue: formatLabel(deviceType) });
 
   const getRelationshipLabel = (relationshipType: AssetRelationship['relationship_type']) =>
     t(`assetDetails.relationshipTypes.${relationshipType}`, {
-      defaultValue: toTitleCase(relationshipType)
+      defaultValue: formatLabel(relationshipType)
     });
 
   React.useEffect(() => {
@@ -131,7 +129,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
       </div>
       <div {...withDataAutomationId({ id: 'asset-serial-info' })}>
         <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-          {t('assetDetails.fields.serialNumber', { defaultValue: 'Serial Number' })}
+          {t('assetDetails.fields.serialNumber', { defaultValue: 'Serial number' })}
         </div>
         <div className="text-sm">
           {asset.serial_number || t('assetDetails.empty.notSpecified', { defaultValue: 'Not specified' })}
@@ -156,7 +154,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
       {asset.purchase_date && (
         <div {...withDataAutomationId({ id: 'asset-purchase-date-info' })}>
           <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetDetails.fields.purchaseDate', { defaultValue: 'Purchase Date' })}
+            {t('assetDetails.fields.purchaseDate', { defaultValue: 'Purchase date' })}
           </div>
           <div className="text-sm">{new Date(asset.purchase_date).toLocaleDateString()}</div>
         </div>
@@ -164,7 +162,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
       {asset.warranty_end_date && (
         <div {...withDataAutomationId({ id: 'asset-warranty-info' })}>
           <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetDetails.fields.warrantyEnd', { defaultValue: 'Warranty End' })}
+            {t('assetDetails.fields.warrantyEnd', { defaultValue: 'Warranty end' })}
           </div>
           <div className={`text-sm ${new Date(asset.warranty_end_date) < new Date() ? 'text-red-600' : ''}`}>
             {new Date(asset.warranty_end_date).toLocaleDateString()}
@@ -182,7 +180,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
             <Monitor className="h-16 w-16 text-primary-500" />
             <div>
               <div className="text-xl font-medium">
-                {t('assetDetails.sections.workstation', { defaultValue: 'Workstation Details' })}
+                {t('assetDetails.sections.workstation', { defaultValue: 'Workstation details' })}
               </div>
               <div className="text-sm text-muted-foreground">{asset.workstation.os_type} {asset.workstation.os_version}</div>
             </div>
@@ -239,7 +237,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 <Clock className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
-                    {t('assetDetails.fields.lastLogin', { defaultValue: 'Last Login' })}
+                    {t('assetDetails.fields.lastLogin', { defaultValue: 'Last login' })}
                   </div>
                   <div className="text-sm">
                     {asset.workstation.last_login
@@ -261,7 +259,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
             {getNetworkDeviceIcon(asset.network_device.device_type)}
             <div>
               <div className="text-xl font-medium">
-                {t('assetDetails.sections.networkDevice', { defaultValue: 'Network Device Details' })}
+                {t('assetDetails.sections.networkDevice', { defaultValue: 'Network device details' })}
               </div>
               <div className="text-sm text-muted-foreground">
                 {getDeviceTypeLabel(asset.network_device.device_type)}
@@ -285,7 +283,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 <Layers className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
-                    {t('assetDetails.fields.portCount', { defaultValue: 'Port Count' })}
+                    {t('assetDetails.fields.portCount', { defaultValue: 'Port count' })}
                   </div>
                   <div className="text-sm">{asset.network_device.port_count ?? notProvided}</div>
                 </div>
@@ -296,7 +294,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 <Power className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
-                    {t('assetDetails.fields.powerDraw', { defaultValue: 'Power Draw' })}
+                    {t('assetDetails.fields.powerDraw', { defaultValue: 'Power draw' })}
                   </div>
                   <div className="text-sm">{asset.network_device.power_draw_watts != null ? `${asset.network_device.power_draw_watts}W` : notProvided}</div>
                 </div>
@@ -307,7 +305,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 <RotateCw className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
-                    {t('assetDetails.fields.firmwareVersion', { defaultValue: 'Firmware Version' })}
+                    {t('assetDetails.fields.firmwareVersion', { defaultValue: 'Firmware version' })}
                   </div>
                   <div className="text-sm">{asset.network_device.firmware_version}</div>
                 </div>
@@ -318,7 +316,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 <Power className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
-                    {t('assetDetails.fields.poeSupport', { defaultValue: 'PoE Support' })}
+                    {t('assetDetails.fields.poeSupport', { defaultValue: 'PoE support' })}
                   </div>
                   <div className="text-sm">
                     {asset.network_device.supports_poe
@@ -340,7 +338,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
             <Server className="h-16 w-16 text-primary-500" />
             <div>
               <div className="text-xl font-medium">
-                {t('assetDetails.sections.server', { defaultValue: 'Server Details' })}
+                {t('assetDetails.sections.server', { defaultValue: 'Server details' })}
               </div>
               <div className="text-sm text-muted-foreground">{asset.server.os_type} {asset.server.os_version}</div>
             </div>
@@ -421,7 +419,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
             <PhoneIcon className="h-16 w-16 text-primary-500" />
             <div>
               <div className="text-xl font-medium">
-                {t('assetDetails.sections.mobileDevice', { defaultValue: 'Mobile Device Details' })}
+                {t('assetDetails.sections.mobileDevice', { defaultValue: 'Mobile device details' })}
               </div>
               <div className="text-sm text-muted-foreground">{asset.mobile_device.model}</div>
             </div>
@@ -432,7 +430,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 <AppWindow className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
-                    {t('assetDetails.fields.operatingSystem', { defaultValue: 'Operating System' })}
+                    {t('assetDetails.fields.operatingSystem', { defaultValue: 'Operating system' })}
                   </div>
                   <div className="text-sm">{asset.mobile_device.os_type} {asset.mobile_device.os_version}</div>
                 </div>
@@ -457,7 +455,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                   <PhoneIcon className="h-6 w-6 text-primary-400" />
                   <div>
                     <div className="text-sm font-medium">
-                      {t('assetDetails.fields.phoneNumber', { defaultValue: 'Phone Number' })}
+                      {t('assetDetails.fields.phoneNumber', { defaultValue: 'Phone number' })}
                     </div>
                     <div className="text-sm"><PhoneText value={asset.mobile_device.phone_number} /></div>
                   </div>
@@ -482,7 +480,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 <Shield className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
-                    {t('assetDetails.fields.supervisionStatus', { defaultValue: 'Supervision Status' })}
+                    {t('assetDetails.fields.supervisionStatus', { defaultValue: 'Supervision status' })}
                   </div>
                   <div className="text-sm">
                     {asset.mobile_device.is_supervised
@@ -504,7 +502,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
             <Printer className="h-16 w-16 text-primary-500" />
             <div>
               <div className="text-xl font-medium">
-                {t('assetDetails.sections.printer', { defaultValue: 'Printer Details' })}
+                {t('assetDetails.sections.printer', { defaultValue: 'Printer details' })}
               </div>
               <div className="text-sm text-muted-foreground">{asset.printer.model}</div>
             </div>
@@ -516,7 +514,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                   <Network className="h-6 w-6 text-primary-400" />
                   <div>
                     <div className="text-sm font-medium">
-                      {t('assetDetails.fields.ipAddress', { defaultValue: 'IP Address' })}
+                      {t('assetDetails.fields.ipAddress', { defaultValue: 'IP address' })}
                     </div>
                     <div className="text-sm">{asset.printer.ip_address}</div>
                   </div>
@@ -528,7 +526,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 <Wifi className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
-                    {t('assetDetails.fields.networkPrinter', { defaultValue: 'Network Printer' })}
+                    {t('assetDetails.fields.networkPrinter', { defaultValue: 'Network printer' })}
                   </div>
                   <div className="text-sm">
                     {asset.printer.is_network_printer
@@ -543,7 +541,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 <Palette className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
-                    {t('assetDetails.fields.colorSupport', { defaultValue: 'Color Support' })}
+                    {t('assetDetails.fields.colorSupport', { defaultValue: 'Color support' })}
                   </div>
                   <div className="text-sm">
                     {asset.printer.supports_color
@@ -558,7 +556,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 <FileStack className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
-                    {t('assetDetails.fields.duplexSupport', { defaultValue: 'Duplex Support' })}
+                    {t('assetDetails.fields.duplexSupport', { defaultValue: 'Duplex support' })}
                   </div>
                   <div className="text-sm">
                     {asset.printer.supports_duplex
@@ -574,7 +572,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
                 <Gauge className="h-6 w-6 text-primary-400" />
                 <div>
                   <div className="text-sm font-medium">
-                    {t('assetDetails.fields.monthlyDutyCycle', { defaultValue: 'Monthly Duty Cycle' })}
+                    {t('assetDetails.fields.monthlyDutyCycle', { defaultValue: 'Monthly duty cycle' })}
                   </div>
                   <div className="text-sm">
                     {asset.printer.monthly_duty_cycle.toLocaleString()} {t('assetDetails.values.pagesUnit', { defaultValue: 'pages' })}
@@ -604,7 +602,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
           <div className="flex justify-between items-center">
             <div>
               <div className="text-sm text-muted-foreground font-medium">
-                {t('assetDetails.maintenance.activeSchedules', { defaultValue: 'Active Schedules' })}
+                {t('assetDetails.maintenance.activeSchedules', { defaultValue: 'Active schedules' })}
               </div>
               <div className="text-2xl font-medium">{maintenanceReport.active_schedules}</div>
             </div>
@@ -657,7 +655,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
     return (
       <Card {...withDataAutomationId({ id: 'related-assets-card' })} className="p-6">
         <div className="text-lg font-medium mb-4">
-          {t('assetDetails.sections.relatedAssets', { defaultValue: 'Related Assets' })}
+          {t('assetDetails.sections.relatedAssets', { defaultValue: 'Related assets' })}
         </div>
         <div {...withDataAutomationId({ id: 'related-assets-list' })} className="space-y-2">
           {asset.relationships.map((rel: AssetRelationship): React.JSX.Element => (
@@ -697,7 +695,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
         <div {...withDataAutomationId({ id: 'details-tab-content' })} className="space-y-6">
           <Card {...withDataAutomationId({ id: 'basic-info-card' })} className="p-6">
             <div className="text-lg font-medium mb-4">
-              {t('assetDetails.sections.basicInformation', { defaultValue: 'Basic Information' })}
+              {t('assetDetails.sections.basicInformation', { defaultValue: 'Basic information' })}
             </div>
             {renderBasicInfo()}
           </Card>
@@ -712,7 +710,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
     },
     {
       id: 'related-assets',
-      label: t('assetDetails.tabs.relatedAssets', { defaultValue: 'Related Assets' }),
+      label: t('assetDetails.tabs.relatedAssets', { defaultValue: 'Related assets' }),
       content: renderRelatedAssets()
     },
     {
@@ -740,7 +738,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
         <div {...withDataAutomationId({ id: 'asset-title' })}>
           <h2 className="text-2xl font-semibold">{asset.name}</h2>
           <p className="text-sm text-muted-foreground">
-            {t('assetDetails.assetTag', { defaultValue: 'Asset Tag: {{tag}}', tag: asset.asset_tag })}
+            {t('assetDetails.assetTag', { defaultValue: 'Asset tag: {{tag}}', tag: asset.asset_tag })}
           </p>
         </div>
         <div {...withDataAutomationId({ id: 'asset-actions' })} className="flex gap-2">

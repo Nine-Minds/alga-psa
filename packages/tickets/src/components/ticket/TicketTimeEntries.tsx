@@ -51,7 +51,7 @@ const APPROVAL_STATUS_FALLBACK: Record<string, string> = {
   DRAFT: 'Draft',
   SUBMITTED: 'Submitted',
   APPROVED: 'Approved',
-  CHANGES_REQUESTED: 'Changes Requested',
+  CHANGES_REQUESTED: 'Changes requested',
 };
 
 const APPROVAL_STATUS_BADGE_VARIANT: Record<string, BadgeVariant> = {
@@ -171,7 +171,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
       {...withDataAutomationId({ id: `${id}-time-entries` })}
       className={
         isBento
-          ? 'border-t border-[rgb(var(--color-border-100))] pt-3 space-y-2'
+          ? 'space-y-fact'
           : 'border-t pt-4 space-y-3'
       }
     >
@@ -184,7 +184,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
           }
         >
           {!isBento && <Clock className="w-4 h-4 text-[rgb(var(--color-text-700))]" />}
-          {isBento ? t('timeEntries.titleShort', 'Logged') : t('timeEntries.title', 'Logged Time')}
+          {isBento ? t('timeEntries.titleShort', 'Logged') : t('timeEntries.title', 'Logged time')}
         </h3>
         <span
           {...withDataAutomationId({ id: `${id}-time-entries-total` })}

@@ -70,7 +70,7 @@ export function PresetTypeRouter({ presetId, back }: PresetTypeRouterProps) {
       <div className="flex justify-center items-center p-8">
         <LoadingIndicator
           spinnerProps={{ size: 'sm' }}
-          text={t('router.preset.loading', { defaultValue: 'Loading Contract Line Preset...' })}
+          text={t('router.preset.loading', { defaultValue: 'Loading contract line preset...' })}
         />
       </div>
     );

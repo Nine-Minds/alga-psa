@@ -64,7 +64,7 @@ describe('manual invoice editor taxability label', () => {
     renderDraft();
     await waitFor(() => expect(lineTaxContext).toHaveBeenCalledWith('client-1'));
     await screen.findByText('Support');
-    expect(screen.queryByText('(Non-Taxable)')).toBeNull();
+    expect(screen.queryByText('(Non-taxable)')).toBeNull();
   });
 
   it('T012e: keeps "(Non-Taxable)" for a saved charge persisted as non_taxable on a delegated draft', async () => {
@@ -73,21 +73,21 @@ describe('manual invoice editor taxability label', () => {
     mocks.snapshot.mockImplementation(async () => ({ ...saved }));
     renderDraft(saved);
     await waitFor(() => expect(lineTaxContext).toHaveBeenCalledWith('client-1'));
-    expect(await screen.findByText('(Non-Taxable)')).toBeTruthy();
+    expect(await screen.findByText('(Non-taxable)')).toBeTruthy();
   });
 
   it('keeps "(Non-Taxable)" when the client uses internal tax', async () => {
     provider('xero', false);
     renderDraft();
     await waitFor(() => expect(lineTaxContext).toHaveBeenCalledWith('client-1'));
-    expect(await screen.findByText('(Non-Taxable)')).toBeTruthy();
+    expect(await screen.findByText('(Non-taxable)')).toBeTruthy();
   });
 
   it('T063: keeps the "(Non-Taxable)" label for a null-rate service on a QuickBooks delegated draft (unchanged from main)', async () => {
     provider('quickbooks', true);
     renderDraft();
     await waitFor(() => expect(lineTaxContext).toHaveBeenCalledWith('client-1'));
-    expect(await screen.findByText('(Non-Taxable)')).toBeTruthy();
+    expect(await screen.findByText('(Non-taxable)')).toBeTruthy();
   });
 
   it.each([

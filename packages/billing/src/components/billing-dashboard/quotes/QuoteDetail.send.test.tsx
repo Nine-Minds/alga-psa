@@ -162,7 +162,7 @@ describe('QuoteDetail send dialog', () => {
   it('opens the shared dialog with the loaded quote client and forwards its payload to sendQuote', async () => {
     render(<QuoteDetail quoteId="quote-1" onBack={vi.fn()} onEdit={vi.fn()} />);
 
-    fireEvent.click(await screen.findByText('Send to Client'));
+    fireEvent.click(await screen.findByText('Send to client'));
 
     await waitFor(() => expect(sharedDialogProps.current).not.toBeNull());
     expect(sharedDialogProps.current).toMatchObject({

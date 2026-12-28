@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 import { uuidSchema } from './common';
+import { instantInputSchema } from './timeEntry';
 
 /** The stopwatch can be started on tickets and project tasks. */
 export const stopwatchWorkItemTypeSchema = z.enum(['ticket', 'project_task']);
@@ -24,8 +25,8 @@ export const updateStopwatchSchema = z.object({
 });
 
 export const logStopwatchSchema = z.object({
-  start_time: z.string().datetime().optional(),
-  end_time: z.string().datetime().optional(),
+  start_time: instantInputSchema.optional(),
+  end_time: instantInputSchema.optional(),
   /** Minutes. Derived from the final start/end span when omitted. */
   billable_duration: z.number().int().min(0).optional(),
   is_billable: z.boolean().optional(),

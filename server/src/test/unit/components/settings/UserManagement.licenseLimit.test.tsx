@@ -37,6 +37,9 @@ vi.mock('@alga-psa/users/actions/user-actions/userActions', () => ({ addUser: ac
 vi.mock('@alga-psa/users/actions/user-actions/userInvitationActions', () => ({
   sendUserInvitation: actions.invite, getUserInvitations: vi.fn(async () => []), revokeUserInvitation: vi.fn(),
 }));
+vi.mock('@alga-psa/client-portal/actions/client-portal-actions/clientPortalFeatureSettingsActions', () => ({
+  getClientPortalFeatureSettings: vi.fn(async () => ({ invitationValidityDays: 7 })), updateClientPortalFeatureSettings: vi.fn(),
+}));
 vi.mock('@alga-psa/users/actions/user-actions/userInvitationSettingsActions', () => ({
   getUserInvitationSettings: vi.fn(async () => ({ invitationValidityDays: 7 })), updateUserInvitationSettings: vi.fn(),
 }));
@@ -159,7 +162,7 @@ describe('Users screen at the license limit', () => {
     expect((byId('first-name') as HTMLInputElement).value).toBe('Ada');
 
     const submit = byId('submit-new-msp-user-btn')!;
-    expect(submit.textContent).toBe('Send Invitation');
+    expect(submit.textContent).toBe('Send invitation');
     fireEvent.click(submit);
     await waitFor(() => expect(actions.invite).toHaveBeenCalled());
     await waitFor(() => expect(byId('new-user-error-add-licenses-btn')).not.toBeNull());

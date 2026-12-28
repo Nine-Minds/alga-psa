@@ -20,6 +20,13 @@ vi.mock('../../../lib/jobs/handlers/accountingSyncCycleHandler', stub('accountin
 vi.mock('../../../lib/jobs/handlers/huduAutoSyncHandler', stub('huduAutoSyncHandler'));
 vi.mock('../../../lib/jobs/handlers/publishScheduledCommentHandler', stub('reconcileScheduledCommentPublications'));
 vi.mock('../../../lib/jobs/handlers/generateRecurringTicketsHandler', stub('generateRecurringTicketsHandler', 'tenantsWithActiveRecurringTickets'));
+vi.mock('../../../lib/jobs/handlers/algapaySyncHandler', stub('algapaySyncHandler', 'tenantsWithActiveAlgaPayConnections'));
+vi.mock('../../../lib/jobs/handlers/reportScheduleDispatchHandler', stub('reportScheduleDispatchHandler', 'tenantsWithActiveReportSchedules'));
+vi.mock('../../../lib/migrations/cleanupAmpStaging', stub('cleanupAmpStaging', 'cleanupMigrationSources', 'cleanupOrphanedMigrationUploads'));
+vi.mock('../../../lib/migrations/migrationRunnerRecovery', stub('reclaimAbandonedPreparations'));
+vi.mock('@alga-psa/jobs/lib/migrations/tenantExportJob', stub('expireTenantExports'));
+vi.mock('@alga-psa/jobs/lib/migrations/recordsImport/maintenance', stub('maintainRecordsImports'));
+vi.mock('@alga-psa/documents/lib/documentUploadSessions', stub('expireUploadSessions'));
 vi.mock('../../../lib/notifications/boardUnassignedEscalationSweep', stub('runBoardUnassignedEscalationSweep'));
 vi.mock('../../../lib/jobs/tenantPeriodMaintenance', stub('createClientContractLineCyclesForAllTenants', 'createNextTimePeriodForTenant'));
 vi.mock('../../../lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: vi.fn() }));

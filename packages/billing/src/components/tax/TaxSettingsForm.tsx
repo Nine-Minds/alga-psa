@@ -391,7 +391,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
           variant="default"
         >
           {t('clientTaxSettings.createDefaultButton', {
-            defaultValue: 'Create Default Tax Settings'
+            defaultValue: 'Create default tax settings'
           })}
         </Button>
       </div>
@@ -403,7 +403,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
   return (
     <div className="space-y-6">
       <h2 className="text-2xl font-bold">
-        {t('clientTaxSettings.title', { defaultValue: 'Client Tax Settings' })}
+        {t('clientTaxSettings.title', { defaultValue: 'Client tax settings' })}
       </h2>
       <ErrorMessage />
       <SuccessMessage />
@@ -417,7 +417,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
             ) : (
               <ShieldCheck className="h-5 w-5 text-green-500" />
             )}
-            {t('clientTaxSettings.taxExempt.title', { defaultValue: 'Tax Exempt Status' })}
+            {t('clientTaxSettings.taxExempt.title', { defaultValue: 'Tax exempt status' })}
           </CardTitle>
           <CardDescription>
             {t('clientTaxSettings.taxExempt.description', {
@@ -429,7 +429,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium">
-                {t('clientTaxSettings.taxExempt.label', { defaultValue: 'Tax Exempt' })}
+                {t('clientTaxSettings.taxExempt.label', { defaultValue: 'Tax exempt' })}
               </span>
               <Tooltip content={t('clientTaxSettings.taxExempt.tooltip', {
                 defaultValue: 'When enabled, no taxes will be calculated for this client\'s invoices. Changes are logged for audit purposes.'
@@ -441,7 +441,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
               <span className="text-sm text-muted-foreground">
                 {isTaxExempt
                   ? t('clientTaxSettings.taxExempt.status.exempt', { defaultValue: 'Exempt' })
-                  : t('clientTaxSettings.taxExempt.status.notExempt', { defaultValue: 'Not Exempt' })}
+                  : t('clientTaxSettings.taxExempt.status.notExempt', { defaultValue: 'Not exempt' })}
               </span>
               <Switch
                 checked={isTaxExempt}
@@ -455,7 +455,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
             <div className="space-y-2">
               <label htmlFor="tax-exemption-certificate" className="text-sm font-medium">
                 {t('clientTaxSettings.taxExempt.certificate.label', {
-                  defaultValue: 'Tax Exemption Certificate Number'
+                  defaultValue: 'Tax exemption certificate number'
                 })}
               </label>
               <Input
@@ -480,7 +480,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
             <Alert variant="info" showIcon>
               <AlertDescription>
                 <p className="font-medium">
-                  {t('clientTaxSettings.taxExempt.alert.title', { defaultValue: 'Tax Exempt Client' })}
+                  {t('clientTaxSettings.taxExempt.alert.title', { defaultValue: 'Tax exempt client' })}
                 </p>
                 <p className="text-sm mt-1">
                   {t('clientTaxSettings.taxExempt.alert.description', {
@@ -515,7 +515,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
               >
                 {isUpdatingExemptStatus
                   ? t('common:actions.saving')
-                  : t('clientTaxSettings.taxExempt.actions.save', { defaultValue: 'Save Tax Exempt Status' })}
+                  : t('clientTaxSettings.taxExempt.actions.save', { defaultValue: 'Save tax exempt status' })}
               </Button>
             </div>
           )}
@@ -527,7 +527,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
         <Card id="reverse-charge-card">
           <CardHeader>
             <CardTitle>
-              {t('clientTaxSettings.advanced.title', { defaultValue: 'Advanced Tax Options' })}
+              {t('clientTaxSettings.advanced.title', { defaultValue: 'Advanced tax options' })}
             </CardTitle>
             <CardDescription>
               {t('clientTaxSettings.advanced.description', {
@@ -573,7 +573,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
                 <div className="flex items-center gap-2">
                   <label htmlFor="tax-source-override" className="text-sm font-medium">
                     {t('clientTaxSettings.advanced.taxSourceOverride.label', {
-                      defaultValue: 'Tax Source Override'
+                      defaultValue: 'Tax source override'
                     })}
                   </label>
                   <Tooltip content={t('clientTaxSettings.advanced.taxSourceOverride.tooltip', {
@@ -596,19 +596,19 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
                     {
                       value: '',
                       label: t('clientTaxSettings.advanced.taxSourceOverride.options.default', {
-                        defaultValue: 'Use Tenant Default'
+                        defaultValue: 'Use tenant default'
                       })
                     },
                     {
                       value: 'internal',
                       label: t('clientTaxSettings.advanced.taxSourceOverride.options.internal', {
-                        defaultValue: 'AlgaPSA Calculates Tax'
+                        defaultValue: 'AlgaPSA calculates tax'
                       })
                     },
                     {
                       value: 'external',
                       label: t('clientTaxSettings.advanced.taxSourceOverride.options.external', {
-                        defaultValue: 'Accounting Package Calculates Tax'
+                        defaultValue: 'Accounting package calculates tax'
                       })
                     },
                   ]}
@@ -624,14 +624,14 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
                   <span className="font-medium">
                     {effectiveTaxSource === 'internal'
                       ? t('clientTaxSettings.advanced.taxSourceOverride.options.internal', {
-                          defaultValue: 'AlgaPSA Calculates Tax'
+                          defaultValue: 'AlgaPSA calculates tax'
                         })
                       : effectiveTaxSource === 'external'
                         ? t('clientTaxSettings.advanced.taxSourceOverride.options.external', {
-                            defaultValue: 'Accounting Package Calculates Tax'
+                            defaultValue: 'Accounting package calculates tax'
                           })
                         : t('clientTaxSettings.advanced.taxSourceOverride.effective.pendingExternal', {
-                            defaultValue: 'Pending External'
+                            defaultValue: 'Pending external'
                           })}
                   </span>
                   {taxSettings.tax_source_override && (
@@ -683,7 +683,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
             variant="outline"
             disabled={isSubmitting}
           >
-            {t('clientTaxSettings.advanced.actions.reset', { defaultValue: 'Reset Changes' })}
+            {t('clientTaxSettings.advanced.actions.reset', { defaultValue: 'Reset changes' })}
           </Button>
           <Button
             id="update-tax-settings-button"
@@ -693,7 +693,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
           >
             {isSubmitting
               ? t('clientTaxSettings.advanced.actions.updating', { defaultValue: 'Updating...' })
-              : t('clientTaxSettings.advanced.actions.update', { defaultValue: 'Update Tax Settings' })}
+              : t('clientTaxSettings.advanced.actions.update', { defaultValue: 'Update tax settings' })}
           </Button>
         </div>
       </form>

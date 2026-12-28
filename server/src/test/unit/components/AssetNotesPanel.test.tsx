@@ -111,7 +111,7 @@ describe('AssetNotesPanel', () => {
 
     expect(screen.getAllByRole('heading', { name: 'Notes' })).toHaveLength(1);
     const shell = container.querySelector('section#asset-bento-notes');
-    expect(shell).toHaveClass('p-4');
+    expect(shell).toHaveClass('p-tile');
     expect(screen.getByTestId('text-editor')).toHaveClass('min-h-[100px]', 'p-4');
     expect(screen.getByTestId('text-editor').parentElement).toHaveClass(
       '[&_.editor-paper]:p-0',

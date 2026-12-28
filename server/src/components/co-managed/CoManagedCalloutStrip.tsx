@@ -34,12 +34,20 @@ function WorkCallout() {
       <div className="flex flex-1 flex-wrap items-center gap-3">
         {signals.escalatedUnassigned > 0 && (
           <Link id="co-managed-callout-escalated" href={calloutHref('escalated_unassigned')} className="underline-offset-2 hover:underline">
-            {t('coManaged.callout.escalatedUnassigned', { count: signals.escalatedUnassigned, defaultValue: '{{count}} escalated, unassigned' })}
+            {t('coManaged.callout.escalatedUnassigned', {
+              count: signals.escalatedUnassigned,
+              defaultValue_one: '{{count}} escalated ticket, unassigned',
+              defaultValue_other: '{{count}} escalated tickets, unassigned',
+            })}
           </Link>
         )}
         {signals.awaitingReply > 0 && (
           <Link id="co-managed-callout-awaiting" href={calloutHref('awaiting_reply')} className="underline-offset-2 hover:underline">
-            {t('coManaged.callout.awaitingReply', { count: signals.awaitingReply, defaultValue: '{{count}} awaiting your reply' })}
+            {t('coManaged.callout.awaitingReply', {
+              count: signals.awaitingReply,
+              defaultValue_one: '{{count}} ticket awaiting your reply',
+              defaultValue_other: '{{count}} tickets awaiting your reply',
+            })}
           </Link>
         )}
       </div>

@@ -11,7 +11,7 @@ export async function generateMetadata({
   const { definitionId } = await params;
   const { t } = await getServerTranslation(undefined, 'metadata');
   const fallbackTitle = t('msp.serviceRequests.detail.fallbackTitle', {
-    defaultValue: 'Service Request',
+    defaultValue: 'Service request',
   });
 
   try {

@@ -31,7 +31,7 @@ const CSVIntegrationSettings: React.FC = () => {
       <div className="space-y-6" id="csv-integration-no-permission">
         <Card>
           <CardHeader>
-            <CardTitle>{t('integrations.csv.settings.qbo.title', { defaultValue: 'QuickBooks CSV Integration' })}</CardTitle>
+            <CardTitle>{t('integrations.csv.settings.qbo.title', { defaultValue: 'QuickBooks CSV integration' })}</CardTitle>
             <CardDescription>
               {t('integrations.csv.settings.noPermissionDescription', { defaultValue: 'You do not have permission to view or configure accounting integrations.' })}
             </CardDescription>
@@ -48,7 +48,7 @@ const CSVIntegrationSettings: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileSpreadsheet className="h-5 w-5" />
-            {t('integrations.csv.settings.qbo.title', { defaultValue: 'QuickBooks CSV Integration' })}
+            {t('integrations.csv.settings.qbo.title', { defaultValue: 'QuickBooks CSV integration' })}
           </CardTitle>
           <CardDescription>
             {t('integrations.csv.settings.qbo.description', { defaultValue: 'Export invoices to CSV for manual import into QuickBooks, and import tax data from QuickBooks reports.' })}
@@ -64,11 +64,11 @@ const CSVIntegrationSettings: React.FC = () => {
                 <strong>{t('integrations.csv.settings.qbo.bullets.exportLabel', { defaultValue: 'Export' })}</strong>: {t('integrations.csv.settings.qbo.bullets.exportText', { defaultValue: "Generate CSV files compatible with QuickBooks' invoice import feature" })}
               </li>
               <li>
-                <strong>{t('integrations.csv.settings.qbo.bullets.taxImportLabel', { defaultValue: 'Tax Import' })}</strong>: {t('integrations.csv.settings.qbo.bullets.taxImportText', { defaultValue: 'When using external tax calculation, import tax amounts from QuickBooks tax reports' })}
+                <strong>{t('integrations.csv.settings.qbo.bullets.taxImportLabel', { defaultValue: 'Tax import' })}</strong>: {t('integrations.csv.settings.qbo.bullets.taxImportText', { defaultValue: 'When using external tax calculation, import tax amounts from QuickBooks tax reports' })}
               </li>
             </ul>
             <p className="text-xs">
-              {t('integrations.csv.settings.qbo.note', { defaultValue: 'Note: Configure mappings below before exporting. CSV exports and tax imports are managed from Billing → Accounting Exports.' })}
+              {t('integrations.csv.settings.qbo.note', { defaultValue: 'Note: Configure mappings below before exporting. CSV exports and tax imports are managed from Billing → Accounting exports.' })}
             </p>
           </div>
         </CardContent>
@@ -76,7 +76,7 @@ const CSVIntegrationSettings: React.FC = () => {
 
       <Card id="qbcsv-mapping-settings-card">
         <CardHeader>
-          <CardTitle>{t('integrations.csv.settings.qbo.mappings.title', { defaultValue: 'QuickBooks CSV Mappings' })}</CardTitle>
+          <CardTitle>{t('integrations.csv.settings.qbo.mappings.title', { defaultValue: 'QuickBooks CSV mappings' })}</CardTitle>
           <CardDescription>
             {t('integrations.csv.settings.qbo.mappings.description', { defaultValue: 'Map Alga clients, services, tax codes, and payment terms to the identifiers used in your QuickBooks company. These values are used when generating the CSV export.' })}
           </CardDescription>
@@ -98,7 +98,7 @@ const CSVIntegrationSettings: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
-            {t('integrations.csv.settings.exports.title', { defaultValue: 'Accounting Exports' })}
+            {t('integrations.csv.settings.exports.title', { defaultValue: 'Accounting exports' })}
           </CardTitle>
           <CardDescription>
             {t('integrations.csv.settings.exports.description', { defaultValue: 'Create export batches, download CSV files, import tax reports, and review export history.' })}
@@ -110,7 +110,7 @@ const CSVIntegrationSettings: React.FC = () => {
             <AlertDescription>
               {t('integrations.csv.settings.qbo.exports.managedPrefix', { defaultValue: 'Go to' })}{' '}
               <span className="inline-flex items-center rounded-md bg-muted px-2 py-1 text-xs font-mono text-muted-foreground">
-                {t('integrations.csv.settings.exports.path', { defaultValue: 'Billing → Accounting Exports' })}
+                {t('integrations.csv.settings.exports.path', { defaultValue: 'Billing → Accounting exports' })}
               </span>{' '}
               {t('integrations.csv.settings.qbo.exports.managedSuffix', { defaultValue: 'to select invoices, generate QuickBooks CSV exports, import tax reports, and manage batches.' })}
             </AlertDescription>
@@ -120,7 +120,7 @@ const CSVIntegrationSettings: React.FC = () => {
           <CardFooter className="justify-end">
             <Button id="qbcsv-open-accounting-exports" asChild size="lg">
               <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center gap-2">
-                {t('integrations.csv.settings.exports.openButton', { defaultValue: 'Open Accounting Exports' })}
+                {t('integrations.csv.settings.exports.openButton', { defaultValue: 'Open Accounting exports' })}
                 <ExternalLink className="h-4 w-4 opacity-90" />
               </Link>
             </Button>

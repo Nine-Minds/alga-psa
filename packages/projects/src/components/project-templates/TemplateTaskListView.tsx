@@ -531,7 +531,7 @@ export default function TemplateTaskListView({
                 onClick={onAddPhase}
               >
                 <Plus className="h-4 w-4 mr-2" />
-                {t('projectPhases.addPhase', 'Add Phase')}
+                {t('projectPhases.addPhase', 'Add phase')}
               </Button>
             </div>
           </div>
@@ -566,7 +566,7 @@ export default function TemplateTaskListView({
                             <div>
                               <div className="flex items-center gap-3">
                                 <h4 className="font-semibold text-gray-900">
-                                  {phaseGroup.phase.phase_name || t('templates.editor.untitledPhase', 'Untitled Phase')}
+                                  {phaseGroup.phase.phase_name || t('templates.editor.untitledPhase', 'Untitled phase')}
                                 </h4>
                                 <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
                                   {phaseGroup.totalTasks === 1
@@ -620,7 +620,7 @@ export default function TemplateTaskListView({
                                 }}
                               >
                                 <Plus className="h-4 w-4 mr-1" />
-                                {t('projectPhases.addTask', 'Add Task')}
+                                {t('projectPhases.addTask', 'Add task')}
                               </Button>
                             </div>
                           </div>
@@ -790,7 +790,7 @@ export default function TemplateTaskListView({
                                             content={
                                               <div className="text-xs space-y-1 max-w-xs">
                                                 <div className="font-medium text-gray-300 mb-1">
-                                                  {t('projectDetail.checklistItems', 'Checklist Items:')}
+                                                  {t('projectDetail.checklistItems', 'Checklist items:')}
                                                 </div>
                                                 {taskChecklistItems.map((item, i) => (
                                                   <div key={i} className="flex items-center gap-1.5">
@@ -874,7 +874,7 @@ export default function TemplateTaskListView({
                                               content={
                                                 <div className="text-xs space-y-1.5">
                                                   <div className="font-medium text-gray-300 mb-1">
-                                                    {t('templates.editor.additionalAgents', 'Additional Agents:')}
+                                                    {t('templates.editor.additionalAgents', 'Additional agents:')}
                                                   </div>
                                                   {additionalAssignments.map((assignment, i) => {
                                                     const assignmentUser = users.find(u => u.user_id === assignment.user_id);
@@ -943,7 +943,7 @@ export default function TemplateTaskListView({
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => onTaskClick(task)}
-                                        title={t('templates.editor.editTask', 'Edit Task')}
+                                        title={t('templates.editor.editTask', 'Edit task')}
                                       >
                                         <Pencil className="h-3.5 w-3.5" />
                                       </Button>
@@ -952,7 +952,7 @@ export default function TemplateTaskListView({
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => onTaskDelete(task)}
-                                        title={t('templates.editor.deleteTask', 'Delete Task')}
+                                        title={t('templates.editor.deleteTask', 'Delete task')}
                                       >
                                         <Trash2 className="h-3.5 w-3.5 text-destructive" />
                                       </Button>
@@ -981,7 +981,7 @@ export default function TemplateTaskListView({
             onClick={onAddPhase}
           >
             <Plus className="h-4 w-4 mr-2" />
-            {t('projectPhases.addPhase', 'Add Phase')}
+            {t('projectPhases.addPhase', 'Add phase')}
           </Button>
         </div>
       </div>

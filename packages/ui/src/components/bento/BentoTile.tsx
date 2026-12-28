@@ -96,7 +96,7 @@ export function BentoShelfChip({
   return (
     <section
       id={id}
-      className="inline-flex items-center gap-0.5 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pl-2.5 pr-1 h-8 text-xs font-medium text-[rgb(var(--color-text-600))] [&_button]:h-6 [&_button]:min-w-6 [&_button]:px-1"
+      className="inline-flex items-center gap-0.5 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pl-2.5 pr-1 h-8 text-xs font-medium text-[rgb(var(--color-text-600))] [&_button]:h-6 [&_button]:min-h-0 [&_button]:min-w-6 [&_button]:px-1"
     >
       <button
         id={`${id}-open`}
@@ -145,10 +145,10 @@ export function BentoTile({ id, title, icon, action, subtitle, error, className,
     <ReflectionContainer id={id} label={title ?? id} className={`min-w-0 ${className ?? ''}`}>
       <section
         id={id}
-        className={`rounded-lg border p-4 flex flex-col min-w-0 h-full card-elevated ${surfaceClassName ?? 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]'}`}
+        className={`rounded-lg border p-tile flex flex-col min-w-0 h-full card-elevated ${surfaceClassName ?? 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]'}`}
       >
         {title ? (
-          <div className={`flex items-center gap-2 ${collapsed ? '' : 'mb-2'}`}>
+          <div className={`flex min-h-5 items-center gap-2 ${collapsed ? '' : 'mb-tile-head'}`}>
             {icon ? <span className="text-[rgb(var(--color-primary-500))] flex-shrink-0">{icon}</span> : null}
             <h3 className={`text-sm font-semibold text-[rgb(var(--color-text-800))] ${collapsed ? 'flex-shrink-0' : 'truncate'}`}>{title}</h3>
             {collapsed ? (
@@ -158,7 +158,7 @@ export function BentoTile({ id, title, icon, action, subtitle, error, className,
           </div>
         ) : null}
         {subtitle && !collapsed ? (
-          <p className="text-xs text-[rgb(var(--color-text-500))] -mt-1 mb-2">{subtitle}</p>
+          <p className="text-xs text-[rgb(var(--color-text-500))] -mt-1 mb-tile-head">{subtitle}</p>
         ) : null}
         {error ? (
           <div
@@ -178,7 +178,12 @@ export function BentoTile({ id, title, icon, action, subtitle, error, className,
 }
 
 /** Standard quiet empty state used inside tiles. */
-export function BentoTileEmpty({ id, children }: { id: string; children: React.ReactNode }) {
+export function BentoTileEmpty({ id, flush, children }: {
+  id: string;
+  /** No padding of its own: for an empty line under a heading inside a tile. */
+  flush?: boolean;
+  children: React.ReactNode;
+}) {
   const report = useContext(BentoTileEmptyContext);
   useLayoutEffect(() => {
     if (!report) return;
@@ -186,14 +191,15 @@ export function BentoTileEmpty({ id, children }: { id: string; children: React.R
     return () => report(null);
   }, [report, children]);
   return (
-    <p id={id} className="text-sm text-[rgb(var(--color-text-400))] py-1">
+    <p id={id} className={`text-sm text-[rgb(var(--color-text-400))] ${flush ? '' : 'py-1'}`}>
       {children}
     </p>
   );
 }
 
 /**
- * The standard header add-affordance for a tile: a small ghost icon button.
+ * The standard header add-affordance for a tile: a small ghost icon button,
+ * low enough not to stretch the header line it stands in.
  * Give every tile-level "create/attach something here" entry point this shape
  * so the grid reads as one system.
  */
@@ -213,7 +219,7 @@ export function BentoTileAddButton({
   busy?: boolean;
 }) {
   const button = (
-    <Button id={id} size="sm" variant="ghost" onClick={onClick} aria-label={label} title={label} asChild={Boolean(href)} disabled={busy}>
+    <Button id={id} size="xs" variant="ghost" className="w-7 px-0 -my-0.5" onClick={onClick} aria-label={label} title={label} asChild={Boolean(href)} disabled={busy}>
       {busy ? (
         <Spinner size="button" />
       ) : href ? (

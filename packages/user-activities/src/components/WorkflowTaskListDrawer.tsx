@@ -193,13 +193,13 @@ export function WorkflowTaskListDrawer({ onSelectTask }: WorkflowTaskListDrawerP
             <div className="relative">
               <select
                 id="sort-field"
-                className="w-[180px] rounded-md border border-gray-300 bg-white py-2 pl-3 pr-10 text-sm"
+                className="w-[180px] rounded-md border border-gray-300 bg-white h-control pl-3 pr-10 text-sm"
                 value={sortField}
                 onChange={(e) => handleSortFieldChange(e.target.value)}
               >
                 <option value="priority">{t('sections.workflowTasks.listDrawer.sortOptions.priority', { defaultValue: 'Priority' })}</option>
-                <option value="dueDate">{t('sections.workflowTasks.listDrawer.sortOptions.dueDate', { defaultValue: 'Due Date' })}</option>
-                <option value="createdAt">{t('sections.workflowTasks.listDrawer.sortOptions.createdAt', { defaultValue: 'Created Date' })}</option>
+                <option value="dueDate">{t('sections.workflowTasks.listDrawer.sortOptions.dueDate', { defaultValue: 'Due date' })}</option>
+                <option value="createdAt">{t('sections.workflowTasks.listDrawer.sortOptions.createdAt', { defaultValue: 'Created date' })}</option>
                 <option value="title">{t('sections.workflowTasks.listDrawer.sortOptions.title', { defaultValue: 'Title' })}</option>
               </select>
             </div>
