@@ -345,6 +345,15 @@
       "nextInvoice": "Wordt gefactureerd op de volgende factuur",
       "outsideLookback": "Buiten de terugkijkperiode — niet gefactureerd"
     },
+    "inactiveLineWork": {
+      "title": "Niet gefactureerd: werk op inactieve contractregels",
+      "description": "Deze goedgekeurde tijd en dit verbruik zijn nooit gefactureerd en de contractregel is verwijderd of gedeactiveerd. Zolang de regel inactief is, komen ze op geen enkele factuur.",
+      "columns": {
+        "contractLine": "Contractregel",
+        "quantity": "Hoeveelheid"
+      },
+      "hours": "{{hours}} u"
+    },
     "billingProfile": {
       "label": "Facturatieprofiel — {{client}}, factuur {{index}}",
       "automatic": "Het profiel gebruiken dat aan het geselecteerde werk is toegewezen"
@@ -673,7 +682,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Terugkerende serviceperioden",
     "description": "Bekijk de periodieke factuurdekkingsperioden voor een klantcontractregel, los op waarom werk wel of niet moet worden gedaan, en inspecteer de factuurgeschiedenis die is gekoppeld aan factuurdetailrijen.",
     "fields": {
       "scheduleSelect": "Kies een schema",
@@ -768,6 +776,8 @@
       "integrity_repair": "Gerepareerd voor integriteit",
       "invoice_linkage_repair": "Hersteld na correctie van factuurkoppeling",
       "admin_correction": "Administratief gecorrigeerd",
+      "contract_line_inactive": "Contractregel was inactief",
+      "contract_line_fee_discarded": "Bedrag vervallen bij het verwijderen van de contractregel",
       "initial_materialization": "Gegenereerd op basis van broncadans",
       "backfill_materialization": "Gegenereerd tijdens het aanvullen",
       "hourly_usage_arrears_repair": "Omgezet naar facturering achteraf (uur- en verbruiksregels worden achteraf gefactureerd)",
@@ -817,8 +827,6 @@
     }
   },
   "billingCycles": {
-    "title": "Factureringscycli",
-    "tooltip": "Configureer factureringsschema's voor klanten en bekijk een voorbeeld van de factuurvensters die ze creëren voor terugkerende services op basis van klantfrequentie.",
     "description": "Factureringsschema's voor klanten definiëren factuurvensters voor terugkerende regels die factureren volgens het factureringsschema van de klant. Contractverjaardagslijnen kunnen hun eigen cadans volgen en worden hier niet weergegeven.",
     "searchPlaceholder": "Klanten zoeken...",
     "dateRange": "Datumbereik van de factureringscyclus",
@@ -1139,7 +1147,6 @@
     }
   },
   "templates": {
-    "title": "Factuurlay-outs",
     "columns": {
       "templateName": "Sjabloonnaam",
       "type": "Type",
@@ -1316,7 +1323,9 @@
       "notConfigured": "Er is geen e-mailadres geconfigureerd voor deze client.",
       "billingProfile": "Factureringsprofiel",
       "billingProfileNamed": "Factureringsprofiel: {{name}}",
-      "billingProfileDefault": "het standaardprofiel van de klant"
+      "billingProfileDefault": "het standaardprofiel van de klant",
+      "onlyCopies_one": "Geen hoofdontvanger. {{count}} persoon is ingesteld om een kopie te krijgen, maar voor de factuur is eerst een contactpersoon voor facturering of een facturerings-e-mailadres nodig.",
+      "onlyCopies_other": "Geen hoofdontvanger. {{count}} personen zijn ingesteld om een kopie te krijgen, maar voor de factuur is eerst een contactpersoon voor facturering of een facturerings-e-mailadres nodig."
     },
     "fields": {
       "due": "Vervaldatum",
@@ -1461,7 +1470,6 @@
     }
   },
   "hub": {
-    "title": "Facturatie",
     "tabs": {
       "generate": "Genereer",
       "drafts": "Concepten",
@@ -3677,7 +3685,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Document",
     "title": "Indelingen voor {{type}}",
-    "description": "Ontwerp de indelingen waarmee pdf’s en voorbeelden voor {{type}} worden weergegeven.",
     "availableLayouts": "Beschikbare indelingen",
     "actions": {
       "newLayout": "Nieuwe indeling",

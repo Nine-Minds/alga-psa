@@ -28,7 +28,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
@@ -256,84 +264,85 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
         initialTemplateId={selectedTemplateForApply?.template_id}
       />
 
-      <div className="p-6">
-        <PageHeader
-          className="mb-6"
+      <ListPage>
+        <ListPageHeading
           title={t('templates.list.title', 'Project templates')}
           actions={
-            <>
-              <Button
-                id="apply-template"
-                onClick={() => {
-                  setSelectedTemplateForApply(null);
-                  setShowApplyDialog(true);
-                }}
-                variant="outline"
-              >
-                <Play className="h-4 w-4 mr-2" />
-                {t('templates.list.applyTemplate', 'Apply template')}
-              </Button>
-              <Button
-                id="add-template"
-                onClick={() => setShowAddDialog(true)}
-                className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-600 to-[rgb(var(--color-primary-600))] text-white hover:from-blue-700 hover:to-[rgb(var(--color-primary-700))]"
-              >
-                <Wand2 className="h-4 w-4 mr-2" />
-                {t('templates.list.addTemplate', 'Add template')}
-              </Button>
-              <Button
-                id="create-template-from-project"
-                onClick={() => setShowCreateDialog(true)}
-                variant="default"
-              >
-                <Plus className="h-4 w-4" />
-                {t('templates.list.createFromProject', 'Create from project')}
-              </Button>
-            </>
+            <ListPageActions
+              id="project-templates-page"
+              secondary={[
+                {
+                  id: 'apply-template',
+                  icon: Play,
+                  label: t('templates.list.applyTemplate', 'Apply template'),
+                  onSelect: () => {
+                    setSelectedTemplateForApply(null);
+                    setShowApplyDialog(true);
+                  },
+                },
+                {
+                  id: 'create-template-from-project',
+                  icon: Plus,
+                  label: t('templates.list.createFromProject', 'Create from project'),
+                  onSelect: () => setShowCreateDialog(true),
+                },
+              ]}
+              primary={
+                <Button id="add-template" onClick={() => setShowAddDialog(true)}>
+                  <Wand2 className="h-4 w-4 mr-2" />
+                  {t('templates.list.addTemplate', 'Add template')}
+                </Button>
+              }
+            />
           }
         />
 
-      <div className="flex gap-4 mb-6">
-        <div className="w-80">
-          <SearchInput
-            id="search-templates"
-            placeholder={t('templates.list.searchPlaceholder', 'Search templates...')}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onClear={() => setSearchTerm('')}
-            className="w-full h-9 text-sm"
-          />
-        </div>
-        <div className="w-64">
-          <CustomSelect
-            id="category-filter"
-            value={selectedCategory}
-            onValueChange={setSelectedCategory}
-            options={[
-              { value: '', label: t('templates.list.allCategories', 'All categories') },
-              ...categories.map(cat => ({ value: cat, label: cat }))
-            ]}
-            placeholder={t('templates.list.categoryPlaceholder', 'Filter by category')}
-          />
-        </div>
-      </div>
-
-      {loading ? (
-        <div>{t('templates.list.loading', 'Loading...')}</div>
-      ) : (
-        <DataTable
-          id="project-templates-table"
-          persistPageSize={false}
-          data={templates}
-          columns={columns}
-          pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
-        />
-      )}
-      </div>
+        <ListCard>
+          <ListToolbarSurface>
+            <ListToolbarRow>
+              <div className="w-80">
+                <SearchInput
+                  id="search-templates"
+                  placeholder={t('templates.list.searchPlaceholder', 'Search templates...')}
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onClear={() => setSearchTerm('')}
+                  className="w-full text-sm"
+                />
+              </div>
+              <div className="w-64">
+                <CustomSelect
+                  id="category-filter"
+                  value={selectedCategory}
+                  onValueChange={setSelectedCategory}
+                  options={[
+                    { value: '', label: t('templates.list.allCategories', 'All categories') },
+                    ...categories.map(cat => ({ value: cat, label: cat }))
+                  ]}
+                  placeholder={t('templates.list.categoryPlaceholder', 'Filter by category')}
+                />
+              </div>
+            </ListToolbarRow>
+          </ListToolbarSurface>
+          <ListCardBody>
+            {loading ? (
+              <div>{t('templates.list.loading', 'Loading...')}</div>
+            ) : (
+              <DataTable
+                id="project-templates-table"
+                persistPageSize={false}
+                data={templates}
+                columns={columns}
+                pagination={true}
+                currentPage={currentPage}
+                onPageChange={setCurrentPage}
+                pageSize={pageSize}
+                onItemsPerPageChange={handlePageSizeChange}
+              />
+            )}
+          </ListCardBody>
+        </ListCard>
+      </ListPage>
     </>
   );
 }

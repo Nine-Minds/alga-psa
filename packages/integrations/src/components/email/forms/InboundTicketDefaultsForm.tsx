@@ -3,9 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import {
+  SettingsField,
+  SettingsPart,
+  SettingsRow,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { 
@@ -387,12 +392,14 @@ export function InboundTicketDefaultsForm({
 
   if (loadingOptions) {
     return (
-      <div className="flex items-center justify-center p-6">
-        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
-        <span className="ml-2">{t('inboundDefaultsForm.feedback.loading', {
+      <LoadingIndicator
+        className="py-8"
+        layout="stacked"
+        text={t('inboundDefaultsForm.feedback.loading', {
           defaultValue: 'Loading form options...',
-        })}</span>
-      </div>
+        })}
+        spinnerProps={{ size: 'md' }}
+      />
     );
   }
 
@@ -402,7 +409,7 @@ export function InboundTicketDefaultsForm({
   }));
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-field">
       {/* Error Alert */}
       {error && (
         <Alert variant="destructive">
@@ -411,11 +418,16 @@ export function InboundTicketDefaultsForm({
       )}
 
       {/* Basic Information */}
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <Label htmlFor="short_name">{t('inboundDefaultsForm.fields.shortName.label', {
+      <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
+        <SettingsField
+          label={t('inboundDefaultsForm.fields.shortName.label', {
             defaultValue: 'Short name *',
-          })}</Label>
+          })}
+          htmlFor="short_name"
+          help={t('inboundDefaultsForm.fields.shortName.help', {
+            defaultValue: 'Unique identifier (e.g., email-general, support-billing)',
+          })}
+        >
           <Input
             id="short_name"
             value={formData.short_name}
@@ -425,17 +437,14 @@ export function InboundTicketDefaultsForm({
             })}
             required
           />
-          <p className="text-xs text-muted-foreground mt-1">
-            {t('inboundDefaultsForm.fields.shortName.help', {
-              defaultValue: 'Unique identifier (e.g., email-general, support-billing)',
-            })}
-          </p>
-        </div>
+        </SettingsField>
 
-        <div>
-          <Label htmlFor="display_name">{t('inboundDefaultsForm.fields.displayName.label', {
+        <SettingsField
+          label={t('inboundDefaultsForm.fields.displayName.label', {
             defaultValue: 'Display name *',
-          })}</Label>
+          })}
+          htmlFor="display_name"
+        >
           <Input
             id="display_name"
             value={formData.display_name}
@@ -445,13 +454,15 @@ export function InboundTicketDefaultsForm({
             })}
             required
           />
-        </div>
+        </SettingsField>
       </div>
 
-      <div>
-        <Label htmlFor="description">{t('inboundDefaultsForm.fields.description.label', {
+      <SettingsField
+        label={t('inboundDefaultsForm.fields.description.label', {
           defaultValue: 'Description',
-        })}</Label>
+        })}
+        htmlFor="description"
+      >
         <TextArea
           id="description"
           value={formData.description}
@@ -460,32 +471,33 @@ export function InboundTicketDefaultsForm({
             defaultValue: 'Optional description of when these defaults are used',
           })}
           rows={2}
+          wrapperClassName="mb-0"
         />
-      </div>
+      </SettingsField>
 
-      <div className="flex items-center space-x-2">
-        <Switch
-          id="is_active"
-          checked={formData.is_active}
-          onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_active: checked }))}
-        />
-        <Label htmlFor="is_active">{t('inboundDefaultsForm.fields.active.label', {
+      <SettingsSwitchField
+        id="is_active"
+        checked={formData.is_active}
+        onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_active: checked }))}
+        label={t('inboundDefaultsForm.fields.active.label', {
           defaultValue: 'Active',
-        })}</Label>
-      </div>
+        })}
+      />
 
       {/* Ticket Defaults */}
-      <div className="border-t pt-6">
-        <h4 className="text-lg font-medium mb-4">{t('inboundDefaultsForm.section.ticketDefaults', {
+      <SettingsPart
+        title={t('inboundDefaultsForm.section.ticketDefaults', {
           defaultValue: 'Ticket defaults',
-        })}</h4>
-        
-        <div className="grid grid-cols-2 gap-4">
+        })}
+      >
+        <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
           {/* Required Fields */}
-          <div>
-            <Label htmlFor="board_id">{t('inboundDefaultsForm.fields.board.label', {
+          <SettingsField
+            label={t('inboundDefaultsForm.fields.board.label', {
               defaultValue: 'Board *',
-            })}</Label>
+            })}
+            htmlFor="board_id"
+          >
             <CustomSelect
               id="board_id"
               value={formData.board_id}
@@ -500,12 +512,14 @@ export function InboundTicketDefaultsForm({
                 defaultValue: 'Select board',
               })}
             />
-          </div>
+          </SettingsField>
 
-          <div>
-            <Label htmlFor="status_id">{t('inboundDefaultsForm.fields.status.label', {
+          <SettingsField
+            label={t('inboundDefaultsForm.fields.status.label', {
               defaultValue: 'Status *',
-            })}</Label>
+            })}
+            htmlFor="status_id"
+          >
             <CustomSelect
               id="status_id"
               value={formData.status_id}
@@ -531,12 +545,14 @@ export function InboundTicketDefaultsForm({
               }
               disabled={!formData.board_id || loadingStatuses}
             />
-          </div>
+          </SettingsField>
 
-          <div>
-            <Label htmlFor="priority_id">{t('inboundDefaultsForm.fields.priority.label', {
+          <SettingsField
+            label={t('inboundDefaultsForm.fields.priority.label', {
               defaultValue: 'Priority *',
-            })}</Label>
+            })}
+            htmlFor="priority_id"
+          >
             <PrioritySelect
               id="priority_id"
               value={formData.priority_id}
@@ -551,17 +567,22 @@ export function InboundTicketDefaultsForm({
               })}
             />
             {priorityWarning && (
-              <p id="priority-board-mismatch-warning" className="text-xs text-warning mt-1">
+              <p id="priority-board-mismatch-warning" className="mt-help text-sm text-warning">
                 {priorityWarning}
               </p>
             )}
-          </div>
+          </SettingsField>
 
           {/* Optional Fields */}
-          <div>
-            <Label htmlFor="client_id">{t('inboundDefaultsForm.fields.client.label', {
+          <SettingsField
+            label={t('inboundDefaultsForm.fields.client.label', {
               defaultValue: 'Client *',
-            })}</Label>
+            })}
+            htmlFor="client_id"
+            help={t('inboundDefaultsForm.fields.client.help', {
+              defaultValue: 'Required: used as a catch-all when no client can be matched from the email.',
+            })}
+          >
             <ClientPicker
               id="client_id"
               selectedClientId={formData.client_id || null}
@@ -574,17 +595,19 @@ export function InboundTicketDefaultsForm({
                 defaultValue: 'Select client',
               })}
             />
-            <p className="text-xs text-muted-foreground mt-1">
-              {t('inboundDefaultsForm.fields.client.help', {
-                defaultValue: 'Required: used as a catch-all when no client can be matched from the email.',
-              })}
-            </p>
-          </div>
+          </SettingsField>
 
-          <div>
-            <Label htmlFor="category_id">{t('inboundDefaultsForm.fields.category.label', {
+          <SettingsField
+            label={t('inboundDefaultsForm.fields.category.label', {
               defaultValue: 'Category',
-            })}</Label>
+            })}
+            htmlFor="category_id"
+            help={formData.board_id && (fieldOptions.categories || []).filter(c => !c.parent_id && String(c.board_id || '') === String(formData.board_id)).length === 0
+              ? t('inboundDefaultsForm.fields.category.empty', {
+                defaultValue: 'No categories found for the selected board.',
+              })
+              : undefined}
+          >
             <CustomSelect
               id="category_id"
               value={formData.subcategory_id || formData.category_id}
@@ -616,17 +639,17 @@ export function InboundTicketDefaultsForm({
               disabled={!formData.board_id}
               allowClear
             />
-            {formData.board_id && (fieldOptions.categories || []).filter(c => !c.parent_id && String(c.board_id || '') === String(formData.board_id)).length === 0 && (
-              <p className="text-xs text-muted-foreground mt-1">{t('inboundDefaultsForm.fields.category.empty', {
-                defaultValue: 'No categories found for the selected board.',
-              })}</p>
-            )}
-          </div>
+          </SettingsField>
 
-          <div>
-            <Label htmlFor="location_id">{t('inboundDefaultsForm.fields.location.label', {
+          <SettingsField
+            label={t('inboundDefaultsForm.fields.location.label', {
               defaultValue: 'Location',
-            })}</Label>
+            })}
+            htmlFor="location_id"
+            help={t('inboundDefaultsForm.fields.location.help', {
+              defaultValue: 'Only applied when the catch-all client is used (no match case).',
+            })}
+          >
             <CustomSelect
               id="location_id"
               value={formData.location_id}
@@ -644,17 +667,17 @@ export function InboundTicketDefaultsForm({
               disabled={!formData.client_id}
               allowClear
             />
-            <p className="text-xs text-muted-foreground mt-1">
-              {t('inboundDefaultsForm.fields.location.help', {
-                defaultValue: 'Only applied when the catch-all client is used (no match case).',
-              })}
-            </p>
-          </div>
+          </SettingsField>
 
-          <div>
-            <Label htmlFor="entered_by">{t('inboundDefaultsForm.fields.enteredBy.label', {
+          <SettingsField
+            label={t('inboundDefaultsForm.fields.enteredBy.label', {
               defaultValue: 'Entered by',
-            })}</Label>
+            })}
+            htmlFor="entered_by"
+            help={t('inboundDefaultsForm.fields.enteredBy.help', {
+              defaultValue: 'Used only when we cannot match a contact or client. System tickets will show "System" as creator.',
+            })}
+          >
             <UserPicker
               label={undefined}
               value={formData.entered_by || ''}
@@ -667,17 +690,12 @@ export function InboundTicketDefaultsForm({
               userTypeFilter="internal"
               buttonWidth="full"
             />
-            <p className="text-xs text-muted-foreground mt-1">
-              {t('inboundDefaultsForm.fields.enteredBy.help', {
-                defaultValue: 'Used only when we cannot match a contact or client. System tickets will show "System" as creator.',
-              })}
-            </p>
-          </div>
+          </SettingsField>
         </div>
-      </div>
+      </SettingsPart>
 
       {/* Actions */}
-      <div className="flex justify-end gap-3 pt-6 border-t">
+      <SettingsRow>
         <Button id="cancel-button" type="button" variant="outline" onClick={onCancel} disabled={loading}>
           {t('inboundDefaultsForm.actions.cancel', {
             defaultValue: 'Cancel',
@@ -705,7 +723,7 @@ export function InboundTicketDefaultsForm({
               })
           )}
         </Button>
-      </div>
+      </SettingsRow>
     </form>
   );
 }

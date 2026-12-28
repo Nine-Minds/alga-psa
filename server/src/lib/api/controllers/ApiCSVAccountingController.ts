@@ -8,7 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { ApiBaseController } from './ApiBaseController';
-import { runWithTenant } from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { handleApiError, ForbiddenError, NotImplementedError, UnauthorizedError } from '../middleware/apiMiddleware';
 import { BaseService, ListOptions } from './types';
 import { getCSVTaxImportService } from '@alga-psa/integrations/services';
@@ -95,7 +95,7 @@ export class ApiCSVAccountingController extends ApiBaseController {
     try {
       const apiRequest = await this.authenticate(req);
 
-      return await runWithTenant(apiRequest.context.tenant, async () => {
+      return await runWithApiContext(apiRequest.context, async () => {
         await this.authorize(apiRequest, 'export');
 
         const body = await apiRequest.json() as {
@@ -266,7 +266,7 @@ export class ApiCSVAccountingController extends ApiBaseController {
     try {
       const apiRequest = await this.authenticate(req);
 
-      return await runWithTenant(apiRequest.context.tenant, async () => {
+      return await runWithApiContext(apiRequest.context, async () => {
         await this.authorize(apiRequest, 'import');
 
         // Parse multipart form data or JSON body
@@ -385,7 +385,7 @@ export class ApiCSVAccountingController extends ApiBaseController {
     try {
       const apiRequest = await this.authenticate(req);
 
-      return await runWithTenant(apiRequest.context.tenant, async () => {
+      return await runWithApiContext(apiRequest.context, async () => {
         await this.authorize(apiRequest, 'import');
 
         const contentType = req.headers.get('content-type') || '';
@@ -459,7 +459,7 @@ export class ApiCSVAccountingController extends ApiBaseController {
     try {
       const apiRequest = await this.authenticate(req);
 
-      return await runWithTenant(apiRequest.context.tenant, async () => {
+      return await runWithApiContext(apiRequest.context, async () => {
         await this.authorize(apiRequest, 'import');
 
         const url = new URL(apiRequest.url);
@@ -483,7 +483,7 @@ export class ApiCSVAccountingController extends ApiBaseController {
       const apiRequest = await this.authenticate(req);
       apiRequest.params = params;
 
-      return await runWithTenant(apiRequest.context.tenant, async () => {
+      return await runWithApiContext(apiRequest.context, async () => {
         await this.authorize(apiRequest, 'import');
 
         const service = getCSVTaxImportService();

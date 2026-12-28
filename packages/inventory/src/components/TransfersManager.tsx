@@ -9,7 +9,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -433,23 +433,24 @@ export function TransfersManager({
   ];
 
   return (
-    <div className="p-6 space-y-4" id="transfers-page">
-      <PageHeader
+    <ListPage edge="shell" id="transfers-page">
+      <ListPageHeading
         title={t('transfers.title', 'Transfers')}
         actions={
-          <>
-            <Button
-              id="transfers-load-list-button"
-              variant="outline"
-              onClick={openLoadList}
-              disabled={loadListOpening}
-            >
-              {t('transfers.loadList', 'Load list')}
-            </Button>
-            <Button id="transfers-add-button" onClick={openCreate}>
-              {t('transfers.dispatchTransfer', 'Dispatch transfer')}
-            </Button>
-          </>
+          <ListPageActions
+            id="transfers"
+            secondary={[{
+              id: 'transfers-load-list-button',
+              label: t('transfers.loadList', 'Load list'),
+              onSelect: openLoadList,
+              disabled: loadListOpening,
+            }]}
+            primary={
+              <Button id="transfers-add-button" onClick={openCreate}>
+                {t('transfers.dispatchTransfer', 'Dispatch transfer')}
+              </Button>
+            }
+          />
         }
       />
 
@@ -696,6 +697,6 @@ export function TransfersManager({
         confirmLabel={t('transfers.cancelTitle', 'Cancel transfer')}
         cancelLabel={t('transfers.keepTransfer', 'Keep transfer')}
       />
-    </div>
+    </ListPage>
   );
 }

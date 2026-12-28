@@ -7,7 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { Mail } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type {
@@ -187,12 +187,11 @@ export function SequencesView({
   }, [detail]);
 
   return (
-    <div className="p-6">
-      <PageHeader
-        className="mb-4"
+    <ListPage>
+      <ListPageHeading
         title={t('marketing.sequences.title', 'Sequences')}
         actions={
-          <Button id="marketing-sequences-new" type="button" size="sm" onClick={() => setDialogMode('create')}>
+          <Button id="marketing-sequences-new" type="button" onClick={() => setDialogMode('create')}>
             {t('marketing.sequences.new', 'New sequence')}
           </Button>
         }
@@ -214,7 +213,7 @@ export function SequencesView({
         />
       ) : (
         <>
-          <div className="mb-4 max-w-sm">
+          <div className="mb-block max-w-sm">
             <CustomSelect
               id="marketing-sequences-picker"
               label={t('marketing.sequences.pickerLabel', 'Sequence')}
@@ -227,9 +226,9 @@ export function SequencesView({
           {selectedSequence && detail && (
             <>
               {/* Header */}
-              <div className="mb-4 flex items-center">
+              <div className="mb-block flex items-center">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <h2 className="truncate text-base font-semibold text-[rgb(var(--color-text-900))]">
                       {selectedSequence.name}
                     </h2>
@@ -245,7 +244,7 @@ export function SequencesView({
                       : ''}
                   </p>
                 </div>
-                <div className="ml-auto flex flex-shrink-0 items-center gap-2">
+                <div className="ml-auto flex flex-shrink-0 items-center gap-toolbar">
                   <Button
                     id="marketing-sequences-edit"
                     type="button"
@@ -267,8 +266,8 @@ export function SequencesView({
               </div>
 
               {/* Journey cards */}
-              <div className="mb-4 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-                <div className="mb-3 flex items-center">
+              <div className="mb-block rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card">
+                <div className="mb-head flex items-center">
                   <span className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
                     {t('marketing.sequences.journey', 'Journey')}
                   </span>
@@ -302,13 +301,13 @@ export function SequencesView({
                             </div>
                           )}
                           <div
-                            className={`w-56 flex-shrink-0 rounded-md border p-3 ${
+                            className={`w-56 flex-shrink-0 rounded-md border p-tile ${
                               index === 0
                                 ? 'border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))]'
                                 : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]'
                             }`}
                           >
-                            <div className="mb-1 flex items-center gap-1.5">
+                            <div className="mb-label flex items-center gap-label">
                               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[rgb(var(--color-primary-500))] text-[10px] font-semibold text-white">
                                 {step.step_order}
                               </span>
@@ -322,7 +321,7 @@ export function SequencesView({
                             <p className="mt-0.5 line-clamp-2 text-xs text-[rgb(var(--color-text-500))]">
                               {step.body_template}
                             </p>
-                            <div className="mt-2 flex items-center gap-2 text-[10px] text-[rgb(var(--color-text-500))]">
+                            <div className="mt-head flex items-center gap-toolbar text-[10px] text-[rgb(var(--color-text-500))]">
                               <span>
                                 {t('marketing.sequences.stepStats.sent', '{{count}} sent', { count: stats?.sent ?? 0 })}
                               </span>
@@ -343,10 +342,10 @@ export function SequencesView({
                 )}
               </div>
 
-              <div className="flex items-start gap-4">
+              <div className="flex items-start gap-block">
                 {/* Enrollments */}
-                <div className="min-w-0 flex-1 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-                  <div className="mb-2 flex items-center">
+                <div className="min-w-0 flex-1 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card">
+                  <div className="mb-head flex items-center">
                     <span className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
                       {t('marketing.sequences.enrollments.title', 'Enrollments')}
                     </span>
@@ -364,13 +363,13 @@ export function SequencesView({
                 </div>
 
                 {/* Sending + performance rail */}
-                <div className="w-72 flex-shrink-0 space-y-4">
-                  <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-                    <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
+                <div className="w-72 flex-shrink-0 space-y-block">
+                  <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card">
+                    <div className="mb-label text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
                       {t('marketing.sequences.sending.title', 'Sending')}
                     </div>
-                    <div className="space-y-1.5 text-sm">
-                      <div className="flex justify-between gap-2">
+                    <div className="space-y-label text-sm">
+                      <div className="flex justify-between gap-toolbar">
                         <span className="text-[rgb(var(--color-text-500))]">{t('marketing.sequences.sending.from', 'From')}</span>
                         <span className="truncate font-medium text-[rgb(var(--color-text-800))]">
                           {sendingConfig?.fromAddress ?? '—'}
@@ -394,11 +393,11 @@ export function SequencesView({
                       </div>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-                    <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
+                  <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card">
+                    <div className="mb-label text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
                       {t('marketing.sequences.performance.title', 'Performance')}
                     </div>
-                    <div className="space-y-1.5 text-sm">
+                    <div className="space-y-label text-sm">
                       <div className="flex justify-between">
                         <span className="text-[rgb(var(--color-text-500))]">{t('marketing.sequences.performance.openRate', 'Open rate')}</span>
                         <span className="font-medium text-[rgb(var(--color-text-800))]">
@@ -444,6 +443,6 @@ export function SequencesView({
         onClose={() => setEnrollOpen(false)}
         onCompleted={() => void refresh()}
       />
-    </div>
+    </ListPage>
   );
 }

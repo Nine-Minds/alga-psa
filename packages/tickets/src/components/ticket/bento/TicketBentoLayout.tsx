@@ -53,12 +53,14 @@ import { BentoTile, BentoTileAddButton, BentoTileEmpty, BentoTileEmptyScope, Ben
 import { BentoBoard, type BentoBoardTile } from '@alga-psa/ui/components/bento/BentoBoard';
 import { BentoHero } from './BentoHero';
 import { BentoTimelineTile } from './BentoTimelineTile';
+import { TicketConversationNavigator } from '../TicketConversationNavigator';
 import { SlaClocksTile } from './SlaClocksTile';
 import { ScheduledWorkTile, AppointmentRequestsTile, CallsEmailsTile, BillingSummary } from './dataTiles';
 import { TimeLoggedSummary } from './TimeLoggedSummary';
 import { useTeamAvatarUrl } from './useTeamAvatarUrl';
 import { resolveTicketCallPhoneWithSource } from './ticketCallPhone';
 import { formatTicketLocationDisplay } from '../../../lib/formatTicketLocation';
+import { TicketContactGroupField } from '../TicketContactGroupField';
 import type { TicketSlaFields } from './slaClocks';
 import type { TicketLiveConflictState } from '../ticketLiveFields';
 import type { TicketNotificationSuppressionValue } from '../TicketNotificationSuppressionControl';
@@ -225,6 +227,8 @@ export interface TicketBentoLayoutProps {
   onChangeClient?: (clientId: string) => void;
   /** Saves the ticket's location. Enables the inline location picker on the tile. */
   onChangeLocation?: (locationId: string | null) => void;
+  /** Saves the ticket's contact group. The field renders itself away while the client has none. */
+  onChangeContactGroup?: (contactGroupId: string | null) => void;
   /**
    * Saves the ticket's billing profile. The picker renders itself away while
    * the client holds a single profile (decision D6), so wiring this is safe on
@@ -311,7 +315,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   // Screen-declared frozen fields only: live-collaboration conflicts reach BentoHero (liveFrozenFields), never these gates.
   const frozenFieldSet = React.useMemo(() => new Set(resolveTicketFrozenFields(dataSource.screen)), [dataSource.screen]);
   const { getUserAvatarUrlsBatchAction, getTeamAvatarUrlsBatchAction } = dataSource.avatars;
-  const { getClientBillingProfiles, searchClientsForPicker } = dataSource.people;
+  const { getClientBillingProfiles, listTicketContactGroupOptions, searchClientsForPicker } = dataSource.people;
   const loadClientBillingProfiles = (clientId: string) => getClientBillingProfiles(clientId);
   const ticketId = ticket.ticket_id ?? '';
   // Guards against re-entrant add/remove churn on rapid multi-select changes.
@@ -751,6 +755,18 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 />
               </div>
             ) : null}
+            {props.onChangeContactGroup ? (
+              <TicketContactGroupField
+                id={`${id}-contact-group`}
+                clientId={ticket.client_id}
+                boardId={ticket.board_id}
+                value={ticket.contact_group_id}
+                valueName={ticket.contact_group_name}
+                onChange={props.onChangeContactGroup}
+                loadOptions={listTicketContactGroupOptions}
+                disabled={screenReadOnly || frozenFieldSet.has('contact_group_id')}
+              />
+            ) : null}
             {props.client ? (
               <div className="!mt-line pt-line border-t border-[rgb(var(--color-border-100))]">
                 <div className="flex items-center gap-2">
@@ -1176,6 +1192,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               />
             }
           >
+          <TicketConversationNavigator id={`${id}-conversation-navigator`} ticketId={ticketId} readOnly={screenReadOnly}>
           <BentoTimelineTile
             id={`${id}-timeline-tile`}
             ticketId={ticketId}
@@ -1216,6 +1233,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             allowEmailRecipients
             clientId={ticket.client_id ?? null}
           />
+          </TicketConversationNavigator>
           </Suspense>
         }
       />

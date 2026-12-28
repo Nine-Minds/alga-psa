@@ -11,7 +11,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import DataTableSkeleton from '@alga-psa/ui/components/skeletons/DataTableSkeleton';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { listRecurringTicketDefinitions } from '../../actions/recurringTicketActions';
 import type { RecurringDefinitionListItem } from '../../lib/recurring/types';
@@ -98,8 +98,8 @@ export function RecurringTicketsPage() {
   }, [t, i18n.language]);
 
   return (
-    <div id="recurring-tickets-page" className="space-y-4 p-6">
-      <PageHeader
+    <ListPage id="recurring-tickets-page">
+      <ListPageHeading
         title={t('recurring.list.title', 'Recurring tickets')}
         actions={
           <>
@@ -123,38 +123,40 @@ export function RecurringTicketsPage() {
         }
       />
 
-      {error && <Alert id="recurring-tickets-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      <div className="space-y-head">
+        {error && <Alert id="recurring-tickets-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
-      {loading ? (
-        <DataTableSkeleton
-          id="recurring-tickets-loading"
-          label={t('recurring.loading', 'Loading…')}
-          columnWidths={SKELETON_CELLS}
-        />
-      ) : (
-        <>
-          <DataTable
-            id="recurring-tickets-table"
-            data={items}
-            columns={columns}
-            pagination
-            onRowClick={(row) => router.push(`/msp/tickets/recurring/${row.definition_id}`)}
+        {loading ? (
+          <DataTableSkeleton
+            id="recurring-tickets-loading"
+            label={t('recurring.loading', 'Loading…')}
+            columnWidths={SKELETON_CELLS}
           />
-          {!error && items.length === 0 && (
-            <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-              <p id="recurring-tickets-empty" className="max-w-md text-sm text-[rgb(var(--color-text-500))]">
-                {t('recurring.list.empty', 'No recurring tickets here yet.')}
-              </p>
-              {permissions.create && (
-                <Button id="recurring-tickets-empty-new" type="button" onClick={openNew}>
-                  {t('recurring.list.new', 'New recurring ticket')}
-                </Button>
-              )}
-            </div>
-          )}
-        </>
-      )}
-    </div>
+        ) : (
+          <>
+            <DataTable
+              id="recurring-tickets-table"
+              data={items}
+              columns={columns}
+              pagination
+              onRowClick={(row) => router.push(`/msp/tickets/recurring/${row.definition_id}`)}
+            />
+            {!error && items.length === 0 && (
+              <div className="flex flex-col items-center gap-block p-card text-center">
+                <p id="recurring-tickets-empty" className="max-w-md text-sm text-[rgb(var(--color-text-500))]">
+                  {t('recurring.list.empty', 'No recurring tickets here yet.')}
+                </p>
+                {permissions.create && (
+                  <Button id="recurring-tickets-empty-new" type="button" onClick={openNew}>
+                    {t('recurring.list.new', 'New recurring ticket')}
+                  </Button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </ListPage>
   );
 }
 

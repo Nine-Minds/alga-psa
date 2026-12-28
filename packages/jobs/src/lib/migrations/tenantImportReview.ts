@@ -118,16 +118,22 @@ Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'replaces' | 'rolesCh
       ['invoice_layouts', 'invoice_templates', 'name', (row: Record<string, unknown>) => row.name],
       ['quote_layouts', 'quote_document_templates', 'name', (row: Record<string, unknown>) => row.name],
       ['discounts', 'discounts', 'discount_name', (row: Record<string, unknown>) => row.name],
+      ['contract_templates', 'contract_templates', 'template_name', (row: Record<string, unknown>) => row.name],
+      ['contract_line_presets', 'contract_line_presets', 'preset_name', (row: Record<string, unknown>) => row.name],
+      ['marketplace_pricing_policies', 'marketplace_pricing_policies', 'policy_name', (row: Record<string, unknown>) => row.name],
     ] as const) {
+      if (!await knex.schema.hasTable(table)) continue;
       const here = new Set((await own.table(table).pluck(column)).map(folded).filter(Boolean));
       if (!here.size) continue;
+      // A policy with the key of one that is here gets another key.
+      const keys = new Set(entity === 'marketplace_pricing_policies' ? await own.table(table).pluck('policy_key') : []);
       // The product's own service is one row on both sides, not two.
       here.delete('miscellaneous / one-time charge');
       const names = new Set<string>();
       let count = 0;
       for (const row of rows(entity)) {
         const packaged = name(row);
-        if (!here.has(folded(packaged)) || becomesOne.has(`${entity}:${row.package_record_id}`)) continue;
+        if (!(here.has(folded(packaged)) || keys.has(row.key)) || becomesOne.has(`${entity}:${row.package_record_id}`)) continue;
         count += 1;
         if (names.size < NAMED) names.add(String(packaged));
       }

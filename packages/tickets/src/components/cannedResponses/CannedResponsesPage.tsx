@@ -20,7 +20,14 @@ import {
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import DataTableSkeleton from '@alga-psa/ui/components/skeletons/DataTableSkeleton';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   deleteCannedResponse,
@@ -229,8 +236,8 @@ export function CannedResponsesPage() {
   const openNew = () => router.push('/msp/tickets/canned-responses/new');
 
   return (
-    <div id="canned-responses-page" className="space-y-4 p-6">
-      <PageHeader
+    <ListPage id="canned-responses-page">
+      <ListPageHeading
         title={t('cannedResponses.list.title', 'Canned responses')}
         actions={
           <>
@@ -249,66 +256,71 @@ export function CannedResponsesPage() {
         }
       />
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-full max-w-sm">
-          <SearchInput
-            id="canned-responses-search"
-            className="w-full"
-            value={searchText}
-            onChange={(event) => setSearchText(event.target.value)}
-            onClear={() => setSearchText('')}
-            placeholder={t('cannedResponses.list.searchPlaceholder', 'Search name, category or text…')}
-            aria-label={t('cannedResponses.list.searchLabel', 'Search canned responses')}
-          />
-        </div>
-        <div className="w-56">
-          <CustomSelect
-            id="canned-responses-category-filter"
-            value={category}
-            onValueChange={setCategory}
-            options={[
-              { value: ALL, label: t('cannedResponses.list.allCategories', 'All categories') },
-              ...categories.map((name) => ({ value: name, label: name })),
-            ]}
-          />
-        </div>
-      </div>
-
-      {error && <Alert id="canned-responses-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-
-      {loading ? (
-        <DataTableSkeleton
-          id="canned-responses-loading"
-          label={t('cannedResponses.loading', 'Loading…')}
-          columnWidths={SKELETON_CELLS}
-        />
-      ) : (
-        <>
-          <DataTable
-            id="canned-responses-table"
-            data={items}
-            columns={columns}
-            pagination
-            onRowClick={permissions.update || permissions.read
-              ? (row) => router.push(`/msp/tickets/canned-responses/${row.canned_response_id}`)
-              : undefined}
-          />
-          {!error && items.length === 0 && (
-            <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-              <p id="canned-responses-empty" className="max-w-md text-sm text-[rgb(var(--color-text-500))]">
-                {query || category !== ALL
-                  ? t('cannedResponses.list.noResults', 'No canned responses match your filters.')
-                  : t('cannedResponses.list.empty', 'No canned responses yet. Create one to reuse it in ticket replies.')}
-              </p>
-              {permissions.create && !query && category === ALL && (
-                <Button id="canned-responses-empty-new" type="button" onClick={openNew}>
-                  {t('cannedResponses.list.new', 'New canned response')}
-                </Button>
-              )}
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
+            <div className="w-full max-w-sm">
+              <SearchInput
+                id="canned-responses-search"
+                className="w-full"
+                value={searchText}
+                onChange={(event) => setSearchText(event.target.value)}
+                onClear={() => setSearchText('')}
+                placeholder={t('cannedResponses.list.searchPlaceholder', 'Search name, category or text…')}
+                aria-label={t('cannedResponses.list.searchLabel', 'Search canned responses')}
+              />
             </div>
+            <div className="w-56">
+              <CustomSelect
+                id="canned-responses-category-filter"
+                value={category}
+                onValueChange={setCategory}
+                options={[
+                  { value: ALL, label: t('cannedResponses.list.allCategories', 'All categories') },
+                  ...categories.map((name) => ({ value: name, label: name })),
+                ]}
+              />
+            </div>
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          {error && <Alert id="canned-responses-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+
+          {loading ? (
+            <DataTableSkeleton
+              id="canned-responses-loading"
+              label={t('cannedResponses.loading', 'Loading…')}
+              columnWidths={SKELETON_CELLS}
+            />
+          ) : (
+            <>
+              <DataTable
+                id="canned-responses-table"
+                data={items}
+                columns={columns}
+                pagination
+                onRowClick={permissions.update || permissions.read
+                  ? (row) => router.push(`/msp/tickets/canned-responses/${row.canned_response_id}`)
+                  : undefined}
+              />
+              {!error && items.length === 0 && (
+                <div className="flex flex-col items-center gap-block p-card text-center">
+                  <p id="canned-responses-empty" className="max-w-md text-sm text-[rgb(var(--color-text-500))]">
+                    {query || category !== ALL
+                      ? t('cannedResponses.list.noResults', 'No canned responses match your filters.')
+                      : t('cannedResponses.list.empty', 'No canned responses yet. Create one to reuse it in ticket replies.')}
+                  </p>
+                  {permissions.create && !query && category === ALL && (
+                    <Button id="canned-responses-empty-new" type="button" onClick={openNew}>
+                      {t('cannedResponses.list.new', 'New canned response')}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </>
           )}
-        </>
-      )}
+        </ListCardBody>
+      </ListCard>
 
       <ConfirmationDialog
         id="canned-responses-delete-dialog"
@@ -322,7 +334,7 @@ export function CannedResponsesPage() {
         confirmLabel={t('cannedResponses.actions.delete', 'Delete')}
         cancelLabel={t('cannedResponses.actions.cancel', 'Cancel')}
       />
-    </div>
+    </ListPage>
   );
 }
 

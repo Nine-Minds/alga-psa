@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Klanttevredenheidsenquêtes",
-    "description": "Bewaak de kwaliteit van reacties, analyseer tevredenheidstrends en volg feedback op.",
-    "badge": "Tevredenheidsinzichten",
     "nav": {
       "dashboard": "Dashboard",
       "responses": "Reacties",
@@ -269,7 +267,6 @@
       }
     },
     "page": {
-      "filterTitle": "Reacties filteren",
       "loading": "Reacties vernieuwen...",
       "error": "Kan enquêtereacties niet laden. Probeer het opnieuw.",
       "pageSizeOptions": {

@@ -345,6 +345,15 @@
       "nextInvoice": "Verrà fatturato nella prossima fattura",
       "outsideLookback": "Oltre il periodo di retrospettiva — non fatturato"
     },
+    "inactiveLineWork": {
+      "title": "Non fatturato: lavoro su linee contrattuali inattive",
+      "description": "Questo tempo e questo utilizzo approvati non sono mai stati fatturati e la loro linea contrattuale è stata rimossa o disattivata. Nessuna fattura li includerà finché la linea è inattiva.",
+      "columns": {
+        "contractLine": "Linea contrattuale",
+        "quantity": "Quantità"
+      },
+      "hours": "{{hours}} h"
+    },
     "billingProfile": {
       "label": "Profilo di fatturazione — {{client}}, fattura {{index}}",
       "automatic": "Usa il profilo assegnato al lavoro selezionato"
@@ -673,7 +682,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Periodi di servizio ricorrenti",
     "description": "Esamina le finestre ricorrenti di copertura delle fatture per una riga di contratto del cliente, risolvi i problemi relativi al motivo per cui il lavoro è o non è dovuto e controlla la cronologia fatturata collegata alle righe dei dettagli della fattura.",
     "fields": {
       "scheduleSelect": "Scegli un programma",
@@ -768,6 +776,8 @@
       "integrity_repair": "Riparato per integrità",
       "invoice_linkage_repair": "Riparato dopo la correzione del collegamento della fattura",
       "admin_correction": "Corretto amministrativamente",
+      "contract_line_inactive": "La riga di contratto era inattiva",
+      "contract_line_fee_discarded": "Importo annullato alla rimozione della riga di contratto",
       "initial_materialization": "Generato dalla cadenza della sorgente",
       "backfill_materialization": "Generato durante il riempimento",
       "hourly_usage_arrears_repair": "Passato alla fatturazione posticipata (le linee a ore e a consumo si fatturano in via posticipata)",
@@ -817,8 +827,6 @@
     }
   },
   "billingCycles": {
-    "title": "Cicli di fatturazione",
-    "tooltip": "Configura le pianificazioni di fatturazione dei clienti e visualizza in anteprima le finestre di fatturazione create per i servizi ricorrenti in base alla cadenza del cliente.",
     "description": "Le pianificazioni di fatturazione cliente definiscono le finestre di fatturazione per le righe ricorrenti che fatturano in base alla pianificazione di fatturazione cliente. Le linee contratto-anniversario possono seguire la propria cadenza e non sono qui previste in anteprima.",
     "searchPlaceholder": "Cerca clienti...",
     "dateRange": "Intervallo di date del ciclo di fatturazione",
@@ -1139,7 +1147,6 @@
     }
   },
   "templates": {
-    "title": "Layout fattura",
     "columns": {
       "templateName": "Nome del modello",
       "type": "Tipo",
@@ -1316,7 +1323,9 @@
       "notConfigured": "Nessun indirizzo email è configurato per questo client.",
       "billingProfile": "Profilo di fatturazione",
       "billingProfileNamed": "Profilo di fatturazione: {{name}}",
-      "billingProfileDefault": "il profilo predefinito del cliente"
+      "billingProfileDefault": "il profilo predefinito del cliente",
+      "onlyCopies_one": "Nessun destinatario principale. {{count}} persona deve ricevere una copia, ma per la fattura serve prima un contatto per la fatturazione o un'e-mail di fatturazione.",
+      "onlyCopies_other": "Nessun destinatario principale. {{count}} persone devono ricevere una copia, ma per la fattura serve prima un contatto per la fatturazione o un'e-mail di fatturazione."
     },
     "fields": {
       "due": "Scadenza",
@@ -1461,7 +1470,6 @@
     }
   },
   "hub": {
-    "title": "Fatturazione",
     "tabs": {
       "generate": "Generare",
       "drafts": "Bozze",
@@ -3677,7 +3685,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Documento",
     "title": "Layout per {{type}}",
-    "description": "Progetta i layout usati per generare i PDF e le anteprime di {{type}}.",
     "availableLayouts": "Layout disponibili",
     "actions": {
       "newLayout": "Nuovo layout",

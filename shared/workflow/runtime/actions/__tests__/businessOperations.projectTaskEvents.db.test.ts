@@ -6,6 +6,7 @@ import { withTransaction } from '@alga-psa/db';
 import { createTestDbConnection } from './_dbTestUtils';
 import {
   createProjectTaskEventWorld,
+  seedChecklist,
   seedProjectTask,
   seedTaskTimeEntry,
   type ProjectTaskEventWorld,
@@ -142,6 +143,20 @@ describe('project task events from workflow actions', () => {
     expect(types()).toEqual(['PROJECT_TASK_CREATED', 'PROJECT_TASK_ASSIGNED']);
     expect(events[0].payload).toMatchObject({ taskId: result.task_id, title: 'Paint the roses (Copy)' });
     expect(await stored(result.task_id)).toMatchObject({ wbs_code: '1.2.1', order_key: 'a0' });
+  });
+
+  it('duplicate_task announces the copied checklist once, as items of the copy', async () => {
+    const taskId = await seedProjectTask(db, world);
+    const sourceIds = await seedChecklist(db, world, taskId, [{ item_name: 'Buy paint', completed: true }, { item_name: 'Buy brushes' }]);
+    const result = await run('projects.duplicate_task', { source_task_id: taskId, target_phase_id: world.phaseB, copy_checklist: true });
+    expect(result.copied_checklist_count).toBe(2);
+    expect(types()).toEqual(['PROJECT_TASK_CREATED', 'PROJECT_TASK_CHECKLIST_UPDATED']);
+    const copies = await db('task_checklist_items').where({ tenant: world.tenant, task_id: result.task_id }).orderBy('order_number');
+    expect(copies).toMatchObject([{ item_name: 'Buy paint', completed: true }, { item_name: 'Buy brushes', completed: false }]);
+    const { added, ...rest } = events[1].payload.checklist;
+    expect([...added].sort()).toEqual(copies.map((item) => item.checklist_item_id).sort());
+    expect(rest).toEqual({ changed: [], completed: [], removed: [] });
+    expect(added).not.toEqual(expect.arrayContaining([sourceIds[0]]));
   });
 
   it('delete_task, delete_phase and delete announce every task they remove', async () => {
