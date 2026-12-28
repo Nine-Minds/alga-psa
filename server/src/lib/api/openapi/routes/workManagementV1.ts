@@ -20,6 +20,11 @@ import {
   updateTimePeriodSchema,
 } from '../../schemas/timeSheet';
 import { createTicketMaterialSchema, ticketMaterialResponseSchema } from '../../schemas/ticket';
+import {
+  createTicketConversationSchema, postTicketConversationMessageSchema,
+  ticketConversationDetailSchema, ticketConversationParams, ticketConversationPublicationSchema,
+  ticketConversationSchema, ticketConversationTicketParams,
+} from '../../schemas/ticketConversation';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 import {
   recurringSchedulePreviewInputSchema,
@@ -1293,6 +1298,95 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     500: { description: 'Unexpected controller/service failure.', schema: ApiError },
   });
   const ticketExt = (action: string) => ({ 'x-tenant-scoped': true, 'x-rbac-resource': 'ticket', 'x-rbac-action': action });
+
+  const conversationsPath = '/api/v1/tickets/{id}/conversations';
+  const conversationPath = `${conversationsPath}/{conversationId}`;
+  const conversationResponses = (closedOrMissing: string) => ({
+    400: { description: 'Invalid parameters or request, or the requested kind cannot be created or posted to.', schema: ApiError },
+    401: { description: 'API key missing or invalid.', schema: ApiError },
+    403: { description: 'The caller lacks permission for this operation or audience.', schema: ApiError },
+    404: { description: closedOrMissing, schema: ApiError },
+    429: { description: 'API rate limit exceeded.', schema: ApiError },
+    500: { description: 'Unexpected controller or service failure.', schema: ApiError },
+  });
+  const operationConflict = { description: 'The operation ID was already used for a different request.', schema: ApiError };
+  const closedOrMissing = 'Ticket conversations are closed, or the requested record is unavailable to the caller.';
+
+  registry.registerRoute({
+    method: 'get', path: conversationsPath, operationId: 'listTicketConversations',
+    summary: 'List named ticket conversations',
+    description: 'Returns the named conversations visible to the key owner, oldest first. Requires ticket:read to see any conversations. An admitted tenant can list before its first creation. A participating tenant can list after the rollout flag is disabled. The kill switch closes the endpoint.',
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: ticketConversationTicketParams },
+    responses: {
+      ...conversationResponses('Ticket conversations are closed.'),
+      200: {
+        description: 'Visible conversations.',
+        schema: registry.registerSchema('WorkV1TicketConversationListResponse', zOpenApi.object({ data: zOpenApi.array(ticketConversationSchema) })),
+      },
+    },
+    extensions: ticketExt('read'),
+    edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post', path: conversationsPath, operationId: 'createTicketConversation',
+    summary: 'Create an internal ticket conversation',
+    description: 'Creates a named internal conversation when the ticket-conversations capability admits creation. Requires ticket:read and ticket:update. Retrying the same request with the same creationOperationId returns the original conversation. The kill switch closes the endpoint.',
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: {
+      params: ticketConversationTicketParams,
+      body: { schema: registry.registerSchema('WorkV1CreateTicketConversationBody', createTicketConversationSchema), required: true },
+    },
+    responses: {
+      ...conversationResponses(closedOrMissing),
+      201: {
+        description: 'Created conversation.',
+        schema: registry.registerSchema('WorkV1TicketConversationResponse', zOpenApi.object({ data: ticketConversationSchema })),
+      },
+      409: operationConflict,
+    },
+    extensions: { ...ticketExt('update'), 'x-rbac-additional-required': 'ticket:read' },
+    edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'get', path: conversationPath, operationId: 'getTicketConversation',
+    summary: 'Read a named ticket conversation',
+    description: 'Returns conversation metadata and published internal messages in chronological order. Requires ticket:read and access to the conversation audience. A participating tenant retains access after the rollout flag is disabled. The kill switch closes the endpoint.',
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: ticketConversationParams },
+    responses: {
+      ...conversationResponses(closedOrMissing),
+      200: {
+        description: 'Conversation and its published messages.',
+        schema: registry.registerSchema('WorkV1TicketConversationDetailResponse', zOpenApi.object({ data: ticketConversationDetailSchema })),
+      },
+    },
+    extensions: ticketExt('read'),
+    edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post', path: `${conversationPath}/messages`, operationId: 'postTicketConversationMessage',
+    summary: 'Post a message or reply to an internal ticket conversation',
+    description: 'Publishes an internal message or replies to a published message in the same conversation. Requires ticket:read, ticket:update, and access to the conversation audience. Retrying the same request with the same operationId returns the original publication. A participating tenant can post after the rollout flag is disabled. The kill switch closes the endpoint.',
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: {
+      params: ticketConversationParams,
+      body: { schema: registry.registerSchema('WorkV1PostTicketConversationMessageBody', postTicketConversationMessageSchema), required: true },
+    },
+    responses: {
+      ...conversationResponses(closedOrMissing),
+      201: {
+        description: 'Published comment and thread IDs.',
+        schema: registry.registerSchema('WorkV1TicketConversationPublicationResponse', zOpenApi.object({ data: ticketConversationPublicationSchema })),
+      },
+      409: operationConflict,
+    },
+    extensions: { ...ticketExt('update'), 'x-rbac-additional-required': 'ticket:read' },
+    edition: 'both',
+  });
 
   registry.registerRoute({
     method: 'get', path: '/api/v1/tickets/from-asset',
