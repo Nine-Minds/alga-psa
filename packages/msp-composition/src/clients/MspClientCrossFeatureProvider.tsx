@@ -25,6 +25,7 @@ import { renderQuickAddAssetPicker } from '../tickets/renderQuickAddAssetPicker'
 import { getTicketFormOptions } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { useTicketDetailsDrawer } from './useTicketDetailsDrawer';
 import { useOpportunityDetailsDrawer } from './useOpportunityDetailsDrawer';
+import { previewClientCadenceChange } from '@alga-psa/billing/actions/billingScheduleActions';
 import { getSlaPolicies } from '@alga-psa/sla/actions/slaActions';
 import { ForceModalContext } from '@alga-psa/ui/components/ModalityContext';
 import { getTeamsMeetingCapability } from '@alga-psa/scheduling/actions/appointmentRequestManagementActions';
@@ -258,6 +259,7 @@ export function MspClientCrossFeatureProvider({
       renderHourBlocksSection,
       renderClientOpportunities,
       renderClientBillingProfileSpend,
+      previewClientCadenceChange,
       renderClientUnresolvedChargeReview,
       renderClientTickets,
       renderClientRecurringTickets,

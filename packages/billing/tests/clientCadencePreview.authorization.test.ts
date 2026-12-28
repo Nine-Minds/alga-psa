@@ -29,15 +29,12 @@ vi.mock('@alga-psa/shared/billingClients', () => ({
 vi.mock('@shared/billingClients/prepaidBalanceAlertSettings', () => ({}));
 
 import { previewClientCadenceChange } from '../src/actions/billingScheduleActions';
-import { previewClientCadenceChangeAsync } from '../../clients/src/lib/billingHelpers';
 
 const input = { clientId: 'client-1', billingCycle: 'quarterly' as const, anchor: {} };
-const rateImpact = { clientCadenceLineCount: 4, exampleLinePeriodCents: 90000 };
+const rateImpact = { lineValues: [], requiresAcknowledgement: false };
 
-describe.each([
-  { name: 'billing schedule action', preview: previewClientCadenceChange, throws: false },
-  { name: 'clients helper', preview: previewClientCadenceChangeAsync, throws: true },
-])('$name cadence preview authorization', ({ preview, throws }) => {
+describe('billing schedule action cadence preview authorization', () => {
+  const preview = previewClientCadenceChange;
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.user.user_type = 'internal';
@@ -52,13 +49,9 @@ describe.each([
   });
 
   async function expectDenied() {
-    if (throws) {
-      await expect(preview(input)).rejects.toThrow('Permission denied:');
-    } else {
-      const result = await preview(input);
-      expect(result).toHaveProperty('permissionError');
-      expect(result).not.toHaveProperty('exampleLinePeriodCents');
-    }
+    const result = await preview(input);
+    expect(result).toHaveProperty('permissionError');
+    expect(result).not.toHaveProperty('lineValues');
     expect(mocks.transaction).not.toHaveBeenCalled();
     expect(mocks.preview).not.toHaveBeenCalled();
   }
@@ -95,6 +88,6 @@ describe.each([
     expect(mocks.preview).toHaveBeenCalledWith({}, {
       tenant: 'tenant-1', clientId: input.clientId, billingCycle: input.billingCycle,
       anchor: expect.any(Object),
-    });
+    }, expect.any(Function));
   });
 });

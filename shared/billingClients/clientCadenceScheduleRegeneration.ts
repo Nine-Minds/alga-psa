@@ -11,6 +11,7 @@ import type {
 } from '@alga-psa/types';
 import {
   ensureUtcMidnightIsoDate,
+  getBillingPeriodForDate,
   type NormalizedBillingCycleAnchorSettings,
 } from './billingCycleAnchors';
 import { materializeClientCadenceServicePeriods } from './materializeClientCadenceServicePeriods';
@@ -25,7 +26,7 @@ import {
   type IRecurringServicePeriodBackfillPlan,
 } from './backfillRecurringServicePeriods';
 import { contractLineRecurringStreams, streamForChargeFamily } from './contractLineTimingRule';
-import { getClientCadenceRateImpact } from './clientCadenceLineFrequency';
+import type { ClientCadenceLineValue } from './clientCadencePeriodValue';
 
 type ClientCadenceRecurringObligationRow = {
   client_contract_line_id: string;
@@ -647,45 +648,51 @@ export type ClientCadenceChangePreview = {
   regenerationStart: ISO8601String | null;
   billedPeriodsInRange: boolean;
   affectedScheduleKeys: string[];
-  /**
-   * Contract lines that invoice on this client's billing schedule AND carry a
-   * per-period rate. Their rate does NOT scale with the cycle, so this is how
-   * many lines change what they bill per month.
-   *
-   * Includes cadence-issued prepaid blocks on Hourly lines. Consumption-only
-   * hourly/usage rates are not per-period fees and do not enter this count, and
-   * neither does dormant configuration: only lines the engine considers live
-   * (assignment, contract and line active) will charge anything per period.
-   */
-  clientCadenceLineCount: number;
-  /** An example of the non-scaling per-period rate, for the confirmation copy. */
-  exampleLinePeriodCents: number | null;
+  lineValues: ClientCadenceLineValue[];
+  requiresAcknowledgement: boolean;
 };
 
-/**
- * Dry-run impact of changing a client's cadence: how many unbilled service
- * periods would be regenerated, across how many lines, from what date, whether
- * billed periods sit in the affected range, and how many contract lines bill per
- * client period (their rate does not scale with the cycle). Writes nothing.
- */
+export type ClientCadenceValueProjectionInput = {
+  current: Pick<Awaited<ReturnType<typeof getClientBillingCycleAnchor>>, 'billingCycle' | 'anchor'>;
+  proposed: ClientCadenceScheduleChangeParams;
+  transitionRecords: IRecurringServicePeriodRecord[];
+};
+
+/** Dry-run the existing regeneration plan and attach the billing caller's read-only projection. */
 export async function previewClientCadenceScheduleChange(
   trx: Knex.Transaction,
   params: ClientCadenceScheduleChangeParams,
+  projectValues: (input: ClientCadenceValueProjectionInput) => Promise<ClientCadenceLineValue[]>,
 ): Promise<ClientCadenceChangePreview> {
   const { billedBoundaryEnd, obligationPlans } = await computeClientCadenceRegeneration(trx, params);
 
   let unbilledPeriodsToRegenerate = 0;
-  let linesAffected = 0;
+  const affectedLineIds = new Set<string>();
   let regenerationStart: ISO8601String | null = null;
   const affectedScheduleKeys = new Set<string>();
+  const transitionRecords: IRecurringServicePeriodRecord[] = [];
 
   for (const obligationPlan of obligationPlans) {
-    const inserts =
-      obligationPlan.plan.backfilledRecords.length + obligationPlan.plan.realignedRecords.length;
+    const insertedRecords = [
+      ...obligationPlan.plan.backfilledRecords,
+      ...obligationPlan.plan.realignedRecords,
+    ];
+    const inserts = insertedRecords.length;
+    for (const record of insertedRecords) {
+      const { start, end } = record.servicePeriod;
+      const fullPeriod = getBillingPeriodForDate(start, params.billingCycle, params.anchor);
+      if (compareIsoDateOnly(start, fullPeriod.periodStartDate) !== 0
+        || compareIsoDateOnly(end, fullPeriod.periodEndDate) !== 0
+        || record.activityWindow
+        || record.timingMetadata?.renewal_proration_start
+        || record.timingMetadata?.renewal_proration_end) {
+        transitionRecords.push(record);
+      }
+    }
     const changed = inserts + obligationPlan.plan.supersededRecords.length;
 
     if (changed > 0) {
-      linesAffected += 1;
+      affectedLineIds.add(obligationPlan.obligationId);
       affectedScheduleKeys.add(obligationPlan.scheduleKey);
     }
     unbilledPeriodsToRegenerate += inserts;
@@ -698,19 +705,18 @@ export async function previewClientCadenceScheduleChange(
     }
   }
 
-  const rateImpact = await getClientCadenceRateImpact(trx, {
-    tenant: params.tenant,
-    clientId: params.clientId,
-  });
+  const current = await getClientBillingCycleAnchor(trx, params.tenant, params.clientId);
+  const lineValues = await projectValues({ current, proposed: params, transitionRecords });
 
   return {
     billingCycle: params.billingCycle,
     unbilledPeriodsToRegenerate,
-    linesAffected,
+    linesAffected: affectedLineIds.size,
     regenerationStart,
     billedPeriodsInRange: billedBoundaryEnd != null,
     affectedScheduleKeys: [...affectedScheduleKeys],
-    ...rateImpact,
+    lineValues,
+    requiresAcknowledgement: lineValues.some((line) => line.requiresAcknowledgement),
   };
 }
 
