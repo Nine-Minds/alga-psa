@@ -94,6 +94,10 @@ vi.mock('@alga-psa/msp-composition/tickets/MspTicketsPageClient', () => ({
   default: MspTicketsPageClientMock,
 }));
 
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async () => ({ t: (_key: string, fallback: string) => fallback }),
+}));
+
 const { default: TicketsPage } = await import('server/src/app/msp/tickets/page');
 
 const renderProps = async (search: Record<string, string>) => {
@@ -341,12 +345,27 @@ describe('MSP tickets page presentation gates', () => {
     expect(first.initialAppliedListView).toBeNull();
     expect(initialFiltersOf(first)).toMatchObject({
       reportScope: 'client', statusId: 'all', boardFilterState: 'all', bundleView: 'individual',
+      reportWhere: { join: 'and', clauses: [openTicket, { path: 'priority_id', operator: 'equals', value: BOARD_ID }] },
     });
     expect(initialFiltersOf(first).boardIds).toBeUndefined();
     expect(first.initialPage).toBe(1);
     expect(first.initialPageSize).toBe(10);
     expect(initialFiltersOf(refreshed)).toEqual(initialFiltersOf(first));
     expect(getUserPreferenceMock).not.toHaveBeenCalledWith(expect.anything(), 'tickets_last_active_board');
+  });
+
+  it.each([
+    ['unknown version', { reportWhere: 'v9:status_closed:equals:false' }],
+    ['missing filter', {}],
+    ['partially invalid filter', { reportWhere: 'v1:status_closed:equals:false;priority_id:equals:invalid' }],
+    ['unexpected clause fields', { reportWhere: 'v1:status_closed:equals:false:extra' }],
+    ['unsupported email sample', { reportWhere: 'v1:email_processed_window:in:2026-01-01,,,unknown' }],
+    ['unsupported scope', { reportScope: 'other', reportWhere: 'v1:status_closed:equals:false' }],
+  ])('rejects a report link with %s before loading any tickets', async (_name, params) => {
+    const result = await TicketsPage({ searchParams: Promise.resolve({ reportScope: 'client', ...params }) });
+    expect(result).toMatchObject({ props: { role: 'alert', children: expect.stringContaining('This report link is invalid') } });
+    expect(getConsolidatedTicketListDataMock).not.toHaveBeenCalled();
+    expect(listListViewsMock).not.toHaveBeenCalled();
   });
 
   it('offers Reports only when the hub grants at least one report', async () => {

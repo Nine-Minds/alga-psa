@@ -1,8 +1,9 @@
 /* @vitest-environment jsdom */
 import React from 'react';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ITicketListFilters, IUser, TicketStats } from '@alga-psa/types';
+import { openTicket, ticketReportHref } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
 import type { TicketFilterChangeOptions } from '../lib/ticketFilterChange';
 
 /**
@@ -44,6 +45,10 @@ type DashboardProps = {
 const CONTACT_A = '44444444-5555-4666-8777-888888888888';
 
 let dashboardProps: DashboardProps | null = null;
+
+function clearDashboardProps() {
+  dashboardProps = null;
+}
 
 vi.mock('./TicketingDashboard', () => ({
   default: (props: DashboardProps) => {
@@ -145,6 +150,56 @@ describe('ticket list URL sync after navigating away', () => {
     await act(async () => {
       await Promise.all(listViewActions.getListView.mock.results.map((r) => r.value));
     });
+  });
+
+  it.each([
+    ['unknown version', '&reportWhere=v9%3Astatus_closed%3Aequals%3Afalse'],
+    ['missing filter', ''],
+    ['partially invalid filter', '&reportWhere=v1%3Astatus_closed%3Aequals%3Afalse%3Bpriority_id%3Aequals%3Ainvalid'],
+  ])('rejects %s in history and restores the complete report filter on return', async (_name, query) => {
+    renderContainer();
+    const clauses = [openTicket, { path: 'priority_id', operator: 'equals', value: CONTACT_A }] as const;
+    const valid = ticketReportHref('client', [...clauses]);
+    const invalid = `/msp/tickets?reportScope=client${query}`;
+    const validRows = { tickets: [{ ticket_id: CONTACT_A }], totalCount: 1 };
+    const navigate = (url: string) => act(() => {
+      window.history.replaceState(null, '', url);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    fetchTicketsWithPagination.mockResolvedValue(validRows);
+    window.history.replaceState(null, '', invalid);
+    window.history.pushState(null, '', valid);
+    act(() => window.dispatchEvent(new PopStateEvent('popstate')));
+    await waitFor(() => expect(dashboardProps?.initialTickets).toEqual(validRows.tickets));
+    expect(dashboardProps?.filterValues?.reportWhere).toEqual({ join: 'and', clauses });
+    expect(fetchTicketsWithPagination).toHaveBeenCalledWith(
+      expect.objectContaining({ reportScope: 'client', reportWhere: { join: 'and', clauses } }),
+      1, 10, true,
+    );
+
+    // Leave another valid request in flight and resolve it after the invalid hop.
+    let resolveStale!: (result: unknown) => void;
+    fetchTicketsWithPagination.mockReturnValueOnce(new Promise(resolve => { resolveStale = resolve; }));
+    navigate(`${valid}&page=2`);
+    const requests = fetchTicketsWithPagination.mock.calls.length;
+    window.history.replaceState(null, '', valid);
+    clearDashboardProps();
+    act(() => window.history.back());
+    expect((await screen.findByRole('alert')).textContent).toContain('This report link is invalid');
+    expect(dashboardProps).toBeNull();
+    expect(fetchTicketsWithPagination).toHaveBeenCalledTimes(requests);
+    await act(async () => resolveStale({ tickets: [{ ticket_id: 'stale' }], totalCount: 1 }));
+    expect(dashboardProps).toBeNull();
+
+    let resolveRestored!: (result: unknown) => void;
+    fetchTicketsWithPagination.mockReturnValueOnce(new Promise(resolve => { resolveRestored = resolve; }));
+    act(() => window.history.forward());
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(dashboardProps?.initialTickets).toEqual([]);
+    await act(async () => resolveRestored(validRows));
+    await waitFor(() => expect(dashboardProps?.initialTickets).toEqual(validRows.tickets));
+    expect(dashboardProps?.filterValues?.reportWhere).toEqual({ join: 'and', clauses });
   });
 
   it('mirrors a filter change into the URL while the list is still the page', () => {

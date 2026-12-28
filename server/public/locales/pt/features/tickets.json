@@ -237,6 +237,7 @@
     "matchMode": "Correspondência",
     "excludingLabel": "Excluindo {{label}}",
     "droppedFromLink": "Alguns filtros deste link não são válidos e foram ignorados.",
+    "invalidReportLink": "Este link do relatório é inválido. Abra o relatório para obter um novo link.",
     "clearFilters": "Limpar filtros",
     "location": "Localização",
     "requesterLocation": "Localização do solicitante",

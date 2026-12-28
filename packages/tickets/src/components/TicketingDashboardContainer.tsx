@@ -98,7 +98,11 @@ function decodeCsvParam(value: string | null): string[] | undefined {
   return decoded.length > 0 ? decoded : undefined;
 }
 
-function parseTicketListStateFromSearch(search: string, allowSlaStatusFilter = true): {
+function parseTicketListStateFromSearch(
+  params: URLSearchParams,
+  population: ReturnType<typeof readTicketPopulationParams>,
+  allowSlaStatusFilter: boolean,
+): {
   filters: Partial<ITicketListFilters>;
   page: number;
   pageSize: number;
@@ -107,7 +111,6 @@ function parseTicketListStateFromSearch(search: string, allowSlaStatusFilter = t
   /** `where` clauses (or whole values) the URL carried that could not be applied. */
   droppedWhere: number;
 } {
-  const params = new URLSearchParams(search);
   const parsedPage = Number.parseInt(params.get('page') || '1', 10);
   const parsedPageSize = Number.parseInt(params.get('pageSize') || '10', 10);
 
@@ -135,7 +138,7 @@ function parseTicketListStateFromSearch(search: string, allowSlaStatusFilter = t
   const decodedWhere = decodeTicketWhere(params.get('where'));
 
   const filters: Partial<ITicketListFilters> = foldLegacyClientId({
-    ...readTicketPopulationParams(params, allowSlaStatusFilter),
+    ...population,
     boardId: params.get('boardId') || undefined,
     listView: params.get('listView') || undefined,
     boardIds: decodeCsvParam(params.get('boardIds')),
@@ -305,7 +308,6 @@ export default function TicketingDashboardContainer({
   // `t` may change identity per render; the mount effect must not re-run for it.
   const tRef = useRef(t);
   tRef.current = t;
-  const isSyncingFromHistoryRef = useRef(false);
   const navigatingAwayRef = useRef(false);
 
   const defaultSortBy = initialFilters?.sortBy ?? 'entered_at';
@@ -478,6 +480,8 @@ export default function TicketingDashboardContainer({
       return;
     }
 
+    if (filters.invalidReportLink) return;
+
     const params = new URLSearchParams();
     writeTicketPopulationParams(params, filters);
 
@@ -585,6 +589,7 @@ export default function TicketingDashboardContainer({
     pageSize: number,
     overrides?: { sortBy?: string; sortDirection?: 'asc' | 'desc'; preserveOnError?: boolean; refreshStat?: boolean }
   ): Promise<boolean> => {
+    if (filters.invalidReportLink || activeFiltersRef.current.invalidReportLink) return false;
     console.log('[Container] fetchTickets called with:', { filters, page, pageSize });
     if (!currentUser) {
       toast.error(t('errors.performActionAuthRequired', 'You must be logged in to perform this action'));
@@ -891,45 +896,52 @@ export default function TicketingDashboardContainer({
 
   const syncFromUrl = useCallback(async (search: string) => {
     const normalizedSearch = search || '';
-    if (normalizedSearch === lastAppliedSearchRef.current || isSyncingFromHistoryRef.current) {
+    if (normalizedSearch === lastAppliedSearchRef.current) return;
+
+    // A history move supersedes any filter edit still sitting in the debounce
+    // window; letting it fire would refetch (and re-render) the state the user
+    // just navigated away from.
+    if (filterFetchTimeoutRef.current) {
+      clearTimeout(filterFetchTimeoutRef.current);
+      filterFetchTimeoutRef.current = null;
+    }
+    const params = new URLSearchParams(normalizedSearch);
+    const population = readTicketPopulationParams(params, allowSlaStatusFilter);
+    lastAppliedSearchRef.current = normalizedSearch;
+    if (population.invalidReportLink) {
+      ++latestFetchRequestIdRef.current;
+      activeFiltersRef.current = population;
+      setActiveFilters(population);
+      setLoadedFilters({});
+      setTickets([]);
+      setTotalCount(0);
+      setStats(undefined);
+      setIsLoading(false);
       return;
     }
 
-    isSyncingFromHistoryRef.current = true;
-    try {
-      // A history move supersedes any filter edit still sitting in the debounce
-      // window; letting it fire would refetch (and re-render) the state the user
-      // just navigated away from.
-      if (filterFetchTimeoutRef.current) {
-        clearTimeout(filterFetchTimeoutRef.current);
-        filterFetchTimeoutRef.current = null;
-      }
-      const parsed = parseTicketListStateFromSearch(normalizedSearch, allowSlaStatusFilter);
-      setCurrentPage(parsed.page);
-      setPageSize(parsed.pageSize);
-      setSortBy(parsed.sortBy);
-      setSortDirection(parsed.sortDirection);
-      activeFiltersRef.current = parsed.filters;
-      setActiveFilters(parsed.filters);
-      if (parsed.droppedWhere > 0) {
-        toast(t('filters.droppedFromLink', 'Some filters in this link are not valid and were ignored.'));
-      }
-      // Columns and density are not URL state, so a history step has to be told
-      // which board it landed on for them to follow. Presentation only: the
-      // filters come from the URL, which already *is* the state a back step is
-      // restoring, so no board default is re-applied and no second fetch occurs.
-      const restoredBoardId = parsed.filters.boardIds?.length === 1
-        ? parsed.filters.boardIds[0]
-        : parsed.filters.boardId ?? null;
-      applyBoardViewPresentationRef.current(restoredBoardId);
-      lastAppliedSearchRef.current = normalizedSearch;
-      await fetchTickets(parsed.filters, parsed.page, parsed.pageSize, {
-        sortBy: parsed.sortBy,
-        sortDirection: parsed.sortDirection,
-      });
-    } finally {
-      isSyncingFromHistoryRef.current = false;
+    const parsed = parseTicketListStateFromSearch(params, population, allowSlaStatusFilter);
+    setCurrentPage(parsed.page);
+    setPageSize(parsed.pageSize);
+    setSortBy(parsed.sortBy);
+    setSortDirection(parsed.sortDirection);
+    activeFiltersRef.current = parsed.filters;
+    setActiveFilters(parsed.filters);
+    if (parsed.droppedWhere > 0) {
+      toast(t('filters.droppedFromLink', 'Some filters in this link are not valid and were ignored.'));
     }
+    // Columns and density are not URL state, so a history step has to be told
+    // which board it landed on for them to follow. Presentation only: the
+    // filters come from the URL, which already *is* the state a back step is
+    // restoring, so no board default is re-applied and no second fetch occurs.
+    const restoredBoardId = parsed.filters.boardIds?.length === 1
+      ? parsed.filters.boardIds[0]
+      : parsed.filters.boardId ?? null;
+    applyBoardViewPresentationRef.current(restoredBoardId);
+    await fetchTickets(parsed.filters, parsed.page, parsed.pageSize, {
+      sortBy: parsed.sortBy,
+      sortDirection: parsed.sortDirection,
+    });
   }, [allowSlaStatusFilter, fetchTickets]);
 
   useEffect(() => {
@@ -1312,6 +1324,7 @@ export default function TicketingDashboardContainer({
   }), [neutralListFilters, resolveViewForBoard, knownFilterIds, listViewKnownIds]);
 
   const handleListViewApply = useCallback((next: TicketListLiveState, meta: { viewId: string | null }) => {
+    if (activeFiltersRef.current.invalidReportLink) return;
     if (filterFetchTimeoutRef.current) {
       clearTimeout(filterFetchTimeoutRef.current);
       filterFetchTimeoutRef.current = null;
@@ -1367,6 +1380,10 @@ export default function TicketingDashboardContainer({
   })).filter(board => board.board_id !== '');
 
   const initialBoardsForDashboard: Array<IBoard & { board_id: string; board_name: string; tenant: string; is_inactive: boolean }> = mappedAndFilteredBoards;
+
+  if (activeFilters.invalidReportLink) {
+    return <p role="alert">{t('filters.invalidReportLink', 'This report link is invalid. Open the report to get a new link.')}</p>;
+  }
 
   return (
       <TicketingDashboard

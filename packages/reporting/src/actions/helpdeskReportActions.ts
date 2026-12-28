@@ -92,7 +92,7 @@ export interface EmailChannelHealthReport extends ReportRangeEcho {
     healthyChannels: number;
     problemChannels: number;
     processedEmails: number;
-    ticketsCreated: number;
+    ticketsCreated: number | null;
     failedEmails: number;
     avgProcessingMinutes: number | null;
     avgTicketCreationMinutes: number | null;
@@ -110,7 +110,7 @@ export interface EmailChannelHealthReport extends ReportRangeEcho {
     ticketsHref?: string;
     avgTicketCreationHref?: string;
     processedEmails: number;
-    ticketsCreated: number;
+    ticketsCreated: number | null;
     failedEmails: number;
     avgTicketCreationMinutes: number | null;
     lastSyncAt: string;
@@ -630,7 +630,7 @@ export const getEmailChannelHealthReport = withAuth(
           healthyChannels,
           problemChannels,
           processedEmails: toCount((summaryRow as any)?.processed_emails),
-          ticketsCreated: toCount((summaryRow as any)?.tickets_created),
+          ticketsCreated: ticketScope ? toCount(summaryRow?.tickets_created) : null,
           failedEmails: toCount((summaryRow as any)?.failed_emails),
           avgProcessingMinutes: toNullableNumber((summaryRow as any)?.avg_processing_minutes),
           avgTicketCreationMinutes: toNullableNumber((summaryRow as any)?.avg_ticket_creation_minutes),
@@ -651,7 +651,7 @@ export const getEmailChannelHealthReport = withAuth(
           isActive: Boolean(row.is_active),
           status: row.status || 'unknown',
           processedEmails: toCount(row.processed_emails),
-          ticketsCreated: toCount(row.tickets_created),
+          ticketsCreated: ticketScope ? toCount(row.tickets_created) : null,
           failedEmails: toCount(row.failed_emails),
           avgTicketCreationMinutes: toNullableNumber(row.avg_ticket_creation_minutes),
           lastSyncAt: toIsoString(row.last_sync_at),

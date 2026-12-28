@@ -237,6 +237,7 @@
     "matchMode": "Coincidir",
     "excludingLabel": "Excluyendo {{label}}",
     "droppedFromLink": "Algunos filtros de este enlace no son válidos y se ignoraron.",
+    "invalidReportLink": "Este enlace de informe no es válido. Abre el informe para obtener un enlace nuevo.",
     "clearFilters": "Limpiar filtros",
     "location": "Ubicación",
     "requesterLocation": "Ubicación del solicitante",

@@ -7,6 +7,7 @@ import { describeWithDb } from '../../../test-utils/requireDb';
 import { TICKET_STATUS_FILTER_ALL, createTicketStatusNameFilterValue } from '@alga-psa/tickets/lib';
 import { parseReturnFilters } from '@alga-psa/tickets/lib/ticketFilterUtils';
 import { decodeTicketWhere } from '@alga-psa/tickets/lib/ticketWhereUrl';
+import { openTicket, ticketReportHref } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
 import { TICKET_ASSIGNEE_ME, type TicketStat, type ITicketListFilters } from '@alga-psa/types';
 
 /**
@@ -658,6 +659,26 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
     return list(filters, page, pageSize);
   }
 
+  it('rejects incomplete report expressions before querying a broader ticket list', async () => {
+    const valid = ticketReportHref('client', [
+      openTicket,
+      { path: 'priority_id', operator: 'equals', value: fx.p2 },
+    ]);
+    const ids = (await drill(valid)).tickets.map(row => row.ticket_id);
+    expect(ids).toEqual([fx.ticketIds.T4]);
+
+    for (const reportWhere of [null, 'v9:status_closed:equals:false', 'v1:status_closed:equals:false;priority_id:equals:invalid']) {
+      const params = new URL(valid, 'http://tickets.test').searchParams;
+      if (reportWhere === null) params.delete('reportWhere');
+      else params.set('reportWhere', reportWhere);
+      const filters = parseReturnFilters(params.toString());
+      expect(filters).toMatchObject({ invalidReportLink: true });
+      const result = await optimized.getTicketsForList(filters);
+      expect(result).toHaveProperty('actionError');
+      expect(result).not.toHaveProperty('tickets');
+    }
+  });
+
   it('opens the exact 12 High tickets, including bundled children and a ticket on an inactive board', async () => {
     const { priority_id } = await db('tickets').where({ tenant: fx.tenantId, ticket_id: fx.ticketIds.T1 }).first('priority_id');
     const extra = Array.from({ length: 6 }, () => uuidv4());
@@ -1050,6 +1071,57 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
     }
   }, 30000);
 
+  it('opens exact priority and local-day SLA rate populations under ticket restrictions', async () => {
+    await withClientOneRestriction(['ticket'], async () => {
+      const { tenantId: tenant, ticketIds } = fx;
+      const policy = await db('tickets').where({ tenant, ticket_id: ticketIds.M }).pluck('sla_policy_id');
+      const ticket = (name: TicketName) => db('tickets').where({ tenant, ticket_id: ticketIds[name] });
+      const fixtures = [
+        ['T1', '2026-01-03T04:59:59.999Z', false, undefined],
+        ['CH1', '2026-01-03T04:59:59.999Z', true, undefined],
+        ['T3', '2026-01-03T05:00:00.000Z', true, fx.p2],
+        ['T2', '2026-01-03T05:00:00.000Z', false, fx.p2],
+      ] as const;
+      const originals = await Promise.all(fixtures.map(([name]) =>
+        ticket(name).first('entered_at', 'closed_at', 'priority_id', 'sla_policy_id', 'sla_response_met'),
+      ));
+      try {
+        for (let i = 0; i < fixtures.length; i++) {
+          const [name, closed_at, sla_response_met, priority_id] = fixtures[i];
+          await ticket(name).update({
+            entered_at: '2026-01-02T13:00:00.000Z',
+            closed_at,
+            priority_id: priority_id ?? originals[i].priority_id,
+            sla_policy_id: policy[0],
+            sla_response_met,
+          });
+        }
+        const { getBreachRateByPriority, getSlaTrend } = await import('@alga-psa/sla/actions/slaReportingActions');
+        const range = { dateFrom: '2026-01-02', dateTo: '2026-01-03', timeZone: 'America/New_York' };
+        const priorities = await getBreachRateByPriority(range);
+        const days = await getSlaTrend(range);
+        if (!Array.isArray(priorities) || !Array.isArray(days)) throw new Error(JSON.stringify({ priorities, days }));
+        expect(priorities.map(row => [row.dimensionName, row.breachRate, row.totalTickets, row.breachedCount]))
+          .toEqual([['High', 50, 2, 1], ['Low', 0, 1, 0]]);
+        expect(days.map(row => [row.date, row.complianceRate, row.ticketCount, row.breachCount]))
+          .toEqual([['2026-01-02', 50, 2, 1], ['2026-01-03', 100, 1, 0]]);
+        for (const [bucket, measured, breached] of [
+          [priorities[0], ['T1', 'CH1'], ['T1']],
+          [priorities[1], ['T3'], []],
+          [days[0], ['T1', 'CH1'], ['T1']],
+          [days[1], ['T3'], []],
+        ] as const) {
+          expect((await drill(bucket.ticketsHref!)).tickets.map(row => row.ticket_id).sort())
+            .toEqual(measured.map(name => ticketIds[name]).sort());
+          expect((await drill(bucket.breachesHref!)).tickets.map(row => row.ticket_id))
+            .toEqual(breached.map(name => ticketIds[name]));
+        }
+      } finally {
+        await Promise.all(fixtures.map(([name], i) => ticket(name).update(originals[i])));
+      }
+    });
+  }, 30000);
+
   it('deduplicates readable email tickets across messages and channels, with independent event totals', async () => {
     await withClientOneRestriction(['ticket'], async () => {
       const tenant = fx.tenantId;
@@ -1106,13 +1178,25 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
           expect(population.tickets.map(row => row.ticket_id).sort()).toEqual(tickets.map(name => fx.ticketIds[name]).sort());
         }
 
+        const beforeWindow = await getEmailChannelHealthReport({ ...range, from: '2026-01-01', to: '2026-01-01' });
+        if (!('channels' in beforeWindow)) throw new Error(JSON.stringify(beforeWindow));
+        expect(beforeWindow.summary.ticketsCreated).toBe(0);
+        expect((await drill(beforeWindow.ticketsHref!)).tickets).toEqual([]);
+
         authMocks.hasPermission.mockImplementation(async (_user, resource) => resource !== 'reports');
         expect(await optimized.getTicketsForList(parseReturnFilters(new URL(report.ticketsHref!, 'http://tickets.test').searchParams.toString())))
           .toHaveProperty('permissionError');
 
         authMocks.hasPermission.mockImplementation(async (_user, resource) => resource !== 'ticket');
         const withoutTicketRead = await getEmailChannelHealthReport(range);
-        expect(withoutTicketRead).toMatchObject({ summary: { processedEmails: 7, ticketsCreated: 0, avgTicketCreationMinutes: null } });
+        expect(withoutTicketRead).toMatchObject({ summary: { processedEmails: 7, ticketsCreated: null, avgTicketCreationMinutes: null } });
+        if (!('channels' in withoutTicketRead)) throw new Error(JSON.stringify(withoutTicketRead));
+        for (const channel of withoutTicketRead.channels) {
+          const authorized = report.channels.find(row => row.providerId === channel.providerId);
+          expect(channel).toMatchObject({ processedEmails: authorized?.processedEmails, ticketsCreated: null, avgTicketCreationMinutes: null });
+          expect(channel.ticketsHref).toBeUndefined();
+          expect(channel.avgTicketCreationHref).toBeUndefined();
+        }
         expect(withoutTicketRead).not.toHaveProperty('ticketsHref', expect.any(String));
         expect(withoutTicketRead).not.toHaveProperty('avgTicketCreationHref', expect.any(String));
       } finally {

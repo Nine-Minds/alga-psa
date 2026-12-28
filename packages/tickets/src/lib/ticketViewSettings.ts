@@ -80,6 +80,7 @@ export const CAPTURE_EXCLUDED_FILTER_KEYS = [
   'searchQuery',
   'reportScope',
   'reportWhere',
+  'invalidReportLink',
   'quickStat',
 ] as const satisfies readonly (keyof ITicketListFilters)[];
 

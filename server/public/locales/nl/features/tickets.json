@@ -237,6 +237,7 @@
     "matchMode": "Overeenkomst",
     "excludingLabel": "Behalve {{label}}",
     "droppedFromLink": "Sommige filters in deze link zijn ongeldig en zijn genegeerd.",
+    "invalidReportLink": "Deze rapportlink is ongeldig. Open het rapport voor een nieuwe link.",
     "clearFilters": "Filters wissen",
     "location": "Locatie",
     "requesterLocation": "Locatie van aanvrager",

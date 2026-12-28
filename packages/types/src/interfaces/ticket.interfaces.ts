@@ -184,6 +184,7 @@ export interface TicketStats {
 }
 
 export interface ITicketListFilters {
+  invalidReportLink?: boolean;
   reportScope?: TicketReportScope;
   reportWhere?: PredicateGroup;
   quickStat?: { key: TicketStat; asOf?: string };

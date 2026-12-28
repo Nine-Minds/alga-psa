@@ -213,6 +213,7 @@
     "matchMode": "Treffer",
     "excludingLabel": "Ohne {{label}}",
     "droppedFromLink": "Einige Filter in diesem Link sind ungültig und wurden ignoriert.",
+    "invalidReportLink": "Dieser Berichtslink ist ungültig. Öffnen Sie den Bericht, um einen neuen Link zu erhalten.",
     "clearFilters": "Filter löschen",
     "location": "Standort",
     "requesterLocation": "Standort des Anfragenden",

@@ -58,7 +58,7 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
   if (error) return <p className="text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
   if (!report) return <LoadingReport />;
 
-  const emptyDuration = t('reportsPage.empty.notAvailable', { defaultValue: 'n/a' });
+  const unavailable = t('reportsPage.empty.notAvailable', { defaultValue: 'n/a' });
   const emptyText = t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' });
   const processingStatusBuckets = report.byStatus.map((bucket) => ({
     ...bucket,
@@ -92,12 +92,12 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
     {
       key: 'tickets',
       header: t('reportsPage.table.tickets', { defaultValue: 'Tickets' }),
-      render: (row) => row.ticketsCreated,
+      render: (row) => row.ticketsCreated ?? unavailable,
     },
     {
       key: 'avg',
       header: t('reportsPage.table.avgEmailToTicket', { defaultValue: 'Avg. email to ticket' }),
-      render: (row) => formatDurationMinutes(row.avgTicketCreationMinutes, emptyDuration),
+      render: (row) => formatDurationMinutes(row.avgTicketCreationMinutes, unavailable),
     },
   ];
 
@@ -109,14 +109,14 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
         <MetricCard label={t('reportsPage.metrics.healthyChannels', { defaultValue: 'Healthy channels' })} value={report.summary.healthyChannels} />
         <MetricCard label={t('reportsPage.metrics.problemChannels', { defaultValue: 'Problem channels' })} value={report.summary.problemChannels} />
         <MetricCard label={t('reportsPage.metrics.emailsProcessed', { defaultValue: 'Emails processed' })} value={report.summary.processedEmails} />
-        <MetricCard label={t('reportsPage.metrics.ticketsFromEmail', { defaultValue: 'Tickets from email' })} value={report.summary.ticketsCreated} href={report.ticketsHref} />
+        <MetricCard label={t('reportsPage.metrics.ticketsFromEmail', { defaultValue: 'Tickets from email' })} value={report.summary.ticketsCreated ?? unavailable} href={report.ticketsHref} />
         <MetricCard label={t('reportsPage.metrics.failedEmails', { defaultValue: 'Failed emails' })} value={report.summary.failedEmails} />
       </div>
       <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-            <MetricCard label={t('reportsPage.metrics.avgProcessingTime', { defaultValue: 'Avg. processing time' })} value={formatDurationMinutes(report.summary.avgProcessingMinutes, emptyDuration)} />
-            <MetricCard label={t('reportsPage.metrics.avgTicketCreationTime', { defaultValue: 'Avg. email-to-ticket time' })} value={formatDurationMinutes(report.summary.avgTicketCreationMinutes, emptyDuration)} href={report.avgTicketCreationHref} />
+            <MetricCard label={t('reportsPage.metrics.avgProcessingTime', { defaultValue: 'Avg. processing time' })} value={formatDurationMinutes(report.summary.avgProcessingMinutes, unavailable)} />
+            <MetricCard label={t('reportsPage.metrics.avgTicketCreationTime', { defaultValue: 'Avg. email-to-ticket time' })} value={formatDurationMinutes(report.summary.avgTicketCreationMinutes, unavailable)} href={report.avgTicketCreationHref} />
           </div>
           <BucketList title={t('reportsPage.sections.emailProcessingStatus', { defaultValue: 'Processing status' })} buckets={processingStatusBuckets} emptyText={t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' })} />
         </div>
@@ -157,10 +157,10 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{channel.processedEmails}</td>
-                      <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={channel.ticketsHref}>{channel.ticketsCreated}</ReportTicketLink></td>
+                      <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={channel.ticketsHref}>{channel.ticketsCreated ?? unavailable}</ReportTicketLink></td>
                       <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">
                         <ReportTicketLink href={channel.avgTicketCreationHref}>
-                          {formatDurationMinutes(channel.avgTicketCreationMinutes, emptyDuration)}
+                          {formatDurationMinutes(channel.avgTicketCreationMinutes, unavailable)}
                         </ReportTicketLink>
                       </td>
                     </tr>
@@ -180,14 +180,14 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
           { label: t('reportsPage.metrics.healthyChannels', { defaultValue: 'Healthy channels' }), value: report.summary.healthyChannels },
           { label: t('reportsPage.metrics.problemChannels', { defaultValue: 'Problem channels' }), value: report.summary.problemChannels },
           { label: t('reportsPage.metrics.emailsProcessed', { defaultValue: 'Emails processed' }), value: report.summary.processedEmails },
-          { label: t('reportsPage.metrics.ticketsFromEmail', { defaultValue: 'Tickets from email' }), value: report.summary.ticketsCreated },
+          { label: t('reportsPage.metrics.ticketsFromEmail', { defaultValue: 'Tickets from email' }), value: report.summary.ticketsCreated ?? unavailable },
           { label: t('reportsPage.metrics.failedEmails', { defaultValue: 'Failed emails' }), value: report.summary.failedEmails },
         ]}
       />
       <PrintSummary
         metrics={[
-          { label: t('reportsPage.metrics.avgProcessingTime', { defaultValue: 'Avg. processing time' }), value: formatDurationMinutes(report.summary.avgProcessingMinutes, emptyDuration) },
-          { label: t('reportsPage.metrics.avgTicketCreationTime', { defaultValue: 'Avg. email-to-ticket time' }), value: formatDurationMinutes(report.summary.avgTicketCreationMinutes, emptyDuration) },
+          { label: t('reportsPage.metrics.avgProcessingTime', { defaultValue: 'Avg. processing time' }), value: formatDurationMinutes(report.summary.avgProcessingMinutes, unavailable) },
+          { label: t('reportsPage.metrics.avgTicketCreationTime', { defaultValue: 'Avg. email-to-ticket time' }), value: formatDurationMinutes(report.summary.avgTicketCreationMinutes, unavailable) },
         ]}
       />
       <PrintBarChart
@@ -221,7 +221,7 @@ export function buildCsv(report: EmailChannelHealthReport, t: TranslateFn): CsvD
           [t('reportsPage.metrics.healthyChannels', { defaultValue: 'Healthy channels' }), report.summary.healthyChannels],
           [t('reportsPage.metrics.problemChannels', { defaultValue: 'Problem channels' }), report.summary.problemChannels],
           [t('reportsPage.metrics.emailsProcessed', { defaultValue: 'Emails processed' }), report.summary.processedEmails],
-          [t('reportsPage.metrics.ticketsFromEmail', { defaultValue: 'Tickets from email' }), report.summary.ticketsCreated],
+          [t('reportsPage.metrics.ticketsFromEmail', { defaultValue: 'Tickets from email' }), report.summary.ticketsCreated ?? empty],
           [t('reportsPage.metrics.failedEmails', { defaultValue: 'Failed emails' }), report.summary.failedEmails],
           [
             t('reportsPage.metrics.avgProcessingTime', { defaultValue: 'Avg. processing time' }),
@@ -254,7 +254,7 @@ export function buildCsv(report: EmailChannelHealthReport, t: TranslateFn): CsvD
           channel.providerName,
           t(`reportsPage.statusValues.${channel.status}`, { defaultValue: channel.status }),
           channel.processedEmails,
-          channel.ticketsCreated,
+          channel.ticketsCreated ?? empty,
           channel.failedEmails,
           channel.lastSyncAt,
         ]),

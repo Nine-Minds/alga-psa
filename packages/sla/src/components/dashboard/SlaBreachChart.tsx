@@ -148,6 +148,10 @@ export const SlaBreachChart: React.FC<SlaBreachChartProps> = ({
             {data.map(item => (
               <li key={item.dimensionId} className="flex flex-wrap items-center gap-2">
                 <span>{item.dimensionName}</span>
+                <SlaReportTicketLink href={item.ticketsHref}>
+                  <span className="sr-only">{item.dimensionName} {t('sla.dashboard.breachChart.breachRate', { defaultValue: 'Breach rate' })} </span>
+                  {`${item.breachRate}%`}
+                </SlaReportTicketLink>
                 <SlaReportTicketLink href={item.breachesHref}>
                   {t('sla.dashboard.metrics.responseBreached', { defaultValue: '{{count}} breached', count: item.breachedCount })}
                 </SlaReportTicketLink>

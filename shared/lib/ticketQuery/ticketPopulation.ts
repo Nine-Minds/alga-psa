@@ -36,21 +36,23 @@ export function ticketReportHref(scope: TicketReportScope, clauses: PredicateCla
   return `/msp/tickets?${params}`;
 }
 
-export function readTicketPopulationParams(params: URLSearchParams, allowSla: boolean): Pick<ITicketListFilters, 'reportScope' | 'reportWhere' | 'where' | 'quickStat'> {
+export function readTicketPopulationParams(params: URLSearchParams, allowSla: boolean): Pick<ITicketListFilters, 'reportScope' | 'reportWhere' | 'invalidReportLink' | 'where' | 'quickStat'> {
   const scope = params.get('reportScope');
   const reportScope = scope === 'client' || scope === 'roster' ? scope : undefined;
   // A reopened or reloaded URL evaluates the selected stat with a fresh clock.
   const key = TICKET_STAT_KEYS.find(value => value === params.get('ticketStat'));
-  // The first draft put report clauses in where. Treat those URLs as report
-  // links until the next write, which serializes the two filters separately.
-  const legacy = reportScope && !params.has('reportWhere');
-  const where = legacy ? undefined : decodeTicketWhere(params.get('where')).where;
-  const reportWhere = reportScope
-    ? decodeTicketWhere(params.get(legacy ? 'where' : 'reportWhere')).where
-    : undefined;
+  // Legacy report links stored the whole report expression in where.
+  const reportParam = params.has('reportWhere') ? 'reportWhere' : 'where';
+  const hasReport = params.has('reportScope') || params.has('reportWhere');
+  const report = hasReport ? decodeTicketWhere(params.get(reportParam), { strict: true }) : undefined;
+  if (hasReport && (!reportScope || params.getAll('reportScope').length !== 1 ||
+    params.getAll(reportParam).length !== 1 || !report?.where || report.dropped > 0)) {
+    return { invalidReportLink: true };
+  }
+  const where = hasReport && reportParam === 'where' ? undefined : decodeTicketWhere(params.get('where')).where;
   return {
     where,
-    ...(reportScope ? { reportScope, reportWhere } : {}),
+    ...(reportScope ? { reportScope, reportWhere: report?.where } : {}),
     ...(key && (allowSla || (key !== 'slaAtRisk' && key !== 'slaBreached'))
       ? { quickStat: { key } } : {}),
   };

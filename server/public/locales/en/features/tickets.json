@@ -237,6 +237,7 @@
     "matchMode": "Match",
     "excludingLabel": "Excluding {{label}}",
     "droppedFromLink": "Some filters in this link are not valid and were ignored.",
+    "invalidReportLink": "This report link is invalid. Open the report to get a new link.",
     "clearFilters": "Clear filters",
     "location": "Location",
     "requesterLocation": "Requester location",

@@ -56,9 +56,9 @@ export interface DecodedTicketWhere {
 
 /**
  * Parses a `where` URL value. Never throws; anything unreadable is dropped and counted.
- * `validate: false` skips path/operator validation against the ticket query schema (structure only).
+ * Strict syntax also counts empty clauses and unexpected fields as dropped.
  */
-export function decodeTicketWhere(raw: string | null | undefined): DecodedTicketWhere {
+export function decodeTicketWhere(raw: string | null | undefined, { strict = false } = {}): DecodedTicketWhere {
   if (!raw || raw.trim() === '') return { dropped: 0 };
   const prefix = `${TICKET_WHERE_URL_VERSION}:`;
   if (!raw.startsWith(prefix)) return { dropped: 1 };
@@ -66,18 +66,23 @@ export function decodeTicketWhere(raw: string | null | undefined): DecodedTicket
   const clauses: PredicateClause[] = [];
   let dropped = 0;
   for (const chunk of raw.slice(prefix.length).split(';')) {
-    if (chunk === '') continue;
+    if (chunk === '' && !strict) continue;
     try {
-      const [rawPath, operator, rawValues] = chunk.split(':');
+      const parts = chunk.split(':');
+      const [rawPath, operator, rawValues] = parts;
       if (!rawPath || !operator || !OPERATORS.has(operator)) throw new Error('bad clause');
       const op = operator as PredicateOperator;
       const clause: PredicateClause = { path: decodeURIComponent(rawPath), operator: op };
-      if (operatorTakesValue(op)) {
+      const takesValue = operatorTakesValue(op);
+      if (strict && parts.length !== (takesValue ? 3 : 2)) throw new Error('bad clause shape');
+      if (takesValue) {
         if (rawValues === undefined) throw new Error('missing value');
         const values = rawValues.split(',').map(decodeLiteral);
         clause.value = values.length === 1 && !LIST_OPERATORS.has(op) ? values[0] : values;
       }
-      if (validateClause(ticketQuerySchema, clause)) throw new Error('invalid clause');
+      if (validateClause(ticketQuerySchema, clause) || (strict && !hasValidReportClauseValue(clause))) {
+        throw new Error('invalid clause');
+      }
       clauses.push(clause);
     } catch {
       dropped += 1;
@@ -89,3 +94,20 @@ export function decodeTicketWhere(raw: string | null | undefined): DecodedTicket
 }
 
 const LIST_OPERATORS = new Set<string>(['in', 'not_in']);
+
+// These computed report predicates accept ordered arguments. Their schema
+// validates the literal types, but the whole argument list must be meaningful.
+function hasValidReportClauseValue({ path, value }: PredicateClause): boolean {
+  const isTimestamp = (part: unknown) => typeof part === 'string' && Number.isFinite(Date.parse(part));
+  if (path === 'email_processed_window' || path === 'team_activity_window') {
+    if (!Array.isArray(value)) return false;
+    const [from, to, provider, sample] = value;
+    if (!isTimestamp(from) || (to !== '' && !isTimestamp(to))) return false;
+    if (path === 'team_activity_window') return value.length === 2;
+    return (provider === '' || (typeof provider === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(provider))) &&
+      (value.length === 3 || (value.length === 4 && sample === 'ticket_creation'));
+  }
+  if (path === 'sla_target_sample') return value === 'response' || value === 'resolution';
+  if (path === 'closed_in_period') return Array.isArray(value) && (value.length === 1 || value.length === 2);
+  return true;
+}

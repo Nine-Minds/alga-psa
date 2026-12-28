@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getSlaOverview = vi.fn();
@@ -168,4 +168,42 @@ it('keeps links to tracked, at-risk and paused populations when all three counts
       expect(screen.getAllByRole('link', { name: `${rate}%` }).map(link => link.getAttribute('href'))).toEqual([href, href]);
     }
   });
+});
+
+it('links chart rates and counts to their distinct server-provided populations', async () => {
+  const measured = (key: string) => `/msp/tickets?reportWhere=${key}-measured`;
+  const breached = (key: string) => `/msp/tickets?reportWhere=${key}-breached`;
+  getBreachRateByPriority.mockResolvedValue([
+    { dimensionId: 'high', dimensionName: 'High', breachRate: 50, totalTickets: 2, breachedCount: 1,
+      ticketsHref: measured('high'), breachesHref: breached('high') },
+    { dimensionId: 'low', dimensionName: 'Low', breachRate: 0, totalTickets: 1, breachedCount: 0,
+      ticketsHref: measured('low'), breachesHref: breached('low') },
+  ]);
+  getSlaTrend.mockResolvedValue([
+    { date: '2026-01-01', complianceRate: 50, ticketCount: 2, breachCount: 1,
+      ticketsHref: measured('day-one'), breachesHref: breached('day-one') },
+    { date: '2026-01-02', complianceRate: 100, ticketCount: 1, breachCount: 0,
+      ticketsHref: measured('day-two'), breachesHref: breached('day-two') },
+  ]);
+  render(<SlaDashboardView hostedRange={{ from: '2026-01-01', to: '2026-01-02', timeZone: 'America/New_York' }} />);
+
+  const high = await screen.findByRole('link', { name: 'High Breach rate 50%' });
+  expect(high.tagName).toBe('A');
+  expect(high.tabIndex).toBe(0);
+  const low = screen.getByRole('link', { name: 'Low Breach rate 0%' });
+
+  fireEvent.click(screen.getByText('Tickets by day'));
+  const dayOne = screen.getByRole('link', { name: '2026-01-01 Compliance 50%' });
+  const dayTwo = screen.getByRole('link', { name: '2026-01-02 Compliance 100%' });
+  for (const [link, key, countName, breachName] of [
+    [high, 'high', '2 measured', '1 breached'],
+    [low, 'low', '1 measured', '0 breached'],
+    [dayOne, 'day-one', '2 tickets', '1 breached'],
+    [dayTwo, 'day-two', '1 tickets', '0 breached'],
+  ] as const) {
+    expect(link.getAttribute('href')).toBe(measured(key));
+    const row = within(link.closest('li')!);
+    expect(row.getByRole('link', { name: countName }).getAttribute('href')).toBe(measured(key));
+    expect(row.getByRole('link', { name: breachName }).getAttribute('href')).toBe(breached(key));
+  }
 });

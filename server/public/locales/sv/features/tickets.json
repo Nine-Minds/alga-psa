@@ -213,6 +213,7 @@
     "matchMode": "Matcha",
     "excludingLabel": "Utom {{label}}",
     "droppedFromLink": "Vissa filter i den här länken är ogiltiga och ignorerades.",
+    "invalidReportLink": "Den här rapportlänken är ogiltig. Öppna rapporten för att få en ny länk.",
     "clearFilters": "Rensa filter",
     "location": "Plats",
     "requesterLocation": "Beställarens plats",

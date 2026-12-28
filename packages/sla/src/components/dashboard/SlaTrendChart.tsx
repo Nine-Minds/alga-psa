@@ -136,6 +136,10 @@ export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) =
                 <li key={point.date} className="flex flex-wrap items-center gap-2">
                   <span>{chartData[i].date}</span>
                   <SlaReportTicketLink href={point.ticketsHref}>
+                    <span className="sr-only">{chartData[i].date} {t('sla.dashboard.trendChart.compliance', { defaultValue: 'Compliance' })} </span>
+                    {`${point.complianceRate}%`}
+                  </SlaReportTicketLink>
+                  <SlaReportTicketLink href={point.ticketsHref}>
                     {t('sla.dashboard.trendChart.ticketCount', { defaultValue: '{{count}} tickets', count: point.ticketCount })}
                   </SlaReportTicketLink>
                   <SlaReportTicketLink href={point.breachesHref}>

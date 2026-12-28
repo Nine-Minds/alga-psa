@@ -105,6 +105,19 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
     // Await searchParams as required in Next.js 15
     const params = await searchParams;
 
+    const searchString = new URLSearchParams(
+      Object.entries(params ?? {}).flatMap(([key, value]): [string, string][] => {
+        if (value === undefined) return [];
+        return Array.isArray(value) ? value.map(item => [key, item]) : [[key, value]];
+      })
+    ).toString();
+
+    const population = readTicketPopulationParams(new URLSearchParams(searchString), allowSlaStatusFilter);
+    if (population.invalidReportLink) {
+      const { t } = await getServerTranslation(undefined, 'features/tickets');
+      return <p role="alert">{t('filters.invalidReportLink', 'This report link is invalid. Open the report to get a new link.')}</p>;
+    }
+
     // Parse pagination parameters
     const page = params?.page && typeof params.page === 'string' ? parseInt(params.page, 10) : 1;
     // Read whether or not the URL overrides it: the list's preference hook is
@@ -271,14 +284,6 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
     // A URL that names a board still wins outright, and a URL carrying filter
     // intent still outranks the board's stored view: a shared link is about
     // *these tickets*, not about the board's usual way of looking at them.
-    const searchString = new URLSearchParams(
-      Object.entries(params ?? {}).flatMap(([key, value]): [string, string][] => {
-        if (value === undefined) return [];
-        return Array.isArray(value) ? value.map(item => [key, item]) : [[key, value]];
-      })
-    ).toString();
-
-    const population = readTicketPopulationParams(new URLSearchParams(searchString), allowSlaStatusFilter);
     const hasPopulation = Boolean(population.reportScope || population.quickStat);
     Object.assign(filtersFromURL, population);
     // A legacy `?clientId=` is a v2 filter: fold it into the client.id `where` row (the explicit
