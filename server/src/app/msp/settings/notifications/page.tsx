@@ -9,8 +9,7 @@ import { NotificationCategories } from "@alga-psa/notifications/components/setti
 import { InternalNotificationCategories } from "@alga-psa/notifications/components/settings/InternalNotificationCategories";
 import { CustomTabs } from "@alga-psa/ui/components/CustomTabs";
 import ViewSwitcher, { ViewSwitcherOption } from "@alga-psa/ui/components/ViewSwitcher";
-import { Card } from "@alga-psa/ui/components/Card";
-import { PageHeader } from "@alga-psa/ui/components/PageHeader";
+import { SettingsPageFrame } from "@alga-psa/ui/components/SettingsPageFrame";
 import { UnsavedChangesProvider, useUnsavedChanges } from "@alga-psa/ui";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { useProduct } from "@/context/ProductContext";
@@ -188,29 +187,25 @@ function NotificationsSettingsContent() {
   ];
 
   return (
-    <div className="container mx-auto p-6">
-      <PageHeader
-        className="mb-6"
-        title={t('notifications.title')}
-        subtitle={currentView === 'email'
+    <SettingsPageFrame
+      title={t('notifications.title')}
+      subtitle={currentView === 'email'
         ? t('notifications.tenantDescription.email')
         : t('notifications.tenantDescription.internal')}
-        actions={
-          <ViewSwitcher
-            currentView={currentView}
-            onChange={handleViewChange}
-            options={viewOptions}
-          />
-        }
-      />
-      <Card>
-        <CustomTabs
-          key={currentView}
-          tabs={currentView === 'email' ? emailTabs : internalTabs}
-          value={currentTab}
-          onTabChange={handleTabChange}
+      actions={
+        <ViewSwitcher
+          currentView={currentView}
+          onChange={handleViewChange}
+          options={viewOptions}
         />
-      </Card>
-    </div>
+      }
+    >
+      <CustomTabs
+        key={currentView}
+        tabs={currentView === 'email' ? emailTabs : internalTabs}
+        value={currentTab}
+        onTabChange={handleTabChange}
+      />
+    </SettingsPageFrame>
   );
 }

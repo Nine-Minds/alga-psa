@@ -414,6 +414,7 @@
     "emptyBroadenQuery": "Prova con una ricerca più generica.",
     "emptyRemoveFilter": "Prova a rimuovere il filtro per tipo.",
     "error": "Ricerca non riuscita. Riprova.",
+    "unnamedRequest": "Richiesta senza nome",
     "filters": {
       "all": "Tutto",
       "client": "Clienti",

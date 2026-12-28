@@ -414,6 +414,7 @@
     "emptyBroadenQuery": "Probeer een bredere zoekopdracht.",
     "emptyRemoveFilter": "Probeer het typefilter te verwijderen.",
     "error": "Zoeken mislukt. Probeer het opnieuw.",
+    "unnamedRequest": "Naamloze aanvraag",
     "filters": {
       "all": "Alle",
       "client": "Klanten",

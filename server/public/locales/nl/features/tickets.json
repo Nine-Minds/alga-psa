@@ -194,6 +194,9 @@
     "allStatuses": "Alle statussen",
     "allClients": "Alle klanten",
     "unknownClient": "Onbekende klant",
+    "unknownContactGroup": "Onbekende groep",
+    "allTickets": "Alle tickets",
+    "sharedWithMyGroups": "Gedeeld met mijn groepen",
     "allOpen": "Alle open tickets",
     "allClosed": "Alle gesloten tickets",
     "allPriorities": "Alle prioriteiten",
@@ -298,6 +301,7 @@
     "requester": "Aanvrager",
     "client": "Bedrijf",
     "contact": "Contactpersoon",
+    "contactGroup": "Contactgroep",
     "dueDate": "Vervaldatum",
     "resolution": "Oplossing",
     "timeSpent": "Bestede tijd",
@@ -339,6 +343,7 @@
     "tags": "Labels",
     "sla": "SLA",
     "updated": "Bijgewerkt",
+    "sharedWith": "Gedeeld met",
     "updatedAtBy": "Bijgewerkt {{time}} door {{name}}",
     "byName": "door {{name}}",
     "openInNewTab": "Openen in nieuw tabblad",
@@ -466,6 +471,8 @@
     "updateContactFailed": "Contact kon niet worden bijgewerkt",
     "updateClientFailed": "Klant kon niet worden bijgewerkt",
     "updateLocationFailed": "Locatie kon niet worden bijgewerkt",
+    "contactGroupUpdated": "Contactgroep bijgewerkt",
+    "updateContactGroupFailed": "Contactgroep kon niet worden bijgewerkt",
     "deleteCommentFailed": "Opmerking kon niet worden verwijderd",
     "pastedImagesDeleted_one": "{{count}} geplakte afbeelding verwijderd.",
     "pastedImagesDeleted_other": "{{count}} geplakte afbeeldingen verwijderd.",
@@ -1361,6 +1368,7 @@
     "changeContactTitle": "Ticketcontact wijzigen?",
     "removeContactTitle": "Ticketcontact verwijderen?",
     "changeContactPrompt": "De contactpersoon, de toegewezen medewerker en de volgers worden over deze wijziging geïnformeerd, tenzij u hun meldingen uitschakelt.",
+    "changeContactPromptWithGroup": "De contactpersoon, de contactgroep, de toegewezen medewerker en de volgers worden over deze wijziging geïnformeerd, tenzij u hun meldingen uitschakelt.",
     "changeContact": "Contact wijzigen",
     "removeContact": "Contact verwijderen"
   },
@@ -1424,6 +1432,7 @@
   "settings": {
     "categories": {
       "title": "Categorieën",
+      "sectionDescription": "Deel de tickets van een bord in op onderwerp. Elke categorie hoort bij één bord en kan subcategorieën hebben.",
       "allBoards": "Alle borden",
       "filterByBoard": "Filter op bord",
       "addCategory": "Categorie toevoegen",
@@ -1836,6 +1845,7 @@
       "ticketResourceNotFound": "Ticketresource niet gevonden. Vernieuw de pagina en probeer het opnieuw.",
       "agentAlreadyAssigned": "Deze gebruiker is al toegewezen als extra behandelaar.",
       "teamNotFound": "Team niet gevonden. Het is mogelijk verwijderd. Vernieuw de pagina en probeer het opnieuw.",
+      "contactGroupUnavailable": "Deze contactgroep is niet beschikbaar voor de klant van het ticket. Kies een andere groep.",
       "teamLeadNotFound": "Het geselecteerde team heeft geen teamleider. Kies een ander team of wijs eerst een teamleider toe.",
       "commentNotFound": "Reactie niet gevonden. Deze is mogelijk verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "boardNotFound": "Bord niet gevonden. Dit is mogelijk verwijderd. Vernieuw de pagina en probeer het opnieuw.",
@@ -2460,6 +2470,7 @@
         "client": "klant",
         "contact_name": "contact",
         "contact": "contact",
+        "contact_group": "contactgroep",
         "due_date": "vervaldatum",
         "response_state": "reactiestatus",
         "closed_at": "afsluitdatum",
@@ -3441,6 +3452,7 @@
       "subcategory": "subcategorie",
       "client": "klant",
       "contact": "contact",
+      "contactGroup": "contactgroep",
       "dueDate": "vervaldatum",
       "responseState": "antwoordstatus",
       "closedAt": "gesloten op",
@@ -3495,7 +3507,16 @@
       "externalLinkAdded": "{{actor}} heeft {{reference}} gekoppeld",
       "externalLinkUpdated": "{{actor}} heeft de koppeling met {{reference}} bijgewerkt",
       "externalLinkRemoved": "{{actor}} heeft {{reference}} ontkoppeld",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Contactgroep {{group}} op de hoogte gebracht: {{count}} lid",
+      "contactGroupNotified_few": "Contactgroep {{group}} op de hoogte gebracht: {{count}} leden",
+      "contactGroupNotified_many": "Contactgroep {{group}} op de hoogte gebracht: {{count}} leden",
+      "contactGroupNotified_other": "Contactgroep {{group}} op de hoogte gebracht: {{count}} leden",
+      "contactGroupNotifiedPartly_one": "Contactgroep {{group}} op de hoogte gebracht: {{notified}} van {{count}} lid",
+      "contactGroupNotifiedPartly_few": "Contactgroep {{group}} op de hoogte gebracht: {{notified}} van {{count}} leden",
+      "contactGroupNotifiedPartly_many": "Contactgroep {{group}} op de hoogte gebracht: {{notified}} van {{count}} leden",
+      "contactGroupNotifiedPartly_other": "Contactgroep {{group}} op de hoogte gebracht: {{notified}} van {{count}} leden",
+      "contactGroupNotifiedNobody": "Niemand in contactgroep {{group}} is op de hoogte gebracht: geen enkel actief lid heeft een e-mailadres"
     },
     "comment": {
       "added": "Opmerking toegevoegd",
@@ -3530,7 +3551,8 @@
         "duplicatedFrom": "Gedupliceerd vanuit",
         "duplicatedTo": "Gedupliceerd naar",
         "bundleReopened": "Bundel heropend",
-        "bundleStatusPropagated": "Bundelstatus doorgevoerd"
+        "bundleStatusPropagated": "Bundelstatus doorgevoerd",
+        "contactGroupNotified": "Contactgroep op de hoogte gebracht"
       },
       "sources": {
         "all": "Alle bronnen",
@@ -3677,6 +3699,19 @@
       "codeEmailBody": "Uw code om de bijlage te downloaden is {{code}}. De code verloopt over tien minuten. Als u deze niet hebt aangevraagd, kunt u deze e-mail negeren."
     }
   },
+  "contactGroup": {
+    "none": "Geen",
+    "sharedWithGroup": "Gedeeld met {{group}}",
+    "optionWithCount_one": "{{name}} ({{count}} lid)",
+    "optionWithCount_few": "{{name}} ({{count}} leden)",
+    "optionWithCount_many": "{{name}} ({{count}} leden)",
+    "optionWithCount_other": "{{name}} ({{count}} leden)",
+    "nobodyNotified": "Niemand krijgt een melding",
+    "portalBlocked_one": "{{count}} lid kan dit ticket niet openen in het portaal",
+    "portalBlocked_few": "{{count}} leden kunnen dit ticket niet openen in het portaal",
+    "portalBlocked_many": "{{count}} leden kunnen dit ticket niet openen in het portaal",
+    "portalBlocked_other": "{{count}} leden kunnen dit ticket niet openen in het portaal"
+  },
   "assetTypes": {
     "workstation": "Werkstation",
     "server": "Server",
@@ -3684,5 +3719,43 @@
     "mobileDevice": "Mobiel apparaat",
     "printer": "Printer",
     "unknown": "Overig"
+  },
+  "navigator": {
+    "unread_one": "{{count}} ongelezen",
+    "unread_other": "{{count}} ongelezen",
+    "draft": "Concept",
+    "done": "Afgerond",
+    "follow": "Volgen",
+    "unfollow": "Niet meer volgen",
+    "markDone": "Markeren als afgerond",
+    "reopen": "Heropenen",
+    "attentionFailed": "Het gesprek kon niet worden bijgewerkt. Probeer het opnieuw.",
+    "openEmailWarning_one": "{{count}} e-mailgesprek bij dit ticket is nog open.",
+    "openEmailWarning_other": "{{count}} e-mailgesprekken bij dit ticket zijn nog open.",
+    "label": "Gesprekken",
+    "ticket": "Ticket",
+    "newConversation": "Nieuw gesprek",
+    "name": "Naam",
+    "audience": "Doelgroep",
+    "privateAudience": "Uw organisatie",
+    "sharedAudience": "Uw organisatie en de IT-afdeling van de klant",
+    "kind": {
+      "internal": "Intern",
+      "email": "E-mail",
+      "other": "Ander type"
+    },
+    "create": "Aanmaken",
+    "creating": "Bezig met aanmaken…",
+    "invalidName": "Voer een naam van 1 tot {{max}} tekens in.",
+    "createFailed": "Het gesprek kon niet worden aangemaakt. Probeer het opnieuw.",
+    "loading": "Gesprekken laden…",
+    "listFailed": "De gesprekken konden niet worden geladen.",
+    "retry": "Opnieuw proberen",
+    "audiencesFailed": "De beschikbare doelgroepen konden niet worden geladen.",
+    "loadingMessages": "Berichten laden…",
+    "noMessages": "Nog geen berichten.",
+    "readFailed": "Dit gesprek is niet beschikbaar.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}"
   }
 }

@@ -74,6 +74,7 @@ function makeBuilder(table: string) {
     whereIn: () => builder,
     whereNot: () => builder,
     whereNull: () => builder,
+    whereRaw: () => builder,
     andWhere: () => builder,
     orderBy: () => builder,
     limit: () => builder,

@@ -43,6 +43,22 @@ const calls = (p: any, extra: Record<string, unknown>) => [
   () => p.publishCommentCreated({ tenantId, ticketId, commentId, metadata: { content: 'c', author: 'a', isInternal: false }, ...extra }),
 ];
 
+describe('inbound email outbox', () => {
+  it('stores the origin of the mail with ticket events only', async () => {
+    captured.length = 0;
+    const { runWithWriteOrigin } = await import('@alga-psa/db/writeOrigin');
+    const publisher = (await publishers()).InboundEmailOutboxEventPublisher;
+    const origin = { kind: 'inbound_email', id: 'provider-1' } as const;
+    await runWithWriteOrigin(origin, async () => {
+      for (const call of calls(publisher, {})) await call();
+      await publisher.publishContactCreated({ tenantId, contactId } as any);
+    });
+    expect(captured.map(({ eventType, payload }) => [eventType, payload.origin])).toEqual([
+      ['TICKET_CREATED', origin], ['TICKET_UPDATED', origin], ['TICKET_CLOSED', origin], ['TICKET_COMMENT_ADDED', origin], ['CONTACT_CREATED', undefined],
+    ]);
+  });
+});
+
 describe('ticket event actor guardrail', () => {
   beforeEach(() => { captured.length = 0; });
 

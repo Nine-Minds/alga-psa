@@ -668,7 +668,6 @@
     "loading": "Loading payment settings..."
   },
   "serviceCategories": {
-    "title": "Service categories",
     "description": "Optional groups for your products. Categories drive the Category column and filter on the Products tab, and are separate from Service types, which are required and used in reporting and time entry.",
     "dialog": {
       "addTitle": "Add service category",
@@ -733,8 +732,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Custom service types",
-    "description": "Manage your organization's custom service types.",
     "loading": "Loading service types...",
     "dialog": {
       "addTitle": "Add custom service type",
@@ -946,7 +943,6 @@
     }
   },
   "products": {
-    "title": "Products",
     "loading": "Loading products",
     "thisProduct": "this product",
     "actions": {

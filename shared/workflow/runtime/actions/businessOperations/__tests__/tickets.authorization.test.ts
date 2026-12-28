@@ -11,7 +11,7 @@ const boardId = '44444444-4444-4444-8444-444444444444';
 const ticket = { ticket_id: ticketId, ticket_number: 'T-1', title: 'Secret', client_id: clientId, board_id: boardId,
   priority_id: boardId, contact_name_id: boardId, response_state: 'awaiting_client',
   attributes: { external_ref: 'vendor-1', custom_fields: { secret: 'private' } } };
-const tx = { tenantId: tenant, actorUserId: clientId, trx: { marker: 'same-transaction' } } as any;
+const tx = { tenantId: tenant, actorUserId: clientId, trx: { marker: 'same-transaction', raw: (sql: string) => sql } } as any;
 vi.mock('../../../registries/actionRegistry', () => ({ getActionRegistryV2: () => ({ register: (a: any) => state.actions.push(a) }) }));
 vi.mock('../shared', async original => ({
   ...await original<typeof import('../shared')>(),

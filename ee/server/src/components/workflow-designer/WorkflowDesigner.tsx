@@ -75,6 +75,8 @@ import { getCurrentUser, getCurrentUserPermissions } from '@alga-psa/user-compos
 import { useDesignerFocusPreference } from '@alga-psa/user-composition/hooks/useDesignerFocusPreference';
 import { DesignerFocusSurface, DesignerFocusToggle } from '@alga-psa/ui/components/designer';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { PageHeaderActionsOutlet, PageHeaderActionsScope } from '@alga-psa/ui/components/PageHeaderActions';
+import { ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import {
   useWorkflowCanvasViewOptions,
   useWorkflowOnErrorOptions,
@@ -296,6 +298,14 @@ type WorkflowStepQuotaSummary = {
   remaining: number | null;
   tier: string;
   limitSource: string;
+};
+
+/** Figures of the usual length, for the width of the quota line before the real ones are loaded. */
+const WORKFLOW_QUOTA_PLACEHOLDER: Pick<WorkflowStepQuotaSummary, 'periodEnd' | 'effectiveLimit' | 'usedCount' | 'remaining'> = {
+  periodEnd: '2026-12-28T12:00:00.000Z',
+  effectiveLimit: 750,
+  usedCount: 375,
+  remaining: 375,
 };
 
 type NodeRegistryItem = {
@@ -5791,8 +5801,90 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
     />
   );
 
+  const eventCatalogContent = (
+    <div className="h-full min-h-0 overflow-y-auto pb-page-edge">
+      <EventsCatalogV2 pickerActions={workflowPickerActions} />
+    </div>
+  );
+  const schedulesContent = <WorkflowSchedules />;
+  const isControlPanelMode = mode === 'control-panel';
+  const isEditorDesignerMode = mode === 'editor-designer';
+
+  const controlPanelTabs = [
+    { id: 'schedules', label: t('designer.controlPanel.tabs.schedules', { defaultValue: 'Schedules' }), content: schedulesContent },
+    { id: 'runs', label: t('designer.controlPanel.tabs.runs', { defaultValue: 'Runs' }), content: runListContent },
+    { id: 'events', label: t('designer.controlPanel.tabs.events', { defaultValue: 'Events' }), content: eventListContent },
+    { id: 'event-catalog', label: t('designer.controlPanel.tabs.eventCatalog', { defaultValue: 'Event catalog' }), content: eventCatalogContent },
+    ...(canAdmin ? [{ id: 'dead-letter', label: t('designer.controlPanel.tabs.deadLetter', { defaultValue: 'Dead letter' }), content: deadLetterContent }] : [])
+  ];
+
+  // While the quota loads, figures of the usual length take its place unseen, so the page does not move.
+  const workflowStepQuotaPending = workflowStepQuotaStatus === 'loading' || workflowStepQuotaStatus === 'idle';
+  const shownWorkflowStepQuota = workflowStepQuotaPending
+    ? workflowStepQuotaSummary ?? WORKFLOW_QUOTA_PLACEHOLDER
+    : workflowStepQuotaSummary;
+  const workflowStepQuotaUsed = shownWorkflowStepQuota?.usedCount ?? null;
+  const workflowStepQuotaLimit = shownWorkflowStepQuota?.effectiveLimit ?? null;
+  const workflowStepQuotaRemaining = shownWorkflowStepQuota?.remaining ?? null;
+  const workflowStepQuotaReset = formatWorkflowQuotaReset(shownWorkflowStepQuota?.periodEnd);
+  const workflowStepQuotaPercent =
+    workflowStepQuotaLimit != null && workflowStepQuotaLimit > 0 && workflowStepQuotaUsed != null
+      ? Math.min(100, Math.max(0, (workflowStepQuotaUsed / workflowStepQuotaLimit) * 100))
+      : null;
+
+  // Where the heading row is narrow the limit (used and remaining add up to it) and the bar give way,
+  // so the line keeps clear of the width at which it would break with the next digit.
+  const workflowStepQuotaLine = (
+    <span
+      id="workflow-control-quota-summary"
+      className="inline-flex flex-wrap items-center gap-x-toolbar"
+    >
+      <Zap className="h-4 w-4 text-primary-600" aria-hidden="true" />
+      <span>{t('designer.controlPanel.quota.title', { defaultValue: 'Workflow actions' })}</span>
+      {workflowStepQuotaPending && (
+        <span className="sr-only">{t('designer.controlPanel.quota.loading', { defaultValue: 'Loading...' })}</span>
+      )}
+      {workflowStepQuotaStatus === 'error' ? (
+        <span className="text-red-600 dark:text-red-400">
+          {t('designer.controlPanel.quota.unavailable', { defaultValue: 'Unavailable' })}
+        </span>
+      ) : (
+        <span className={workflowStepQuotaPending ? 'invisible contents' : 'contents'}>
+          <span className="font-medium text-[rgb(var(--color-text-900))]">
+            {`${formatWorkflowQuotaNumber(workflowStepQuotaUsed, t)} ${t('designer.controlPanel.quota.consumedUnit', { defaultValue: 'consumed' })}`}
+          </span>
+          {workflowStepQuotaLimit != null && (
+            <span className="font-medium text-[rgb(var(--color-text-900))]">
+              {`${formatWorkflowQuotaNumber(workflowStepQuotaRemaining, t)} ${t('designer.controlPanel.quota.remainingUnit', { defaultValue: 'remaining' })}`}
+            </span>
+          )}
+          <span className={workflowStepQuotaLimit == null ? undefined : 'hidden @3xl:inline'}>
+            {workflowStepQuotaLimit == null
+              ? t('designer.controlPanel.quota.unlimitedPlan', { defaultValue: 'Unlimited plan' })
+              : t('designer.controlPanel.quota.planLimit', {
+                  defaultValue: '{{limit}} limit',
+                  limit: formatWorkflowQuotaNumber(workflowStepQuotaLimit, t),
+                })}
+          </span>
+          {workflowStepQuotaReset && (
+            <span>
+              {t('designer.controlPanel.quota.resetsOn', { defaultValue: 'Resets {{date}}', date: workflowStepQuotaReset })}
+            </span>
+          )}
+        </span>
+      )}
+      {workflowStepQuotaPercent != null && (
+        <span className={`${workflowStepQuotaPending ? 'invisible ' : ''}hidden h-1.5 w-24 overflow-hidden rounded-full bg-gray-200 dark:bg-[rgb(var(--color-border-100))] @7xl:block`} aria-hidden="true">
+          <span className="block h-full rounded-full bg-primary-600" style={{ width: `${workflowStepQuotaPercent}%` }} />
+        </span>
+      )}
+    </span>
+  );
+
   const workflowListContent = (
     <WorkflowListV2
+      title={t('designer.page.editorTitle', { defaultValue: 'Workflow editor' })}
+      headingSummary={workflowStepQuotaLine}
       onSelectWorkflow={(workflowId) => {
         router.push(`/msp/workflow-editor/${encodeURIComponent(workflowId)}`);
       }}
@@ -5808,123 +5900,6 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
         router.push(`/msp/workflow-editor/${encodeURIComponent(workflowId)}?run=1`);
       }}
     />
-  );
-
-  const eventCatalogContent = (
-    <div className="h-full min-h-0 overflow-y-auto px-6 py-4">
-      <EventsCatalogV2 pickerActions={workflowPickerActions} />
-    </div>
-  );
-  const schedulesContent = (
-    <div className="h-full min-h-0 overflow-y-auto px-6 py-4">
-      <WorkflowSchedules />
-    </div>
-  );
-  const isControlPanelMode = mode === 'control-panel';
-  const isEditorDesignerMode = mode === 'editor-designer';
-  const isEditorListMode = mode === 'editor-list';
-
-  const controlPanelTabs = [
-    { id: 'schedules', label: t('designer.controlPanel.tabs.schedules', { defaultValue: 'Schedules' }), content: schedulesContent },
-    { id: 'runs', label: t('designer.controlPanel.tabs.runs', { defaultValue: 'Runs' }), content: runListContent },
-    { id: 'events', label: t('designer.controlPanel.tabs.events', { defaultValue: 'Events' }), content: eventListContent },
-    { id: 'event-catalog', label: t('designer.controlPanel.tabs.eventCatalog', { defaultValue: 'Event catalog' }), content: eventCatalogContent },
-    ...(canAdmin ? [{ id: 'dead-letter', label: t('designer.controlPanel.tabs.deadLetter', { defaultValue: 'Dead letter' }), content: deadLetterContent }] : [])
-  ];
-
-  const pageTitle =
-    isControlPanelMode
-      ? t('designer.page.controlPanelTitle', { defaultValue: 'Workflow control panel' })
-      : isEditorDesignerMode
-        ? t('designer.page.designerTitle', { defaultValue: 'Workflow designer' })
-        : t('designer.page.editorTitle', { defaultValue: 'Workflow editor' });
-
-  const pageDescription =
-    isControlPanelMode
-      ? t('designer.page.controlPanelDescription', { defaultValue: 'Manage schedules, runs, events, and the event catalog.' })
-      : isEditorDesignerMode
-        ? t('designer.page.designerDescription', { defaultValue: 'Build and maintain workflow automations.' })
-        : t('designer.page.editorDescription', { defaultValue: 'Choose a workflow to edit or create a new workflow.' });
-
-  const workflowStepQuotaUsed = workflowStepQuotaSummary?.usedCount ?? null;
-  const workflowStepQuotaLimit = workflowStepQuotaSummary?.effectiveLimit ?? null;
-  const workflowStepQuotaRemaining = workflowStepQuotaSummary?.remaining ?? null;
-  const workflowStepQuotaReset = formatWorkflowQuotaReset(workflowStepQuotaSummary?.periodEnd);
-  const workflowStepQuotaPercent =
-    workflowStepQuotaLimit != null && workflowStepQuotaLimit > 0 && workflowStepQuotaUsed != null
-      ? Math.min(100, Math.max(0, (workflowStepQuotaUsed / workflowStepQuotaLimit) * 100))
-      : null;
-
-  const workflowStepQuotaCard = (
-    <div
-      id="workflow-control-quota-summary"
-      className="w-full max-w-sm rounded-md border border-gray-200 bg-gray-50 px-4 py-3 text-sm card-elevated dark:border-[rgb(var(--color-border-200))] dark:bg-[rgb(var(--color-card))]"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 font-medium text-gray-900 dark:text-gray-100">
-          <Zap className="h-4 w-4 text-primary-600" aria-hidden="true" />
-          <span>{t('designer.controlPanel.quota.title', { defaultValue: 'Workflow actions' })}</span>
-        </div>
-        {workflowStepQuotaStatus === 'loading' || workflowStepQuotaStatus === 'idle' ? (
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            {t('designer.controlPanel.quota.loading', { defaultValue: 'Loading...' })}
-          </span>
-        ) : workflowStepQuotaStatus === 'error' ? (
-          <span className="text-xs text-red-600 dark:text-red-400">
-            {t('designer.controlPanel.quota.unavailable', { defaultValue: 'Unavailable' })}
-          </span>
-        ) : (
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            {workflowStepQuotaLimit == null
-              ? t('designer.controlPanel.quota.unlimitedPlan', { defaultValue: 'Unlimited plan' })
-              : t('designer.controlPanel.quota.planLimit', {
-                  defaultValue: '{{limit}} limit',
-                  limit: formatWorkflowQuotaNumber(workflowStepQuotaLimit, t),
-                })}
-          </span>
-        )}
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <div>
-          <div className="text-[11px] uppercase tracking-normal text-gray-500 dark:text-gray-400">
-            {t('designer.controlPanel.quota.consumedLabel', { defaultValue: 'Consumed' })}
-          </div>
-          <div className="text-lg font-semibold leading-6 text-gray-900 dark:text-gray-100">
-            {workflowStepQuotaStatus === 'loaded'
-              ? `${formatWorkflowQuotaNumber(workflowStepQuotaUsed, t)} ${t('designer.controlPanel.quota.consumedUnit', { defaultValue: 'consumed' })}`
-              : '--'}
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] uppercase tracking-normal text-gray-500 dark:text-gray-400">
-            {t('designer.controlPanel.quota.remainingLabel', { defaultValue: 'Remaining' })}
-          </div>
-          <div className="text-lg font-semibold leading-6 text-gray-900 dark:text-gray-100">
-            {workflowStepQuotaStatus === 'loaded'
-              ? workflowStepQuotaLimit == null
-                ? t('designer.controlPanel.quota.unlimitedRemaining', { defaultValue: 'Unlimited' })
-                : `${formatWorkflowQuotaNumber(workflowStepQuotaRemaining, t)} ${t('designer.controlPanel.quota.remainingUnit', { defaultValue: 'remaining' })}`
-              : '--'}
-          </div>
-        </div>
-      </div>
-      {workflowStepQuotaPercent != null && (
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-[rgb(var(--color-border-100))]">
-          <div
-            className="h-full rounded-full bg-primary-600"
-            style={{ width: `${workflowStepQuotaPercent}%` }}
-          />
-        </div>
-      )}
-      {workflowStepQuotaStatus === 'loaded' && workflowStepQuotaReset && (
-        <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-          {t('designer.controlPanel.quota.resetsOn', {
-            defaultValue: 'Resets {{date}}',
-            date: workflowStepQuotaReset,
-          })}
-        </div>
-      )}
-    </div>
   );
 
   // Starting another new workflow from the designer. When this designer is still mounted on the
@@ -5966,22 +5941,20 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
       focusable={isEditorDesignerMode}
       className="h-full min-h-0 flex flex-col"
     >
-      <div ref={designerHeaderRef} className="border-b bg-white dark:bg-[rgb(var(--color-card))] px-6 py-4 shrink-0">
-        <PageHeader
-          back={isEditorDesignerMode && (
-            <BackNav
-              id="workflow-designer-back-to-list"
-              onBack={handleBackToWorkflowList}
-              backTo="workflows"
-            />
-          )}
-          title={pageTitle}
-          crumb={isEditorDesignerMode ? activeWorkflowRecord?.name : null}
-          subtitle={pageDescription}
-          actions={
-            isControlPanelMode ? (
-              workflowStepQuotaCard
-            ) : isEditorDesignerMode ? (
+      {isEditorDesignerMode && (
+        <div ref={designerHeaderRef} className="border-b bg-white dark:bg-[rgb(var(--color-card))] px-6 py-4 shrink-0">
+          <PageHeader
+            back={
+              <BackNav
+                id="workflow-designer-back-to-list"
+                onBack={handleBackToWorkflowList}
+                backTo="workflows"
+              />
+            }
+            title={t('designer.page.designerTitle', { defaultValue: 'Workflow designer' })}
+            crumb={activeWorkflowRecord?.name}
+            subtitle={t('designer.page.designerDescription', { defaultValue: 'Build and maintain workflow automations.' })}
+            actions={
               <div className="flex flex-wrap items-center gap-2">
                 {activeWorkflowRecord && (
                   <span
@@ -6122,18 +6095,16 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   </Button>
                 )}
               </div>
-            ) : isEditorListMode ? (
-              workflowStepQuotaCard
-            ) : null
-          }
-        />
-        {isEditorDesignerMode && activeWorkflowId && (
-          <WorkflowLaunchSkipBanner
-            workflowId={activeWorkflowId}
-            isPublished={hasPublishedVersion}
+            }
           />
-        )}
-      </div>
+          {activeWorkflowId && (
+            <WorkflowLaunchSkipBanner
+              workflowId={activeWorkflowId}
+              isPublished={hasPublishedVersion}
+            />
+          )}
+        </div>
+      )}
 
       <WorkflowRunDialog
         isOpen={showRunDialog}
@@ -6241,17 +6212,26 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
       <div className="flex-1 min-h-0 overflow-hidden">
         {isControlPanelMode ? (
-          <CustomTabs
-            idPrefix="workflow-control-tabs"
-            value={activeTab}
-            onTabChange={handleControlPanelTabChange}
-            tabs={controlPanelTabs}
-            tabStyles={{
-              root: 'h-full min-h-0 flex flex-col',
-              content: 'flex-1 min-h-0 overflow-hidden',
-              list: 'px-6 bg-white dark:bg-[rgb(var(--color-card))] border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] mb-0'
-            }}
-          />
+          <PageHeaderActionsScope>
+            <div className="flex h-full min-h-0 flex-col">
+              <ListPageHeading
+                title={t('designer.page.controlPanelTitle', { defaultValue: 'Workflow control panel' })}
+                summary={workflowStepQuotaLine}
+                actions={<PageHeaderActionsOutlet />}
+              />
+              <CustomTabs
+                idPrefix="workflow-control-tabs"
+                value={activeTab}
+                onTabChange={handleControlPanelTabChange}
+                tabs={controlPanelTabs}
+                tabStyles={{
+                  root: 'min-h-0 flex-1 flex flex-col',
+                  content: 'flex-1 min-h-0 overflow-hidden',
+                  list: 'shrink-0 mb-head'
+                }}
+              />
+            </div>
+          </PageHeaderActionsScope>
         ) : isEditorDesignerMode ? (
           <React.Fragment key={designerContentKey}>{designerContent}</React.Fragment>
         ) : (

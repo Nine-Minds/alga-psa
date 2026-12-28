@@ -453,7 +453,7 @@ test.describe('Extension Scheduled Tasks (UI)', () => {
     }
     expect(scheduleId).toBeTruthy();
 
-    const rowContainer = page.locator(`#edit-schedule-${scheduleId}`).locator('xpath=ancestor::div[contains(@class,"border") and contains(@class,"p-3")][1]');
+    const rowContainer = page.locator(`#edit-schedule-${scheduleId}`).locator('xpath=ancestor::div[contains(@class,"border") and contains(@class,"p-tile")][1]');
 
     // Edit schedule.
     await page.locator(`#edit-schedule-${scheduleId}`).waitFor({ timeout: 30_000 });

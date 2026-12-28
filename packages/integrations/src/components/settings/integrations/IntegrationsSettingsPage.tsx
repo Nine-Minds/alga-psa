@@ -9,9 +9,11 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Button } from '@alga-psa/ui/components/Button';
 import CustomTabs, { TabContent } from '@alga-psa/ui/components/CustomTabs';
 import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { ADD_ONS, type AddOnKey } from '@alga-psa/types';
 import {
   Building2,
@@ -21,7 +23,6 @@ import {
   CreditCard,
   Cloud,
   Shield,
-  Lock,
   Phone,
   BookOpen,
   ShoppingCart,
@@ -46,19 +47,17 @@ import {
 } from '../../../lib/calendarAvailability';
 import { getAddOnDestination } from '../../../lib/addOnNavigation';
 
-// Loading chrome for the dynamic imports below. A component, not inline JSX, so
-// the copy can reach useTranslation from module scope.
-function IntegrationLoadingCard({ i18nKey, defaultValue }: { i18nKey: string; defaultValue: string }) {
+// Loading chrome for the dynamic imports below: the group that is about to appear, under its own
+// name. A component, not inline JSX, so the copy can reach useTranslation from module scope.
+function IntegrationLoadingCard({ item, i18nKey, defaultValue }: { item: string; i18nKey: string; defaultValue: string }) {
   const { t } = useTranslation('msp/settings');
   return (
-    <Card>
-      <CardContent className="py-8">
-        <div className="flex flex-col items-center justify-center gap-2">
-          <Spinner size="md" />
-          <span className="text-sm text-muted-foreground">{t(i18nKey, { defaultValue })}</span>
-        </div>
-      </CardContent>
-    </Card>
+    <SettingsSection title={t(`integrations.items.${item}.name`)} description={t(`integrations.items.${item}.description`)}>
+      <div className="flex items-center gap-2">
+        <Spinner size="sm" />
+        <span className="text-sm text-muted-foreground">{t(i18nKey, { defaultValue })}</span>
+      </div>
+    </SettingsSection>
   );
 }
 
@@ -68,7 +67,7 @@ const StripeConnectionSettings = dynamic(
   () => import('@product/billing/entry').then(mod => (mod as unknown as { StripeConnectionSettings: React.ComponentType }).StripeConnectionSettings),
   {
     loading: () => (
-      <IntegrationLoadingCard i18nKey="integrations.loading.payments" defaultValue="Loading payment settings..." />
+      <IntegrationLoadingCard item="stripe" i18nKey="integrations.loading.payments" defaultValue="Loading payment settings..." />
     ),
     ssr: false,
   }
@@ -83,7 +82,7 @@ const HuduIntegrationSettings = dynamic(
   () => import('@enterprise/components/settings/integrations/HuduIntegrationSettings'),
   {
     loading: () => (
-      <IntegrationLoadingCard i18nKey="integrations.loading.hudu" defaultValue="Loading Hudu integration settings..." />
+      <IntegrationLoadingCard item="hudu" i18nKey="integrations.loading.hudu" defaultValue="Loading Hudu integration settings..." />
     ),
     ssr: false,
   }
@@ -94,7 +93,7 @@ const SalesbuildrIntegrationSettings = dynamic(
   () => import('@enterprise/components/settings/integrations/SalesbuildrIntegrationSettings'),
   {
     loading: () => (
-      <IntegrationLoadingCard i18nKey="integrations.loading.salesbuildr" defaultValue="Loading Salesbuildr settings..." />
+      <IntegrationLoadingCard item="salesbuildr" i18nKey="integrations.loading.salesbuildr" defaultValue="Loading Salesbuildr settings..." />
     ),
     ssr: false,
   }
@@ -105,6 +104,7 @@ const MarketplaceIntegrationSettings = dynamic(
   {
     loading: () => (
       <IntegrationLoadingCard
+        item="marketplace"
         i18nKey="integrations.loading.marketplace"
         defaultValue="Loading marketplace sync health..."
       />
@@ -126,7 +126,7 @@ const TelephonyEnterpriseIntegrationSettings = dynamic(
     ),
   {
     loading: () => (
-      <IntegrationLoadingCard i18nKey="integrations.loading.telephony" defaultValue="Loading telephony settings..." />
+      <IntegrationLoadingCard item="telephony" i18nKey="integrations.loading.telephony" defaultValue="Loading telephony settings..." />
     ),
     ssr: false,
   }
@@ -170,22 +170,16 @@ function AddOnRequiredNotice({ featureName, addOn, addOnName, description, linkI
 }) {
   const { t } = useTranslation('msp/settings');
   return (
-    <div className="flex flex-col items-center justify-center min-h-[400px] p-8 text-center">
-      <div className="rounded-full bg-muted p-4 mb-6">
-        <Lock className="w-8 h-8 text-muted-foreground" />
-      </div>
-      <h2 className="text-xl font-semibold mb-2">
-        {t('integrations.addOnRequired.heading', { defaultValue: '{{featureName}} requires the {{addOnName}} add-on', featureName, addOnName })}
-      </h2>
-      <p className="text-muted-foreground max-w-md mb-6">{description}</p>
-      <a
-        id={linkId ?? `manage-${addOnName.toLowerCase()}-addon-link`}
-        href={getAddOnDestination(addOn)}
-        className="inline-flex items-center justify-center px-6 py-3 bg-primary text-primary-foreground hover:bg-primary/90 font-medium rounded-lg transition-colors"
-      >
-        {t('integrations.addOnRequired.manageAddOns', { defaultValue: 'Manage add-ons' })}
-      </a>
-    </div>
+    <SettingsSection
+      title={t('integrations.addOnRequired.heading', { defaultValue: '{{featureName}} requires the {{addOnName}} add-on', featureName, addOnName })}
+      description={description}
+    >
+      <Button id={linkId ?? `manage-${addOnName.toLowerCase()}-addon-link`} asChild>
+        <a href={getAddOnDestination(addOn)}>
+          {t('integrations.addOnRequired.manageAddOns', { defaultValue: 'Manage add-ons' })}
+        </a>
+      </Button>
+    </SettingsSection>
   );
 }
 
@@ -201,6 +195,8 @@ interface IntegrationsSettingsPageProps {
   xeroSyncHealthSlot?: React.ReactNode;
   /** Slot for QBO onboarding wizard entry (injected from billing to avoid a circular dep) */
   qboOnboardingSlot?: React.ReactNode;
+  /** Slot for a notice about all integrations, under the page title (injected from billing) */
+  noticeSlot?: React.ReactNode;
 }
 
 
@@ -219,36 +215,31 @@ function CategorySubSections({ category, renderIntegration }: { category: Integr
   const [activeSubSection, setActiveSubSection] = useState<string>(subSections[0]?.id ?? '');
 
   return (
-    <div className="space-y-6" id={`integration-subnav-${category.id}`}>
-      <div className="flex flex-wrap gap-2 border-b pb-3">
+    <div className="space-y-head" id={`integration-subnav-${category.id}`}>
+      <SettingsRow>
         {subSections.map((subSection) => {
           const isActive = subSection.id === activeSubSection;
           return (
-            <button
+            <Button
               key={subSection.id}
-              type="button"
               id={`integration-subnav-${category.id}-${subSection.id}`}
+              variant={isActive ? 'soft' : 'ghost'}
+              aria-pressed={isActive}
               onClick={() => setActiveSubSection(subSection.id)}
-              className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                isActive
-                  // -900 ink, not -700: the -700/-50 pair drops to 3.95:1 once
-                  // the ramp inverts in dark mode (themeContract element audit).
-                  ? 'bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-900))]'
-                  : 'text-muted-foreground hover:bg-muted'
-              }`}
+              className="gap-2"
             >
               <subSection.icon className="h-4 w-4" />
               {subSection.label}
-            </button>
+            </Button>
           );
         })}
-      </div>
+      </SettingsRow>
 
       {subSections.map((subSection) => (
         <div
           key={subSection.id}
           hidden={subSection.id !== activeSubSection}
-          className="space-y-6"
+          className="space-y-block"
           id={`integration-subsection-${category.id}-${subSection.id}`}
         >
           {category.integrations
@@ -267,6 +258,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
   qboSyncHealthSlot,
   xeroSyncHealthSlot,
   qboOnboardingSlot,
+  noticeSlot,
 }) => {
   const { t } = useTranslation('msp/settings');
   const isEEAvailable = isCalendarEnterpriseEdition();
@@ -355,19 +347,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
           id: 'email',
           name: t('integrations.items.email.name'),
           description: t('integrations.items.email.description'),
-          content: (
-            <Card>
-              <CardHeader>
-                <CardTitle>{t('integrations.items.email.cardTitle')}</CardTitle>
-                <CardDescription>
-                  {t('integrations.items.email.cardDescription')}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <EmailProviderConfiguration />
-              </CardContent>
-            </Card>
-          ),
+          content: <EmailProviderConfiguration />,
         },
         ...(isEEAvailable ? [{
           id: 'teams',
@@ -529,59 +509,39 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
       : <React.Fragment key={integration.id}>{integration.content}</React.Fragment>;
   };
 
-  const categoryHeading = (label: string) => {
-    const heading = t('integrations.categoryHeading', { label });
-    // Some translations put the tab label mid-heading. Preserve initials like IT and RMM.
-    if (heading.startsWith(label) || !/^\p{Lu}\p{Ll}/u.test(label)) return heading;
-    return heading.replace(label, label.charAt(0).toLowerCase() + label.slice(1));
-  };
-
   // Build tab content
   const tabContent: TabContent[] = visibleCategories.map(category => ({
     id: category.id,
     label: category.label,
     icon: <category.icon className="w-4 h-4" />,
-    content: (
-      <div className="space-y-6">
-        {category.id !== 'providers' && (
-          <div className="rounded-xl border bg-muted/30 px-5 py-4">
-            <div className="flex items-start gap-3">
-              <category.icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-              <div className="space-y-1">
-                <h2 className="text-xl font-semibold tracking-tight">
-                  {categoryHeading(category.label)}
-                </h2>
-                <p className="text-sm text-muted-foreground">{category.description}</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Integration components */}
-        {category.integrations.length > 0 ? (
-          category.subSections ? (
-            <CategorySubSections category={category} renderIntegration={renderIntegration} />
-          ) : (
-          <div className="space-y-6">
-            {category.integrations.map(renderIntegration)}
-          </div>
-          )
-        ) : (
-          <div className="text-center py-8 text-muted-foreground">
-            {t('integrations.emptyCategory')}
-            {category.id === 'rmm' && !isEEAvailable && (
-              <p className="mt-2 text-sm">
-                {t('integrations.rmmEnterpriseNote')}
-              </p>
-            )}
-          </div>
+    content: category.integrations.length > 0 ? (
+      category.subSections ? (
+        <CategorySubSections category={category} renderIntegration={renderIntegration} />
+      ) : (
+        <div className="space-y-block">
+          {category.integrations.map(renderIntegration)}
+        </div>
+      )
+    ) : (
+      <div className="text-center py-8 text-muted-foreground">
+        {t('integrations.emptyCategory')}
+        {category.id === 'rmm' && !isEEAvailable && (
+          <p className="mt-2 text-sm">
+            {t('integrations.rmmEnterpriseNote')}
+          </p>
         )}
       </div>
     ),
   }));
 
   return (
-    <div className="space-y-6">
+    <SettingsPageFrame
+      // The menu names this page "Integrations"; the open tab is the last word of the breadcrumb.
+      crumb={false}
+      title={t('integrations.heading', { defaultValue: 'Integration settings' })}
+      subtitle={currentCategory?.description}
+    >
+      {noticeSlot}
       {/* Category tabs */}
       <CustomTabs
         tabs={tabContent}
@@ -604,7 +564,7 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
           }
         }}
       />
-    </div>
+    </SettingsPageFrame>
   );
 };
 

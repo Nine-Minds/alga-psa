@@ -128,6 +128,19 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
     && (deliveryMode === 'delegated'
       || (deliveryMode === 'automatic' && recipient.existingDeliveryOwner === 'algapay'));
 
+  /** Copies travel with the invoice, so without a main recipient the people waiting for one get nothing. */
+  const noRecipientText = (recipient: InvoiceEmailRecipientInfo) => {
+    const count = recipient.copies.filter((copy) => copy.status === 'send').length;
+    return count > 0
+      ? t('sendEmail.recipients.onlyCopies', {
+          count,
+          defaultValue: 'No main recipient. {{count}} people are set to get copies, but the invoice needs a billing contact or billing email first.',
+        })
+      : t('sendEmail.recipients.notConfigured', {
+          defaultValue: 'No email address is configured for this client.',
+        });
+  };
+
   const algaPayCopiesNote = t('sendEmail.copies.algaPayNote', {
     defaultValue: 'Copies are not sent when AlgaPay delivers the invoice.',
   });
@@ -567,12 +580,8 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                         </div>
                       ) : (
                         <div className="flex items-center gap-2 text-sm text-warning">
-                          <AlertCircle className="h-4 w-4" />
-                          <span>
-                            {t('sendEmail.recipients.notConfigured', {
-                              defaultValue: 'No email address is configured for this client.',
-                            })}
-                          </span>
+                          <AlertCircle className="h-4 w-4 shrink-0" />
+                          <span>{noRecipientText(recipient)}</span>
                         </div>
                       )}
 

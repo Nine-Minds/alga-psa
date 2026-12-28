@@ -694,11 +694,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Panneau de contrôle des workflows",
-      "controlPanelDescription": "Gérez les planifications, les exécutions, les événements et le catalogue.",
       "designerTitle": "Concepteur de workflow",
       "designerDescription": "Construisez et maintenez des automatisations de workflow.",
-      "editorTitle": "Éditeur de workflow",
-      "editorDescription": "Choisissez un workflow à modifier ou créez-en un nouveau."
+      "editorTitle": "Éditeur de workflow"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +707,14 @@
         "deadLetter": "Lettre morte"
       },
       "quota": {
-        "consumedLabel": "Consommé",
         "consumedUnit": "consommées",
         "loading": "Chargement...",
         "planLimit": "Limite : {{limit}}",
-        "remainingLabel": "Restant",
         "remainingUnit": "restantes",
         "resetsOn": "Réinitialisation le {{date}}",
         "title": "Actions de workflow",
         "unavailable": "Indisponible",
         "unlimitedPlan": "Forfait illimité",
-        "unlimitedRemaining": "Illimité",
         "unlimited": "Illimité"
       }
     },
@@ -1760,6 +1755,9 @@
     "dependencyHints": {
       "contact": {
         "client_id": "Choisissez d’abord un client fixe pour charger les options de contact."
+      },
+      "contact-group": {
+        "client_id": "Choisissez d’abord un client fixe pour charger les options de groupe de contacts."
       },
       "client-location": {
         "client_id": "Choisissez d’abord un client fixe pour charger les options d’emplacement."
@@ -3296,9 +3294,7 @@
       "entityName": "planification"
     },
     "heading": {
-      "reflectionLabel": "Planifications de workflow",
-      "title": "Planifications",
-      "description": "Gérez des planifications de workflow réutilisables et leurs charges utiles enregistrées."
+      "reflectionLabel": "Planifications de workflow"
     },
     "actions": {
       "new": "Nouvelle planification",

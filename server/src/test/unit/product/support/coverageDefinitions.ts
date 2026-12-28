@@ -113,7 +113,7 @@ export const CLIENT_PORTAL_OWN_CLIENT_SCOPE: ReadonlySet<string> = new Set([
 
 /**
  * Every name below was checked against the tree: each is defined only in the authorization package, the
- * slice's own read-authorization module, the S18 REST kernel adapter, or the REST asset read guard, so a bare-name match cannot hit an
+ * slice's own read-authorization module, the conversation engine, the S18 REST kernel adapter, or the REST asset read guard, so a bare-name match cannot hit an
  * unrelated function. The method names `authorizeResource` and `authorizeMutation` are defined only on the
  * kernel (`packages/authorization/src/kernel/{contracts,engine,providers/builtinProvider}.ts`).
  */
@@ -122,6 +122,8 @@ export const AUTHORIZATION_ENTRY_POINTS: ReadonlySet<string> = new Set([
   'createTicketReadScope', 'createTicketReadScopeFromRules', 'narrowTicketQueryToReadable', 'narrowTicketsToReadable',
   'readableTicketIds', 'authorizeTicketRecordAccess', 'authorizeTicketRecordAccessConcealed', 'createTicketAuthorizationContext',
   'applyTicketReadAuthorizationSql',
+  // The conversation engine delegates record authorization to the owner provider, then applies audience visibility.
+  'resolveConversationAccess',
   // projects
   'createProjectReadAuthorizer', 'createProjectReadDecider', 'createProjectActionDecider', 'assertProjectReadAllowed', 'assertProjectReadAllowedById',
   // assets
@@ -173,6 +175,8 @@ export const NAMED_PERMISSION_GATES: ReadonlySet<string> = new Set([
   'assertProjectCreateAllowed', 'assertManualProductAccess', 'assertProductApiAccess', 'assertInternalReadAccess',
   'assertPsaOnlyTenantAccess', 'assertAccess', 'assertTierAccess', 'assertCanActOnBehalf', 'assertCanApproveSubject',
   'withPermission', 'withAuthorizedAssetGroup',
+  // Checks service:update before permitting catalog cost fields in the response.
+  'catalogCostPolicyForUser',
 ]);
 
 export function isPermissionCheck(name: string): boolean {

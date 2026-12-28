@@ -194,6 +194,9 @@
     "allStatuses": "Tutti gli stati",
     "allClients": "Tutti i clienti",
     "unknownClient": "Cliente sconosciuto",
+    "unknownContactGroup": "Gruppo sconosciuto",
+    "allTickets": "Tutti i ticket",
+    "sharedWithMyGroups": "Condivisi con i miei gruppi",
     "allOpen": "Tutti i ticket aperti",
     "allClosed": "Tutti i ticket chiusi",
     "allPriorities": "Tutte le priorità",
@@ -298,6 +301,7 @@
     "requester": "Richiedente",
     "client": "Azienda",
     "contact": "Contatto",
+    "contactGroup": "Gruppo di contatti",
     "dueDate": "Scadenza",
     "resolution": "Risoluzione",
     "timeSpent": "Tempo impiegato",
@@ -339,6 +343,7 @@
     "tags": "Tag",
     "sla": "SLA",
     "updated": "Aggiornato",
+    "sharedWith": "Condiviso con",
     "updatedAtBy": "Aggiornato {{time}} da {{name}}",
     "byName": "da {{name}}",
     "openInNewTab": "Apri in una nuova scheda",
@@ -466,6 +471,8 @@
     "updateContactFailed": "Impossibile aggiornare il contatto",
     "updateClientFailed": "Impossibile aggiornare il cliente",
     "updateLocationFailed": "Impossibile aggiornare la sede",
+    "contactGroupUpdated": "Gruppo di contatti aggiornato",
+    "updateContactGroupFailed": "Impossibile aggiornare il gruppo di contatti",
     "deleteCommentFailed": "Impossibile eliminare il commento",
     "pastedImagesDeleted_one": "{{count}} immagine incollata eliminata.",
     "pastedImagesDeleted_other": "{{count}} immagini incollate eliminate.",
@@ -1361,6 +1368,7 @@
     "changeContactTitle": "Cambiare il contatto del ticket?",
     "removeContactTitle": "Rimuovere il contatto del ticket?",
     "changeContactPrompt": "Il contatto, l'assegnatario e gli osservatori vengono avvisati di questo aggiornamento, a meno che non disattivi le loro notifiche.",
+    "changeContactPromptWithGroup": "Il contatto, il gruppo di contatti, l'assegnatario e gli osservatori vengono avvisati di questo aggiornamento, a meno che non disattivi le loro notifiche.",
     "changeContact": "Cambia contatto",
     "removeContact": "Rimuovi contatto"
   },
@@ -1424,6 +1432,7 @@
   "settings": {
     "categories": {
       "title": "Categorie",
+      "sectionDescription": "Ordina i ticket di una bacheca per argomento. Ogni categoria appartiene a una bacheca e può avere sottocategorie.",
       "allBoards": "Tutte le bacheche",
       "filterByBoard": "Filtra per bacheca",
       "addCategory": "Aggiungi categoria",
@@ -1836,6 +1845,7 @@
       "ticketResourceNotFound": "Risorsa del ticket non trovata. Aggiornare la pagina e riprovare.",
       "agentAlreadyAssigned": "Questo utente è già assegnato come operatore aggiuntivo.",
       "teamNotFound": "Team non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
+      "contactGroupUnavailable": "Questo gruppo di contatti non è disponibile per il cliente del ticket. Scegliere un altro gruppo.",
       "teamLeadNotFound": "Il team selezionato non ha un responsabile. Scegliere un altro team o assegnare prima un responsabile.",
       "commentNotFound": "Commento non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
       "boardNotFound": "Bacheca non trovata. Potrebbe essere stata eliminata. Aggiornare la pagina e riprovare.",
@@ -2460,6 +2470,7 @@
         "client": "cliente",
         "contact_name": "contatto",
         "contact": "contatto",
+        "contact_group": "gruppo di contatti",
         "due_date": "scadenza",
         "response_state": "stato risposta",
         "closed_at": "data di chiusura",
@@ -3441,6 +3452,7 @@
       "subcategory": "sottocategoria",
       "client": "cliente",
       "contact": "contatto",
+      "contactGroup": "gruppo di contatti",
       "dueDate": "scadenza",
       "responseState": "stato risposta",
       "closedAt": "data di chiusura",
@@ -3495,7 +3507,16 @@
       "externalLinkAdded": "{{actor}} ha collegato {{reference}}",
       "externalLinkUpdated": "{{actor}} ha aggiornato il collegamento a {{reference}}",
       "externalLinkRemoved": "{{actor}} ha rimosso il collegamento a {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Gruppo di contatti {{group}} avvisato: {{count}} membro",
+      "contactGroupNotified_few": "Gruppo di contatti {{group}} avvisato: {{count}} membri",
+      "contactGroupNotified_many": "Gruppo di contatti {{group}} avvisato: {{count}} membri",
+      "contactGroupNotified_other": "Gruppo di contatti {{group}} avvisato: {{count}} membri",
+      "contactGroupNotifiedPartly_one": "Gruppo di contatti {{group}} avvisato: {{notified}} di {{count}} membro",
+      "contactGroupNotifiedPartly_few": "Gruppo di contatti {{group}} avvisato: {{notified}} di {{count}} membri",
+      "contactGroupNotifiedPartly_many": "Gruppo di contatti {{group}} avvisato: {{notified}} di {{count}} membri",
+      "contactGroupNotifiedPartly_other": "Gruppo di contatti {{group}} avvisato: {{notified}} di {{count}} membri",
+      "contactGroupNotifiedNobody": "Nessuno nel gruppo di contatti {{group}} è stato avvisato: nessun membro attivo ha un indirizzo e-mail"
     },
     "comment": {
       "added": "Commento aggiunto",
@@ -3530,7 +3551,8 @@
         "duplicatedFrom": "Duplicato da",
         "duplicatedTo": "Duplicato in",
         "bundleReopened": "Gruppo riaperto",
-        "bundleStatusPropagated": "Stato del gruppo propagato"
+        "bundleStatusPropagated": "Stato del gruppo propagato",
+        "contactGroupNotified": "Gruppo di contatti avvisato"
       },
       "sources": {
         "all": "Tutte le origini",
@@ -3677,6 +3699,19 @@
       "codeEmailBody": "Il tuo codice per scaricare l’allegato è {{code}}. Scade tra dieci minuti. Se non l’hai richiesto, ignora questa email."
     }
   },
+  "contactGroup": {
+    "none": "Nessuno",
+    "sharedWithGroup": "Condiviso con {{group}}",
+    "optionWithCount_one": "{{name}} ({{count}} membro)",
+    "optionWithCount_few": "{{name}} ({{count}} membri)",
+    "optionWithCount_many": "{{name}} ({{count}} membri)",
+    "optionWithCount_other": "{{name}} ({{count}} membri)",
+    "nobodyNotified": "Nessuno riceverà una notifica",
+    "portalBlocked_one": "{{count}} membro non può aprire questo ticket nel portale",
+    "portalBlocked_few": "{{count}} membri non possono aprire questo ticket nel portale",
+    "portalBlocked_many": "{{count}} membri non possono aprire questo ticket nel portale",
+    "portalBlocked_other": "{{count}} membri non possono aprire questo ticket nel portale"
+  },
   "assetTypes": {
     "workstation": "Postazione di lavoro",
     "server": "Server",
@@ -3684,5 +3719,45 @@
     "mobileDevice": "Dispositivo mobile",
     "printer": "Stampante",
     "unknown": "Altro"
+  },
+  "navigator": {
+    "unread_one": "{{count}} non letto",
+    "unread_other": "{{count}} non letti",
+    "draft": "Bozza",
+    "done": "Completata",
+    "follow": "Segui",
+    "unfollow": "Smetti di seguire",
+    "markDone": "Segna come completata",
+    "reopen": "Riapri",
+    "attentionFailed": "Impossibile aggiornare la conversazione. Riprova.",
+    "openEmailWarning_one": "{{count}} conversazione e-mail è ancora aperta in questo ticket.",
+    "openEmailWarning_other": "{{count}} conversazioni e-mail sono ancora aperte in questo ticket.",
+    "unread_many": "{{count}} non letti",
+    "openEmailWarning_many": "{{count}} conversazioni e-mail sono ancora aperte in questo ticket.",
+    "label": "Conversazioni",
+    "ticket": "Ticket",
+    "newConversation": "Nuova conversazione",
+    "name": "Nome",
+    "audience": "Destinatari",
+    "privateAudience": "La tua organizzazione",
+    "sharedAudience": "La tua organizzazione e il reparto IT del cliente",
+    "kind": {
+      "internal": "Interna",
+      "email": "Email",
+      "other": "Altro tipo"
+    },
+    "create": "Crea",
+    "creating": "Creazione in corso…",
+    "invalidName": "Inserisci un nome da 1 a {{max}} caratteri.",
+    "createFailed": "Impossibile creare la conversazione. Riprova.",
+    "loading": "Caricamento delle conversazioni…",
+    "listFailed": "Impossibile caricare le conversazioni.",
+    "retry": "Riprova",
+    "audiencesFailed": "Impossibile caricare i destinatari disponibili.",
+    "loadingMessages": "Caricamento dei messaggi…",
+    "noMessages": "Non ci sono ancora messaggi.",
+    "readFailed": "Questa conversazione non è disponibile.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}"
   }
 }

@@ -668,7 +668,6 @@
     "loading": "Caricamento delle impostazioni di pagamento..."
   },
   "serviceCategories": {
-    "title": "Categorie di servizi",
     "description": "Raggruppamenti opzionali per i tuoi prodotti. Le categorie gestiscono la colonna e il filtro Categoria nella scheda Prodotti e sono distinte dai Tipi di servizio, obbligatori e usati in report e inserimento ore.",
     "dialog": {
       "addTitle": "Aggiungi categoria di servizio",
@@ -733,8 +732,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Tipi di servizi personalizzati",
-    "description": "Gestisci i tipi di servizi personalizzati della tua organizzazione.",
     "loading": "Caricamento tipi di servizio...",
     "dialog": {
       "addTitle": "Aggiungi tipo di servizio personalizzato",
@@ -946,7 +943,6 @@
     }
   },
   "products": {
-    "title": "Prodotti",
     "loading": "Caricamento prodotti",
     "thisProduct": "questo prodotto",
     "actions": {

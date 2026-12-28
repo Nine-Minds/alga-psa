@@ -37,7 +37,7 @@ function readComponentMoney(component: Pick<AlgapayAdjustmentComponentRow,
     && sumMinor(taxes.map(tax => tax.amount)) === minor(component.tax_minor, 'prior tax'),
   'Reconcile the tax components of a prior adjustment.');
   return {
-    gross: minor(component.gross_minor, 'prior line gross', 1),
+    gross: minor(component.gross_minor, 'prior line gross'),
     revenue: minor(component.discounted_base_minor, 'prior line base'),
     discount: minor(component.discount_minor, 'prior discount'),
     taxes,
@@ -208,14 +208,15 @@ export async function readAdjustmentCommitments(
       && sumMinor(prior.flatMap(line => line.taxes.map(tax => tax.amount))) === minor(adjustment.tax_minor, 'prior tax'),
     'Resolve missing or inconsistent original line components on a prior adjustment.');
     requireEvidence(mode === 'repayment' ? !allocations.length : roots.every(root =>
-      sumMinor(allocations.filter(row => row.leg_id === root.leg_id).map(row => minor(row.gross_minor, 'prior leg gross', 1)))
+      sumMinor(allocations.filter(row => row.leg_id === root.leg_id).map(row => minor(row.gross_minor, 'prior leg gross')))
         === minor(root.reserved_minor, 'reservation', 1)),
     'Reconcile incomplete original component allocations.');
     corrections.push(...prior);
   }
   for (const reversal of reversals.values()) {
     if (!linkedReversals.has(reversal.paymentId)) {
-      // An unlinked refund stays a price correction against the invoice.
+      // An unlinked refund uses invoice compensation capacity even when its
+      // historical posting only reverses the payment.
       commitments.push({
         id: reversal.paymentId, source: reversal.source, amount: reversal.amount, kind: 'reversal',
         restoresReceivable: reversal.kind === 'payment_return' || reversal.kind === 'dispute_lost',
