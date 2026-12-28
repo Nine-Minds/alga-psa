@@ -1436,6 +1436,7 @@
     "loadErrorDescription": "Could not load notes. Please try again."
   },
   "clientAutopay": {
+    "noticeReview": "Verify the email delivery in your provider log before resending",
     "bankAccount": "US bank account",
     "changeBankAccount": "Use this bank account for auto-pay",
     "setupLinkTitle": "Card setup link",

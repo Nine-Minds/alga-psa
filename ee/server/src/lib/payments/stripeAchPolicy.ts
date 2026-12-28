@@ -42,12 +42,56 @@ export function classifyStripeAchFailure(code?: string | null, disputeReason?: s
 }
 
 export function stripeAchFailureCode(intent: Stripe.PaymentIntent, charge?: Stripe.Charge) {
-  // The code fields are provider-specific. Some failures only expose a generic error,
-  // so keep the original sanitized code alongside our classification for review.
-  return intent.last_payment_error?.payment_method?.us_bank_account?.status_details?.blocked?.network_code
-    ?? intent.last_payment_error?.network_decline_code ?? charge?.failure_code ?? intent.last_payment_error?.decline_code ?? intent.last_payment_error?.code ?? null;
+  const candidates = [charge?.outcome?.network_decline_code, charge?.failure_code, intent.last_payment_error?.network_decline_code,
+    intent.last_payment_error?.payment_method?.us_bank_account?.status_details?.blocked?.network_code,
+    intent.last_payment_error?.decline_code, intent.last_payment_error?.code];
+  return candidates.reduce<string | null>((best, next) => betterStripeAchFailureCode(best, next), null);
 }
 
 export function safeStripeFailureCode(code?: string | null): string | null {
   return code && /^[a-z0-9_]{1,90}$/i.test(code) ? code : null;
+}
+
+export class StripeAchSubmissionRejected extends Error {
+  constructor(readonly code: 'stripe_configuration_unavailable' | 'stripe_invalid_debit_request') {
+    super('Stripe ACH submission stopped before the debit request');
+  }
+}
+
+/** An affirmative Stripe rejection without an intent. Conflicts, transport and server errors stay ambiguous. */
+export function definitiveStripeAchRejection(error: unknown): string | null {
+  if (error instanceof StripeAchSubmissionRejected) return error.code;
+  if (!error || typeof error !== 'object') return null;
+  const response = error as {
+    type?: string; code?: string; statusCode?: number; payment_intent?: unknown;
+    raw?: { payment_intent?: unknown; code?: string };
+  };
+  if (response.payment_intent || response.raw?.payment_intent) return null;
+  const code = safeStripeFailureCode(response.code ?? response.raw?.code);
+  if (['idempotency_key_in_use', 'lock_timeout'].includes(code ?? '')) return null;
+  if ((response.type === 'StripeInvalidRequestError' && [400, 404].includes(response.statusCode ?? 0))
+    || (response.type === 'StripeAuthenticationError' && response.statusCode === 401)
+    || (response.type === 'StripePermissionError' && response.statusCode === 403)
+    || (response.type === 'StripeCardError' && response.statusCode === 402)) {
+    return code ?? 'stripe_request_rejected';
+  }
+  return null;
+}
+
+export function stripeAchRejection(code: string) {
+  const policy = classifyStripeAchFailure(code);
+  return policy.code !== 'ach_return_review' ? policy : {
+    code: 'ach_submission_rejected', park: false,
+    message: 'Stripe rejected the debit request. Review the Stripe request and connection settings before collecting again.',
+  };
+}
+
+export function betterStripeAchFailureCode(previous?: string | null, incoming?: string | null): string | null {
+  const rank = (code?: string | null) => {
+    if (!code) return 0;
+    const result = classifyStripeAchFailure(code);
+    if (result.code === 'ach_return_review') return 1;
+    return (result.park ? 4 : 2) + (/^r\d\d$/i.test(code) ? 1 : 0);
+  };
+  return rank(incoming) > rank(previous) ? safeStripeFailureCode(incoming) : safeStripeFailureCode(previous);
 }

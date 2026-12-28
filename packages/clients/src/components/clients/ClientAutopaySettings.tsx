@@ -19,7 +19,7 @@ interface AutopayOverview {
   enrollment: null | { is_enabled: boolean; payment_method_id: string; authorized_at: string; authorization_source: string; authorized_by_user_id: string | null };
   methods: Array<{ payment_method_id: string; brand: string | null; type?: string; bank_name?: string | null; last4: string; exp_month: string | null; exp_year: string | null; status: string }>;
   chargeableMethods: Array<{ payment_method_id: string; brand: string | null; type?: string; bank_name?: string | null; last4: string; exp_month: string | null; exp_year: string | null; status: string }>;
-  attempts: Array<{ attempt_id: string; attempt_number: number; status: string; scheduled_for: string; failure_code?: string | null; failure_message?: string | null }>;
+  attempts: Array<{ attempt_id: string; attempt_number: number; status: string; scheduled_for: string; failure_code?: string | null; failure_message?: string | null; ach_notice_review?: boolean }>;
 }
 
 const isActionError = (value: unknown) => isActionMessageError(value) || isActionPermissionError(value);
@@ -44,6 +44,7 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
       if (isActionError(result)) throw new Error(getErrorMessage(result));
       const value = result as unknown as AutopayOverview | null;
       setOverview(value);
+      setAttested(false);
       setMethodId(defaultChargeableMethod(value?.enrollment?.payment_method_id, value?.chargeableMethods ?? []));
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -58,6 +59,7 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
     if (initial !== undefined && initial !== null) {
       initialOverviewRef.current = undefined;
       setOverview(initial);
+      setAttested(false);
       setMethodId(defaultChargeableMethod(initial.enrollment?.payment_method_id, initial.chargeableMethods ?? []));
       return;
     }
@@ -129,7 +131,10 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
     : `${method.brand ?? cardLabel} •••• ${method.last4}`;
   const authorizationSource = overview.enrollment?.authorization_source ?? '';
   const cardAuthorization = <>
-    <CustomSelect id={`msp-autopay-card-${billingProfileId}`} value={methodId} onValueChange={setMethodId} options={overview.chargeableMethods.map((method) => ({ value: method.payment_method_id, label: `${methodLabel(method)}${method.type === 'bank_account' ? '' : ` (${method.exp_month}/${method.exp_year})`} · ${cardStatuses[method.status] ?? method.status}` }))} />
+    <CustomSelect id={`msp-autopay-card-${billingProfileId}`} value={methodId} onValueChange={(value) => {
+      setMethodId(value);
+      setAttested(false);
+    }} options={overview.chargeableMethods.map((method) => ({ value: method.payment_method_id, label: `${methodLabel(method)}${method.type === 'bank_account' ? '' : ` (${method.exp_month}/${method.exp_year})`} · ${cardStatuses[method.status] ?? method.status}` }))} />
     <p className="text-sm text-muted-foreground">{overview.consentText}</p>
     <Checkbox id={`msp-autopay-attestation-${billingProfileId}`} checked={attested} onChange={(event) => setAttested((event.target as HTMLInputElement).checked)} label={t('clientAutopay.attestation', { defaultValue: 'Client has authorized recurring charges' })} />
   </>;
@@ -154,7 +159,7 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
       </>}
       <div className="space-y-1">
         <p className="text-sm font-medium">{t('clientAutopay.recentAttempts', { defaultValue: 'Recent attempts' })}</p>
-        {overview.attempts.length === 0 ? <p className="text-sm text-muted-foreground">{t('clientAutopay.noAttempts', { defaultValue: 'No attempts yet' })}</p> : overview.attempts.map((attempt) => <p key={attempt.attempt_id} className="text-xs text-muted-foreground">{formatDate(attempt.scheduled_for)} · {attemptStatuses[attempt.status] ?? attempt.status}{attempt.failure_code ? ` · ${attempt.failure_code}` : ''}{attempt.failure_message ? `: ${attempt.failure_message}` : ''}</p>)}
+        {overview.attempts.length === 0 ? <p className="text-sm text-muted-foreground">{t('clientAutopay.noAttempts', { defaultValue: 'No attempts yet' })}</p> : overview.attempts.map((attempt) => <p key={attempt.attempt_id} className="text-xs text-muted-foreground">{formatDate(attempt.scheduled_for)} · {attemptStatuses[attempt.status] ?? attempt.status}{attempt.failure_code ? ` · ${attempt.failure_code}` : ''}{attempt.failure_message ? `: ${attempt.failure_message}` : ''}{attempt.ach_notice_review && <> · {t('clientAutopay.noticeReview', { defaultValue: 'Verify the email delivery in your provider log before resending' })}</>}</p>)}
       </div>
     </CardContent>
   </Card><Dialog isOpen={!!setupUrl} onClose={() => setSetupUrl(null)} title={t('clientAutopay.setupLinkTitle', { defaultValue: 'Card setup link' })} className="max-w-lg"><DialogContent><p className="mb-3 text-sm text-muted-foreground">{t('clientAutopay.setupLinkFallback', { defaultValue: 'Copy this link to share it with your client.' })}</p><Input id={`msp-card-setup-link-${billingProfileId}`} readOnly value={setupUrl ?? ''} onFocus={(event) => event.currentTarget.select()} /></DialogContent></Dialog></>;

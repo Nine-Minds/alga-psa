@@ -498,7 +498,7 @@ export class PaymentService {
       : null;
     if (achAttempt || (event.eventType === 'charge.failed' && object?.payment_method_details?.type === 'us_bank_account')
       || event.eventType === 'charge.dispute.created' || event.eventType === 'charge.dispute.closed') {
-      return (await AutopayService.create(this.tenantId)).handleAchWebhook(event, this);
+      return (await AutopayService.create(this.tenantId)).handleAchWebhook(event);
     }
     if (event.eventType.startsWith('payment_method.') && event.externalPaymentMethodId) {
       await (await SavedPaymentMethodService.create(this.tenantId)).syncFromProviderEvent(event);

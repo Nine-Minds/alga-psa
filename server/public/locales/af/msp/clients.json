@@ -1436,6 +1436,7 @@
     "loadErrorDescription": "Die notas kon nie gelaai word nie. Probeer weer."
   },
   "clientAutopay": {
+    "noticeReview": "Kontroleer die e-posaflewering in jou verskaffer se logboek voordat jy weer stuur",
     "bankAccount": "Amerikaanse bankrekening",
     "changeBankAccount": "Gebruik hierdie bankrekening vir outomatiese betalings",
     "setupLinkTitle": "Skakel vir kaartopstelling",

@@ -64,6 +64,7 @@ export default function PaymentMethodsTab() {
       const mapped: Record<string, Overview> = {};
       for (const [id, value] of values) if (!actionError(value) && value) mapped[id] = value as Overview;
       setOverviews(mapped);
+      setConsented({});
       setSelected(Object.fromEntries(Object.entries(mapped).map(([id, info]) => [id, defaultChargeableMethod(info.enrollment?.payment_method_id, info.chargeableMethods)])));
     } finally {
       setLoading(false);
@@ -137,7 +138,10 @@ export default function PaymentMethodsTab() {
       const canChangeCard = enrolled && info.chargeableMethods.some(method => method.payment_method_id !== enrolledMethodId);
       const bankLabel = (method: OverviewMethod) => `${method.bank_name ?? text('bankAccount', 'US bank account')} •••• ${method.last4}`;
       const selectedBank = info.chargeableMethods.some(method => method.type === 'bank_account' && method.payment_method_id === selected[profile.billingProfileId]);
-      const cardAuthorization = <><CustomSelect id={`portal-autopay-card-${profile.billingProfileId}`} value={selected[profile.billingProfileId] ?? ''} onValueChange={v => setSelected(s => ({...s, [profile.billingProfileId]: v}))} options={info.chargeableMethods.map(m => ({ value: m.payment_method_id, label: m.type === 'bank_account' ? bankLabel(m) : `${m.brand ?? text('autopay.cardFallback', 'Card')} •••• ${m.last4} (${m.exp_month}/${m.exp_year})` }))} /><p className="text-sm">{info.consentText}</p><Checkbox id={`portal-autopay-consent-${profile.billingProfileId}`} checked={consented[profile.billingProfileId] ?? false} onChange={e => setConsented(s => ({...s, [profile.billingProfileId]: (e.target as HTMLInputElement).checked}))} label={selectedBank ? text('autopay.bankConsent', 'I authorize recurring bank debits for finalized invoices.') : text('autopay.consent', 'I authorize recurring charges to this card for finalized invoices.')} /></>;
+      const cardAuthorization = <><CustomSelect id={`portal-autopay-card-${profile.billingProfileId}`} value={selected[profile.billingProfileId] ?? ''} onValueChange={v => {
+        setSelected(s => ({ ...s, [profile.billingProfileId]: v }));
+        setConsented(s => ({ ...s, [profile.billingProfileId]: false }));
+      }} options={info.chargeableMethods.map(m => ({ value: m.payment_method_id, label: m.type === 'bank_account' ? bankLabel(m) : `${m.brand ?? text('autopay.cardFallback', 'Card')} •••• ${m.last4} (${m.exp_month}/${m.exp_year})` }))} /><p className="text-sm">{info.consentText}</p><Checkbox id={`portal-autopay-consent-${profile.billingProfileId}`} checked={consented[profile.billingProfileId] ?? false} onChange={e => setConsented(s => ({...s, [profile.billingProfileId]: (e.target as HTMLInputElement).checked}))} label={selectedBank ? text('autopay.bankConsent', 'I authorize recurring bank debits for finalized invoices.') : text('autopay.consent', 'I authorize recurring charges to this card for finalized invoices.')} /></>;
       return <Card key={profile.billingProfileId} className="p-5 space-y-3">
         <h3 className="font-medium">{text('autopay.title', 'Payment methods & auto-pay')} · {profile.name}</h3>
         {methods.filter(m => m.billingProfileId === profile.billingProfileId).map(method => {

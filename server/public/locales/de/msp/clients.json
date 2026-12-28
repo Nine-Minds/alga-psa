@@ -1436,6 +1436,7 @@
     "loadErrorDescription": "Notizen konnten nicht geladen werden. Versuchen Sie es erneut."
   },
   "clientAutopay": {
+    "noticeReview": "Prüfen Sie vor dem erneuten Versand die Zustellung im Protokoll Ihres Anbieters",
     "bankAccount": "US-Bankkonto",
     "changeBankAccount": "Dieses Bankkonto für automatische Zahlungen verwenden",
     "setupLinkTitle": "Link zur Karteneinrichtung",

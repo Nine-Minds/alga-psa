@@ -221,12 +221,13 @@ async function publishPaymentRecorded(
   knex: Knex,
   tenantId: string,
   input: ExternalPaymentInput,
-  recorded: { paymentId: string; clientId: string; currency: string }
+  recorded: { paymentId: string; clientId: string; currency: string },
+  delivery?: { eventId: string; occurredAt: string }
 ): Promise<void> {
   if ((knex as { isTransaction?: boolean }).isTransaction) {
     return;
   }
-  const occurredAt = new Date().toISOString();
+  const occurredAt = delivery?.occurredAt ?? new Date().toISOString();
   try {
     await publishWorkflowEvent({
       eventType: 'PAYMENT_RECORDED',
@@ -250,8 +251,9 @@ async function publishPaymentRecorded(
           : { actorType: 'SYSTEM' },
       },
       idempotencyKey: `payment_recorded:${recorded.paymentId}`,
-    });
+    }, delivery && { eventId: delivery.eventId, strict: true });
   } catch (error) {
+    if (delivery) throw error;
     logger.error('[recordExternalPayment] Failed to publish PAYMENT_RECORDED', {
       tenantId,
       paymentId: recorded.paymentId,
@@ -269,6 +271,7 @@ export async function runExternalPaymentPostCommitEffects(
   knex: Knex,
   tenantId: string,
   effects: ExternalPaymentPostCommitEffects,
+  delivery?: { eventId: string; occurredAt: string },
 ): Promise<void> {
   await publishPaymentRecorded(
     knex,
@@ -289,6 +292,7 @@ export async function runExternalPaymentPostCommitEffects(
       clientId: effects.clientId,
       currency: effects.currency,
     },
+    delivery,
   );
 
   await enqueueExternalPaymentPush(knex, tenantId, {

@@ -1,7 +1,7 @@
 import type Stripe from 'stripe';
-import { reverseExternalPayment, reversalReferenceFor } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
+import { recordExternalPayment, reverseExternalPayment, reversalReferenceFor } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { stripeObjectId, supportsStripeAchCurrency } from './stripeAchEligibility';
-import { classifyStripeAchFailure, safeStripeFailureCode, stripeAchFailureCode } from './stripeAchPolicy';
+import { betterStripeAchFailureCode, classifyStripeAchFailure, definitiveStripeAchRejection, safeStripeFailureCode, stripeAchFailureCode, stripeAchRejection } from './stripeAchPolicy';
 import { withStripeCollectionLock } from './stripeAchCollection';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -12,7 +12,7 @@ import { PaymentService } from './PaymentService';
 import { createStripePaymentProvider } from './StripePaymentProvider';
 import { classifyAutopayFailure, isAutopayEnrollmentValid, resolveConsentTextVersion, retryAt, shouldParkPaymentMethod, shouldScheduleAutopay } from './autopayPolicy';
 import { PAYMENT_LINK_EXPIRATION_MAX_HOURS, type PaymentWebhookEvent } from '@alga-psa/types';
-import { buildExternalPaymentReversedPayload } from '@alga-psa/billing/lib/paymentRecordedEvent';
+import { flushStripeAchEffects, stripeAchFailureEffects, type StripeAchEffects } from './stripeAchEffects';
 import { buildPaymentFailedPayload } from 'server/src/lib/api/services/paymentWorkflowEvents';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import logger from '@alga-psa/core/logger';
@@ -125,7 +125,10 @@ export class AutopayService {
     return { enabled: (config?.settings as any)?.autopayEnabled === true, consentText: (config?.settings as any)?.autopayConsentText ?? '',
       consentTextVersion: (config?.settings as any)?.autopayConsentTextVersion ?? '1', enrollment: enrollment ? { ...enrollment, authorized_by_display_name: authorizedBy } : null,
       methods: safeMethods, bankSetupAvailable,
-      chargeableMethods: safeMethods.filter((method: any) => chargeableMethodIds.has(method.payment_method_id)), attempts: attempts.map((attempt: any) => attempt.ach_returned_at ? { ...attempt, status: 'returned' } : attempt) };
+      chargeableMethods: safeMethods.filter((method: any) => chargeableMethodIds.has(method.payment_method_id)), attempts: attempts.map(({ ach_effects: effects, ...attempt }: any) => ({
+        ...attempt, status: attempt.ach_returned_at ? 'returned' : attempt.status,
+        ach_notice_review: !!attempt.ach_review_at && Object.values(effects ?? {}).some((effect: any) => effect.kind === 'notice' && effect.claimedAt),
+      })) };
   }
 
   async getInvoiceAutopayContexts(invoiceIds: string[]): Promise<Record<string, { scheduledFor: string; brand: string | null; last4: string; status: string }>> {
@@ -402,14 +405,19 @@ export class AutopayService {
         clientId: submission.invoice.client_id, billingProfileId: attempt.billing_profile_id, attemptId: attempt.attempt_id,
         idempotencyKey: attempt.idempotency_key, description: `Invoice ${submission.invoice.invoice_number ?? attempt.invoice_id}`,
       });
-    } catch {
+    } catch (error) {
+      const rejected = definitiveStripeAchRejection(error);
+      if (rejected) {
+        await this.rejectAchSubmission(attempt.attempt_id, rejected);
+        return this.outcomeForExistingAttempt(attempt.attempt_id, await this.table('invoice_autopay_attempts').where({ attempt_id: attempt.attempt_id }).first());
+      }
       logger.warn('[AutopayService] Bank debit submission requires reconciliation', { tenantId: this.tenantId, attemptId: attempt.attempt_id });
       return pending;
     }
     if (!result.paymentIntentId) return pending;
     await this.table('invoice_autopay_attempts').where({ attempt_id: attempt.attempt_id, status: 'processing', is_ach: true })
       .whereNull('payment_intent_id').update({ payment_intent_id: result.paymentIntentId });
-    await this.applyAchIntent(await provider.getAutopayIntent(result.paymentIntentId), payments);
+    await this.applyAchIntent(await provider.getAutopayIntent(result.paymentIntentId));
     return this.outcomeForExistingAttempt(attempt.attempt_id, await this.table('invoice_autopay_attempts').where({ attempt_id: attempt.attempt_id }).first());
   }
 
@@ -419,7 +427,7 @@ export class AutopayService {
       .update({ status: 'cancelled', processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
   }
 
-  async handleAchWebhook(event: PaymentWebhookEvent, payments: PaymentService) {
+  async handleAchWebhook(event: PaymentWebhookEvent) {
     const object = (event.payload as Stripe.Event).data.object;
     const provider = createStripePaymentProvider(this.tenantId);
     let charge: Stripe.Charge | undefined;
@@ -453,19 +461,39 @@ export class AutopayService {
     const intent = await provider.getAutopayIntent(intentId);
     if (charge && (charge.payment_method_details?.type !== 'us_bank_account'
         || stripeObjectId(intent.latest_charge) !== charge.id)) return { success: true, paymentRecorded: false };
-    const result = await this.applyAchIntent(intent, payments, charge, disputeReason);
+    const result = await this.applyAchIntent(intent, charge, disputeReason);
     return { success: true, paymentRecorded: !!result?.paymentRecorded, paymentId: result?.paymentId, invoiceId: result?.invoiceId };
   }
 
-  private async applyAchIntent(intent: Stripe.PaymentIntent, payments: PaymentService, charge?: Stripe.Charge, disputeReason?: string) {
+  private async rejectAchSubmission(attemptId: string, rawCode: string): Promise<void> {
+    await this.knex.transaction(async (trx) => {
+      const db = tenantDb(trx, this.tenantId);
+      const filter = { attempt_id: attemptId, status: 'processing', is_ach: true };
+      const attempt = await db.table('invoice_autopay_attempts').where(filter)
+        .whereNull('payment_intent_id').whereNotNull('stripe_submission_started_at').forUpdate().first();
+      if (!attempt) return;
+      const failure = stripeAchRejection(rawCode);
+      if (failure.park) await db.table('payment_methods').where({ payment_method_id: attempt.payment_method_id, status: 'active' })
+        .update({ status: 'requires_update', is_default: false, updated_at: trx.fn.now() });
+      await db.table('invoice_autopay_attempts').where(filter).update({
+        status: 'failed', failure_code: failure.code, failure_message: failure.message, decline_code: rawCode,
+        ach_effects: stripeAchFailureEffects(new Date().toISOString(), false), ach_work_after: null,
+        ach_review_at: null, processed_at: trx.fn.now(), updated_at: trx.fn.now(),
+      });
+    });
+    await flushStripeAchEffects(this.knex, this.tenantId, attemptId);
+  }
+
+  private async applyAchIntent(intent: Stripe.PaymentIntent, charge?: Stripe.Charge, disputeReason?: string) {
     const attemptId = intent.metadata?.autopay_attempt_id;
     if (!attemptId || intent.metadata.tenant_id !== this.tenantId || !intent.payment_method_types.includes('us_bank_account')) return;
     const outcome = await this.knex.transaction(async (trx): Promise<{
-      transition: AchTransition; invoiceId?: string; paymentId?: string; paymentRecorded?: boolean; reversal?: { paymentId: string; amount: number };
+      transition: AchTransition; invoiceId?: string; paymentId?: string; paymentRecorded?: boolean;
     }> => {
       const db = tenantDb(trx, this.tenantId);
-      const attempt = await db.table('invoice_autopay_attempts').where({ attempt_id: attemptId, is_ach: true }).forUpdate().first();
-      if (!attempt || attempt.ach_returned_at || !attempt.stripe_submission_started_at
+      const filter = { attempt_id: attemptId, is_ach: true };
+      const attempt = await db.table('invoice_autopay_attempts').where(filter).forUpdate().first();
+      if (!attempt || !attempt.stripe_submission_started_at
         || (attempt.payment_intent_id && attempt.payment_intent_id !== intent.id)
         || attempt.invoice_id !== intent.metadata.invoice_id || attempt.billing_profile_id !== intent.metadata.billing_profile_id) {
         return { transition: 'unchanged' };
@@ -479,66 +507,117 @@ export class AutopayService {
         || !supportsStripeAchCurrency(intent.currency) || Number(attempt.amount) !== intent.amount) {
         throw new Error('Stripe debit does not match its authorized auto-pay attempt');
       }
-      const update = (fields: Record<string, unknown>) => db.table('invoice_autopay_attempts').where({ attempt_id: attemptId })
+      const update = (fields: Record<string, unknown>) => db.table('invoice_autopay_attempts').where(filter)
         .update({ ...fields, payment_intent_id: intent.id, updated_at: trx.fn.now() });
+      const occurredAt = new Date().toISOString();
+      const effects: StripeAchEffects = { ...attempt.ach_effects };
       const failed = !!charge || intent.status === 'requires_payment_method' || intent.status === 'canceled' || intent.status === 'requires_action';
       if (failed) {
-        const rawCode = safeStripeFailureCode(stripeAchFailureCode(intent, charge) ?? disputeReason);
-        const failure = classifyStripeAchFailure(rawCode, disputeReason);
+        const incoming = betterStripeAchFailureCode(stripeAchFailureCode(intent, charge), disputeReason);
+        const rawCode = betterStripeAchFailureCode(attempt.decline_code, incoming);
+        const failure = classifyStripeAchFailure(rawCode);
         const original = await db.table('invoice_payments').where({ invoice_id: attempt.invoice_id, reference_number: intent.id, payment_method: 'stripe' })
           .where('amount', '>', 0).first();
-        const returned = !!original || !!disputeReason || (!!charge && intent.status === 'succeeded');
-        if (attempt.status === 'failed' && !returned) return { transition: 'unchanged' };
-        if (attempt.status === 'succeeded' && !returned) return { transition: 'unchanged' };
-        let reversal: { paymentId: string; amount: number } | undefined;
-        if (original) {
+        const returned = !!original || !!disputeReason || (!!charge && intent.status === 'succeeded') || !!attempt.ach_returned_at;
+        const newReturn = returned && !attempt.ach_returned_at;
+        const newFailure = attempt.status === 'processing';
+        const improved = rawCode !== attempt.decline_code;
+        if (!newFailure && !newReturn && !(attempt.status === 'failed' && improved)) return { transition: 'unchanged' };
+        if (newReturn && original) {
+          // Serialize the return amount with other AR writers before reading refunds.
+          await db.table('invoices').where({ invoice_id: attempt.invoice_id }).forUpdate().first('invoice_id');
           const refunds = await db.table('invoice_payments').where({ invoice_id: attempt.invoice_id,
             reference_number: intent.id, payment_method: 'stripe_refund' }).where('amount', '<', 0).sum('amount as total').first();
           const amount = Math.max(0, Number(original.amount) + Number(refunds?.total ?? 0));
           if (amount > 0) {
-            const result = await reverseExternalPayment(this.knex, this.tenantId, {
+            const result = await reverseExternalPayment(trx, this.tenantId, {
               invoiceId: attempt.invoice_id, amount, provider: 'stripe',
               referenceNumber: reversalReferenceFor(original.payment_id), reversedPaymentRowId: original.payment_id,
               notes: 'Stripe ACH debit returned', transactionMetadata: { stripe_payment_intent_id: intent.id, reason: failure.code },
             });
             if (!result.success) throw new Error(result.error ?? 'Could not reverse Stripe ACH debit');
-            if (result.paymentRecorded) reversal = { paymentId: original.payment_id, amount };
+            if (result.paymentRecorded || result.paymentId) {
+              effects.reversed = { kind: 'reversed', occurredAt, paymentId: original.payment_id, amount };
+            }
           }
         }
-        if (failure.park) {
-          await db.table('payment_methods').where({ payment_method_id: method.payment_method_id })
-            .update({ status: 'requires_update', is_default: false, updated_at: trx.fn.now() });
+
+        // A later bank code can refine a generic failure. Undo only the park
+        // written by this attempt, never a later update from a different event.
+        let parkedAt = attempt.ach_parked_method_at;
+        if (failure.park && (!attempt.ach_returned_at || improved)) {
+          const now = new Date();
+          const parked = await db.table('payment_methods').where({ payment_method_id: method.payment_method_id, status: 'active' })
+            .update({ status: 'requires_update', is_default: false, updated_at: now });
+          if (parked && failure.code === 'ach_return_review') parkedAt = now;
+          if (failure.code !== 'ach_return_review') parkedAt = null;
+        } else if (!failure.park && parkedAt) {
+          await db.table('payment_methods').where({ payment_method_id: method.payment_method_id, status: 'requires_update',
+            is_deleted: false, updated_at: parkedAt }).update({ status: 'active', updated_at: trx.fn.now() });
+          parkedAt = null;
         }
+        if (newFailure || newReturn) Object.assign(effects, stripeAchFailureEffects(occurredAt, returned));
         await update({ status: 'failed', failure_code: failure.code, failure_message: failure.message, decline_code: rawCode,
-          ach_returned_at: returned ? trx.fn.now() : null, processed_at: trx.fn.now() });
-        return { transition: returned ? 'returned' : 'failed', invoiceId: attempt.invoice_id, reversal };
+          ach_parked_method_at: parkedAt, ach_returned_at: attempt.ach_returned_at ?? (returned ? trx.fn.now() : null),
+          ach_effects: effects, ach_work_after: null, ach_review_at: newFailure ? null : attempt.ach_review_at, processed_at: trx.fn.now() });
+        return { transition: newReturn ? 'returned' : newFailure ? 'failed' : 'unchanged', invoiceId: attempt.invoice_id };
       }
       if (attempt.status !== 'processing') return { transition: 'unchanged' };
       if (intent.status === 'succeeded') {
-        const result = await payments.recordAutoPaySuccess({ attemptId, invoiceId: attempt.invoice_id,
-          amount: intent.amount_received, currency: intent.currency, paymentIntentId: intent.id });
-        if (!result.success) throw new Error(result.error ?? 'Could not apply Stripe ACH debit');
-        await update({ status: 'succeeded', processed_at: trx.fn.now() });
+        if (intent.amount_received !== Number(attempt.amount)) throw new Error('Stripe ACH settlement amount differs from the debit');
+        const result = await recordExternalPayment(trx, this.tenantId, {
+          invoiceId: attempt.invoice_id, amount: intent.amount_received, currency: intent.currency,
+          provider: 'stripe', referenceNumber: intent.id, gatewayTransactionId: intent.id, source: 'online_payment',
+          dedupeByReference: true, deferPostCommitEffects: true,
+          notes: 'Stripe ACH auto-pay', transactionMetadata: { stripe_payment_intent_id: intent.id },
+        });
+        if (!result.success || !result.paymentId) throw new Error(result.error ?? 'Could not apply Stripe ACH debit');
+        if (result.postCommitEffects) {
+          effects.settled = { kind: 'settled', occurredAt, payment: result.postCommitEffects };
+        } else if (result.alreadyRecorded) {
+          // Recover an attempt whose accounting landed before this outbox was introduced.
+          const invoice = await db.table('invoices').where({ invoice_id: attempt.invoice_id }).first();
+          const totalPaid = Number(result.totalPaid ?? 0);
+          effects.settled = { kind: 'settled', occurredAt, payment: {
+            invoiceId: attempt.invoice_id, paymentId: result.paymentId, clientId: invoice.client_id,
+            amount: intent.amount_received, currency: attempt.currency, provider: 'stripe', source: 'online_payment',
+            referenceNumber: intent.id, gatewayTransactionId: intent.id, newStatus: invoice.status, totalPaid,
+            balanceDue: computeBalanceDue({ totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied ?? 0), totalPaid }),
+          } };
+        }
+        effects.applied = { kind: 'applied', occurredAt, paymentId: result.paymentId };
+        await update({ status: 'succeeded', ach_effects: effects, ach_work_after: null, ach_review_at: null, failure_message: null, processed_at: trx.fn.now() });
         return { transition: 'succeeded', invoiceId: attempt.invoice_id, paymentId: result.paymentId, paymentRecorded: result.paymentRecorded };
       }
-      if (!attempt.payment_intent_id) await update({});
+      if (!attempt.payment_intent_id) await update({ ach_review_at: null, failure_message: null });
       return { transition: 'processing' };
     });
-    if (outcome.reversal && outcome.invoiceId) {
-      const reversedAt = new Date().toISOString();
-      await publishWorkflowEvent({ eventType: 'PAYMENT_REVERSED', payload: buildExternalPaymentReversedPayload({
-        ...outcome.reversal, invoiceId: outcome.invoiceId, currency: intent.currency.toUpperCase(), reversedAt, reason: 'Stripe bank debit returned',
-      }), ctx: { tenantId: this.tenantId, occurredAt: reversedAt, actor: { actorType: 'SYSTEM' } },
-      idempotencyKey: `stripe_ach_return:${intent.id}` });
-    }
-    if (outcome.invoiceId && outcome.transition === 'succeeded') {
-      await signalInvoiceAutopay(this.tenantId, outcome.invoiceId, 'paymentIntentSettled', { attemptId, status: 'succeeded' });
-    }
-    if (outcome.invoiceId && (outcome.transition === 'failed' || outcome.transition === 'returned')) {
-      await signalInvoiceAutopay(this.tenantId, outcome.invoiceId, 'paymentIntentSettled', { attemptId, status: 'payment_failed' });
-      await this.finishAutopayWithFallback(outcome.invoiceId, attemptId, outcome.transition === 'returned' ? 'ach_returned' : 'ach_failed');
+    await flushStripeAchEffects(this.knex, this.tenantId, attemptId);
+    if (outcome.invoiceId && ['succeeded', 'failed', 'returned'].includes(outcome.transition)) {
+      await signalInvoiceAutopay(this.tenantId, outcome.invoiceId, 'paymentIntentSettled',
+        { attemptId, status: outcome.transition === 'succeeded' ? 'succeeded' : 'payment_failed' });
     }
     return outcome;
+  }
+
+  /** Hourly recovery runs independently of the invoice workflow and never submits a debit. */
+  async reconcileStripeAchWork(): Promise<void> {
+    const due = () => this.table('invoice_autopay_attempts').where({ is_ach: true })
+      .where((q) => q.where({ status: 'processing' }).whereNotNull('stripe_submission_started_at').orWhereRaw("ach_effects <> '{}'::jsonb"))
+      .where((q) => q.whereNull('ach_work_after').orWhere('ach_work_after', '<=', this.knex.fn.now()));
+    const attempts = await due().orderByRaw('ach_work_after ASC NULLS FIRST').orderBy('attempt_id').limit(100)
+      .select('attempt_id', 'status', 'stripe_submission_started_at');
+    for (const attempt of attempts) {
+      const claimed = await due().where({ attempt_id: attempt.attempt_id })
+        .update({ ach_work_after: this.knex.raw("now() + interval '1 hour'") });
+      if (!claimed) continue;
+      try {
+        if (attempt.status === 'processing' && attempt.stripe_submission_started_at) await this.reconcileAttempt(attempt.attempt_id, true);
+        else await flushStripeAchEffects(this.knex, this.tenantId, attempt.attempt_id);
+      } catch {
+        logger.warn('[Stripe ACH] Reconciliation will retry', { tenantId: this.tenantId, attemptId: attempt.attempt_id });
+      }
+    }
   }
 
   async evaluateEnrollmentForInvoice(attemptId: string): Promise<{ status: 'disabled' | 'none' | 'unchanged' | 'changed'; paymentMethodId?: string }> {
@@ -582,9 +661,24 @@ export class AutopayService {
       if (attempt.status === 'failed') return { status: 'failed', retryAt: null, hard: false };
       if (attempt.status !== 'processing') return { status: 'cancelled' };
       if (!attempt.stripe_submission_started_at) return this.executeAchAttempt(attempt);
+      if (!attempt.payment_intent_id && Date.now() - new Date(attempt.stripe_submission_started_at).getTime() >= 24 * 60 * 60 * 1000) {
+        await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'processing' })
+          .whereNull('payment_intent_id').whereNull('ach_review_at').update({
+            ach_review_at: this.knex.fn.now(),
+            failure_message: 'Stripe has not confirmed this bank debit. Review the request in Stripe Workbench before accepting another payment.',
+          });
+      }
       const provider = createStripePaymentProvider(this.tenantId);
-      const intent = attempt.payment_intent_id ? await provider.getAutopayIntent(attempt.payment_intent_id) : await provider.retrieveAttemptPaymentIntent(attemptId);
-      if (intent) await this.applyAchIntent(intent, await PaymentService.create(this.tenantId));
+      const intent = attempt.payment_intent_id ? await provider.getAutopayIntent(attempt.payment_intent_id) : await provider.retrieveAttemptPaymentIntent(attemptId, true);
+      if (intent) {
+        const failed = ['requires_payment_method', 'canceled', 'requires_action'].includes(intent.status);
+        const chargeId = failed ? stripeObjectId(intent.latest_charge) : null;
+        const charge = chargeId ? await provider.getAutopayCharge(chargeId).catch(() => {
+          logger.warn('[Stripe ACH] Could not load additional bank failure details', { tenantId: this.tenantId, attemptId });
+          return undefined;
+        }) : undefined;
+        await this.applyAchIntent(intent, charge?.payment_method_details?.type === 'us_bank_account' && charge.status === 'failed' ? charge : undefined);
+      }
       const current = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first();
       if (current.status === 'succeeded') return { status: 'succeeded' };
       if (current.status === 'failed') return { status: 'failed', retryAt: null, hard: false };
@@ -616,8 +710,7 @@ export class AutopayService {
 
   async finishAutopayWithFallback(invoiceId: string, attemptId: string | undefined, reason: string): Promise<void> {
     const attempt = attemptId ? await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first() : null;
-    if (attempt?.is_ach && attempt.status === 'processing') return;
-    if (attempt?.is_ach && reason === 'payment_failed') return; // The ACH transition sends the specific notice.
+    if (attempt?.is_ach && attempt.stripe_submission_started_at) return; // Submitted ACH uses the durable effects.
     if (attemptId) await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId })
       .where((q) => q.where({ status: 'scheduled' }).orWhere({ status: 'processing', is_ach: false }))
       .update({ status: 'cancelled', processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });

@@ -2279,6 +2279,7 @@
     "loadError": "No se pudo cargar el servicio predeterminado para registros de tiempo"
   },
   "clientAutopay": {
+    "noticeReview": "Comprueba la entrega del correo en el registro del proveedor antes de reenviarlo",
     "bankAccount": "Cuenta bancaria de EE. UU.",
     "changeBankAccount": "Usar esta cuenta bancaria para los pagos automáticos",
     "setupLinkTitle": "Enlace de configuración de tarjeta",

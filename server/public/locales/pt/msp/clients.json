@@ -2279,6 +2279,7 @@
     "loadError": "Falha ao carregar o serviço padrão para registros de tempo"
   },
   "clientAutopay": {
+    "noticeReview": "Verifique a entrega do e-mail no registo do fornecedor antes de o reenviar",
     "bankAccount": "Conta bancária dos EUA",
     "changeBankAccount": "Usar esta conta bancária para pagamentos automáticos",
     "setupLinkTitle": "Link de configuração do cartão",

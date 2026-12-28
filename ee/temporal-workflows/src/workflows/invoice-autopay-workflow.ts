@@ -115,6 +115,8 @@ export async function invoiceAutopayWorkflow(input: InvoiceAutopayInput): Promis
       }
       if (outcome.status === 'processing') {
         const marked = await activities.reconcileAutopayAttempt({ ...input, attemptId: attempt.attemptId, noIntentFound: true });
+        // The hourly activity reconciles submitted ACH independently of this
+        // workflow's history and reuse policy, including successful completions.
         if (marked.status === 'processing' && marked.durablePending) return;
         outcome = marked.status === 'unresolved' ? { status: 'failed', retryAt: null, hard: false } : marked;
       }

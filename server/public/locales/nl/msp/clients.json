@@ -1436,6 +1436,7 @@
     "loadErrorDescription": "Kan notities niet laden. Probeer het opnieuw."
   },
   "clientAutopay": {
+    "noticeReview": "Controleer de e-mailbezorging in het logboek van uw provider voordat u opnieuw verzendt",
     "bankAccount": "Amerikaanse bankrekening",
     "changeBankAccount": "Deze bankrekening gebruiken voor automatische betalingen",
     "setupLinkTitle": "Link voor kaartinstelling",

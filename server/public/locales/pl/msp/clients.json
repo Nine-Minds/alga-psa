@@ -2341,6 +2341,7 @@
     "loadError": "Nie udało się wczytać domyślnej usługi dla wpisów czasu"
   },
   "clientAutopay": {
+    "noticeReview": "Przed ponownym wysłaniem sprawdź dostarczenie wiadomości w dzienniku dostawcy",
     "bankAccount": "Rachunek bankowy w USA",
     "changeBankAccount": "Użyj tego rachunku do płatności automatycznych",
     "setupLinkTitle": "Link do konfiguracji karty",

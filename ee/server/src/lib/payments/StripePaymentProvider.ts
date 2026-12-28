@@ -21,6 +21,7 @@ import { resolvePaymentBillingProfileId } from '@alga-psa/shared/billingClients/
 import { offSessionEvidence, toCustomerSnapshot } from './stripeImportSnapshot';
 import { evaluateStripeAch, stripeObjectId, supportsStripeAchCurrency } from './stripeAchEligibility';
 import type { StripeCustomerSnapshot, StripePaymentMethodSnapshot } from './stripeImportClassifier';
+import { StripeAchSubmissionRejected } from './stripeAchPolicy';
 import { buildAutopayPaymentIntentRequest, mapStripeAutopayError } from './stripeAutopayParams';
 import {
   PaymentProvider,
@@ -51,7 +52,7 @@ interface StripePaymentConfig {
 /**
  * Gets Stripe configuration from tenant-specific settings or environment.
  */
-async function getStripePaymentConfig(tenantId: string): Promise<StripePaymentConfig | null> {
+async function getStripePaymentConfig(tenantId: string, includeDisabled = false): Promise<StripePaymentConfig | null> {
   const knex = await getConnection();
   const secretProvider = await getSecretProviderInstance();
 
@@ -60,7 +61,7 @@ async function getStripePaymentConfig(tenantId: string): Promise<StripePaymentCo
     .where({
       tenant: tenantId,
       provider_type: 'stripe',
-      is_enabled: true,
+      ...(!includeDisabled ? { is_enabled: true } : {}),
     })
     .first();
 
@@ -74,6 +75,7 @@ async function getStripePaymentConfig(tenantId: string): Promise<StripePaymentCo
       const webhookSecret = await secretProvider.getTenantSecret(tenantId, 'stripe_payment_webhook_secret') || '';
       return { secretKey, webhookSecret, publishableKey };
     }
+    if (includeDisabled) return null;
   }
 
   // Fall back to global/environment configuration
@@ -107,6 +109,7 @@ export class StripePaymentProvider implements PaymentProvider {
   private config: StripePaymentConfig | null = null;
   private tenantId: string;
   private initPromise: Promise<void> | null = null;
+  private reconciliationStripe?: Promise<Stripe>;
 
   constructor(tenantId: string) {
     this.tenantId = tenantId;
@@ -123,6 +126,10 @@ export class StripePaymentProvider implements PaymentProvider {
       throw new Error('Stripe payment configuration not found for tenant');
     }
 
+    this.stripe = this.createClient(this.config.secretKey);
+  }
+
+  private createClient(secretKey: string): Stripe {
     const clientOptions: Stripe.StripeConfig = {
       apiVersion: '2024-12-18.acacia' as any,
       typescript: true,
@@ -156,7 +163,7 @@ export class StripePaymentProvider implements PaymentProvider {
       });
     }
 
-    this.stripe = new Stripe(this.config.secretKey, clientOptions);
+    return new Stripe(secretKey, clientOptions);
   }
 
   /**
@@ -261,12 +268,23 @@ export class StripePaymentProvider implements PaymentProvider {
     }
   }
 
+  private getAutopayReconciliationStripe(): Promise<Stripe> {
+    if (this.stripe) return Promise.resolve(this.stripe);
+    // The tenant can disable new collections before existing debits settle.
+    // Use retained credentials only for these provider reads.
+    this.reconciliationStripe ??= getStripePaymentConfig(this.tenantId, true).then((config) => {
+      if (!config) throw new Error('Restore the Stripe connection to reconcile the submitted bank debit');
+      return this.createClient(config.secretKey);
+    });
+    return this.reconciliationStripe;
+  }
+
   async getAutopayIntent(id: string): Promise<Stripe.PaymentIntent> {
-    return (await this.getStripe()).paymentIntents.retrieve(id);
+    return (await this.getAutopayReconciliationStripe()).paymentIntents.retrieve(id);
   }
 
   async getAutopayCharge(id: string): Promise<Stripe.Charge> {
-    return (await this.getStripe()).charges.retrieve(id);
+    return (await this.getAutopayReconciliationStripe()).charges.retrieve(id);
   }
 
   async getSetupIntentFromCheckout(sessionId: string): Promise<Stripe.SetupIntent> {
@@ -280,8 +298,8 @@ export class StripePaymentProvider implements PaymentProvider {
     return (await this.getStripe()).setupIntents.retrieve(setupIntentId);
   }
 
-  async retrieveAttemptPaymentIntent(attemptId: string): Promise<Stripe.PaymentIntent | null> {
-    const stripe = await this.getStripe();
+  async retrieveAttemptPaymentIntent(attemptId: string, reconcileAch = false): Promise<Stripe.PaymentIntent | null> {
+    const stripe = await (reconcileAch ? this.getAutopayReconciliationStripe() : this.getStripe());
     const result = await stripe.paymentIntents.search({ query: `metadata['autopay_attempt_id']:'${attemptId}'`, limit: 1 });
     return result.data[0] ?? null;
   }
@@ -366,10 +384,21 @@ export class StripePaymentProvider implements PaymentProvider {
   }
 
   async chargeSavedPaymentMethod(request: ChargeSavedPaymentMethodRequest & { achMandateId?: string }): Promise<SavedPaymentMethodChargeResult> {
-    const charge = buildAutopayPaymentIntentRequest(this.tenantId, request);
-    const stripe = await this.getStripe();
+    const charge = (() => {
+      try {
+        return buildAutopayPaymentIntentRequest(this.tenantId, request);
+      } catch (error) {
+        if (request.achMandateId) throw new StripeAchSubmissionRejected('stripe_invalid_debit_request');
+        throw error;
+      }
+    })();
+    const stripe = await this.getStripe().catch((error) => {
+      if (request.achMandateId) throw new StripeAchSubmissionRejected('stripe_configuration_unavailable');
+      throw error;
+    });
     try {
-      const intent = await stripe.paymentIntents.create(charge.params, charge.options);
+      const intent = await stripe.paymentIntents.create(charge.params,
+        request.achMandateId ? { ...charge.options, maxNetworkRetries: 0 } : charge.options);
       return { status: intent.status === 'succeeded' ? 'succeeded' : intent.status === 'processing' ? 'processing' : intent.status === 'requires_action' ? 'requires_action' : 'failed',
         paymentIntentId: intent.id, failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code,
         message: intent.last_payment_error?.message };
@@ -379,7 +408,10 @@ export class StripePaymentProvider implements PaymentProvider {
       const code = stripeError.code ?? rawError?.code;
       const mapped = mapStripeAutopayError({ type: stripeError.type, code, declineCode: rawError?.decline_code, message: stripeError.message,
         paymentIntentId: stripeError.payment_intent?.id });
-      if (mapped) return mapped;
+      if (request.achMandateId) {
+        const intentId = stripeObjectId(stripeError.payment_intent ?? rawError?.payment_intent);
+        if (intentId) return { status: 'failed', paymentIntentId: intentId };
+      } else if (mapped) return mapped;
       throw error;
     }
   }

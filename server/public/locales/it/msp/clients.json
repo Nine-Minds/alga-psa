@@ -2279,6 +2279,7 @@
     "loadError": "Impossibile caricare il servizio predefinito per le registrazioni di tempo"
   },
   "clientAutopay": {
+    "noticeReview": "Verifica la consegna dell’email nel registro del fornitore prima di reinviarla",
     "bankAccount": "Conto bancario statunitense",
     "changeBankAccount": "Usa questo conto bancario per i pagamenti automatici",
     "setupLinkTitle": "Link di configurazione della carta",
