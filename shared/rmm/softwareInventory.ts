@@ -466,12 +466,12 @@ export async function syncAssetSoftwareList(
       const occupied = byKey.get(scopedKey);
       if (occupied) assertIdentity(occupied, tuple);
 
-      // Migration and AMP can assign different keys to the same unbound identity.
-      const duplicateUnbound = options.replace === false && (options.preserveCurrent || target) && stored.some(row =>
-        row.is_current && row.install_id !== target?.install_id && isUnboundInstallation(row)
+      // Manual mutations compare current siblings by effective identity across sources and stored keys.
+      const duplicateCurrent = options.replace === false && (options.preserveCurrent || target) && stored.some(row =>
+        row.is_current && row.install_id !== target?.install_id
           && identityTuple(null, row) === identityTuple(null, identity));
-      if (duplicateUnbound && !target) continue;
-      if (duplicateUnbound || (occupied && occupied.install_id !== existing?.install_id)) {
+      if (duplicateCurrent && !target) continue;
+      if (duplicateCurrent || (occupied && occupied.install_id !== existing?.install_id)) {
         throw new SoftwareInventoryInputError('Another installation already has these identity fields');
       }
       if (keys.has(scopedKey)) {

@@ -449,7 +449,7 @@ describe('asset software writes against the database', () => {
     });
   });
 
-  it('keeps unbound duplicate checks scoped to the asset and tenant', async () => {
+  it('keeps installation duplicate checks scoped to the asset, tenant and catalog title', async () => {
     const name = 'Compiler';
     const softwareId = randomUUID();
     await trx('software_catalog').insert({ tenant, software_id: softwareId, name, normalized_name: 'compiler' });
@@ -472,6 +472,14 @@ describe('asset software writes against the database', () => {
     expect(await getClientSoftwareSummary({ clientId: otherClient })).toMatchObject({
       total: 1, rows: [{ asset_count: 1, install_count: 1, versions: ['1'] }],
     });
+
+    holder.tenant = tenant;
+    const otherTitle = await upsertAssetSoftwareEntry(assetId, {
+      intent: 'add', name, publisher: 'Other publisher', version: '1',
+    });
+    expect(otherTitle).toMatchObject({ installed: true });
+    expect(await installs()).toHaveLength(2);
+    expect(await installs().where({ software_id: softwareId }).first()).toEqual(original);
   });
 
   it('installs a list, then marks the titles missing from the next list uninstalled', async () => {

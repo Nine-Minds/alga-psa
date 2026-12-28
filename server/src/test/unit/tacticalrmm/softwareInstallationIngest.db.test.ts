@@ -20,7 +20,10 @@ let assetId: string;
 let softwareId: string;
 let db: Knex;
 
-vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => fn }));
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (fn: any) => fn,
+  hasPermission: async () => upstream.allowAssetPermission,
+}));
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: async (_user: unknown, resource: string) => resource !== 'asset' || upstream.allowAssetPermission,
 }));
@@ -29,7 +32,10 @@ vi.mock('@alga-psa/authorization/assetReadAuthorization', async importOriginal =
   createAssetReadContext: async () => ({
     subject: {},
     requestCache: {},
-    authorizationKernel: { authorizeMutation: upstream.authorizeMutation },
+    authorizationKernel: {
+      authorizeResource: async () => ({ allowed: true }),
+      authorizeMutation: upstream.authorizeMutation,
+    },
   }),
 }));
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: async () => {} }));
@@ -55,6 +61,7 @@ import { DattoRmmClient } from '@ee/lib/integrations/datto/dattoApiClient';
 import { runDattoRmmSoftwareIngest } from '@ee/lib/integrations/datto/softwareIngest';
 import { ingestDattoRmmSoftwareInventory } from '@ee/lib/actions/integrations/dattoRmmActions';
 import { ingestTacticalRmmSoftwareInventory } from '@alga-psa/integrations/actions/integrations/tacticalRmmActions';
+import { getClientSoftwareSummary, upsertAssetSoftwareEntry } from '@alga-psa/assets/actions/softwareActions';
 
 const firstSeen = new Date('2025-01-01T00:00:00Z');
 const snapshotAt = (minute: number) => new Date(Date.UTC(2026, 11, 28, 0, minute));
@@ -143,10 +150,130 @@ it.each(['tactical', 'datto'] as const)('enforces RBAC and effective asset updat
   expect((await installs()).filter(row => row.is_current).map(row => row.version)).toEqual(['2.0']);
 });
 
-describe.each(['ninjaone', 'tactical'] as const)('%s software ingest', provider => {
-  const ingest = () => provider === 'ninjaone'
+function ingestProvider(provider: 'ninjaone' | 'tactical') {
+  return provider === 'ninjaone'
     ? syncSoftwareInventory(tenant, randomUUID(), { trackChanges: true })
     : (ingestTacticalRmmSoftwareInventory as any)({ user_id: 'fixture' }, { tenant });
+}
+
+describe.each(['ninjaone', 'tactical'] as const)('%s software ingest', provider => {
+  const ingest = () => ingestProvider(provider);
+  const source = provider === 'tactical' ? 'tacticalrmm' : provider;
+
+  describe('manual mutations after provider ingestion', () => {
+    const user = { user_id: 'fixture', user_type: 'internal' };
+    const title = { name: 'Example Runtime', publisher: 'Example Org' };
+    // The auth mock exposes the authenticated callback signature.
+    const upsert = (entry: Parameters<typeof upsertAssetSoftwareEntry>[1]): ReturnType<typeof upsertAssetSoftwareEntry> =>
+      Reflect.apply(upsertAssetSoftwareEntry, undefined, [user, { tenant }, assetId, entry]);
+    const add = (version: string) => upsert({ ...title, intent: 'add', version, install_path: '', architecture: '' });
+    const edit = (installId: string, version: string) => upsert({ software_id: softwareId, install_id: installId, version });
+    const history = () => trx('asset_history').where({ tenant, asset_id: assetId });
+    const summary = async (): ReturnType<typeof getClientSoftwareSummary> => {
+      const { client_id } = await trx('assets').where({ tenant, asset_id: assetId }).first('client_id');
+      return Reflect.apply(getClientSoftwareSummary, undefined, [user, { tenant }, { clientId: client_id }]);
+    };
+
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(snapshotAt(1));
+      const one = corpus.find(row => row.provider === provider && row.device === 'windows-server' && row.sequence === 1)?.items?.[0];
+      if (!one) throw new Error(`Missing version-only fixture for ${provider}`);
+      const [legacy] = await installs();
+      upstream.fetchSoftware.mockResolvedValue([one]);
+      expect(await ingest()).toMatchObject({ success: true });
+      expect(await installs()).toMatchObject([{
+        software_id: softwareId, install_id: legacy.install_id, first_seen_at: legacy.first_seen_at,
+        inventory_source: source, version: '1.0', install_path: null, architecture: null, is_current: true,
+      }]);
+      vi.setSystemTime(snapshotAt(2));
+    });
+
+    it('returns a duplicate Add without changing the provider installation or count', async () => {
+      const before = await installs();
+      const beforeHistory = await history();
+
+      expect(await add(' 1.0 ')).toEqual({ software_id: softwareId, installed: false });
+      expect(await installs()).toEqual(before);
+      expect(await history()).toEqual(beforeHistory);
+      expect(await summary()).toMatchObject({
+        total: 1, rows: [{ software_id: softwareId, asset_count: 1, install_count: 1, versions: ['1.0'] }],
+      });
+    });
+
+    it('rejects conflicting targeted Edits in both directions and preserves distinct installs', async () => {
+      const [original] = await installs();
+      expect(await add('2.0')).toEqual({ software_id: softwareId, installed: true });
+      const before = await installs();
+      expect(before).toHaveLength(2);
+      const [providerRow, manual] = before;
+      expect(providerRow).toEqual(original);
+      expect(manual).toMatchObject({
+        software_id: softwareId, inventory_source: 'manual', version: '2.0',
+        install_path: null, architecture: null, is_current: true,
+      });
+      expect(manual.install_id).not.toBe(providerRow.install_id);
+      const beforeHistory = await history();
+      const conflict = { actionError: 'Another installation already has these identity fields' };
+
+      expect(await edit(providerRow.install_id, '2.0')).toMatchObject(conflict);
+      expect(await installs()).toEqual(before);
+      expect(await history()).toEqual(beforeHistory);
+      expect(await edit(manual.install_id, '1.0')).toMatchObject(conflict);
+      expect(await installs()).toEqual(before);
+      expect(await history()).toEqual(beforeHistory);
+
+      vi.setSystemTime(snapshotAt(3));
+      expect(await edit(manual.install_id, '3.0')).toEqual({ software_id: softwareId, installed: false });
+      const [unchanged, edited] = await installs();
+      expect(unchanged).toEqual(providerRow);
+      expect(edited.install_key).not.toBe(manual.install_key);
+      expect(edited).toEqual({
+        ...manual, version: '3.0', install_key: edited.install_key, last_seen_at: snapshotAt(3),
+        installation_write_toggle: !manual.installation_write_toggle,
+      });
+      expect(await history()).toEqual(beforeHistory);
+      expect(await summary()).toMatchObject({
+        total: 1, rows: [{ software_id: softwareId, asset_count: 1, install_count: 2, versions: ['1.0', '3.0'] }],
+      });
+
+      vi.setSystemTime(snapshotAt(4));
+      expect(await edit(providerRow.install_id, '1.0')).toEqual({ software_id: softwareId, installed: false });
+      const [selfEdited] = await installs();
+      expect(selfEdited).toEqual({
+        ...providerRow, last_seen_at: snapshotAt(4), installation_write_toggle: !providerRow.installation_write_toggle,
+      });
+
+      vi.setSystemTime(snapshotAt(5));
+      const other = provider === 'ninjaone' ? 'tactical' : 'ninjaone';
+      expect(await ingestProvider(other)).toMatchObject({ success: true });
+      const switched = await installs();
+      expect(switched).toHaveLength(3);
+      const [otherRow] = switched.filter(row => row.is_current);
+      expect(switched.filter(row => row.is_current)).toHaveLength(1);
+      expect(otherRow).toMatchObject({
+        software_id: softwareId, version: '1.0', inventory_source: other === 'tactical' ? 'tacticalrmm' : other,
+      });
+      expect(otherRow.install_id).not.toBe(providerRow.install_id);
+      for (const row of [selfEdited, edited]) {
+        expect(switched.find(sibling => sibling.install_id === row.install_id)).toEqual({
+          ...row, is_current: false, uninstalled_at: snapshotAt(5), installation_write_toggle: !row.installation_write_toggle,
+        });
+      }
+
+      vi.setSystemTime(snapshotAt(6));
+      expect(await ingest()).toMatchObject({ success: true });
+      const returned = await installs();
+      expect(returned).toHaveLength(3);
+      expect(returned.filter(row => row.is_current)).toMatchObject([{
+        install_id: providerRow.install_id, inventory_source: source, install_key: providerRow.install_key,
+        first_seen_at: providerRow.first_seen_at, last_installed_at: snapshotAt(6), uninstalled_at: null,
+      }]);
+      expect(returned.find(row => row.install_id === otherRow.install_id)).toMatchObject({
+        is_current: false, install_key: otherRow.install_key, uninstalled_at: snapshotAt(6),
+      });
+    });
+  });
 
   it('preserves both installs through reorder, repeats, failure, removal and reactivation', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
