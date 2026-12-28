@@ -1221,6 +1221,8 @@ export async function finalizeInvoiceWithKnex(
   tenant: string,
   userId: string | null,
   options: {
+    /** Automatic zero-dollar finalization must stop if the persisted total changes. */
+    requireZeroTotal?: boolean;
     skipAutoApply?: boolean;
     /** System callers may suppress the issued-state write until delivery is queued. */
     deferPrepaidActivation?: boolean;
@@ -1301,7 +1303,7 @@ export async function finalizeInvoiceWithKnex(
   // credit issuance, AlgaPay delegation/outbox intent (when enabled & eligible)
   // and the audit row. Anything that can fail without invalidating the finalize
   // runs after the commit (see runPostCommitStep).
-  await withTransaction(knex, async (trx: Knex.Transaction) => {
+  const finalized = await withTransaction(knex, async (trx: Knex.Transaction) => {
     // Enforce consistent lock order across finalization, quantity application,
     // pricing publication, recalculation, and deletion: acquire tenant billing
     // lock before taking row locks on `invoices`.
@@ -1320,6 +1322,10 @@ export async function finalizeInvoiceWithKnex(
 
     if (!invoice) {
       throw expectedInvoiceActionError('Invoice not found');
+    }
+
+    if (options.requireZeroTotal && (invoice.total_amount == null || Number(invoice.total_amount) !== 0)) {
+      return false;
     }
 
     if (await findInvoiceExportInProgress(trx, tenant, invoiceId)) {
@@ -1552,7 +1558,12 @@ export async function finalizeInvoiceWithKnex(
       after: { status: derivedStatus, finalized_at: finalizedAtValue },
       extraDetails: options.auditDetails,
     });
+    return true;
   });
+
+  if (finalized === false) {
+    return { warnings };
+  }
 
   const invoiceCreditHandlingKind = classifyInvoiceCreditHandling(invoice);
 

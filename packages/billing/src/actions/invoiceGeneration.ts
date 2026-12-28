@@ -3665,9 +3665,17 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
       },
     );
     // The configured zero-dollar policy delegates finalization of this newly
-    // generated invoice only. It cannot reopen or finalize an existing invoice.
+    // generated invoice only. Persistence can change the calculated total.
     if (zeroDollarInvoiceHandling === 'finalized') {
-      await finalizeInvoiceWithKnex(createdInvoice.invoice_id, knex, tenant, user.user_id);
+      const zeroDollarDraft = await tenantDb(knex, tenant).table('invoices')
+        .where({ invoice_id: createdInvoice.invoice_id, status: 'draft', total_amount: 0 })
+        .whereNull('finalized_at')
+        .first('invoice_id');
+      if (zeroDollarDraft) {
+        await finalizeInvoiceWithKnex(createdInvoice.invoice_id, knex, tenant, user.user_id, {
+          requireZeroTotal: true,
+        });
+      }
     }
     return Invoice.getFullInvoiceById(knex, tenant, createdInvoice.invoice_id);
   }

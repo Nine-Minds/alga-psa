@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { writeInvoiceAudit } from '@alga-psa/db';
 
 type Row = Record<string, any>;
 
@@ -163,6 +164,26 @@ describe('invoice finalization kind classification', () => {
     mocks.db.tables.credit_tracking.length = 0;
     mocks.validateInvoiceFinalization.mockResolvedValue({ canFinalize: true });
     mocks.getInvoiceAvailableCredit.mockResolvedValue(0);
+  });
+
+  it('skips delegated finalization when the locked invoice has a nonzero total', async () => {
+    const draft = {
+      invoice_id: 'invoice-edited', tenant: 'tenant-1', client_id: 'client-1',
+      subtotal: 5000, total_amount: 5000, is_prepayment: true, finalized_at: null,
+      status: 'draft', invoice_number: 'INV-1000',
+    };
+    mocks.db.tables.invoices.push({ ...draft });
+
+    await finalizeInvoiceWithKnex(draft.invoice_id, mocks.db.tx, draft.tenant, 'user-1', {
+      requireZeroTotal: true,
+    });
+
+    expect(mocks.db.tables.invoices).toEqual([draft]);
+    expect(mocks.db.tables.transactions).toEqual([]);
+    expect(mocks.db.tables.credit_tracking).toEqual([]);
+    expect(writeInvoiceAudit).not.toHaveBeenCalled();
+    expect(mocks.applyCreditToInvoice).not.toHaveBeenCalled();
+    expect(mocks.publishWorkflowEvent).not.toHaveBeenCalled();
   });
 
   it('T047: true prepayment invoice behavior still works after explicit invoice-kind classification is introduced', async () => {
