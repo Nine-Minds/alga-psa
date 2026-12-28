@@ -2869,6 +2869,72 @@ describe('S13: named conversation notification delivery (T014 and T015)', () => 
     expect(effects.enqueue).not.toHaveBeenCalled();
   });
 
+  it('retires a permanent provider rejection even when the message is swept again', async () => {
+    const w = await attentionWorld();
+    await follow(w, w.peer);
+    transport.mockResolvedValue({
+      success: false,
+      error: 'Email service is disabled or not configured',
+      metadata: { definitelyNotSent: true, retryable: false, errorCode: 'PROVIDER_DISABLED' },
+    });
+
+    const { commentId } = await post(w, w.tech);
+    await reconcileConversationNotifications(appDb, w.tenant);
+    expect(await due(w.tenant, commentId).first()).toMatchObject({ notification_due_at: null });
+    expect(await delivery(w.tenant, commentId).where({ delivery_kind: 'email' }).first()).toMatchObject({
+      state: 'sent', error_code: 'PROVIDER_DISABLED', requires_reconciliation: false, attempts: 1,
+    });
+
+    // A sibling failure can keep the same event in recovery. The ledger must suppress the rejection.
+    await due(w.tenant, commentId).update({ notification_due_at: new Date(0) });
+    await reconcileConversationNotifications(appDb, w.tenant);
+    expect(transport).toHaveBeenCalledOnce();
+    expect(await inbox(w.tenant)).toHaveLength(1);
+    expect(await due(w.tenant, commentId).first()).toMatchObject({ notification_due_at: null });
+  });
+
+  it('flags abandoned email claims on due and closed events when recovery is enabled', async () => {
+    const w = await attentionWorld();
+    await follow(w, w.peer);
+    const pending = await post(w, w.tech);
+    const closed = await post(w, w.tech);
+    const fresh = await post(w, w.tech);
+    const staleAt = new Date(Date.now() - 60 * 60_000);
+    for (const message of [pending, closed, fresh]) {
+      await insert('conversation_notification_deliveries', {
+        tenant: w.tenant, comment_id: message.commentId, user_id: w.peer.userId,
+        delivery_kind: 'email', state: 'sending', updated_at: message === fresh ? new Date() : staleAt,
+      });
+    }
+    await due(w.tenant, closed.commentId).update({ notification_due_at: null });
+    await due(w.tenant, fresh.commentId).update({ notification_due_at: null });
+
+    vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+    await reconcileConversationNotifications(appDb, w.tenant);
+    expect(await delivery(w.tenant, pending.commentId).first()).toMatchObject({ requires_reconciliation: false });
+    expect(await delivery(w.tenant, closed.commentId).first()).toMatchObject({ requires_reconciliation: false });
+    expect(await inbox(w.tenant)).toHaveLength(0);
+
+    vi.stubEnv('FORCE_CAPABILITIES', '');
+    await reconcileConversationNotifications(appDb, w.tenant);
+    for (const message of [pending, closed]) {
+      expect(await delivery(w.tenant, message.commentId).where({ delivery_kind: 'email' }).first()).toMatchObject({
+        state: 'sending', requires_reconciliation: true, error_code: 'unknown_outcome', attempts: 1,
+      });
+    }
+    expect(await delivery(w.tenant, fresh.commentId).first()).toMatchObject({ requires_reconciliation: false });
+    expect(await due(w.tenant, pending.commentId).first()).toMatchObject({ notification_due_at: null });
+    expect(await inbox(w.tenant)).toHaveLength(1);
+
+    // The global job must find stale claims even after the due-event scan has nothing to do.
+    await delivery(w.tenant, fresh.commentId).update({ updated_at: staleAt });
+    await reconcileConversationNotifications(appDb);
+    expect(await delivery(w.tenant, fresh.commentId).first()).toMatchObject({
+      state: 'sending', requires_reconciliation: true, error_code: 'unknown_outcome', attempts: 1,
+    });
+    expect(transport.mock.calls.filter(([mail]) => mail.tenantId === w.tenant)).toHaveLength(0);
+  });
+
   it('delivers only committed roots, replies, published drafts and accepted outside replies', async () => {
     const w = await attentionWorld();
     await follow(w, w.peer);

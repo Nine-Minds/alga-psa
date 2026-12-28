@@ -8,7 +8,7 @@ import {
 } from '@alga-psa/conversations/server';
 import '@alga-psa/tickets/lib/conversations/registerTicketConversationAccess';
 import { extractMentionUserIds } from '@alga-psa/shared/lib/mentionUserIds';
-import { readDelivery, type DeliveryLedger } from '@alga-psa/shared/lib/deliveryLedger';
+import { flagStaleSendingDeliveries, readDelivery, type DeliveryLedger } from '@alga-psa/shared/lib/deliveryLedger';
 import { getAllTicketAssignees } from '@alga-psa/shared/lib/tickets/ticketAssignees';
 import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
 import { resolveTenantAppBase } from '@alga-psa/tenancy/server';
@@ -24,6 +24,7 @@ const LEDGER: DeliveryLedger = {
 };
 const BATCH_SIZE = 50;
 const LEASE_MS = 2 * 60_000;
+const STALE_EMAIL_CLAIM_MS = 2 * LEASE_MS;
 
 type Message = {
   conversationId: string;
@@ -216,6 +217,24 @@ export async function dispatchConversationNotification(db: Knex, key: Conversati
   }
 }
 
+async function reconcileAbandonedEmailClaims(db: Knex, tenant?: string): Promise<void> {
+  if (tenant) {
+    await flagStaleSendingDeliveries(db, LEDGER, tenant, ['email'], STALE_EMAIL_CLAIM_MS);
+    return;
+  }
+
+  // Find stale claims on the ledger itself, including those whose attention events are closed.
+  // Discovery reads only tenant keys. The helper updates within each tenant.
+  const stale = await tenantDb(db, '__conversation_notification_recovery__')
+    .unscoped(LEDGER.table, 'Discover tenants with abandoned conversation email claims')
+    .where({ delivery_kind: 'email', state: 'sending', requires_reconciliation: false })
+    .where('updated_at', '<', new Date(Date.now() - STALE_EMAIL_CLAIM_MS))
+    .distinct('tenant').orderBy('tenant').limit(BATCH_SIZE);
+  for (const row of stale) {
+    await flagStaleSendingDeliveries(db, LEDGER, row.tenant, ['email'], STALE_EMAIL_CLAIM_MS);
+  }
+}
+
 /** Runs on the existing recurring publication recovery job, which also runs across all tenants. */
 export async function reconcileConversationNotifications(db: Knex, tenant?: string): Promise<void> {
   const force = forcedValue(process.env.FORCE_CAPABILITIES, TICKET_CONVERSATIONS_CAPABILITY);
@@ -229,4 +248,5 @@ export async function reconcileConversationNotifications(db: Knex, tenant?: stri
   for (const row of due) {
     await dispatchConversationNotification(db, { tenant: row.tenant, commentId: row.comment_id });
   }
+  await reconcileAbandonedEmailClaims(db, tenant);
 }
