@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { isClientUserType } from '@alga-psa/types';
+import { canonicalUuid, isClientUserType } from '@alga-psa/types';
 import { createClientScopeContext } from './clientScopeAuthorization';
 import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from './kernel';
 import { authorizeRecordCreate } from './recordCreateAuthorization';
@@ -29,7 +29,8 @@ export class RecordMutationNotFoundError extends Error {
  * Portal callers must enforce their own-client permission before entry.
  */
 export async function authorizeRecordMutation(trx: Knex.Transaction, input: RecordMutationInput) {
-  const { tenant, user, resourceType, recordId, action, destination } = input;
+  const { tenant, user, resourceType, recordId, action } = input;
+  const destination = input.destination && { clientId: canonicalUuid(input.destination.clientId) };
   if (!tenant || !user.user_id) throw new Error('Record mutation requires tenant and user identity');
   const notFound = () => new RecordMutationNotFoundError(resourceType);
   const db = tenantDb(trx, tenant);

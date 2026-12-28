@@ -67,7 +67,7 @@
   },
   {
     "id": "T008",
-    "description": "DB integration: updateContact on an out-of-scope contact is refused with no row change; moving an in-scope contact to an out-of-scope destination client is refused; moving to an in-scope client succeeds. Same cases for REST PUT /api/v1/contacts/{id}.",
+    "description": "DB integration: updateContact on an out-of-scope contact is refused with no row change; moving an in-scope contact to an out-of-scope destination client is refused; moving to an in-scope client succeeds. Same cases for REST PUT /api/v1/contacts/{id}. REST resubmission of the current client ID in upper case is not a move.",
     "implemented": true,
     "featureIds": [
       "F005",

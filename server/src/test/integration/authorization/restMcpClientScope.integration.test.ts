@@ -957,6 +957,67 @@ describe('T019: REST and MCP return only in-scope records', () => {
     expect(await dbIds('contacts', 'contact_name_id', { contact_name_id: id })).toEqual([]);
   });
 
+  it('T008 treats an upper-case form of the current client ID as no move on REST contact updates', async () => {
+    const suiteConnection = connection.db!;
+    const rollback = new Error('Discard the REST contact case fixtures');
+    await expect(suiteConnection.transaction(async (trx) => {
+      connection.db = trx;
+      try {
+        const upperCaseClientId = ids.A.client.toUpperCase();
+        expect(upperCaseClientId).not.toBe(ids.A.client);
+        const locationId = (await trx('client_locations').where({ tenant, client_id: ids.A.client }).first('location_id')).location_id;
+        const managerId = ids.A.contacts[0];
+        const seed = async () => {
+          const id = randomUUID();
+          await insert('contacts', {
+            contact_name_id: id, client_id: ids.A.client, manager_contact_id: managerId,
+            full_name: 'Case requester', email: `${id}@example.test`,
+          });
+          await insert('contact_locations', { location_id: locationId, contact_name_id: id, is_primary: true });
+          return id;
+        };
+        const referenced = await seed();
+        const unreferenced = await seed();
+        const ticketId = randomUUID();
+        await insert('tickets', {
+          ticket_id: ticketId, ticket_number: `T-case-${ticketId.slice(0, 6)}`, title: 'Case fixture',
+          client_id: ids.A.client, contact_name_id: referenced, board_id: ids.board, status_id: ids.status,
+          priority_id: ids.priority, entered_by: ids.admin,
+        });
+        const put = (caller: Caller, id: string, clientId: string) => call(
+          routes['contacts:put'], caller, `/api/v1/contacts/${id}`, 'PUT',
+          { client_id: clientId, manager_contact_id: managerId }, { id },
+        );
+        const expectUnmoved = async (id: string) => {
+          await expect(trx('contacts').where({ tenant, contact_name_id: id }).first('client_id', 'manager_contact_id'))
+            .resolves.toEqual({ client_id: ids.A.client, manager_contact_id: managerId });
+          await expect(trx('contact_locations').where({ tenant, contact_name_id: id }).pluck('location_id'))
+            .resolves.toEqual([locationId]);
+        };
+
+        for (const caller of [control, narrowed]) {
+          for (const id of [referenced, unreferenced]) {
+            const result = await put(caller, id, upperCaseClientId);
+            expect(result.status, JSON.stringify(result.json)).toBe(200);
+            expect(result.json.data.client_id).toBe(ids.A.client);
+            await expectUnmoved(id);
+          }
+        }
+
+        for (const target of [ids.B.client, ids.B.client.toUpperCase()]) {
+          const refused = await put(control, referenced, target);
+          expect(refused.status, JSON.stringify(refused.json)).toBe(400);
+          expect(JSON.stringify(refused.json)).toContain('still referenced by client records');
+          expect((await put(narrowed, referenced, target)).status).toBe(404);
+          await expectUnmoved(referenced);
+        }
+        throw rollback;
+      } finally {
+        connection.db = suiteConnection;
+      }
+    })).rejects.toBe(rollback);
+  });
+
   it('T017 REST ticket writes preserve the requester relationship on the migrated schema', async () => {
     const suiteConnection = connection.db!;
     const rollback = new Error('Discard the REST ticket fixtures');

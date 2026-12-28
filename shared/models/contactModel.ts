@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
 import { tenantDb } from '@alga-psa/db';
 import { isEnterprise } from '@alga-psa/core';
+import { canonicalUuid } from '@alga-psa/types';
 import { closeOpenAssignmentsForContact } from './assetAssignmentModel';
 import { clearGroupContactLinksForContact } from './assetGroupContactModel';
 import {
@@ -1080,6 +1081,7 @@ export class ContactModel {
       additional_email_addresses?: PreparedEmailAddressInput[];
       primary_email_custom_type?: string | null;
     };
+    updateData.client_id = canonicalUuid(updateData.client_id);
     const target = tenantScopedTable(trx, 'contacts', tenant).where('contact_name_id', contactId);
     if (updateData.client_id !== undefined) target.forUpdate();
     const existingContact = await target.first<ContactRecord>();

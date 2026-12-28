@@ -9,7 +9,7 @@ import { peekTenantAuthorizationScope } from '@alga-psa/authorization/subject';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
-import type { IContact } from '@alga-psa/types';
+import { canonicalUuid, type IContact } from '@alga-psa/types';
 import { queueContactArchived, queueContactUpdated } from '../lib/contacts/contactEvents';
 import { ContactModel, deleteContactCascade, type UpdateContactInput } from './contactModel';
 import { getContactLocations } from './contactLocation';
@@ -42,7 +42,9 @@ async function setPortalUsersInactive(
 
 /** Coarse permission checks remain at the caller. All reads and effects here use its write transaction. */
 export async function updateContactAs(trx: Knex.Transaction, command: ContactUpdate): Promise<IContact> {
-  const { tenant, user, contactId, destination, expectedClientId, requestCache } = command;
+  const { tenant, user, contactId, requestCache } = command;
+  const destination = command.destination && { clientId: canonicalUuid(command.destination.clientId) };
+  const expectedClientId = canonicalUuid(command.expectedClientId);
   const locked = await authorizeRecordMutation(trx, {
     tenant, user, resourceType: 'contact', action: 'update', recordId: contactId, destination, requestCache,
   });
@@ -52,7 +54,8 @@ export async function updateContactAs(trx: Knex.Transaction, command: ContactUpd
   const before = await ContactModel.getContactById(contactId, tenant, trx);
   if (!before) throw new RecordMutationNotFoundError('contact');
 
-  const data = await command.prepare(before);
+  const prepared = await command.prepare(before);
+  const data = { ...prepared, client_id: canonicalUuid(prepared.client_id) };
   if (data.client_id !== undefined && data.client_id !== locked.client_id
       && (!destination || destination.clientId !== data.client_id)) {
     throw new Error('Contact update requires an authorized destination');
