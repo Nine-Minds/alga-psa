@@ -1,6 +1,11 @@
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 import type { ZodTypeAny } from 'zod';
 import {
+  inventoryVendorBillCreateSchema,
+  inventoryVendorBillFromPoSchema,
+  inventoryVendorBillListQuerySchema,
+  inventoryVendorBillParamsSchema,
+  inventoryVendorBillStatusSchema,
   inventoryPoLineAddSchema,
   inventoryPoLineUpdateSchema,
   inventoryPurchaseOrderCreateSchema,
@@ -53,6 +58,11 @@ export function registerInventoryV1Routes(registry: ApiOpenApiRegistry) {
       low_stock: zOpenApi.enum(['true', 'false']).optional(),
     }),
   );
+  const BillParams = registry.registerSchema('InventoryVendorBillParamsV1', inventoryVendorBillParamsSchema);
+  const BillListQuery = registry.registerSchema('InventoryVendorBillListQueryV1', inventoryVendorBillListQuerySchema);
+  const BillCreate = registry.registerSchema('InventoryVendorBillCreateV1', inventoryVendorBillCreateSchema);
+  const BillFromPo = registry.registerSchema('InventoryVendorBillFromPoV1', inventoryVendorBillFromPoSchema);
+  const BillStatus = registry.registerSchema('InventoryVendorBillStatusV1', inventoryVendorBillStatusSchema);
   // TODO: Replace the loose inventory bodies and responses with the inventory route schemas.
   const LooseBody = registry.registerSchema(
     'InventoryLooseBodyV1',
@@ -77,7 +87,7 @@ export function registerInventoryV1Routes(registry: ApiOpenApiRegistry) {
     method: 'get' | 'post' | 'put' | 'delete';
     path: string;
     summary: string;
-    resource: 'inventory' | 'cycle_count' | 'purchase_order' | 'stock_transfer';
+    resource: 'inventory' | 'cycle_count' | 'purchase_order' | 'stock_transfer' | 'vendor_bill';
     action: 'read' | 'create' | 'update' | 'delete';
     params?: ZodTypeAny;
     query?: ZodTypeAny;
@@ -112,6 +122,12 @@ export function registerInventoryV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'post', path: '/api/v1/inventory/purchase-orders/{poId}/cancel', summary: 'Cancel a purchase order before receipt', resource: 'purchase_order', action: 'update', params: PurchaseOrderParams, response: PurchaseOrderResponse, description: 'Returns an already cancelled order unchanged.' },
     { method: 'delete', path: '/api/v1/inventory/purchase-orders/{poId}', summary: 'Delete a draft purchase order', resource: 'purchase_order', action: 'delete', params: PurchaseOrderParams, successStatus: 204 },
     { method: 'post', path: '/api/v1/inventory/purchase-orders/{poId}/lines/{lineId}/receive', summary: 'Receive a purchase-order line', resource: 'purchase_order', action: 'update', params: PurchaseOrderLineParams, body: true },
+    { method: 'get', path: '/api/v1/inventory/vendor-bills', summary: 'List vendor bills', resource: 'vendor_bill', action: 'read', query: BillListQuery },
+    { method: 'get', path: '/api/v1/inventory/vendor-bills/{billId}', summary: 'Get a vendor bill with its lines', resource: 'vendor_bill', action: 'read', params: BillParams },
+    { method: 'post', path: '/api/v1/inventory/vendor-bills', summary: 'Create a draft vendor bill', resource: 'vendor_bill', action: 'create', body: BillCreate, successStatus: 201 },
+    { method: 'post', path: '/api/v1/inventory/purchase-orders/{poId}/vendor-bills', summary: 'Create a draft vendor bill from received PO quantities', resource: 'vendor_bill', action: 'create', params: PurchaseOrderParams, body: BillFromPo, successStatus: 201 },
+    { method: 'post', path: '/api/v1/inventory/vendor-bills/{billId}/status', summary: 'Change a vendor bill status', resource: 'vendor_bill', action: 'update', params: BillParams, body: BillStatus },
+    { method: 'get', path: '/api/v1/inventory/vendor-bills/aging', summary: 'List aging for draft and open vendor bills', resource: 'vendor_bill', action: 'read' },
     { method: 'get', path: '/api/v1/inventory/transfers', summary: 'List stock transfers', resource: 'stock_transfer', action: 'read', query: ListQuery },
     { method: 'post', path: '/api/v1/inventory/transfers/{transferId}/receive', summary: 'Receive a stock transfer', resource: 'stock_transfer', action: 'update', params: TransferParams },
   ];
