@@ -342,6 +342,6 @@ describe('document layout editor header row', () => {
     await waitFor(() => expect(byId('document-template-editor-error-alert')).not.toBeNull());
     const alert = byId('document-template-editor-error-alert');
     expect(alert.textContent).toContain('Layout name is taken');
-    expect(alert.closest('.p-6')!.contains(byId('document-template-editor-back'))).toBe(true);
+    expect(alert.closest('.p-card-header')!.contains(byId('document-template-editor-back'))).toBe(true);
   });
 });
