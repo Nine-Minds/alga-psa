@@ -1,5 +1,5 @@
 import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
@@ -124,6 +124,41 @@ async function assignTeam(userId: string, assetIds: string[]) {
   await table('asset_associations').insert(assetIds.map((asset_id) => ({
     tenant, asset_id, entity_type: 'team', entity_id: teamId, created_by: userId,
   })));
+}
+
+const snapshotAssetGroups = async () => ({
+  groups: await table('asset_groups').orderBy('group_id'),
+  members: await table('asset_group_members').orderBy(['group_id', 'asset_id']),
+  // User contacts and bundle owners share this table.
+  groupContacts: await table('asset_group_contacts').orderBy(['group_id', 'contact_name_id']),
+  contacts: await table('contacts').orderBy('contact_name_id'),
+  locations: await table('client_locations').orderBy('location_id'),
+  history: await table('asset_history').orderBy('history_id'),
+  // Full asset rows include the current assignee and location.
+  assets: await table('assets').orderBy('asset_id'),
+  assignments: await table('asset_assignments').orderBy('assignment_id'),
+  associations: await table('asset_associations').orderBy(['asset_id', 'entity_type', 'entity_id']),
+});
+
+async function expectMissingGroup(response: Response, missingBody: string, privateValues: readonly string[] = []) {
+  expect(response.status).toBe(404);
+  const body = await response.text();
+  expect(body).toBe(missingBody);
+  for (const value of privateValues) expect(body).not.toContain(value);
+}
+
+async function expectDeniedGroupMutation(
+  mutate: (id: string) => Promise<Response>,
+  groupId: string,
+  privateValues: readonly string[],
+) {
+  const missing = await mutate(randomUUID());
+  expect(missing.status).toBe(404);
+  const before = await snapshotAssetGroups();
+  const response = await mutate(groupId);
+  const after = await snapshotAssetGroups();
+  await expectMissingGroup(response, await missing.text(), privateValues);
+  expect(after).toEqual(before);
 }
 
 beforeAll(async () => {
@@ -655,11 +690,7 @@ describe('asset API-key authorization through public routes and migrated Postgre
     const baseline = await call(groupDetail.GET, 'GET', missing, full);
     expect(baseline.status).toBe(404);
     const absentBody = await baseline.text();
-    const expectHidden = async (reply: Promise<Response>) => {
-      const res = await reply;
-      expect(res.status).toBe(404);
-      expect(await res.text()).toBe(absentBody);
-    };
+    const expectHidden = async (reply: Promise<Response>) => expectMissingGroup(await reply, absentBody);
     const list = (caller: typeof full, client: string) => invoke(groupRoot.GET, request(caller, `${root}?client_id=${client}`));
     const scopedList = await (await list(scoped, a)).json();
     expect(scopedList.data.map((row: { group_id: string }) => row.group_id)).toEqual([visible]);
@@ -673,18 +704,11 @@ describe('asset API-key authorization through public routes and migrated Postgre
     expect((await list(noRead, a)).status).toBe(403);
     expect((await call(groupDetail.GET, 'GET', visible, noRead)).status).toBe(403);
 
-    const snapshot = async () => Promise.all([
-      table('asset_groups').orderBy('group_id'),
-      table('asset_group_members').orderBy(['group_id', 'asset_id']),
-      table('asset_group_contacts').orderBy(['group_id', 'contact_name_id']),
-      table('asset_history').orderBy('history_id'),
-      table('assets').orderBy('asset_id'),
-    ]);
     expect((await call(contacts.POST, 'POST', mixed, full, '/contacts', { role: 'owner', contact_name_id: contact })).status).toBe(200);
     await expectHidden(call(groupDetail.GET, 'GET', foreignGroup, full));
     await expectHidden(call(groupDetail.DELETE, 'DELETE', foreignGroup, full));
     expect((await (await list(full, foreignClient)).json()).data).toEqual([]);
-    const before = await snapshot();
+    const before = await snapshotAssetGroups();
     const sql: string[] = [];
     const recordQuery = (event: { sql: string }) => sql.push(event.sql);
     const mismatch = randomUUID();
@@ -722,7 +746,7 @@ describe('asset API-key authorization through public routes and migrated Postgre
     await expectHidden(call(members.DELETE, 'DELETE', visible, full, `/members?asset_id=${spare}`));
     const noUpdate = await createCaller(['read', 'create', 'delete']);
     expect((await call(groupDetail.PUT, 'PUT', mixed, noUpdate, '', { name: 'No update' })).status).toBe(403);
-    expect(await snapshot()).toEqual(before);
+    expect(await snapshotAssetGroups()).toEqual(before);
 
     expect((await call(contacts.POST, 'POST', mixed, full, '/contacts', { role: 'owner', contact_name_id: contact })).status).toBe(200);
     expect((await call(contacts.DELETE, 'DELETE', mixed, full, `/contacts?contact_name_id=${contact}`)).status).toBe(200);
@@ -733,6 +757,134 @@ describe('asset API-key authorization through public routes and migrated Postgre
     });
     expect((await call(members.DELETE, 'DELETE', visible, full, `/members?asset_id=${spare}`)).status).toBe(200);
     expect((await create('Allowed create with members', a, [spare], scoped)).status).toBe(200);
+  }, 30_000);
+
+  async function groupUpdateFixture(clientId: string, allowed: string[], denied: string, kind: 'bundle' | 'shared_workspace') {
+    const trx = connection.db;
+    if (!trx) throw new Error('Group authorization fixtures require a database transaction');
+    const previousKernel = globalThis.__algaAuthorizationKernelSingleton;
+    const { createEnterpriseAuthorizationKernel } = await import('../../../../ee/server/src/lib/authorization/kernel');
+    globalThis.__algaAuthorizationKernelSingleton = createEnterpriseAuthorizationKernel();
+    onTestFinished(() => { globalThis.__algaAuthorizationKernelSingleton = previousKernel; });
+
+    const full = await createCaller(['create', 'read', 'update']);
+    const key = await createTestApiKey(trx, full.userId, tenant);
+    const scoped = { ...full, apiKey: key.api_key, apiKeyId: key.api_key_id };
+    await assignTeam(full.userId, allowed);
+    await grantBundle(scoped, [clientId], ['read', 'update']);
+    await grantBundle(scoped, [], ['update'], [], [], true);
+
+    const assets = await table('assets').whereIn('asset_id', [...allowed, denied]).orderBy('asset_id');
+    expect(assets).toHaveLength(allowed.length + 1);
+    for (const asset of assets) {
+      const id = asset.asset_id;
+      const path = `/api/v1/assets/${id}`;
+      expect(asset.client_id).toBe(clientId);
+      expect((await invoke(assetItemGet, request(scoped, path), { id })).status).toBe(200);
+      expect((await invoke(assetItemPut, request(scoped, path, 'PUT', { name: asset.name }), { id })).status)
+        .toBe(id === denied ? 404 : 200);
+    }
+
+    const [rootRoute, detail, members, contacts] = await Promise.all([
+      import('../../app/api/v1/asset-groups/route'),
+      import('../../app/api/v1/asset-groups/[id]/route'),
+      import('../../app/api/v1/asset-groups/[id]/members/route'),
+      import('../../app/api/v1/asset-groups/[id]/contacts/route'),
+    ]);
+    const root = '/api/v1/asset-groups';
+    const name = 'Private authorization fixture group';
+    const description = 'Private authorization fixture description';
+    const locationId = randomUUID();
+    const locationName = 'Private authorization fixture location';
+    await table('client_locations').insert({
+      tenant, client_id: clientId, location_id: locationId, location_name: locationName,
+      address_line1: '1 Fixture Street', city: 'Boston', country_code: 'US', country_name: 'United States', is_active: true,
+    });
+    const created = await invoke(rootRoute.POST, request(scoped, root, 'POST', {
+      client_id: clientId, name, description, kind, location_id: locationId, asset_ids: [allowed[0]],
+    }));
+    expect(created.status, await created.clone().text()).toBe(200);
+    const { data: { group_id: groupId } }: { data: { group_id: string } } = await created.json();
+    const call = (
+      handler: typeof detail.GET, method: string, id: string, caller: typeof full,
+      suffix = '', body?: Record<string, unknown>,
+    ) => invoke(handler, request(caller, `${root}/${id}${suffix}`, method, body), { id });
+    const privateValues = [
+      groupId, clientId, name, description, kind, locationId, locationName,
+      ...assets.flatMap((asset) => [asset.asset_id, asset.name, asset.asset_tag, asset.serial_number]),
+    ];
+    return { full, scoped, groupId, call, detail, members, contacts, privateValues };
+  }
+
+  it.each(['add', 'remove'] as const)(
+    'T007/T008/T018/T020 denies shared-workspace user contact %s when a current member is update-denied',
+    async (operation) => {
+      const { a } = await clients();
+      const allowed = await createAsset(a, 'Writable workspace member');
+      const denied = await createAsset(a, 'Read-only workspace member');
+      const { full, scoped, groupId, call, detail, members, contacts, privateValues } =
+        await groupUpdateFixture(a, [allowed], denied, 'shared_workspace');
+      const [existing, proposed] = ['Existing workspace user', 'Proposed workspace user'].map((full_name) => {
+        const contact_name_id = randomUUID();
+        return { tenant, contact_name_id, client_id: a, full_name, email: `${contact_name_id}@example.test` };
+      });
+      await table('contacts').insert([existing, proposed]);
+      const addUser = (id: string, caller: typeof full, contact_name_id: string) =>
+        call(contacts.POST, 'POST', id, caller, '/contacts', { role: 'user', contact_name_id });
+      expect((await addUser(groupId, scoped, existing.contact_name_id)).status).toBe(200);
+      expect((await call(members.POST, 'POST', groupId, full, '/members', { asset_ids: [denied] })).status).toBe(200);
+      expect((await call(detail.GET, 'GET', groupId, scoped)).status).toBe(200);
+      expect((await table('asset_group_members').where({ group_id: groupId }).pluck('asset_id')).sort())
+        .toEqual([allowed, denied].sort());
+
+      const users = () => table('asset_group_contacts').where({ group_id: groupId, role: 'user' }).pluck('contact_name_id');
+      expect(await users()).toEqual([existing.contact_name_id]);
+      const mutate = (id: string, caller: typeof full) => operation === 'add'
+        ? addUser(id, caller, proposed.contact_name_id)
+        : call(contacts.DELETE, 'DELETE', id, caller, `/contacts?contact_name_id=${existing.contact_name_id}`);
+      await expectDeniedGroupMutation((id) => mutate(id, scoped), groupId, [
+        ...privateValues,
+        ...[existing, proposed].flatMap(({ contact_name_id, full_name, email }) => [contact_name_id, full_name, email]),
+      ]);
+      expect((await mutate(groupId, full)).status).toBe(200);
+      expect((await users()).sort()).toEqual(operation === 'add'
+        ? [existing.contact_name_id, proposed.contact_name_id].sort()
+        : []);
+    },
+    30_000,
+  );
+
+  it('T007/T016/T018/T020 rejects an update-denied proposed member in an otherwise writable REST batch', async () => {
+    const { a } = await clients();
+    const current = await createAsset(a, 'Writable current member');
+    const allowed = await createAsset(a, 'Writable proposed member');
+    const denied = await createAsset(a, 'Read-only proposed member');
+    const { full, scoped, groupId, call, detail, members, contacts, privateValues } =
+      await groupUpdateFixture(a, [current, allowed], denied, 'bundle');
+    expect((await call(detail.GET, 'GET', groupId, scoped)).status).toBe(200);
+    expect((await call(detail.PUT, 'PUT', groupId, scoped, '', { name: 'Writable fixture group' })).status).toBe(200);
+    const owner = {
+      tenant, contact_name_id: randomUUID(), client_id: a, full_name: 'Private fixture owner', email: 'fixture-owner@example.test',
+    };
+    await table('contacts').insert(owner);
+    expect((await call(contacts.POST, 'POST', groupId, scoped, '/contacts', {
+      role: 'owner', contact_name_id: owner.contact_name_id,
+    })).status).toBe(200);
+    const asset_ids = [allowed, denied];
+    const membership = () => table('asset_group_members').where({ group_id: groupId }).orderBy('asset_id').pluck('asset_id');
+    expect(await membership()).toEqual([current]);
+    expect(await table('asset_group_members').whereIn('asset_id', asset_ids)).toHaveLength(0);
+
+    const addMembers = (id: string, caller: typeof full) =>
+      call(members.POST, 'POST', id, caller, '/members', { asset_ids });
+    await expectDeniedGroupMutation((id) => addMembers(id, scoped), groupId, [
+      ...privateValues, 'Writable fixture group', owner.contact_name_id, owner.full_name, owner.email,
+    ]);
+    expect(await membership()).toEqual([current]);
+    expect(await table('asset_group_members').whereIn('asset_id', asset_ids)).toHaveLength(0);
+
+    expect((await addMembers(groupId, full)).status).toBe(200);
+    expect(await membership()).toEqual([current, allowed, denied].sort());
   }, 30_000);
 
   it('uses the schema composite relationship identity, filters denied relationship rows, and authorizes delete as target-update plus related-read', async () => {

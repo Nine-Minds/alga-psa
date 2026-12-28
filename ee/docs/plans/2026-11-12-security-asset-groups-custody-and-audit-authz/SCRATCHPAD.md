@@ -333,3 +333,88 @@ The application server and source timer are stopped at the end of this repair.
 Workspace reconciliation and independent source-repair requests briefly started the
 baseline server during the assignment. It was stopped again with
 `alga-workspace-stack stop server`. The tests ran through in-process handlers.
+
+## REST review repair for PR #5138
+
+The database-backed REST suite in
+`server/src/test/integration/assetApiAuthorization.integration.test.ts` exercises
+shared-workspace user contact addition and removal as separate cases (T007, T008,
+T018, T020). The client is in scope for both actions. Both current members are
+readable, and only one is updatable by the narrowed key. The removal starts with
+an existing user contact, and the addition uses a different valid contact.
+
+The proposed-member case (T007, T016, T018, T020) starts with a readable and
+writable bundle under the allowed client. The same narrowed key updates it and
+sets its owner before the member request. Both proposed members exist under
+that client, are ungrouped and readable, and only one is updatable. The fixtures
+use a published `same_team` update rule on one key and a second, unrestricted key
+for the same owner. Authenticated asset GET and PUT preflight the record scope.
+
+Each narrowed request returns a raw body identical to the corresponding
+missing-group 404. The tests search the entire body for fixture IDs and metadata.
+Fresh ordered snapshots cover groups, memberships, contacts and owners,
+locations, assets, assignments, associations and history. The unrestricted key
+succeeds on the identical requests, and the tests query the persisted changes.
+The excluded-client and bundle-owner cases and the T011 custody repair remain
+in the suite. The repair requires no production code change.
+
+### Verification
+
+Use the T011 PostgreSQL command prefix with a fresh disposable database and the
+following filters for the three independent runs.
+
+```sh
+../node_modules/.bin/vitest run --coverage.enabled=false --maxWorkers=1 \
+  src/test/integration/assetApiAuthorization.integration.test.ts -t 'user contact add'
+../node_modules/.bin/vitest run --coverage.enabled=false --maxWorkers=1 \
+  src/test/integration/assetApiAuthorization.integration.test.ts -t 'user contact remove'
+../node_modules/.bin/vitest run --coverage.enabled=false --maxWorkers=1 \
+  src/test/integration/assetApiAuthorization.integration.test.ts -t 'update-denied proposed member'
+```
+
+Each focused run passed one case. Three controls ran independently in a
+temporary test copy. After the normal preflight, each control associated only
+the previously denied asset with the key owner's team and sent the same
+narrowed request. Each control reached the mutation status assertion and failed
+with `expected 200 to be 404`. The temporary test copy was removed. Direct
+PostgreSQL queries after the focused runs and after the last deliberate failure
+counted 1,524 applied migrations and zero rows in each of 18 inspected fixture
+tables. The queries included tenants, clients, users, roles, keys, bundles and
+assignments, groups, members, group contacts, contacts, locations, assets,
+asset assignments and associations, history, custody episodes and events.
+
+The five related PostgreSQL integration suites from the T011 verification
+passed 83 tests, including 28 in the asset API review suite and five in the
+asset-group schema suite. The asset-group authorization DB suite passed 13
+tests on a separate clone of the migrated test database. The related server
+unit selection passed 110 tests across eight files. The authorization package
+passed 379 tests and the affected assets package selection passed 103.
+
+The authorization and assets package builds passed. Server no-emit typecheck
+and a supplemental no-emit typecheck including both asset API authorization
+integration files passed. Scoped ESLint reported zero errors and 34 warnings,
+matching the starting revision. All five repository plan files remain tracked.
+
+The complete asset API authorization suite passed all 17 cases, including the
+prior 14 and both T011 custody scopes. Direct PostgreSQL inspection after the
+full run again found zero rows in all 18 fixture tables. The four disposable
+databases were dropped, and `pg_database` returned zero matching rows.
+
+The server container was running at intake. The user-scoped reconciliation
+timer restarted it after the first stop. The timer and its running service were
+stopped, then the server was stopped again through `alga-workspace-stack`.
+The board's service recovery later restarted the server at the starting revision.
+The server was stopped after each restart, and the workflow fact requests that the XO suspend
+automatic recovery until Prepare Human Review. The test runs used in-process
+handlers. T021 for this revision belongs to Prepare Human Review.
+
+The offline Enterprise build exited 0. Webpack compilation completed in
+21.8 minutes, all 78 static pages generated, and build tracing completed.
+The prior heap failure did not recur with a 14 GiB Node heap. Next.js skipped
+its built-in type validation per project configuration. The separate server
+and test-inclusive checks above passed.
+
+```sh
+NEXT_DIST_DIR=.next-asset-group-review-repair NEXT_BUILD_CPUS=2 \
+  NODE_OPTIONS=--max-old-space-size=14336 NEXT_TELEMETRY_DISABLED=1 npm run build:ee
+```
