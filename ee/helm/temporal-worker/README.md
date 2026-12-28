@@ -83,9 +83,11 @@ The following table lists the configurable parameters and their default values.
 
 2. Confirm the worker connects to the same Temporal namespace and PostgreSQL database that owned the legacy schedules, that legacy schedule writers are stopped, and that global fan-out is healthy. Check a representative legacy key using Temporal Schedule Describe. For an absent schedule, check the associated scheduler workflow close time and list running executions matching `TemporalScheduledById`. Inspect any tracker workflow ID by direct Describe and check the forwarded status separately. Confirm normal, continuous scheduler history retention of more than three hours, with any namespace resets or manual history removal accounted for. Verify that scheduler start, legacy run, and bookkeeping timeouts fit the three-hour drain window. Keep the value off if the namespace or drainage evidence is ambiguous.
 
+   A three-day retention window cannot establish September 2026 schedule deletion history during a December review. An empty `TemporalScheduledById` running-execution result only describes current visibility. The missing-scheduler check uses the configured retention to assess drainage and relies on operator verification of namespace continuity. Keep retirement disabled if that continuity is uncertain.
+
 3. From the built worker with the deployment's database and Temporal settings, run `npm run migrate:legacy-maintenance-trackers` to preview all-tenant counts. Set `DB_NAME_SERVER`, `TEMPORAL_ADDRESS` and `TEMPORAL_NAMESPACE` explicitly. Compare the preview with the hosted sample and investigate unexpected counts or failures. Present and undrained schedules are deferred by the preview.
 
-4. Add the following to the release values used by Helm or GitOps and roll out the worker.
+4. Obtain explicit operator approval after reviewing the evidence and dry-run counts. Then add the following to the release values used by Helm or GitOps and roll out the worker.
 
    ```yaml
    maintenanceTrackerRetirement:
