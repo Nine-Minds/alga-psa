@@ -120,6 +120,7 @@ function expectOutcome(
     const url = new URL(href!, base.origin);
     expect(url.origin).toBe(base.origin);
     expect(url.pathname).toBe('/msp/tickets');
+    expect(url.searchParams.get('reportVersion')).toBe('1');
     expect(readTicketPopulationParams(url.searchParams, true)).toEqual({
       where: undefined,
       reportScope: 'client',
@@ -127,8 +128,9 @@ function expectOutcome(
     });
     url.searchParams.delete('reportWhere');
     expect(Object.fromEntries(url.searchParams)).toEqual({
-      reportScope: 'client', statusId: 'all', boardFilterState: 'all', bundleView: 'individual',
+      reportScope: 'client', reportVersion: '1', statusId: 'all', boardFilterState: 'all', bundleView: 'individual',
     });
+    expect(readTicketPopulationParams(url.searchParams, true)).toEqual({ invalidReportLink: true });
   }
 }
 

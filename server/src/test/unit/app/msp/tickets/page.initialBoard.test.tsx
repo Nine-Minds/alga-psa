@@ -334,6 +334,8 @@ describe('MSP tickets page presentation gates', () => {
     const { ticketReportHref, openTicket } = await import('@alga-psa/shared/lib/ticketQuery/ticketPopulation');
     const href = ticketReportHref('client', [openTicket, { path: 'priority_id', operator: 'equals', value: BOARD_ID }]);
     const search = new URL(href, 'http://tickets.test').searchParams;
+    const clientId = 'c1111111-1111-4111-8111-111111111111';
+    search.set('where', `v1:client.id:in:${clientId}`);
     search.set('view', 'saved-view');
     listListViewsMock.mockResolvedValue({
       views: [{ view_id: 'saved-view', settings: { pageSize: 99, filters: { boardIds: [BOARD_ID] } } }],
@@ -346,6 +348,11 @@ describe('MSP tickets page presentation gates', () => {
     expect(initialFiltersOf(first)).toMatchObject({
       reportScope: 'client', statusId: 'all', boardFilterState: 'all', bundleView: 'individual',
       reportWhere: { join: 'and', clauses: [openTicket, { path: 'priority_id', operator: 'equals', value: BOARD_ID }] },
+      where: { join: 'and', clauses: [{ path: 'client.id', operator: 'in', value: [clientId] }] },
+    });
+    expect(getConsolidatedTicketListDataMock.mock.calls[0][0]).toMatchObject({
+      reportWhere: initialFiltersOf(first).reportWhere,
+      where: initialFiltersOf(first).where,
     });
     expect(initialFiltersOf(first).boardIds).toBeUndefined();
     expect(first.initialPage).toBe(1);
@@ -369,6 +376,21 @@ describe('MSP tickets page presentation gates', () => {
     expect(getConsolidatedTicketListDataMock).not.toHaveBeenCalled();
     expect(listListViewsMock).not.toHaveBeenCalled();
   });
+
+  it.each([undefined, '', 'v1:priority_id:equals:invalid'])(
+    'rejects a current report expression of %j even with a valid client refinement',
+    async reportWhere => {
+      const result = await TicketsPage({ searchParams: Promise.resolve({
+        reportScope: 'client',
+        reportVersion: '1',
+        reportWhere,
+        where: `v1:client.id:in:${BOARD_ID}`,
+      }) });
+      expect(result).toMatchObject({ props: { role: 'alert', children: expect.stringContaining('This report link is invalid') } });
+      expect(getConsolidatedTicketListDataMock).not.toHaveBeenCalled();
+      expect(listListViewsMock).not.toHaveBeenCalled();
+    },
+  );
 
   it('offers Reports only when the hub grants at least one report', async () => {
     expect((await renderProps({})).canOpenReports).toBe(false);

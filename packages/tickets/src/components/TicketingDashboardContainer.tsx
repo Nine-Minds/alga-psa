@@ -360,9 +360,14 @@ export default function TicketingDashboardContainer({
     };
   });
 
+  // Read the latest selection without making data loads depend on object identity.
+  const activeFiltersRef = useRef(activeFilters);
+  activeFiltersRef.current = activeFilters;
+
   const initialQuickStatKey = initialFilters?.quickStat?.key;
   // Sync state when consolidatedData changes (e.g., from router.refresh())
   useEffect(() => {
+    if (activeFiltersRef.current.invalidReportLink) return;
     setTickets(consolidatedData.tickets);
     setTotalCount(consolidatedData.totalCount);
     setLoadedAt(consolidatedData.loadedAt ?? Date.now());
@@ -578,10 +583,6 @@ export default function TicketingDashboardContainer({
     }
     lastAppliedSearchRef.current = params.toString() ? `?${params.toString()}` : '';
   }, []);
-
-  // Read the latest selection without making data loads depend on object identity.
-  const activeFiltersRef = useRef(activeFilters);
-  activeFiltersRef.current = activeFilters;
 
   const fetchTickets = useCallback(async (
     filters: Partial<ITicketListFilters>,
@@ -1129,7 +1130,13 @@ export default function TicketingDashboardContainer({
       applyBoardViewPresentation(destinationBoardId);
       const arrival = boardArrivalFilters(destinationBoardId, update, 'tab-click');
       if (arrival) {
-        mergedFilters = { ...arrival, sortBy: arrival.sortBy ?? sortBy, sortDirection: arrival.sortDirection ?? sortDirection };
+        const { reportScope, reportWhere } = mergedFilters;
+        mergedFilters = {
+          ...arrival,
+          ...(reportScope ? { reportScope, reportWhere } : {}),
+          sortBy: arrival.sortBy ?? sortBy,
+          sortDirection: arrival.sortDirection ?? sortDirection,
+        };
         if (mergedFilters.sortBy !== sortBy) setSortBy(mergedFilters.sortBy as string);
         if (mergedFilters.sortDirection !== sortDirection) {
           setSortDirection(mergedFilters.sortDirection as 'asc' | 'desc');
@@ -1324,15 +1331,17 @@ export default function TicketingDashboardContainer({
   }), [neutralListFilters, resolveViewForBoard, knownFilterIds, listViewKnownIds]);
 
   const handleListViewApply = useCallback((next: TicketListLiveState, meta: { viewId: string | null }) => {
-    if (activeFiltersRef.current.invalidReportLink) return;
+    const { invalidReportLink, reportScope, reportWhere } = activeFiltersRef.current;
+    if (invalidReportLink) return;
     if (filterFetchTimeoutRef.current) {
       clearTimeout(filterFetchTimeoutRef.current);
       filterFetchTimeoutRef.current = null;
     }
     const nextSortBy = next.filters.sortBy ?? 'entered_at';
     const nextSortDirection = next.filters.sortDirection ?? 'desc';
-    setActiveFilters(next.filters);
-    activeFiltersRef.current = next.filters;
+    const filters = reportScope ? { ...next.filters, reportScope, reportWhere } : next.filters;
+    setActiveFilters(filters);
+    activeFiltersRef.current = filters;
     setSortBy(nextSortBy);
     setSortDirection(nextSortDirection);
     setViewPresentation(next.presentation);
@@ -1348,8 +1357,8 @@ export default function TicketingDashboardContainer({
     // (ownsUrl below) so there is never a second, competing history write for
     // the server action to race.
     activeNamedViewIdRef.current = meta.viewId;
-    updateURLWithFilters(next.filters, 1, next.pageSize, 'replace', meta.viewId);
-    void fetchTicketsRef.current(next.filters, 1, next.pageSize, {
+    updateURLWithFilters(filters, 1, next.pageSize, 'replace', meta.viewId);
+    void fetchTicketsRef.current(filters, 1, next.pageSize, {
       sortBy: nextSortBy,
       sortDirection: nextSortDirection,
     });

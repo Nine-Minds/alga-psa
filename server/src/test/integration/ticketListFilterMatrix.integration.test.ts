@@ -667,8 +667,9 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
     const ids = (await drill(valid)).tickets.map(row => row.ticket_id);
     expect(ids).toEqual([fx.ticketIds.T4]);
 
-    for (const reportWhere of [null, 'v9:status_closed:equals:false', 'v1:status_closed:equals:false;priority_id:equals:invalid']) {
+    for (const reportWhere of [null, '', 'v9:status_closed:equals:false', 'v1:status_closed:equals:false;priority_id:equals:invalid']) {
       const params = new URL(valid, 'http://tickets.test').searchParams;
+      params.set('where', `v1:client.id:in:${fx.c2}`);
       if (reportWhere === null) params.delete('reportWhere');
       else params.set('reportWhere', reportWhere);
       const filters = parseReturnFilters(params.toString());
@@ -724,6 +725,28 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
         expect(count).toBe(expected.length);
         expect(result.tickets.map(row => row.ticket_id).sort()).toEqual([...expected].sort());
       };
+
+      const highUrl = new URL(high!.href!, 'http://tickets.test');
+      expect(highUrl.searchParams.get('reportVersion')).toBe('1');
+      highUrl.searchParams.set('where', `v1:client.id:in:${fx.c2}`);
+      await checkPopulation(highUrl.href, ids('M', 'CH2'));
+
+      // The ordinary refinement includes Low tickets when opened on its own.
+      const ordinary = new URL(highUrl);
+      ordinary.searchParams.delete('reportVersion');
+      ordinary.searchParams.delete('reportScope');
+      ordinary.searchParams.delete('reportWhere');
+      const ordinaryList = await list(parseReturnFilters(ordinary.searchParams.toString()));
+      expect(ordinaryList.tickets.map(row => row.ticket_id).sort()).toEqual(ids('M', 'CH2', 'T2', 'T4').sort());
+
+      const legacy = new URL(highUrl);
+      legacy.searchParams.set('where', legacy.searchParams.get('reportWhere')!);
+      legacy.searchParams.delete('reportVersion');
+      legacy.searchParams.delete('reportWhere');
+      const legacyList = await list(parseReturnFilters(legacy.searchParams.toString()));
+      expect(legacyList.tickets.map(row => row.ticket_id).sort()).toEqual([
+        ...extra, ...ids('CH1', 'CH2', 'M', 'T1', 'T3', 'T5'),
+      ].sort());
 
       await checkPopulation(workload.summaryLinks!.open!, everyOpen, workload.summary.open);
       await checkPopulation(workload.summaryLinks!.closed!, [], workload.summary.closed);

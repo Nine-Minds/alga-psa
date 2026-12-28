@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ITicketListFilters, IUser, TicketStats } from '@alga-psa/types';
 import { openTicket, ticketReportHref } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
 import type { TicketFilterChangeOptions } from '../lib/ticketFilterChange';
+import { encodeTicketWhere } from '../lib/ticketWhereUrl';
 
 /**
  * The regression guard for "click the first ticket, it opens for a beat and
@@ -33,7 +34,9 @@ vi.mock('next/navigation', () => ({
 
 type DashboardProps = {
   onFilterChange: (update: Partial<ITicketListFilters>, options?: TicketFilterChangeOptions) => void;
+  onPageChange: (page: number) => Promise<void>;
   onNavigateAway?: () => void;
+  renderListViewPicker: (search: string) => React.ReactElement<{ controller: { applyView: (viewId: string | null) => void } }>;
   filterValues?: Partial<ITicketListFilters>;
   initialTickets: { ticket_id: string }[];
   totalCount: number;
@@ -43,6 +46,10 @@ type DashboardProps = {
 };
 
 const CONTACT_A = '44444444-5555-4666-8777-888888888888';
+const CLIENT_A = '11111111-2222-4333-8444-555555555555';
+const clientRefinement: NonNullable<ITicketListFilters['where']> = {
+  join: 'and', clauses: [{ path: 'client.id', operator: 'in', value: [CLIENT_A] }],
+};
 
 let dashboardProps: DashboardProps | null = null;
 
@@ -155,13 +162,17 @@ describe('ticket list URL sync after navigating away', () => {
   it.each([
     ['unknown version', '&reportWhere=v9%3Astatus_closed%3Aequals%3Afalse'],
     ['missing filter', ''],
+    ['empty filter', '&reportWhere='],
     ['partially invalid filter', '&reportWhere=v1%3Astatus_closed%3Aequals%3Afalse%3Bpriority_id%3Aequals%3Ainvalid'],
   ])('rejects %s in history and restores the complete report filter on return', async (_name, query) => {
-    renderContainer();
+    const { view } = renderContainer();
     const clauses = [openTicket, { path: 'priority_id', operator: 'equals', value: CONTACT_A }] as const;
-    const valid = ticketReportHref('client', [...clauses]);
-    const invalid = `/msp/tickets?reportScope=client${query}`;
-    const validRows = { tickets: [{ ticket_id: CONTACT_A }], totalCount: 1 };
+    const refinement = `where=${encodeURIComponent(encodeTicketWhere(clientRefinement))}`;
+    const valid = `${ticketReportHref('client', [...clauses])}&${refinement}`;
+    const invalid = `/msp/tickets?reportScope=client&reportVersion=1&${refinement}${query}`;
+    const validRows = {
+      tickets: [{ ticket_id: CONTACT_A }], totalCount: 1, stats: snapshot('2026-01-02T00:00:00.000Z', 1),
+    };
     const navigate = (url: string) => act(() => {
       window.history.replaceState(null, '', url);
       window.dispatchEvent(new PopStateEvent('popstate'));
@@ -174,7 +185,7 @@ describe('ticket list URL sync after navigating away', () => {
     await waitFor(() => expect(dashboardProps?.initialTickets).toEqual(validRows.tickets));
     expect(dashboardProps?.filterValues?.reportWhere).toEqual({ join: 'and', clauses });
     expect(fetchTicketsWithPagination).toHaveBeenCalledWith(
-      expect.objectContaining({ reportScope: 'client', reportWhere: { join: 'and', clauses } }),
+      expect.objectContaining({ reportScope: 'client', reportWhere: { join: 'and', clauses }, where: clientRefinement }),
       1, 10, true,
     );
 
@@ -189,17 +200,73 @@ describe('ticket list URL sync after navigating away', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('This report link is invalid');
     expect(dashboardProps).toBeNull();
     expect(fetchTicketsWithPagination).toHaveBeenCalledTimes(requests);
-    await act(async () => resolveStale({ tickets: [{ ticket_id: 'stale' }], totalCount: 1 }));
+    await act(async () => resolveStale({
+      tickets: [{ ticket_id: 'stale' }], totalCount: 23, stats: snapshot('2026-01-03T00:00:00.000Z', 23),
+    }));
+    view.rerender(
+      <TicketingDashboardContainer
+        consolidatedData={{
+          ...consolidatedData,
+          tickets: validRows.tickets as typeof consolidatedData.tickets,
+          totalCount: 1,
+          stats: validRows.stats,
+        }}
+        showTicketStats
+        currentUser={currentUser}
+      />,
+    );
     expect(dashboardProps).toBeNull();
+    expect(fetchTicketsWithPagination).toHaveBeenCalledTimes(requests);
 
     let resolveRestored!: (result: unknown) => void;
     fetchTicketsWithPagination.mockReturnValueOnce(new Promise(resolve => { resolveRestored = resolve; }));
     act(() => window.history.forward());
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(dashboardProps?.initialTickets).toEqual([]);
+    expect(dashboardProps?.totalCount).toBe(0);
+    expect(dashboardProps?.ticketStats).toBeUndefined();
     await act(async () => resolveRestored(validRows));
     await waitFor(() => expect(dashboardProps?.initialTickets).toEqual(validRows.tickets));
     expect(dashboardProps?.filterValues?.reportWhere).toEqual({ join: 'and', clauses });
+    expect(dashboardProps?.filterValues?.where).toEqual(clientRefinement);
+    expect(dashboardProps?.totalCount).toBe(1);
+    expect(dashboardProps?.ticketStats).toEqual(validRows.stats);
+  });
+
+  it('keeps the current report format and predicate through refinements and pagination', async () => {
+    renderContainer();
+    const href = new URL(ticketReportHref('client', [
+      openTicket, { path: 'priority_id', operator: 'equals', value: CONTACT_A },
+    ]), window.location.origin);
+    await act(async () => {
+      window.history.replaceState(null, '', href.pathname + href.search);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    const reportWhere = href.searchParams.get('reportWhere');
+    const assertPopulation = () => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get('reportVersion')).toBe('1');
+      expect(params.get('reportWhere')).toBe(reportWhere);
+      return params;
+    };
+    assertPopulation();
+    for (const operator of ['in', 'not_in'] as const) {
+      const where: typeof clientRefinement = {
+        join: 'and', clauses: [{ path: 'client.id', operator, value: [CLIENT_A] }],
+      };
+      act(() => dashboardProps?.onFilterChange({ where }));
+      expect(assertPopulation().get('where')).toBe(encodeTicketWhere(where));
+    }
+    await act(async () => dashboardProps?.onPageChange(2));
+    const paginated = assertPopulation();
+    expect(paginated.get('page')).toBe('2');
+    expect(paginated.get('where')).toBe(`v1:client.id:not_in:${CLIENT_A}`);
+    act(() => dashboardProps?.onFilterChange({ where: undefined }));
+    expect(assertPopulation().has('where')).toBe(false);
+    act(() => dashboardProps?.onFilterChange({ boardIds: [CLIENT_A] }, { activeBoardTab: CLIENT_A, pushHistory: true }));
+    expect(assertPopulation().get('boardIds')).toBe(CLIENT_A);
+    act(() => dashboardProps?.renderListViewPicker('').props.controller.applyView(null));
+    expect(assertPopulation().get('boardIds')).toBe(CLIENT_A);
   });
 
   it('mirrors a filter change into the URL while the list is still the page', () => {
@@ -436,8 +503,6 @@ describe('ticket list URL sync after navigating away', () => {
 });
 
 it('clears a report population while preserving refinements and saving them independently', async () => {
-  const { ticketReportHref } = await import('@alga-psa/shared/lib/ticketQuery/ticketPopulation');
-  const { encodeTicketWhere } = await import('../lib/ticketWhereUrl');
   const { captureTicketListView } = await import('../lib/ticketListViewAdapter');
   const { resolveTicketViewSettings } = await import('../lib/ticketViewSettings');
   const refinements: ITicketListFilters['where'] = { join: 'and', clauses: [
@@ -466,5 +531,6 @@ it('clears a report population while preserving refinements and saving them inde
   const cleared = new URLSearchParams(window.location.search);
   expect(cleared.has('reportWhere')).toBe(false);
   expect(cleared.has('reportScope')).toBe(false);
+  expect(cleared.has('reportVersion')).toBe(false);
   expect(cleared.get('where')).toBe(encodeTicketWhere(refinements));
 });

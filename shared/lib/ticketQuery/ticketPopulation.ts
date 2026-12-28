@@ -6,6 +6,8 @@ export const TICKET_STAT_KEYS = ['open', 'unassigned', 'slaAtRisk', 'slaBreached
 
 export const openTicket: PredicateClause = { path: 'status_closed', operator: 'equals', value: false };
 
+const REPORT_URL_VERSION = '1';
+
 export function ticketStatPopulation(key: TicketStat): PredicateGroup {
   const clauses: PredicateClause[] = [openTicket];
   switch (key) {
@@ -27,12 +29,11 @@ export function ticketStatPopulation(key: TicketStat): PredicateGroup {
 
 export function ticketReportHref(scope: TicketReportScope, clauses: PredicateClause[]): string {
   const params = new URLSearchParams({
-    reportScope: scope,
     statusId: 'all',
     boardFilterState: 'all',
     bundleView: 'individual',
-    reportWhere: encodeTicketWhere({ join: 'and', clauses }),
   });
+  writeTicketPopulationParams(params, { reportScope: scope, reportWhere: { join: 'and', clauses } });
   return `/msp/tickets?${params}`;
 }
 
@@ -41,9 +42,14 @@ export function readTicketPopulationParams(params: URLSearchParams, allowSla: bo
   const reportScope = scope === 'client' || scope === 'roster' ? scope : undefined;
   // A reopened or reloaded URL evaluates the selected stat with a fresh clock.
   const key = TICKET_STAT_KEYS.find(value => value === params.get('ticketStat'));
-  // Legacy report links stored the whole report expression in where.
-  const reportParam = params.has('reportWhere') ? 'reportWhere' : 'where';
-  const hasReport = params.has('reportScope') || params.has('reportWhere');
+  const versions = params.getAll('reportVersion');
+  const hasVersion = versions.length > 0;
+  if (hasVersion && (versions.length !== 1 || versions[0] !== REPORT_URL_VERSION)) {
+    return { invalidReportLink: true };
+  }
+  // Only unversioned links can carry the report expression in where.
+  const reportParam = hasVersion || params.has('reportWhere') ? 'reportWhere' : 'where';
+  const hasReport = hasVersion || params.has('reportScope') || params.has('reportWhere');
   const report = hasReport ? decodeTicketWhere(params.get(reportParam), { strict: true }) : undefined;
   if (hasReport && (!reportScope || params.getAll('reportScope').length !== 1 ||
     params.getAll(reportParam).length !== 1 || !report?.where || report.dropped > 0)) {
@@ -61,6 +67,7 @@ export function readTicketPopulationParams(params: URLSearchParams, allowSla: bo
 export function writeTicketPopulationParams(params: URLSearchParams, filters: Pick<ITicketListFilters, 'reportScope' | 'reportWhere' | 'quickStat'>) {
   if (filters.reportScope) {
     params.set('reportScope', filters.reportScope);
+    params.set('reportVersion', REPORT_URL_VERSION);
     params.set('reportWhere', encodeTicketWhere(filters.reportWhere));
   }
   if (filters.quickStat) {
