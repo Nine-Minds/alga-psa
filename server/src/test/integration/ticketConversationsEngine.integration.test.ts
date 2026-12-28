@@ -1,5 +1,5 @@
 /**
- * T002, T006, T008, T009, the mutation portion of T010, T011 and the attention clauses of T014
+ * T002, T006, T008, T009, the mutation portion of T010, T011, T016 and the attention clauses of T014
  * against migrated PostgreSQL.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,10 +13,18 @@ import { registerFeatureFlagChecker } from '@alga-psa/core';
 import { evaluateCapability, invalidateCapability } from '@alga-psa/core/capability';
 import { withTransaction } from '@alga-psa/db';
 import {
+  convertToWorkflowEvent, EventSchemas, getWorkflowEventSchemaRef, workflowEventPayloadSchemas,
+  type Event,
+} from '@alga-psa/event-schemas';
+import {
+  filterVisibleWorkflowEvents, filterVisibleWorkflowSchemaRefs, getHiddenWorkflowEventTypes,
+  isWorkflowEventVisibleForTenant,
+} from '../../../../ee/packages/workflows/src/lib/featureGatedEvents';
+import {
   acknowledgeConversationMessages, listConversationAttention, recordConversationMessageAttention, setConversationFollowing,
   setConversationStatus, type ConversationMessageOrigin,
   assertConversationPostable, INTERNAL_CONVERSATION_KIND, createConversation, getConversation, isTicketConversationsOpen, listConversations, publishConversationMessage, registerConversationKind, unregisterConversationKind,
-  registerSharedConversationAccessProvider, requireTicketConversations, resolveConversationAccess,
+  registerSharedConversationAccessProvider, reconcileConversationMessageEvents, requireTicketConversations, resolveConversationAccess,
   ticketConversationParticipants, unregisterConversationAccessProvider, unregisterSharedConversationAccessProvider,
   type ConversationActor, type ConversationOwnerRef, type CreateConversationInput,
 } from '@alga-psa/conversations/server';
@@ -46,7 +54,12 @@ vi.mock('@alga-psa/ee-email-conversations', () => {
 });
 
 const effects = vi.hoisted(() => ({
-  publishEvent: vi.fn(), sendEventEmail: vi.fn(), enqueue: vi.fn(), liveUpdate: vi.fn(), commentEvent: vi.fn(),
+  publishEvent: vi.fn(),
+  publishStoredWorkflowEvent: vi.fn(),
+  sendEventEmail: vi.fn(),
+  enqueue: vi.fn(),
+  liveUpdate: vi.fn(),
+  commentEvent: vi.fn(),
 }));
 vi.mock('@alga-psa/tickets/lib/liveUpdates', async (load) => ({
   ...await load<typeof import('@alga-psa/tickets/lib/liveUpdates')>(),
@@ -62,6 +75,7 @@ vi.mock('@alga-psa/db/commentEventRegistry', async (load) => ({
 vi.mock('@alga-psa/event-bus/publishers', async (load) => ({
   ...await load<typeof import('@alga-psa/event-bus/publishers')>(),
   publishEvent: effects.publishEvent,
+  publishStoredWorkflowEvent: effects.publishStoredWorkflowEvent,
 }));
 vi.mock('../../lib/notifications/EventEmailRetryQueue', async (load) => ({
   ...await load<typeof import('../../lib/notifications/EventEmailRetryQueue')>(),
@@ -244,6 +258,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   harness.session = null;
+  effects.publishStoredWorkflowEvent.mockReset();
   flagOn = true;
   delete process.env.FORCE_CAPABILITIES;
   registerFeatureFlagChecker(async (flag) => flag === 'ticket-conversations' && flagOn);
@@ -1179,6 +1194,7 @@ describe('named publication receipts', () => {
     expect(child.threadId).toBe(root.threadId);
     expect(child.commentId).not.toBe(root.commentId);
     const before = await publicationState(tenant);
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(2);
     expect(before.map((records) => records.length)).toEqual([2, 1, 2]);
     expect(before[1][0].reply_count).toBe(1);
 
@@ -1194,6 +1210,7 @@ describe('named publication receipts', () => {
     expect(await post()).toEqual({ ok: false, code: 'CONVERSATION_NOT_FOUND' });
     expect(await reply()).toEqual({ ok: false, code: 'CONVERSATION_NOT_FOUND' });
     expect(await publicationState(tenant)).toEqual(before);
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(2);
 
     const foreign = await world();
     signIn(foreign.tech);
@@ -1227,6 +1244,7 @@ describe('named publication receipts', () => {
     }
     expect(await publicationState(tenant)).toEqual(before);
     expect(await publicationState(foreign.tenant)).toEqual(foreignBefore);
+    expect(effects.publishStoredWorkflowEvent).not.toHaveBeenCalled();
   });
 
   it('rolls back a claimed operation and root thread when the message insert fails, then accepts the same operation', async () => {
@@ -1243,6 +1261,7 @@ describe('named publication receipts', () => {
         .rejects.toMatchObject({ code: '23514', constraint: 'reject_s7_fixture' });
       expect(await publicationState(tenant, trx)).toEqual(before);
       await trx.raw('ALTER TABLE comments DROP CONSTRAINT reject_s7_fixture');
+      expect(effects.publishStoredWorkflowEvent).not.toHaveBeenCalled();
     });
 
     signIn(tech);
@@ -1316,6 +1335,7 @@ describe('T009: named publications leave the ticket stream, operations and email
       'comment_threads', 'comments', 'conversation_message_events', 'conversation_message_publications',
       'conversation_participants', 'conversations',
     ]);
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(2);
     expect(effects.publishEvent).not.toHaveBeenCalled();
     expect(effects.sendEventEmail).not.toHaveBeenCalled();
     expect(effects.enqueue).not.toHaveBeenCalled();
@@ -1704,6 +1724,168 @@ describe('T014: attention access', () => {
       .toEqual({ ok: false, code: 'CONVERSATION_NOT_FOUND' });
     expect(await getTicketConversationAttention(ticketId))
       .toMatchObject([{ unreadCount: 0, follow: 'off', status: 'done' }]);
+  });
+});
+
+describe('T016: named conversation workflow events', () => {
+  const eventType = 'TICKET_CONVERSATION_MESSAGE_ADDED';
+  const schemaRef = getWorkflowEventSchemaRef(eventType);
+
+  it('publishes only the identifiers and classifications for a root and its reply', async () => {
+    const { tenant, owner, tech } = await world();
+    signIn(tech);
+    const name = 'T016-PRIVATE-CONVERSATION-NAME';
+    const { conversationId } = await createViaAction(owner.ownerId, actionInput({ name }));
+    const root = published(await postTicketConversationMessage(owner.ownerId, conversationId, messageInput('T016-PRIVATE-ROOT-BODY')));
+    const reply = published(await replyToTicketConversationMessage(owner.ownerId, conversationId, {
+      ...messageInput('T016-PRIVATE-REPLY-BODY'), parentCommentId: root.commentId,
+    }));
+
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(2);
+    for (const [index, message] of [root, reply].entries()) {
+      const [publishedEvent, options] = effects.publishStoredWorkflowEvent.mock.calls[index] as [
+        { eventType: typeof eventType; payload: Record<string, unknown> },
+        { eventId: string; strict: boolean },
+      ];
+      expect(publishedEvent.eventType).toBe(eventType);
+      expect(options).toEqual({ eventId: message.commentId, strict: true });
+      const timestamp = new Date().toISOString();
+      const event = EventSchemas[eventType].parse({
+        id: options.eventId, eventType, timestamp,
+        payload: publishedEvent.payload,
+      }) as Event;
+      const workflow = convertToWorkflowEvent(event);
+      expect(workflow.tenant).toBe(tenant);
+      expect(workflowEventPayloadSchemas[schemaRef].parse(workflow.payload)).toMatchObject({
+        tenantId: tenant, occurredAt: expect.any(String),
+        ticketId: owner.ownerId, conversationId, messageId: message.commentId, threadId: root.threadId,
+        kind: 'internal', audience: 'organization_private', direction: 'internal', authorType: 'internal',
+      });
+      expect(JSON.stringify([publishedEvent, event, workflow])).not.toMatch(/T016-PRIVATE-/);
+    }
+  });
+
+  it('waits for a managed outer commit and drops an enclosing savepoint rollback', async () => {
+    const { owner, tech } = await world();
+    const conversationId = await storeRow(owner);
+    const aborted = messageInput();
+    await withTransaction(appDb, async (trx) => {
+      await expect(trx.transaction(async (savepoint) => {
+        await publishConversationMessage(savepoint, tech, owner, conversationId, aborted, null);
+        throw new Error('rollback parent savepoint');
+      })).rejects.toThrow('rollback parent savepoint');
+
+      const request = messageInput();
+      const publication = await publishConversationMessage(trx, tech, owner, conversationId, request, null);
+      const intent = await trx('conversation_message_publications').where({
+        tenant: owner.tenant, operation_id: request.operationId,
+      }).first('workflow_event_payload');
+      expect(intent.workflow_event_payload).toMatchObject({ messageId: publication.commentId });
+      await reconcileConversationMessageEvents(appDb, owner.tenant);
+      expect(effects.publishStoredWorkflowEvent).not.toHaveBeenCalled();
+    });
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(1);
+    expect((await publicationState(owner.tenant)).map((rows) => rows.length)).toEqual([1, 1, 1]);
+  });
+
+  it('waits for a raw outer commit and handles explicit rollback that resolves without error', async () => {
+    const { owner, tech } = await world();
+    const conversationId = await storeRow(owner);
+    const request = messageInput();
+
+    const rolledBack = await appDb.transaction();
+    const abandoned = await publishConversationMessage(rolledBack, tech, owner, conversationId, request, null);
+    expect(effects.publishStoredWorkflowEvent).not.toHaveBeenCalled();
+    await rolledBack.rollback();
+    await expect(rolledBack.executionPromise).resolves.toBeUndefined();
+    expect(await publicationState(owner.tenant)).toEqual([[], [], []]);
+
+    const committed = await appDb.transaction(async (trx) => {
+      const result = await publishConversationMessage(trx, tech, owner, conversationId, request, null);
+      expect(effects.publishStoredWorkflowEvent).not.toHaveBeenCalled();
+      return result;
+    });
+    expect(committed.commentId).not.toBe(abandoned.commentId);
+    await vi.waitFor(() => {
+      expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ payload: expect.objectContaining({ messageId: committed.commentId }) }),
+        expect.objectContaining({ eventId: committed.commentId }),
+      );
+    });
+  });
+
+  it('preserves the committed intent during forced closure and recovers it with rollout off', async () => {
+    const { owner, tech } = await world();
+    const conversationId = await storeRow(owner);
+    const request = messageInput('T016-PRIVATE-RECOVERY-BODY');
+    effects.publishStoredWorkflowEvent.mockRejectedValueOnce(new Error('stream acknowledgement unavailable'));
+    const publication = await publishConversationMessage(appDb, tech, owner, conversationId, request, null);
+    const receipt = () => appDb('conversation_message_publications').where({ tenant: owner.tenant, operation_id: request.operationId });
+    const pending = await receipt().first();
+    expect(pending.workflow_event_payload).toMatchObject({ messageId: publication.commentId, tenantId: owner.tenant });
+    expect(JSON.stringify(pending.workflow_event_payload)).not.toContain('T016-PRIVATE-RECOVERY-BODY');
+    expect(pending.workflow_event_due_at).toBeInstanceOf(Date);
+
+    expect(await publishConversationMessage(appDb, tech, owner, conversationId, request, null)).toEqual(publication);
+    await reconcileConversationMessageEvents(appDb, owner.tenant);
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(1);
+
+    // Advance the expired lease without waiting for the recovery interval.
+    await receipt().update({ workflow_event_due_at: new Date(0) });
+    setFlag(false);
+    expect(await isTicketConversationsOpen(owner.tenant, 'serve')).toBe(true);
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    const paused = await receipt().first();
+    await reconcileConversationMessageEvents(appDb, owner.tenant);
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(1);
+    expect(await receipt().first()).toEqual(paused);
+
+    delete process.env.FORCE_CAPABILITIES;
+    expect(await isTicketConversationsOpen(owner.tenant, 'start')).toBe(false);
+    expect(await isTicketConversationsOpen(owner.tenant, 'serve')).toBe(true);
+    const anotherTenant = await createTenant();
+    await reconcileConversationMessageEvents(appDb, anotherTenant);
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(1);
+    await Promise.all(Array.from({ length: 3 }, () => reconcileConversationMessageEvents(appDb, owner.tenant)));
+    await reconcileConversationMessageEvents(appDb, owner.tenant);
+
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(2);
+    expect(effects.publishStoredWorkflowEvent.mock.calls[1]).toEqual(effects.publishStoredWorkflowEvent.mock.calls[0]);
+    expect(effects.publishStoredWorkflowEvent.mock.calls[1][1]).toEqual({ eventId: publication.commentId, strict: true });
+    expect(await receipt().first()).toMatchObject({ workflow_event_payload: null, workflow_event_due_at: null });
+  });
+
+  it.each([
+    [false, false, false, false],
+    [true, false, false, true],
+    [true, true, false, true],
+    [false, true, false, true],
+    [false, false, true, false],
+    [false, true, true, false],
+    [true, false, true, false],
+    [true, true, true, false],
+  ])('catalog visibility with rollout=%s, participation=%s, kill switch=%s', async (rollout, existing, killed, visible) => {
+    const { tenant, owner } = await world();
+    const anotherTenant = await createTenant();
+    if (existing) await storeRow(owner);
+    if (killed) process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    // Keep the retired release flag enabled to prove it has no effect on admission.
+    registerFeatureFlagChecker(async (flag, context) =>
+      flag === 'release-v2-0-feature' ||
+      (flag === 'ticket-conversations' && context?.tenantId === tenant && rollout)
+    );
+    const context = { tenantId: tenant };
+    const rows = await db('system_event_catalog').where({ event_type: eventType });
+    expect(rows).toEqual([expect.objectContaining({ payload_schema_ref: schemaRef })]);
+    expect(workflowEventPayloadSchemas[schemaRef]).toBeDefined();
+
+    const legacy = { event_type: 'TICKET_COMMENT_ADDED' };
+    expect(await filterVisibleWorkflowEvents([...rows, legacy], context)).toEqual(visible ? [...rows, legacy] : [legacy]);
+    expect(await isWorkflowEventVisibleForTenant(eventType, context)).toBe(visible);
+    expect((await getHiddenWorkflowEventTypes(context)).has(eventType)).toBe(!visible);
+    expect(await filterVisibleWorkflowSchemaRefs([schemaRef], context)).toEqual(visible ? [schemaRef] : []);
+    expect(await isWorkflowEventVisibleForTenant(eventType, { tenantId: anotherTenant })).toBe(false);
+    expect(await isWorkflowEventVisibleForTenant(eventType)).toBe(false);
   });
 });
 
