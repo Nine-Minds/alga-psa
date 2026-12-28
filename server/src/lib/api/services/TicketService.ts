@@ -676,8 +676,10 @@ export class TicketService extends BaseService<ITicket> {
       async (trx, tenant) => {
         await authorizeDelete(trx, tenant);
 
+        // Serialize child cleanup with creation of conversations that lock this ticket.
         const ticket = await tenantScopedTable(trx, 'tickets', tenant)
           .where({ ticket_id: id })
+          .forUpdate()
           .first();
 
         if (!ticket) {
@@ -3587,6 +3589,7 @@ export class TicketService extends BaseService<ITicket> {
     return withTransaction(knex, async (trx) => {
       const comment = await tenantScopedTable(trx, 'comments', context.tenant)
         .where({ comment_id: commentId, ticket_id: ticketId })
+        .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
         .first();
 
       if (!comment) {

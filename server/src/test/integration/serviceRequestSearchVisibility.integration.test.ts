@@ -85,6 +85,14 @@ vi.mock('../../app/client-portal/request-services/my-requests/[submissionId]/Ser
     createElement('div', null, initialView.ticket.ticket_number),
 }));
 
+// The real component prints nothing on the server, which would hide what the page hands it.
+vi.mock('../../app/client-portal/request-services/my-requests/[submissionId]/RequestDateTime', () => ({
+  RequestDateTime: ({ value, unknownLabel, sentence }: { value: Date | string; unknownLabel: string; sentence?: string }) => {
+    const date = Number.isNaN(new Date(value).getTime()) ? unknownLabel : new Date(value).toISOString();
+    return createElement('span', null, sentence === 'submittedAt' ? `Submitted: ${date}` : date);
+  },
+}));
+
 vi.mock('next/cache', async (importOriginal) => ({
   ...await importOriginal<typeof import('next/cache')>(),
   revalidatePath: vi.fn(),
