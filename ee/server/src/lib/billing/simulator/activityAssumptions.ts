@@ -244,13 +244,13 @@ export function aggregateActivityAssumptions(input: {
     replayIndexer
       ? replayIndexer.indexFor(line, date)
       : periodIndexForDate(periods, date);
-  const values = new Map<string, number[]>();
+  const values = new Map<string, { perPeriod: number[]; unitsPerQuantity: number }>();
   const shapes = new Map<string, { entries: number; classifiedMinutes: number; afterHoursMinutes: number }>();
-  const add = (key: string, periodIndex: number, value: number) => {
+  const add = (key: string, periodIndex: number, value: number, unitsPerQuantity = 1) => {
     if (periodIndex < 0 || !Number.isFinite(value)) return;
-    const perPeriod = values.get(key) ?? Array(periods.length).fill(0);
-    perPeriod[periodIndex] += value;
-    values.set(key, perPeriod);
+    const totals = values.get(key) ?? { perPeriod: Array<number>(periods.length).fill(0), unitsPerQuantity };
+    totals.perPeriod[periodIndex] += value;
+    values.set(key, totals);
   };
 
   for (const row of timeRows) {
@@ -265,7 +265,8 @@ export function aggregateActivityAssumptions(input: {
     const index = indexOf(line, row.entry_date);
     const minutes = durationMinutes(row);
     if (row.billable_duration != null && Number(row.billable_duration) === 0) continue;
-    add(key, index, minutes / 60);
+    // Keep time totals in minutes until the final conversion to hours.
+    add(key, index, minutes, 60);
     if (index < 0 || !Number.isFinite(minutes) || minutes <= 0) continue;
     if (!line.services.some((service) =>
       service.service_id === row.service_id && service.item_kind !== "product" &&
@@ -307,19 +308,19 @@ export function aggregateActivityAssumptions(input: {
   }
 
   const assumptions: Record<string, ScenarioAssumption> = {};
-  for (const [key, perPeriod] of values) {
+  for (const [key, { perPeriod, unitsPerQuantity }] of values) {
     const shape = shapes.get(key);
     assumptions[key] =
       mode === "average"
         ? {
             flat:
               perPeriod.reduce((sum, value) => sum + value, 0) /
-              Math.max(1, periods.length),
+              Math.max(1, periods.length) / unitsPerQuantity,
           }
         : {
             flat: 0,
             overrides: Object.fromEntries(
-              perPeriod.map((value, index) => [index, value]),
+              perPeriod.map((value, index) => [index, value / unitsPerQuantity]),
             ),
           };
     if (shape) {

@@ -28,6 +28,7 @@ import {
   ScenarioChargeSource,
   createScenarioRunState,
 } from "@ee/lib/billing/simulator/scenarioChargeSource";
+import { aggregateActivityAssumptions } from "@ee/lib/billing/simulator/activityAssumptions";
 import { assumptionKey } from "@ee/lib/billing/simulator/syntheticActivity";
 
 const SERVICE_ID = "svc-remote-support";
@@ -251,6 +252,43 @@ const billedShape = (charges: Awaited<ReturnType<typeof simulatedHourlyCharge>>[
   }));
 
 describe("simulated hourly minimum / rounding", () => {
+  it.each([
+    { lastEntry: 30, expectedMinutes: 243, billedLastEntry: 30 },
+    { lastEntry: 30.25, expectedMinutes: 243.25, billedLastEntry: 45 },
+  ])("prefills and rounds historical entries ending in $lastEntry minutes", async ({
+    lastEntry, expectedMinutes, billedLastEntry,
+  }) => {
+    const line = scenarioLine({ minimum_billable_time: 0, round_up_to_nearest: 15 });
+    const scenario = scenarioFor(line);
+    const periods = [
+      { start: "2026-05-01", endExclusive: "2026-06-01" },
+      { start: "2026-06-01", endExclusive: "2026-07-01" },
+      { start: "2026-07-01", endExclusive: "2026-08-01" },
+    ];
+    const input = {
+      scenario,
+      periods,
+      timeRows: periods.flatMap(({ start }) =>
+        [31, 31, 31, 30, 30, 30, 30, lastEntry].map((minutes) => ({
+          contract_line_id: LINE_KEY,
+          service_id: SERVICE_ID,
+          entry_date: start,
+          billable_duration: minutes,
+        })),
+      ),
+      usageRows: [],
+    };
+    const key = assumptionKey(LINE_KEY, SERVICE_ID);
+    const average = aggregateActivityAssumptions({ ...input, mode: "average" })[key];
+    const { charges } = await simulatedHourlyCharge(line, average);
+    expect(charges.map((charge) => charge.workItemSnapshot?.billedMinutes))
+      .toEqual([45, 45, 45, 30, 30, 30, 30, billedLastEntry]);
+    expect(average).toEqual({ flat: expectedMinutes / 60, entries_per_period: 8 });
+
+    const replay = aggregateActivityAssumptions({ ...input, mode: "replay" })[key];
+    expect(replay.overrides).toEqual({ 0: 0, 1: expectedMinutes / 60, 2: expectedMinutes / 60 });
+  });
+
   it("bills 8.05 hours across four entries as 8.75 hours at 15-minute rounding", async () => {
     const line = scenarioLine({ minimum_billable_time: 0, round_up_to_nearest: 15 });
     const { charges } = await simulatedHourlyCharge(line, { flat: 8.05, entries_per_period: 4 });
