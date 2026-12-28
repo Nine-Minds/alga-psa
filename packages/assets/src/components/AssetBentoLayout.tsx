@@ -140,6 +140,8 @@ export function AssetBentoLayout({
   const ext = asset.workstation ?? asset.server;
   const networkDevice = asset.network_device;
   const isRmmManaged = Boolean(asset.rmm_provider || rmmData?.provider);
+  // Cached vitals exist only for servers and workstations; a network device still has a last sighting.
+  const lastCheckIn = rmmData?.last_check_in ?? asset.last_seen_at;
   const agentTone = AGENT_TONE[asset.agent_status ?? 'unknown'] ?? 'neutral';
   const disk = worstStorage(rmmData?.storage);
 
@@ -676,7 +678,7 @@ export function AssetBentoLayout({
                 id="asset-bento-vitals"
                 title={t('assetBento.liveVitals', { defaultValue: 'Live vitals' })}
                 icon={<Activity className="h-4 w-4" />}
-                subtitle={rmmData?.last_check_in ? `${t('assetBento.checkedIn', { defaultValue: 'Checked in' })} ${formatAge(rmmData.last_check_in, now, t)}` : t('assetBento.neverCheckedIn', { defaultValue: 'Never checked in' })}
+                subtitle={lastCheckIn ? `${t('assetBento.checkedIn', { defaultValue: 'Checked in' })} ${formatAge(lastCheckIn, now, t)}` : t('assetBento.neverCheckedIn', { defaultValue: 'Never checked in' })}
               >
                 <div className="space-y-3">
                   <BentoGauge percent={rmmData?.cpu_utilization_percent} label={t('assetBento.cpu', { defaultValue: 'CPU' })} />

@@ -151,3 +151,21 @@ describe('AssetBentoLayout import source display (F106)', () => {
     expect(row?.textContent).not.toContain(ASSET_UUID);
   });
 });
+
+describe('AssetBentoLayout last check-in', () => {
+  afterEach(cleanup);
+
+  const networkDevice = { asset_type: 'network_device', rmm_provider: 'unifi', rmm_device_id: 'switch-1' };
+
+  it('shows the last sighting of a network device, which has no cached vitals', () => {
+    renderLayout(makeAsset({ ...networkDevice, last_seen_at: new Date(Date.now() - 5 * 60_000).toISOString() }));
+    const vitals = document.getElementById('asset-bento-vitals');
+    expect(vitals?.textContent).toContain('Checked in');
+    expect(vitals?.textContent).not.toContain('Never checked in');
+  });
+
+  it('says never checked in when the device has no sighting', () => {
+    renderLayout(makeAsset(networkDevice));
+    expect(document.getElementById('asset-bento-vitals')?.textContent).toContain('Never checked in');
+  });
+});
