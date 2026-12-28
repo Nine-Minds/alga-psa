@@ -1108,6 +1108,7 @@
       "deleteSharedRequestsNote": "I membri non vedono più le rispettive richieste di servizio, a meno che un altro gruppo non le condivida.",
       "deleteAllRequestsNote": "I membri vedono quindi solo le proprie richieste di servizio e quelle dei propri collaboratori, a meno che un altro gruppo non ne condivida altre.",
       "deleteForms": "Moduli di richiesta di servizio proposti a questo gruppo: {{count}}. Il gruppo viene rimosso da essi.",
+      "deleteDefault": "Questo è il gruppo predefinito per i nuovi ticket. In seguito non verranno più condivisi automaticamente con un gruppo.",
       "deleteTickets": "Ticket condivisi con questo gruppo: {{count}}. Il gruppo viene rimosso da essi.",
       "showMembers": "Mostra membri",
       "hideMembers": "Nascondi membri",

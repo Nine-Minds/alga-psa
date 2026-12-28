@@ -1108,6 +1108,7 @@
       "deleteSharedRequestsNote": "Lede sien nie meer mekaar se diensversoeke nie, tensy ’n ander groep dit deel.",
       "deleteAllRequestsNote": "Lede sien dan slegs hul eie diensversoeke en dié van hul ondergeskiktes, tensy ’n ander groep meer deel.",
       "deleteForms": "Diensversoekvorms wat aan hierdie groep aangebied word: {{count}}. Die groep word daaruit verwyder.",
+      "deleteDefault": "Dit is die verstekgroep vir nuwe kaartjies. Nuwe kaartjies word daarna nie meer outomaties met ’n groep gedeel nie.",
       "deleteTickets": "Kaartjies wat met hierdie groep gedeel word: {{count}}. Die groep word daaruit verwyder.",
       "showMembers": "Wys lede",
       "hideMembers": "Versteek lede",

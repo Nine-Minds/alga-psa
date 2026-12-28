@@ -1106,6 +1106,7 @@
       "deleteSharedRequestsNote": "Die Mitglieder sehen die Serviceanfragen der jeweils anderen nicht mehr, sofern keine andere Gruppe sie teilt.",
       "deleteAllRequestsNote": "Die Mitglieder sehen dann nur noch eigene Serviceanfragen und die unterstellter Personen, sofern keine andere Gruppe mehr teilt.",
       "deleteForms": "Serviceanfrage-Formulare für diese Gruppe: {{count}}. Die Gruppe wird daraus entfernt.",
+      "deleteDefault": "Dies ist die Standardgruppe für neue Tickets. Neue Tickets werden danach nicht mehr automatisch mit einer Gruppe geteilt.",
       "deleteTickets": "Mit dieser Gruppe geteilte Tickets: {{count}}. Die Gruppe wird daraus entfernt.",
       "showMembers": "Mitglieder anzeigen",
       "hideMembers": "Mitglieder ausblenden",

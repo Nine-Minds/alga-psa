@@ -1108,6 +1108,7 @@
       "deleteSharedRequestsNote": "Medlemmarna ser inte längre varandras tjänsteförfrågningar, om ingen annan grupp delar dem.",
       "deleteAllRequestsNote": "Medlemmarna ser då bara sina egna tjänsteförfrågningar och de från medarbetare som rapporterar till dem, om ingen annan grupp delar fler.",
       "deleteForms": "Formulär för tjänstebegäran som erbjuds gruppen: {{count}}. Gruppen tas bort från dem.",
+      "deleteDefault": "Det här är standardgruppen för nya ärenden. Nya ärenden delas därefter inte längre automatiskt med någon grupp.",
       "deleteTickets": "Ärenden som delas med gruppen: {{count}}. Gruppen tas bort från dem.",
       "showMembers": "Visa medlemmar",
       "hideMembers": "Dölj medlemmar",
