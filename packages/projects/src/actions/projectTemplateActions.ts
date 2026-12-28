@@ -229,6 +229,7 @@ export const createTemplateFromProject = withAuth(async (
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
     await checkPermission(user, 'project', 'create', trx);
+    await checkPermission(user, 'project', 'read', trx);
 
     const { project: source, redactedFields } = await assertProjectActionAllowed(trx, tenant, user, projectId, 'read');
     const policy = createRecordProjectionPolicy(redactedFields, PROJECT_RECORD_SOURCE);

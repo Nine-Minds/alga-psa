@@ -515,6 +515,24 @@ describe('project authorization acceptance against persisted records', () => {
       .toMatchObject({ task_name: 'Updated task', wbs_code: beforeTask.wbs_code });
   });
 
+  const templateTables = [
+    'project_templates', 'project_template_phases', 'project_template_tasks',
+    'project_template_checklist_items', 'project_template_dependencies',
+    'project_template_status_mappings', 'project_template_task_resources', 'project_template_task_images',
+  ];
+
+  it('T009 denies create-only callers before persisting any template rows', async () => {
+    const f = await fixture();
+    await createChecklistItem(f.taskId, 'Source checklist item');
+    testState.permissions.delete('project:read');
+
+    await expect(createTemplateFromProject(f.projectId, { template_name: 'Denied clone' }))
+      .resolves.toMatchObject(permissionDenial);
+    for (const table of templateTables) {
+      expect(await trx()(table).where({ tenant })).toEqual([]);
+    }
+  });
+
   it('T009 clones only visible data and creates no rows for an inaccessible source', async () => {
     const f = await fixture();
     await createChecklistItem(f.taskId, 'Secret checklist');
@@ -530,7 +548,7 @@ describe('project authorization acceptance against persisted records', () => {
     ], [f.clientId], 'read');
 
     await expect(createTemplateFromProject(f.foreignProjectId, { template_name: 'Denied clone' })).resolves.toMatchObject(permissionDenial);
-    for (const table of ['project_templates', 'project_template_phases', 'project_template_tasks', 'project_template_checklist_items']) {
+    for (const table of templateTables) {
       expect(await trx()(table).where({ tenant })).toEqual([]);
     }
 
@@ -549,29 +567,80 @@ describe('project authorization acceptance against persisted records', () => {
       .toMatchObject({ notes: 'Secret dependency note' });
   });
 
-  it('T011 requires type-aware permissions for status CRUD and transitions', async () => {
+  const interactionStatus = {
+    name: 'Acceptance interaction status',
+    status_type: 'interaction',
+    item_type: 'interaction',
+    is_closed: false,
+  } as const;
+
+  it.each(['create', 'update', 'delete'] as const)('T011 requires settings:%s and an internal principal', async operation => {
     await createInternalUser();
-    const input = { name: 'Acceptance status', status_type: 'interaction', item_type: 'interaction', is_closed: false };
+    const statusId = randomUUID();
+    if (operation !== 'create') {
+      await trx()('statuses').insert({ ...interactionStatus, tenant, status_id: statusId, order_number: 10 });
+    }
+    const invoke = {
+      create: () => createStatus({ ...interactionStatus } as never),
+      update: () => updateStatus(statusId, { name: 'Allowed rename' }),
+      delete: () => deleteStatus(statusId),
+    }[operation];
+    const denial = operation === 'delete' ? { code: 'PERMISSION_DENIED', dependencies: [] } : permissionDenial;
+    const toCheck = () => trx()('statuses').where({ tenant, status_type: 'interaction' }).select('*');
+    const before = await toCheck();
+
+    testState.permissions = new Set(['settings:create', 'settings:update', 'settings:delete'].filter(
+      permission => permission !== `settings:${operation}`,
+    ));
+    await expect(invoke()).resolves.toMatchObject(denial);
+    if (operation === 'delete') await expect(preCheckDeletion('status', statusId)).resolves.toMatchObject(denial);
+    expect(await toCheck()).toEqual(before);
+
+    testState.permissions = new Set([`settings:${operation}`]);
+    testState.user.user_type = 'client';
+    await expect(invoke()).resolves.toMatchObject(denial);
+    if (operation === 'delete') await expect(preCheckDeletion('status', statusId)).resolves.toMatchObject(denial);
+    expect(await toCheck()).toEqual(before);
+
+    testState.user.user_type = 'internal';
+    if (operation === 'delete') {
+      await expect(preCheckDeletion('status', statusId)).resolves.toMatchObject({ canDelete: true });
+      await expect(invoke()).resolves.toMatchObject({ success: true, deleted: true });
+    } else {
+      await expect(invoke()).resolves.toMatchObject({ status_type: 'interaction' });
+    }
+  });
+
+  it.each([['interaction', 'project'], ['project_task', 'interaction']] as const)(
+    'T011 requires update permission for both %s and %s during a type change',
+    async (stored, requested) => {
+      await createInternalUser();
+      const statusId = randomUUID();
+      await trx()('statuses').insert({
+        ...interactionStatus, tenant, status_id: statusId, status_type: stored, item_type: stored, order_number: 100,
+      });
+      for (const permission of ['project:update', 'settings:update']) {
+        testState.permissions = new Set([permission]);
+        await expect(updateStatus(statusId, { status_type: requested, item_type: requested })).resolves.toMatchObject(permissionDenial);
+        expect(await trx()('statuses').where({ tenant, status_id: statusId }).first()).toMatchObject({ status_type: stored, item_type: stored });
+      }
+      testState.permissions = new Set(['project:update', 'settings:update']);
+      testState.user.user_type = 'client';
+      await expect(updateStatus(statusId, { status_type: requested, item_type: requested })).resolves.toMatchObject(permissionDenial);
+      expect(await trx()('statuses').where({ tenant, status_id: statusId }).first()).toMatchObject({ status_type: stored });
+      testState.user.user_type = 'internal';
+      await expect(updateStatus(statusId, { status_type: requested, item_type: requested })).resolves.toMatchObject({ status_type: requested, item_type: requested });
+    },
+  );
+
+  it('T011 preserves project status permissions and ticket-status rejection', async () => {
+    await createInternalUser();
+    const input = { ...interactionStatus, name: 'Acceptance status' };
     testState.permissions.clear();
-    await expect(createStatus(input as never)).resolves.toMatchObject(permissionDenial);
     await expect(createStatus({ ...input, status_type: 'project', item_type: 'project' } as never)).resolves.toMatchObject(permissionDenial);
     await expect(createStatus({ ...input, status_type: 'project_task', item_type: 'project_task' } as never)).resolves.toMatchObject(permissionDenial);
     await expect(createStatus({ ...input, status_type: 'ticket' } as never)).resolves.toMatchObject({ actionError: expect.stringContaining('board settings') });
-
-    testState.permissions.add('settings:update');
-    const created = await createStatus(input as never);
-    expect(created).toMatchObject({ status_id: expect.any(String) });
-    const { status_id } = created as { status_id: string };
-    await expect(updateStatus(status_id, { status_type: 'project' })).resolves.toMatchObject(permissionDenial);
-    testState.permissions.clear();
     testState.permissions.add('project:update');
-    await expect(updateStatus(status_id, { status_type: 'project' })).resolves.toMatchObject(permissionDenial);
-    await expect(deleteStatus(status_id)).resolves.toMatchObject({ code: 'PERMISSION_DENIED', dependencies: [] });
-    expect(await trx()('statuses').where({ tenant, status_id }).first()).toMatchObject({ status_type: 'interaction' });
-
-    testState.permissions.add('settings:update');
-    await expect(updateStatus(status_id, { name: 'Allowed status edit' })).resolves.toMatchObject({ name: 'Allowed status edit' });
-    await expect(deleteStatus(status_id)).resolves.toMatchObject({ success: true, deleted: true });
     for (const type of ['project', 'project_task'] as const) {
       const created = await createStatus({ ...input, status_type: type, item_type: type } as never);
       expect(created).toMatchObject({ status_type: type, status_id: expect.any(String) });
@@ -586,6 +655,31 @@ describe('project authorization acceptance against persisted records', () => {
     const ticketStatus = await trx()('statuses').where({ tenant, status_type: 'ticket' }).first();
     await expect(updateStatus(ticketStatus.status_id, { status_type: 'interaction' })).resolves.toMatchObject({ actionError: expect.stringContaining('board settings') });
     await expect(deleteStatus(ticketStatus.status_id)).resolves.toMatchObject({ success: false, message: expect.stringContaining('board settings') });
+  });
+
+  it('T011 checks item_type when it also classifies a row', async () => {
+    await createInternalUser();
+    const statusId = randomUUID();
+    await trx()('statuses').insert({
+      ...interactionStatus, tenant, status_id: statusId, status_type: 'project', item_type: 'project', order_number: 100,
+    });
+    testState.permissions = new Set(['project:update']);
+    await expect(updateStatus(statusId, { item_type: 'interaction' })).resolves.toMatchObject(permissionDenial);
+    await expect(updateStatus(statusId, { item_type: 'ticket' })).resolves.toMatchObject({ actionError: expect.stringContaining('board settings') });
+    await expect(createStatus({
+      ...interactionStatus, name: 'Denied ticket status', status_type: 'project', item_type: 'ticket',
+    } as never)).resolves.toMatchObject({ actionError: expect.stringContaining('board settings') });
+    expect(await trx()('statuses').where({ tenant, status_id: statusId }).first()).toMatchObject({ item_type: 'project' });
+    expect(await trx()('statuses').where({ tenant, name: 'Denied ticket status' })).toEqual([]);
+
+    testState.permissions.add('settings:update');
+    await expect(updateStatus(statusId, { item_type: 'interaction' })).resolves.toMatchObject({ item_type: 'interaction' });
+    await expect(updateStatus(statusId, { item_type: 'project' })).resolves.toMatchObject({ item_type: 'project' });
+    await trx()('statuses').where({ tenant, status_id: statusId }).update({ item_type: 'ticket' });
+    testState.permissions.add('settings:delete');
+    await expect(preCheckDeletion('status', statusId)).resolves.toMatchObject({ canDelete: false, code: 'PERMISSION_DENIED', dependencies: [] });
+    await expect(deleteStatus(statusId)).resolves.toMatchObject({ success: false, message: expect.stringContaining('board settings') });
+    expect(await trx()('statuses').where({ tenant, status_id: statusId }).first()).toMatchObject({ item_type: 'ticket' });
   });
 
   it('T012 conceals an inaccessible project exactly like a missing project', async () => {

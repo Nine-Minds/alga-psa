@@ -103,20 +103,28 @@ export async function preCheckDeletion(
   }
 
   return withTransaction(knex, async (trx) => {
-    let permission = {
+    const permission = {
       resource: permissionEntityFor(entityType),
       action: permissionActionFor(entityType)
     };
 
     if (entityType === 'status') {
       const status = await tenantDb(trx, tenant).table('statuses')
-        .select('status_type')
+        .select('status_type', 'item_type')
         .where({
           status_id: entityId
         })
-        .first<{ status_type?: string }>();
+        .first<{ status_type: string; item_type?: string }>();
 
-      permission = statusMutationPermission(status?.status_type);
+      if (status) {
+        for (const type of new Set([status.status_type, status.item_type ?? status.status_type])) {
+          const requiredPermission = statusMutationPermission(type, 'delete', user);
+          if (!requiredPermission || !await hasPermission(user, requiredPermission.resource, requiredPermission.action, trx)) {
+            return buildPermissionDenied("You don't have permission to delete status records.");
+          }
+        }
+        return validateDeletion(trx, config, entityId, tenant);
+      }
     }
 
     if (entityType !== 'ticket' && !await hasPermission(user, permission.resource, permission.action, trx)) {

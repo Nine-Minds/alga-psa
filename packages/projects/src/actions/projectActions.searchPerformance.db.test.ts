@@ -220,7 +220,7 @@ async function runBenchmark(): Promise<Record<string, unknown>> {
     const actualQueries = benchmarkState.capturedSearchQueries;
     if (actualQueries.length === 0) throw new Error('Could not capture the actual project search SQL from the transaction raw-query boundary.');
     const statements = actualQueries.map((query, index) => ({
-      label: query.sql.includes('has_exclusion') ? 'candidateLookup'
+      label: query.sql.includes('requires_projected_vector') ? 'candidateLookup'
         : query.sql.includes('searchable_with_vector') ? 'projectedMatch'
           : 'baselineSearch',
       index,

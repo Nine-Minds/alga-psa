@@ -813,14 +813,13 @@ export const searchProjectListIds = withAuth(async (
       }
     );
 
-    // For ordinary positive searches, indexed text supplies a candidate superset and limits
-    // authorization to projects the query could return. A websearch exclusion can inspect
-    // hidden indexed text before projection, so those queries deliberately fall back to all
-    // visible index entries; the effective projected vector below decides membership.
-    // Detect NOT in PostgreSQL's parsed query so every accepted exclusion syntax is covered.
+    // For ordinary positive searches, indexed text limits the candidate projects. Exclusions
+    // can match after hidden words are removed, and phrases can match when removing a field
+    // brings visible words together. Evaluate both against the projected vector below.
     const candidateQuery = await trx.raw<{ rows: Array<{ project_id: string }> }>(`
       WITH q AS (
-        SELECT parsed_query.*, position('!' in parsed_query.tsq::text) > 0 AS has_exclusion
+        SELECT parsed_query.*,
+          (position('!' in parsed_query.tsq::text) > 0 OR position('<' in parsed_query.tsq::text) > 0) AS requires_projected_vector
         FROM (
           SELECT websearch_to_tsquery('english', ?) AS tsq,
             CASE WHEN ?::text IS NULL THEN NULL ELSE to_tsquery('english', ?::text) END AS prefix_tsq,
@@ -843,7 +842,7 @@ export const searchProjectListIds = withAuth(async (
         AND (si.is_private = false OR si.visible_to_user_ids && ARRAY[?]::uuid[])
         AND ${clientScopePredicate}
         AND (
-          q.has_exclusion
+          q.requires_projected_vector
           OR si.search_vector @@ q.tsq
           OR (q.prefix_tsq IS NOT NULL AND si.search_vector @@ q.prefix_tsq)
           OR si.title ILIKE '%' || q.raw || '%'

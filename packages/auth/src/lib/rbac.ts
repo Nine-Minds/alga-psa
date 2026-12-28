@@ -1,4 +1,4 @@
-import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
+import { isClientUserType, isLicensedUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import type { IUser, IRole, IPermission, IRoleWithPermissions } from '@alga-psa/types';
 import User from '@alga-psa/db/models/user';
 import { createTenantKnex, runWithTenant } from '@alga-psa/db';
@@ -172,9 +172,16 @@ export async function checkMultiplePermissions(
 }
 
 /** Status settings use the permission of the surface that administers the type. */
-export function statusMutationPermission(statusType: string | undefined): { resource: string; action: string } {
+export function statusMutationPermission(
+  statusType: string | undefined,
+  operation: 'create' | 'update' | 'delete',
+  user: Pick<IUser, 'user_type'>,
+): { resource: string; action: string } | null {
   if (statusType === 'project' || statusType === 'project_task') {
     return { resource: 'project', action: 'update' };
   }
-  return { resource: 'settings', action: statusType === 'interaction' ? 'update' : 'delete' };
+  if (statusType === 'interaction' && isLicensedUserType(user.user_type)) {
+    return { resource: 'settings', action: operation };
+  }
+  return null;
 }

@@ -11,6 +11,7 @@ function statusesTable() {
   const builder: any = {
     where: () => builder,
     whereNot: () => builder,
+    forUpdate: () => builder,
     max: () => builder,
     first: async () => state.status,
     update: async (patch: Record<string, unknown>) => {
@@ -36,7 +37,12 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (action: any) => (...args: any[]) => action({ user_id: 'user-1' }, { tenant: TENANT }, ...args),
+  withAuth: (action: any) => (...args: any[]) => action({ user_id: 'user-1', user_type: 'internal' }, { tenant: TENANT }, ...args),
+}));
+
+vi.mock('@alga-psa/auth/rbac', async (original) => ({
+  ...await original<typeof import('@alga-psa/auth/rbac')>(),
+  hasPermission: vi.fn(async () => true),
 }));
 
 vi.mock('@alga-psa/core/server', () => ({

@@ -163,6 +163,27 @@ describe('project list search respects effective redacted fields', () => {
     expect(await searchProjectListIds('PublicMatter(-HarborVault)(-CompletelyAbsentWord)')).not.toContain(projectId);
   });
 
+  it('matches visible phrases across a hidden subtitle independently of the indexed subtitle', async () => {
+    const subtitle = 'Private Initiative';
+    const projectId = await makeProject(subtitle, 'PRJ-9175');
+    const phaseId = randomUUID();
+    const taskId = randomUUID();
+    await testState.trx('project_phases').insert({
+      tenant, phase_id: phaseId, project_id: projectId, phase_name: 'Planning', status: 'open',
+      order_number: 1, wbs_code: 'phrase-phase',
+    });
+    await testState.trx('project_tasks').insert({
+      tenant, task_id: taskId, phase_id: phaseId, task_name: 'Hydraulic', description: 'Engine',
+      wbs_code: 'phrase-task',
+    });
+    await addIndexEntry({ type: 'project_task', id: taskId, parentId: projectId, title: 'Hydraulic', subtitle, body: 'Engine' });
+
+    const query = '"hydraulic engine" OR unrelatednonmatchingalternative';
+    expect(await searchProjectListIds(query)).not.toContain(projectId);
+    testState.decisions.set(projectId, { allowed: true, redactedFields: ['projects.project_name'] });
+    expect(await searchProjectListIds(query)).toContain(projectId);
+  });
+
   it('masks indexed child fields and child-resource wildcards before search matching', async () => {
     const projectId = await makeProject('Visible child search parent', 'PRJ-9173');
     const phaseId = randomUUID();

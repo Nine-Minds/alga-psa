@@ -18,10 +18,20 @@ type StatusSearchEventType = 'STATUS_CREATED' | 'STATUS_UPDATED' | 'STATUS_DELET
 const statusesQuery = (trx: Knex | Knex.Transaction, tenant: string) =>
   tenantDb(trx, tenant).table<IStatus>('statuses');
 
-async function assertStatusMutationAllowed(user: IUserWithRoles, trx: Knex | Knex.Transaction, statusType: ItemType): Promise<void> {
-  if (statusType === 'ticket') throw new Error('Ticket statuses must be managed from board settings');
-  const { resource, action } = statusMutationPermission(statusType);
-  if (!await hasPermission(user, resource, action, trx)) throw new Error('Permission denied: Cannot manage status');
+async function assertStatusMutationAllowed(
+  user: IUserWithRoles,
+  trx: Knex.Transaction,
+  operation: 'create' | 'update' | 'delete',
+  ...statusTypes: ItemType[]
+): Promise<void> {
+  // Some status lookups still classify rows by item_type.
+  if (statusTypes.includes('ticket')) throw new Error('Ticket statuses must be managed from board settings');
+  for (const type of new Set(statusTypes)) {
+    const permission = statusMutationPermission(type, operation, user);
+    if (!permission || !await hasPermission(user, permission.resource, permission.action, trx)) {
+      throw new Error('Permission denied: Cannot manage status');
+    }
+  }
 }
 
 function statusDeleteErrorMessage(error: unknown): string {
@@ -128,14 +138,14 @@ export const createStatus = withAuth(async (user, { tenant }, statusData: Omit<I
     return actionError('Status name is required', 'msp/settings:errors.status.nameRequired');
   }
 
-  if (statusData.status_type === ('ticket' as ItemType)) {
+  if (statusData.status_type === 'ticket' || statusData.item_type === 'ticket') {
     return actionError('Ticket statuses must be managed from board settings', 'msp/settings:errors.status.manageFromBoard');
   }
 
   const {knex: db} = await createTenantKnex();
   try {
     const newStatus = await withTransaction(db, async (trx: Knex.Transaction) => {
-      await assertStatusMutationAllowed(user, trx, statusData.status_type);
+      await assertStatusMutationAllowed(user, trx, 'create', statusData.status_type, statusData.item_type ?? statusData.status_type);
       // Check if status with same name already exists
       const existingStatus = await statusesQuery(trx, tenant)
         .where({
@@ -241,10 +251,10 @@ export const updateStatus = withAuth(async (_user, { tenant }, statusId: string,
       }
 
       const effectiveStatusType = statusData.status_type || currentStatus.status_type;
-      await assertStatusMutationAllowed(_user, trx, currentStatus.status_type);
-      if (effectiveStatusType !== currentStatus.status_type) {
-        await assertStatusMutationAllowed(_user, trx, effectiveStatusType);
-      }
+      await assertStatusMutationAllowed(
+        _user, trx, 'update', currentStatus.status_type, currentStatus.item_type ?? currentStatus.status_type,
+        effectiveStatusType, statusData.item_type || currentStatus.item_type || effectiveStatusType,
+      );
 
       // New records are created with the default status, so it must stay open — otherwise
       // every logged interaction is born closed. Existing closed defaults (the old interaction
@@ -442,7 +452,7 @@ export const deleteStatus = withAuth(async (
       const status = await statusesQuery(trx, tenant).where({ status_id: statusId }).forUpdate().first();
       if (!status) throw new Error('Status not found');
       statusType = status.status_type;
-      await assertStatusMutationAllowed(_user, trx, statusType);
+      await assertStatusMutationAllowed(_user, trx, 'delete', statusType, status.item_type ?? statusType);
     });
 
     if (result.deleted === true) {
