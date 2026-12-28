@@ -7,21 +7,21 @@ vi.mock('../../../services/tickets/teamAssignmentCore', () => {
       super(kind);
     }
   }
-  return { assignTeamToTicketCore: vi.fn(), TeamAssignmentError };
+  return { TeamAssignmentError };
 });
 
 import { tenantDb } from '@alga-psa/db';
-import { applyBoardDefaultTeam, resolveBoardDefaultRouting } from '../boardDefaultRouting';
-import { assignTeamToTicketCore, TeamAssignmentError } from '../../../services/tickets/teamAssignmentCore';
+import { prepareBoardDefaultTeam, resolveBoardDefaultRouting } from '../boardDefaultRouting';
+import { TeamAssignmentError } from '../../../services/tickets/teamAssignmentCore';
 
-describe('applyBoardDefaultTeam', () => {
+describe('prepareBoardDefaultTeam', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('logs and skips a deleted default team without failing ticket creation', async () => {
-    vi.mocked(assignTeamToTicketCore).mockRejectedValue(new TeamAssignmentError('team_not_found'));
+    const prepare = vi.fn().mockRejectedValue(new TeamAssignmentError('team_not_found'));
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
-    await expect(applyBoardDefaultTeam({} as any, 'tenant', null, 'ticket', 'deleted-team', 'board'))
+    await expect(prepareBoardDefaultTeam(prepare, { tenant: 'tenant', teamId: 'deleted-team', boardId: 'board' }))
       .resolves.toBeUndefined();
     expect(warning).toHaveBeenCalledWith(
       'Ignoring stale board default team during ticket creation',
@@ -30,10 +30,10 @@ describe('applyBoardDefaultTeam', () => {
     warning.mockRestore();
   });
   it('soft-fails a default team without a lead', async () => {
-    vi.mocked(assignTeamToTicketCore).mockRejectedValue(new TeamAssignmentError('team_lead_missing'));
+    const prepare = vi.fn().mockRejectedValue(new TeamAssignmentError('team_lead_missing'));
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
-      await expect(applyBoardDefaultTeam({} as any, 'tenant', null, 'ticket', 'team', 'board')).resolves.toBeUndefined();
+      await expect(prepareBoardDefaultTeam(prepare, { tenant: 'tenant', teamId: 'team', boardId: 'board' })).resolves.toBeUndefined();
       expect(warning).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ reason: 'team_lead_missing' }));
     } finally { warning.mockRestore(); }
   });

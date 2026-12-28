@@ -78,7 +78,7 @@ import { createCloseRulesFixture, insertTicket, type CloseRulesFixture } from '.
 import { TicketService } from '../../lib/api/services/TicketService';
 import { updateTicketWithCache } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import {
-  addTicket, duplicateTicketBatch, bulkAssignTickets, bulkUpdateTicketDueDate, bulkUpdateTicketPriority,
+  addTicket, createTicketFromAsset, duplicateTicketBatch, bulkAssignTickets, bulkUpdateTicketDueDate, bulkUpdateTicketPriority,
   bulkUpdateTicketStatus, deleteTicket, deleteTickets, moveTicketsToBoard, updateTicket,
 } from '@alga-psa/tickets/actions/ticketActions';
 import { assignTeamToTicket, removeTeamFromTicket } from '@alga-psa/tickets/actions/teamAssignmentActions';
@@ -988,5 +988,169 @@ it('T003/T023 assign and remove teams through the locked row on both surfaces', 
       db.removeListener('query', record);
     }
     expect(sql.filter(statement => /select \* from "tickets".*for update/i.test(statement))).toHaveLength(2);
+  }
+});
+
+
+async function setTicketRule(ruleId: string, action: 'update' | 'create', templateKey: 'same_team' | 'selected_clients' | 'assigned', clientId = visible.clientId) {
+  await table('authorization_bundle_rules').where({ revision_id: ruleId, resource_type: 'ticket', action })
+    .update({ template_key: templateKey, config: templateKey === 'selected_clients' ? { selectedClientIds: [clientId] } : {} });
+}
+
+it.each(['native', 'REST'] as const)('T003/T023 %s checks the resulting team and permits update-only assignment', async surface => {
+  const tenant = dbRef.tenant;
+  const user = await addPrincipal('internal');
+  await grantUserPermissions(db, tenant, user.user_id, [
+    { resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update' },
+  ]);
+  const scope = await createScope(user.user_id);
+  await setTicketRule(scope.revisionId, 'update', 'same_team');
+  await setTicketRule(scope.revisionId, 'create', 'selected_clients', hidden.clientId);
+
+  const otherTeam = randomUUID();
+  await db('teams').insert({ tenant, team_id: otherTeam, team_name: otherTeam, manager_id: admin.user_id });
+  await db('team_members').insert({ tenant, team_id: teamId, user_id: user.user_id });
+  const assign = (id: string, target: string) => surface === 'native'
+    ? as(user, () => assignTeamToTicket(id, target))
+    : as(user, () => service.assignTeam(id, { team_id: target }, serviceContext(user)));
+  const remove = (id: string) => surface === 'native'
+    ? as(user, () => removeTeamFromTicket(id, { mode: 'remove_all' }))
+    : as(user, () => service.removeTeam(id, { mode: 'remove_all' }, serviceContext(user)));
+  const expectDenied = async (result: Promise<unknown>) => {
+    if (surface === 'native') await expect(result).resolves.toMatchObject({ permissionError: expect.any(String) });
+    else await expect(result).rejects.toMatchObject({ statusCode: 403 });
+  };
+
+  for (const assignee of [admin.user_id, null]) {
+    const id = await insertTicket(db, visible, { assigned_team_id: teamId, assigned_to: assignee });
+    const before = await ticketRow(id);
+    vi.clearAllMocks();
+    await expectDenied(assign(id, otherTeam));
+    await expectDenied(remove(id));
+    expect(await ticketRow(id)).toEqual(before);
+    expect(await table('ticket_resources').where({ ticket_id: id })).toEqual([]);
+    expect(publishEvent).not.toHaveBeenCalled();
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+
+    await assign(id, teamId);
+    expect(await ticketRow(id)).toMatchObject({ assigned_team_id: teamId, assigned_to: admin.user_id });
+    expect(await table('ticket_resources').where({ ticket_id: id, additional_user_id: user.user_id }).first())
+      .toMatchObject({ role: 'team_member' });
+  }
+});
+
+async function assetCreateInput(fixture: CloseRulesFixture) {
+  const tenant = dbRef.tenant;
+  let profile = await table('client_billing_profiles').where({ client_id: fixture.clientId, is_default: true }).first();
+  if (!profile) {
+    const id = randomUUID();
+    [profile] = await db('client_billing_profiles').insert({
+      tenant, billing_profile_id: id, client_id: fixture.clientId, name: id, is_active: true, is_default: true,
+    }).returning('billing_profile_id');
+  }
+  const billingProfileId: string = profile.billing_profile_id;
+  const [asset] = await insertTestAssets(db, {
+    tenant, asset_tag: randomUUID(), asset_type: 'workstation', client_id: fixture.clientId,
+    name: 'Asset create authorization', status: 'active',
+    contact_name_id: fixture.contactId, billing_profile_id: billingProfileId,
+  });
+  return {
+    body: {
+      ...createBody(fixture), title: randomUUID(), description: '', asset_id: asset.asset_id, contact_name_id: undefined,
+    },
+    billingProfileId,
+  };
+}
+
+it.each(['native', 'REST'] as const)('T004/T009 %s asset creation authorizes server-resolved routing before side effects', async surface => {
+  const { body, billingProfileId } = await assetCreateInput(visible);
+  const tenant = dbRef.tenant;
+  const otherTeam = randomUUID();
+  await db('teams').insert({ tenant, team_id: otherTeam, team_name: otherTeam, manager_id: admin.user_id });
+  const board = table('boards').where({ board_id: visible.boardId });
+  const create = () => surface === 'native'
+    ? as(admin, () => createTicketFromAsset(body))
+    : as(admin, () => service.createFromAsset(body, serviceContext()));
+  await setTicketRule(revisionId, 'create', 'same_team');
+  try {
+    await board.clone().update({ default_assigned_team_id: otherTeam });
+    const sql: string[] = [];
+    const record = (query: { sql: string }) => sql.push(query.sql);
+    db.on('query', record);
+    try {
+      if (surface === 'native') {
+        await expect(create()).resolves.toMatchObject({ permissionError: expect.any(String) });
+      } else {
+        await expect(create()).rejects.toMatchObject({ statusCode: 403 });
+      }
+    } finally {
+      db.removeListener('query', record);
+    }
+    expect(sql.filter(statement => /^(insert into|update) "(tickets|asset_associations|ticket_resources)"/i.test(statement))).toEqual([]);
+    expect(await table('tickets').where({ title: body.title })).toEqual([]);
+    expect(await table('asset_associations').where({ asset_id: body.asset_id })).toEqual([]);
+    expect(publishEvent).not.toHaveBeenCalled();
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+
+    await board.clone().update({ default_assigned_team_id: teamId });
+    await create();
+    const row = await table('tickets').where({ title: body.title }).first();
+    expect(row).toMatchObject({
+      contact_name_id: visible.contactId, billing_profile_id: billingProfileId,
+      assigned_team_id: teamId, assigned_to: admin.user_id,
+    });
+    expect(await table('asset_associations').where({ asset_id: body.asset_id }).first())
+      .toMatchObject({ entity_id: row.ticket_id });
+  } finally {
+    await board.update({ default_assigned_team_id: null });
+    await setTicketRule(revisionId, 'create', 'selected_clients');
+  }
+});
+
+it.runIf(process.env.EDITION === 'enterprise')('T004 asset creation retains independent acting service principal scope', async () => {
+  const acting = await addPrincipal('service');
+  await db('user_roles').insert({ tenant: dbRef.tenant, user_id: acting.user_id, role_id: roleId });
+  await createScope(acting.user_id);
+  const blocked = await assetCreateInput(hidden);
+  const allowed = await assetCreateInput(visible);
+  const assignment = table('authorization_bundle_assignments').where({ assignment_id: assignmentId });
+  await assignment.clone().update({ status: 'disabled' });
+  try {
+    const context = serviceContext(admin, acting.user_id);
+    await expect(service.createFromAsset(blocked.body, context)).rejects.toMatchObject({ statusCode: 403 });
+    expect(await table('tickets').where({ title: blocked.body.title })).toEqual([]);
+    expect(await table('asset_associations').where({ asset_id: blocked.body.asset_id })).toEqual([]);
+    expect(publishEvent).not.toHaveBeenCalled();
+    const created = await service.createFromAsset(allowed.body, context);
+    expect(await ticketRow(created.ticket_id!)).toMatchObject({
+      entered_by: admin.user_id, entered_via_principal_id: acting.user_id,
+      contact_name_id: visible.contactId, billing_profile_id: allowed.billingProfileId,
+    });
+  } finally {
+    await assignment.update({ status: 'active' });
+  }
+});
+
+
+it('T004 asset creation waits for a concurrent team-manager change before evaluating the assignee', async () => {
+  const { body } = await assetCreateInput(visible);
+  const otherManager = await addPrincipal('internal');
+  const board = table('boards').where({ board_id: visible.boardId });
+  await setTicketRule(revisionId, 'create', 'assigned');
+  try {
+    await board.clone().update({ default_assigned_team_id: teamId });
+    const result = await race(
+      trx => table('teams', trx).where({ team_id: teamId }).update({ manager_id: otherManager.user_id }),
+      () => service.createFromAsset(body, serviceContext()),
+    );
+    expect(result).toMatchObject({ statusCode: 403 });
+    expect(await table('tickets').where({ title: body.title })).toEqual([]);
+    expect(await table('asset_associations').where({ asset_id: body.asset_id })).toEqual([]);
+    expect(publishEvent).not.toHaveBeenCalled();
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+  } finally {
+    await table('teams').where({ team_id: teamId }).update({ manager_id: admin.user_id });
+    await board.update({ default_assigned_team_id: null });
+    await setTicketRule(revisionId, 'create', 'selected_clients');
   }
 });

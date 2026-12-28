@@ -153,7 +153,7 @@ import {
   shouldApplyOpenOnlyStatusFilter,
 } from '../lib/ticketStatusFilter';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
-import { authorizeTicketRecordAccess, authorizeTicketRecordMutation, createTicketAuthorizationContext, isActiveInternalMspPrincipal, toTicketAuthorizationRecord } from '../lib/ticketRecordAuthorization';
+import { authorizeTicketRecordAccess, authorizeTicketRecordCandidate, authorizeTicketRecordMutation, createTicketAuthorizationContext, isActiveInternalMspPrincipal, toTicketAuthorizationRecord } from '../lib/ticketRecordAuthorization';
 import { addTicketResourceCore, publishTicketResourceEvent } from '@alga-psa/shared/services/tickets/ticketResourceCore';
 import { assertBoardAcceptsTickets } from './ticketBoardGuards';
 import { getSlaCancellationHook, registerSlaCancellationHook } from '../lib/slaIntegrationHooks';
@@ -428,6 +428,8 @@ interface CreateTicketFromAssetData {
     board_id: string;
     asset_id: string;
     client_id: string;
+    contact_name_id?: string | null;
+    billing_profile_id?: string | null;
 }
 
 export const createTicketFromAsset = withAuth(async (user, { tenant }, data: CreateTicketFromAssetData): Promise<ITicket | TicketActionError> => {
@@ -448,12 +450,6 @@ export const createTicketFromAsset = withAuth(async (user, { tenant }, data: Cre
             const eventPublisher = new TicketModelEventPublisher(trx);
             const analyticsTracker = new TicketModelAnalyticsTracker();
 
-            await assertTicketCreateAllowed(trx, tenant, user, {
-              client_id: data.client_id,
-              board_id: data.board_id,
-              entered_by: user.user_id,
-            });
-
             // The asset the ticket is created from must be one the creator may read: for a seat technician that is
             // their own client's, and anything else answers as missing. Without a restricting rule this allows.
             const sourceAsset = await tenantScopedTable(trx, 'assets', tenant)
@@ -472,7 +468,13 @@ export const createTicketFromAsset = withAuth(async (user, { tenant }, data: Cre
                 tenant,
                 trx,
                 eventPublisher,
-                analyticsTracker
+                analyticsTracker,
+                {
+                  authorizeCandidate: (candidate) => authorizeTicketRecordCandidate({
+                    trx, tenant, user, candidate, requireCreatePermission: true,
+                    inheritedBillingProfile: data.billing_profile_id == null,
+                  }),
+                },
             );
 
             // Server-specific: Create the asset association

@@ -4,7 +4,6 @@ import type { z } from 'zod';
 import { resolveVoicemailComments, restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
-import { assertTicketCreateAllowed } from '@alga-psa/tickets/lib/ticketCreateAuthorization';
 import { addTicketLinkInTransaction, toProjectTaskActionError } from '@alga-psa/projects/actions/projectTaskActions';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
@@ -51,7 +50,7 @@ import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
 import { ITicket, ITicketWithDetails } from 'server/src/interfaces/ticket.interfaces';
 import type { IUserWithRoles as TicketServiceUser } from '@alga-psa/types';
-import { authorizeTicketRecordAccess, authorizeTicketRecordCandidate, authorizeTicketRecordMutation, isActiveInternalMspPrincipal, TicketRecordReadDeniedError } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
+import { authorizeResolvedTicketAssignment, authorizeTicketRecordAccess, authorizeTicketRecordCandidate, authorizeTicketRecordMutation, isActiveInternalMspPrincipal, TicketRecordReadDeniedError } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
 import { IDocument } from 'server/src/interfaces/document.interface';
 import { ITicketMaterial } from 'server/src/interfaces/material.interfaces';
 import { TICKET_ORIGINS, type IExternalEntityLink } from '@alga-psa/types';
@@ -121,7 +120,6 @@ import {
   type TicketWatcher,
   type TicketWatcherWriteResult,
 } from '@shared/services/tickets/ticketWatcherService';
-import { resolveAssetTicketContactOptions } from '@alga-psa/shared/models/assetTicketContactModel';
 import { resolveAssetBillingProfileIdForClient } from '@alga-psa/shared/models/assetBillingProfileModel';
 import {
   assetIdForBillingProfileInheritance,
@@ -542,7 +540,7 @@ export class TicketService extends BaseService<ITicket> {
     context: ServiceContext,
     ticketId: string,
     action: 'update' | 'delete',
-    proposed?: UpdateTicketData,
+    proposed?: Parameters<typeof authorizeTicketRecordMutation>[0]['proposed'],
   ) {
     try {
       return await authorizeTicketRecordMutation({
@@ -1472,14 +1470,9 @@ export class TicketService extends BaseService<ITicket> {
           data.team_id,
           {
             lockedTicket,
-            authorizeAssignee: (assigned_to) => authorizeTicketRecordCandidate({
+            authorizeAssignee: (assignedTo, teamId) => authorizeResolvedTicketAssignment({
               trx, tenant: context.tenant, user: subjectFromServiceContext(context),
-              viaPrincipalUserId: context.viaPrincipalUserId,
-              candidate: {
-                client_id: lockedTicket.client_id, board_id: lockedTicket.board_id,
-                contact_name_id: lockedTicket.contact_name_id, entered_by: lockedTicket.entered_by,
-                assigned_to, assigned_team_id: data.team_id,
-              },
+              viaPrincipalUserId: context.viaPrincipalUserId, lockedTicket, assignedTo, teamId,
             }),
           },
         );
@@ -1523,7 +1516,7 @@ export class TicketService extends BaseService<ITicket> {
     };
 
     return withTransaction(knex, async (trx) => {
-      const lockedTicket = await this.authorizeLockedTicket(trx, context, ticketId, 'update');
+      const lockedTicket = await this.authorizeLockedTicket(trx, context, ticketId, 'update', { assigned_team_id: null });
       try {
         await removeTeamFromTicketCore(trx, context.tenant, context.userId, ticketId, options, lockedTicket);
       } catch (error) {
@@ -2010,20 +2003,7 @@ export class TicketService extends BaseService<ITicket> {
       }
 
       const { fullTicket, externalLinks } = await withTransaction(knex, async (trx) => {
-        // Same create gate as the MSP ticket actions: the candidate ticket must be one the caller's scope includes.
-        const authorizeCandidate = (candidate: Parameters<typeof authorizeTicketRecordCandidate>[0]['candidate']) =>
-          authorizeTicketRecordCandidate({
-            trx, tenant: context.tenant, user: subjectFromServiceContext(context),
-            viaPrincipalUserId: context.viaPrincipalUserId,
-            requireCreatePermission: true,
-            candidate: { ...candidate, entered_by: context.userId },
-          }).catch((error) => {
-            if (error instanceof Error && error.message.startsWith('Permission denied')) {
-              throw new ForbiddenError(error.message);
-            }
-            throw error;
-          });
-        await authorizeCandidate(data);
+        await this.authorizeCreateCandidate(trx, context, data);
 
         // Validate status belongs to the specified board before proceeding
         const statusBelongsToBoard = await TicketModel.validateStatusBelongsToBoard(
@@ -2110,9 +2090,7 @@ export class TicketService extends BaseService<ITicket> {
           context.userId,
           3,
           {
-            authorizeAssignee: (assigned_to, teamId) => authorizeCandidate({
-              ...data, assigned_to, assigned_team_id: teamId ?? data.assigned_team_id,
-            }),
+            authorizeCandidate: (candidate) => this.authorizeCreateCandidate(trx, context, candidate, true),
           },
         ).catch(throwTicketModelCreateApiError);
 
@@ -2767,6 +2745,27 @@ export class TicketService extends BaseService<ITicket> {
     };
   }
 
+  private async authorizeCreateCandidate(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    candidate: Parameters<typeof authorizeTicketRecordCandidate>[0]['candidate'],
+    inheritedBillingProfile = false,
+  ): Promise<void> {
+    try {
+      await authorizeTicketRecordCandidate({
+        trx, tenant: context.tenant, user: subjectFromServiceContext(context),
+        viaPrincipalUserId: context.viaPrincipalUserId,
+        requireCreatePermission: true, inheritedBillingProfile,
+        candidate: { ...candidate, entered_by: context.userId },
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Permission denied')) {
+        throw new ForbiddenError(error.message);
+      }
+      throw error;
+    }
+  }
+
   /**
    * Create ticket from asset
    */
@@ -2779,16 +2778,6 @@ export class TicketService extends BaseService<ITicket> {
       resolveTicketNotificationSuppression(data);
 
     const fullTicket = await withTransaction(knex, async (trx) => {
-      // A caller-supplied billing profile needs billing authority for a seat technician and must be the client's own.
-      if (data.billing_profile_id) {
-        await assertTicketCreateAllowed(trx, context.tenant, subjectFromServiceContext(context), {
-          client_id: data.client_id,
-          board_id: data.board_id,
-          contact_name_id: data.contact_name_id,
-          billing_profile_id: data.billing_profile_id,
-          entered_by: context.userId,
-        });
-      }
       // Verify asset exists
       const asset = await tenantScopedTable(trx, 'assets', context.tenant)
         .where({ asset_id: data.asset_id })
@@ -2820,16 +2809,6 @@ export class TicketService extends BaseService<ITicket> {
       // read the newly-created ticket on their own connections.
       const analyticsTracker = new ServerAnalyticsTracker();
 
-      // FR-E8: a caller that named nobody (the mobile modal, any API client)
-      // gets the asset's person when the asset names exactly one — its
-      // assignee, or a shared workspace with a single user. Several users stay
-      // ambiguous and the ticket keeps no contact.
-      let contactNameId = data.contact_name_id ?? null;
-      if (!contactNameId) {
-        const options = await resolveAssetTicketContactOptions(trx, context.tenant, data.asset_id);
-        if (options.length === 1) contactNameId = options[0].contact_name_id;
-      }
-
       // Use shared TicketModel for asset ticket creation
       const ticketResult = await TicketModel.createTicketFromAsset(
         {
@@ -2840,7 +2819,7 @@ export class TicketService extends BaseService<ITicket> {
           board_id: data.board_id,
           asset_id: data.asset_id,
           client_id: data.client_id,
-          contact_name_id: contactNameId,
+          contact_name_id: data.contact_name_id,
           // FR-F2: omitted lets the model inherit the asset's profile.
           billing_profile_id: data.billing_profile_id ?? null
         },
@@ -2848,8 +2827,15 @@ export class TicketService extends BaseService<ITicket> {
         context.tenant,
         trx,
         ticketCreatedPublishedByCaller('TicketService publishes TICKET_CREATED after the transaction commits'),
-        analyticsTracker
+        analyticsTracker,
+        {
+          authorizeCandidate: (candidate) => this.authorizeCreateCandidate(
+            trx, context, candidate, data.billing_profile_id == null,
+          ),
+        },
       ).catch(throwTicketModelCreateApiError);
+
+      await stampViaPrincipalRow(trx, context, 'tickets', { ticket_id: ticketResult.ticket_id }, 'entered_via_principal_id');
 
       // Link the asset to the new ticket in asset_associations — the same table
       // the UI and the ticket/asset association endpoints read. (The shared model

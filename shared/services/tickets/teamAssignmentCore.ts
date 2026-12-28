@@ -2,7 +2,7 @@ import { assertImplicitTeamAssignmentUnlocked } from '../../lib/tickets/assertIm
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { recordTicketAssigneeChange } from '@alga-psa/db';
-import { assertHumanWorkAssignee } from '../../lib/humanWork/assertHumanWorkAssignee';
+import { assertHumanWorkAssignee, type HumanWorkItem } from '../../lib/humanWork/assertHumanWorkAssignee';
 import { assertActorMayAssign } from '../../lib/humanWork/seatAssigneeAudience';
 
 export type RemoveTeamFromTicketMode = 'remove_all' | 'keep_all' | 'selective';
@@ -54,7 +54,7 @@ export async function assignTeamToTicketCore(
   teamId: string,
   options: {
     lockedTicket?: { ticket_id: string; assigned_to?: string | null; master_ticket_id?: string | null };
-    authorizeAssignee?: (assigneeId: string) => Promise<void>;
+    authorizeAssignee?: (assigneeId: string, teamId: string) => Promise<void>;
   } = {},
 ): Promise<string> {
   const ticket = options.lockedTicket ?? await tenantScopedTable(trx, 'tickets', tenant)
@@ -67,9 +67,27 @@ export async function assignTeamToTicketCore(
 
   if (options.lockedTicket) await assertImplicitTeamAssignmentUnlocked(trx, tenant, options.lockedTicket, teamId);
 
-  const team = await tenantScopedTable(trx, 'teams', tenant)
-    .where({ team_id: teamId })
-    .first();
+  const assignment = await prepareTicketTeamAssignment(
+    trx, tenant, actorUserId, teamId, ticket, { kind: 'ticket', ticketId }, !!options.authorizeAssignee,
+  );
+  await options.authorizeAssignee?.(assignment.assignedTo, teamId);
+  await assignment.write();
+  return assignment.assignedTo;
+}
+
+/** Resolve and validate the team before exposing the transaction-scoped write. */
+export async function prepareTicketTeamAssignment(
+  trx: Knex.Transaction,
+  tenant: string,
+  actorUserId: string | null,
+  teamId: string,
+  ticket: { ticket_id: string; assigned_to?: string | null },
+  workItem: Extract<HumanWorkItem, { kind: 'ticket' | 'ticket_draft' }>,
+  lockTeam: boolean,
+) {
+  const teamQuery = tenantScopedTable(trx, 'teams', tenant).where({ team_id: teamId });
+  if (lockTeam) teamQuery.forShare();
+  const team = await teamQuery.first();
 
   if (!team) {
     throw new TeamAssignmentError('team_not_found');
@@ -78,6 +96,10 @@ export async function assignTeamToTicketCore(
   if (!team.manager_id) {
     throw new TeamAssignmentError('team_lead_missing');
   }
+
+  // assigned_to is guaranteed non-null: either the ticket already has one,
+  // or we fall back to team.manager_id (validated above).
+  const resolvedAssignedTo: string = ticket.assigned_to || team.manager_id;
 
   const teamMembers = await tenantDb(trx, tenant)
     .tenantJoin(
@@ -90,62 +112,58 @@ export async function assignTeamToTicketCore(
     .andWhere('users.is_inactive', false)
     .select('team_members.user_id') as Array<{ user_id: string }>;
 
-  // assigned_to is guaranteed non-null: either the ticket already has one,
-  // or we fall back to team.manager_id (validated above).
-  const resolvedAssignedTo: string = (ticket.assigned_to as string | null) || team.manager_id;
-
-  if (!ticket.assigned_to) await options.authorizeAssignee?.(resolvedAssignedTo);
-
   const memberIds = teamMembers
     .map((member: { user_id: string }) => member.user_id)
     .filter((userId: string) => userId && userId !== resolvedAssignedTo);
 
-  const existingResources = memberIds.length > 0
+  const existingResources = workItem.kind === 'ticket' && memberIds.length > 0
     ? await tenantScopedTable(trx, 'ticket_resources', tenant)
-      .where({ ticket_id: ticketId })
+      .where({ ticket_id: ticket.ticket_id })
       .whereIn('additional_user_id', memberIds)
       .select('additional_user_id')
     : [];
   const existingIds = new Set(existingResources.map((row: { additional_user_id: string }) => row.additional_user_id));
   const toInsert = memberIds.filter((userId) => !existingIds.has(userId));
 
-  await assertActorMayAssign(trx, tenant, actorUserId, [...(ticket.assigned_to ? [] : [resolvedAssignedTo]), ...toInsert]);
+  // Validate only what this write sets, preserving legacy primary assignments.
+  const hadAssignee = !!ticket.assigned_to;
+  const newAssignees = [...(hadAssignee ? [] : [resolvedAssignedTo]), ...toInsert];
+  await assertActorMayAssign(trx, tenant, actorUserId, newAssignees);
+  await assertHumanWorkAssignee(trx, tenant, newAssignees, workItem);
 
-  // Human-work guard: validate only what this write sets (a newly defaulted lead; an existing
-  // assignee is left alone) and the members about to become resources, before any write.
-  await assertHumanWorkAssignee(trx, tenant, [...(ticket.assigned_to ? [] : [resolvedAssignedTo]), ...toInsert], {
-    kind: 'ticket',
-    ticketId,
-  });
+  return {
+    teamId,
+    assignedTo: resolvedAssignedTo,
+    async write() {
+      const ticketId = ticket.ticket_id;
+      await tenantScopedTable(trx, 'tickets', tenant)
+        .where({ ticket_id: ticketId })
+        .update({
+          assigned_team_id: teamId,
+          assigned_to: resolvedAssignedTo,
+          updated_by: actorUserId,
+          updated_at: new Date()
+        });
 
-  await tenantScopedTable(trx, 'tickets', tenant)
-    .where({ ticket_id: ticketId })
-    .update({
-      assigned_team_id: teamId,
-      assigned_to: resolvedAssignedTo,
-      updated_by: actorUserId,
-      updated_at: new Date()
-    });
+      if (!hadAssignee) {
+        // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
+        await recordTicketAssigneeChange(trx, tenant, ticketId);
+      }
 
-  if (!ticket.assigned_to) {
-    // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
-    await recordTicketAssigneeChange(trx, tenant, ticketId);
-  }
-
-  if (toInsert.length > 0) {
-    await tenantScopedTable(trx, 'ticket_resources', tenant).insert(
-      toInsert.map((userId) => ({
-        ticket_id: ticketId,
-        assigned_to: resolvedAssignedTo,
-        additional_user_id: userId,
-        role: 'team_member',
-        tenant,
-        assigned_at: new Date()
-      }))
-    );
-  }
-
-  return resolvedAssignedTo;
+      if (toInsert.length > 0) {
+        await tenantScopedTable(trx, 'ticket_resources', tenant).insert(
+          toInsert.map((userId) => ({
+            ticket_id: ticketId,
+            assigned_to: resolvedAssignedTo,
+            additional_user_id: userId,
+            role: 'team_member',
+            tenant,
+            assigned_at: new Date()
+          }))
+        );
+      }
+    },
+  };
 }
 
 /**

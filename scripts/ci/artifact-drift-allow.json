@@ -1373,5 +1373,65 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1submit/post/requestBody/content/application~1json/schema/$ref",
     "reason": "GitHub #3806: the submit body was the untyped WorkV1GenericBody record (any keys, any values), so the spec did not name submission_notes. It now points at a schema generated from the runtime zod shape (submitTimeSheetSchema). Nothing the server accepts changed: the controller already parsed exactly this shape."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/entered_at",
+    "reason": "alga-2026-0003823. Creation timestamps are server-owned. Historical ticket creation accepts the original opening timestamp."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/entered_at",
+    "reason": "alga-2026-0003823. Creation timestamps are server-owned. Historical ticket creation accepts the original opening timestamp."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/assigned_team_id",
+    "reason": "alga-2026-0003823. Team assignment and removal use their dedicated update-authorized endpoints, which coordinate the primary assignee and ticket resources."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/assigned_team_id",
+    "reason": "alga-2026-0003823. Team assignment and removal use their dedicated update-authorized endpoints, which coordinate the primary assignee and ticket resources."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/url/type",
+    "reason": "alga-2026-0003823. The editable request permits null to clear the URL and continues to accept URL strings."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/url/type",
+    "reason": "alga-2026-0003823. The editable request permits null to clear the URL and continues to accept URL strings."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/client_id/type",
+    "reason": "alga-2026-0003823. The request documents nullable client placement. The service checks authorization and placement constraints before applying it."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/client_id/type",
+    "reason": "alga-2026-0003823. The request documents nullable client placement. The service checks authorization and placement constraints before applying it."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/location_id/type",
+    "reason": "alga-2026-0003823. The editable request permits null to clear the location and continues to accept UUID strings."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/location_id/type",
+    "reason": "alga-2026-0003823. The editable request permits null to clear the location and continues to accept UUID strings."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/priority_id/type",
+    "reason": "alga-2026-0003823. The request documents the nullable priority input. The service still validates the resulting priority against board rules."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/priority_id/type",
+    "reason": "alga-2026-0003823. The request documents the nullable priority input. The service still validates the resulting priority against board rules."
   }
 ]

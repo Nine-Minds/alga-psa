@@ -9,6 +9,7 @@ import { TicketService } from '@/lib/api/services/TicketService';
 import { ApiBaseController } from '@/lib/api/controllers/ApiBaseController';
 import { POST } from '@/app/api/v1/tickets/route';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { grantUserPermissions } from '../../../../test-utils/rbacTestHelpers';
 import { createClient, createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import { createTicketFromEmail } from '@alga-psa/shared/workflow/actions/emailWorkflowActions';
 
@@ -47,6 +48,7 @@ describe('REST ticket creation applies board-default routing', () => {
     tenant = await createTenant(db, `Ticket routing ${uuidv4().slice(0, 8)}`);
     clientId = await createClient(db, tenant, 'Routing client');
     actorId = await createUser(db, tenant);
+    await grantUserPermissions(db, tenant, actorId, ['create', 'read', 'update'].map(action => ({ resource: 'ticket', action })));
     defaultUserId = await createUser(db, tenant);
     otherUserId = await createUser(db, tenant);
     inactiveUserId = await createUser(db, tenant, { is_inactive: true });
@@ -166,23 +168,21 @@ describe('REST ticket creation applies board-default routing', () => {
     expect(persisted.assigned_team_id).toBe(ticket.assigned_team_id);
   });
 
-  it.each([false, true])('enforces explicit teams for REST create and update (explicit user: %s)', async explicitUser => {
+  it.each([false, true])('enforces explicit teams for REST creation and the team command (explicit user: %s)', async explicitUser => {
     const teamId = uuidv4();
     await table('teams').insert({ tenant, team_id: teamId, team_name: 'Explicit team rule', manager_id: otherUserId });
     await table('team_members').insert([otherUserId, defaultTeamMemberId, inactiveUserId].map(user_id => ({ tenant, team_id: teamId, user_id })));
     const patch = { assigned_team_id: teamId, assigned_to: explicitUser ? actorId : null };
     const created = await createTicket(patch);
     const unassigned = await createTicket({ assigned_to: null, assigned_team_id: null });
-    vi.mocked(publishWorkflowEvent).mockClear();
-    const updated = await service.update(unassigned.ticket_id!, patch, { tenant, userId: actorId } as any);
-    const assignments = vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'TICKET_ASSIGNED');
-    expect(assignments).toHaveLength(1);
-    expect(assignments[0][0].payload).toMatchObject({
+    const context = { tenant, userId: actorId } as any;
+    if (explicitUser) await service.update(unassigned.ticket_id!, { assigned_to: actorId }, context);
+    vi.mocked((service as any).safePublishEvent).mockClear();
+    const updated = await service.assignTeam(unassigned.ticket_id!, { team_id: teamId }, context);
+    expect((service as any).safePublishEvent).toHaveBeenCalledWith('TICKET_ASSIGNED', context, expect.objectContaining({
       ticketId: unassigned.ticket_id, userId: explicitUser ? actorId : otherUserId, assignedTeamId: teamId,
-    });
-    vi.mocked(publishWorkflowEvent).mockClear();
-    await service.update(unassigned.ticket_id!, patch, { tenant, userId: actorId } as any);
-    expect(vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(0);
+    }));
+    await service.assignTeam(unassigned.ticket_id!, { team_id: teamId }, context);
     for (const ticket of [created, updated]) {
       expect(ticket).toMatchObject({ assigned_team_id: teamId, assigned_to: explicitUser ? actorId : otherUserId });
       const members = await table('ticket_resources').where({ ticket_id: ticket.ticket_id }).pluck('additional_user_id');
@@ -199,7 +199,7 @@ describe('REST ticket creation applies board-default routing', () => {
     });
     expect(await table('tickets').where({ title })).toHaveLength(0);
     const ticket = await createTicket({ assigned_to: null, assigned_team_id: null });
-    await expect(service.update(ticket.ticket_id!, { title, assigned_team_id: teamId }, { tenant, userId: actorId } as any))
+    await expect(service.assignTeam(ticket.ticket_id!, { team_id: teamId }, { tenant, userId: actorId } as any))
       .rejects.toMatchObject({ statusCode: 400, message: 'The selected team does not have a team lead' });
     expect(await table('tickets').where({ ticket_id: ticket.ticket_id }).first()).toMatchObject({ title: ticket.title, assigned_to: null, assigned_team_id: null });
   });

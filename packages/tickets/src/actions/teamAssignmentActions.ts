@@ -14,7 +14,7 @@ import {
   type RemoveTeamFromTicketOptions,
 } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
-import { authorizeTicketRecordCandidate, authorizeTicketRecordMutation } from '../lib/ticketRecordAuthorization';
+import { authorizeResolvedTicketAssignment, authorizeTicketRecordMutation } from '../lib/ticketRecordAuthorization';
 
 async function authorizeTeamAssignment(
   user: IUserWithRoles,
@@ -28,6 +28,7 @@ async function authorizeTeamAssignment(
   }
   return authorizeTicketRecordMutation({
     trx, tenant, ticketId, principal: { user }, action: 'update', requireUpdatePermission: true,
+    proposed: operation === 'remove' ? { assigned_team_id: null } : undefined,
   });
 }
 
@@ -56,11 +57,8 @@ export const assignTeamToTicket = withAuth(async (
 
       return await assignTeamToTicketCore(trx, tenant, user.user_id, ticketId, teamId, {
         lockedTicket: ticket,
-        authorizeAssignee: (assigned_to) => authorizeTicketRecordCandidate({
-          trx, tenant, user, candidate: {
-            client_id: ticket.client_id, board_id: ticket.board_id, contact_name_id: ticket.contact_name_id,
-            entered_by: ticket.entered_by, assigned_to, assigned_team_id: teamId,
-          },
+        authorizeAssignee: (assignedTo, teamId) => authorizeResolvedTicketAssignment({
+          trx, tenant, user, lockedTicket: ticket, assignedTo, teamId,
         }),
       });
     });

@@ -12,8 +12,8 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => (...args: any[]) => action(state.user, { tenant: 'tenant-1' }, ...args),
-  hasPermission: async () => true,
 }));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
@@ -42,10 +42,10 @@ vi.mock('@alga-psa/shared/services/tickets/teamAssignmentCore', () => ({
 }));
 
 vi.mock('../lib/ticketRecordAuthorization', () => ({
-  authorizeTicketRecordAccessConcealed: async (input: any) => {
-    state.authorizationCalls.push({ ...input, user: input.user.user_id });
+  authorizeTicketRecordMutation: async (input: any) => {
+    state.authorizationCalls.push({ ...input, user: input.principal.user.user_id });
     if (!state.recordAllowed) throw new Error('Permission denied: Cannot access ticket');
-    return { ticket_id: input.ticketId };
+    return { ticket_id: input.ticketId, ...state.assignment };
   },
 }));
 

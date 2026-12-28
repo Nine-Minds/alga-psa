@@ -220,7 +220,8 @@ async function resolveTicketRecord(
  * The columns of a ticket that decide where it sits (its client, its board and the contact it is for) and which
  * invoice its charges land on (its billing profile).
  */
-export type TicketProposedPlacement = Pick<Partial<ITicket>, 'client_id' | 'board_id' | 'contact_name_id' | 'billing_profile_id' | 'assigned_to'>;
+export type TicketProposedPlacement = Pick<Partial<ITicket>,
+  'client_id' | 'board_id' | 'contact_name_id' | 'billing_profile_id' | 'assigned_to' | 'assigned_team_id'>;
 
 async function assertProposedPlacementAllowed(
   trx: Conn,
@@ -230,22 +231,23 @@ async function assertProposedPlacementAllowed(
   evaluation: Parameters<AuthorizationKernel['authorizeMutation']>[0],
   current: TicketRecordRow,
   proposed: TicketProposedPlacement,
-  lock = false,
+  { lock = false, requireCreateScope = true } = {},
 ): Promise<void> {
   const next: TicketRecordRow = { ...current };
-  for (const key of ['client_id', 'board_id', 'contact_name_id', 'billing_profile_id', 'assigned_to'] as const) {
+  for (const key of ['client_id', 'board_id', 'contact_name_id', 'billing_profile_id', 'assigned_to', 'assigned_team_id'] as const) {
     if (proposed[key] !== undefined) next[key] = proposed[key] as never;
   }
   const record = toTicketAuthorizationRecord(next as Partial<ITicket>);
   const postImage = { ...evaluation, record };
   const governed = resolveAppliedBuiltinResolvers(postImage).length > 0;
   const contactChanged = next.contact_name_id !== current.contact_name_id;
-  const scopeChanged = next.client_id !== current.client_id
+  const placementChanged = next.client_id !== current.client_id
     || next.board_id !== current.board_id || next.assigned_to !== current.assigned_to;
+  const scopeChanged = placementChanged || next.assigned_team_id !== current.assigned_team_id;
   if (!governed && !(lock && (scopeChanged || contactChanged))) return;
   const decision = await context.authorizationKernel.authorizeMutation(postImage);
   let allowed = decision.allowed;
-  if (allowed && lock && scopeChanged) {
+  if (allowed && lock && requireCreateScope && placementChanged) {
     allowed = (await context.authorizationKernel.authorizeMutation({
       ...postImage, resource: { type: 'ticket', action: 'create' },
     })).allowed;
@@ -607,7 +609,7 @@ export async function authorizeTicketRecordMutation(input: {
         throw new Error('Permission denied: Cannot update ticket');
       }
       if (action === 'update' && input.proposed) {
-        await assertProposedPlacementAllowed(trx, tenant, user, context, evaluation, ticket, input.proposed, true);
+        await assertProposedPlacementAllowed(trx, tenant, user, context, evaluation, ticket, input.proposed, { lock: true });
       }
       if ('kernel' in principal && user.user_id === principal.subject.userId) {
         if (!(await principal.kernel.authorizeResource({
@@ -627,7 +629,30 @@ export async function authorizeTicketRecordMutation(input: {
   }
 }
 
-export type TicketCandidate = TicketProposedPlacement & Pick<Partial<ITicket>, 'entered_by' | 'assigned_team_id'>;
+/**
+ * Evaluate an assignment resolved after the mutation gate has locked the ticket.
+ * The caller must pass that row and keep the same transaction through the write.
+ */
+export async function authorizeResolvedTicketAssignment(input: {
+  trx: Knex.Transaction;
+  tenant: string;
+  user: SubjectUserInput;
+  viaPrincipalUserId?: string | null;
+  lockedTicket: LockedTicketRow;
+  assignedTo: string;
+  teamId: string;
+}): Promise<void> {
+  const { trx, tenant, user, viaPrincipalUserId, lockedTicket, assignedTo, teamId } = input;
+  if (!trx.isTransaction) throw new Error('Ticket assignment authorization requires a transaction');
+  for (const entry of await lockedTicketContexts(trx, tenant, user, viaPrincipalUserId)) {
+    await assertProposedPlacementAllowed(
+      trx, tenant, entry.user, entry.context, ticketEvaluation(trx, entry.context, 'update', lockedTicket),
+      lockedTicket, { assigned_to: assignedTo, assigned_team_id: teamId }, { lock: true, requireCreateScope: false },
+    );
+  }
+}
+
+export type TicketCandidate = TicketProposedPlacement & Pick<Partial<ITicket>, 'entered_by'>;
 
 /** Judge the candidate before the caller inserts it in the same transaction. */
 export async function authorizeTicketRecordCandidate(input: {
@@ -637,6 +662,8 @@ export async function authorizeTicketRecordCandidate(input: {
   viaPrincipalUserId?: string | null;
   candidate: TicketCandidate;
   requireCreatePermission?: boolean;
+  /** Set only when a server-side default supplied the resolved billing profile. */
+  inheritedBillingProfile?: boolean;
 }): Promise<void> {
   const { trx, tenant, user, viaPrincipalUserId, candidate } = input;
   if (!trx.isTransaction) throw new Error('Ticket creation authorization requires a transaction');
@@ -674,7 +701,7 @@ export async function authorizeTicketRecordCandidate(input: {
       const profile = await tenantScopedTable(trx, tenant, 'client_billing_profiles')
         .where({ billing_profile_id: candidate.billing_profile_id }).forShare().first('client_id');
       if (!profile || !candidate.client_id || profile.client_id !== candidate.client_id
-        || !(await hasPermission(entry.user, 'billing', 'update', trx, { lock: true }))) {
+        || (!input.inheritedBillingProfile && !(await hasPermission(entry.user, 'billing', 'update', trx, { lock: true })))) {
         throw new Error('Permission denied: Cannot set ticket billing profile');
       }
     }

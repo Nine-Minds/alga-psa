@@ -26,9 +26,13 @@ describe('REST ticket mutation authorization parity', () => {
 
   it('checks the proposed create inside the transaction before inserting', () => {
     const create = method(service, 'createTicket')!;
-    expect(create.indexOf('authorizeTicketRecordCandidate')).toBeGreaterThan(create.indexOf('withTransaction(knex'));
-    expect(create.indexOf('TicketModel.createTicketWithRetry')).toBeGreaterThan(create.indexOf('authorizeTicketRecordCandidate'));
-    expect(create).toContain('viaPrincipalUserId: context.viaPrincipalUserId');
+    const authorize = method(service, 'authorizeCreateCandidate');
+    expect(create.indexOf('this.authorizeCreateCandidate(trx,')).toBeGreaterThan(create.indexOf('withTransaction(knex'));
+    expect(create.indexOf('TicketModel.createTicketWithRetry')).toBeGreaterThan(create.indexOf('this.authorizeCreateCandidate(trx,'));
+    expect(authorize).toContain('authorizeTicketRecordCandidate({');
+    expect(authorize).toContain('viaPrincipalUserId: context.viaPrincipalUserId');
+    expect(method(controller, 'createFromAsset')).toContain('this.ticketService.createFromAsset(');
+    expect(method(service, 'createFromAsset')).toMatch(/authorizeCandidate: \(candidate\) => this\.authorizeCreateCandidate\(\s*trx, context, candidate,/);
   });
 
   it('documents the shared context, lock order and trusted admissions', () => {

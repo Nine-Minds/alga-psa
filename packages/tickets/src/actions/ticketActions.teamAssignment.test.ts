@@ -128,6 +128,7 @@ vi.mock('../lib/ticketRecordAuthorization', async (original) => ({
   authorizeTicketRecordMutation: async ({ trx, ticketId }: any) =>
     trx('tickets').where({ ticket_id: ticketId }).forUpdate().first(),
   authorizeTicketRecordCandidate: vi.fn(),
+  authorizeResolvedTicketAssignment: vi.fn(),
 }));
 vi.mock('../lib/ticketFieldReferences', async importOriginal => ({
   ...await importOriginal<typeof import('../lib/ticketFieldReferences')>(),
@@ -175,6 +176,7 @@ import { releaseSeatTicketOnMove as releaseSeatTicketOnMoveCore } from '../../..
 import { recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { assertTicketCreateAllowed } from '../lib/ticketCreateAuthorization';
+import { authorizeResolvedTicketAssignment } from '../lib/ticketRecordAuthorization';
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -378,6 +380,10 @@ describe('ordinary assignment publication after commit', () => {
     Object.assign(state.rows.tickets[0], { master_ticket_id: null, assigned_to: previous });
     await expect(assignTeamToTicket(ticketId, teamId)).resolves.toBeUndefined();
 
+    expect(authorizeResolvedTicketAssignment).toHaveBeenCalledWith(expect.objectContaining({
+      trx, tenant, teamId, assignedTo: principal,
+      lockedTicket: expect.objectContaining({ ticket_id: ticketId, assigned_to: previous }),
+    }));
     expect(state.eventsBeforeCommit).toEqual([]);
     expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toEqual([
       expect.objectContaining({ payload: expect.objectContaining({
