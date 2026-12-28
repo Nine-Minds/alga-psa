@@ -87,9 +87,10 @@ function queueConversationMessageEvent(
 /** The direct internal publisher. Its transaction (or savepoint) owns the operation claim,
  * named thread, message and workflow intent. The draft engine supplies its already-locked
  * revision; direct posts omit it. It bypasses native ticket comment processing. */
-export async function publishConversationMessage(
+async function writeConversationMessage(
   db: Knex | Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
-  input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null = null,
+  input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null,
+  purpose: 'post' | 'ai_question' | 'ai_answer',
 ): Promise<ConversationMessagePublication> {
   const { operationId, content } = input ?? {};
   if (!isConversationUuid(operationId) || typeof content !== 'string' || !content.trim() ||
@@ -116,10 +117,11 @@ export async function publishConversationMessage(
     const conversation = await requireInternalDestination();
     const { tenant, ownerType, ownerId, audience } = conversation;
     const authorId = actor.userId.toLowerCase();
-    const authorType = 'internal';
+    const authorType = purpose === 'ai_answer' ? 'ai' : 'internal';
     const parentId = parentCommentId?.toLowerCase() ?? null;
     const requestHash = createHash('sha256').update(JSON.stringify([
       tenant, authorId, ownerType, ownerId, conversation.conversationId, conversation.kind, audience, parentId, content,
+      ...(purpose === 'post' ? [] : [purpose]),
     ])).digest('hex');
 
     const scoped = tenantDb(trx, tenant);
@@ -147,7 +149,7 @@ export async function publishConversationMessage(
     }
 
     const threadId = parentId === null ? randomUUID() : await resolveReplyThread(trx, conversation, parentId);
-    await assertMentionsReadable(trx, conversation, content);
+    if (authorType === 'internal') await assertMentionsReadable(trx, conversation, content);
 
     if (parentId === null) {
       await scoped.table('comment_threads').insert({
@@ -159,7 +161,7 @@ export async function publishConversationMessage(
 
     await scoped.table('comments').insert({
       tenant, comment_id: commentId, thread_id: threadId, ticket_id: ownerId, parent_comment_id: parentId,
-      user_id: authorId, author_type: authorType, note: content, is_internal: true, is_resolution: false,
+      user_id: authorType === 'internal' ? authorId : null, author_type: authorType, note: content, is_internal: true, is_resolution: false,
       publish_state: 'published',
       created_at: now, updated_at: now, published_at: now,
     });
@@ -195,12 +197,33 @@ export async function publishConversationMessage(
       });
     // The last write: it locks the conversation row until commit.
     await recordConversationMessageAttention(trx, {
-      tenant, conversationId: conversation.conversationId, commentId, origin: 'internal_post',
-      authorUserId: authorId, occurredAt: now,
+      tenant, conversationId: conversation.conversationId, commentId, origin: authorType === 'ai' ? 'ai' : 'internal_post',
+      authorUserId: authorType === 'internal' ? authorId : null, occurredAt: now,
     });
     queueConversationMessageEvent(trx, outer, { tenant, operationId, commentId });
     return { commentId, threadId };
   };
 
   return outer ? withSavepoint(outer, write) : withTransaction(db, write);
+}
+
+export function publishConversationMessage(
+  db: Knex | Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
+  input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null = null,
+): Promise<ConversationMessagePublication> {
+  return writeConversationMessage(db, actor, owner, conversationId, input, parentCommentId, draftRevision, 'post');
+}
+
+/** Trusted server writer for an AI exchange. The caller must authorize the model
+ * output in this transaction. The receipt records the requester; the reply has
+ * AI authorship and no user identity. */
+export function publishConversationAiExchange(
+  trx: Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
+  question: PostConversationMessageInput, answer: PostConversationMessageInput,
+): Promise<{ question: ConversationMessagePublication; answer: ConversationMessagePublication }> {
+  return withSavepoint(trx, async exchange => {
+    const asked = await writeConversationMessage(exchange, actor, owner, conversationId, question, null, null, 'ai_question');
+    const answered = await writeConversationMessage(exchange, actor, owner, conversationId, answer, asked.commentId, null, 'ai_answer');
+    return { question: asked, answer: answered };
+  });
 }

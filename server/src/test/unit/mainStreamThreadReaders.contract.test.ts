@@ -190,7 +190,7 @@ const CONVERSATION_AWARE_READERS: Allowance[] = [
   },
   {
     file: 'ee/server/src/lib/conversationAi/context.ts',
-    scope: 'loadConversationAiContext',
+    scope: 'readConversationAiSources',
     reads: 3,
     guards: 0,
     reason: 'Reads published ticket-local source candidates and admits text through asker and destination audience checks.',

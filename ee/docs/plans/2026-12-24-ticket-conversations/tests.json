@@ -270,6 +270,12 @@
     "id": "T028",
     "description": "Local AI provider: ask and get an attributed answer with no email; synthesize a long source in full or refuse; late output does not overwrite edits; AI unavailable hides only AI",
     "implemented": false,
+    "coverage": {
+      "S35": "Server-side Ask AI tested with a local provider, including source admission, attributed publication, attention and failure handling.",
+      "S36": "Composer controls and availability UI remain.",
+      "S37": "Full-source synthesis or refusal remains.",
+      "S38": "Destination and late-result overwrite protection remain."
+    },
     "featureIds": [
       "F074",
       "F075",
