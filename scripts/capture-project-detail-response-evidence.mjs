@@ -43,7 +43,7 @@ export function summarizeResponse(body, contentType, markers) {
         if (value === expected) shape.matches.add(marker + ' at ' + path);
       }
     } else if (Array.isArray(value)) {
-      for (const item of value) visit(item, path + '[]', shape);
+      value.forEach((item, index) => visit(item, `${path}[${index}]`, shape));
     } else if (value && typeof value === 'object') {
       for (const [key, item] of Object.entries(value)) {
         const child = path + '.' + (safeKeys.has(key) ? key : '*');
@@ -77,7 +77,10 @@ async function capture() {
     help: { type: 'boolean' },
   } });
   if (values.help) {
-    console.log(`PROJECT_ID=… PROJECT_NAME=… CLIENT_ID=… CLIENT_NAME=… [CONTACT_ID=… CONTACT_NAME=…]
+    console.log(`From the Seattle workspace checkout, install the Playwright Chromium browser
+as the review user with \`npx playwright install chromium\` before the first capture.
+
+PROJECT_ID=… PROJECT_NAME=… CLIENT_ID=… CLIENT_NAME=… [CONTACT_ID=… CONTACT_NAME=…]
 node scripts/capture-project-detail-response-evidence.mjs --origin URL --revision SHA --policy disabled|enabled
 Optional flags: --build-dir DIR --status-file FILE --storage-state FILE --settle-ms 2500
 With no storage state, sign in as QA in the browser and press Enter in the terminal.
@@ -85,9 +88,9 @@ Use the guest fixture IDs and names, including CONTACT_ID and CONTACT_NAME when 
 Run once with QA's assignment disabled and once with it enabled, then restore disabled.
 The policy flag labels the evidence. Change and verify the assignment in the app.
 Redirect stdout to separate JSON evidence files outside the checkout. Keep any storage state private.
-Review client marker hits by stage and resolved action. A directory row can carry a
-contact/client pair. Check the matching project rows for a client or contact join key
-before deciding whether that pair exposes the project relationship.
+Review client marker hits by stage and resolved action. Array indices identify records
+within each response. Check whether a client marker shares the fixture project's row,
+or whether a directory contact/client pair shares a contact join key with that project.
 Use the manifest from the same served build to investigate any unresolved action.`);
     return;
   }
