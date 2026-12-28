@@ -806,9 +806,53 @@ async function workflowDetailResponse(tx: TenantTxContext, quote: Record<string,
   return record ? toQuoteDetailSummary(record) : null;
 }
 
-async function workflowSummaryResponse(tx: TenantTxContext, quote: Record<string, unknown>) {
-  const record = await projectWorkflowQuote(tx, quote);
-  return record ? toQuoteSummary(record) : null;
+async function projectQuoteTransitionResponse(
+  tx: TenantTxContext,
+  quote: Record<string, unknown>,
+  previousStatus: string | null,
+) {
+  const authorize = await createQuoteReadAuthorizer(tx.trx, tx.tenantId, tx.actorUserId);
+  const projection = await authorize(quote);
+  const projectedStatus = projection?.record.status;
+  return {
+    projection,
+    previous_status: projectedStatus != null && projection?.policy.readable('previous_status', QUOTE_RECORD_SOURCE)
+      ? previousStatus : null,
+    new_status: projectedStatus != null && projection?.policy.readable('new_status', QUOTE_RECORD_SOURCE)
+      ? String(projectedStatus) : null,
+  };
+}
+
+async function workflowApprovalResponse(
+  tx: TenantTxContext, quote: Record<string, unknown>, previousStatus: string | null, noOp: boolean,
+) {
+  const { projection, ...statuses } = await projectQuoteTransitionResponse(tx, quote, previousStatus);
+  return {
+    quote: projection ? toQuoteDetailSummary(projection.record) : null,
+    ...statuses,
+    no_op: noOp,
+  };
+}
+
+async function workflowSendResponse(
+  tx: TenantTxContext, quote: Record<string, unknown>, previousStatus: string | null, noOp: boolean,
+  delivery: { recipients: string[]; emailSent: boolean; messageId: string | null },
+) {
+  const { projection, ...statuses } = await projectQuoteTransitionResponse(tx, quote, previousStatus);
+  const canRead = (field: string) => projection?.policy.readable(field, QUOTE_RECORD_SOURCE) === true;
+  // Delivery results depend on recipients inferred from the quote's client and contact.
+  const canReadRecipients = ['recipients', 'client_id', 'contact_id', 'clients.billing_email', 'contacts.email']
+    .every(canRead);
+  const canReadDelivery = canReadRecipients && canRead('email_sent');
+  return {
+    quote: projection ? toQuoteSummary(projection.record) : null,
+    ...statuses,
+    sent_at: asIsoString(projection?.record.sent_at),
+    recipients: canReadRecipients ? delivery.recipients : [],
+    email_sent: canReadDelivery && delivery.emailSent,
+    message_id: canReadDelivery && canRead('message_id') ? delivery.messageId : null,
+    no_op: noOp,
+  };
 }
 
 async function workflowConversionResponse(tx: TenantTxContext, record: Record<string, unknown>, noOp: boolean) {
@@ -1920,12 +1964,7 @@ export function registerCrmActions(): void {
 
         const previousStatus = quote.status == null ? null : String(quote.status);
         if (previousStatus === 'pending_approval' && input.no_op_if_already_pending) {
-          return {
-            quote: await workflowDetailResponse(tx, quote),
-            previous_status: previousStatus,
-            new_status: previousStatus,
-            no_op: true,
-          };
+          return workflowApprovalResponse(tx, quote, previousStatus, true);
         }
 
         if (previousStatus !== 'draft') {
@@ -1965,12 +2004,7 @@ export function registerCrmActions(): void {
           },
         });
 
-        return {
-          quote: await workflowDetailResponse(tx, updatedQuote as any),
-          previous_status: previousStatus,
-          new_status: updatedQuote.status == null ? null : String(updatedQuote.status),
-          no_op: false,
-        };
+        return workflowApprovalResponse(tx, { ...updatedQuote }, previousStatus, false);
       }),
   });
 
@@ -2853,7 +2887,6 @@ export function registerCrmActions(): void {
             });
           }
 
-          const summary = await workflowSummaryResponse(tx, quote);
           await writeRunAudit(ctx, tx, {
             operation: 'workflow_action:crm.send_quote',
             changedData: {
@@ -2869,16 +2902,9 @@ export function registerCrmActions(): void {
             },
           });
 
-          return {
-            quote: summary,
-            previous_status: summary?.status ?? null,
-            new_status: summary?.status ?? null,
-            sent_at: summary ? asIsoString(quote.sent_at) : null,
-            recipients: [],
-            email_sent: false,
-            message_id: null,
-            no_op: true,
-          };
+          return workflowSendResponse(tx, quote, previousStatus, true, {
+            recipients: [], emailSent: false, messageId: null,
+          });
         }
 
         await generatePendingQuotePreviews(tx.trx, tx.tenantId, input.quote_id,
@@ -2939,17 +2965,9 @@ export function registerCrmActions(): void {
           },
         });
 
-        const summary = await workflowSummaryResponse(tx, updatedQuote as unknown as Record<string, unknown>);
-        return {
-          quote: summary,
-          previous_status: summary ? previousStatus : null,
-          new_status: summary?.status ?? null,
-          sent_at: summary ? sentAt : null,
-          recipients: summary ? recipients : [],
-          email_sent: Boolean(summary && emailSent),
-          message_id: summary ? messageId : null,
-          no_op: false,
-        };
+        return workflowSendResponse(tx, { ...updatedQuote }, previousStatus, false, {
+          recipients, emailSent, messageId,
+        });
       }),
   });
 }

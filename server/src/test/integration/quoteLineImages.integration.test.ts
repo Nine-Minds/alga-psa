@@ -541,9 +541,56 @@ describe('what a client sees', () => {
     actAs('otherPortal');
     expect(await portal.getClientQuoteImages(quoteId)).toHaveProperty('actionError');
     expect(await portal.getClientQuoteImages(randomUUID())).toHaveProperty('actionError');
-    await t('user_roles').where({ user_id: portalId }).del();
+    const portalRoles = await t('user_roles').where({ user_id: portalId }).del().returning('*');
+    try {
+      actAs('portal');
+      expect(await portal.getClientQuoteImages(quoteId)).toHaveProperty('permissionError');
+    } finally {
+      await t('user_roles').insert(portalRoles);
+    }
+  });
+
+  it.each(['accept', 'reject'] as const)('keeps portal content and pictures after a portal %s decision', async (action) => {
+    const { quoteId, lineId, fileId } = await quoteWithPicture();
+    const [location] = await t('client_locations').insert({
+      tenant: ref.tenant, location_id: randomUUID(), client_id: clientId, location_name: 'Original site',
+      address_line1: 'Original address', city: 'Albany', country_code: 'US', country_name: 'United States',
+    }).returning('location_id');
+    await t('quote_items').where({ quote_item_id: lineId }).update({ location_id: location.location_id });
+    await send(quoteId);
     actAs('portal');
-    expect(await portal.getClientQuoteImages(quoteId)).toHaveProperty('permissionError');
+    const liveImages = await portal.getClientQuoteImages(quoteId) as Record<string, string>;
+    expect(liveImages[lineId]).toMatch(/^data:image\/jpeg;base64,/);
+    const result = action === 'accept'
+      ? await portal.acceptClientQuote(quoteId)
+      : await portal.rejectClientQuote(quoteId, 'Decision-time comment');
+    const status = action === 'accept' ? 'accepted' : 'rejected';
+    expect(result).toMatchObject({ status });
+    const before = await portal.getClientQuoteById(quoteId);
+    const images = await portal.getClientQuoteImages(quoteId);
+    expect(images).toEqual({ 'item-0': liveImages[lineId] });
+    expect(before).toMatchObject({
+      title: 'Network', quote_items: [{ description: 'Core switch' }],
+      snapshotLocations: [{ address_line1: 'Original address' }],
+      rejection_reason: action === 'reject' ? 'Decision-time comment' : null,
+    });
+
+    await t('client_locations').where({ location_id: location.location_id }).update({ address_line1: 'Updated address' });
+    await t('quotes').where({ quote_id: quoteId }).update({ title: 'Updated title', tax: 999, rejection_reason: 'Updated comment' });
+    await t('quote_items').where({ quote_item_id: lineId }).update({
+      description: 'Updated line', image_file_id: null, image_document_id: null,
+    });
+    expect(await portal.getClientQuoteById(quoteId)).toEqual(before);
+    expect(await portal.getClientQuoteImages(quoteId)).toEqual(images);
+    expect(JSON.stringify({ before, images })).not.toContain(fileId);
+    if (action === 'accept') {
+      await t('quotes').where({ quote_id: quoteId }).update({ status: 'converted' });
+      expect(await portal.getClientQuoteById(quoteId)).toEqual({ ...before, status: 'converted' });
+      expect(await portal.getClientQuoteImages(quoteId)).toEqual(images);
+    }
+    actAs('otherPortal');
+    expect(await portal.getClientQuoteById(quoteId)).toHaveProperty('actionError');
+    expect(await portal.getClientQuoteImages(quoteId)).toHaveProperty('actionError');
   });
 
   it('the layout preview of a quote carries the same pictures as its PDF', async () => {

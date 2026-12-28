@@ -29,7 +29,7 @@
   },
   {
     "id": "T004",
-    "description": "getQuoteForRendering / fetchQuoteItemLocations does not return another client's location name or address even if a foreign location_id is already stored on an item",
+    "description": "getQuoteForRendering / fetchQuoteItemLocations does not return another client's location name or address even if a foreign location_id is already stored on an item. Foreign locations cannot change portal preview, decision snapshot totals or workflow recalculation tax.",
     "implemented": true,
     "featureIds": [
       "F002",
@@ -47,7 +47,7 @@
   },
   {
     "id": "T006",
-    "description": "Every REST quote mutation response (archive, update, create, approve, send, resend, cancel, submit, request-changes, revision, item add/update/reorder, convert) hides fields named in the caller's redactedFields (e.g. internal_notes) and returns no body when the post-mutation read decision is denied",
+    "description": "Every REST quote mutation response (archive, update, create, approve, send, resend, cancel, submit, request-changes, revision, item add/update/reorder, convert) hides fields named in the caller's redactedFields (e.g. internal_notes) and returns no body when the post-mutation read decision is denied. Workflow approval and delivery responses project all status and timestamp aliases on transitions and repeats.",
     "implemented": true,
     "featureIds": [
       "F004",
@@ -84,7 +84,7 @@
   },
   {
     "id": "T010",
-    "description": "DB-backed integration: after a link or portal acceptance, editing client_locations, quote items or tax does not change the accepted public view or signed PDF; the decision row carries snapshot id and hash; a sent (undecided) quote still shows the live view and fingerprint mismatch yields 'changed'",
+    "description": "DB-backed integration: after a link or portal acceptance, editing client_locations, quote items or tax does not change the accepted public view or signed PDF; the decision row carries snapshot id and hash; a sent (undecided) quote still shows the live view and fingerprint mismatch yields 'changed'. Portal details, locations and pictures remain snapshot-backed after acceptance, rejection and conversion. Legacy reads remain live and invalid snapshots fail closed.",
     "implemented": true,
     "featureIds": [
       "F008",

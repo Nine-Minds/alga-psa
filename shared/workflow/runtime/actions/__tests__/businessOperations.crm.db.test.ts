@@ -1942,6 +1942,102 @@ describe('crm workflow runtime DB-backed action handlers', () => {
     }
   });
 
+  const lifecycleOutputs = [
+    { action: 'crm.submit_quote_for_approval', status: 'pending_approval', repeat: false },
+    { action: 'crm.submit_quote_for_approval', status: 'pending_approval', repeat: true },
+    { action: 'crm.send_quote', status: 'sent', repeat: false },
+    { action: 'crm.send_quote', status: 'sent', repeat: true },
+  ] as const;
+
+  describe.each(lifecycleOutputs)('$action (repeat=$repeat)', ({ action, status, repeat }) => {
+    const sending = action === 'crm.send_quote';
+    const cases = [
+      { access: 'denied', redactedFields: [] },
+      { access: 'unrestricted', redactedFields: [] },
+      { access: 'status redacted', redactedFields: ['status'] },
+      ...(sending ? [
+        { access: 'timestamp redacted', redactedFields: ['sent_at'] },
+        { access: 'status and timestamp redacted', redactedFields: ['status', 'sent_at'] },
+        { access: 'client redacted', redactedFields: ['client_id'] },
+        { access: 'billing email redacted', redactedFields: ['clients.billing_email'] },
+      ] : []),
+    ];
+    it.each(cases)('projects the entire response with $access', async ({ access, redactedFields }) => {
+      const { tenantId, actorUserId } = runtimeState;
+      const clientId = await createClient(db, tenantId, 'Projection client');
+      if (sending) {
+        await tenantTable(db, tenantId, 'clients').where({ client_id: clientId })
+          .update({ billing_email: 'billing@example.test' });
+      }
+      const initialStatus = repeat ? status : 'draft';
+      const quoteId = await createQuote(db, { tenantId, actorUserId, clientId, status: initialStatus });
+      const quoteQuery = tenantTable(db, tenantId, 'quotes').where({ quote_id: quoteId });
+      if (sending && repeat) await quoteQuery.clone().update({ sent_at: '2026-12-01T12:00:00Z' });
+
+      if (access === 'denied') {
+        // The actual update bundle still admits the operation. The output authorizer
+        // separately requires the billing read permission.
+        runtimeState.deniedPermissions.add('billing:read');
+      } else if (redactedFields.length) {
+        const bundleId = uuidv4();
+        const revisionId = uuidv4();
+        const bundles = tenantTable(db, tenantId, 'authorization_bundles');
+        await bundles.clone().insert({
+          tenant: tenantId, bundle_id: bundleId, bundle_key: 'quote-lifecycle-output', name: 'Quote lifecycle output',
+          is_system: false, status: 'active',
+        });
+        await tenantTable(db, tenantId, 'authorization_bundle_revisions').insert({
+          tenant: tenantId, revision_id: revisionId, bundle_id: bundleId, revision_number: 1, lifecycle_state: 'published',
+        });
+        await bundles.clone().where({ bundle_id: bundleId }).update({ published_revision_id: revisionId });
+        await tenantTable(db, tenantId, 'authorization_bundle_rules').insert({
+          tenant: tenantId, bundle_id: bundleId, revision_id: revisionId, resource_type: 'billing', action: 'read',
+          template_key: 'selected_clients', effect: 'narrow', position: 0,
+          config: JSON.stringify({ selectedClientIds: [clientId], redactedFields }),
+        });
+        await tenantTable(db, tenantId, 'authorization_bundle_assignments').insert({
+          tenant: tenantId, bundle_id: bundleId, target_type: 'user', target_id: actorUserId, status: 'active',
+        });
+      }
+
+      const result = await invokeAction(action, {
+        quote_id: quoteId,
+        ...(sending
+          ? { no_op_if_already_sent: true, email_addresses: ['delivery@example.test'] }
+          : { no_op_if_already_pending: true }),
+      });
+      const row = await quoteQuery.first();
+      expect(row.status).toBe(status);
+      const statusReadable = access !== 'denied' && !redactedFields.includes('status');
+      const summary = {
+        quote_id: quoteId, quote_number: row.quote_number, status: statusReadable ? status : null,
+        client_id: redactedFields.includes('client_id') ? null : clientId, title: 'Workflow Quote',
+      };
+      const date = (value: Date | string | null) => value == null ? null : new Date(value).toISOString();
+      const returnedDelivery = access !== 'denied' && !repeat
+        && !redactedFields.some((field) => field === 'client_id' || field === 'clients.billing_email');
+      const expected = {
+        quote: access === 'denied' ? null : sending ? summary : {
+          ...summary, contact_id: null,
+          quote_date: date(row.quote_date), valid_until: date(row.valid_until), currency_code: 'USD',
+          subtotal: 10000, discount_total: 0, tax: 0, total_amount: 10000,
+          sent_at: null, converted_contract_id: null, converted_invoice_id: null, is_template: false,
+        },
+        previous_status: statusReadable ? initialStatus : null,
+        new_status: statusReadable ? status : null,
+        no_op: repeat,
+        ...(sending ? {
+          sent_at: access !== 'denied' && !redactedFields.includes('sent_at') ? date(row.sent_at) : null,
+          recipients: returnedDelivery ? ['delivery@example.test', 'billing@example.test'] : [],
+          email_sent: returnedDelivery,
+          message_id: returnedDelivery ? 'msg-test-1' : null,
+        } : {}),
+      };
+      expect(JSON.parse(JSON.stringify(result))).toEqual(expected);
+      expect(getAction(action).outputSchema.parse(result)).toEqual(expected);
+    });
+  });
+
   it('T010/T011: crm.send_quote sends eligible quotes, writes activity/audit, and rejects ineligible cases', async () => {
     const clientId = await createClient(db, runtimeState.tenantId, 'Quote Client');
     const contactId = await createContact(db, runtimeState.tenantId, clientId, 'Quote Contact');

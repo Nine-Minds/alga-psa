@@ -623,6 +623,65 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     }
   });
 
+  it.each(['portal decision', 'workflow recalculation'])('T004 uses only the quote client’s locations for %s tax', async (path) => {
+    const { resolveQuoteItemTaxesIfIncluded } = await import('@alga-psa/billing/services');
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const otherClientId = await addClient(tenantId);
+    const contactId = await addContact(tenantId, clientId);
+    const user = await addUser(tenantId, { permissions: [['billing', 'read']], userType: 'client', contactId });
+    const regions = { 'US-MN': 5, 'US-NY': 10, 'US-CA': 20 };
+    for (const [region_code, tax_percentage] of Object.entries(regions)) {
+      await tt(tenantId, 'tax_regions').insert({ tenant: tenantId, region_code, region_name: region_code, is_active: true });
+      await tt(tenantId, 'tax_rates').insert({
+        tenant: tenantId, tax_rate_id: uuidv4(), region_code, description: region_code,
+        tax_percentage, start_date: '2025-01-01', is_active: true,
+      });
+    }
+    await tt(tenantId, 'clients').where({ client_id: clientId }).update({ region_code: 'US-MN' });
+    const [local, foreign] = await tt(tenantId, 'client_locations').insert([
+      {
+        tenant: tenantId, location_id: uuidv4(), client_id: clientId, location_name: 'Local',
+        address_line1: 'Local address', city: 'Albany', country_code: 'US', country_name: 'United States', region_code: 'US-NY',
+      },
+      {
+        tenant: tenantId, location_id: uuidv4(), client_id: otherClientId, location_name: 'Foreign',
+        address_line1: 'Foreign address', city: 'Sacramento', country_code: 'US', country_name: 'United States', region_code: 'US-CA',
+      },
+    ]).returning('location_id');
+    const { quoteId, required, optional } = await addQuote(tenantId, clientId, path === 'portal decision' ? 'sent' : 'draft');
+    await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ quote_date: '2026-12-01' });
+    // Seed historical data directly so authoring validation cannot mask a bad tax lookup.
+    await tt(tenantId, 'quote_items').where({ quote_item_id: required }).update({
+      location_id: foreign.location_id, is_taxable: true, tax_region: null,
+    });
+    await tt(tenantId, 'quote_items').where({ quote_item_id: optional }).update({
+      location_id: local.location_id, is_taxable: true, tax_region: null,
+    });
+    if (path === 'workflow recalculation') {
+      const { Quote: WorkerQuote } = await import('@shared/workflow/runtime/actions/businessOperations/crmWorkerDal');
+      const recalculated = await WorkerQuote.update(db, tenantId, quoteId, { title: 'Updated by workflow' });
+      expect([Number(recalculated.tax), Number(recalculated.total_amount)]).toEqual([1250, 21250]);
+      await WorkerQuote.update(db, tenantId, quoteId, { status: 'sent' });
+    }
+
+    const preview = await resolveQuoteItemTaxesIfIncluded(db, tenantId, quoteId);
+    expect(preview.get(required)).toEqual({ taxAmount: 750, taxPercentage: 5 });
+    expect(preview.get(optional)).toEqual({ taxAmount: 500, taxPercentage: 10 });
+
+    expect(await decide({
+      tenantId, quoteId, action: 'accept', actor: { kind: 'portal_user', userId: user.user_id },
+      selections: { selectedOptionalQuoteItemIds: [optional] },
+    })).toMatchObject({ status: 'decided', quote: { status: 'accepted' } });
+    const row = await quoteRow(tenantId, quoteId);
+    expect([Number(row.tax), Number(row.total_amount)]).toEqual([1250, 21250]);
+    const lines = await tt(tenantId, 'quote_items').where({ quote_id: quoteId }).orderBy('display_order');
+    expect(lines.map((line) => [line.tax_region, Number(line.tax_amount)])).toEqual([['US-MN', 750], ['US-NY', 500]]);
+    const [decision] = await decisions(tenantId, quoteId);
+    expect(Number(decision.snapshot_content.view.quote.tax)).toBe(1250);
+    expect(Number(decision.snapshot_content.view.quote.total_amount)).toBe(21250);
+  });
+
   it('T011 freezes accepted quote and item amounts after tax settings change', async () => {
     const { markQuoteAccepted, updateQuote, cancelQuote } = await import('@alga-psa/billing/actions/quoteActions');
     const { Quote } = await import('@alga-psa/billing/models');

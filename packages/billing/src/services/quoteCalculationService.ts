@@ -310,8 +310,9 @@ async function resolveQuoteRowTaxes(
     )
   );
   const locationRegionMap = new Map<string, string | null>();
-  if (distinctLocationIds.length > 0) {
+  if (quote.client_id && distinctLocationIds.length > 0) {
     const locationRows = await db.table('client_locations')
+      .where({ client_id: quote.client_id })
       .whereIn('location_id', distinctLocationIds)
       .select('location_id', 'region_code');
     for (const row of locationRows) {

@@ -48,13 +48,17 @@ export async function captureQuoteDecisionSnapshot(
 
 export async function loadQuoteDecisionSnapshot(
   conn: Knex | Knex.Transaction, tenant: string, quoteId: string,
-): Promise<{ kind: 'legacy' } | { kind: 'snapshot'; content: QuoteDecisionSnapshot }> {
+): Promise<{ kind: 'legacy' } | { kind: 'snapshot'; content: QuoteDecisionSnapshot; rejectionReason: string | null }> {
   const row = await tenantDb(conn, tenant).table('quote_decisions').where({ quote_id: quoteId })
     .orderBy('decided_at', 'desc').orderBy('decision_id', 'desc')
-    .first('snapshot_id', 'snapshot_version', 'snapshot_content', 'snapshot_hash');
+    .first('snapshot_id', 'snapshot_version', 'snapshot_content', 'snapshot_hash', 'decision', 'comment');
   if (!row?.snapshot_id) return { kind: 'legacy' };
   if (row.snapshot_version !== 1 || !row.snapshot_content || hashSnapshot(row.snapshot_content) !== row.snapshot_hash) {
     throw new Error('Quote decision snapshot is invalid');
   }
-  return { kind: 'snapshot', content: row.snapshot_content };
+  return {
+    kind: 'snapshot',
+    content: row.snapshot_content,
+    rejectionReason: row.decision === 'rejected' ? row.comment ?? null : null,
+  };
 }

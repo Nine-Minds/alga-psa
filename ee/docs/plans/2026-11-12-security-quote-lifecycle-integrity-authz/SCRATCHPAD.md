@@ -154,3 +154,95 @@ The follow-up passed 122 unit and component tests, 135 PostgreSQL integration te
 F002 and F023 use the same tenant and client ownership boundary for conversion preview labels as for quote rendering. Billing and workflow previews share the location lookup. Historical foreign references and quotes without a client have null location labels. Locations owned by the quote client retain their names and address fallback.
 
 The T004 regressions in `quoteDecisionService.integration.test.ts` and `quoteApiContract2902.integration.test.ts` exercise the action, workflow builder and REST controller against real quote and location rows. Both integration suites passed all 48 tests. The preview and projection unit suites passed all 33 tests. Billing typechecking and the workflow worker build also passed.
+
+## Quote lifecycle repair after `900fa8acaa`
+
+The portal authenticates the viewer and checks tenant, client and quote visibility before loading the decision snapshot. The current lifecycle status comes from the authorized quote. Decision-time content, location groups, totals and pictures come from the verified snapshot. The rejection comment comes from the decision audit row. The portal maps snapshot line and location references to its existing display keys. Sent quotes keep live optional-item selection, and decisions with no snapshot retain the legacy live view. A stored snapshot that fails validation causes the detail and image reads to fail.
+
+The billing tax resolver and the workflow worker's draft recalculation both scope item location resolution by tenant and client. A foreign location reference with no item tax override falls back to the same client or tenant defaults as a missing location. The existing `tax_region` column has no provenance marker. Values already written into that column are still honored as overrides, so this repair cannot distinguish an old calculated value from an intentional override.
+
+Workflow submit and send use one read projection of the resulting quote for both the nested object and the response fields derived from it. A denied read leaves the schema's null and empty values and the `no_op` acknowledgement. A redacted status suppresses both status aliases. A redacted timestamp suppresses `sent_at` independently. Delivery response metadata respects redactions on recipient sources. The workflow still records the actual change in its activity, audit and lifecycle events.
+
+| Original finding | Review evidence |
+|---|---|
+| F001 | T001 and T002 in `quoteDecisionService.integration.test.ts` exercise failed bundle lookups and list projection. `quoteActionAuthorization.test.ts` faults the read and mutation rule providers. |
+| F002 | T003 and T004 cover item write admission, render and conversion-preview labels, and foreign versus same-client location tax in portal decisions and workflow recalculation. See `quoteDecisionService.integration.test.ts` and `quoteApiContract2902.integration.test.ts`. |
+| F003 | T005 in `quoteApiContract2902.integration.test.ts` covers nested costs. `apiQuoteRedactionResponses.test.ts` covers preview fields and unrestricted controls. |
+| F004 | T006 in `apiQuoteRedactionResponses.test.ts` and `quoteApiContract2902.integration.test.ts` covers response projections. The `projects the entire response` cases in `businessOperations.crm.db.test.ts` compare serialized results for approval submission and sending, including repeats. |
+| F005 | T007 in `quoteAccessLinks.db.test.ts` checks archive rollback, committed revocation and opaque lookup. `quoteLifecycleSecurity.contract.test.ts` checks the external status allow-list. |
+| F006 | T008 in `quoteDecisionService.integration.test.ts` verifies creator immutability and the two approver cases. |
+| F007 | T009 in `quoteAccessLinks.db.test.ts` and `quoteDecisionService.integration.test.ts` exercises concurrent replacement and recipient uniqueness. Migration coverage from the previous round is recorded above. |
+| F008 | T010 in `quoteDecisionService.integration.test.ts` compares the public view and signed PDF HTML after live edits. `quoteLineImages.integration.test.ts` exercises real image storage with accepted, rejected and converted portal reads. `client-billing.quote.test.ts` covers snapshot validation, authorization and legacy reads. |
+| F009 | T011 in `quoteDecisionService.integration.test.ts` exercises decided and retired states, empty updates and the parent-row locking boundary. |
+| F010 | T012 in `quoteApiContract2902.integration.test.ts` verifies that required approval blocks draft delivery and that an approved quote publishes once. |
+| F011 | T013 in `quoteApiContract2902.integration.test.ts` verifies conversion scope and permission while preview remains readable. `orderedQuoteImport.integration.test.ts` covers the resumable authorization boundary. |
+| F012 | T014 in `quoteDecisionService.integration.test.ts` exercises denied Client Admin authoring and allowed optional selection at acceptance. |
+| F013 | T015 in `quoteDecisionService.integration.test.ts` verifies client matching, link permissions and cleanup of old opportunity evidence and value. |
+| F014 | The send finding shares T012. The baseline generic PUT allegation is refuted at `ecd1fe7b1a` by `server/src/lib/api/schemas/quoteSchemas.ts:132–137` and `server/src/lib/api/services/QuoteService.ts:360–368`. `quoteUpdateLifecycle.test.ts` retains the dedicated REST update checks. |
+| F015 | T016 in `quoteDecisionService.integration.test.ts` verifies strict lifecycle and provenance inputs. T008 verifies the named self-approval gate. |
+| F016 | T017 in `quoteApiContract2902.integration.test.ts` verifies that a readable quote still requires the actual update or delete scope. The authorization parity contracts pin the shared guards in server actions and REST. |
+
+### Human Review replay
+
+1. In **Billing → Quotes** (`/msp/billing?tab=quotes`), create a draft for a test client. Add a regular line, an optional line, a product picture and a location owned by the client. Inspect totals and the document preview. Verify that an incompatible client change or another client's location is refused.
+2. Require quote approval. Try to send the draft. Submit it, approve as another authorized user in **Quote Approvals**, then send it to an isolated delivery recipient. Compare publication and activity on the original send and on a repeat.
+3. In **Client Portal → Billing → Quotes**, verify another client cannot open the quote. Open as the intended client, toggle an optional line and accept it. Use a fresh quote for rejection and verify the recorded comment. Change the address and tax configuration in the test tenant, then reopen the decided portal quote and the public review link. Compare line selection, totals, address and pictures with their decision-time values. An undecided quote should continue to show live details.
+4. Download the accepted signed PDF and inspect the signature and totals. Convert the accepted fixture with a principal granted billing read, create and update for that quote. Reopen the converted quote from the portal and compare its content with the accepted view.
+5. Replay the tax and workflow database cases for historical cross-client references and complete response redaction. Use the repaired PR revision for the HTML guide and attach it from **Prepare Human Review**. The walkthrough for `900fa8acaa` is historical evidence.
+
+### Repair verification commands
+
+Run from `/home/alga/alga-psa` with the workspace PostgreSQL host and port exported as `DB_HOST`, `DB_PORT` and `TEST_DB_PORT`. Supply the existing local DB secrets through the environment. Use a separate `test_*` database for each database command. The suites recreate those databases. The application server is unnecessary.
+
+```sh
+SKIP_DB_TESTS=1 npm exec -w server -- vitest run --maxWorkers=1 \
+  client-billing.quote.test.ts QuoteDocumentView.test PublicQuoteReview.decision publicQuotePreview \
+  quoteAuthorizationParity quoteActionAuthorization quoteLifecycleSecurity apiQuoteRedactionResponses \
+  quoteUpdateLifecycle quoteServiceTenantScoped quoteConversionService.preview quoteCalculationService \
+  publicQuoteView.test publicQuoteFingerprint quoteAcceptanceFinalization quotePdfGenerationService \
+  publicQuotePage publicQuoteOutcome publicQuoteApiBoundary quoteStatusWritePaths
+
+TEST_DB_NAME=test_quote_review_decision npm exec -w server -- vitest run --maxWorkers=1 --testTimeout=60000 \
+  quoteDecisionService.integration quoteLineImages.integration quoteLinkDecision.integration \
+  quoteLifecycle.integration quoteSelfApproval.integration quoteDecisionNotification.integration \
+  quoteApiContract2902.integration quoteImportOrdered.integration orderedQuoteImport.integration \
+  quoteRequestChanges.integration quotePermissionResource.integration
+
+TEST_DB_NAME=test_quote_review_tax npm exec -w server -- vitest run --maxWorkers=1 \
+  src/test/infrastructure/billing/quotes src/test/infrastructure/billing/tax/taxRoundingBehavior.test.ts
+
+TEST_DB_NAME=test_quote_review_workflow npm exec -w server -- vitest run \
+  --config vitest.workspace-db.config.ts businessOperations.crm.db
+TEST_DB_NAME=test_quote_review_links npm exec -w server -- vitest run \
+  --config vitest.workspace-db.config.ts quoteAccessLinks.db
+SKIP_DB_TESTS=1 npm exec -w server -- vitest run --maxWorkers=1 \
+  --config vitest.workspace-unit.config.ts index.startup.test.ts
+
+npm run build -w @alga-psa/billing
+NODE_OPTIONS=--max-old-space-size=8192 npm run typecheck -w @alga-psa/billing
+NODE_OPTIONS=--max-old-space-size=8192 npm run typecheck -w @alga-psa/client-portal
+npm run build -w @alga-psa/client-portal -- src/actions/client-portal-actions/client-billing.ts \
+  src/components/billing/QuoteDetailPage.tsx --format esm --external @alga-psa/product-extension-actions \
+  --external /fonts/DigitalNumbers-Regular.ttf --out-dir /tmp/quote-repair-portal-build
+npm run build --prefix services/workflow-worker
+NODE_OPTIONS=--max-old-space-size=11520 npm run typecheck -w server
+EDITION=community NEXT_PUBLIC_EDITION=community NEXT_TELEMETRY_DISABLED=1 \
+  NEXT_DIST_DIR=.next-quote-repair-check NODE_OPTIONS=--max-old-space-size=10240 \
+  npm run build:turbo -w server -- --experimental-build-mode compile
+```
+
+The workflow and link runs used the workspace Vitest aliases and only `server/vitest.globalSetup.js`, since these suites bootstrap their own databases. For the before/after comparison, the Vitest config used a pre-load hook that returned `git show 900fa8acaa:<path>` for `client-billing.ts`, `quoteCalculationService.ts`, `crm.ts` and `crmWorkerDal.ts` at their original module paths. The new tests and all other modules were loaded from the working tree. Use the filters `decided quote reads|quote client’s locations|keeps portal content|projects the entire response` to repeat the baseline comparison.
+
+### Repair results
+
+- The final portal, decision and line-image run passed 98 tests across three files. It includes the signed PDF HTML regression, which verifies the renderer input after post-decision changes. The broader unit and contract run passed 207 tests across 22 files. The link database suite passed 13 tests and the worker startup suite passed 6.
+- The four targeted PostgreSQL regressions passed with the repair and failed under `900fa8acaa`. The baseline preview took 3,000 minor units in tax from the other client's location where 750 was due. The baseline worker recalculation took 3,500 total tax where 1,250 was due. The baseline portal image action returned the live line's image key on both decisions. The portal action baseline comparison also failed all three snapshot-status cases and the invalid snapshot case, and passed the two live and legacy controls.
+- The expanded integration pass before the final fixture correction returned 223 passes and 7 failures. REST contract coverage passed 25 tests, request-changes passed 8, link decisions passed 22, ordered imports passed 27, decision notifications passed 22, and decision service coverage passed 25. Two new image cases had incomplete location fixtures in this pass. The final 98-test run supersedes those two results. The other failures involved the older conversion permission expectation, two lifecycle fixtures, the cold API child process and an approval timeout. The approval refusal was exercised independently in the decision suite. Baseline comparison also reproduced the old expectation that this denial would contain “own quote.”
+- The broad tax and conversion infrastructure run returned 169 passes and 27 failures. Item tax derivation passed 10 tests, preview parity passed 5, rounding passed 3, conversion tax source passed 8 and converted first invoice passed 8. The failing files were quote conversion (15), quote infrastructure (11) and rich terms (1). The baseline conversion fixtures also try to write content after leaving draft. The baseline revision fixtures hit that same write guard and baseline rich terms uses a field excluded by the REST schema.
+- The extra unit and contract selection initially returned 215 passes and 11 failures. Baseline source reproduced all 11 failures across the signed-filing mock (3), worker item-tax mocks (6), and self-approval source-text checks (2). The signed-filing mock does not provide the decision table. The source-text checks pin the retired call sites. The signed document was also checked by the passing database-backed HTML comparison and PDF generation tests.
+- Billing build and typecheck passed. Client portal typecheck and the scoped tsup build passed with Next-owned assets externalized. The default portal `build` script has no tsup entry points. A scoped server TypeScript check passed for the quote and opportunity controllers and services, public quote page and PDF route, and portal quote page. It used the existing `server/tsconfig.json` through a temporary config with those entry points in `include` and `noEmit: true`. Full server typecheck exhausted the 11,520 MB V8 heap. CE Turbopack compile stopped when its tracer tried to read the protected `secrets/tenants` directory.
+- Early overlapping database runs hit PostgreSQL's connection limit. The repair regressions were rerun with isolated databases. The repair adds no migration. The migration runs, email delivery and browser walkthrough from the earlier revision remain historical. No browser walkthrough was run here.
+- An additional baseline run passed 115 tests and reproduced 14 older failures across the two quote lifecycle cases, 11 revision fixtures and the REST rich-terms case. The baseline cold API suite passed in this run.
+- The Seattle application server was running at intake. Compose dependencies and a workspace source reconcile started it again after it was stopped. All test runs used direct database or action calls, and the application container was stopped for handoff.
+- The isolated cold API rerun passed all 7 cases with the repair. The fresh-process case took about 132 seconds in this workspace.
+- The final workflow database run passed all 40 tests, including 20 full-response cases. The first baseline matrix failed 10 of 18 response cases and passed its 8 controls. The added billing-email case failed on the baseline transition because it returned the protected delivery data. The baseline repeat returned no delivery data and passed. The workflow worker build passed TypeScript, runtime import and native storage import validation.

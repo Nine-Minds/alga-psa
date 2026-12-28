@@ -263,3 +263,5 @@ export {
 
 // Quotes already ordered in an outside quoting tool: accept, convert, win the opportunity.
 export * from './orderedQuoteImport';
+
+export { loadQuoteDecisionSnapshot } from './quoteDecisionSnapshots';

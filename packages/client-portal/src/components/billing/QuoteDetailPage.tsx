@@ -52,10 +52,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
       setIsLoading(true);
       setError(null);
       try {
-        const [fetched, locations] = await Promise.all([
-          getClientQuoteById(quoteId),
-          getLocationsForClientQuote(quoteId).catch(() => [] as ClientPortalLocationSummary[]),
-        ]);
+        const fetched = await getClientQuoteById(quoteId);
 
         if (isBillingActionError(fetched)) {
           setQuote(null);
@@ -64,6 +61,8 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
           return;
         }
 
+        const locations = fetched.snapshotLocations
+          ?? await getLocationsForClientQuote(quoteId).catch(() => [] as ClientPortalLocationSummary[]);
         if (isBillingActionError(locations)) {
           setQuote(null);
           setClientLocations([]);
@@ -86,15 +85,17 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
     fetchQuote();
   }, [quoteId]);
 
+  const quoteStatus = quote?.status;
   // Loaded on their own: the quote never waits for its pictures and stays readable without them.
   useEffect(() => {
     let cancelled = false;
     setImages({});
+    if (quoteStatus === undefined) return;
     getClientQuoteImages(quoteId)
       .then((result) => { if (!cancelled && !isBillingActionError(result)) setImages(result); })
       .catch((err) => console.error('Error loading quote images:', err));
     return () => { cancelled = true; };
-  }, [quoteId]);
+  }, [quoteId, quoteStatus]);
 
   // (Re)initialise the local selection from the persisted `is_selected` values
   // whenever a quote is loaded or replaced (e.g. after Accept/Reject).
@@ -131,9 +132,11 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   const previewItems = useMemo(
     () =>
       (quote?.quote_items || []).map((item) =>
-        item.is_optional ? { ...item, is_selected: selectedOptionalIds.has(item.quote_item_id) } : item
+        canEditSelections && item.is_optional
+          ? { ...item, is_selected: selectedOptionalIds.has(item.quote_item_id) }
+          : item
       ),
-    [quote, selectedOptionalIds]
+    [quote, selectedOptionalIds, canEditSelections]
   );
 
   // Preview totals come from the same pure function the server's
@@ -299,7 +302,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         }
         quote={quote}
         items={previewItems}
-        locations={clientLocations}
+        locations={quote.snapshotLocations ?? clientLocations}
         images={images}
         totals={displayTotals}
         preview={preview}
