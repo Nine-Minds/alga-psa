@@ -2280,7 +2280,7 @@
     "loadError": "No se pudo cargar el servicio predeterminado para registros de tiempo"
   },
   "clientAutopay": {
-    "readDenied": "No tienes permiso para ver la configuración de pagos automáticos.",
+    "readDenied": "No tiene permiso para ver la configuración de pagos automáticos.",
     "loadError": "No se pudo cargar la configuración de pagos automáticos. Inténtalo de nuevo.",
     "updateError": "No se pudo actualizar la configuración de pagos automáticos. Inténtalo de nuevo.",
     "setupLinkTitle": "Enlace de configuración de tarjeta",

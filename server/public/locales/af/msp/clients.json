@@ -1436,7 +1436,7 @@
     "loadErrorDescription": "Die notas kon nie gelaai word nie. Probeer weer."
   },
   "clientAutopay": {
-    "readDenied": "Jy het nie toestemming om outomatiese betaalinstellings te lees nie.",
+    "readDenied": "U het nie toestemming om outomatiese betaalinstellings te lees nie.",
     "loadError": "Kon nie outomatiese betaalinstellings laai nie. Probeer weer.",
     "updateError": "Kon nie outomatiese betaalinstellings opdateer nie. Probeer weer.",
     "setupLinkTitle": "Skakel vir kaartopstelling",

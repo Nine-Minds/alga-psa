@@ -1436,7 +1436,7 @@
     "loadErrorDescription": "Kan notities niet laden. Probeer het opnieuw."
   },
   "clientAutopay": {
-    "readDenied": "Je hebt geen toestemming om de instellingen voor automatische betaling te bekijken.",
+    "readDenied": "U hebt geen toestemming om de instellingen voor automatische betaling te bekijken.",
     "loadError": "De instellingen voor automatische betaling konden niet worden geladen. Probeer het opnieuw.",
     "updateError": "De instellingen voor automatische betaling konden niet worden bijgewerkt. Probeer het opnieuw.",
     "setupLinkTitle": "Link voor kaartinstelling",
