@@ -864,11 +864,10 @@ export const searchProjectListIds = withAuth(async (
             lower(coalesce(si.metadata->>'identifier', '')) = q.identifier
             OR lower(coalesce(si.metadata->>'identifier', '')) LIKE q.identifier || '%'
           ))
-          OR (q.identifier IS NOT NULL AND si.object_type = 'project' AND EXISTS (
-            SELECT 1 FROM ${projects.sql}
-            WHERE p.tenant = si.tenant AND p.project_id = si.object_id::uuid
-              AND (lower(coalesce(p.project_number, '')) = q.identifier
-                OR lower(coalesce(p.project_number, '')) LIKE q.identifier || '%')
+          OR (q.identifier IS NOT NULL AND si.object_type = 'project' AND si.object_id::uuid IN (
+            SELECT p.project_id FROM ${projects.sql}
+            WHERE lower(coalesce(p.project_number, '')) = q.identifier
+              OR lower(coalesce(p.project_number, '')) LIKE q.identifier || '%'
           ))
         )
     `, [
@@ -927,10 +926,14 @@ export const searchProjectListIds = withAuth(async (
       ON si.object_type = 'project_task_comment' AND visible_comment.tenant = si.tenant
       AND visible_comment.task_comment_id = si.object_id::uuid
       AND visible_comment.task_id = pt.task_id AND visible_comment.project_id = p.project_id` : '';
-    const projectIdExpression = `CASE
-      WHEN si.object_type = 'project' THEN si.object_id::uuid
-      WHEN si.object_type = 'project_task_comment' THEN ph.project_id
-      ELSE si.parent_id::uuid
+    // Prune direct index owners before loading source rows. Comment ownership follows the live task and phase.
+    const indexedProjectId = `CASE si.object_type
+      WHEN 'project' THEN si.object_id::uuid
+      WHEN 'project_phase' THEN si.parent_id::uuid
+      WHEN 'project_task' THEN si.parent_id::uuid
+    END`;
+    const projectIdExpression = `CASE WHEN si.object_type = 'project_task_comment'
+      THEN ph.project_id ELSE ${indexedProjectId}
     END`;
     const visibleText = (sql: string, field: string, source = PROJECT_RECORD_SOURCE) => ({
       sql: `CASE WHEN p.project_id = ANY(?::uuid[]) THEN NULL ELSE ${sql} END`,
@@ -987,7 +990,8 @@ export const searchProjectListIds = withAuth(async (
           JOIN ${projects.sql} ON p.tenant = si.tenant AND p.project_id = ${projectIdExpression}
           ${commentJoin}
           LEFT JOIN ${clients.sql} ON c.tenant = p.tenant AND c.client_id = p.client_id
-          WHERE NOT (si.object_type = 'project_phase' AND p.project_id = ANY(?::uuid[]))
+          WHERE (si.object_type = 'project_task_comment' OR ${indexedProjectId} = ANY(?::uuid[]))
+            AND NOT (si.object_type = 'project_phase' AND p.project_id = ANY(?::uuid[]))
             AND NOT (si.object_type = 'project_task' AND p.project_id = ANY(?::uuid[]))
             ${commentSql ? "AND (si.object_type <> 'project_task_comment' OR visible_comment.task_comment_id IS NOT NULL)" : ''}
         ),
@@ -1061,6 +1065,7 @@ export const searchProjectListIds = withAuth(async (
       ...projects.bindings,
       ...(commentSql?.bindings ?? []),
       ...clients.bindings,
+      allowedProjectIds,
       hiddenIds('phase_id', PROJECT_PHASE_RECORD_SOURCE),
       hiddenTaskIds,
       allowedProjectIds,

@@ -211,6 +211,26 @@ describe('project list search respects effective redacted fields', () => {
     expect(await searchProjectListIds('PublicMatter(-HarborVault)(-CompletelyAbsentWord)')).not.toContain(projectId);
   });
 
+  it('uses each project decision for quoted phrases and exclusions within the same search', async () => {
+    const title = 'Marigold Launch';
+    const description = 'HarborVault';
+    const masked = await makeProject(title, 'PRJ-9181');
+    const unmasked = await makeProject(title, 'PRJ-9182');
+    const denied = await makeProject(title, 'PRJ-9183');
+    await testState.trx('projects').where({ tenant }).whereIn('project_id', [masked, unmasked, denied])
+      .update({ description });
+    for (const id of [masked, unmasked, denied]) {
+      await addIndexEntry({ type: 'project', id, parentId: null, title, body: description });
+    }
+    testState.decisions.set(masked, { allowed: true, redactedFields: ['projects.description'] });
+    testState.decisions.set(denied, { allowed: false, redactedFields: [] });
+
+    expect(new Set(await searchProjectListIds('"marigold launch"'))).toEqual(new Set([masked, unmasked]));
+    expect(await searchProjectListIds('HarborVault')).toEqual([unmasked]);
+    expect(await searchProjectListIds('"marigold launch" -HarborVault')).toEqual([masked]);
+    expect(await searchProjectListIds('-HarborVault')).toEqual([masked]);
+  });
+
   it('matches visible phrases across a hidden subtitle independently of the indexed subtitle', async () => {
     const subtitle = 'Private Initiative';
     const projectId = await makeProject(subtitle, 'PRJ-9175');
