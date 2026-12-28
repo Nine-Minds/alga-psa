@@ -65,10 +65,10 @@ describe('tenant table manifest golden order', () => {
     }));
   });
 
-  it('has 704 unique ordered names, including tenant exports, contact group memberships, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions, template task images, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and its inbound records, invoice copy recipients and named ticket conversations', () => {
+  it('has 706 unique ordered names, including tenant exports, contact group memberships, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions, template task images, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and its inbound records, invoice copy recipients and named ticket conversations', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(704);
-    expect(new Set(order).size).toBe(704);
+    expect(order).toHaveLength(706);
+    expect(new Set(order).size).toBe(706);
     expect(order).toContain('conversation_message_publications');
     expect(order.indexOf('conversation_message_publications')).toBeLessThan(order.indexOf('conversations'));
     for (const table of ['conversation_message_events', 'conversation_participants']) {
