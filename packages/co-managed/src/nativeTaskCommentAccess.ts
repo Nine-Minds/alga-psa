@@ -17,7 +17,8 @@ export interface CoManagedNativeTaskCommentAccess {
   /** The requested tasks that exist in this workspace, after the locked re-walk. */
   taskIds: readonly string[];
   hidden(taskId: string, fields: readonly string[]): boolean;
-  assertCurrent(): Promise<void>;
+  /** Recheck in the parent transaction when admission ran in a released savepoint. */
+  assertCurrent(connection?: Knex.Transaction): Promise<void>;
 }
 
 /** Which tasks a reader is asking about: a caller-supplied id set (any size) or every task of one project. */
@@ -88,7 +89,10 @@ export async function admitCoManagedNativeTaskCommentAccess(trx: Knex.Transactio
     if (isCoManagedReadFieldHidden(fields, [...COMMENT_BODY_SOURCES])) throw new CoManagedSharedWorkError();
     policies.set(project.project_id, fields);
   }
-  const assertCurrent = async () => { await assertCoManagedSessionUnexpired(trx, actor); if (action === 'update') await assertCoManagedOperationalWrite(trx, actor.tenant); };
+  const assertCurrent = async (connection = trx) => {
+    await assertCoManagedSessionUnexpired(connection, actor);
+    if (action === 'update') await assertCoManagedOperationalWrite(connection, actor.tenant);
+  };
   await assertCurrent();
   return { taskIds: [...confirmed.keys()], assertCurrent, hidden(taskId, fields) {
     const projectId = confirmed.get(taskId.toLowerCase()), policy = projectId ? policies.get(projectId) : undefined;

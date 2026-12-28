@@ -59,14 +59,13 @@ import { assertProjectActionAllowed, assertProjectCreateAllowed, assertProjectRe
 import { resolveProjectDeletionEffects, type ProjectDeletionRoot } from '../lib/projectDeletionFootprint';
 import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, authorizeAndProjectProjectRecords, authorizeProjectRecordsForDisplay, isWholeProjectRedacted, projectRecord, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
-import { canReadTaskComments, createSearchableTaskCommentRelation, redactionsBlockTaskComments } from '../lib/taskComments/taskCommentAuthorization';
+import { canReadTaskComments, createSearchableTaskCommentRelation, canReadTaskCommentSources } from '../lib/taskComments/taskCommentAuthorization';
 import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';
 import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import {
     createRecordProjectionPolicy,
     PROJECT_RECORD_SOURCE,
     PROJECT_PHASE_RECORD_SOURCE,
-    PROJECT_TASK_COMMENT_SEARCH_SOURCE,
     PROJECT_TASK_RECORD_SOURCE,
     PROJECT_STATUS_MAPPING_SOURCE,
 } from '@alga-psa/authorization/recordProjectionDescriptors';
@@ -887,7 +886,6 @@ export const searchProjectListIds = withAuth(async (
     const projectionsByRedaction = new Map<string, {
       ids: string[];
       policy: ReturnType<typeof createRecordProjectionPolicy>;
-      commentsAllowed: boolean;
     }>();
     candidateProjects.forEach((project, index) => {
       const decision = decisions[index];
@@ -899,7 +897,6 @@ export const searchProjectListIds = withAuth(async (
         projection = {
           ids: [],
           policy: createRecordProjectionPolicy(redactions, PROJECT_RECORD_SOURCE),
-          commentsAllowed: !redactionsBlockTaskComments(redactions, 'search'),
         };
         projectionsByRedaction.set(key, projection);
       }
@@ -913,9 +910,8 @@ export const searchProjectListIds = withAuth(async (
       projections.flatMap(({ ids, policy }) => policy.readable(field, source) ? [] : ids);
     const hiddenProjectNumberIds = hiddenIds('project_number');
     const hiddenTaskIds = hiddenIds('task_id', PROJECT_TASK_RECORD_SOURCE);
-    const commentProjectIds = canReadComments ? projections.flatMap(({ ids, policy, commentsAllowed }) =>
-      commentsAllowed && policy.readable('task_id', PROJECT_TASK_RECORD_SOURCE)
-        && policy.readable('body', PROJECT_TASK_COMMENT_SEARCH_SOURCE) ? ids : [],
+    const commentProjectIds = canReadComments ? projections.flatMap(({ ids, policy }) =>
+      canReadTaskCommentSources(policy) ? ids : [],
     ) : [];
     const commentRelation = await createSearchableTaskCommentRelation(trx, tenant, user as IUserWithRoles, commentProjectIds);
     const commentSql = commentRelation?.query.toSQL();
@@ -998,7 +994,8 @@ export const searchProjectListIds = withAuth(async (
         ),
         matched AS (
           SELECT DISTINCT
-            si.owning_project_id::text AS project_id
+            si.owning_project_id::text AS project_id,
+            si.object_type = 'project_task_comment' AS from_comment
           FROM searchable_with_vector si
           CROSS JOIN q
           WHERE si.owning_project_id = ANY(?::uuid[])
@@ -1027,7 +1024,7 @@ export const searchProjectListIds = withAuth(async (
               )
             )
         )
-        SELECT project_id
+        SELECT project_id, from_comment
         FROM matched
         WHERE project_id IS NOT NULL
       `;
@@ -1069,8 +1066,11 @@ export const searchProjectListIds = withAuth(async (
       hiddenProjectNumberIds,
       hiddenProjectNumberIds,
     ];
-    const result = await trx.raw<{ rows: Array<{ project_id: string }> }>(searchQuerySql, searchQueryBindings);
-    return result.rows.map((row) => row.project_id);
+    const result = await trx.raw<{ rows: Array<{ project_id: string; from_comment: boolean }> }>(searchQuerySql, searchQueryBindings);
+    const commentsCurrent = await commentRelation?.isCurrent();
+    return [...new Set(result.rows
+      .filter(row => !row.from_comment || commentsCurrent)
+      .map(row => row.project_id))];
   });
 });
 

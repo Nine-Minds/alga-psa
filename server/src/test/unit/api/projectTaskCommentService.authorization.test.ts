@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   perms: new Set<string>(),
   allowedProjects: new Set<string>(),
   redactedProjects: new Set<string>(),
+  governed: false,
 }));
 const svc = vi.hoisted(() => ({
   createTaskCommentWithDb: vi.fn(async () => 'C-new'),
@@ -49,7 +50,7 @@ vi.mock('../../../../../packages/projects/src/lib/projectReadAuthorization', () 
     return Promise.resolve(async (p: { project_id: string }) => ({
       allowed: state.allowedProjects.has(p.project_id),
       redactedFields: state.redactedProjects.has(p.project_id) ? ['description'] : [],
-      governed: false,
+      governed: state.governed,
     }));
   },
 }));
@@ -66,6 +67,7 @@ beforeEach(() => {
   state.perms = new Set(['project_task:read', 'project_task:create', 'project_task:update', 'project_task:delete']);
   state.allowedProjects = new Set(['P1']);
   state.redactedProjects = new Set();
+  state.governed = false;
 });
 
 describe('ProjectTaskCommentService authorization', () => {
@@ -125,5 +127,12 @@ describe('ProjectTaskCommentService authorization', () => {
     expect(authorization.createProjectActionDecider).toHaveBeenCalledWith(
       expect.anything(), 't1', context.user, 'read', undefined,
     );
+  });
+
+  it('passes governed reader context through to the thread audience filter', async () => {
+    state.governed = true;
+    await new ProjectTaskCommentService().listComments('T1', context);
+    expect(svc.listTaskCommentsWithDb).toHaveBeenCalledWith(expect.anything(), 't1', 'T1',
+      expect.objectContaining({ governed: true, viewerUserType: 'internal', viewerUserId: 'user-1' }));
   });
 });

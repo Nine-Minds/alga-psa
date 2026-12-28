@@ -274,3 +274,17 @@ NODE_OPTIONS=--max-old-space-size=23000 npm -w server run typecheck
 The final four-suite run passed 72 PostgreSQL cases, including 23 search cases and the 10,000-row benchmark. With the session planner settings above, median action times were 2,231 ms for common, 145 ms for rare, 106 ms for no match, 6,700 ms for mixed inclusion and exclusion and 6,642 ms for exclusion only. Counts were 625, 1, 0, 625 and 1,250. Default-planner latency remains unverified.
 
 The broad projects unit run passed 1,197 tests. The final focused authorization and tenant-scope rerun passed 28, and the server comment, projection and authorization shard passed 31. The projects package typecheck and build and the full server TypeScript check passed. The full Next.js build remains unverified.
+
+### Shared comment read eligibility and session recheck
+
+Native comment reads and project search now consult the same projection policy for the parent project and task identity, comment body, thread audience and exposed metadata. Phase and checklist description restrictions leave comment sources visible. Masks on comment text, author, reactions, thread audience or the parent task deny both reads and search. This replaces the search-only phase exception documented in the previous follow-up. Create, update, delete and react retain their existing authorization guard.
+
+REST comment lists now forward governed-reader and principal information to the native audience filter. The PostgreSQL regressions compare the native list with comment-only project search on actual comment and thread fixtures. They also verify that a governed seat can read admitted threads and cannot read private ones.
+
+Search retains admission handles and rechecks the co-managed session after the match query. An expiry removes comment-derived matches while preserving ordinary project matches, even when the same project matched through both sources. The PostgreSQL test mocks the native session admission handle, verifies that PostgreSQL has returned the match query, then rejects the recheck with the native authorization error. The comment and project matches themselves use real rows. Native admission keeps its transaction-held locks, and the recheck uses the parent transaction after the admission savepoint has closed.
+
+Run the focused PostgreSQL search case with `TEST_DB_PORT=5432 TEST_DB_NAME=project_search_authorization_test node scripts/run-workspace-db-tests.mjs projectActions.searchRedaction.db.test.ts`. The full four-file command above still uses the session planner settings for the benchmark. The reviewer should first compare phase and checklist mask results, then check hidden author or thread metadata and the co-managed expiry behavior. No application server startup or browser verification was used.
+
+The focused PostgreSQL search run passed 27 cases. The final four-suite run passed 76 cases, including the 10,000-row benchmark with the existing session planner settings. Median action times were 1,694 ms for common, 156 ms for rare, 100 ms for no match, 7,296 ms for mixed inclusion and exclusion and 7,706 ms for exclusion only. Result counts were 625, 1, 0, 625 and 1,250. Default-planner latency remains unverified.
+
+The focused projects authorization and tenant-scope shard passed 29 tests. The final REST comments shard passed 18, including governed-reader forwarding. The projects package build, projects and co-managed typechecks, and full server TypeScript check passed. The co-managed package has no standalone build script. The full Next.js build remains unverified.

@@ -81,12 +81,12 @@ export class ProjectTaskCommentService extends BaseService<never> {
     context: ServiceContext,
     target: TaskCommentTarget,
     action: TaskCommentAction,
-    work: (trx: Knex.Transaction, access: { taskId: string; collaboration?: TaskCommentCollaboration }) => Promise<T>,
+    work: (trx: Knex.Transaction, access: { taskId: string; governed: boolean; collaboration?: TaskCommentCollaboration }) => Promise<T>,
   ): Promise<T> {
     const knex = await this.getDbForContext(context);
     try {
-      return await withTaskCommentAccess(knex, context.tenant, context.user as IUserWithRoles, target, action, ({ trx, taskId, collaboration }) =>
-        work(trx, { taskId, ...(collaboration ? { collaboration } : {}) }),
+      return await withTaskCommentAccess(knex, context.tenant, context.user as IUserWithRoles, target, action, ({ trx, taskId, collaboration, governed }) =>
+        work(trx, { taskId, governed, ...(collaboration ? { collaboration } : {}) }),
         context.apiKeyId,
       );
     } catch (error) {
@@ -144,8 +144,16 @@ export class ProjectTaskCommentService extends BaseService<never> {
     };
   }
 
-  private async listWithDb(db: Knex, taskId: string, context: ServiceContext, collaboration?: TaskCommentCollaboration): Promise<ProjectTaskCommentResponse[]> {
-    const comments = await listTaskCommentsWithDb(db, context.tenant, taskId, { ...(collaboration ? { collaboration } : {}), viewerUserId: context.userId });
+  private async listWithDb(
+    db: Knex,
+    taskId: string,
+    context: ServiceContext,
+    collaboration?: TaskCommentCollaboration,
+    reader?: { governed: boolean; viewerUserType?: string },
+  ): Promise<ProjectTaskCommentResponse[]> {
+    const comments = await listTaskCommentsWithDb(db, context.tenant, taskId, {
+      collaboration, viewerUserId: context.userId, ...reader,
+    });
     let batch = await getTaskCommentsReactionsBatchWithDb(
       db,
       context.tenant,
@@ -158,7 +166,8 @@ export class ProjectTaskCommentService extends BaseService<never> {
   }
 
   async listComments(taskId: string, context: ServiceContext): Promise<ProjectTaskCommentResponse[]> {
-    return this.withAccess(context, { taskId }, 'read', (trx, { collaboration }) => this.listWithDb(trx, taskId, context, collaboration));
+    return this.withAccess(context, { taskId }, 'read', (trx, { collaboration, governed }) =>
+      this.listWithDb(trx, taskId, context, collaboration, { governed, viewerUserType: context.user?.user_type }));
   }
 
   private async getOneWithDb(db: Knex, taskId: string, commentId: string, context: ServiceContext, collaboration?: TaskCommentCollaboration): Promise<ProjectTaskCommentResponse> {

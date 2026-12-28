@@ -16,6 +16,8 @@ const testState = vi.hoisted(() => ({
   decisions: new Map<string, { allowed: boolean; redactedFields: string[]; governed?: boolean }>(),
   canReadTask: true,
   serveCoManaged: false,
+  trackedSession: false,
+  assertCurrent: vi.fn(),
 }));
 
 vi.mock('@alga-psa/db', async () => ({
@@ -26,8 +28,15 @@ vi.mock('@alga-psa/db', async () => ({
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: unknown[]) => fn(testState.user, { tenant: testState.tenant }, ...args),
   withOptionalAuth: (fn: any) => (...args: unknown[]) => fn(testState.user, { tenant: testState.tenant }, ...args),
-  getSession: async () => null,
+  getSession: async () => testState.trackedSession ? {
+    session_id: 'test-session',
+    user: { id: testState.user.user_id, tenant: testState.tenant, user_type: 'internal' },
+  } : null,
   getApiKeyUserOverride: () => null,
+}));
+vi.mock('@alga-psa/co-managed/nativeTaskCommentAccess', () => ({
+  admitCoManagedNativeTaskCommentAccess: async (_trx: unknown, _actor: unknown, { taskIds }: { taskIds: string[] }) =>
+    ({ taskIds, assertCurrent: testState.assertCurrent }),
 }));
 vi.mock('@alga-psa/core/capability', async (original) => {
   const capability = await original<typeof import('@alga-psa/core/capability')>();
@@ -45,6 +54,8 @@ vi.mock('@alga-psa/authorization/projectReadAuthorization', async (original) => 
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(async () => undefined) }));
 
+import { CoManagedSharedWorkError } from '@alga-psa/co-managed/sharedWorkIdentity';
+import { getTaskComments } from './projectTaskCommentActions';
 import { searchProjectListIds } from './projectActions';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../../../inventory/src/test-utils/inventoryTestDatabase';
 
@@ -72,6 +83,8 @@ beforeEach(async () => {
   testState.decisions.clear();
   testState.canReadTask = true;
   testState.serveCoManaged = false;
+  testState.trackedSession = false;
+  testState.assertCurrent.mockReset();
 });
 
 afterEach(async () => {
@@ -268,6 +281,10 @@ describe('project list search respects effective redacted fields', () => {
   it.each([
     { scenario: 'unrestricted project', fields: [], allowed: true, found: true },
     { scenario: 'unrelated phase description mask', fields: ['project_phases.description'], allowed: true, found: true },
+    { scenario: 'unrelated checklist description mask', fields: ['task_checklist_items.description'], allowed: true, found: true },
+    { scenario: 'hidden comment author', fields: ['project_task_comments.user_id'], allowed: true, found: false },
+    { scenario: 'hidden thread audience', fields: ['comment_threads.collaboration_audience'], allowed: true, found: false },
+    { scenario: 'hidden reactions', fields: ['project_task_comment_reactions'], allowed: true, found: false },
     { scenario: 'hidden comment relation', fields: ['project_task_comments'], allowed: true, found: false },
     { scenario: 'hidden indexed comment body', fields: ['project_task_comments.body'], allowed: true, found: false },
     { scenario: 'hidden markdown content', fields: ['project_task_comments.markdown_content'], allowed: true, found: false },
@@ -275,7 +292,7 @@ describe('project list search respects effective redacted fields', () => {
     { scenario: 'hidden parent task', fields: ['project_tasks'], allowed: true, found: false },
     { scenario: 'hidden parent task identifier', fields: ['project_tasks.task_id'], allowed: true, found: false },
     { scenario: 'denied project', fields: [], allowed: false, found: false },
-  ])('searches a comment-only term with a $scenario', async ({ fields, allowed, found }) => {
+  ])('keeps native read and comment search in parity for a $scenario', async ({ fields, allowed, found }) => {
     const projectId = await makeProject('Receiving schedule', 'PRJ-9177');
     const phaseId = randomUUID();
     const taskId = randomUUID();
@@ -291,6 +308,12 @@ describe('project list search respects effective redacted fields', () => {
     testState.decisions.set(projectId, { allowed, redactedFields: fields });
 
     expect(await searchProjectListIds('QuartzSemaphore')).toEqual(found ? [projectId] : []);
+    const comments = await getTaskComments(taskId);
+    if (found) {
+      expect(comments).toEqual([expect.objectContaining({ markdownContent: expect.stringContaining('QuartzSemaphore') })]);
+    } else {
+      expect(comments).toMatchObject({ messageKey: 'projects:errors.comment.taskNotFound' });
+    }
   });
 
   it('requires task read and the current thread audience without suppressing ordinary project matches', async () => {
@@ -326,6 +349,12 @@ describe('project list search respects effective redacted fields', () => {
     });
     expect(await searchProjectListIds('SapphireSemaphore')).toEqual([]);
     expect(await searchProjectListIds('JasperSemaphore')).toEqual([projectId]);
+    const readable = await getTaskComments(taskId);
+    expect(readable).toEqual(expect.arrayContaining([
+      expect.objectContaining({ markdownContent: 'JasperSemaphore' }),
+      expect.objectContaining({ markdownContent: 'OpalSemaphore' }),
+    ]));
+    expect(readable).toHaveLength(2);
     expect(await searchProjectListIds('OpalSemaphore')).toEqual([projectId]);
 
     // The index still says the comment is searchable after the thread becomes private.
@@ -356,6 +385,31 @@ describe('project list search respects effective redacted fields', () => {
 
     expect(await searchProjectListIds('CitrineSemaphore')).toEqual([]);
     expect(await searchProjectListIds('TransitSchedule')).toEqual([projectId]);
+
+    testState.trackedSession = true;
+    testState.assertCurrent.mockResolvedValue(undefined);
+    expect(await searchProjectListIds('CitrineSemaphore')).toEqual([projectId]);
+    expect(testState.assertCurrent).toHaveBeenCalledTimes(1);
+
+    const ordinaryProjectId = await makeProject('CitrineSemaphore', 'PRJ-9180');
+    await addIndexEntry({ type: 'project', id: ordinaryProjectId, parentId: null, title: 'CitrineSemaphore' });
+    let fetched = false;
+    const observeMatches = (_rows: unknown, query: { sql?: string }) => {
+      if (query.sql?.includes('SELECT project_id, from_comment')) fetched = true;
+    };
+    knex.on('query-response', observeMatches);
+    testState.assertCurrent.mockImplementation(async () => {
+      expect(fetched).toBe(true);
+      fetched = false;
+      throw new CoManagedSharedWorkError();
+    });
+    try {
+      expect(await searchProjectListIds('CitrineSemaphore')).toEqual([ordinaryProjectId]);
+      expect(await searchProjectListIds('TransitSchedule')).toEqual([projectId]);
+      expect(testState.assertCurrent).toHaveBeenCalledTimes(3);
+    } finally {
+      knex.removeListener('query-response', observeMatches);
+    }
   });
 
   it.each(['projects.project_id', 'projects.project_number'])('suppresses search hits when %s is hidden', async redaction => {
