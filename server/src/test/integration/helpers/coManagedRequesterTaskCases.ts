@@ -102,7 +102,7 @@ export function registerCoManagedRequesterTaskCases() {
         task_name: 'Hidden task', wbs_code: '1.1.99', project_status_mapping_id: hiddenMapping });
       await db('client_portal_visibility_groups').insert({ tenant, group_id: group, client_id: w.world.customerClientId,
         name: 'Contact projects', ticket_scope: 'client', project_scope: 'contact' });
-      await db('contacts').where({ tenant, contact_name_id: portal.contactId }).update({ portal_visibility_group_id: group });
+      await db('client_portal_visibility_group_contacts').insert({ tenant, group_id: group, contact_name_id: portal.contactId });
 
       const create = (actor: Portal, taskId: string) => createRequesterTaskComment(db, actorOf(actor),
         { projectId: w.project.projectId, taskId }, { operationId: randomUUID(), text: 'Requester reply' });
