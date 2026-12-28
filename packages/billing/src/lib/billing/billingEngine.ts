@@ -3913,26 +3913,38 @@ export class BillingEngine {
       if (!line.contract_id) continue;
       const coverageStart = line.coverage_start_date ?? line.start_date;
       const coverageEnd = line.coverage_end_date;
-      let historicalCoverage: { start: ISO8601String; end: ISO8601String } | undefined;
-      if (coverageEnd && coverageEnd <= asOf.slice(0, 10)) {
-        // A line can be assigned more than once. Only use affected periods
-        // whose activity overlaps this assignment's effective coverage.
-        for (const period of input.affectedPeriods.get(line.contract_line_id) ?? []) {
+      const hasEnded = coverageEnd != null && coverageEnd <= asOf.slice(0, 10);
+      let comparisonCoverage: { start: ISO8601String; end: ISO8601String } | undefined;
+      if (line.cadence_owner === "client") {
+        // Use the earliest changeable coverage for a live line, and keep the
+        // latest outstanding comparison for a line or assignment that ended.
+        const periods = input.affectedPeriods.get(line.contract_line_id)?.get(line.client_contract_id ?? "");
+        for (const period of periods ?? []) {
           const start = period.start.slice(0, 10);
           const end = period.end.slice(0, 10);
           const overlapStart = start > coverageStart ? start : coverageStart;
-          const overlapEnd = end < coverageEnd ? end : coverageEnd;
-          if (overlapStart < overlapEnd && (!historicalCoverage || overlapEnd > historicalCoverage.end)) {
-            historicalCoverage = { start: overlapStart, end: overlapEnd };
+          const overlapEnd = coverageEnd && coverageEnd < end ? coverageEnd : end;
+          if (overlapStart >= overlapEnd) continue;
+          if (!comparisonCoverage || (hasEnded
+            ? overlapEnd > comparisonCoverage.end
+            : overlapStart < comparisonCoverage.start)) {
+            comparisonCoverage = { start: overlapStart, end: overlapEnd };
           }
         }
-        if (!historicalCoverage) continue;
+        if (!comparisonCoverage) continue;
+      } else if (hasEnded) {
+        continue;
       }
+      const historicalCoverage = hasEnded ? comparisonCoverage : undefined;
       const projected = await projectLinePeriodValues({
-        line: { ...line, contract_id: line.contract_id },
+        line: {
+          ...line,
+          contract_id: line.contract_id,
+          coverage_start_date: comparisonCoverage?.start ?? line.coverage_start_date,
+        },
         asOf: historicalCoverage
           ? toISODate(toPlainDate(historicalCoverage.end).subtract({ days: 1 }))
-          : asOf,
+          : comparisonCoverage?.start ?? asOf,
         historicalCoverage,
         current: input.current,
         proposed: input.proposed,

@@ -31,6 +31,7 @@ import type { ClientCadenceLineValue } from './clientCadencePeriodValue';
 type ClientCadenceRecurringObligationRow = {
   client_contract_line_id: string;
   contract_id: string;
+  client_contract_id: string;
   start_date: unknown;
   end_date: unknown;
   /** Authored line bounds, intersected with the assignment in the planner. */
@@ -369,6 +370,7 @@ async function loadClientCadenceRecurringObligations(
     .select(
       'cl.contract_line_id as client_contract_line_id',
       'cl.contract_id as contract_id',
+      'cc.client_contract_id',
       'cc.start_date',
       'cc.end_date',
       'cl.start_date as line_start_date',
@@ -462,6 +464,7 @@ type ClientCadenceScheduleChangeParams = ClientCadenceServicePeriodReplenishment
 
 type ClientCadenceObligationRegenerationPlan = {
   obligationId: string;
+  assignmentId: string;
   scheduleKey: string;
   regenerationStart: ISO8601String;
   plan: IRecurringServicePeriodBackfillPlan;
@@ -578,6 +581,7 @@ async function computeClientCadenceRegeneration(
 
       obligationPlans.push({
         obligationId: obligation.client_contract_line_id,
+        assignmentId: obligation.client_contract_id,
         scheduleKey: materialized.scheduleKey,
         regenerationStart,
         plan,
@@ -606,6 +610,7 @@ async function computeClientCadenceRegeneration(
       });
       obligationPlans.push({
         obligationId: obligation.client_contract_line_id,
+        assignmentId: obligation.client_contract_id,
         scheduleKey: vanishedBlockRecords[0].scheduleKey,
         regenerationStart,
         plan,
@@ -652,10 +657,13 @@ export type ClientCadenceChangePreview = {
   requiresAcknowledgement: boolean;
 };
 
+type AffectedPeriod = { start: ISO8601String; end: ISO8601String };
+
 export type ClientCadenceValueProjectionInput = {
   current: Pick<Awaited<ReturnType<typeof getClientBillingCycleAnchor>>, 'billingCycle' | 'anchor'>;
   proposed: ClientCadenceScheduleChangeParams;
-  affectedPeriods: ReadonlyMap<string, ReadonlyArray<{ start: ISO8601String; end: ISO8601String }>>;
+  /** Changed coverage keyed by obligation, then by client contract assignment. */
+  affectedPeriods: ReadonlyMap<string, ReadonlyMap<string, readonly AffectedPeriod[]>>;
   transitionRecords: IRecurringServicePeriodRecord[];
 };
 
@@ -668,7 +676,7 @@ export async function previewClientCadenceScheduleChange(
   const { billedBoundaryEnd, obligationPlans } = await computeClientCadenceRegeneration(trx, params);
 
   let unbilledPeriodsToRegenerate = 0;
-  const affectedPeriods = new Map<string, Array<{ start: ISO8601String; end: ISO8601String }>>();
+  const affectedPeriods = new Map<string, Map<string, AffectedPeriod[]>>();
   let regenerationStart: ISO8601String | null = null;
   const affectedScheduleKeys = new Set<string>();
   const transitionRecords: IRecurringServicePeriodRecord[] = [];
@@ -693,14 +701,16 @@ export async function previewClientCadenceScheduleChange(
     const changed = inserts + obligationPlan.plan.supersededRecords.length;
 
     if (changed > 0) {
-      const periods = affectedPeriods.get(obligationPlan.obligationId) ?? [];
+      const assignments = affectedPeriods.get(obligationPlan.obligationId) ?? new Map<string, AffectedPeriod[]>();
+      const periods = assignments.get(obligationPlan.assignmentId) ?? [];
       for (const record of [...insertedRecords, ...obligationPlan.plan.supersededRecords]) {
         periods.push({
-          start: record.activityWindow?.start ?? record.servicePeriod.start,
+          start: maxIsoDateOnly(record.activityWindow?.start ?? record.servicePeriod.start, obligationPlan.regenerationStart),
           end: record.activityWindow?.end ?? record.servicePeriod.end,
         });
       }
-      affectedPeriods.set(obligationPlan.obligationId, periods);
+      assignments.set(obligationPlan.assignmentId, periods);
+      affectedPeriods.set(obligationPlan.obligationId, assignments);
       affectedScheduleKeys.add(obligationPlan.scheduleKey);
     }
     unbilledPeriodsToRegenerate += inserts;
