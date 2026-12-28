@@ -160,7 +160,7 @@
     },
     "options": {
       "resolveContractLineLater": "No line - resolve later",
-      "outOfScope": "Out of Scope",
+      "outOfScope": "Out of scope",
       "noServicesFound": "No services found"
     }
   },
