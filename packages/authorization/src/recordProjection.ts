@@ -49,7 +49,8 @@ export function isReadFieldHidden(redactions: readonly string[], names: readonly
  *
  * - `resource`   aliases naming the whole resource (also the `table.` prefixes of its columns). Hidden => row suppressed.
  * - `identifier` aliases naming the identifier(s) that locate the row. Hidden => row suppressed.
- * - `fields`     EXTRA aliases for a field beyond the implicit `[name, values.name, <table>.name]`. Hidden => field omitted.
+ * - `fields`     EXTRA aliases or source/field references beyond the implicit `[name, values.name, <table>.name]`.
+ *                Hidden source (or hidden field) => field omitted.
  * - `derived`    display values built from another source: field => source aliases or explicit source/field references.
  *                Dependencies follow other fields and child paths transitively; references retain the named source's scope.
  *                Hidden source (or hidden field) => field set to null, never dropped.
@@ -59,7 +60,7 @@ export function isReadFieldHidden(redactions: readonly string[], names: readonly
 export interface RedactableRecordSource {
   readonly resource: readonly string[];
   readonly identifier: readonly string[];
-  readonly fields: Readonly<Record<string, readonly string[]>>;
+  readonly fields: Readonly<Record<string, readonly (string | RecordFieldReference)[]>>;
   readonly derived: Readonly<Record<string, readonly (string | RecordFieldReference)[]>>;
   readonly children?: Readonly<Record<string, RedactableRecordSource | RedactableRecordVariants>>;
   /** The original source of an alternate response shape (for example quote lines in a conversion preview). */

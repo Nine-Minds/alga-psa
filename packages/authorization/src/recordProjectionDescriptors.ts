@@ -530,21 +530,34 @@ const QUOTE_RECIPIENT_SOURCES = [
   'client_locations.is_billing_address', 'client_locations.is_default',
 ].flatMap(alias => [alias, `values.${alias}`]);
 
+// Resolve recipient aliases against their own columns. Activity metadata can
+// contain several of these names at once, so resolving against the metadata
+// itself would repeatedly traverse the same copied fields.
+const QUOTE_RECIPIENT_SOURCE: RedactableRecordSource = {
+  resource: ['quotes', 'billing'],
+  identifier: [],
+  fields: { recipients: QUOTE_RECIPIENT_SOURCES },
+  derived: {},
+};
+const quoteRecipients: readonly RecordFieldReference[] = [
+  { source: QUOTE_RECIPIENT_SOURCE, field: 'recipients' },
+];
+
 const QUOTE_STATUS_SOURCES = ids('status', 'quotes.status', 'billing.status', 'values.status');
-const QUOTE_ACTIVITY_METADATA_SOURCE: RedactableRecordSource = {
+const QUOTE_ACTIVITY_RECIPIENT_FIELDS = ids(
+  'email', 'recipient', 'recipient_email', 'error', 'recipients', 'failed_recipients',
+  'deliveries', 'email_sent', 'message_id',
+);
+const QUOTE_ACTIVITY_METADATA_COLUMNS: RedactableRecordSource = {
   resource: [],
   identifier: [],
+  fields: {},
+  derived: {},
+};
+const QUOTE_ACTIVITY_METADATA_SOURCE: RedactableRecordSource = {
+  ...QUOTE_ACTIVITY_METADATA_COLUMNS,
   fields: {
-    comment: [],
-    email: QUOTE_RECIPIENT_SOURCES,
-    recipient: QUOTE_RECIPIENT_SOURCES,
-    recipient_email: QUOTE_RECIPIENT_SOURCES,
-    error: QUOTE_RECIPIENT_SOURCES,
-    recipients: QUOTE_RECIPIENT_SOURCES,
-    failed_recipients: QUOTE_RECIPIENT_SOURCES,
-    deliveries: QUOTE_RECIPIENT_SOURCES,
-    email_sent: QUOTE_RECIPIENT_SOURCES,
-    message_id: QUOTE_RECIPIENT_SOURCES,
+    ...Object.fromEntries(QUOTE_ACTIVITY_RECIPIENT_FIELDS.map(field => [field, quoteRecipients])),
     status: QUOTE_STATUS_SOURCES,
     previous_status: QUOTE_STATUS_SOURCES,
     next_status: QUOTE_STATUS_SOURCES,
@@ -559,6 +572,7 @@ const QUOTE_ACTIVITY_COLUMNS: RedactableRecordSource = {
   identifier: ids('activity_id', 'quote_activities.activity_id'),
   fields: {},
   derived: {},
+  children: { metadata: QUOTE_ACTIVITY_METADATA_COLUMNS },
 };
 
 /** Audit descriptions copy approval comments, recipients and transition states into free text. */
@@ -571,12 +585,14 @@ export const QUOTE_ACTIVITY_SOURCE: RedactableRecordSource = {
     // Preserve an explicit description restriction without carrying its copied
     // values back into every sibling of the metadata field.
     metadata: [{ source: QUOTE_ACTIVITY_COLUMNS, field: 'description' }],
-    description: ids(
+    description: [
       'metadata', 'metadata.comment', 'quote_activities.metadata.comment',
-      'metadata.recipients', 'metadata.deliveries', 'metadata.failed_recipients',
-      'metadata.email', 'metadata.recipient', 'metadata.recipient_email', 'metadata.error',
+      ...quoteRecipients,
+      // Explicit metadata redactions still hide copied descriptions. Check the raw column
+      // aliases here so each copy does not expand the common recipient policy again.
+      ...QUOTE_ACTIVITY_RECIPIENT_FIELDS.map(field => ({ source: QUOTE_ACTIVITY_COLUMNS, field: `metadata.${field}` })),
       'metadata.previous_status', 'metadata.next_status', 'metadata.new_status', 'metadata.status',
-    ),
+    ],
   },
   children: { metadata: QUOTE_ACTIVITY_METADATA_SOURCE },
 };
@@ -587,8 +603,8 @@ export const QUOTE_RECORD_SOURCE: RedactableRecordSource = {
   identifier: QUOTE_IDENTITY_ALIASES,
   fields: {
     ...quoteSensitiveFields,
-    recipients: QUOTE_RECIPIENT_SOURCES,
-    email_delivery: [...QUOTE_RECIPIENT_SOURCES, 'recipients', 'email_sent'],
+    recipients: quoteRecipients,
+    email_delivery: [...quoteRecipients, 'email_sent'],
   },
   derived: {
     client_name: ids('client_id', 'clients', 'clients.client_name'),

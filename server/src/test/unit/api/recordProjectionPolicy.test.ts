@@ -40,6 +40,7 @@ describe('source-aware record projection policy', () => {
     const recipient = 'recipient@example.test';
     const record = {
       quote_id: 'quote-1',
+      email_delivery: { sent: [recipient], failed: [] },
       [key]: [{
         activity_id: 'activity-1', activity_type: 'approved',
         description: `Quote changed from draft to approved and was emailed to ${recipient}`,
@@ -53,9 +54,17 @@ describe('source-aware record projection policy', () => {
     };
     expect(createRecordProjectionPolicy([], QUOTE_RECORD_SOURCE).project(record, QUOTE_RECORD_SOURCE)).toEqual(record);
 
+    const deliveryHidden = createRecordProjectionPolicy(
+      [`quotes.${key}.metadata.deliveries`], QUOTE_RECORD_SOURCE,
+    ).project(record, QUOTE_RECORD_SOURCE);
+    expect(deliveryHidden?.[key]).toMatchObject([{ description: null }]);
+    expect(deliveryHidden?.[key]?.[0].metadata).not.toHaveProperty('deliveries');
+
     for (const [restriction, hidden, retained] of [
       ['fields.values.clients.billing_email', recipient, 'draft'],
       ['fields.billing.status', 'approved', recipient],
+      ...['recipients', 'values.recipients', 'quotes.recipients', 'billing.recipients']
+        .map(alias => [alias, recipient, 'draft']),
     ]) {
       const serialized = JSON.stringify(
         createRecordProjectionPolicy([restriction], QUOTE_RECORD_SOURCE).project(record, QUOTE_RECORD_SOURCE),

@@ -602,21 +602,30 @@ describe('API quote contract gaps (alga-2026-0002902)', () => {
       });
     });
 
-    it('projects persisted recipient and lifecycle audit copies on REST detail, version and activity reads', async () => {
-      const fixture = await createFixture();
-      const { payload } = await createQuote(fixture, { title: 'REST audit check', client_id: fixture.clientId });
-      const id = payload.data.quote_id;
-      const recipient = 'rest-audit@example.test';
-      await tenantTable(fixture.tenantId, 'quote_activities').insert([
-        { tenant: fixture.tenantId, quote_id: id, activity_type: 'resent', description: `Quote resent to ${recipient}`,
-          metadata: { recipients: [recipient], message_id: `message-for-${recipient}` } },
-        { tenant: fixture.tenantId, quote_id: id, activity_type: 'reminder_sent', description: 'Quote reminder attempted',
-          metadata: { failed_recipients: [recipient], deliveries: [{ email: recipient, error: `Refused ${recipient}` }] } },
-        { tenant: fixture.tenantId, quote_id: id, activity_type: 'status_changed', description: 'Quote status changed from draft to approved',
-          metadata: { previous_status: 'draft', next_status: 'approved' } },
-      ]);
-      const controller = controllerFor(fixture);
-      for (const redactedFields of [[], ['clients.billing_email'], ['quotes.status'], ['billing.contact_id', 'status']]) {
+    it.each([
+      { redactedFields: [], hideRecipient: false, hideStatus: false },
+      { redactedFields: ['clients.billing_email'], hideRecipient: true, hideStatus: false },
+      { redactedFields: ['quotes.status'], hideRecipient: false, hideStatus: true },
+      { redactedFields: ['billing.contact_id', 'status'], hideRecipient: true, hideStatus: true },
+      { redactedFields: ['recipients'], hideRecipient: true, hideStatus: false },
+      { redactedFields: ['values.recipients'], hideRecipient: true, hideStatus: false },
+      { redactedFields: ['quotes.recipients'], hideRecipient: true, hideStatus: false },
+      { redactedFields: ['billing.recipients'], hideRecipient: true, hideStatus: false },
+    ])('projects persisted audit copies on REST detail, version and activity reads under $redactedFields',
+      async ({ redactedFields, hideRecipient, hideStatus }) => {
+        const fixture = await createFixture();
+        const { payload } = await createQuote(fixture, { title: 'REST audit check', client_id: fixture.clientId });
+        const id = payload.data.quote_id;
+        const recipient = 'rest-audit@example.test';
+        await tenantTable(fixture.tenantId, 'quote_activities').insert([
+          { tenant: fixture.tenantId, quote_id: id, activity_type: 'resent', description: `Quote resent to ${recipient}`,
+            metadata: { recipients: [recipient], message_id: `message-for-${recipient}` } },
+          { tenant: fixture.tenantId, quote_id: id, activity_type: 'reminder_sent', description: 'Quote reminder attempted',
+            metadata: { failed_recipients: [recipient], deliveries: [{ email: recipient, error: `Refused ${recipient}` }] } },
+          { tenant: fixture.tenantId, quote_id: id, activity_type: 'status_changed', description: 'Quote status changed from draft to approved',
+            metadata: { previous_status: 'draft', next_status: 'approved' } },
+        ]);
+        const controller = controllerFor(fixture);
         quoteRules.forTenant.set(fixture.tenantId, action => [{
           id: 'audit-view', resource: 'billing', action, templateKey: 'selected_clients',
           selectedClientIds: [fixture.clientId], redactedFields,
@@ -630,20 +639,24 @@ describe('API quote contract gaps (alga-2026-0002902)', () => {
           const response = await handler(buildRequest(path, 'GET', undefined, { id }));
           expect(response.status).toBe(200);
           const serialized = await response.text();
-          if (redactedFields.includes('clients.billing_email') || redactedFields.includes('billing.contact_id')) {
+          expect(serialized).toContain('activity_id');
+          if (hideRecipient) {
             expect(serialized).not.toContain(recipient);
+            expect(serialized).not.toContain('Refused');
+            expect(serialized).not.toContain('failed_recipients');
           } else {
             expect(serialized).toContain(`Refused ${recipient}`);
             expect(serialized).toContain(`message-for-${recipient}`);
+            if (!hideStatus) expect(serialized).toContain(`Quote resent to ${recipient}`);
           }
-          if (redactedFields.some(field => field.endsWith('status'))) {
+          if (hideStatus) {
             expect(serialized).not.toMatch(/draft|approved/);
           } else if (redactedFields.length === 0) {
             expect(serialized).toContain('Quote status changed from draft to approved');
           }
         }
-      }
-    });
+      },
+    );
 
     it('T012 enforces required approval on send and resend and publishes only once', async () => {
       const fixture = await createFixture();

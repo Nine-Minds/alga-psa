@@ -265,22 +265,31 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     });
   });
 
-  it('projects persisted recipient and lifecycle audit copies on staff detail and version reads', async () => {
-    const { getQuote, listQuoteVersions } = await import('@alga-psa/billing/actions/quoteActions');
-    const tenant = await createTenantFixture();
-    const client = await addClient(tenant);
-    const { quoteId } = await addQuote(tenant, client);
-    mockCurrentUser = await addUser(tenant, { permissions: [['billing', 'read']] });
-    const recipient = 'staff-audit@example.test';
-    await tt(tenant, 'quote_activities').insert([
-      { tenant, quote_id: quoteId, activity_type: 'resent', description: `Quote resent to ${recipient}`,
-        metadata: { recipients: [recipient], email_sent: true, message_id: `message-for-${recipient}` } },
-      { tenant, quote_id: quoteId, activity_type: 'reminder_sent', description: 'Quote reminder attempted',
-        metadata: { failed_recipients: [recipient], deliveries: [{ email: recipient, error: `Refused ${recipient}` }] } },
-      { tenant, quote_id: quoteId, activity_type: 'status_changed', description: 'Quote status changed from draft to approved',
-        metadata: { previous_status: 'draft', next_status: 'approved' } },
-    ]);
-    for (const redactedFields of [[], ['contacts.email'], ['billing.status'], ['client_locations.email', 'values.status']]) {
+  it.each([
+    { redactedFields: [], hideRecipient: false, hideStatus: false },
+    { redactedFields: ['contacts.email'], hideRecipient: true, hideStatus: false },
+    { redactedFields: ['billing.status'], hideRecipient: false, hideStatus: true },
+    { redactedFields: ['client_locations.email', 'values.status'], hideRecipient: true, hideStatus: true },
+    { redactedFields: ['recipients'], hideRecipient: true, hideStatus: false },
+    { redactedFields: ['values.recipients'], hideRecipient: true, hideStatus: false },
+    { redactedFields: ['quotes.recipients'], hideRecipient: true, hideStatus: false },
+    { redactedFields: ['billing.recipients'], hideRecipient: true, hideStatus: false },
+  ])('projects persisted audit copies on staff detail and version reads under $redactedFields',
+    async ({ redactedFields, hideRecipient, hideStatus }) => {
+      const { getQuote, listQuoteVersions } = await import('@alga-psa/billing/actions/quoteActions');
+      const tenant = await createTenantFixture();
+      const client = await addClient(tenant);
+      const { quoteId } = await addQuote(tenant, client);
+      mockCurrentUser = await addUser(tenant, { permissions: [['billing', 'read']] });
+      const recipient = 'staff-audit@example.test';
+      await tt(tenant, 'quote_activities').insert([
+        { tenant, quote_id: quoteId, activity_type: 'resent', description: `Quote resent to ${recipient}`,
+          metadata: { recipients: [recipient], email_sent: true, message_id: `message-for-${recipient}` } },
+        { tenant, quote_id: quoteId, activity_type: 'reminder_sent', description: 'Quote reminder attempted',
+          metadata: { failed_recipients: [recipient], deliveries: [{ email: recipient, error: `Refused ${recipient}` }] } },
+        { tenant, quote_id: quoteId, activity_type: 'status_changed', description: 'Quote status changed from draft to approved',
+          metadata: { previous_status: 'draft', next_status: 'approved' } },
+      ]);
       actionBundleRules.set(tenant, () => [{
         id: 'audit-view', resource: 'billing', action: 'read', templateKey: 'selected_clients',
         selectedClientIds: [client], redactedFields,
@@ -290,23 +299,27 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
       for (const response of [detail, versions]) {
         const serialized = JSON.stringify(response);
         expect(serialized).toContain('quote_activities');
-        if (redactedFields.some(field => field.endsWith('.email'))) {
+        expect(serialized).toContain('activity_id');
+        if (hideRecipient) {
           expect(serialized).not.toContain(recipient);
+          expect(serialized).not.toContain('Refused');
+          expect(serialized).not.toContain('failed_recipients');
         } else {
           expect(serialized).toContain(`Refused ${recipient}`);
           expect(serialized).toContain(`message-for-${recipient}`);
+          if (!hideStatus) expect(serialized).toContain(`Quote resent to ${recipient}`);
         }
-        if (redactedFields.some(field => field.endsWith('.status'))) {
+        if (hideStatus) {
           expect(serialized).not.toMatch(/draft|approved/);
         } else if (redactedFields.length === 0) {
           expect(serialized).toContain('Quote status changed from draft to approved');
         }
       }
-    }
-    expect(await activities(tenant, quoteId, 'resent')).toMatchObject([{
-      description: `Quote resent to ${recipient}`, metadata: { recipients: [recipient] },
-    }]);
-  });
+      expect(await activities(tenant, quoteId, 'resent')).toMatchObject([{
+        description: `Quote resent to ${recipient}`, metadata: { recipients: [recipient] },
+      }]);
+    },
+  );
 
   it('portal_user accept with optional selections: accepted_by = user, one portal decision row, hook once', async () => {
     const tenantId = await createTenantFixture();
