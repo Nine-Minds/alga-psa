@@ -59,8 +59,8 @@ import { hasConnectedQboRealm } from '@alga-psa/billing/services/accountingSync/
 import { enqueueInvoiceVoid } from '@alga-psa/billing/services/accountingSync/syncProducers';
 import { signalAutopayInvoiceSettled } from '@alga-psa/billing/services/autopayBridge';
 import type { InvoiceViewModel, TaxSource } from '@alga-psa/types';
+import { settlePrepaidReplenishmentInvoice } from '@alga-psa/billing/services/prepaidReplenishmentSettlement';
 import {
-  settlePrepaidReplenishmentInvoice,
   deleteInvoiceWithKnex,
   finalizeInvoiceWithKnex,
 } from '@alga-psa/billing/actions/invoiceModification';
