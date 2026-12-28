@@ -592,47 +592,103 @@ describe('asset API-key authorization through public routes and migrated Postgre
       invoke(items.POST, request(caller, `${base}/${id}/items`, 'POST', { asset_id }), { id });
     const complete = (id: string, caller = narrow) =>
       invoke(completion.POST, request(caller, `${base}/${id}/complete`, 'POST'), { id });
+    const list = (caller: typeof full) => invoke(audits.GET, request(caller, base));
+    const detail = (caller: typeof full, id: string) =>
+      invoke(details.GET, request(caller, `${base}/${id}`), { id });
+    const snapshot = () => Promise.all([
+      table('asset_audits').orderBy('audit_id'),
+      table('asset_audit_items').orderBy(['audit_id', 'asset_id']),
+      table('assets').orderBy('asset_id'),
+      table('asset_history').orderBy('history_id'),
+    ]);
+    const expectAuditDenial = async (operation: string, attempt: () => Promise<Response>, status: 403 | 404, message: string) => {
+      const before = await snapshot();
+      const response = await attempt();
+      const after = await snapshot();
+      expect(response.status, operation).toBe(status);
+      expect(after, operation).toEqual(before);
+      // Compare the entire envelope to exclude device metadata, item details and counts.
+      const error = { message, code: status === 403 ? 'FORBIDDEN' : 'NOT_FOUND' };
+      const timestamp = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+      expect(await response.json(), operation).toEqual(status === 403
+        ? { success: false, error, meta: { timestamp, version: '1.0.0' } }
+        : { error });
+    };
     const reader = await createCaller(['read']);
     const writer = await createCaller(['update']);
-    expect((await start(reader)).status).toBe(403);
-    expect((await start(writer)).status).toBe(403);
-    expect((await invoke(audits.GET, request(writer, base))).status).toBe(403);
+    const cannotUpdate = 'Permission denied: Cannot update asset';
+    const cannotRead = 'Permission denied: Cannot read asset';
+    await expectAuditDenial('read-only start', () => start(reader), 403, cannotUpdate);
+    await expectAuditDenial('update-only start', () => start(writer), 403, cannotRead);
     const old = await start(full);
     expect(old.status).toBe(201);
     const oldId = (await old.json()).data.audit_id;
+    for (const [scope, caller, message] of [['read-only', reader, cannotUpdate], ['update-only', writer, cannotRead]] as const) {
+      await expectAuditDenial(`${scope} mark`, () => mark(oldId, allowed, caller), 403, message);
+      await expectAuditDenial(`${scope} complete`, () => complete(oldId, caller), 403, message);
+    }
+    await expectAuditDenial('update-only list', () => list(writer), 403, cannotRead);
+    await expectAuditDenial('update-only detail', () => detail(writer, oldId), 403, cannotRead);
+
+    const fullAuditSummary = {
+      audit_id: oldId, client_id: a, status: 'in_progress',
+      expected_count: 2, present_count: 0, missing_count: 0, unexpected_count: 0,
+    };
+    const expectedItem = (assetId: string, name: string) => expect.objectContaining({
+      asset_id: assetId, client_id: a, asset_name: name, asset_tag: `TAG-${assetId}`,
+      serial_number: `SER-${assetId}`, result: 'expected', method: null, marked_at: null,
+    });
+    const readerList = await list(reader);
+    expect(readerList.status).toBe(200);
+    expect(await readerList.json()).toMatchObject({
+      data: [fullAuditSummary],
+      pagination: { page: 1, limit: 25, total: 1, totalPages: 1 },
+    });
+    const readerDetail = await detail(reader, oldId);
+    expect(readerDetail.status).toBe(200);
+    expect(await readerDetail.json()).toMatchObject({
+      data: {
+        ...fullAuditSummary,
+        items: [expectedItem(denied, 'Hidden audit device'), expectedItem(allowed, 'Visible audit device')],
+      },
+    });
+
     const filtered = await start(narrow);
     expect(filtered.status).toBe(201);
     const { data } = await filtered.json();
     expect(data.expected_count).toBe(1);
     expect(data.items.map((row: { asset_id: string }) => row.asset_id)).toEqual([allowed]);
 
-    const snapshot = async () => Promise.all([
-      table('asset_audits').orderBy('audit_id'),
-      table('asset_audit_items').orderBy(['audit_id', 'asset_id']),
-      table('assets').orderBy('asset_id'),
-      table('asset_history').orderBy('history_id'),
-    ]);
-    const before = await snapshot();
-    expect((await mark(oldId, denied)).status).toBe(404);
-    expect((await mark(data.audit_id, denied)).status).toBe(404);
-    expect((await mark(oldId, allowed, reader)).status).toBe(403);
-    expect((await complete(oldId, reader)).status).toBe(403);
-    expect((await complete(oldId)).status).toBe(404);
-    expect(await snapshot()).toEqual(before);
-    expect((await invoke(details.GET, request(reader, `${base}/${oldId}`), { id: oldId })).status).toBe(200);
+    await expectAuditDenial('mark in mixed-scope audit', () => mark(oldId, denied), 404, 'Audit item not found');
+    await expectAuditDenial('mark outside snapshot', () => mark(data.audit_id, denied), 404, 'Audit item not found');
+    await expectAuditDenial('complete mixed-scope audit', () => complete(oldId), 404, 'Audit not found');
     expect((await mark(data.audit_id, allowed)).status).toBe(200);
     expect((await complete(data.audit_id)).status).toBe(200);
 
     const readKey = await createTestApiKey(connection.db!, full.userId, tenant);
     const scopedReader = { ...full, apiKey: readKey.api_key, apiKeyId: readKey.api_key_id };
     await grantBundle(scopedReader, [a], ['read'], [], [], true);
-    const listed = await invoke(audits.GET, request(scopedReader, base));
-    const listBody = await listed.json();
-    expect(listBody.data.map((row: { audit_id: string }) => row.audit_id)).toEqual([data.audit_id]);
-    expect(listBody.pagination.total).toBe(1);
-    expect((await invoke(details.GET, request(scopedReader, `${base}/${oldId}`), { id: oldId })).status).toBe(404);
-    expect((await mark(oldId, denied, scopedReader)).status).toBe(404);
-    expect((await complete(oldId, full)).status).toBe(200);
+    const listed = await list(scopedReader);
+    expect(listed.status).toBe(200);
+    expect(await listed.json()).toMatchObject({
+      data: [{ audit_id: data.audit_id, expected_count: 1, present_count: 1, missing_count: 0, unexpected_count: 0 }],
+      pagination: { total: 1, totalPages: 1 },
+    });
+    await expectAuditDenial('read-key narrowed detail', () => detail(scopedReader, oldId), 404, 'Audit not found');
+    await expectAuditDenial('read-key narrowed mark', () => mark(oldId, denied, scopedReader), 404, 'Audit not found');
+
+    expect((await mark(oldId, allowed, full)).status).toBe(200);
+    const completed = await complete(oldId, full);
+    expect(completed.status).toBe(200);
+    expect(await table('asset_audits').where({ audit_id: oldId }).first()).toMatchObject({
+      status: 'completed', completed_at: expect.any(Date),
+      expected_count: 2, present_count: 1, missing_count: 1, unexpected_count: 0,
+    });
+    expect(await table('asset_audit_items').where({ audit_id: oldId }).select('asset_id', 'result').orderBy('result'))
+      .toEqual([{ asset_id: denied, result: 'missing' }, { asset_id: allowed, result: 'present' }]);
+    expect(await table('assets').where({ asset_id: denied }).first()).toMatchObject({
+      last_audited_at: expect.any(Date), last_audit_result: 'missing',
+    });
   }, 30_000);
 
   it('T005/T007/T008/T015–T020 enforce full-group REST authorization and conceal every record denial', async () => {

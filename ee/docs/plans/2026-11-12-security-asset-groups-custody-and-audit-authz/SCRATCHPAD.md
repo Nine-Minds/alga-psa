@@ -418,3 +418,114 @@ and test-inclusive checks above passed.
 NEXT_DIST_DIR=.next-asset-group-review-repair NEXT_BUILD_CPUS=2 \
   NODE_OPTIONS=--max-old-space-size=14336 NEXT_TELEMETRY_DISABLED=1 npm run build:ee
 ```
+
+## Delegated owners, existing group members and audit permissions
+
+- **T007** in `server/src/test/integration/authorization/assetGroupAuthorization.db.test.ts` checks replacement and removal of an existing owner on a two-member bundle. Both coarse permission sets are present and the effective user is independently authorized. A published client policy on the delegating principal alone makes each operation return the corresponding missing-group 404 body. Each call has a fresh, ordered snapshot of group, membership, contacts, assets, assignments, locations and history. Removing the policy with delegation still active allows replacement and removal. The test restores the original owner before the successful removal and checks both member assignees and active assignment rows.
+- **T006** in the same suite checks an in-team, ungrouped candidate and a kind-only change from bundle to shared workspace against a readable mixed-team group. The exact generic authorization error, full database snapshot and event spy count are checked independently after each denial. Associating the existing restricted member with the actor's team allows both identical requests. The new membership and changed kind are read back from PostgreSQL.
+- **T014** in `server/src/test/integration/assetApiAuthorization.integration.test.ts` checks the coarse read-only and update-only matrix through authenticated in-process routes. Each rejected request compares its full error envelope and ordered audit, item, asset and history rows. The read-only list and detail return the expected audit, counts, pagination and item metadata. The narrowed snapshot, out-of-snapshot mark, record-level denials and completion state checks remain. The fully authorized caller marks an item, completes the audit and persists audit and asset results.
+
+### PostgreSQL verification
+
+Run from `server/` with fresh database names on the local test instance. The
+workspace DB configuration migrates the group suite's database before the
+file runs. The API suite migrates its own database and rolls back per-case
+transaction fixtures. Drop these isolated databases on exit, including after
+a failed assertion. Choose a fresh prefix if the names already exist.
+
+```sh
+export APP_ENV=test DB_HOST=127.0.0.1 DB_PORT=5432 TEST_DB_PORT=5432
+export DB_USER_ADMIN=postgres DB_USER_SERVER=app_user
+export DB_PASSWORD_ADMIN="$(cat ../secrets/postgres_password)"
+export DB_PASSWORD_SERVER="$(cat ../secrets/db_password_server)"
+unset SKIP_DB_TESTS
+group=src/test/integration/authorization/assetGroupAuthorization.db.test.ts
+api=src/test/integration/assetApiAuthorization.integration.test.ts
+
+cleanup() {
+  PGPASSWORD="$DB_PASSWORD_ADMIN" dropdb -h "$DB_HOST" -U "$DB_USER_ADMIN" --if-exists asset_review_repairs_group_test
+  PGPASSWORD="$DB_PASSWORD_ADMIN" dropdb -h "$DB_HOST" -U "$DB_USER_ADMIN" --if-exists asset_review_repairs_audit_test
+}
+trap cleanup EXIT
+
+run_db() {
+  local db_name=$1
+  shift
+  TEST_DB_NAME="$db_name" DB_NAME_SERVER="$db_name" \
+    ../node_modules/.bin/vitest run --coverage.enabled=false --maxWorkers=1 "$@"
+}
+
+REQUIRE_DB=1 run_db asset_review_repairs_group_test --config vitest.workspace-db.config.ts "$group" -t T006
+REQUIRE_DB=1 run_db asset_review_repairs_group_test --config vitest.workspace-db.config.ts "$group" -t 'T007 applies the delegating'
+run_db asset_review_repairs_audit_test "$api" -t 'T014 filters audit snapshots'
+REQUIRE_DB=1 run_db asset_review_repairs_group_test --config vitest.workspace-db.config.ts "$group"
+run_db asset_review_repairs_audit_test "$api"
+```
+
+Each focused invocation ran and passed one selected test. The full group and
+API authorization suites passed 13 and 17 tests. The five related PostgreSQL
+suites in the T011 command above passed 83 tests. The workspace DB selection
+below passed 46 more tests.
+
+```sh
+REQUIRE_DB=1 run_db asset_review_repairs_inventory_test --config vitest.workspace-db.config.ts \
+  ../packages/inventory/src/actions/rmaActions.stockUnit.db.test.ts \
+  ../packages/inventory/src/actions/rmaWarrantyActions.db.test.ts \
+  ../packages/inventory/src/actions/rmaWarrantyPermissions.db.test.ts \
+  ../packages/inventory/src/actions/rmaActions.getRmaCase.db.test.ts \
+  src/test/unit/api/assetReadGuardApiKey.db.test.ts
+```
+
+The six server unit files in the T011 command passed 90 tests. The additional
+`assetAuditOpenApi`, `assetActionReadRoutes`, `assetReadGuardRoutes` and
+`assetGroupsUi.contract` unit suites passed 66. The authorization package
+passed 379 tests and the affected assets package selection passed 103.
+
+Temporary test copies confirmed that granting team scope to the existing
+member makes the kind-change denial assertion fail, removing only the
+delegating principal assignment makes the owner-replacement denial assertion
+fail, and granting read to the update-only auditor makes start return 201.
+The copies and their disposable databases were removed after the controls.
+
+Both repaired suites ran against databases with 1,524 applied migrations.
+The API database had zero rows in all 16 inspected fixture tables after the
+full run. The failed audit control also left zero tenants, assets, audits,
+items, history or keys. The group suite uses a committed tenant so independent
+connections can exercise row locks. Dropping its disposable database removes
+that tenant and its fixture rows. After dropping the group, audit, regression
+and control databases, the count in `pg_database` for `asset_review_repairs_%`
+was zero.
+
+### Static checks and offline build
+
+Scoped ESLint reported zero errors and 36 warnings. The same 36 warnings
+appeared when linting both files at the starting revision. The supplemental
+no-emit check extends `server/tsconfig.json` with an empty exclude list and
+includes `server/next-env.d.ts`, `server/src/types/**/*.d.ts` and the two
+modified integration files. Both it and the server no-emit check passed.
+The authorization and assets package builds and the smoke script syntax
+check also passed.
+
+```sh
+./node_modules/.bin/eslint \
+  server/src/test/integration/authorization/assetGroupAuthorization.db.test.ts \
+  server/src/test/integration/assetApiAuthorization.integration.test.ts
+NODE_OPTIONS=--max-old-space-size=8192 ./node_modules/.bin/tsc -p /tmp/asset-review-repairs/tsconfig.json
+NODE_OPTIONS=--max-old-space-size=12288 npm -w server run typecheck
+npm -w @alga-psa/authorization run build
+npm -w @alga-psa/assets run build
+node --check server/scripts/asset-group-rest-smoke.mjs
+NEXT_DIST_DIR=.next-asset-group-review-repair NEXT_BUILD_CPUS=2 \
+  NODE_OPTIONS=--max-old-space-size=14336 NEXT_TELEMETRY_DISABLED=1 npm run build:ee
+```
+
+The offline Enterprise build exited 0. Webpack compiled in 21.5 minutes,
+generated all 78 static pages and finished tracing. Next.js skipped built-in
+type validation per repository configuration. The separate no-emit checks
+above passed.
+
+The server was active at intake. The user reconciliation timer and service
+were stopped, and the server was stopped through the workspace wrapper.
+Board recovery restarted it twice during this run, and it was stopped again
+each time. All tests used in-process handlers. Live T021 for this revision
+belongs to Prepare Human Review.
