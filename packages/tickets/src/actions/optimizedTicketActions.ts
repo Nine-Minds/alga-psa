@@ -2987,13 +2987,14 @@ export async function updateTicketInTransaction(
       const allowed = new Set(['title', 'url', 'status_id', 'priority_id', 'due_date', 'response_state', 'category_id', 'subcategory_id', 'attributes']);
       if (Object.keys(data).some((key) => !allowed.has(key))) throw new Error('Unsupported shared ticket edit fields');
     }
+    const principal = collaboration ? { collaboration } : isSystemActor
+      ? { system: AUTO_CLOSE_TICKET_AUTHORIZATION } as const : { user };
     const currentTicket = await authorizeTicketRecordMutation({
       trx,
       tenant,
       ticketId: id,
       action: 'update',
-      principal: collaboration ? { collaboration } : isSystemActor
-        ? { system: AUTO_CLOSE_TICKET_AUTHORIZATION } : { user },
+      principal,
       proposed: options?.clearTeamOnAssignment
         ? { ...validatedData, assigned_team_id: null }
         : validatedData,
@@ -3190,8 +3191,7 @@ export async function updateTicketInTransaction(
       await assertActorMayAssign(trx, tenant, user, [updateData.assigned_to]);
       await assertHumanWorkAssignee(trx, tenant, [updateData.assigned_to], { kind: 'ticket', ticketId: id, pending: pendingPlacement });
     }
-    // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
-    // after the write, clears and drops the seat technicians it strands (F094).
+    // Seat lifecycle settlement runs after the placement write and clears technicians stranded by the move (F094).
 
     // Remove resource foreign keys before changing the principal, retaining
     // their roles until the final principal is known.
@@ -3222,7 +3222,12 @@ export async function updateTicketInTransaction(
     }
 
     // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-    const placementRelease = await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+    const placementRelease = await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket,
+      () => authorizeTicketRecordMutation({
+        trx, tenant, ticketId: id, action: 'update', principal, requireUpdatePermission: true,
+        proposed: { assigned_to: null, assigned_team_id: null },
+      }),
+    );
     if (placementRelease.assigneeCleared) {
       updatedTicket.assigned_to = null;
     }

@@ -151,6 +151,7 @@ export interface SeatTicketPlacement { client_id?: string | null; board_id?: str
  * State-based and idempotent: it settles the ticket as it stands, whatever the writer changed.
  * A tenant the `co-managed-seat` capability does not serve pays nothing, and only a move asks. Returns whether
  * the assignee was cleared, so the writer can report the ticket it now returns truthfully.
+ * User-facing writers authorize the resulting unassignment before any release writes or notification.
  */
 export async function releaseSeatTicketOnMove(
   trx: Knex.Transaction,
@@ -158,6 +159,7 @@ export async function releaseSeatTicketOnMove(
   ticketId: string,
   before: SeatTicketPlacement,
   after: SeatTicketPlacement,
+  authorizeAssigneeRelease?: () => Promise<unknown>,
 ): Promise<{ assigneeCleared: boolean }> {
   const settled = { assigneeCleared: false };
   if ((before.client_id ?? null) === (after.client_id ?? null) && (before.board_id ?? null) === (after.board_id ?? null)) return settled;
@@ -183,12 +185,15 @@ export async function releaseSeatTicketOnMove(
     : [];
   const strangers = seats.filter((seat) => seat.arrangement_id !== home).map((seat) => seat.user_id);
 
+  const strandedAssignee = ticket.assigned_to && strangers.includes(ticket.assigned_to) ? ticket.assigned_to : null;
+  if (strandedAssignee) await authorizeAssigneeRelease?.();
+
   if (strangers.length) {
     await sponsor.table('ticket_resources').where('ticket_id', ticketId).whereIn('additional_user_id', strangers).del();
   }
-  if (ticket.assigned_to && strangers.includes(ticket.assigned_to)) {
+  if (strandedAssignee) {
     // Additional agents are keyed to the primary assignee, so they go with it, as on any unassignment.
-    const finalizeResources = await prepareTicketResourceReassignment(trx, tenant, ticketId, ticket.assigned_to, null);
+    const finalizeResources = await prepareTicketResourceReassignment(trx, tenant, ticketId, strandedAssignee, null);
     // LEVERAGE: friction seat-handoff-assignee — the assignee is set on the ticket row directly; the native assignment writer's side effects (events, notifications) are not reachable from here
     await sponsor.table('tickets').where('ticket_id', ticketId).update({ assigned_to: null, assigned_team_id: null, updated_at: new Date() });
     await finalizeResources();

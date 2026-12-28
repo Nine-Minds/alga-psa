@@ -160,3 +160,10 @@ The database tests use independent connections to observe blocking on the ticket
 - The same-team regressions check both refusal and success. Refusal preserves the ticket, team resources and events. When the policy allows the resulting placement, the commands complete the reassignment or unassignment and remove the team resources.
 - The review run passed 110 CE+EE PostgreSQL checks, including all 54 ticket mutation tests, 53 co-managed ticket checks and three shared assignment concurrency checks. It also passed 149 targeted assignment, bundle, and REST contract tests.
 - All six CE query-budget checks passed. Authorization, tickets and full server typechecks passed.
+
+## Automatic seat-release review follow-up
+
+- Native, cached and REST updates now pass the locked ticket authorization check into automatic seat release. If a board or client move strands the primary technician, the check evaluates the pending destination with a null primary assignee and team before the helper removes resources, clears the assignment, or publishes responsibility changes. A denial rolls back the provisional move in the same transaction. The REST check carries the effective and acting identities.
+- The co-managed lifecycle fixture checks both board and client moves through all three updates. A same-team MSP can authorize the provisional move with the old assignment. The resolved release is denied, preserving the full ticket row, resources, responsibility row and events. With the restriction disabled, the same move clears the assignment, team and resources and returns responsibility to the MSP.
+- The review passed 143 CE+EE PostgreSQL cases across the lifecycle, responsibility SLA, ticket mutation and co-managed ticket suites. It also passed 181 targeted assignment, bundle and REST tests.
+- All six CE query-budget checks passed. TypeScript checks passed for DB, authorization, tickets, shared and the full server.

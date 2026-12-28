@@ -2473,8 +2473,7 @@ export class TicketService extends BaseService<ITicket> {
           pending: { clientId: (cleanedData as { client_id?: string }).client_id, boardId: (cleanedData as { board_id?: string }).board_id },
         });
       }
-      // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
-      // after the write, clears and drops the seat technicians it strands (F094).
+      // Seat lifecycle settlement runs after the placement write and clears technicians stranded by the move (F094).
       const finalizeResourceReassignment = isChangingAssignment
         ? await prepareTicketResourceReassignment(
           trx,
@@ -2503,7 +2502,9 @@ export class TicketService extends BaseService<ITicket> {
       }
 
       // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-      const placementRelease = await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
+      const placementRelease = await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket,
+        () => this.authorizeLockedTicket(trx, context, id, 'update', { assigned_to: null, assigned_team_id: null }),
+      );
       if (placementRelease.assigneeCleared) {
         ticket.assigned_to = null;
       }

@@ -11,6 +11,8 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
+import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
+import { authorizeTicketRecordMutation } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import { coManagedSeatParticipants } from '@alga-psa/co-managed/seatCapability';
@@ -73,7 +75,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 
 vi.mock('server/src/lib/eventBus/publishers', () => ({
   publishWorkflowEvent: publishWorkflowEventMock,
-  publishEvent: vi.fn(async () => undefined),
+  publishEvent: publishEventMock,
   publishNonCatalogWorkflowEvent: vi.fn(async () => undefined),
   publishStoredWorkflowEvent: vi.fn(async () => undefined),
   publishBuiltWorkflowPayload: vi.fn(async () => undefined),
@@ -111,6 +113,7 @@ import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { releaseSeatTicketOnMove, tenantDb } from '@alga-psa/db';
 import { ClientMergeBlockedError, executeClientMerge, previewClientMerge } from '@alga-psa/clients/lib/clientMergeEngine';
 import { updateTicketWithCache } from '../../../../packages/tickets/src/actions/optimizedTicketActions';
+import { updateTicket } from '../../../../packages/tickets/src/actions/ticketActions';
 import { ClientModel } from '../../../../shared/models/clientModel';
 import { TicketModel } from '../../../../shared/models/ticketModel';
 import { ClientService } from '../../lib/api/services/ClientService';
@@ -393,6 +396,76 @@ describe('a ticket that leaves its seat arrangement returns to the MSP (F094)', 
       expect(await workRow(ticketId)).toBeUndefined();
     }, HOOK_TIMEOUT);
   });
+
+  it.each([
+    ['native', 'board'], ['cached', 'board'], ['REST', 'board'],
+    ['native', 'client'], ['cached', 'client'], ['REST', 'client'],
+  ] as const)(
+    '%s refuses a %s move that would release the assignee and leave same-team scope',
+    async (surface, destination) => {
+      const { ticketId, noteId } = await ticketWithClientIt();
+      const teamId = randomUUID();
+      const actorUserId = fixture.userId;
+      const tenantId = tenant();
+      await db('teams').insert({ tenant: tenantId, team_id: teamId, team_name: 'Scoped seat move', manager_id: actorUserId });
+      await db('team_members').insert({ tenant: tenantId, team_id: teamId, user_id: actorUserId });
+      await db('tickets').where({ tenant: tenantId, ticket_id: ticketId }).update({ assigned_team_id: teamId });
+      const resources = () => db('ticket_resources').where({ tenant: tenantId, ticket_id: ticketId });
+      const [resource] = await resources().insert({
+        tenant: tenantId, assignment_id: randomUUID(), ticket_id: ticketId, assigned_to: technician,
+        additional_user_id: otherStaff, role: 'team_member', assigned_at: new Date(),
+      }).returning('*');
+
+      const bundle = await createAuthorizationBundle(db, { tenant: tenantId, name: randomUUID(), actorUserId });
+      await upsertBundleRule(db, {
+        tenant: tenantId, ...bundle, actorUserId, resourceType: 'ticket', action: 'update', templateKey: 'same_team',
+      });
+      await publishBundleRevision(db, { tenant: tenantId, ...bundle, actorUserId });
+      await createBundleAssignment(db, {
+        tenant: tenantId, bundleId: bundle.bundleId, targetType: 'user', targetId: actorUserId, actorUserId,
+      });
+
+      const beforeTicket = await ticket(ticketId);
+      const beforeWork = await workRow(ticketId);
+      const patch = destination === 'board'
+        ? { board_id: notShared.boardId, status_id: notShared.statusId }
+        : { client_id: await insertClient('Outside same-team seat arrangement'), contact_name_id: null };
+      const move = () => {
+        switch (surface) {
+          case 'native': return updateTicket(ticketId, patch);
+          case 'cached': return updateTicketWithCache(ticketId, patch);
+          case 'REST': return new TicketService().update(ticketId, patch, serviceContext());
+        }
+      };
+      try {
+        await db.transaction(trx => authorizeTicketRecordMutation({
+          trx, tenant: tenantId, ticketId, action: 'update', principal: { user: userRef.user },
+          proposed: patch, requireUpdatePermission: true,
+        }));
+        publishEventMock.mockClear();
+        publishWorkflowEventMock.mockClear();
+        if (surface === 'REST') {
+          await expect(move()).rejects.toMatchObject({ statusCode: 403 });
+        } else {
+          await expect(move()).resolves.toMatchObject({ permissionError: expect.any(String) });
+        }
+        expect(await ticket(ticketId)).toEqual(beforeTicket);
+        expect(await resources()).toEqual([resource]);
+        expect(await workRow(ticketId)).toEqual(beforeWork);
+        expect(publishEventMock).not.toHaveBeenCalled();
+        expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+      } finally {
+        await db('authorization_bundle_assignments').where({ tenant: tenantId, bundle_id: bundle.bundleId })
+          .update({ status: 'disabled' });
+      }
+
+      await move();
+      expect(await ticket(ticketId)).toMatchObject({ ...patch, assigned_to: null, assigned_team_id: null });
+      expect(await resources()).toEqual([]);
+      await expectReturnedToMsp(ticketId, noteId);
+    },
+    HOOK_TIMEOUT,
+  );
 
   it('drops the stranded technician, team and resources without changing the placement writer attribution', async () => {
     const { ticketId, noteId } = await ticketWithClientIt();
