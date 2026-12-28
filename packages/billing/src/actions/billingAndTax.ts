@@ -35,6 +35,7 @@ import {
 import { DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES } from '@alga-psa/types';
 import { fetchPrepaidBlockIssuanceDueWorkRows } from '../lib/prepaidBlockDueWork';
 import { findRecurringInvoiceBillingCycles } from '../lib/billing/recurringInvoiceBillingCycle';
+import { recurringInvoiceScopeKey } from '../lib/billing/recurringInvoiceScopeKey';
 import { resolvePrepaidBlockBusinessDate } from '../lib/prepaidBlockDates';
 import { TaxService } from '../services/taxService';
 import { calculatePreviewTaxAfterDiscounts, type AutomaticDiscountInput, type TaxableChargeInput } from '../lib/billing/taxAfterDiscounts';
@@ -114,6 +115,10 @@ export interface FetchRecurringDueWorkOptions extends FetchBillingPeriodsOptions
      * drive `materializationGaps` and cadence-gap blocking.
      */
     clientName?: string;
+    /** Only this client's work, its materialization gaps included; narrowed in SQL. */
+    clientId?: string;
+    /** One candidate per invoice: obligations that cannot share an invoice are never listed together. */
+    splitByInvoiceScope?: boolean;
 }
 export type PaginatedRecurringDueWorkResult = IRecurringDueWorkPaginatedResponse;
 export type RecurringDueWorkMaterializationGap = IRecurringDueWorkMaterializationGap;
@@ -316,7 +321,7 @@ function rangesOverlap(input: {
 function buildAvailableBillingPeriodsBaseQuery(
     trx: BillingQueryExecutor,
     tenant: string,
-    options: FetchBillingPeriodsOptions,
+    options: FetchRecurringDueWorkOptions,
 ) {
     const db = tenantDb(trx, tenant);
     const query = db.table('client_billing_cycles as cbc');
@@ -326,6 +331,9 @@ function buildAvailableBillingPeriodsBaseQuery(
     query
         .whereNotNull('cbc.period_end_date')
         .whereNull('i.invoice_id');
+    if (options.clientId) {
+        query.where('cbc.client_id', options.clientId);
+    }
 
     return applyBillingPeriodSearchAndDateFilters(query, options, {
         clientNameColumn: 'c.client_name',
@@ -336,7 +344,7 @@ function buildAvailableBillingPeriodsBaseQuery(
 async function fetchAvailableBillingPeriodsUnpaginated(
     trx: BillingQueryExecutor,
     tenant: string,
-    options: FetchBillingPeriodsOptions,
+    options: FetchRecurringDueWorkOptions,
 ): Promise<BillingPeriodWithMeta[]> {
     const currentDate = toISODate(Temporal.Now.plainDateISO());
     const currentPlainDate = toPlainDate(currentDate);
@@ -455,6 +463,10 @@ async function fetchPersistedRecurringDueWorkDbRows(
             'ct.currency_code',
             'cts.tax_source_override as tax_source',
         );
+
+    if (options.clientId) {
+        contractLineRowsQuery.where('c.client_id', options.clientId);
+    }
 
     applyBillingPeriodSearchAndDateFilters(contractLineRowsQuery, options, {
         clientNameColumn: 'c.client_name',
@@ -1415,6 +1427,7 @@ function buildRecurringDueWorkInvoiceCandidates(
     metadataByRecordId: Map<string, RecurringDueWorkGroupingMetadata> = new Map(),
     asOf?: ISO8601String,
     monthEndCloseEligibilityDate?: ISO8601String,
+    splitByInvoiceScope = false,
 ): IRecurringDueWorkInvoiceCandidate[] {
     if (rows.length === 0) {
         return [];
@@ -1479,14 +1492,21 @@ function buildRecurringDueWorkInvoiceCandidates(
         ...group,
         groupKey: `${group.groupKey}${suffix}`,
     });
-    const grouped = [
+    const rowsByInvoiceScope = new Map<string, IRecurringDueWorkRow[]>();
+    for (const row of rows) {
+        const scopeKey = splitByInvoiceScope ? `:${recurringInvoiceScopeKey(row)}` : '';
+        const scopeRows = rowsByInvoiceScope.get(scopeKey);
+        if (scopeRows) scopeRows.push(row);
+        else rowsByInvoiceScope.set(scopeKey, [row]);
+    }
+    const grouped = [...rowsByInvoiceScope].flatMap(([scopeKey, scopeRows]) => [
         ...groupDueServicePeriodsForInvoiceCandidates(
-            rows.filter((row) => !isEarlyPrepaidBlockRow(row)).map(toScopedSelection),
-        ).map(withKeySuffix('')),
+            scopeRows.filter((row) => !isEarlyPrepaidBlockRow(row)).map(toScopedSelection),
+        ).map(withKeySuffix(scopeKey)),
         ...groupDueServicePeriodsForInvoiceCandidates(
-            rows.filter(isEarlyPrepaidBlockRow).map(toScopedSelection),
-        ).map(withKeySuffix(':prepaid-block-not-yet-due')),
-    ];
+            scopeRows.filter(isEarlyPrepaidBlockRow).map(toScopedSelection),
+        ).map(withKeySuffix(`${scopeKey}:prepaid-block-not-yet-due`)),
+    ]);
 
     const candidates = grouped
         .map((candidate): IRecurringDueWorkInvoiceCandidate | null => {
@@ -2200,6 +2220,7 @@ export const getAvailableRecurringDueWork = withAuth(async (
             groupingMetadataByRecordId,
             asOf,
             monthEndCloseEligibilityDate,
+            options.splitByInvoiceScope,
         );
         const blockedInvoiceCandidates = applyClientCadenceMaterializationGapBlocks(
             invoiceCandidates,
@@ -2287,7 +2308,8 @@ export const getAvailableRecurringDueWork = withAuth(async (
 
         // Leftovers of an old advance schedule on Hourly/Usage lines strand work but never block
         // invoicing of other windows, so they are appended after the block/suppression passes above.
-        const strandedArrearsOnlyGaps = await fetchStrandedArrearsOnlyLineGaps(knex, tenant);
+        const strandedArrearsOnlyGaps = (await fetchStrandedArrearsOnlyLineGaps(knex, tenant))
+            .filter((gap) => !options.clientId || gap.clientId === options.clientId);
 
         return {
             invoiceCandidates: canonicalizedInvoiceCandidates,

@@ -344,6 +344,23 @@ Point records at a profile with these fields; the profile must be an active one 
 | `billing_profile_id` | Contract (`POST /contracts`) or its assignment | Used by every line without a profile of its own |
 | `default_billing_profile_id` | Client location | Pre-filled on new tickets and assets there; contract charges do not follow it |
 
+##### One client, one contract, several invoices
+
+1. Create the profiles: `POST /clients/{id}/billing-profiles` with `{"name": "North office", "bills_separately": true}`, once per invoice you want besides the default one.
+2. Assign each contract line: `PUT /contract-lines/{id}` with `{"billing_profile_id": "…"}`, or send the field when attaching the line. Lines without a profile stay on the default profile's invoice.
+3. Check the split: `GET /contracts/{contractId}/billing-trace` returns, for every active line, the profile its charges go to and the profile whose invoice carries them. This works while the contract is still a draft.
+4. Activate the contract: `PUT /contracts/{contractId}/assignments/{clientContractId}` with `{"is_active": true}`. Periods and amounts exist only from here on.
+5. List the invoices to create: `GET /invoices/billable-periods?client_id=…` returns one entry per profile and invoice window, each with its lines and `selector_inputs`.
+6. Post an entry's `selector_inputs` unchanged to `/invoices/preview`, then to `/invoices/generate`:
+
+```json
+{ "selector_inputs": [ /* from the billable-periods entry */ ] }
+```
+
+A selection that combines different billing profiles is refused with `400`. `meta.blocked_periods` of the billable-periods response lists periods missing from the billing schedule; they hold up the invoices of the same window until the schedule is rebuilt.
+
+Steps 3 and 5 require `billing:read`; previewing and generating require the invoice permissions.
+
 #### Billing Profile Contacts
 
 After a merge, a target client may carry multiple billing profiles — one per absorbed source client. Each profile can have dedicated contacts designated as profile managers, who gain visibility into that profile's tickets from the client portal without affecting any other contact's access.

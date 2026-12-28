@@ -915,7 +915,7 @@ function previewInvoiceErrorInfo(error: unknown): {
     'Recurring selector input is missing contract-cadence assignment identity (contract line).',
   ]);
 
-  if (expectedMessages.has(message)) {
+  if (expectedMessages.has(message) || message.startsWith('A recurring invoice selection cannot combine lines')) {
     return { message };
   }
 
@@ -2758,6 +2758,7 @@ export const previewInvoiceForSelectionInput = withAuth(async (
     return {
       success: true,
       data: preview.viewModel,
+      billingProfileId: preview.billingProfileId,
       ...(preview.usageServicePeriodStatuses
         ? { usageServicePeriodStatuses: preview.usageServicePeriodStatuses }
         : {}),

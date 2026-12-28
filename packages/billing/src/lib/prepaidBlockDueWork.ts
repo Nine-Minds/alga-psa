@@ -127,7 +127,7 @@ export async function fetchPrepaidBlockIssuanceDueWorkRows(
     tenant: string;
     asOf: ISO8601String;
     clientTaxSourceById?: Map<string, string | null>;
-    options?: { searchTerm?: string; dateRange?: { from?: string; to?: string } };
+    options?: { searchTerm?: string; clientId?: string; dateRange?: { from?: string; to?: string } };
     groupingMetadataByRecordId?: Map<string, PrepaidBlockDueWorkGroupingMetadata>;
   },
 ): Promise<IRecurringDueWorkRow[]> {
@@ -140,6 +140,7 @@ export async function fetchPrepaidBlockIssuanceDueWorkRows(
   db.tenantJoin(query, 'client_contracts as cc', 'cc.client_contract_id', 'iss.client_contract_id');
   db.tenantJoin(query, 'clients as c', 'c.client_id', 'iss.client_id');
   db.tenantJoin(query, 'contract_line_prepaid_blocks as cfg', 'cfg.contract_line_id', 'iss.contract_line_id');
+  if (params.options?.clientId) query.where('iss.client_id', params.options.clientId);
   const issuances = await query
     .where('iss.status', 'scheduled')
     .where('cc.is_active', true)

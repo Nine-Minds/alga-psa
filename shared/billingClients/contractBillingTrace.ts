@@ -465,9 +465,25 @@ export function buildContractBillingTrace(input: BuildContractBillingTraceInput)
     });
   }
 
+  const profileRef = (billingProfileId: string) => {
+    const { name, isActive, isDefault } = requireProfile(billingProfileId);
+    return { billingProfileId, name, isActive, isDefault };
+  };
   const primary = profiles[0];
   return {
     asOf: input.asOf,
+    lines: resolutions.flatMap(({ line, resolved }) => {
+      if (!line) return [];
+      const landing = resolveTraceInvoiceLanding(input, resolved.billingProfileId);
+      return [{
+        contractLineId: line.contractLineId,
+        contractLineName: line.contractLineName ?? null,
+        billingProfile: profileRef(resolved.billingProfileId),
+        source: resolved.source as ContractBillingTraceProfileSource,
+        invoiceProfile: profileRef(landing.invoiceProfileId),
+        invoiceReason: landing.reason,
+      }];
+    }),
     profiles,
     terms: primary.terms,
     fields: primary.fields,

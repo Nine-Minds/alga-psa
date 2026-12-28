@@ -83,6 +83,7 @@ import {
   BillingProfileAssignmentError,
   setContractLineBillingProfile,
 } from '@shared/billingClients/billingProfileAssignment';
+import { loadContractBillingTrace } from '@shared/billingClients/contractBillingTrace';
 import {
   discardFinishedUnbilledPeriods,
   retireContractLineBilling,
@@ -372,6 +373,13 @@ export function contractAssignmentPeriodSelects(
       [clientContractAlias, contractAlias, clientContractAlias]
     ),
   ];
+}
+
+function snakeCaseKeys(value: any): any {
+  if (Array.isArray(value)) return value.map(snakeCaseKeys);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) =>
+    [key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`), snakeCaseKeys(entry)]));
 }
 
 export class ContractLineService extends BaseService<IContractLine> {
@@ -1566,6 +1574,35 @@ export class ContractLineService extends BaseService<IContractLine> {
       },
       this.generateContractLinks(contractId, context)
     ) as ContractResponse;
+  }
+
+  /** Which billing profile each active line of the contract is invoiced on, and why. Works for a draft contract. */
+  async getContractBillingTrace(
+    contractId: string,
+    options: { client_contract_id?: string; as_of?: string },
+    context: ServiceContext
+  ) {
+    const { knex } = await this.getKnex();
+    await assertContractClientScope(knex, context.tenant, subjectFromServiceContext(context), contractId);
+    let trace: Awaited<ReturnType<typeof loadContractBillingTrace>>;
+    try {
+      trace = await loadContractBillingTrace(knex, context.tenant, {
+        contractId, clientContractId: options.client_contract_id, asOf: options.as_of,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'That assignment does not belong to this contract.') {
+        throw new NotFoundError('Contract assignment not found on this contract');
+      }
+      if (error instanceof Error && error.message === 'That billing profile belongs to a different client.') {
+        throw new ConflictError('The contract or one of its lines points at a billing profile of a different client. Assign a profile of the contract\'s client.');
+      }
+      throw error;
+    }
+    if (!trace) {
+      throw new NotFoundError('Contract not found, or it has no client to bill');
+    }
+    const { asOf, lines, profiles, workItemProfiles = [], warnings } = trace;
+    return { contract_id: contractId, ...snakeCaseKeys({ asOf, lines, profiles, workItemProfiles, warnings }) };
   }
 
   /**

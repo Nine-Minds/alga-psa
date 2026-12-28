@@ -344,8 +344,22 @@ export type ContractBillingTraceWarning =
       bucketCoverage: boolean;
     };
 
+/** Where one contract line is invoiced. */
+export interface ContractBillingTraceLine {
+  contractLineId: string;
+  contractLineName: string | null;
+  /** The profile the line's charges are attributed to. */
+  billingProfile: ContractBillingTraceInvoiceProfile;
+  source: ContractBillingTraceProfileSource;
+  /** The profile whose invoice carries them. */
+  invoiceProfile: ContractBillingTraceInvoiceProfile;
+  invoiceReason: ContractBillingTraceInvoiceReason;
+}
+
 export interface ContractBillingTrace {
   asOf: ISO8601String;
+  /** The contract's active lines, in display order. */
+  lines: ContractBillingTraceLine[];
   /** Every profile that actually bills a line of this contract, primary first. */
   profiles: ContractBillingTraceProfile[];
   /** Terms of the primary (first) profile's INVOICE profile. With `mixed_profiles`, read `profiles[].terms`. */

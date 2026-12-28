@@ -2,6 +2,18 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-28 — List, preview and generate one invoice per billing profile
+
+**Affected endpoints:** new `GET /api/v1/invoices/billable-periods` and `GET /api/v1/contracts/{contractId}/billing-trace`; `POST /api/v1/invoices/preview`, `POST /api/v1/invoices/generate`
+
+**Changes:**
+
+- **Billable periods.** `GET /api/v1/invoices/billable-periods?client_id=…` lists the uninvoiced periods of one client, one entry per invoice, so a client with several separately billing profiles gets one entry per profile and window. An entry names its billing profile and lines and carries `selector_inputs`, ready to post to preview and generate. `from` and `to` bound the service periods; `to` defaults to today, and a later date also lists upcoming invoices. Requires `billing:read`.
+- **Several lines on one invoice.** Preview and generate accept `selector_inputs`, an array of obligations for one invoice, as an alternative to the single `selector_input`. Send exactly one of the two. A selection that combines different billing profiles is refused with `400`.
+- **Preview names the profile.** A successful preview returns `billing_profile` (`billing_profile_id`, `name`).
+- **Billing trace.** `GET /api/v1/contracts/{contractId}/billing-trace` shows which profile each active line is invoiced on and why. It works for draft contracts, which have no periods or amounts yet. Requires `billing:read`.
+- **Documented request body.** The OpenAPI description of the preview and generate body lacked `scheduleKey` and `periodKey`, which are required for lines on the client's billing schedule. It now comes from the schema the endpoints use.
+
 ## 2026-12-28 — Contract lines and client locations accept a billing profile
 
 **Affected endpoints:** `POST /api/v1/contracts`, `GET /api/v1/contracts/{contractId}`, `POST /api/v1/contracts/{contractId}/contract-lines`, `GET`, `PUT /api/v1/contract-lines/{id}`, `POST /api/v1/contract-lines/{id}/copy`, `PUT /api/v1/contract-lines/bulk/update`, `POST /api/v1/contract-line-templates/{id}/create-contract-line`, `GET`, `POST /api/v1/client-contract-lines`, `GET`, `POST`, `PUT /api/v1/clients/{id}/locations`

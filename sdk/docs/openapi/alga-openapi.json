@@ -18932,10 +18932,20 @@
                 "format": "uuid"
               },
               "windowStart": {
-                "type": "string"
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
               },
               "windowEnd": {
-                "type": "string"
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "billingCycleId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "Not accepted: only null or an absent field is valid."
               },
               "executionWindow": {
                 "type": "object",
@@ -18947,8 +18957,25 @@
                       "contract_cadence_window"
                     ]
                   },
+                  "scheduleKey": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "description": "Schedule of the obligation. Required when kind is client_cadence_window."
+                  },
+                  "periodKey": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "description": "Service period of the obligation. Required when kind is client_cadence_window."
+                  },
                   "identityKey": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "cadenceOwner": {
                     "type": "string",
@@ -18966,7 +18993,8 @@
                       "string",
                       "null"
                     ],
-                    "format": "uuid"
+                    "format": "uuid",
+                    "description": "Not accepted: only null or an absent field is valid."
                   },
                   "contractId": {
                     "type": [
@@ -18986,13 +19014,26 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                   },
                   "windowEnd": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "chargeStream": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "prepaid_block",
+                      null
+                    ],
+                    "description": "Set for the advance fee of a prepaid block line; keep it as returned."
                   }
                 },
                 "required": [
@@ -19007,12 +19048,143 @@
               "windowStart",
               "windowEnd",
               "executionWindow"
-            ]
+            ],
+            "description": "One obligation. Send either this or selector_inputs."
+          },
+          "selector_inputs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "clientId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "windowStart": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "windowEnd": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "billingCycleId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "Not accepted: only null or an absent field is valid."
+                },
+                "executionWindow": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "client_cadence_window",
+                        "contract_cadence_window"
+                      ]
+                    },
+                    "scheduleKey": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "description": "Schedule of the obligation. Required when kind is client_cadence_window."
+                    },
+                    "periodKey": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "description": "Service period of the obligation. Required when kind is client_cadence_window."
+                    },
+                    "identityKey": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "cadenceOwner": {
+                      "type": "string",
+                      "enum": [
+                        "client",
+                        "contract"
+                      ]
+                    },
+                    "clientId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "billingCycleId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid",
+                      "description": "Not accepted: only null or an absent field is valid."
+                    },
+                    "contractId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "contractLineId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "windowStart": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "windowEnd": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "chargeStream": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "prepaid_block",
+                        null
+                      ],
+                      "description": "Set for the advance fee of a prepaid block line; keep it as returned."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "identityKey",
+                    "cadenceOwner"
+                  ]
+                }
+              },
+              "required": [
+                "clientId",
+                "windowStart",
+                "windowEnd",
+                "executionWindow"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 500,
+            "description": "Several obligations for one invoice: same client, same invoice window and same billing profile. Post the selector_inputs of a GET /api/v1/invoices/billable-periods entry unchanged."
           }
         },
-        "required": [
-          "selector_input"
-        ]
+        "additionalProperties": false
       },
       "InvoiceFinalizeBody": {
         "type": "object",
@@ -19458,6 +19630,458 @@
         "required": [
           "data",
           "pagination"
+        ]
+      },
+      "BillablePeriodsQuery": {
+        "type": "object",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client whose uninvoiced periods to list."
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "YYYY-MM-DD. Leaves out obligations whose service period starts earlier."
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "YYYY-MM-DD, default today. Leaves out obligations whose service period starts later. It is also the day the periods are judged due against, so a later date lists upcoming invoices."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          }
+        },
+        "required": [
+          "client_id"
+        ],
+        "additionalProperties": false
+      },
+      "BillablePeriod": {
+        "type": "object",
+        "properties": {
+          "billing_profile": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "billing_profile_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "billing_profile_id",
+              "name"
+            ],
+            "description": "Profile the invoice is issued for. null for time and usage outside every contract line: its profile is decided per charge when the invoice is generated."
+          },
+          "invoice_window_start": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "invoice_window_end": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Exclusive."
+          },
+          "service_period_start": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "service_period_end": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Exclusive."
+          },
+          "currency_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "can_generate": {
+            "type": "boolean"
+          },
+          "not_yet_due": {
+            "type": "boolean",
+            "description": "Nothing is wrong; the invoice window has not opened yet."
+          },
+          "available_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "With not_yet_due: the day the invoice can be generated."
+          },
+          "blocked_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "known_amount_cents": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Sum of the line amounts that are known before generation, without tax and discounts. null when none is."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contract_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "contract_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "contract_line_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "contract_line_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "charge_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "Fixed",
+                    "Hourly",
+                    "Usage",
+                    "Bucket",
+                    "PrepaidBlock",
+                    null
+                  ]
+                },
+                "service_period_start": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "service_period_end": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "amount_cents": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "null when the amount is only calculated at generation (time, usage)."
+                },
+                "can_generate": {
+                  "type": "boolean"
+                },
+                "blocked_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "contract_id",
+                "contract_name",
+                "contract_line_id",
+                "contract_line_name",
+                "charge_type",
+                "service_period_start",
+                "service_period_end",
+                "amount_cents",
+                "can_generate",
+                "blocked_reason"
+              ]
+            }
+          },
+          "selector_inputs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "clientId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "windowStart": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "windowEnd": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "billingCycleId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "Not accepted: only null or an absent field is valid."
+                },
+                "executionWindow": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "client_cadence_window",
+                        "contract_cadence_window"
+                      ]
+                    },
+                    "scheduleKey": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "description": "Schedule of the obligation. Required when kind is client_cadence_window."
+                    },
+                    "periodKey": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "description": "Service period of the obligation. Required when kind is client_cadence_window."
+                    },
+                    "identityKey": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "cadenceOwner": {
+                      "type": "string",
+                      "enum": [
+                        "client",
+                        "contract"
+                      ]
+                    },
+                    "clientId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "billingCycleId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid",
+                      "description": "Not accepted: only null or an absent field is valid."
+                    },
+                    "contractId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "contractLineId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "windowStart": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "windowEnd": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "chargeStream": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "prepaid_block",
+                        null
+                      ],
+                      "description": "Set for the advance fee of a prepaid block line; keep it as returned."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "identityKey",
+                    "cadenceOwner"
+                  ]
+                }
+              },
+              "required": [
+                "clientId",
+                "windowStart",
+                "windowEnd",
+                "executionWindow"
+              ]
+            },
+            "description": "Post unchanged as selector_inputs to /api/v1/invoices/preview or /api/v1/invoices/generate."
+          }
+        },
+        "required": [
+          "billing_profile",
+          "invoice_window_start",
+          "invoice_window_end",
+          "service_period_start",
+          "service_period_end",
+          "currency_code",
+          "can_generate",
+          "not_yet_due",
+          "available_on",
+          "blocked_reason",
+          "warnings",
+          "known_amount_cents",
+          "lines",
+          "selector_inputs"
+        ]
+      },
+      "BillablePeriodGap": {
+        "type": "object",
+        "properties": {
+          "contract_line_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "invoice_window_start": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "invoice_window_end": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "service_period_start": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "service_period_end": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contract_line_id",
+          "invoice_window_start",
+          "invoice_window_end",
+          "service_period_start",
+          "service_period_end",
+          "reason",
+          "detail"
+        ]
+      },
+      "BillablePeriodsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillablePeriod"
+            }
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer"
+              },
+              "limit": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              },
+              "totalPages": {
+                "type": "integer"
+              },
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrev": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "page",
+              "limit",
+              "total",
+              "totalPages",
+              "hasNext",
+              "hasPrev"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "blocked_periods": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BillablePeriodGap"
+                }
+              }
+            },
+            "required": [
+              "blocked_periods"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "pagination",
+          "meta"
         ]
       },
       "KbArticle": {
@@ -37115,6 +37739,431 @@
         "required": [
           "contractId",
           "contractLineId"
+        ]
+      },
+      "ContractBillingTraceQueryV1": {
+        "type": "object",
+        "properties": {
+          "client_contract_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Assignment to trace. Default: the assignment of the client that owns the contract."
+          },
+          "as_of": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "YYYY-MM-DD, default today. Invoice date used in the due date example."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ContractBillingTraceResponseV1": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "contract_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "as_of": {
+                "type": "string"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "contract_line_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "contract_line_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "billing_profile": {
+                      "type": "object",
+                      "properties": {
+                        "billing_profile_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "is_active": {
+                          "type": "boolean"
+                        },
+                        "is_default": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "billing_profile_id",
+                        "name",
+                        "is_active",
+                        "is_default"
+                      ],
+                      "description": "Profile the line's charges are attributed to."
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "contract_line",
+                        "contract",
+                        "work_item",
+                        "client_default"
+                      ],
+                      "description": "Where that profile comes from: the line, its contract, or the client's default."
+                    },
+                    "invoice_profile": {
+                      "type": "object",
+                      "properties": {
+                        "billing_profile_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "is_active": {
+                          "type": "boolean"
+                        },
+                        "is_default": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "billing_profile_id",
+                        "name",
+                        "is_active",
+                        "is_default"
+                      ],
+                      "description": "Profile whose invoice carries the charges."
+                    },
+                    "invoice_reason": {
+                      "type": "string",
+                      "enum": [
+                        "same_profile",
+                        "own_invoice",
+                        "not_billed_separately"
+                      ],
+                      "description": "own_invoice: the profile bills separately. not_billed_separately: the charges are attributed to the profile but land on the default profile's invoice."
+                    }
+                  },
+                  "required": [
+                    "contract_line_id",
+                    "contract_line_name",
+                    "billing_profile",
+                    "source",
+                    "invoice_profile",
+                    "invoice_reason"
+                  ]
+                },
+                "description": "Active lines of the contract, in display order."
+              },
+              "profiles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "billing_profile_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "is_active": {
+                      "type": "boolean"
+                    },
+                    "is_default": {
+                      "type": "boolean"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "contract_line",
+                        "contract",
+                        "work_item",
+                        "client_default"
+                      ]
+                    },
+                    "line_count": {
+                      "type": "integer"
+                    },
+                    "invoice_profile": {
+                      "type": "object",
+                      "properties": {
+                        "billing_profile_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "is_active": {
+                          "type": "boolean"
+                        },
+                        "is_default": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "billing_profile_id",
+                        "name",
+                        "is_active",
+                        "is_default"
+                      ]
+                    },
+                    "invoice_reason": {
+                      "type": "string",
+                      "enum": [
+                        "same_profile",
+                        "own_invoice",
+                        "not_billed_separately"
+                      ],
+                      "description": "own_invoice: the profile bills separately. not_billed_separately: the charges are attributed to the profile but land on the default profile's invoice."
+                    },
+                    "terms": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "profile",
+                            "client",
+                            "tenant",
+                            "default"
+                          ]
+                        },
+                        "days": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "due_date_example": {
+                          "type": "object",
+                          "properties": {
+                            "invoice_date": {
+                              "type": "string"
+                            },
+                            "due_date": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "invoice_date",
+                            "due_date"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "source",
+                        "days",
+                        "due_date_example"
+                      ],
+                      "description": "Payment terms of the invoice profile."
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
+                      "description": "Bill-to, tax, delivery, template, PO number, currency and cadence of that invoice, each with key, value and source."
+                    }
+                  },
+                  "required": [
+                    "billing_profile_id",
+                    "name",
+                    "is_active",
+                    "is_default",
+                    "source",
+                    "line_count",
+                    "invoice_profile",
+                    "invoice_reason",
+                    "terms",
+                    "fields"
+                  ]
+                },
+                "description": "The same result grouped by profile, most lines first."
+              },
+              "work_item_profiles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "billing_profile_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "is_active": {
+                      "type": "boolean"
+                    },
+                    "is_default": {
+                      "type": "boolean"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "contract_line",
+                        "contract",
+                        "work_item",
+                        "client_default"
+                      ]
+                    },
+                    "line_count": {
+                      "type": "integer"
+                    },
+                    "invoice_profile": {
+                      "type": "object",
+                      "properties": {
+                        "billing_profile_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "is_active": {
+                          "type": "boolean"
+                        },
+                        "is_default": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "billing_profile_id",
+                        "name",
+                        "is_active",
+                        "is_default"
+                      ]
+                    },
+                    "invoice_reason": {
+                      "type": "string",
+                      "enum": [
+                        "same_profile",
+                        "own_invoice",
+                        "not_billed_separately"
+                      ],
+                      "description": "own_invoice: the profile bills separately. not_billed_separately: the charges are attributed to the profile but land on the default profile's invoice."
+                    },
+                    "terms": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "profile",
+                            "client",
+                            "tenant",
+                            "default"
+                          ]
+                        },
+                        "days": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "due_date_example": {
+                          "type": "object",
+                          "properties": {
+                            "invoice_date": {
+                              "type": "string"
+                            },
+                            "due_date": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "invoice_date",
+                            "due_date"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "source",
+                        "days",
+                        "due_date_example"
+                      ],
+                      "description": "Payment terms of the invoice profile."
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
+                      "description": "Bill-to, tax, delivery, template, PO number, currency and cadence of that invoice, each with key, value and source."
+                    }
+                  },
+                  "required": [
+                    "billing_profile_id",
+                    "name",
+                    "is_active",
+                    "is_default",
+                    "source",
+                    "line_count",
+                    "invoice_profile",
+                    "invoice_reason",
+                    "terms",
+                    "fields"
+                  ]
+                },
+                "description": "Profiles the client's tickets and projects carry, which hourly time on lines without a line or contract profile can follow instead."
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": {}
+                }
+              }
+            },
+            "required": [
+              "contract_id",
+              "as_of",
+              "lines",
+              "profiles",
+              "work_item_profiles",
+              "warnings"
+            ]
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "ContractIdParamV1": {
@@ -77912,10 +78961,152 @@
         }
       }
     },
+    "/api/v1/invoices/billable-periods": {
+      "get": {
+        "summary": "List billable periods",
+        "description": "Lists the uninvoiced periods of one client, one entry per invoice: a client with several separately billing profiles gets one entry per profile and window, each with its own lines. Post an entry's selector_inputs unchanged to /api/v1/invoices/preview and then /api/v1/invoices/generate. Periods and amounts exist only once the contract, its assignment and the line are active. For a draft contract, GET /api/v1/contracts/{contractId}/billing-trace shows which profile each line will be invoiced on. meta.blocked_periods lists periods that are missing from the billing schedule and hold up the invoices of the same window until the schedule is rebuilt. A client the caller may not see is answered with 404.",
+        "tags": [
+          "Invoices"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key header validated in ApiBaseController.authenticate()",
+          "x-tenant-header": "x-tenant-id (optional; otherwise tenant inferred from key)",
+          "x-rbac-resource": "billing",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client whose uninvoiced periods to list."
+            },
+            "required": true,
+            "description": "Client whose uninvoiced periods to list.",
+            "name": "client_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "YYYY-MM-DD. Leaves out obligations whose service period starts earlier."
+            },
+            "required": false,
+            "description": "YYYY-MM-DD. Leaves out obligations whose service period starts earlier.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "YYYY-MM-DD, default today. Leaves out obligations whose service period starts later. It is also the day the periods are judged due against, so a later date lists upcoming invoices."
+            },
+            "required": false,
+            "description": "YYYY-MM-DD, default today. Leaves out obligations whose service period starts later. It is also the day the periods are judged due against, so a later date lists upcoming invoices.",
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Billable periods, latest window first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillablePeriodsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "client_id is missing, or a parameter is invalid or unknown.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialInvoiceApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialInvoiceApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "billing:read permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialInvoiceApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialInvoiceApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected listing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialInvoiceApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/invoices/generate": {
       "post": {
         "summary": "Generate recurring invoice",
-        "description": "Generates one recurring invoice using canonical selector_input payload.",
+        "description": "Generates one draft invoice from selector_input (one obligation) or selector_inputs (all obligations of one GET /api/v1/invoices/billable-periods entry). For kind client_cadence_window the executionWindow must carry scheduleKey and periodKey. Obligations of different billing profiles cannot share an invoice: such a selection is refused with 400.",
         "tags": [
           "Invoices"
         ],
@@ -77956,7 +79147,7 @@
             }
           },
           "400": {
-            "description": "Invalid selector payload.",
+            "description": "Invalid selector payload, or the selection combines different billing profiles or invoice windows.",
             "content": {
               "application/json": {
                 "schema": {
@@ -77977,6 +79168,16 @@
           },
           "403": {
             "description": "invoice:create permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialInvoiceApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing to bill, the period is already invoiced, or something blocks it (approval, PO number, billing email).",
             "content": {
               "application/json": {
                 "schema": {
@@ -78087,7 +79288,7 @@
     "/api/v1/invoices/preview": {
       "post": {
         "summary": "Preview recurring invoice",
-        "description": "Previews invoice output for selector_input payload without committing final invoice state.",
+        "description": "Calculates one invoice without storing it, from selector_input or selector_inputs as in POST /api/v1/invoices/generate. The answer names the billing profile the invoice would be issued for in billing_profile. A selection that cannot be invoiced answers 200 with success false and the reason in error; one that combines different billing profiles answers 400. Periods and amounts exist only once the contract, its assignment and the line are active. For a draft contract, GET /api/v1/contracts/{contractId}/billing-trace shows which profile each line will be invoiced on.",
         "tags": [
           "Invoices"
         ],
@@ -136853,6 +138054,138 @@
           },
           "422": {
             "description": "Refused by business rule (system-managed contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{contractId}/billing-trace": {
+      "get": {
+        "summary": "Get contract billing trace",
+        "description": "Shows which billing profile each line of the contract is invoiced on and where that comes from: the line, its contract, or the client's default profile. Works for draft contracts, so the split can be checked before activation; periods and amounts exist only once the contract, its assignment and the line are active. Lists active lines only. Time on an hourly line without a line or contract profile can follow the profile of its ticket or project instead, see work_item_profiles. 404 for a template or a contract without a client. Requires billing:read.",
+        "tags": [
+          "Quotes & Contracts v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or route middleware before handler",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-rbac-resource": "contract_line",
+          "x-controller-origin": "ApiContractLineController (v2) mounted under v1 routes",
+          "x-request-context-wiring-gap": "Controller requires req.context via requireRequestContext(req); v1 route lacks explicit withApiKeyAuth wrapper."
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contract UUID from contracts.contract_id."
+            },
+            "required": true,
+            "description": "Contract UUID from contracts.contract_id.",
+            "name": "contractId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Assignment to trace. Default: the assignment of the client that owns the contract."
+            },
+            "required": false,
+            "description": "Assignment to trace. Default: the assignment of the client that owns the contract.",
+            "name": "client_contract_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "YYYY-MM-DD, default today. Invoice date used in the due date example."
+            },
+            "required": false,
+            "description": "YYYY-MM-DD, default today. Invoice date used in the due date example.",
+            "name": "as_of",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Billing profile and invoice of every active line.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractBillingTraceResponseV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or associated user missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for contract resource action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target record not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The contract or a line points at a billing profile of a different client.",
             "content": {
               "application/json": {
                 "schema": {
