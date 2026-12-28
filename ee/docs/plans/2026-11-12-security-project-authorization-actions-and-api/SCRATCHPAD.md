@@ -288,3 +288,70 @@ Run the focused PostgreSQL search case with `TEST_DB_PORT=5432 TEST_DB_NAME=proj
 The focused PostgreSQL search run passed 27 cases. The final four-suite run passed 76 cases, including the 10,000-row benchmark with the existing session planner settings. Median action times were 1,694 ms for common, 156 ms for rare, 100 ms for no match, 7,296 ms for mixed inclusion and exclusion and 7,706 ms for exclusion only. Result counts were 625, 1, 0, 625 and 1,250. Default-planner latency remains unverified.
 
 The focused projects authorization and tenant-scope shard passed 29 tests. The final REST comments shard passed 18, including governed-reader forwarding. The projects package build, projects and co-managed typechecks, and full server TypeScript check passed. The co-managed package has no standalone build script. The full Next.js build remains unverified.
+
+## Project update response repair
+
+The repair started at `1be3c48cf25478f0aaf4b4f8663b43dee432a8c1` on PR #5113. The F001–F022 and T001–T016 mappings above continue to apply. The additional PostgreSQL cases extend F001/F020 (T002) and F013/F017 (T013).
+
+- `updateProject` keeps the stored and candidate decisions, including their read and update masks, and projects the final model response after response enrichment. A permitted client change can introduce new restrictions and still retain restrictions from the stored project.
+- The REST project service carries each row's stored and candidate projections from its locked write. The controller combines these with its own read gate before serializing single updates, bulk updates, assignments and status updates. Each bulk result carries its own decisions and uses its project ID to look up its read gate. The response contains the projected row. Status restrictions also cover completion history.
+- PostgreSQL tests use published bundles for ordinary masks and a test-only kernel resolver for record-dependent masks. The latter makes a client or assignee change produce a different decision without changing production permissions. The tests call the actual action or REST controller and query the persisted row separately.
+
+### Prepare Human Review
+
+Pin the served revision to the PR repair commit before collecting evidence. Use a disposable review tenant and three projects across two clients. Give two internal users identical coarse project permissions. Set the delivery-team user's published project read rule to admit both clients and mask `projects.description` and `project_phases.phase_name`. Limit that user's update and delete rules to one client. Leave the control user unrestricted. The shipped Project Delivery Team starter bundle defines an own-or-assigned read rule, so use a review bundle with explicit read, update and delete rules. Give both users the normal child read permissions for the fixtures. Seed a project under each client with a phase, task and checklist. Give the denied project's description a unique indexed term and its visible name a different term. Seed an unused open project status for the status deletion check.
+
+1. In `/msp/projects`, search for the visible name and the description-only term with each account. The restricted reader should see the visible match and receive zero matches for the hidden term. In project details and the phase picker, verify the masked values and compare the control account.
+2. On the out-of-update-scope project, try the list-row Edit action and phase, task and checklist edits from `/msp/projects/<projectId>`. Record the screen's handling of each refusal or disabled control. Compare the project and child rows before and after in PostgreSQL, querying by tenant and fixture IDs. In the same session, edit a visible field on the in-scope project and verify persistence. Repeat an out-of-scope edit with the control user and verify it now persists.
+3. From the project list, open Delete on the read-visible project outside delete scope. Check that preflight refuses deletion without dependency counts, the UI communicates the refusal, and the project and its children remain. For tenant-wide status preflight use a settings viewer without coarse `project:update`, since per-project scope does not govern the tenant status library. Open **Project statuses** at `/msp/settings/projects?section=project-statuses`, try deleting the unused open status, and check that preflight refuses without revealing dependencies and the row remains. Compare preflight with the control user.
+4. Start the code review with the permitted client transition and mixed-mask bulk response cases in `projectMutationRedaction.db.test.ts`. Run the mutation suite below as the reproducible fixture for record-dependent masks, then inspect which fields survive on each response and check the row assertions. Keep the existing walkthrough and the original finding-to-test mapping with the new evidence.
+
+The 10,000-row search comparison still needs normal-planner evidence. The previous default-planner run was canceled after 291 seconds in a projected query. Earlier full-size results used session planner overrides. Run the same benchmark file and fixture settings on the repair and a comparable base. The repair's parent is suitable for isolating this repair. Copy only the benchmark file to the base if needed to run the same phrase and count checks. Use freshly provisioned, equally migrated disposable databases on the same PostgreSQL version with equivalent settings, statistics and host resources. Run serially and save outputs under different names.
+
+```sh
+env -u PGOPTIONS PROJECT_SEARCH_BENCHMARK=1 PROJECT_SEARCH_BENCHMARK_PROJECTS=2500 \
+  PROJECT_SEARCH_BENCHMARK_OUTPUT=/tmp/project-search-normal-repair.json \
+  TEST_DB_PORT=5432 TEST_DB_NAME=project_search_review_test \
+  node scripts/run-workspace-db-tests.mjs projectActions.searchPerformance.db.test.ts
+```
+
+Compare `searches.*.actionMs`, `actionMedianMs` and `resultCounts` in the two reports. The expected 2,500-project fixture counts are 625 common, 1 rare, 0 no match, 1,250 phrase, 625 inclusion with exclusion and 1,250 exclusion only. Check the recorded PostgreSQL settings, including `enable_nestloop` and `jit`. If either run times out, retain the last case reached and investigate the plan. Investigate and repair material latency regressions or wrong counts before accepting the review.
+
+### Verification
+
+The workspace runner used two freshly cloned disposable databases on loopback PostgreSQL. Both were dropped after the runs. The source test database and the workspace application database were left in place.
+
+```sh
+TEST_DB_PORT=5432 TEST_DB_NAME=project_update_response_repair_test \
+  node scripts/run-workspace-db-tests.mjs projectMutationRedaction.db.test.ts \
+    projectActions.searchRedaction.db.test.ts projectDeletionForeignKey.db.test.ts
+
+npm -w packages/projects exec -- vitest run src/actions src/lib
+npm -w packages/projects exec -- vitest run src/components
+npm -w packages/authorization exec -- vitest run
+npm -w packages/auth exec -- vitest run preCheckDeletion rbac
+npm -w packages/reference-data exec -- vitest run
+
+npm -w server exec -- vitest run projectTemplateActions.test.ts \
+  projectTemplatesApiKeyRoutes.test.ts middleware.apiKeyAuth.test.ts \
+  apiProjectChildRedactionResponses.test.ts apiProjectRedactionResponses.test.ts \
+  projectAuthorizationParity.contract.test.ts authorizationKernel.test.ts \
+  recordProjectionPolicy.test.ts projectTaskChecklistItemRoute.test.ts \
+  projectTaskWriteEntryPoints.contract.test.ts projectTemplates.contract.test.ts \
+  projectRecord.test.ts readAuthorizationCoverage.contract.test.ts \
+  searchAuthorizationRegression.test.ts projectTaskCommentService.authorization.test.ts \
+  projectTaskCommentRoutes.test.ts projectTaskCommentRestRedaction.test.ts restReadRedaction.test.ts
+
+for workspace in authorization auth projects reference-data; do
+  npm -w "packages/$workspace" run typecheck || exit 1
+  npm -w "packages/$workspace" run build || exit 1
+done
+npm -w server exec -- next typegen
+NODE_OPTIONS=--max-old-space-size=23000 npm -w server run typecheck
+```
+
+- Before the repair, the mutation suite had 7 failures and 36 passes. Permitted writes reached PostgreSQL and the action or REST response still returned restricted direct fields, assignee names or completion history. The final PostgreSQL run passed 83 tests across mutation redaction (43), search redaction (27) and deletion constraints (13). A refused later candidate in a bulk operation rolled back the earlier write.
+- Projects passed 798 action and library tests and 400 component tests. Authorization passed 378, auth preflight and RBAC passed 15, and reference data passed 40. The server authorization, projection, template and REST shard passed 581 in 18 files. All four package builds and typechecks, Next.js route type generation, and the full server TypeScript check passed.
+- The benchmark smoke run used 1,000 projects and 4,000 index rows with the session override `PGOPTIONS='-c enable_nestloop=off -c jit=off'`. It passed with counts of 250 common, 1 rare, 0 no match, 500 phrase, 250 inclusion with exclusion and 500 exclusion only. This run verifies the benchmark cases, including the added phrase measurement. Full-size default-planner timings are pending.
+- The app container was running at the first check and was stopped before tests. External workspace reconciliation restarted it at 09:42:01 UTC and it was stopped again by 09:42:37 UTC. Verification used in-process handlers and isolated PostgreSQL without live browser or HTTP testing.
+- The standalone Community Edition production build (`USE_PREBUILT=true EDITION=community NEXT_PUBLIC_EDITION=community npm -w server run build:turbo`) exited 1 during Turbopack module tracing. The trace from `packages/jobs/src/lib/migrations/conversionWorker.ts` tried to enumerate the workspace's protected `secrets/tenants` directory and received `EACCES`. The full production build remains unverified.

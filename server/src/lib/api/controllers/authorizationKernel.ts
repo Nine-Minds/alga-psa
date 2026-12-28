@@ -108,8 +108,7 @@ export function buildAuthorizationPrincipalSubject(
   return subject;
 }
 
-/** Authorize a resource action with the shared kernel for mutation admission. */
-export async function authorizeApiResource(input: {
+interface ApiResourceActionInput {
   knex: Knex | Knex.Transaction;
   tenant: string;
   user: any;
@@ -118,7 +117,9 @@ export async function authorizeApiResource(input: {
   action: string;
   recordContext: AuthorizationRecord;
   projectionSource?: RedactableRecordSource;
-}): Promise<boolean> {
+}
+
+async function decideApiResourceAction(input: ApiResourceActionInput) {
   const kernel = await getAuthorizationKernel();
   const requestCache = new RequestLocalAuthorizationCache();
   const subject = await resolveAuthorizationSubject(input.knex, {
@@ -131,9 +132,14 @@ export async function authorizeApiResource(input: {
     resource: { type: input.resource, action: input.action },
     record: input.recordContext,
   };
-  const decision = input.action === 'read'
-    ? await kernel.authorizeResource(evaluation)
-    : await kernel.authorizeMutation(evaluation);
+  return input.action === 'read'
+    ? kernel.authorizeResource(evaluation)
+    : kernel.authorizeMutation(evaluation);
+}
+
+/** Authorize a resource action with the shared kernel for mutation admission. */
+export async function authorizeApiResource(input: ApiResourceActionInput): Promise<boolean> {
+  const decision = await decideApiResourceAction(input);
   if (!decision.allowed) return false;
   if (!input.projectionSource) return true;
   const policy = createRecordProjectionPolicy(decision.redactedFields ?? [], input.projectionSource);
@@ -185,6 +191,17 @@ function markProjection<R extends Record<string, any>>(
   Object.defineProperty(record, projectionMark, { value: true, enumerable: false });
   Object.defineProperty(record, projectionPolicy, { value: policy, enumerable: false });
   return record as AuthorizedProjection<R>;
+}
+
+/** Retains the projection policy from an admitted mutation for its response. */
+export async function projectApiResourceAction<T extends Record<string, any>>(
+  input: ApiResourceActionInput & { record: T; projectionSource: RedactableRecordSource },
+): Promise<AuthorizedProjection<T> | null> {
+  const decision = await decideApiResourceAction(input);
+  if (!decision.allowed) return null;
+  const policy = createRecordProjectionPolicy(decision.redactedFields ?? [], input.projectionSource);
+  const projected = policy.project(input.record, input.projectionSource);
+  return projected === null ? null : markProjection(projected, policy);
 }
 
 /**

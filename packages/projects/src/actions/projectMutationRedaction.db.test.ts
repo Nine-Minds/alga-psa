@@ -68,7 +68,10 @@ import { deleteReferenceDataItem } from '../../../reference-data/src/actions/ref
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { ProjectService } from 'server/src/lib/api/services/ProjectService';
 import { ApiProjectController } from 'server/src/lib/api/controllers/ApiProjectController';
-import { BuiltinAuthorizationKernelProvider, createAuthorizationKernel } from '@alga-psa/authorization/kernel';
+import {
+  BuiltinAuthorizationKernelProvider, createAuthorizationKernel, registerBuiltinRuleResolver,
+  unregisterBuiltinRuleResolver, type BuiltinRuleResolver,
+} from '@alga-psa/authorization/kernel';
 import { createBundleNarrowingProvider } from '@alga-psa/authorization/bundles/narrowingProvider';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../../../inventory/src/test-utils/inventoryTestDatabase';
 
@@ -99,7 +102,19 @@ beforeEach(async () => {
   });
 });
 
+const responseMaskResolverId = 'project-update-response-test';
+
+function setResponseMask(userId: string, closedFields: NonNullable<BuiltinRuleResolver['closedFields']>) {
+  registerBuiltinRuleResolver({
+    id: responseMaskResolverId,
+    appliesTo: ({ subject, resource }) => subject.userId === userId && resource.type === 'project',
+    resolveRules: () => [],
+    closedFields,
+  });
+}
+
 afterEach(async () => {
+  unregisterBuiltinRuleResolver(responseMaskResolverId);
   vi.restoreAllMocks();
   await testState.trx?.rollback();
   testState.trx = null;
@@ -467,6 +482,53 @@ describe('project authorization acceptance against persisted records', () => {
     await expect(updateProject(f.projectId, { client_id: secondAllowedClient, assigned_to: otherUserId })).resolves.toMatchObject({
       client_id: secondAllowedClient, assigned_to: otherUserId,
     });
+  });
+
+  it.each(['read', 'update'] as const)('T002 persists a visible project edit under a %s mask', async action => {
+    const f = await fixture();
+    await trx()('projects').where({ tenant, project_id: f.projectId }).update({
+      assigned_to: f.userId, description: 'Private project notes',
+    });
+    await assignProjectRule(f.userId, ['fields.projects.assigned_to', 'projects.description'], [f.clientId], action);
+
+    const result = await updateProject(f.projectId, { project_name: 'Visible edit' });
+    expect(await trx()('projects').where({ tenant, project_id: f.projectId }).first()).toMatchObject({
+      project_name: 'Visible edit', assigned_to: f.userId, description: 'Private project notes',
+    });
+    expect(result).toMatchObject({ project_id: f.projectId, project_name: 'Visible edit', client_name: 'Allowed client' });
+    for (const field of ['description', 'assigned_to', 'assigned_to_first_name', 'assigned_to_last_name', 'assigned_user']) {
+      expect.soft(result).not.toHaveProperty(field);
+    }
+
+    await createInternalUser();
+    await expect(updateProject(f.projectId, { project_name: 'Control edit' })).resolves.toMatchObject({
+      project_id: f.projectId, project_name: 'Control edit', description: 'Private project notes',
+      assigned_to: f.userId, assigned_to_first_name: 'Redaction', assigned_to_last_name: 'Subject',
+      client_id: f.clientId, client_name: 'Allowed client', status: defaultStatusId, status_name: 'Open project',
+    });
+    expect(await trx()('projects').where({ tenant, project_id: f.projectId }).first('project_name'))
+      .toEqual({ project_name: 'Control edit' });
+  });
+
+  it('T002 retains stored and resulting masks when a permitted client change tightens visibility', async () => {
+    const f = await fixture();
+    await trx()('projects').where({ tenant, project_id: f.projectId }).update({
+      assigned_to: f.userId, description: 'Private destination notes', budgeted_hours: 40,
+    });
+    setResponseMask(f.userId, ({ record, resource }) => {
+      if (record?.clientId === f.clientId && resource.action === 'update') return ['projects.budgeted_hours'];
+      if (record?.clientId === f.foreignClientId) return ['projects.description', 'projects.assigned_to'];
+      return [];
+    });
+
+    const result = await updateProject(f.projectId, { client_id: f.foreignClientId });
+    expect(await trx()('projects').where({ tenant, project_id: f.projectId }).first()).toMatchObject({
+      client_id: f.foreignClientId, description: 'Private destination notes', budgeted_hours: '40', assigned_to: f.userId,
+    });
+    expect(result).toMatchObject({ project_id: f.projectId, client_id: f.foreignClientId, client_name: 'Foreign client' });
+    for (const field of ['budgeted_hours', 'description', 'assigned_to', 'assigned_to_first_name', 'assigned_to_last_name']) {
+      expect.soft(result).not.toHaveProperty(field);
+    }
   });
 
   it('T004 preserves project-specific phase masks in pickers and the tree', async () => {
@@ -885,6 +947,116 @@ describe('project authorization acceptance against persisted records', () => {
     await trx()('authorization_bundle_assignments').where({ tenant, target_id: f.userId }).delete();
     await assignProjectRule(f.userId, ['project_status_mappings'], [f.foreignClientId], 'read');
     expect(await (await get()).json()).toMatchObject({ data: [] });
+  });
+
+  it('T013 projects single REST writes under both stored and stricter resulting restrictions', async () => {
+    const f = await apiFixture();
+    const row = () => trx()('projects').where({ tenant, project_id: f.projectId });
+    await row().update({
+      description: 'Private destination notes', budgeted_hours: '40', assigned_to: f.userId,
+      completion_timestamps: ['2026-01-01T00:00:00Z'],
+    });
+    setResponseMask(f.userId, ({ record, resource }) => {
+      if (record?.clientId === f.clientId && resource.action === 'update') return ['projects.budgeted_hours'];
+      if (record?.clientId === f.foreignClientId && resource.action === 'read') {
+        return ['projects.description', 'projects.assigned_to', 'projects.status'];
+      }
+      return [];
+    });
+
+    const path = `/api/v1/projects/${f.projectId}`;
+    const update = (patch: Record<string, unknown>) => f.controller.update()(f.request(path, 'PUT', patch));
+    const response = await update({ client_id: f.foreignClientId });
+    expect(response.status).toBe(200);
+    const persisted = await row().first();
+    expect(persisted).toMatchObject({
+      client_id: f.foreignClientId, description: 'Private destination notes', assigned_to: f.userId,
+      budgeted_hours: '40', status: defaultStatusId, completion_timestamps: [new Date('2026-01-01T00:00:00Z')],
+    });
+    const { data } = await response.json();
+    expect(data).toMatchObject({ project_id: f.projectId, client_id: f.foreignClientId });
+    for (const field of ['budgeted_hours', 'description', 'assigned_to', 'status']) {
+      expect.soft(data).not.toHaveProperty(field);
+    }
+    expect(data.completion_timestamps).toBeNull();
+
+    await createInternalUser();
+    const unrestricted = await update({ project_name: 'Control edit' });
+    expect(unrestricted.status).toBe(200);
+    expect((await unrestricted.json()).data).toEqual(JSON.parse(JSON.stringify(await row().first())));
+  });
+
+  it.each([
+    ['bulkUpdate', 'bulk-update', { updates: { project_name: 'Bulk edit' } }, { project_name: 'Bulk edit' }],
+    ['bulkAssign', 'bulk-assign', {}, {}],
+    ['bulkStatusUpdate', 'bulk-status', {}, {}],
+  ] as const)('T013 %s applies only the effective mask for each written project', async (operation, path, patch, persistedPatch) => {
+    const f = await apiFixture();
+    const row = (id: string) => trx()('projects').where({ tenant, project_id: id });
+    const statusId = randomUUID();
+    await trx()('statuses').insert({
+      tenant, status_id: statusId, status_type: 'project', name: 'Closed for bulk fixture', is_closed: true, order_number: 2,
+    });
+    await row(f.projectId).update({ description: 'First project notes', budgeted_hours: 40 });
+    await row(f.foreignProjectId).update({ description: 'Second project notes', budgeted_hours: 60 });
+    setResponseMask(f.userId, ({ record, resource }) => {
+      if (resource.action !== 'update') return [];
+      if (record?.id === f.projectId) {
+        return operation !== 'bulkAssign' || record.ownerUserId === f.userId ? ['projects.description'] : [];
+      }
+      if (record?.id === f.foreignProjectId) {
+        return operation === 'bulkStatusUpdate' ? ['projects.budgeted_hours', 'projects.status'] : ['projects.budgeted_hours'];
+      }
+      return [];
+    });
+
+    const response = await f.controller[operation]()(f.request(`/api/v1/projects/${path}`, 'PUT', {
+      projectIds: [f.foreignProjectId, f.projectId],
+      ...patch,
+      ...(operation === 'bulkAssign' ? { assignments: f.userId } : {}),
+      ...(operation === 'bulkStatusUpdate' ? { status: statusId } : {}),
+    }));
+    expect(response.status).toBe(200);
+    for (const id of [f.projectId, f.foreignProjectId]) {
+      const persisted = await row(id).first();
+      expect(persisted).toMatchObject(persistedPatch);
+      if (operation === 'bulkAssign') expect(persisted.assigned_to).toBe(f.userId);
+      if (operation === 'bulkStatusUpdate') {
+        expect(persisted.status).toBe(statusId);
+        expect(persisted.completion_timestamps).toHaveLength(1);
+      }
+    }
+    const { data } = await response.json();
+    expect(data.map(({ project_id }: { project_id: string }) => project_id)).toEqual([f.foreignProjectId, f.projectId]);
+    const [second, first] = data;
+    expect(second.description).toBe('Second project notes');
+    expect.soft(second).not.toHaveProperty('budgeted_hours');
+    expect(first.budgeted_hours).toBe('40');
+    expect.soft(first).not.toHaveProperty('description');
+    if (operation === 'bulkStatusUpdate') {
+      expect(first.status).toBe(statusId);
+      expect(first.completion_timestamps).toHaveLength(1);
+      expect.soft(second).not.toHaveProperty('status');
+      expect(second.completion_timestamps).toBeNull();
+    }
+  });
+
+  it('T013 rolls back an earlier bulk update when a later candidate is denied', async () => {
+    const f = await apiFixture();
+    setResponseMask(f.userId, ({ record }) =>
+      record?.id === f.foreignProjectId && record.clientId === f.clientId ? ['projects.project_id'] : []);
+    const response = await f.controller.bulkUpdate()(f.request('/api/v1/projects/bulk-update', 'PUT', {
+      projectIds: [f.projectId, f.foreignProjectId],
+      updates: { project_name: 'Should roll back', client_id: f.clientId },
+    }));
+    expect(response.status).toBe(403);
+    const { error } = await response.json();
+    expect(error.message).toContain('Cannot update project scope');
+    expect(await trx()('projects').where({ tenant }).whereIn('project_id', [f.projectId, f.foreignProjectId])
+      .select('project_name', 'client_id')).toEqual(expect.arrayContaining([
+        { project_name: 'Original project', client_id: f.clientId },
+        { project_name: 'Foreign project', client_id: f.foreignClientId },
+      ]));
   });
 
   it('T013 gates every REST write before changing persisted rows', async () => {

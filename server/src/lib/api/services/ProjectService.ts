@@ -48,7 +48,7 @@ import {
   ProjectExportQuery
 } from '../schemas/project';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
-import { authorizeApiResource, createPredicateGuard, projectApiResourceRead, reprojectUnderDecision } from '../controllers/authorizationKernel';
+import { createPredicateGuard, projectApiResourceAction, projectApiResourceRead, reprojectUnderDecision, type AuthorizedProjection } from '../controllers/authorizationKernel';
 import { buildProjectRecordContext } from '../controllers/recordContexts';
 import { PROJECT_PHASE_RECORD_SOURCE, PROJECT_RECORD_SOURCE, PROJECT_TASK_RECORD_SOURCE } from '@alga-psa/authorization/recordProjectionDescriptors';
 import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -142,6 +142,11 @@ async function withRestTaskErrors<T>(write: () => Promise<T>): Promise<T> {
   }
 }
 
+export interface ProjectMutationResult {
+  project: IProject;
+  decisions: AuthorizedProjection[];
+}
+
 export class ProjectService extends BaseService<IProject> {
   /** REST mutations decide on the owning project inside the write transaction. */
   private async assertProjectActionAllowed(
@@ -155,11 +160,12 @@ export class ProjectService extends BaseService<IProject> {
     const principal = { knex: trx, tenant: context.tenant, user: context.user, apiKeyId: context.apiKeyId };
     const readable = await projectApiResourceRead({ ...principal, kind: 'project', record: project });
     if (!readable) throw new NotFoundError('Project not found');
-    if (!await authorizeApiResource({
+    const writable = await projectApiResourceAction({
       ...principal, resource: 'project', action, recordContext: buildProjectRecordContext(project),
-      projectionSource: PROJECT_RECORD_SOURCE,
-    })) throw new ForbiddenError(`Permission denied: Cannot ${action} project`);
-    return readable;
+      projectionSource: PROJECT_RECORD_SOURCE, record: project,
+    });
+    if (!writable) throw new ForbiddenError(`Permission denied: Cannot ${action} project`);
+    return { readable, writable };
   }
 
   private async assertProjectIdAction(trx: Knex.Transaction, context: ServiceContext, projectId: string, action: 'update' | 'delete') {
@@ -175,7 +181,7 @@ export class ProjectService extends BaseService<IProject> {
     const phase = await tenantDb(trx, context.tenant).table('project_phases')
       .where({ phase_id: phaseId }).forUpdate().first('phase_id', 'project_id');
     if (!phase) throw new NotFoundError('Project phase not found');
-    const gate = await this.assertProjectIdAction(trx, context, phase.project_id, 'update');
+    const gate = (await this.assertProjectIdAction(trx, context, phase.project_id, 'update'))?.readable;
     if (gate && !reprojectUnderDecision(gate, phase, PROJECT_PHASE_RECORD_SOURCE)) {
       throw new NotFoundError('Project phase not found');
     }
@@ -489,6 +495,11 @@ export class ProjectService extends BaseService<IProject> {
   }
 
   async update(id: string, data: UpdateProjectData, context: ServiceContext): Promise<IProject> {
+    const { project } = await this.updateWithDecisions(id, data, context);
+    return project;
+  }
+
+  async updateWithDecisions(id: string, data: UpdateProjectData, context: ServiceContext): Promise<ProjectMutationResult> {
       const knex = await this.getDbForContext(context);
       
       const result = await withTransaction(knex, async (trx) => {
@@ -501,11 +512,14 @@ export class ProjectService extends BaseService<IProject> {
           throw new NotFoundError('Project not found');
         }
 
-        await this.assertProjectActionAllowed(trx, context, beforeProject, 'update');
+        const decisions: AuthorizedProjection[] = [];
+        const stored = await this.assertProjectActionAllowed(trx, context, beforeProject, 'update');
+        if (stored) decisions.push(stored.readable, stored.writable);
         const candidate = projectUpdateAuthorizationCandidate(beforeProject, data);
         if (candidate) {
           try {
-            await this.assertProjectActionAllowed(trx, context, { ...beforeProject, ...candidate }, 'update');
+            const resulting = await this.assertProjectActionAllowed(trx, context, { ...beforeProject, ...candidate }, 'update');
+            if (resulting) decisions.push(resulting.readable, resulting.writable);
           } catch (error) {
             if (error instanceof NotFoundError) throw new ForbiddenError('Permission denied: Cannot update project scope');
             throw error;
@@ -584,15 +598,18 @@ export class ProjectService extends BaseService<IProject> {
             }),
           });
         }, `PROJECT_UPDATED tenant=${context.tenant} project=${id}`);
-        return mutation;
+        return { project, decisions };
       });
 
       // Keep events based on the persisted UUID. Named API inputs retain their
       // response compatibility without changing the row used by subscribers.
       return {
-        ...result.project,
-        ...(data.status && !this.isUUID(data.status) ? { status: data.status } : {}),
-      } as IProject;
+        project: {
+          ...result.project,
+          ...(data.status && !this.isUUID(data.status) ? { status: data.status } : {}),
+        },
+        decisions: result.decisions,
+      };
     }
 
 
@@ -1631,16 +1648,15 @@ export class ProjectService extends BaseService<IProject> {
   /**
    * Bulk update projects - custom implementation
    */
-  async bulkUpdateProjects(projectIds: string[], updates: UpdateProjectData, context: ServiceContext): Promise<IProject[]> {
+  async bulkUpdateProjects(projectIds: string[], updates: UpdateProjectData, context: ServiceContext): Promise<ProjectMutationResult[]> {
     const patch = updateProjectSchema.parse(updates);
     const knex = await this.getDbForContext(context);
     
     return withTransaction(knex, async (trx) => {
-      const results: IProject[] = [];
-      
+      const results: ProjectMutationResult[] = [];
+
       for (const projectId of projectIds) {
-        const project = await this.update(projectId, patch, { ...context, db: trx });
-        results.push(project);
+        results.push(await this.updateWithDecisions(projectId, patch, { ...context, db: trx }));
       }
       
       return results;
@@ -1650,14 +1666,14 @@ export class ProjectService extends BaseService<IProject> {
   /**
    * Bulk assign projects
    */
-  async bulkAssign(projectIds: string[], assignToUserId: string, context: ServiceContext): Promise<IProject[]> {
+  async bulkAssign(projectIds: string[], assignToUserId: string, context: ServiceContext): Promise<ProjectMutationResult[]> {
     return this.bulkUpdateProjects(projectIds, { assigned_to: assignToUserId }, context);
   }
 
   /**
    * Bulk status update
    */
-  async bulkStatusUpdate(projectIds: string[], status: string, context: ServiceContext): Promise<IProject[]> {
+  async bulkStatusUpdate(projectIds: string[], status: string, context: ServiceContext): Promise<ProjectMutationResult[]> {
     return this.bulkUpdateProjects(projectIds, { status }, context);
   }
 

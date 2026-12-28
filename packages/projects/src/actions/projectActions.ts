@@ -2175,7 +2175,7 @@ export const updateProject = withAuth(async (user, { tenant }, projectId: string
         const denied = await checkPermission(user, 'project', 'update', knex);
         if (denied) return denied;
 
-        const { beforeProject, updatedProject, billingCloseResult, activeStagingClaims } = await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const { beforeProject, updatedProject, redactedFields, billingCloseResult, activeStagingClaims } = await withTransaction(knex, async (trx: Knex.Transaction) => {
             const beforeProject = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
             assertProjectFieldsWritable(beforeProject.redactedFields, Object.keys(validatedData));
             const candidateDecision = await assertProjectCandidateAllowed(trx, tenant, {
@@ -2204,7 +2204,11 @@ export const updateProject = withAuth(async (user, { tenant }, projectId: string
             const activeStagingClaims = transitionedToClosed
                 ? await countActiveStockClaims(trx, tenant, projectId)
                 : 0;
-            return { beforeProject, updatedProject: project, billingCloseResult, activeStagingClaims };
+            const redactedFields = [...new Set([
+                ...beforeProject.redactedFields,
+                ...(candidateDecision?.redactedFields ?? []),
+            ])];
+            return { beforeProject, updatedProject: project, redactedFields, billingCloseResult, activeStagingClaims };
         });
 
         // If assigned_to was updated, fetch the full user details and publish event
@@ -2286,12 +2290,15 @@ export const updateProject = withAuth(async (user, { tenant }, projectId: string
         if (activeStagingClaims > 0) {
             Object.assign(updatedProject, { active_staging_claims: activeStagingClaims });
         }
-        return billingCloseResult === undefined
+        const response = billingCloseResult === undefined
             ? updatedProject
             : Object.assign(updatedProject, {
                 deposit_reconciliation_needed: depositReconciliationNeeded,
                 products_moved_to_hold: productsMovedToHold,
             });
+        const readable = projectReadableRecord('project', response, redactedFields);
+        if (!readable) throw new Error('Permission denied: Cannot read project');
+        return readable;
     } catch (error) {
         console.error('Error updating project:', error);
         const expected = projectActionErrorFrom(error);

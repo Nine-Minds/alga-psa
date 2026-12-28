@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { ApiBaseController } from './ApiBaseController';
-import { ProjectService } from '../services/ProjectService';
+import { ProjectService, type ProjectMutationResult } from '../services/ProjectService';
 import { uuidSchema } from '../schemas/common';
 import {
   createProjectSchema,
@@ -120,7 +120,7 @@ export class ApiProjectController extends ApiBaseController {
   private async mutateAuthorizedProjects(
     apiRequest: AuthenticatedApiRequest,
     projectIds: string[],
-    mutate: () => Promise<Record<string, any>[]>,
+    mutate: () => Promise<ProjectMutationResult[]>,
     knex: Awaited<ReturnType<typeof getConnection>>,
   ): Promise<AuthorizedProjection<Record<string, any>>[]> {
     if (!Array.isArray(projectIds) || projectIds.some(id => !uuidSchema.safeParse(id).success)) {
@@ -130,12 +130,14 @@ export class ApiProjectController extends ApiBaseController {
     const projections = await Promise.all(ids.map(id => this.assertProjectReadAllowed(apiRequest, id, knex)));
     const gates = new Map(ids.map((id, index) => [id, projections[index]]));
     const results = await mutate();
-    return results.map(project => {
-      const gate = gates.get(project.project_id);
-      const projection = gate ? reprojectUnderDecision(gate, project, PROJECT_RECORD_SOURCE) : null;
-      if (!projection) throw new NotFoundError('Project not found');
-      return projection;
-    });
+    return results.map(result => this.projectMutationResponse(gates.get(result.project.project_id), result));
+  }
+
+  private projectMutationResponse(gate: AuthorizedProjection | undefined, result: ProjectMutationResult) {
+    if (!gate || result.decisions.length === 0) throw new NotFoundError('Project not found');
+    const projection = reprojectUnderDecisions([gate, ...result.decisions], result.project, PROJECT_RECORD_SOURCE);
+    if (!projection) throw new NotFoundError('Project not found');
+    return projection;
   }
 
   private async filterAuthorizedProjects(
@@ -2283,16 +2285,9 @@ export class ApiProjectController extends ApiBaseController {
             ? await this.validateData(apiRequest, this.options.updateSchema)
             : await apiRequest.json();
 
-          const updated = await this.service.update(id, data, apiRequest.context);
-          if (!updated) {
-            throw new NotFoundError(`${this.options.resource} not found`);
-          }
-
-          const projection = reprojectUnderDecision(gate, updated, PROJECT_RECORD_SOURCE);
-          if (!projection) {
-            throw new NotFoundError(`${this.options.resource} not found`);
-          }
-          return createSuccessResponse(projection);
+          const updated = await this.projectService.updateWithDecisions(id, data, apiRequest.context);
+          if (updated.project.project_id !== id) throw new NotFoundError('Project not found');
+          return createSuccessResponse(this.projectMutationResponse(gate, updated));
         });
       } catch (error) {
         return handleApiError(error);
