@@ -31,8 +31,8 @@ export function ClientCadenceFinancialPreview({ lines, cycleLabel }: {
       </p>
       {groups.filter(group => group.lines.length > 0).map(group => (
         <div className="overflow-x-auto" key={group.key}>
-          <Table className="caption-top">
-            <caption className="mb-1 text-left font-medium">{group.title}</caption>
+          <Table>
+            <caption className="caption-top mb-1 text-left font-medium">{group.title}</caption>
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">{t('clientBillingSchedule.financialImpact.line', { defaultValue: 'Contract line' })}</TableHead>
