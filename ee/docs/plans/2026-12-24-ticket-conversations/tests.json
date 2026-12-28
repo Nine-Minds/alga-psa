@@ -269,7 +269,7 @@
   {
     "id": "T028",
     "description": "Local AI provider: ask and get an attributed answer with no email; synthesize a long source in full or refuse; late output does not overwrite edits; AI unavailable hides only AI",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F074",
       "F075",
