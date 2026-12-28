@@ -65,6 +65,7 @@ import {
     createRecordProjectionPolicy,
     PROJECT_RECORD_SOURCE,
     PROJECT_PHASE_RECORD_SOURCE,
+    PROJECT_TASK_COMMENT_SEARCH_SOURCE,
     PROJECT_TASK_RECORD_SOURCE,
     PROJECT_STATUS_MAPPING_SOURCE,
 } from '@alga-psa/authorization/recordProjectionDescriptors';
@@ -883,7 +884,6 @@ export const searchProjectListIds = withAuth(async (
     const projectionsByRedaction = new Map<string, {
       ids: string[];
       policy: ReturnType<typeof createRecordProjectionPolicy>;
-      hasRedactions: boolean;
     }>();
     candidateProjects.forEach((project, index) => {
       const decision = decisions[index];
@@ -895,7 +895,6 @@ export const searchProjectListIds = withAuth(async (
         projection = {
           ids: [],
           policy: createRecordProjectionPolicy(redactions, PROJECT_RECORD_SOURCE),
-          hasRedactions: redactions.length > 0,
         };
         projectionsByRedaction.set(key, projection);
       }
@@ -908,7 +907,8 @@ export const searchProjectListIds = withAuth(async (
     const hiddenIds = (field: string, source = PROJECT_RECORD_SOURCE) =>
       projections.flatMap(({ ids, policy }) => policy.readable(field, source) ? [] : ids);
     const hiddenProjectNumberIds = hiddenIds('project_number');
-    const projectsWithAnyRedactionIds = projections.flatMap(({ ids, hasRedactions }) => hasRedactions ? ids : []);
+    const hiddenTaskIds = hiddenIds('task_id', PROJECT_TASK_RECORD_SOURCE);
+    const hiddenCommentIds = hiddenIds('body', PROJECT_TASK_COMMENT_SEARCH_SOURCE);
     const projectIdExpression = `CASE
       WHEN si.object_type = 'project' THEN si.object_id::uuid
       WHEN si.object_type = 'project_task_comment' THEN ph.project_id
@@ -923,6 +923,7 @@ export const searchProjectListIds = withAuth(async (
     const projectNumber = visibleText('p.project_number', 'project_number');
     const phaseTitle = visibleText('indexed_phase.phase_name', 'phase_name', PROJECT_PHASE_RECORD_SOURCE);
     const taskTitle = visibleText('indexed_task.task_name', 'task_name', PROJECT_TASK_RECORD_SOURCE);
+    const commentTitle = visibleText('pt.task_name', 'task_name', PROJECT_TASK_RECORD_SOURCE);
     const projectBody = visibleText('p.description', 'description');
     const phaseBody = visibleText('indexed_phase.description', 'description', PROJECT_PHASE_RECORD_SOURCE);
     const taskBody = visibleText('indexed_task.description', 'description', PROJECT_TASK_RECORD_SOURCE);
@@ -946,7 +947,7 @@ export const searchProjectListIds = withAuth(async (
               WHEN 'project' THEN ${projectTitle.sql}
               WHEN 'project_phase' THEN ${phaseTitle.sql}
               WHEN 'project_task' THEN ${taskTitle.sql}
-              ELSE pt.task_name
+              ELSE ${commentTitle.sql}
             END AS effective_title,
             CASE WHEN si.object_type = 'project'
               THEN concat_ws(' | ', nullif(trim(${clientName.sql}), ''), nullif(trim(${projectNumber.sql}), ''))
@@ -969,6 +970,8 @@ export const searchProjectListIds = withAuth(async (
           LEFT JOIN ${clients.sql} ON c.tenant = p.tenant AND c.client_id = p.client_id
           WHERE NOT (si.object_type = 'project_phase' AND p.project_id = ANY(?::uuid[]))
             AND NOT (si.object_type = 'project_task' AND p.project_id = ANY(?::uuid[]))
+            AND NOT (si.object_type = 'project_task_comment'
+              AND (p.project_id = ANY(?::uuid[]) OR p.project_id = ANY(?::uuid[])))
         ),
         searchable_with_vector AS (
           SELECT
@@ -989,7 +992,6 @@ export const searchProjectListIds = withAuth(async (
             AND (cardinality(si.visible_to_user_ids) = 0 OR si.visible_to_user_ids && ARRAY[?]::uuid[])
             AND (si.is_internal_only = false OR ?::boolean = true)
             AND (si.is_private = false OR si.visible_to_user_ids && ARRAY[?]::uuid[])
-            AND NOT (si.object_type = 'project_task_comment' AND si.owning_project_id = ANY(?::uuid[]))
             AND ${clientScopePredicate}
             AND (
               si.effective_search_vector @@ q.tsq
@@ -1025,6 +1027,7 @@ export const searchProjectListIds = withAuth(async (
       ...projectTitle.bindings,
       ...phaseTitle.bindings,
       ...taskTitle.bindings,
+      ...commentTitle.bindings,
       ...clientName.bindings,
       ...projectNumber.bindings,
       ...projectTitle.bindings,
@@ -1039,14 +1042,15 @@ export const searchProjectListIds = withAuth(async (
       ...projects.bindings,
       ...clients.bindings,
       hiddenIds('phase_id', PROJECT_PHASE_RECORD_SOURCE),
-      hiddenIds('task_id', PROJECT_TASK_RECORD_SOURCE),
+      hiddenTaskIds,
+      hiddenTaskIds,
+      hiddenCommentIds,
       allowedProjectIds,
       [...PROJECT_LIST_SEARCH_TYPES],
       ['project:read'],
       user.user_id,
       isInternalUser,
       user.user_id,
-      projectsWithAnyRedactionIds,
       ...clientScopeBindings,
       hiddenProjectNumberIds,
       hiddenProjectNumberIds,
@@ -1348,7 +1352,7 @@ export const updatePhase = withAuth(async (user, { tenant }, phaseId: string, ph
         const denied = await checkPermission(user, 'project', 'update', knex);
         if (denied) return denied;
 
-        const updatedPhase = await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const { projectId, updatedPhase } = await withTransaction(knex, async (trx: Knex.Transaction) => {
             const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
             if (!projectId) {
                 throw new Error('Project phase not found');
@@ -1367,14 +1371,15 @@ export const updatePhase = withAuth(async (user, { tenant }, phaseId: string, ph
             const { redactedFields } = await assertProjectActionAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
             assertProjectChildFieldsWritable(redactedFields, 'project_phases', [...Object.keys(phaseUpdate), 'updated_at']);
 
-            return await ProjectModel.updatePhase(trx, tenant, phaseId, phaseUpdate, projectId);
+            const persistedPhase = await ProjectModel.updatePhase(trx, tenant, phaseId, phaseUpdate, projectId);
+            return { projectId, updatedPhase: projectFamilyRow('phase', persistedPhase, redactedFields) };
         });
 
         await publishEvent({
             eventType: 'PROJECT_PHASE_UPDATED',
             payload: {
                 tenantId: tenant,
-                projectId: updatedPhase.project_id,
+                projectId,
                 phaseId,
                 userId: user.user_id,
                 timestamp: new Date().toISOString(),

@@ -75,7 +75,7 @@ const addIndexEntry = async (entry: {
 }) => {
   const text = [entry.title, entry.subtitle, entry.body].filter(Boolean).join(' ');
   await testState.trx('app_search_index').insert({
-    tenant, object_type: entry.type, object_id: entry.id, parent_type: entry.type === 'project' ? null : 'project',
+    tenant, object_type: entry.type, object_id: entry.id, parent_type: entry.type === 'project_task_comment' ? 'project_task' : entry.type === 'project' ? null : 'project',
     parent_id: entry.parentId, title: entry.title, subtitle: entry.subtitle ?? null, body: entry.body ?? null,
     url: '/msp/projects/' + (entry.parentId ?? entry.id), metadata: entry.metadata ?? {},
     visible_to_user_ids: [], visible_to_roles: [], is_internal_only: false, is_private: false,
@@ -98,7 +98,7 @@ describe('project list search respects effective redacted fields', () => {
     await addIndexEntry({ type: 'project', id: projectId, parentId: null, title: name, body: `Notes for ${name}`, metadata: { identifier: 'Nacre-9162' } });
     await addIndexEntry({ type: 'project_phase', id: phaseId, parentId: projectId, title: `Planning for ${name}`, subtitle: name });
     await addIndexEntry({ type: 'project_task', id: taskId, parentId: projectId, title: `Review ${name}`, subtitle: name, body: 'Needlewood visible task notes' });
-    await addIndexEntry({ type: 'project_task_comment', id: randomUUID(), parentId: taskId, title: `Review ${name}`, subtitle: name, body: `Comment copied ${name}` });
+    await addIndexEntry({ type: 'project_task_comment', id: randomUUID(), parentId: taskId, title: `Review ${name}`, subtitle: name, body: 'Comment about the shipment' });
     testState.decisions.set(projectId, { allowed: true, redactedFields: ['projects.project_name'] });
 
     expect(await searchProjectListIds(name)).not.toContain(projectId);
@@ -107,7 +107,7 @@ describe('project list search respects effective redacted fields', () => {
     expect(await searchProjectListIds('Needlewood')).toContain(projectId);
   });
 
-  it('does not match stale indexed names after a rename, redacted descriptions, or comments denied by any parent redaction', async () => {
+  it('does not match stale indexed names after a rename, redacted descriptions, or content hidden by a comment mask', async () => {
     const renamedId = await makeProject('Current Alder Portfolio', 'PRJ-9170');
     const descriptionHiddenId = await makeProject('Visible description project', 'PRJ-9171');
     await testState.trx('projects').where({ tenant, project_id: descriptionHiddenId }).update({ description: 'HarborVault description source' });
@@ -120,7 +120,7 @@ describe('project list search respects effective redacted fields', () => {
     await addIndexEntry({ type: 'project_task', id: taskId, parentId: renamedId, title: 'Old task Project Nacre-9162 Lantern', subtitle: 'Project Nacre-9162 Lantern' });
     await addIndexEntry({ type: 'project', id: descriptionHiddenId, parentId: null, title: 'Visible description project', body: 'HarborVault description source' });
     await addIndexEntry({ type: 'project_task_comment', id: randomUUID(), parentId: taskId, title: 'Current task', body: 'CommentVault inaccessible comment text' });
-    testState.decisions.set(renamedId, { allowed: true, redactedFields: ['project_name'] });
+    testState.decisions.set(renamedId, { allowed: true, redactedFields: ['project_name', 'project_task_comments.body'] });
     testState.decisions.set(descriptionHiddenId, { allowed: true, redactedFields: ['projects.description'] });
 
     expect(await searchProjectListIds('Project Nacre-9162 Lantern')).not.toContain(renamedId);
@@ -228,6 +228,36 @@ describe('project list search respects effective redacted fields', () => {
     expect(await searchProjectListIds('IodineCanister')).toContain(projectId);
     testState.decisions.set(projectId, { allowed: true, redactedFields: ['project_phases'] });
     expect(await searchProjectListIds('ZitherMonolith')).toContain(projectId);
+  });
+
+  it.each([
+    { scenario: 'unrestricted project', fields: [], allowed: true, found: true },
+    { scenario: 'unrelated phase description mask', fields: ['project_phases.description'], allowed: true, found: true },
+    { scenario: 'hidden comment relation', fields: ['project_task_comments'], allowed: true, found: false },
+    { scenario: 'hidden indexed comment body', fields: ['project_task_comments.body'], allowed: true, found: false },
+    { scenario: 'hidden markdown content', fields: ['project_task_comments.markdown_content'], allowed: true, found: false },
+    { scenario: 'hidden legacy note', fields: ['project_task_comments.note'], allowed: true, found: false },
+    { scenario: 'hidden parent task', fields: ['project_tasks'], allowed: true, found: false },
+    { scenario: 'hidden parent task identifier', fields: ['project_tasks.task_id'], allowed: true, found: false },
+    { scenario: 'denied project', fields: [], allowed: false, found: false },
+  ])('searches a comment-only term with a $scenario', async ({ fields, allowed, found }) => {
+    const projectId = await makeProject('Receiving schedule', 'PRJ-9177');
+    const phaseId = randomUUID();
+    const taskId = randomUUID();
+    await testState.trx('project_phases').insert({
+      tenant, phase_id: phaseId, project_id: projectId, phase_name: 'Planning',
+      description: 'Shipping estimates', status: 'open', order_number: 1, wbs_code: 'comment-phase',
+    });
+    await testState.trx('project_tasks').insert({
+      tenant, task_id: taskId, phase_id: phaseId, task_name: 'Review shipment', wbs_code: 'comment-task',
+    });
+    await addIndexEntry({
+      type: 'project_task_comment', id: randomUUID(), parentId: taskId, title: 'Review shipment',
+      subtitle: 'Receiving schedule', body: 'QuartzSemaphore confirmed the delivery',
+    });
+    testState.decisions.set(projectId, { allowed, redactedFields: fields });
+
+    expect(await searchProjectListIds('QuartzSemaphore')).toEqual(found ? [projectId] : []);
   });
 
   it.each(['projects.project_id', 'projects.project_number'])('suppresses search hits when %s is hidden', async redaction => {

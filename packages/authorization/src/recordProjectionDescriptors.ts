@@ -74,6 +74,14 @@ export const PROJECT_TASK_CHECKLIST_ITEM_SOURCE: RedactableRecordSource = {
   derived: {},
 };
 
+/** The task comment index body comes from Markdown or falls back to the legacy note. */
+export const PROJECT_TASK_COMMENT_SEARCH_SOURCE: RedactableRecordSource = {
+  resource: ['project_task_comments'],
+  identifier: ids('task_comment_id', 'project_task_comments.task_comment_id'),
+  fields: {},
+  derived: { body: ids('note', 'markdown_content') },
+};
+
 /** Project phases use the shared canonical source aliases for description and parent/project identifiers. */
 export const PROJECT_PHASE_RECORD_SOURCE: RedactableRecordSource = recordSourceFromCoManaged(
   CO_MANAGED_PHASE_FIELD_SOURCE, { title: 'phase_name', description: 'description' }, {

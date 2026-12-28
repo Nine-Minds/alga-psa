@@ -59,7 +59,7 @@ vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () 
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(async () => undefined) }));
 
 import { createProject as createProjectAction, deletePhase, deleteProject, getProjectsWithPhases, getProjectTreeData, updateProject, updateProjectStructure, updatePhase } from './projectActions';
-import { addChecklistItemToTask, addTaskDependency, addTaskToPhase, updateTaskWithChecklist } from './projectTaskActions';
+import { addChecklistItemToTask, addTaskDependency, addTaskToPhase, getTaskChecklistItems, updateTaskWithChecklist } from './projectTaskActions';
 import ProjectModel from '../models/project';
 import { createTemplateFromProject } from './projectTemplateActions';
 import { reorderProjectStatuses } from './projectTaskStatusActions';
@@ -490,6 +490,49 @@ describe('project authorization acceptance against persisted records', () => {
       expect(JSON.stringify(result)).toContain(f.phaseId);
       expect(JSON.stringify(result)).not.toContain('Original phase column');
     }
+  });
+
+  it.each([
+    { scenario: 'hidden parent task', fields: ['project_tasks'], suppressed: true },
+    { scenario: 'hidden checklist relation', fields: ['task_checklist_items'], suppressed: true },
+    { scenario: 'hidden checklist fields', fields: ['task_checklist_items.item_name', 'task_checklist_items.description'], suppressed: false },
+    { scenario: 'unrestricted reader', fields: [], suppressed: false },
+  ])('T005 projects the checklist server action for a $scenario', async ({ fields, suppressed }) => {
+    const f = await fixture();
+    const itemId = await createChecklistItem(f.taskId, 'Private checklist title');
+    await trx()('task_checklist_items').where({ tenant, checklist_item_id: itemId }).update({ description: 'Private checklist detail' });
+    const stored = await trx()('task_checklist_items').where({ tenant, checklist_item_id: itemId }).first();
+    if (fields.length) await assignProjectRule(f.userId, fields, [f.clientId], 'read');
+
+    const result = await getTaskChecklistItems(f.taskId);
+
+    if (suppressed) {
+      expect(result).toEqual([]);
+    } else if (fields.length) {
+      const { item_name, description, ...visible } = stored;
+      expect(result).toEqual([visible]);
+    } else {
+      expect(result).toEqual([stored]);
+    }
+  });
+
+  it.each(['read', 'update'] as const)('T007 persists a visible phase edit and projects the %s mask', async (action) => {
+    const f = await fixture();
+    const phaseQuery = () => trx()('project_phases').where({ tenant, phase_id: f.phaseId });
+    await phaseQuery().update({ description: 'Private phase detail' });
+    const bundleId = await assignProjectRule(f.userId, ['project_phases.phase_name', 'project_phases.description'], [f.clientId], action);
+
+    const result = await updatePhase(f.phaseId, { status: 'closed' });
+    const { phase_name, description, ...visible } = await phaseQuery().first();
+    expect(visible.status).toBe('closed');
+    expect(phase_name).toBe('Original phase');
+    expect(description).toBe('Private phase detail');
+    expect(result).toEqual(visible);
+
+    await trx()('authorization_bundle_assignments').where({ tenant, bundle_id: bundleId }).delete();
+    const unrestricted = await updatePhase(f.phaseId, { status: 'open' });
+    expect(unrestricted).toEqual(await phaseQuery().first());
+    expect(unrestricted).toMatchObject({ phase_name, description, status: 'open' });
   });
 
   it('T007 and T008 protect phase identity and reject a mixed structure command atomically', async () => {

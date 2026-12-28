@@ -73,6 +73,12 @@ import {
 } from '@alga-psa/workflow-streams';
 import { assertProjectActionAllowed, assertProjectReadAllowed, createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
+import {
+    createRecordProjectionPolicy,
+    PROJECT_RECORD_SOURCE,
+    PROJECT_TASK_CHECKLIST_ITEM_SOURCE,
+    PROJECT_TASK_RECORD_SOURCE,
+} from '@alga-psa/authorization/recordProjectionDescriptors';
 import { assertProjectChildFieldsWritable, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted } from '../lib/projectReadProjection';
 import { assertGovernedTaskFieldsWritable, assertTaskAssigneesInActorProjection, assertTaskWritePermission } from '../lib/projectTaskWriteAuthorization';
 import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -1044,8 +1050,18 @@ export const getTaskChecklistItems = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-            return await ProjectTaskModel.getChecklistItems(trx, tenant, taskId);
+            const { redactedFields } = await assertProjectActionAllowed(trx, tenant, user as IUserWithRoles, projectId, 'read');
+            const policy = createRecordProjectionPolicy(redactedFields, PROJECT_RECORD_SOURCE);
+            if (!policy.readable('task_id', PROJECT_TASK_RECORD_SOURCE) ||
+                !policy.readable('checklist_item_id', PROJECT_TASK_CHECKLIST_ITEM_SOURCE)) {
+                return [];
+            }
+
+            const items = await ProjectTaskModel.getChecklistItems(trx, tenant, taskId);
+            return items.flatMap((item) => {
+                const readable = policy.project(item, PROJECT_TASK_CHECKLIST_ITEM_SOURCE);
+                return readable ? [readable as ITaskChecklistItem] : [];
+            });
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);

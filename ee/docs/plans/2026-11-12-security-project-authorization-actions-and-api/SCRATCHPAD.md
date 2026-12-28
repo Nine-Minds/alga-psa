@@ -159,3 +159,87 @@ The workspace web service was already running when inspected. It and its auto-re
 - The PostgreSQL mutation, search and benchmark suites passed 42 tests, including all 14 REST mutation handlers. The 10,000-row benchmark recorded median action times of 2,263 ms for the common query, 187 ms for the rare query, 107 ms for no match and 6,928–7,184 ms for exclusions. Search reuses projection policies for identical masks while retaining each project's individual authorization decision.
 - The projects, auth and reference-data suites passed 550, 15 and 40 tests respectively. The selected server unit tests passed 101 cases and the onboarding shard passed 28. All three package typechecks and builds passed.
 - The focused template-action TypeScript check and the final full server TypeScript check passed. The review corrections used the database harness and in-process tests without starting the app.
+
+## Draft Implementation repair for PR #5113
+
+The repair started from a clean checkout at `d9dbd042658f9d9dd3e80786756dc5aeda4d6c1e` on `codex/seattle-f9ada66a-c007-4c21-9617-8016036ec639`. The five board files for pl-787bf837 revision 1 were read in place. The previous implementation entries above describe historical revisions and runs.
+
+### Direct regressions
+
+| Path | Starting revision with the new tests | Repair |
+|---|---|---|
+| `getTaskChecklistItems` | Three failures. A hidden task, a hidden checklist relation and hidden item fields all returned the complete row. The unrestricted control passed. | Uses the project read decision and the same task and checklist descriptors as REST. Hidden tasks or collections produce an empty list in the action. Item masks omit restricted fields and retain visible fields. REST still returns 404 for a hidden task. |
+| `updatePhase` | Two failures. Both read and update masks allowed the status edit but returned the stored phase name and description. | Projects the persisted row with the combined decision within the update transaction. The regressions verify the status change in PostgreSQL, the omitted response fields and the complete unrestricted response. The existing ownership and identity cases still check that rejected changes leave the row intact. |
+| `searchProjectListIds` | One failure. The comment-only term `QuartzSemaphore` returned no result with a phase-description mask. The unrestricted and denial controls passed. | Reuses the shared predicate projection for the parent task and comment body. The comment body depends on `note` and `markdown_content`, matching the indexer. The query projects the copied task and project labels and excludes hidden comment rows before final vector matching. |
+
+The baseline run reported 6 failures and 50 passes across the two PostgreSQL files. The search tests seed the indexed comment body directly, with tenant-scoped project, phase and task records. They inject record decisions and exercise PostgreSQL matching. The checklist and phase tests use published `selected_clients` bundles and the real bundle provider, with coarse project permissions available and each case rolled back. The comment fixtures keep copied labels in the index title and subtitle, where the production indexer puts them.
+
+### Original findings and acceptance evidence
+
+The feature-to-test mapping continues to cover all 14 source findings. The additional features are included with the related finding. The shared project boundary also has its own rule-fault and mutation-call-path coverage.
+
+| Original finding | Features | Behavioral evidence |
+|---|---|---|
+| Candidate client and assignee | F001, F020 | T002 in `projectMutationRedaction.db.test.ts` covers denied and permitted candidate changes and create scope. |
+| Child writes use update scope | F002, F015, F016, F019 | T001 and T015 in `projectMutationRedaction.db.test.ts` exercise source and destination scope. T016 in `projectAuthorization.contract.test.ts` follows mutation calls to the shared boundary. |
+| Phase picker and project tree | F003, F018 | T004 in `projectMutationRedaction.db.test.ts` and `projectTreeProjection.authorization.test.ts` exercise hidden names, dependent statuses and visible controls. |
+| Rule loading fails closed | F004, F015, F016 | T003 in `projectReadAuthorization.ruleLoadFault.test.ts` and `projectStatusMappingMutationAuthorization.test.ts` exercises shared and status-action failures. T016 checks kernel and call-site reuse. |
+| Checklist and parent task | F005 | T005 in `projectMutationRedaction.db.test.ts` covers the REST handler and the direct server action, with full, partial and suppressed responses. |
+| Status mapping | F006 | T006 in `projectMutationRedaction.db.test.ts` covers relation suppression and hidden derived labels. `apiProjectChildRedactionResponses.test.ts` exercises the REST projection. |
+| Phase mutation ownership and response | F007 | T007 in `projectMutationRedaction.db.test.ts` covers denied ownership or identity changes and persisted visible edits with masked and unrestricted responses. |
+| Structure mutation ownership | F008 | T008 in `projectMutationRedaction.db.test.ts` covers foreign IDs, atomic refusal and a valid same-project batch. |
+| Template clone | F009 | T009 in `projectMutationRedaction.db.test.ts` checks empty template tables on refusal and authorized cloning of visible data. `projectTemplateActions.test.ts` covers visible data and remapping. |
+| Project search | F010 | T010 in `projectActions.searchRedaction.db.test.ts` exercises the comment-only term, masked terms, visible siblings, phrases and exclusions. `projectActions.searchPerformance.db.test.ts` checks counts and confidentiality on 10,000 index rows. |
+| Type-aware status CRUD | F011 | T011 in `projectMutationRedaction.db.test.ts` checks project and interaction permissions, type changes, both classification columns and ticket-status behavior. |
+| Deletion preflight and delete | F012, F021 | T012 in `projectMutationRedaction.db.test.ts` checks metadata-free denial and transactional reauthorization. The auth preflight tests retain ticket coverage and `projectDeletionForeignKey.db.test.ts` checks database constraints. |
+| REST mutation decisions | F013, F017 | T013 in `projectMutationRedaction.db.test.ts` exercises 14 in-process handlers with denied and permitted decisions and persisted-row checks. `projectAuthorizationParity.contract.test.ts` covers action selection. |
+| Template route entitlement | F014, F022 | T014 in `projectTemplatesApiKeyRoutes.test.ts` checks eight handlers with AlgaDesk, co-managed and PSA API keys, with notes-route controls. |
+
+### Reproduce the repair checks
+
+Run from the repository root on the Seattle guest. Confirm that loopback port 5432 leads to the dedicated PostgreSQL instance and that the named database is disposable. The harness reads the workspace database credentials, sets `DB_NAME_SERVER` and `TEST_DB_NAME` to the same test database, and supplies the workspace DB Vitest config.
+
+```sh
+PROJECT_SEARCH_BENCHMARK=1 \
+PROJECT_SEARCH_BENCHMARK_OUTPUT=/tmp/project-auth-repair-benchmark.json \
+TEST_DB_PORT=5432 TEST_DB_NAME=project_search_authorization_test \
+node scripts/run-workspace-db-tests.mjs \
+  projectMutationRedaction.db.test.ts projectActions.searchRedaction.db.test.ts \
+  projectDeletionForeignKey.db.test.ts projectActions.searchPerformance.db.test.ts
+
+npm -w packages/projects exec -- vitest run src/actions src/lib
+npm -w packages/projects exec -- vitest run src/components
+npm -w packages/authorization exec -- vitest run
+npm -w packages/auth exec -- vitest run preCheckDeletion rbac
+npm -w packages/reference-data exec -- vitest run
+npm -w server exec -- vitest run projectTemplateActions.test.ts \
+  projectTemplatesApiKeyRoutes.test.ts middleware.apiKeyAuth.test.ts \
+  apiProjectChildRedactionResponses.test.ts apiProjectRedactionResponses.test.ts \
+  projectAuthorizationParity.contract.test.ts authorizationKernel.test.ts \
+  recordProjectionPolicy.test.ts projectTaskChecklistItemRoute.test.ts \
+  projectTaskWriteEntryPoints.contract.test.ts projectTemplates.contract.test.ts \
+  projectRecord.test.ts readAuthorizationCoverage.contract.test.ts searchAuthorizationRegression.test.ts
+
+for workspace in authorization auth projects reference-data; do
+  npm -w "packages/$workspace" run typecheck || exit 1
+  npm -w "packages/$workspace" run build || exit 1
+done
+NODE_OPTIONS=--max-old-space-size=23000 npm -w server run typecheck
+```
+
+### Repair verification results
+
+- The project action and library shard passed 796 tests in 85 files and the project component shard passed 400 in 60. Authorization passed 378 in 34 files. The auth preflight and RBAC shard passed 15 in two files. Reference data passed 40 in 10 files. The server shard passed 237 in 14 files, including the added comment projection cases and the REST projection and authorization contracts.
+- Authorization, auth, projects and reference-data passed typecheck and build. The full server TypeScript check passed with a 23,000 MB V8 heap. The full Next.js build remains unverified.
+- The default-planner harness passed all 69 functional cases (35 mutations, 21 search redaction and 13 deletion foreign-key cases). The benchmark case was canceled after a single projected query ran for 291 s, so the default run exited with one failed case and did not produce complete medians.
+- On the same 10,000-row fixture, a paired `EXPLAIN (ANALYZE, BUFFERS)` for the exclusion-only projected SQL took 35.86 s at `d9dbd04265` and 36.33 s with the repair. Both plans performed 10,000 repeated scans through tenant-only indexes on projects, tasks and phases. The 1.3% difference in that single paired measurement does not explain the large slowdown from the older benchmark, whose plan used composite key lookups. These are projected statement times, without candidate lookup or authorization.
+
+- The four-suite retry passed all 70 cases, including the 10,000-row benchmark. To reproduce it, run the PostgreSQL command above with `PGOPTIONS='-c enable_nestloop=off -c jit=off'` for the test process. PostgreSQL server settings were left alone. Median action times were 1,959 ms for common, 156 ms for rare, 109 ms for no match, 6,630 ms for mixed inclusion and exclusion, and 7,153 ms for exclusion only. Result counts were 625, 1, 0, 625 and 1,250. The session override makes these timings diagnostic. They do not establish default-planner latency for the repaired revision.
+
+### Prepare Human Review
+
+Verify the served commit against the published repair SHA before collecting live evidence. The prior guide at `http://100.103.30.10:3101/index.html` covers `d9dbd04265`. A readiness response alone establishes service availability, so use the workspace supervisor's source status to pin the served revision.
+
+Start with two permitted actors, one unrestricted and one with a project read or update mask, and a third actor outside the update or delete scope. Seed a project with a phase whose name and description can be masked, a task with identifiable checklist text, and a distinct term that appears only in an indexed task comment. Reproduce the checklist, phase response and comment-search cases above. Include the visible phase write and confirm its persistence, the masked read and search controls, and the denied actions in the UI. Capture the REST checklist 404, empty collection and projected fields, along with the REST mutation refusal under a narrower action scope.
+
+Attach a repeatable HTML walkthrough for the repair SHA with the fixtures, actor permissions, navigation, actions and expected outcomes. Include candidate project changes, the phase picker and tree, structure ownership, template clone and entitlement, status management, deletion and metadata concealment, REST authorization and affected UI denial handling. Browser behavior, live indexing of new comments and rendering of masked fields remain for that review. Draft Implementation used PostgreSQL and in-process handlers without starting the application or switching server modes.
