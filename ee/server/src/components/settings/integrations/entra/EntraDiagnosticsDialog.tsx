@@ -44,6 +44,8 @@ interface EntraDiagnosticsDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigate?: (tab: string) => void;
+  /** Destinations supported by the host surface. The console supports all tabs. */
+  navigationDestinations?: readonly string[];
 }
 
 const CONFIRM_THRESHOLD = 20;
@@ -114,6 +116,7 @@ export function EntraDiagnosticsDialog({
   isOpen,
   onClose,
   onNavigate,
+  navigationDestinations,
 }: EntraDiagnosticsDialogProps) {
   const { t } = useTranslation('msp/admin');
   const { t: tCommon } = useTranslation('common');
@@ -156,6 +159,10 @@ export function EntraDiagnosticsDialog({
     },
     [t]
   );
+
+  const canShowAction = (action: DiagnosticsRecommendation['action']) =>
+    action && (action.kind !== 'navigate'
+      || (onNavigate && (!navigationDestinations || navigationDestinations.includes(action.payload))));
 
   const stepTitle = React.useCallback(
     (step: EntraDiagnosticsStep) =>
@@ -580,7 +587,7 @@ export function EntraDiagnosticsDialog({
                         </Badge>{' '}
                         {remedyText(rec)}
                       </span>
-                      {rec.action && (
+                      {rec.action && canShowAction(rec.action) && (
                         <Button
                           id={`entra-diag-rec-${rec.code}`}
                           type="button"
@@ -822,7 +829,7 @@ export function EntraDiagnosticsDialog({
                   {clientRecommendations.map((rec, index) => (
                     <li key={`${rec.code}-${index}`}>
                       {remedyText(rec)}{' '}
-                      {rec.action && (
+                      {rec.action && canShowAction(rec.action) && (
                         <span className="inline-flex gap-1">
                         <Button id={`entra-diag-client-rec-${index}`} size="sm" variant="outline"
                           onClick={() => {

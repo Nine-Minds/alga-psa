@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function ImportExportSettingsRoute() {
   return (
-    <SettingsTab tabId="import-export">
+    <SettingsTab tabId="import-export" ownFrame>
       <ImportExportSettings />
     </SettingsTab>
   );

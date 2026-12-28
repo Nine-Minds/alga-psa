@@ -52,17 +52,6 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 }));
 vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => <span>{children}</span> }));
 vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => <>{children}</> }));
-vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
-  DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
-  DropdownMenuItem: ({ children, onSelect }: any) => <button type="button" onClick={onSelect}>{children}</button>,
-  DropdownMenuSeparator: () => null,
-}));
-vi.mock('@radix-ui/react-dropdown-menu', () => ({
-  Root: ({ children }: any) => <div>{children}</div>,
-  Trigger: ({ children }: any) => <>{children}</>,
-  Content: ({ children }: any) => <div>{children}</div>,
-  Item: ({ children }: any) => <div>{children}</div>,
-}));
 vi.mock('@alga-psa/ui/components/PrintButton', () => ({
   usePrintAction: () => ({ triggerPrint: vi.fn(), isPreparing: false }),
 }));
@@ -168,7 +157,17 @@ describe('Contacts — CSV import reconciliation', () => {
     hoisted.getAllContacts.mockResolvedValue([
       contact('ada', 'Ada King', { client_id: 'client-globex', client_name: 'Globex' }), grace, contact('linus', 'Linus Torvalds'),
     ]);
-    fireEvent.click(screen.getByRole('button', { name: 'Upload CSV' }));
+    const trigger = screen.getByRole('button', { name: 'Print, import and export' });
+    expect(trigger).toHaveAttribute('id', 'contacts-actions-button');
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Print',
+      'Print options',
+      'Upload CSV',
+      'Download CSV',
+    ]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Upload CSV' }));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     fireEvent.click(await screen.findByText('finish-import'));
 
     await waitFor(() => expect(

@@ -523,7 +523,6 @@
         "selectTypePlaceholder": "Select type"
       }
     },
-    "heading": "Contract line presets",
     "loading": "Loading contract line presets",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Contract line preset deleted successfully"

@@ -4,9 +4,9 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { SettingsField, SettingsPart, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import TimezonePicker from '@alga-psa/ui/components/TimezonePicker';
 import CustomTabs, { TabContent } from '@alga-psa/ui/components/CustomTabs';
@@ -163,25 +163,21 @@ export function ClientProfile() {
 
   if (loading) {
     return (
-      <Card className="p-6">
-        <div>{tCommon('common.loading')}</div>
-      </Card>
+      <p className="text-sm text-muted-foreground">{tCommon('common.loading')}</p>
     );
   }
 
   if (error) {
     return (
-      <Card className="p-6">
-        <div className="text-red-500">{tCommon('common.error')}: {error}</div>
-      </Card>
+      <Alert variant="destructive">
+        <AlertDescription>{tCommon('common.error')}: {error}</AlertDescription>
+      </Alert>
     );
   }
 
   if (!user) {
     return (
-      <Card className="p-6">
-        <div>{tProfile('profile.messages.userNotFound', 'User not found')}</div>
-      </Card>
+      <p className="text-sm text-muted-foreground">{tProfile('profile.messages.userNotFound', 'User not found')}</p>
     );
   }
 
@@ -190,74 +186,68 @@ export function ClientProfile() {
       id: 'profile',
       label: profileTabLabel,
       content: (
-        <Card>
-          <CardHeader>
-            <CardTitle>{tProfile('profile.personalInfo')}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {/* Contact Avatar Upload - only shown for client users with a linked contact */}
-            {user.user_type === 'client' && user.contact_id && (
-              <div>
-                <h3 className="text-lg font-medium mb-2">{tProfile('profile.fields.avatar')}</h3>
-                <p className="text-sm text-gray-500 mb-2">
-                  {tProfile('profile.messages.avatarDescription', 'This avatar is shown to MSP staff when they view your contact information.')}
-                </p>
-                <ContactAvatarUpload
-                  contactId={user.contact_id}
-                  contactName={`${user.first_name} ${user.last_name}`}
-                  avatarUrl={contactAvatarUrl}
-                  onAvatarChange={() => invalidateContactAvatar(user.contact_id!, user.tenant)}
-                  userType="client"
-                  userContactId={user.contact_id}
-                  size="xl"
-                />
-              </div>
-            )}
+        <SettingsSection title={tProfile('profile.personalInfo')} description={tProfile('profile.personalInfoDescription')}>
+          {/* Contact Avatar Upload - only shown for client users with a linked contact */}
+          {user.user_type === 'client' && user.contact_id && (
+            <SettingsField
+              label={tProfile('profile.fields.avatar')}
+              help={tProfile('profile.messages.avatarDescription', 'This avatar is shown to MSP staff when they view your contact information.')}
+            >
+              <ContactAvatarUpload
+                contactId={user.contact_id}
+                contactName={`${user.first_name} ${user.last_name}`}
+                avatarUrl={contactAvatarUrl}
+                onAvatarChange={() => invalidateContactAvatar(user.contact_id!, user.tenant)}
+                userType="client"
+                userContactId={user.contact_id}
+                size="xl"
+              />
+            </SettingsField>
+          )}
 
-            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-              <div>
-                <Label htmlFor="firstName">{tProfile('profile.fields.firstName')}</Label>
-                <Input
-                  id="firstName"
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                />
-              </div>
-              <div>
-                <Label htmlFor="lastName">{tProfile('profile.fields.lastName')}</Label>
-                <Input
-                  id="lastName"
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                />
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="email">{tProfile('profile.fields.email')}</Label>
+          <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
+            <SettingsField label={tProfile('profile.fields.firstName')} htmlFor="firstName">
               <Input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                id="firstName"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
               />
-            </div>
-            <div>
-              <Label htmlFor="phone">{tProfile('profile.fields.phone')}</Label>
+            </SettingsField>
+            <SettingsField label={tProfile('profile.fields.lastName')} htmlFor="lastName">
               <Input
-                id="phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                id="lastName"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
               />
-            </div>
-            <div>
-              <Label htmlFor="timezone">{tProfile('profile.fields.timezone')}</Label>
-              <TimezonePicker
-                value={timezone}
-                onValueChange={setTimezone}
-              />
-            </div>
+            </SettingsField>
+          </div>
+          <SettingsField label={tProfile('profile.fields.email')} htmlFor="email">
+            <Input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </SettingsField>
+          <SettingsField label={tProfile('profile.fields.phone')} htmlFor="phone">
+            <Input
+              id="phone"
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </SettingsField>
+          <SettingsField label={tProfile('profile.fields.timezone')} htmlFor="timezone">
+            <TimezonePicker
+              value={timezone}
+              onValueChange={setTimezone}
+            />
+          </SettingsField>
+          <FormActions id="profile" saveId="save-profile-button" mode="edit" onSave={handleSave} className="justify-start" />
+          <SettingsPart title={tCommon('language.preference.label')} help={tCommon('language.preference.helper')}>
             <LanguagePreference
+              label=""
+              helperText=""
               value={language}
               currentEffectiveLocale={currentEffectiveLocale}
               inheritedSource={inheritedSource}
@@ -273,18 +263,18 @@ export function ClientProfile() {
               }}
               showNoneOption={true}
             />
-          </CardContent>
-        </Card>
+          </SettingsPart>
+        </SettingsSection>
       ),
     },
     {
       id: 'security',
       label: tProfile('profile.security'),
       content: (
-        <div className="space-y-6">
+        <SettingsSections>
           <PasswordChangeForm />
           <SessionManagement />
-        </div>
+        </SettingsSections>
       ),
     },
     {
@@ -296,42 +286,35 @@ export function ClientProfile() {
       id: 'notification-settings',
       label: tProfile('profile.notificationSettings', 'Notification settings'),
       content: (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>{tProfile('profile.notifications.title')}</CardTitle>
-              <ViewSwitcher
-                currentView={notificationView}
-                onChange={setNotificationView}
-                options={[
-                  { value: 'email', label: tProfile('profile.notifications.emailPreferences', 'Email') },
-                  { value: 'internal', label: tProfile('profile.notifications.internalPreferences', 'Internal') },
-                ] as ViewSwitcherOption<NotificationView>[]}
-              />
-            </div>
-          </CardHeader>
-          <CardContent>
-            {notificationView === 'email' ? (
-              <EmailNotificationPreferences />
-            ) : (
-              <InternalNotificationPreferences />
-            )}
-          </CardContent>
-        </Card>
+        <SettingsSection
+          title={tProfile('profile.notifications.title')}
+          description={tProfile('profile.notifications.description')}
+          actions={(
+            <ViewSwitcher
+              currentView={notificationView}
+              onChange={setNotificationView}
+              options={[
+                { value: 'email', label: tProfile('profile.notifications.emailPreferences', 'Email') },
+                { value: 'internal', label: tProfile('profile.notifications.internalPreferences', 'Internal') },
+              ] as ViewSwitcherOption<NotificationView>[]}
+            />
+          )}
+        >
+          {notificationView === 'email' ? (
+            <EmailNotificationPreferences />
+          ) : (
+            <InternalNotificationPreferences />
+          )}
+        </SettingsSection>
       ),
     },
   ];
 
   return (
-    <div className="space-y-6">
-      <CustomTabs
-        tabs={tabContent}
-        defaultTab={defaultTab}
-        onTabChange={handleTabChange}
-      />
-
-      {/* Action Buttons */}
-      <FormActions id="profile" saveId="save-profile-button" mode="edit" onSave={handleSave} />
-    </div>
+    <CustomTabs
+      tabs={tabContent}
+      defaultTab={defaultTab}
+      onTabChange={handleTabChange}
+    />
   );
 }

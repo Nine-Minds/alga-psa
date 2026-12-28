@@ -8,7 +8,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { ClipboardList } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition, IMarketingCampaign, IMarketingCaptureForm } from '@alga-psa/types';
@@ -125,15 +125,13 @@ export function CaptureFormsList({
   ];
 
   return (
-    <div className="p-6">
-      <PageHeader
-        className="mb-4"
+    <ListPage>
+      <ListPageHeading
         title={t('marketing.forms.title', 'Capture forms')}
         actions={
           <Button
             id="marketing-forms-new"
             type="button"
-            size="sm"
             onClick={() => {
               setDialogFor(null);
               setDialogOpen(true);
@@ -177,6 +175,6 @@ export function CaptureFormsList({
         campaigns={campaigns}
         onCompleted={() => router.refresh()}
       />
-    </div>
+    </ListPage>
   );
 }

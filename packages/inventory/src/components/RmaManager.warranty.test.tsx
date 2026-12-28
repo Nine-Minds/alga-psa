@@ -30,8 +30,8 @@ vi.mock('../actions', () => ({
 }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
-  const t = (key: string, fallback?: string, values?: Record<string, unknown>) =>
-    (fallback ?? key).replace(/{{(\w+)}}/g, (_m, n) => String(values?.[n] ?? ''));
+  const t = (key: string, fallback?: string | { defaultValue?: string }, values?: Record<string, unknown>) =>
+    ((typeof fallback === 'object' ? fallback.defaultValue : fallback) ?? key).replace(/{{(\w+)}}/g, (_m, n) => String(values?.[n] ?? ''));
   return { useTranslation: () => ({ t }), useOptionalI18n: () => null };
 });
 vi.mock('@alga-psa/ui/lib', () => ({ useCurrencyFormat: () => ({ money: (n: number) => `$${n}` }) }));

@@ -17,9 +17,7 @@ const controllerModules = import.meta.glob('../../../lib/api/controllers/Api*Con
 
 // Explicit no-permission exports belong here with a reason. API controllers
 // must otherwise expose the permission metadata used by their runtime checks.
-const NO_PERMISSION_CONTROLLER_EXCLUSIONS: Record<string, string> = {
-  ApiContractLineController: 'Its routes use request context and tenant-scoped service methods; the controller declares no RBAC checks.',
-};
+const NO_PERMISSION_CONTROLLER_EXCLUSIONS: Record<string, string> = {};
 
 describe('API controller permission catalog contract', () => {
   it('covers permission-bearing controllers and grants each declared product permission to MSP Admin', () => {

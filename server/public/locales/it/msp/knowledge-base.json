@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Base di conoscenza",
-    "subtitle": "Creare e gestire articoli della knowledge base",
     "actions": {
       "import": "Importare",
       "newArticle": "Nuovo articolo"
@@ -49,7 +48,6 @@
     }
   },
   "list": {
-    "title": "Articoli della base di conoscenza",
     "countSummary": "{{count}} articolo/i",
     "itemLabel": "articoli",
     "empty": "Nessun articolo trovato",

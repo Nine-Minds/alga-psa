@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Solicitudes de servicio",
-    "description": "Gestiona las definiciones de solicitudes de servicio en borrador, publicadas y archivadas.",
     "showArchived": "Mostrar archivadas",
     "showArchivedWithCount": "Mostrar archivadas ({{count}})",
     "createBlank": "Crear en blanco",
@@ -274,10 +273,10 @@
           "noClients": "Aún no hay clientes seleccionados.",
           "selectedClients": "Clientes seleccionados",
           "removeClient": "Quitar {{name}}",
-          "groupsOf": "Grupos de usuarios de {{name}}",
+          "groupsOf": "Grupos de contactos de {{name}}",
           "groupLabel": "{{group}} ({{client}})",
           "loadingGroups": "Cargando grupos...",
-          "noGroups": "Este cliente no tiene grupos de usuarios.",
+          "noGroups": "Este cliente no tiene grupos de contactos.",
           "groupsHelp": "Cada cliente es o bien todos sus usuarios, o bien solo los miembros de los grupos seleccionados. Un grupo solo concede acceso a los miembros de su propio cliente. Un cliente no puede estar en todos los usuarios y tener además grupos seleccionados.",
           "emptyWarning": "Nadie puede ver este formulario hasta que añada un público.",
           "save": "Guardar audiencia",

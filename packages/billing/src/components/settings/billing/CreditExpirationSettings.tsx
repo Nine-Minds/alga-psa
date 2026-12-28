@@ -1,5 +1,5 @@
 import React from 'react';
-import { SettingsField, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsField, SettingsRow, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { Input } from "@alga-psa/ui/components/Input";
 import { Button } from "@alga-psa/ui/components/Button";
 import toast from 'react-hot-toast';
@@ -144,7 +144,6 @@ const CreditExpirationSettings = (): React.JSX.Element => {
               min="1"
               value={settings.creditExpirationDays || ''}
               onChange={(e) => handleExpirationDaysChange(e.target.value)}
-              className="max-w-xs"
             />
           </SettingsField>
 
@@ -157,7 +156,7 @@ const CreditExpirationSettings = (): React.JSX.Element => {
               defaultValue: 'Days before expiration to send notifications (comma-separated)'
             })}
           >
-            <div className="flex space-x-2 items-start">
+            <SettingsRow>
               <Input
                 id="notification-days"
                 value={notificationDays}
@@ -165,12 +164,12 @@ const CreditExpirationSettings = (): React.JSX.Element => {
                 placeholder={t('general.creditExpiration.fields.notificationDays.placeholder', {
                   defaultValue: 'e.g., 30, 7, 1'
                 })}
-                className="max-w-xs"
+                containerClassName="w-short-control"
               />
               <Button onClick={saveSettings} id="save-notification-days">
                 {t('common:actions.save')}
               </Button>
-            </div>
+            </SettingsRow>
           </SettingsField>
         </>
       )}
