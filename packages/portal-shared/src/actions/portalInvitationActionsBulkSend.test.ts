@@ -378,9 +378,9 @@ describe('sendBulkPortalInvitations', () => {
     await sendBulkPortalInvitations({ clientId: 'client-a', contactIds: ['contact-ok'] });
 
     // The number the invitation was stored with is the number the email states.
-    expect(createInvitationMock).toHaveBeenCalledWith('contact-ok', expect.anything(), 14);
+    expect(createInvitationMock).toHaveBeenCalledWith('contact-ok', expect.anything(), 14, 'ok@acme.test');
     expect(sendPortalInvitationEmailMock).toHaveBeenCalledWith(
-      expect.objectContaining({ validityDays: 14 }),
+      expect.objectContaining({ validityDays: 14, email: 'ok@acme.test' }),
     );
   });
 
@@ -389,7 +389,7 @@ describe('sendBulkPortalInvitations', () => {
 
     await sendBulkPortalInvitations({ clientId: 'client-a', contactIds: ['contact-ok'] });
 
-    expect(createInvitationMock).toHaveBeenCalledWith('contact-ok', expect.anything(), 7);
+    expect(createInvitationMock).toHaveBeenCalledWith('contact-ok', expect.anything(), 7, 'ok@acme.test');
     expect(sendPortalInvitationEmailMock).toHaveBeenCalledWith(
       expect.objectContaining({ validityDays: 7 }),
     );

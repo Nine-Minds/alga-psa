@@ -83,7 +83,7 @@ describe('portal invitation service tenant-scoped query contract', () => {
   });
 
   it('judges the address at use time by the same rule the MSP\'s screens use', () => {
-    const section = sectionBetween('static async verifyToken', 'static async markTokenAsUsed');
+    const section = sectionBetween('private static async readValidInvitation', 'static async markTokenAsUsed');
 
     expect(section).toContain('invitationRefusedAtUseTime({');
     expect(section).toContain('contactEmails: contactAddresses');
@@ -102,7 +102,7 @@ describe('portal invitation service tenant-scoped query contract', () => {
     // through tenantJoin — the contact and its client always did, and the
     // additional addresses now do too, narrowed in the join to the one address
     // that could be the same mailbox so no aggregation is needed.
-    const section = sectionBetween('static async verifyToken', 'static async markTokenAsUsed');
+    const section = sectionBetween('private static async readValidInvitation', 'static async markTokenAsUsed');
 
     expect(section).toMatch(
       /scopedDb\.tenantJoin\(\s*invitationQuery,\s*'contact_additional_email_addresses as cea',/
@@ -133,13 +133,14 @@ describe('portal invitation service tenant-scoped query contract', () => {
   });
 
   it('keeps token tenant discovery explicit and scopes tenant-known token work structurally', () => {
-    const section = sectionBetween('static async verifyToken', 'static async markTokenAsUsed');
+    const section = sectionBetween('static async verifyToken', 'static async verifyTokenForCompletion');
+    const eligibilityRead = sectionBetween('private static async readValidInvitation', 'static async markTokenAsUsed');
 
     expect(section).toContain('const tokenInfo = await tenantDb(trx, PORTAL_INVITATION_TENANT_DISCOVERY)');
     expect(section).toContain(".unscoped('portal_invitations', 'tenant discovery from portal invitation token')");
     expect(section).toContain("tenantDb(trx, tokenTenant).table('portal_invitations");
-    expect(section).toContain(".table('portal_invitations as pi");
-    expect(section).not.toContain(".where('pi.tenant', tokenTenant)");
+    expect(eligibilityRead).toContain(".table('portal_invitations as pi");
+    expect(eligibilityRead).not.toContain(".where('pi.tenant', tokenTenant)");
   });
 
   it('carries the contact\'s own standing on every history row', () => {
