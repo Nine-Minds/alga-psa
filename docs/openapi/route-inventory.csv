@@ -672,7 +672,7 @@ CE,/api/v1/teams/search,GET,server/src/app/api/v1/teams/search/route.ts,ApiTeamC
 CE,/api/v1/teams/stats,GET,server/src/app/api/v1/teams/stats/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts
 CE,/api/v1/teams/{id},DELETE GET PUT,server/src/app/api/v1/teams/[id]/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts
 CE,/api/v1/teams/{id}/analytics,GET,server/src/app/api/v1/teams/[id]/analytics/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts
-CE,/api/v1/teams/{id}/hierarchy,DELETE POST,server/src/app/api/v1/teams/[id]/hierarchy/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts
+CE,/api/v1/teams/{id}/hierarchy,DELETE GET POST,server/src/app/api/v1/teams/[id]/hierarchy/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts
 CE,/api/v1/teams/{id}/manager,PUT,server/src/app/api/v1/teams/[id]/manager/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts
 CE,/api/v1/teams/{id}/members,GET POST,server/src/app/api/v1/teams/[id]/members/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts
 CE,/api/v1/teams/{id}/members/bulk,POST,server/src/app/api/v1/teams/[id]/members/bulk/route.ts,ApiTeamController,@/lib/api/controllers/ApiTeamController,server/src/lib/api/controllers/ApiTeamController.ts

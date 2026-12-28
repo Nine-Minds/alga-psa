@@ -22,7 +22,8 @@ export * from './conversations';
 export {
   TICKET_CONVERSATIONS_CAPABILITY, ticketConversationParticipants, registerTicketConversationsParticipation,
 } from './participation';
-export { publishConversationMessage } from './messages';
+export { assertMentionsReadable, publishConversationMessage } from './messages';
 export { prepareConversationMessageFiles } from './messageFiles';
 export { registerConversationFileOwnerAccess } from './files/conversationOwner';
 export { ConversationFileError, isConversationFileError, type ConversationFileErrorCode } from './files/errors';
+export { reconcileConversationMessageEvents } from './messageWorkflowDelivery';

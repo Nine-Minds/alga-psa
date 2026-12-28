@@ -1,6 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
+import { getConnection, registerAfterCommitWithConnection, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
+import { withCurrentWriteOrigin } from '@alga-psa/db/writeOrigin';
+import { buildWorkflowPayload } from '@alga-psa/event-schemas';
+import { buildTicketConversationMessageAddedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { extractMentionUserIds } from '@alga-psa/shared/lib/mentionUserIds';
 import { isConversationUuid, resolveConversationAccess } from './access';
 import { assertConversationPostable } from './conversations';
@@ -9,6 +13,7 @@ import { ConversationFileError } from './files/errors';
 import { CONVERSATION_FILE_OWNER_TYPE } from './files/owners';
 import { publishConversationFilePublication } from './files/publication';
 import { CONVERSATION_FILE_MAX_COUNT } from './limits';
+import { dispatchConversationMessageEvent } from './messageWorkflowDelivery';
 import type {
   Conversation, ConversationActor, ConversationMessagePublication, ConversationOwnerRef, PostConversationMessageInput,
 } from './types';
@@ -27,24 +32,27 @@ async function resolveReplyThread(trx: Knex.Transaction, destination: Conversati
     'parent.is_internal': true,
     'parent.publish_state': 'published',
   }).whereNull('parent.deleted_at');
+  // Keep the parent live until the reply commits. Named deletion locks the same comment row.
   const parent = await scoped.tenantJoin(parents, 'comment_threads as thread', 'parent.thread_id', 'thread.thread_id', {
     on: (join) => join.andOn('parent.ticket_id', '=', 'thread.ticket_id'),
   }).where({
     'thread.conversation_id': destination.conversationId,
     'thread.collaboration_audience': destination.audience,
     'thread.is_internal': true,
-  }).first('parent.thread_id');
+  }).forShare('parent').first('parent.thread_id');
   if (!parent) throw new ConversationError('CONVERSATION_PARENT_NOT_FOUND');
   return parent.thread_id;
 }
 
-async function assertMentionsReadable(trx: Knex.Transaction, owner: ConversationOwnerRef, conversation: Conversation, content: string) {
+export async function assertMentionsReadable(trx: Knex.Transaction, conversation: Conversation, content: string): Promise<void> {
+  const { tenant, ownerType, ownerId, audience } = conversation;
+  const owner = { tenant, ownerType, ownerId };
   const mentions = extractMentionUserIds(content, { includeNestedContent: true });
   for (const userId of new Set(mentions.map((id) => id.toLowerCase()))) {
     // Broadcast mentions have no individual reader whose access can be checked.
     if (!isConversationUuid(userId)) throw new ConversationError('CONVERSATION_MENTION_NOT_ALLOWED');
-    const access = await resolveConversationAccess(owner, { tenant: owner.tenant, userId }, { db: trx });
-    if (access.status !== 'allowed' || !access.audiences.includes(conversation.audience)) {
+    const access = await resolveConversationAccess(owner, { tenant, userId }, { db: trx });
+    if (access.status !== 'allowed' || !access.audiences.includes(audience)) {
       throw new ConversationError('CONVERSATION_MENTION_NOT_ALLOWED');
     }
   }
@@ -64,9 +72,37 @@ async function publishMessageFiles(trx: Knex.Transaction, conversation: Conversa
   }
 }
 
+type ConversationTransaction = Knex.Transaction & { parentTransaction?: ConversationTransaction };
+
+/** Kick committed delivery promptly. The recurring recovery job also picks up the intent. */
+function queueConversationMessageEvent(
+  trx: Knex.Transaction,
+  outer: Knex.Transaction | undefined,
+  publication: { tenant: string; operationId: string; commentId: string },
+): void {
+  let attempt: Promise<void> | undefined;
+  const dispatch = (connection: Knex) => attempt ??= dispatchConversationMessageEvent(connection, publication);
+  registerAfterCommitWithConnection(trx, dispatch,
+    `TICKET_CONVERSATION_MESSAGE_ADDED message=${publication.commentId}`);
+
+  if (!outer) return;
+  let root: ConversationTransaction = outer;
+  while (root.parentTransaction) root = root.parentTransaction;
+  // Raw owners don't flush hooks. Knex can resolve after rollback, so the
+  // dispatcher's claim must find the exact receipt in committed data.
+  void root.executionPromise.then(() => {
+    setImmediate(() => {
+      if (attempt) return;
+      void getConnection(publication.tenant)
+        .then(dispatch)
+        .catch(() => logger.error('[conversations] Workflow event delivery will retry', { commentId: publication.commentId }));
+    });
+  }, () => undefined);
+}
+
 /** The direct internal publisher. Its transaction (or savepoint) owns the operation claim,
- * named thread, message and the message's files. Files are copied beforehand with
- * `prepareConversationMessageFiles`. Calling it never enters native ticket comment processing. */
+ * named thread, message, the message's files and workflow intent. Files are copied beforehand with
+ * `prepareConversationMessageFiles`. It bypasses native ticket comment processing. */
 export async function publishConversationMessage(
   db: Knex | Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
   input: PostConversationMessageInput, parentCommentId: string | null,
@@ -92,7 +128,8 @@ export async function publishConversationMessage(
     throw new ConversationError('CONVERSATION_NOT_FOUND');
   }
 
-  return db.transaction(async (trx) => {
+  const outer = db.isTransaction ? db as Knex.Transaction : undefined;
+  const write = async (trx: Knex.Transaction): Promise<ConversationMessagePublication> => {
     const requireInternalDestination = async () => {
       const { conversation, kind } = await assertConversationPostable(trx, actor, owner, conversationId);
       if (kind.kind !== 'internal' || kind.publish !== 'post' || !kind.audiences.includes(conversation.audience)) {
@@ -103,6 +140,7 @@ export async function publishConversationMessage(
     const conversation = await requireInternalDestination();
     const { tenant, ownerType, ownerId, audience } = conversation;
     const authorId = actor.userId.toLowerCase();
+    const authorType = 'internal';
     const parentId = parentCommentId?.toLowerCase() ?? null;
     const requestHash = createHash('sha256').update(JSON.stringify([
       tenant, authorId, ownerType, ownerId, conversation.conversationId, conversation.kind, audience, parentId, content,
@@ -135,7 +173,7 @@ export async function publishConversationMessage(
     }
 
     const threadId = parentId === null ? randomUUID() : await resolveReplyThread(trx, conversation, parentId);
-    await assertMentionsReadable(trx, owner, conversation, content);
+    await assertMentionsReadable(trx, conversation, content);
     if (fileIds.length) await publishMessageFiles(trx, conversation, authorId, operationId, fileIds);
 
     if (parentId === null) {
@@ -148,7 +186,7 @@ export async function publishConversationMessage(
 
     await scoped.table('comments').insert({
       tenant, comment_id: commentId, thread_id: threadId, ticket_id: ownerId, parent_comment_id: parentId,
-      user_id: authorId, author_type: 'internal', note: content, is_internal: true, is_resolution: false,
+      user_id: authorId, author_type: authorType, note: content, is_internal: true, is_resolution: false,
       publish_state: 'published',
       created_at: now, updated_at: now, published_at: now,
     });
@@ -164,8 +202,27 @@ export async function publishConversationMessage(
       if (updated !== 1) throw new ConversationError('CONVERSATION_PARENT_NOT_FOUND');
     }
 
+    const payload = buildTicketConversationMessageAddedPayload({
+      ticketId: ownerId,
+      conversationId: conversation.conversationId,
+      messageId: commentId,
+      threadId,
+      kind: 'internal',
+      audience,
+      direction: 'internal',
+      authorType,
+    });
     await receipts().where({ operation_id: operationId, owner_type: ownerType, owner_id: ownerId })
-      .update({ thread_id: threadId });
+      .update({
+        thread_id: threadId,
+        workflow_event_payload: JSON.stringify(withCurrentWriteOrigin(buildWorkflowPayload(payload, {
+          tenantId: tenant, occurredAt: now,
+        }))),
+        workflow_event_due_at: now,
+      });
+    queueConversationMessageEvent(trx, outer, { tenant, operationId, commentId });
     return { commentId, threadId };
-  });
+  };
+
+  return outer ? withSavepoint(outer, write) : withTransaction(db, write);
 }
