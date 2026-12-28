@@ -12,7 +12,7 @@ import type { WebhookRecord } from 'server/src/lib/webhooks/webhookModel';
 import { createAgent } from '../../lib/mcp/agents';
 import { describeMcpSubscriptionOwners } from '../../lib/mcp/events/owners';
 import { upsertGrant } from '../../lib/mcp/oauth/grants';
-import { insertSubscription, useHarnessDatabase } from './helpers/mcpSubscriptions';
+import { insertSubscription, registerOAuthClient, useHarnessDatabase } from './helpers/mcpSubscriptions';
 import { boot, createHuman, createPrincipal, harness, teardown } from './helpers/spHarness';
 
 const DATABASE = 'mcp_event_subscription_views_test';
@@ -33,9 +33,8 @@ beforeAll(async () => {
 
   const human = await createHuman();
   const [named, unnamed] = ['https://named.example.org/client.json', 'https://unnamed.example.org/client.json'];
-  await db('mcp_oauth_clients').insert({
-    client_id: named, client_name: 'Claude', redirect_uris: JSON.stringify([]), source: 'cimd', metadata: '{}',
-  });
+  await registerOAuthClient(named, 'Claude');
+  await registerOAuthClient(unnamed);
   const oauth = async (clientId: string) => insertSubscription({
     ownerKind: 'mcp_user',
     ownerUserId: human,

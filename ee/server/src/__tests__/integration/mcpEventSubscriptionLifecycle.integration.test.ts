@@ -61,6 +61,7 @@ import {
   INTACT,
   insertSubscription,
   insertTenantWebhook,
+  registerOAuthClient,
   remainsOf,
   useHarnessDatabase,
 } from './helpers/mcpSubscriptions';
@@ -76,7 +77,7 @@ let bystander: WebhookRecord;
 async function connect(userId?: string) {
   const { tenant } = harness();
   const ownerUserId = userId ?? await createHuman();
-  const clientId = crypto.randomUUID();
+  const clientId = await registerOAuthClient();
   const grantId = await upsertGrant({ tenant, userId: ownerUserId, clientId });
   const row = await insertSubscription({ ownerKind: 'mcp_user', ownerUserId, ownerConnectionId: grantId });
   return { tenant, userId: ownerUserId, clientId, grantId, row };

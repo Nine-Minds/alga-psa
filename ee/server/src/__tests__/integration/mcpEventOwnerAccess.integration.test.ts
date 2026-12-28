@@ -42,7 +42,7 @@ import { upsertGrant } from '../../lib/mcp/oauth/grants';
 import { archiveOrDeleteServicePrincipal } from '../../lib/service-principals/service';
 import { evaluateServicePrincipalKeyGate, servicePrincipalKeyGate } from '../../lib/service-principals/boundary';
 import { boot, createHuman, createPrincipal, harness, teardown } from './helpers/spHarness';
-import { insertBoard, insertSubscription, insertTenantWebhook, useHarnessDatabase } from './helpers/mcpSubscriptions';
+import { insertBoard, insertSubscription, insertTenantWebhook, registerOAuthClient, useHarnessDatabase } from './helpers/mcpSubscriptions';
 
 const DATABASE = 'mcp_event_owner_access_test';
 const DAY = 86_400_000;
@@ -90,7 +90,7 @@ async function narrowReads(userId: string, templateKey: string, config: Record<s
 
 async function humanSubscription(userId?: string): Promise<{ userId: string; grantId: string; row: WebhookRecord }> {
   const ownerUserId = userId ?? await createHuman();
-  const grantId = await upsertGrant({ tenant: harness().tenant, userId: ownerUserId, clientId: crypto.randomUUID() });
+  const grantId = await upsertGrant({ tenant: harness().tenant, userId: ownerUserId, clientId: await registerOAuthClient() });
   const row = await insertSubscription({ ownerKind: 'mcp_user', ownerUserId, ownerConnectionId: grantId });
   return { userId: ownerUserId, grantId, row };
 }

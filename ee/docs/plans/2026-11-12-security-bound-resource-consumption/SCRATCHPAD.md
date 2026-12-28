@@ -359,6 +359,7 @@ CI on `93e8edde2e` failed checks that pass on main. The PR then conflicted with 
 | Citus SQL guard | The allowlist entry for the old client upsert matched nothing. | Entry removed. |
 | Gateway timeout audit | A fetch that rejected with `AbortError` was audited as `error`. | It is audited as `timeout`, as on main. |
 | Rate limit, inbound email, webhook delivery, document association and gateway suites | Fixtures lacked an atomic `eval`, an initialized limiter, a resolved MIME or a readable body. | Fixtures updated. Assertions unchanged. |
+| MCP event subscription suites from main | They consented to unregistered clients and ran without a limiter. A grant now needs a cached client, and callback verification is refused when the limiter is unavailable. | Fixtures register the client and stub an available limiter. |
 
 The merge conflict was in `FieldSyncRules.tsx`. The resolution takes main's layout and keeps the bounded matcher. Main also added an invoice PDF export that streams a system artifact, so `application/pdf` joined `SystemArtifactStreamMime`. A scan of the merged tree found no production `tryConsume` caller and no other new stored-pattern site.
 

@@ -233,7 +233,7 @@ describe('webhookDelivery per-webhook rate limit (T029)', () => {
   });
 
   it('delivers every event of a burst exactly once, each as attempt 1', async () => {
-    const tryConsume = vi.spyOn(TokenBucketRateLimiter.getInstance(), 'tryConsume');
+    const tryConsume = vi.spyOn(TokenBucketRateLimiter.getInstance(), 'tryConsumeAtomic');
     await enqueueBurst();
     await poll();
     for (let polls = 0; polls < 100 && redis.inspectQueue().length > 0; polls += 1) {

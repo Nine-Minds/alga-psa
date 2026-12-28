@@ -18,6 +18,12 @@ export function useHarnessDatabase(databaseName: string): void {
   process.env.DB_NAME_SERVER = databaseName;
 }
 
+/** Stores the client metadata a consent needs, without fetching it. Returns the client id. */
+export async function registerOAuthClient(clientId: string = crypto.randomUUID(), clientName: string | null = null): Promise<string> {
+  await harness().db('mcp_oauth_clients').insert({ client_id: clientId, client_name: clientName });
+  return clientId;
+}
+
 export interface SubscriptionOwner {
   ownerKind: 'mcp_user' | 'mcp_agent' | 'mcp_api_key';
   ownerUserId: string;

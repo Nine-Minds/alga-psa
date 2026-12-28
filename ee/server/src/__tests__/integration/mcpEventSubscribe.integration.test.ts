@@ -56,7 +56,7 @@ import { subscribe } from '../../lib/mcp/events/subscriptions';
 import { handleMcpJsonRpc } from '../../lib/mcp/jsonRpcServer';
 import { revokeGrant, upsertGrant } from '../../lib/mcp/oauth/grants';
 import { mintAccessToken } from '../../lib/mcp/oauth/tokens';
-import { insertBoard, useHarnessDatabase } from './helpers/mcpSubscriptions';
+import { insertBoard, registerOAuthClient, useHarnessDatabase } from './helpers/mcpSubscriptions';
 import { secrets } from './helpers/secretStoreMock';
 import { boot, createHuman, createPrincipal, harness, sha256, teardown } from './helpers/spHarness';
 
@@ -77,7 +77,7 @@ interface Client {
 async function oauthClient(userId?: string): Promise<Client> {
   const { tenant } = harness();
   const ownerUserId = userId ?? await createHuman();
-  const clientId = crypto.randomUUID();
+  const clientId = await registerOAuthClient();
   const grantId = await upsertGrant({ tenant, userId: ownerUserId, clientId });
   const token = await mintAccessToken({ base: BASE, tenant, userId: ownerUserId, clientId, grantId });
   return {
@@ -177,6 +177,8 @@ afterAll(teardown);
 
 beforeEach(async () => {
   vi.restoreAllMocks();
+  // Verification refuses to call out without a working limiter, and this suite has no Redis.
+  vi.spyOn(TokenBucketRateLimiter.getInstance(), 'tryConsumeAtomic').mockResolvedValue({ allowed: true, remaining: 9 });
   state.jobs = [];
   state.send.mockReset().mockImplementation(async ({ body }: { body: string }) => {
     const { type, challenge } = JSON.parse(body);
@@ -449,7 +451,7 @@ describe('refusals', () => {
 
   it('limits how often a caller can make the server call out', async () => {
     const client = await oauthClient();
-    vi.spyOn(TokenBucketRateLimiter.getInstance(), 'tryConsume').mockResolvedValue({ allowed: false, remaining: 0, retryAfterMs: 60_000 });
+    vi.spyOn(TokenBucketRateLimiter.getInstance(), 'tryConsumeAtomic').mockResolvedValue({ allowed: false, remaining: 0, retryAfterMs: 60_000 });
     expect((await rpc(client, 'events/subscribe', subscribeParams())).error)
       .toMatchObject({ code: -32025, data: { limit: 'verifications', retryAfterMs: 60_000 } });
     expect(state.send).not.toHaveBeenCalled();
