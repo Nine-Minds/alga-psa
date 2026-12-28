@@ -3631,6 +3631,7 @@ export default function ProjectDetail({
                 decreaseTitle={t('projectDetail.spacing.decrease', 'Decrease list spacing')}
                 increaseTitle={t('projectDetail.spacing.increase', 'Increase list spacing')}
                 resetTitle={t('projectDetail.spacing.reset', 'Reset list spacing')}
+                className="flex-wrap @[36rem]:flex-nowrap"
               />}
               <Tooltip content={isHeaderPinned ? t('projectDetail.unpinHeader', 'Unpin header') : t('projectDetail.pinHeader', 'Pin header to top')}>
                 <Button
@@ -3850,6 +3851,7 @@ export default function ProjectDetail({
             <KanbanZoomControl
               zoomLevel={kanbanZoomLevel}
               onZoomChange={setKanbanZoomLevel}
+              className="flex-wrap @[44rem]:flex-nowrap"
             />
             <Popover>
               <Tooltip content={t('projectDetail.showHideColumns', 'Show/hide columns')}>
