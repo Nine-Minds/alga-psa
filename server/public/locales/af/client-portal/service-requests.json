@@ -42,7 +42,8 @@
   "myRequests": {
     "title": "My versoeke",
     "browseServices": "Blaai deur dienste",
-    "empty": "U het nog geen diensversoeke ingedien nie.",
+    "empty": "Geen diensversoeke om te wys nie.",
+    "unnamedRequest": "Naamlose versoek",
     "columns": {
       "request": "Versoek",
       "submitted": "Ingedien",

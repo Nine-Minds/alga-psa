@@ -19,6 +19,7 @@ const FIRST_NAME_RESTRICTED = '72000000-0000-4000-8000-000000000018';
 const LAST_NAME_RESTRICTED = '72000000-0000-4000-8000-000000000019';
 const IDENTITY_RESTRICTED = '72000000-0000-4000-8000-000000000020';
 const PREFIXED_IDENTITY_RESTRICTED = '72000000-0000-4000-8000-000000000031';
+const GROUP_RESTRICTED = '72000000-0000-4000-8000-000000000032';
 
 describe('ticket list and hydration SQL projection', () => {
   let db: Knex;
@@ -37,7 +38,7 @@ describe('ticket list and hydration SQL projection', () => {
       await trx.raw(`
         CREATE TEMP TABLE tickets (
           ticket_id uuid, ticket_number text, title text, url text, board_id uuid, client_id uuid,
-          location_id uuid, contact_name_id uuid, status_id uuid, category_id uuid, subcategory_id uuid,
+          location_id uuid, contact_name_id uuid, contact_group_id uuid, status_id uuid, category_id uuid, subcategory_id uuid,
           priority_id uuid, entered_by uuid, updated_by uuid, closed_by uuid, assigned_to uuid,
           assigned_team_id uuid, billing_profile_id uuid, entered_at timestamptz, updated_at timestamptz,
           closed_at timestamptz, due_date timestamptz, is_closed boolean, attributes jsonb,
@@ -53,6 +54,7 @@ describe('ticket list and hydration SQL projection', () => {
         CREATE TEMP TABLE categories (tenant uuid, category_id uuid, category_name text) ON COMMIT DROP;
         CREATE TEMP TABLE clients (tenant uuid, client_id uuid, client_name text) ON COMMIT DROP;
         CREATE TEMP TABLE contacts (tenant uuid, contact_name_id uuid, full_name text) ON COMMIT DROP;
+        CREATE TEMP TABLE client_portal_visibility_groups (tenant uuid, group_id uuid, name text) ON COMMIT DROP;
         CREATE TEMP TABLE client_locations (tenant uuid, location_id uuid, location_name text) ON COMMIT DROP;
         CREATE TEMP TABLE users (tenant uuid, user_id uuid, first_name text, last_name text) ON COMMIT DROP;
         CREATE TEMP TABLE teams (tenant uuid, team_id uuid, team_name text) ON COMMIT DROP;
@@ -69,6 +71,7 @@ describe('ticket list and hydration SQL projection', () => {
         priority: '72000000-0000-4000-8000-000000000025',
         location: '72000000-0000-4000-8000-000000000030',
         contact: '72000000-0000-4000-8000-000000000026',
+        contactGroup: '72000000-0000-4000-8000-000000000033',
         enteredBy: '72000000-0000-4000-8000-000000000027',
         assignee: '72000000-0000-4000-8000-000000000028',
         team: '72000000-0000-4000-8000-000000000029',
@@ -80,12 +83,13 @@ describe('ticket list and hydration SQL projection', () => {
       await trx('client_locations').insert({ tenant: TENANT, location_id: ids.location, location_name: 'SECRET LOCATION' });
       await trx('clients').insert({ tenant: TENANT, client_id: ids.client, client_name: 'SECRET CLIENT' });
       await trx('contacts').insert({ tenant: TENANT, contact_name_id: ids.contact, full_name: 'SECRET CONTACT' });
+      await trx('client_portal_visibility_groups').insert({ tenant: TENANT, group_id: ids.contactGroup, name: 'SECRET GROUP' });
       await trx('users').insert([
         { tenant: TENANT, user_id: ids.enteredBy, first_name: 'SECRET', last_name: 'ENTERER' },
         { tenant: TENANT, user_id: ids.assignee, first_name: 'SECRET', last_name: 'ASSIGNEE' },
       ]);
       await trx('teams').insert({ tenant: TENANT, team_id: ids.team, team_name: 'SECRET TEAM' });
-      await trx('tickets').insert([RESTRICTED, VISIBLE, DENIED, WILDCARD, PRIORITY_COLOR_CANONICAL, PRIORITY_COLOR_ALIAS, LOCATION_RESTRICTED, FIRST_NAME_RESTRICTED, LAST_NAME_RESTRICTED, IDENTITY_RESTRICTED, PREFIXED_IDENTITY_RESTRICTED].map((ticket_id, index) => ({
+      await trx('tickets').insert([RESTRICTED, VISIBLE, DENIED, WILDCARD, PRIORITY_COLOR_CANONICAL, PRIORITY_COLOR_ALIAS, LOCATION_RESTRICTED, FIRST_NAME_RESTRICTED, LAST_NAME_RESTRICTED, IDENTITY_RESTRICTED, PREFIXED_IDENTITY_RESTRICTED, GROUP_RESTRICTED].map((ticket_id, index) => ({
         ticket_id,
         tenant: TENANT,
         ticket_number: `SECRET NUMBER ${index}`,
@@ -95,6 +99,7 @@ describe('ticket list and hydration SQL projection', () => {
         client_id: ids.client,
         location_id: ids.location,
         contact_name_id: ids.contact,
+        contact_group_id: ids.contactGroup,
         status_id: ids.status,
         category_id: ids.category,
         priority_id: ids.priority,
@@ -117,6 +122,7 @@ describe('ticket list and hydration SQL projection', () => {
         ['categories as cat', 't.category_id', 'cat.category_id'],
         ['clients as comp', 't.client_id', 'comp.client_id'],
         ['contacts as cn', 't.contact_name_id', 'cn.contact_name_id'],
+        ['client_portal_visibility_groups as tcg', 't.contact_group_id', 'tcg.group_id'],
         ['client_locations as tloc', 't.location_id', 'tloc.location_id'],
         ['users as u', 't.entered_by', 'u.user_id'],
         ['users as au', 't.assigned_to', 'au.user_id'],
@@ -139,8 +145,9 @@ describe('ticket list and hydration SQL projection', () => {
           { id: LAST_NAME_RESTRICTED, redactedFields: ['users.last_name'] },
           { id: IDENTITY_RESTRICTED, redactedFields: ['ticket_number'] },
           { id: PREFIXED_IDENTITY_RESTRICTED, redactedFields: ['tickets.ticket_number'] },
+          { id: GROUP_RESTRICTED, redactedFields: ['contact_group_id'] },
         ],
-        [RESTRICTED, VISIBLE, DENIED, WILDCARD, PRIORITY_COLOR_CANONICAL, PRIORITY_COLOR_ALIAS, LOCATION_RESTRICTED, FIRST_NAME_RESTRICTED, LAST_NAME_RESTRICTED, IDENTITY_RESTRICTED, PREFIXED_IDENTITY_RESTRICTED]
+        [RESTRICTED, VISIBLE, DENIED, WILDCARD, PRIORITY_COLOR_CANONICAL, PRIORITY_COLOR_ALIAS, LOCATION_RESTRICTED, FIRST_NAME_RESTRICTED, LAST_NAME_RESTRICTED, IDENTITY_RESTRICTED, PREFIXED_IDENTITY_RESTRICTED, GROUP_RESTRICTED]
       );
       const byId = new Map(rows.map((row: any) => [row.ticket_id, row]));
       const restricted = byId.get(RESTRICTED);
@@ -174,6 +181,8 @@ describe('ticket list and hydration SQL projection', () => {
         entered_by: ids.enteredBy,
         attributes: { description: 'SECRET DESCRIPTION 1', private_value: 'SECRET ATTRIBUTE 1' },
         client_name: 'SECRET CLIENT',
+        contact_group_id: ids.contactGroup,
+        contact_group_name: 'SECRET GROUP',
         category_name: 'SECRET CATEGORY',
         ticket_location_name: 'SECRET LOCATION',
         status_name: 'SECRET STATUS',
@@ -203,6 +212,11 @@ describe('ticket list and hydration SQL projection', () => {
         category_name: 'SECRET CATEGORY',
         location_id: null,
         ticket_location_name: null,
+      });
+      expect(byId.get(GROUP_RESTRICTED)).toMatchObject({
+        contact_name: 'SECRET CONTACT',
+        contact_group_id: null,
+        contact_group_name: null,
       });
     } finally {
       await trx.rollback();

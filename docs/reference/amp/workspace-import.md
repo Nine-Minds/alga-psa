@@ -68,10 +68,10 @@ them in the background, so a refusal that used to be an upload response is now a
 | --- | --- |
 | Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
 | Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.10.x` are accepted. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.11.x` are accepted. |
 | Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
-| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.10 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
+| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.11 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
 
 **Deployment prerequisite.** In Enterprise the `migration_prepare` job runs in the Temporal
 worker, which reads the uploaded sources and writes the converted package with *its own*
@@ -125,7 +125,7 @@ which marks it failed after 20 minutes without progress; the admin runs it again
 
 **Billing data.** The tenant-owner profile carries the billing domain of AMP 2.7 and the
 vendors, stock, orders, materials and layouts of AMP 2.8 and the buckets, prepaid blocks, usage totals, discounts and
-special tax rules of AMP 2.9 — contracts, contract lines with their service configuration, invoices
+special tax rules of AMP 2.9 and the contract templates and line presets of AMP 2.11 — contracts, contract lines with their service configuration, invoices
 with charges, quotes with items, the tax and service-price catalogs, and
 commercial time records, payments, credits and transaction history. The co-managed
 customer-admin export reads none of it and declares no exclusion for it: its
@@ -157,7 +157,7 @@ worker log counts them. A layout assignment of a deleted client is left out whol
 the assignment of a discount or of portal access when one of its sides is gone, and the dated prices, quantity changes and
 usage of a contract, contract line or client assignment that was deleted. One that an invoice was made from, or an amount
 that lost only its price configuration, is declared instead (`PARENT_UNAVAILABLE`). The co-managed profile still leaves out every billing
-document, product detail and everything AMP 2.8, 2.9 and 2.10 added.
+document, product detail and everything AMP 2.8 to 2.11 added.
 
 **Record details.** AMP 2.10 adds the fields that clients, locations, contacts, tickets, comments, assets, projects,
 boards and the other carried records were missing, and tags, tag display rules, invoice custom fields and attribute
@@ -598,11 +598,28 @@ them with the calculation the product itself uses, without writing. A past perio
 changes later only adds or takes away its own minutes. The current period of each bucket is calculated again from its
 entries every night once the tenant is active (`reconcile-bucket-usage`), so its minutes and overage can change then.
 
+**Contract templates and presets.** They arrive in the state they had: published, draft or archived. A contract still
+names the template it was made from, and a new contract made from a restored template gets the same lines, prices, hours
+and discounts as at the source. A template or preset of the same name that was here before is kept beside the restored one.
+The review and the result list them, and nothing is merged. A contract whose template was deleted arrives without the
+link; only the worker log of the export counts those.
+
+The result counts them under **Contract templates and presets**: templates per state, presets, and contracts that name a template. It
+also counts what was already unfinished at the source and is copied as it is:
+
+- currencies of a template in which a required amount is missing (`incompleteCurrencies`). The contract wizard asks for it.
+- default discounts for a line or a service that is gone (`brokenDiscounts`). Correct them in the template. The product
+  makes no contract from a template with a discount for a missing line.
+
+A price in a second currency that matches no amount of its template cannot be restored. The export leaves it out and
+names it (`contract_template_prices`), unless its service or bucket was deleted: then it had no effect any more.
+
 Packages before 2.9 do not say which purchase brought the prepaid hours of a contract, and the database takes no such
 block without one. The import keeps the balance and adds a finished purchase with the block's own numbers.
 
 Packages before 2.10 have no record details and no tags. Such fields keep the default of this installation, and the
-review lists what the export left out. Export again with a current version to bring them.
+review lists what the export left out. Export again with a current version to bring them. The same goes for contract
+templates and presets in packages before 2.11.
 
 There is no undo. A tenant whose import is given up on stays held until somebody resumes and confirms it.
 
@@ -669,9 +686,9 @@ Review the first report before running the second command. If its `notCarried`
 list is not empty, add `--accept-not-carried` once the source tenant agrees to it. Exit 2 means
 blocked. Check the version pair, limits, package counts, staged counts
 (including direct attachment files and associations), exclusions and domain
-diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.10 from
+diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.11 from
 `alga-export` 1.0.0 with files and complete financial tables is eligible.
-A package older than 2.10 is checked against the tables and columns of its own version.
+A package older than 2.11 is checked against the tables and columns of its own version.
 Package claims grant no authority. Versions 2.0–2.3 remain readable for
 compatible legacy operations. Upgrade an older destination or re-export from
 a compatible source. Never edit the manifest, strip records or remove exclusions.
@@ -691,18 +708,20 @@ block transfer. Besides nonstandard recurring schedules, the writer declares eac
 - prices waiting in a price book import nobody finished. They stay behind for good: apply or discard the price book at
   the source, or import its file again at the destination
 - marketplace pricing policies with their assignments, decisions and publications, and the contract
-  quantity bindings, quantity applications and reconciliation issues that depend on them
-- contract templates and contract line presets
+  quantity bindings, quantity applications and reconciliation issues that depend on them. They are planned for a later
+  minor (`uncarriedRecords.ts`).
+- prices of a contract template in a second currency that match no amount of the template
 
-The last two are planned for later minors (`uncarriedRecords.ts`). A 2.7 package can also declare the
+A 2.7 package can also declare the
 product catalog, documents linked to a product, materials, sales orders, layouts, purchasing and stock, and a 2.7 or 2.8
 package contract buckets, prepaid block schedules, usage totals, discounts, special tax rules, external tax and portal
-access to billing profiles: export again with a current version instead.
+access to billing profiles, and any package before 2.11 contract templates and line presets: export again with a current
+version instead.
 
 The same holds for a column of a restored billing record that AMP has no field
-for: the worker log of the export names it. These are the contract template an assignment came from and the
-online refund a payment, credit or invoice belongs to. The link to an
-online refund stays behind for good: it is state of the payment provider. `uncarriedRecords.ts` and
+for: the worker log of the export names it. This is the online
+refund a payment, credit or invoice belongs to. That link stays behind for
+good: it is state of the payment provider. `uncarriedRecords.ts` and
 `workspaceTableCoverage.ts` are the list, and `workspaceTableCoverage.test.ts`
 fails when a table is added to the product without a decision about it. Remove the data at the source, or use a
 release that supports it.
@@ -785,7 +804,7 @@ to. The destination's `workflow_tasks` and `workflow_task_history` stay empty, a
 a later export carries the evidence again.
 
 Require a completed job and a `transfer` report. Compare its identity counts
-and per-currency minor-unit totals with the original source. When the package holds stock or orders, `commerce` has their totals; `contractUsage` has those of buckets, prepaid hours, usage and discounts. Review contract
+and per-currency minor-unit totals with the original source. When the package holds stock or orders, `commerce` has their totals; `contractUsage` has those of buckets, prepaid hours, usage and discounts, and `contractTemplates` counts templates and presets. Review contract
 assignments, invoice charges, credit allocations and billable time. The
 worker compares mapped native records, references and stored file hashes.
 Paid is the signed sum of all payment rows, including refunds. Outstanding

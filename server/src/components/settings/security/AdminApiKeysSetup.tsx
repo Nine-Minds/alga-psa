@@ -5,12 +5,13 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
   adminListApiKeys,
@@ -278,6 +279,7 @@ export default function AdminApiKeysSetup() {
       title: t('security.apiKeys.admin.columns.user'),
       dataIndex: 'username',
       width: '15%',
+      minWidth: '130px',
       render: (_: string, record: AdminApiKey) => {
         const name = [record.first_name, record.last_name].filter(Boolean).join(' ');
         const displayName = name || record.username;
@@ -294,29 +296,34 @@ export default function AdminApiKeysSetup() {
       title: t('security.apiKeys.list.columns.description'),
       dataIndex: 'description',
       width: '20%',
+      minWidth: '140px',
     },
     {
       title: t('security.apiKeys.list.columns.created'),
       dataIndex: 'created_at',
       width: '15%',
+      minWidth: '110px',
       render: (value: Date) => formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }),
     },
     {
       title: t('security.apiKeys.list.columns.lastUsed'),
       dataIndex: 'last_used_at',
       width: '15%',
+      minWidth: '110px',
       render: (value: Date | null) => value ? formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : t('security.apiKeys.list.never'),
     },
     {
       title: t('security.apiKeys.list.columns.expires'),
       dataIndex: 'expires_at',
       width: '15%',
+      minWidth: '110px',
       render: (value: Date | null) => value ? formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : t('security.apiKeys.list.never'),
     },
     {
       title: t('security.apiKeys.rateLimit.columnTitle'),
       dataIndex: 'api_key_id',
       width: '25%',
+      minWidth: '230px',
       render: (_: string, record: AdminApiKey) => {
         const view = rateLimitsByKey[record.api_key_id];
         if (!view) {
@@ -435,6 +442,7 @@ export default function AdminApiKeysSetup() {
       title: t('security.apiKeys.list.columns.status'),
       dataIndex: 'active',
       width: '10%',
+      minWidth: '96px',
       render: (value: boolean) => (
         <Badge variant={value ? 'success' : 'error'}>
           {value ? t('security.apiKeys.list.status.active') : t('security.apiKeys.list.status.inactive')}
@@ -445,6 +453,7 @@ export default function AdminApiKeysSetup() {
       title: t('security.apiKeys.list.columns.actions'),
       dataIndex: 'actions',
       width: '10%',
+      minWidth: '130px',
       render: (_: any, record: AdminApiKey) => (
         record.active ? (
           <Button
@@ -473,85 +482,80 @@ export default function AdminApiKeysSetup() {
   ]);
 
   return (
-    <div className="space-y-6">
-      <Card className="p-6">
-        <h2 className="text-2xl font-semibold mb-4">{t('security.apiKeys.admin.title')}</h2>
-        {error && (
-          <div className="mb-4 p-4 bg-destructive/10 text-destructive rounded-md">
-            {error}
-          </div>
-        )}
-        <div className="flex items-center mb-4 gap-4 flex-wrap">
-          <SearchInput
-            id="search-admin-api-keys"
-            className="w-64 h-9 text-sm"
-            onClear={() => setSearchInput('')}
-            value={searchInput}
-            onChange={handleSearchInputChange}
-            placeholder={t('security.apiKeys.admin.searchPlaceholder')}
-          />
-          <div className="w-48 shrink-0">
-            <CustomSelect
-              id="admin-api-keys-status-filter"
-              value={statusFilter}
-              onValueChange={(value) => {
-                setStatusFilter(value as 'all' | 'active' | 'inactive');
-                setCurrentPage(1);
-              }}
-              options={[
-                { value: 'all', label: t('security.apiKeys.list.filters.allStatuses') },
-                { value: 'active', label: t('security.apiKeys.list.filters.active') },
-                { value: 'inactive', label: t('security.apiKeys.list.filters.inactive') },
-              ]}
-            />
-          </div>
-          <div className="w-48 shrink-0">
-            <DatePicker
-              id="admin-api-keys-last-used-filter"
-              value={lastUsedAfter}
-              onChange={(date) => {
-                setLastUsedAfter(date);
-                setCurrentPage(1);
-              }}
-              clearable
-              placeholder={t('security.apiKeys.list.filters.lastUsedAfter')}
-            />
-          </div>
-          <div className="w-48 shrink-0">
-            <DatePicker
-              id="admin-api-keys-expires-before-filter"
-              value={expiresBeforeDate}
-              onChange={(date) => {
-                setExpiresBeforeDate(date);
-                setCurrentPage(1);
-              }}
-              clearable
-              placeholder={t('security.apiKeys.list.filters.expiresBefore')}
-            />
-          </div>
-          <Button
-            id="reset-admin-api-keys-filters"
-            variant="ghost"
-            size="sm"
-            className={`shrink-0 flex items-center gap-1 ${isFiltered ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
-            onClick={handleResetFilters}
-            disabled={!isFiltered}
-          >
-            <RotateCcw size={14} />
-            {t('security.apiKeys.list.filters.reset')}
-          </Button>
-        </div>
-        <DataTable
-          id="admin-api-keys-table"
-          data={filteredKeys}
-          columns={columns}
-          pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
+    <SettingsSection
+      wide
+      title={t('security.apiKeys.admin.title')}
+      description={t('security.apiKeys.admin.description')}
+    >
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <SettingsRow>
+        <SearchInput
+          id="search-admin-api-keys"
+          containerClassName="p-0"
+          className="w-64"
+          onClear={() => setSearchInput('')}
+          value={searchInput}
+          onChange={handleSearchInputChange}
+          placeholder={t('security.apiKeys.admin.searchPlaceholder')}
         />
-      </Card>
-    </div>
+        <CustomSelect
+          id="admin-api-keys-status-filter"
+          value={statusFilter}
+          onValueChange={(value) => {
+            setStatusFilter(value as 'all' | 'active' | 'inactive');
+            setCurrentPage(1);
+          }}
+          options={[
+            { value: 'all', label: t('security.apiKeys.list.filters.allStatuses') },
+            { value: 'active', label: t('security.apiKeys.list.filters.active') },
+            { value: 'inactive', label: t('security.apiKeys.list.filters.inactive') },
+          ]}
+        />
+        <DatePicker
+          id="admin-api-keys-last-used-filter"
+          value={lastUsedAfter}
+          onChange={(date) => {
+            setLastUsedAfter(date);
+            setCurrentPage(1);
+          }}
+          clearable
+          placeholder={t('security.apiKeys.list.filters.lastUsedAfter')}
+        />
+        <DatePicker
+          id="admin-api-keys-expires-before-filter"
+          value={expiresBeforeDate}
+          onChange={(date) => {
+            setExpiresBeforeDate(date);
+            setCurrentPage(1);
+          }}
+          clearable
+          placeholder={t('security.apiKeys.list.filters.expiresBefore')}
+        />
+        <Button
+          id="reset-admin-api-keys-filters"
+          variant="ghost"
+          className={isFiltered ? 'gap-1' : 'invisible'}
+          onClick={handleResetFilters}
+          disabled={!isFiltered}
+        >
+          <RotateCcw size={14} />
+          {t('security.apiKeys.list.filters.reset')}
+        </Button>
+      </SettingsRow>
+      <DataTable
+        id="admin-api-keys-table"
+        data={filteredKeys}
+        columns={columns}
+        pagination={true}
+        currentPage={currentPage}
+        onPageChange={setCurrentPage}
+        pageSize={pageSize}
+        onItemsPerPageChange={handlePageSizeChange}
+      />
+    </SettingsSection>
   );
 }

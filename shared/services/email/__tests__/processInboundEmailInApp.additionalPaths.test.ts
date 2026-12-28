@@ -132,7 +132,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
     oneOffRecipientRows.rows = [];
 
     withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => {
-      const trx = vi.fn((table: string) => {
+      const trx: any = vi.fn((table: string) => {
         if (table === 'tickets') return makeQueryBuilder({ ticket_id: 'fixture', board_id: 'board', client_id: 'client-1' });
         if (table === 'tenants') return makeQueryBuilder({ product_code: 'psa' });
         if (table === 'users') return makeQueryBuilder({ user_id: 'internal-user-1', user_type: 'internal' });
@@ -144,7 +144,6 @@ describe('processInboundEmailInApp additional authorship paths', () => {
           table === 'comments as c' ||
           table === 'email_sending_logs' ||
           table === 'comment_threads' ||
-          table === 'tickets' ||
           table === 'statuses' ||
           table === 'boards'
         ) {
@@ -153,6 +152,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
         throw new Error(`Unexpected table in unit test: ${table}`);
       });
 
+      trx.raw = (sql: string) => sql;
       return callback(trx);
     });
 

@@ -8,22 +8,44 @@
  */
 export type MobileRedirectKind = 'callback' | 'signed-out';
 
-const ALLOWED_SCHEMES = new Set(['alga', 'exp', 'https']);
+const SIGN_OUT_SCHEMES = new Set(['alga', 'exp', 'https']);
 
-const PATHS: Record<MobileRedirectKind, { host: string; path: string; suffix: string }> = {
-  callback: { host: 'auth', path: '/callback', suffix: '/auth/callback' },
-  'signed-out': { host: 'auth', path: '/signed-out', suffix: '/auth/signed-out' },
-};
+const HTTPS_CALLBACK_HOSTS: ReadonlySet<string> = new Set<string>();
+const CALLBACK_URI = /^(exp|https):\/\/(\[[0-9a-fA-F:.]+\]|[a-zA-Z0-9.-]+)(?::([0-9]+))?(\/[^?#]*)$/;
+const HOST_LABEL = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/;
+
+function validateSignInRedirectUri(raw: string): URL | null {
+  if (raw === 'alga://auth/callback') return new URL(raw);
+
+  // Match the raw path and authority before URL parsing can normalize them.
+  const parts = CALLBACK_URI.exec(raw);
+  if (!parts) return null;
+  const [, scheme, host, port, path] = parts;
+  if (path !== (scheme === 'exp' ? '/--/auth/callback' : '/auth/callback')) return null;
+  if (port && Number(port) === 0) return null;
+
+  if (!host.startsWith('[')) {
+    const domain = host.endsWith('.') ? host.slice(0, -1) : host;
+    if (domain.length > 253 || !domain.split('.').every((label) => HOST_LABEL.test(label))) return null;
+  }
+
+  // The HTTPS parser validates IP addresses and ports. Expo uses an opaque host.
+  const parsedAuthority = new URL(`https://${host}${port ? `:${port}` : ''}`);
+  if (scheme === 'https' && !HTTPS_CALLBACK_HOSTS.has(parsedAuthority.hostname)) return null;
+
+  return new URL(raw);
+}
 
 export function validateMobileRedirectUri(raw: string, kind: MobileRedirectKind): URL | null {
   try {
+    if (kind === 'callback') return validateSignInRedirectUri(raw);
+
     const url = new URL(raw);
     const scheme = url.protocol.replace(':', '').toLowerCase();
-    if (!ALLOWED_SCHEMES.has(scheme)) return null;
+    if (!SIGN_OUT_SCHEMES.has(scheme)) return null;
 
-    const expected = PATHS[kind];
     const matches =
-      (url.host === expected.host && url.pathname === expected.path) || url.pathname.endsWith(expected.suffix);
+      (url.host === 'auth' && url.pathname === '/signed-out') || url.pathname.endsWith('/auth/signed-out');
     return matches ? url : null;
   } catch {
     return null;

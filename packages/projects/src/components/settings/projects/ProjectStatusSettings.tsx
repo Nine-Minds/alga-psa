@@ -10,6 +10,7 @@ import type { IStatus, IStandardStatus, DeletionValidationResult } from '@alga-p
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { toast } from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
@@ -23,7 +24,6 @@ import { StatusDialog } from '@alga-psa/reference-data/components/dialogs/Status
 import { StatusImportDialog } from '@alga-psa/ui/components/settings/dialogs/StatusImportDialog';
 import { ConflictResolutionDialog } from '@alga-psa/reference-data/components/dialogs/ConflictResolutionDialog';
 import { DeleteEntityDialog } from '@alga-psa/ui';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { useTranslation } from 'react-i18next';
 
@@ -281,11 +281,13 @@ export function ProjectStatusSettings(): React.JSX.Element {
       title: t('tasks.taskName', 'Name'),
       dataIndex: 'name',
       width: '30%',
+      minWidth: '180px',
     },
     {
       title: t('tasks.status', 'Status'),
       dataIndex: 'is_closed',
       width: '40%',
+      minWidth: '300px',
       render: (value, record) => (
         <div className="flex items-center space-x-2 text-gray-500">
           <span className="text-sm mr-2">
@@ -309,6 +311,7 @@ export function ProjectStatusSettings(): React.JSX.Element {
       title: t('settings.statuses.order', 'Order'),
       dataIndex: 'order_number',
       width: '10%',
+      minWidth: '110px',
       render: (value) => value || 0,
     },
     {
@@ -357,45 +360,39 @@ export function ProjectStatusSettings(): React.JSX.Element {
   ];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('settings.statuses.project_statuses_title', 'Project statuses')}</CardTitle>
-        <CardDescription>
-          {t('settings.statuses.project_statuses_description', 'Define the workflow stages for your projects. Mark statuses as "closed" to indicate project completion.')}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <DataTable
-          id="project-statuses-table"
-          data={statuses.filter(s => s.status_type === STATUS_TYPE).sort((a, b) => (a.order_number || 0) - (b.order_number || 0))}
-          columns={statusColumns}
-          pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
-        />
+    <SettingsSection
+      title={t('settings.statuses.project_statuses_title', 'Project statuses')}
+      description={t('settings.statuses.project_statuses_description', 'Define the workflow stages for your projects. Mark statuses as "closed" to indicate project completion.')}
+    >
+      <DataTable
+        id="project-statuses-table"
+        data={statuses.filter(s => s.status_type === STATUS_TYPE).sort((a, b) => (a.order_number || 0) - (b.order_number || 0))}
+        columns={statusColumns}
+        pagination={true}
+        currentPage={currentPage}
+        onPageChange={setCurrentPage}
+        pageSize={pageSize}
+        onItemsPerPageChange={handlePageSizeChange}
+      />
 
-        <div className="mt-4 flex gap-2">
-          <Button
-            id='add-project-status-button'
-            onClick={() => {
-              setEditingStatus(null);
-              setShowStatusDialog(true);
-            }}
-            className="bg-primary-500 text-white hover:bg-primary-600"
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('settings.statuses.add_from_library', 'Add status')}
-          </Button>
-          <Button
-            id='import-project-statuses-button'
-            onClick={handleImportStatuses}
-            variant="outline"
-          >
-            {t('settings.statuses.import_from_standard', 'Import from standard')}
-          </Button>
-        </div>
-      </CardContent>
+      <SettingsRow>
+        <Button
+          id='add-project-status-button'
+          onClick={() => {
+            setEditingStatus(null);
+            setShowStatusDialog(true);
+          }}
+        >
+          <Plus className="h-4 w-4 mr-2" /> {t('settings.statuses.add_from_library', 'Add status')}
+        </Button>
+        <Button
+          id='import-project-statuses-button'
+          onClick={handleImportStatuses}
+          variant="outline"
+        >
+          {t('settings.statuses.import_from_standard', 'Import from standard')}
+        </Button>
+      </SettingsRow>
 
       {/* Status Dialog */}
       <StatusDialog
@@ -456,6 +453,6 @@ export function ProjectStatusSettings(): React.JSX.Element {
         isValidating={isDeleteValidating}
         isDeleting={isDeleteProcessing}
       />
-    </Card>
+    </SettingsSection>
   );
 }

@@ -3,7 +3,7 @@
 import React from 'react';
 import { Copy, CheckCircle2, AlertTriangle, XCircle, Clock, Info } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent } from '@alga-psa/ui/components/Card';
+import { SettingsFact, SettingsFacts } from '@alga-psa/ui/components/SettingsSection';
 import { Label } from '@alga-psa/ui/components/Label';
 import type { DnsRecord, DnsLookupResult } from '@alga-psa/types';
 import toast from 'react-hot-toast';
@@ -198,7 +198,7 @@ export default function DnsRecordInstructions({ records, emptyMessage, detection
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       {detections && detections.length > 0 ? (
         <div className="text-xs text-gray-600">
           {lastCheckedReadable
@@ -223,14 +223,13 @@ export default function DnsRecordInstructions({ records, emptyMessage, detection
         const statusStyle = STATUS_STYLES[status];
 
         return (
-          <Card
+          <div
             key={`${record.type}-${record.name}-${index}`}
-            className="border border-gray-200"
+            className="space-y-field rounded-md border border-border p-tile"
             data-automation-id="managed-domain-dns-record"
             data-record-type={record.type}
             data-dns-status={status}
           >
-            <CardContent className="py-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold uppercase text-gray-500">{record.type}</span>
               </div>
@@ -281,18 +280,12 @@ export default function DnsRecordInstructions({ records, emptyMessage, detection
               ) : null}
             </div>
 
-            <div className="flex flex-wrap gap-4 text-xs text-gray-500">
-              {record.ttl ? (
-                <span>
-                  <Label className="text-gray-500">{t('managed.dnsRecords.ttlLabel')}</Label> {record.ttl}
-                </span>
-              ) : null}
-              {record.priority ? (
-                <span>
-                  <Label className="text-gray-500">{t('managed.dnsRecords.priorityLabel')}</Label> {record.priority}
-                </span>
-              ) : null}
-            </div>
+            {record.ttl || record.priority ? (
+              <SettingsFacts>
+                {record.ttl ? <SettingsFact label={t('managed.dnsRecords.ttlLabel')}>{record.ttl}</SettingsFact> : null}
+                {record.priority ? <SettingsFact label={t('managed.dnsRecords.priorityLabel')}>{record.priority}</SettingsFact> : null}
+              </SettingsFacts>
+            ) : null}
 
             {status === 'missing' ? (
               <div className="text-xs text-destructive">
@@ -317,8 +310,7 @@ export default function DnsRecordInstructions({ records, emptyMessage, detection
               {status === 'unknown' && !detections?.length ? (
                 <div className="text-xs text-gray-500">{t('managed.dnsRecords.unknownHelp')}</div>
               ) : null}
-            </CardContent>
-          </Card>
+          </div>
         );
       })}
     </div>

@@ -1,5 +1,6 @@
 'use server';
 
+import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 
@@ -471,6 +472,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
     if (!await hasPermission(user, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
+    const costPolicy = await catalogCostPolicyForUser(user);
     const { knex: db } = await createTenantKnex();
     if (!tenant) {
       throw new Error('tenant context not found');
@@ -524,7 +526,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
         }
 
         results.push({
-          service,
+          service: costPolicy.project(service),
           configuration: {
             ...config,
             contract_line_id: config.template_line_id,
@@ -614,7 +616,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
     }
 
     result.push({
-      service,
+      service: costPolicy.project(service),
       configuration: {...configToUse, ...configDetails.baseConfig},
       typeConfig: configDetails.typeConfig,
       rateTiers: configDetails.rateTiers,
@@ -645,6 +647,7 @@ export const getTemplateLineServicesWithConfigurations = withAuth(async (
     if (!await hasPermission(user, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
+    const costPolicy = await catalogCostPolicyForUser(user);
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
     const configurations = await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
@@ -742,7 +745,7 @@ export const getTemplateLineServicesWithConfigurations = withAuth(async (
       };
 
       results.push({
-        service,
+        service: costPolicy.project(service),
         configuration,
         typeConfig,
         bucketConfig: bucketConfigDetails, // Add the merged bucket config

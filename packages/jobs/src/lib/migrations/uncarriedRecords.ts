@@ -26,15 +26,6 @@ export const BLOCKING_AREAS = {
     'marketplace_contract_item_bindings', 'marketplace_quantity_applications',
     'marketplace_reconciliation_issues', 'marketplace_reconciliation_issue_history',
     'marketplace_invoice_evidence_snapshots', 'marketplace_invoice_evidence_snapshot_segments'] },
-  contract_templates: { label: 'Contract templates and presets', reason: 'planned for a later minor, after the buckets, blocks and discounts they copy', tables: [
-    'contract_templates', 'contract_template_lines', 'contract_template_line_terms', 'contract_template_line_services',
-    'contract_template_line_service_configuration', 'contract_template_line_service_fixed_config',
-    'contract_template_line_service_hourly_config', 'contract_template_line_service_usage_config',
-    'contract_template_line_service_bucket_config', 'contract_template_line_fixed_config', 'contract_template_line_buckets',
-    'contract_template_line_bucket_services', 'contract_template_line_prepaid_blocks', 'contract_template_line_defaults',
-    'contract_template_services', 'contract_template_pricing_schedules', 'contract_template_price_sets',
-    'contract_template_prices', 'contract_template_discount_copies',
-    'contract_line_presets', 'contract_line_preset_services', 'contract_line_preset_fixed_config', 'contract_line_preset_prepaid_blocks'] },
 } as const satisfies Record<string, BlockingArea>;
 
 /** Business records outside billing. Each is declared, and a transfer goes ahead only once the operator accepts doing without it. */
@@ -67,8 +58,8 @@ export const ACCEPTABLE_AREAS = {
     'service_request_submission_applications', 'service_request_submission_application_results'] },
   client_relationships: { label: 'Contact locations, invoice copy recipients, account portfolios and client aliases', tables: [
     'contact_locations', 'client_invoice_copy_recipients', 'user_client_portfolios', 'client_name_aliases', 'client_inbound_email_domains'] },
-  portal_content: { label: 'Client portal visibility groups and notices', tables: [
-    'client_portal_visibility_groups', 'client_portal_visibility_group_boards', 'client_portal_notices', 'client_portal_notice_targets'] },
+  portal_content: { label: 'Client portal contact groups and notices', tables: [
+    'client_portal_visibility_groups', 'client_portal_visibility_group_boards', 'client_portal_visibility_group_contacts', 'client_portal_notices', 'client_portal_notice_targets'] },
   asset_tracking: { label: 'Asset assignments, check-outs, groups and audits', tables: [
     'asset_assignments', 'checkouts', 'asset_custody', 'asset_custody_events', 'asset_groups', 'asset_group_members',
     'asset_group_contacts', 'asset_audits', 'asset_audit_items', 'asset_checkout_settings', 'asset_statuses',
@@ -135,6 +126,15 @@ export const RETIRED_AREAS = {
   special_tax_rules: { label: 'Tax holidays, thresholds and composite rates', money: true, carriedSince: '2.9', tables: ['tax_holidays', 'tax_rate_thresholds', 'composite_tax_mappings'] },
   external_tax: { label: 'Imported external tax records', money: true, carriedSince: '2.9', tables: ['external_tax_imports'] },
   billing_access: { label: 'Portal access to billing profiles', money: true, carriedSince: '2.9', tables: ['billing_profile_contacts', 'client_portal_user_billing_profiles'] },
+  contract_templates: { label: 'Contract templates and presets', money: true, carriedSince: '2.11', tables: [
+    'contract_templates', 'contract_template_lines', 'contract_template_line_terms', 'contract_template_line_services',
+    'contract_template_line_service_configuration', 'contract_template_line_service_fixed_config',
+    'contract_template_line_service_hourly_config', 'contract_template_line_service_usage_config',
+    'contract_template_line_service_bucket_config', 'contract_template_line_fixed_config', 'contract_template_line_buckets',
+    'contract_template_line_bucket_services', 'contract_template_line_prepaid_blocks', 'contract_template_line_defaults',
+    'contract_template_services', 'contract_template_pricing_schedules', 'contract_template_price_sets',
+    'contract_template_prices', 'contract_template_discount_copies',
+    'contract_line_presets', 'contract_line_preset_services', 'contract_line_preset_fixed_config', 'contract_line_preset_prepaid_blocks'] },
   suppliers: { label: 'Vendors and stock locations', money: false, carriedSince: '2.8', tables: ['vendors', 'stock_locations', 'product_inventory_settings'] },
   tags: { label: 'Tags', money: false, carriedSince: '2.10', tables: ['tag_definitions', 'tag_mappings', 'tag_references', 'tag_display_rules'] },
   custom_fields: { label: 'Custom field definitions', money: false, carriedSince: '2.10', tables: ['custom_fields', 'attribute_definitions'] },
@@ -167,6 +167,7 @@ const BILLING_DETAIL_LABELS = {
   line_images: 'pictures',
   catalog_information: 'manufacturer, vendor, barcode and license information',
   record_links: 'some links to other records',
+  unmatched_prices: 'amounts that match nothing in their template',
 } as const;
 export type BillingDetail = keyof typeof BILLING_DETAIL_LABELS;
 

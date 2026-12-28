@@ -264,6 +264,7 @@ export function EntraSetupWizard({
       return (
         <EntraTenantMappingTable
           refreshKey={mappingRefreshKey}
+          sharedDirectoryWrites={Boolean(status?.capabilities?.sharedDirectoryWrites)}
           onPersistedMappingChange={() => void onStatusChanged()}
         />
       );
