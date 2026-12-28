@@ -141,9 +141,6 @@
   "ee/server/src/components/settings/billing/PaymentSettingsConfig.tsx": {
     "ui-settings-group": 1
   },
-  "ee/server/src/components/settings/billing/StripeCustomerImport.tsx": {
-    "ui-settings-group": 3
-  },
   "ee/server/src/components/settings/email/ManagedEmailSettings.tsx": {
     "ui-raw-button": 1
   },
@@ -158,78 +155,11 @@
   "ee/server/src/components/settings/extensions/InstallExtensionSimple.tsx": {
     "ui-settings-group": 1
   },
-  "ee/server/src/components/settings/integrations/Action1IntegrationSettings.tsx": {
-    "ui-settings-group": 5
-  },
-  "ee/server/src/components/settings/integrations/DattoRmmIntegrationSettings.tsx": {
-    "ui-settings-group": 3
-  },
-  "ee/server/src/components/settings/integrations/HuduIntegrationSettings.tsx": {
-    "ui-settings-group": 3
-  },
-  "ee/server/src/components/settings/integrations/HuntressIntegrationSettings.tsx": {
-    "ui-settings-group": 9
-  },
-  "ee/server/src/components/settings/integrations/LevelIoIntegrationSettings.tsx": {
-    "ui-settings-group": 12
-  },
-  "ee/server/src/components/settings/integrations/MarketplaceIntegrationSettings.tsx": {
-    "ui-settings-group": 9
-  },
-  "ee/server/src/components/settings/integrations/NinjaOneComplianceDashboard.tsx": {
-    "ui-settings-group": 7
-  },
   "ee/server/src/components/settings/integrations/NinjaOneIntegrationSettings.tsx": {
-    "ui-settings-group": 4
-  },
-  "ee/server/src/components/settings/integrations/SalesbuildrIntegrationSettings.tsx": {
-    "ui-settings-group": 6
-  },
-  "ee/server/src/components/settings/integrations/StripeConnectionSettings.tsx": {
-    "ui-settings-group": 3
-  },
-  "ee/server/src/components/settings/integrations/TaniumIntegrationSettings.tsx": {
-    "ui-settings-group": 6
-  },
-  "ee/server/src/components/settings/integrations/UniFiIntegrationSettings.tsx": {
-    "ui-settings-group": 9
-  },
-  "ee/server/src/components/settings/integrations/XcitiumIntegrationSettings.tsx": {
-    "ui-settings-group": 4
-  },
-  "ee/server/src/components/settings/integrations/entra/EntraSetupWizard.tsx": {
-    "ui-settings-group": 3
-  },
-  "ee/server/src/components/settings/integrations/entra/FieldSyncRules.tsx": {
-    "ui-raw-button": 1,
     "ui-settings-group": 1
   },
-  "ee/server/src/components/settings/integrations/hudu/HuduAssetLayoutMapManager.tsx": {
-    "ui-settings-group": 5
-  },
-  "ee/server/src/components/settings/integrations/hudu/HuduCompanyMappingManager.tsx": {
-    "ui-settings-group": 5
-  },
-  "ee/server/src/components/settings/integrations/hudu/HuduContactSyncManager.tsx": {
-    "ui-settings-group": 5
-  },
-  "ee/server/src/components/settings/integrations/hudu/HuduKbSyncManager.tsx": {
-    "ui-settings-group": 5
-  },
-  "ee/server/src/components/settings/integrations/hudu/HuduSyncAutomationManager.tsx": {
-    "ui-settings-group": 3
-  },
-  "ee/server/src/components/settings/integrations/huntress/OrganizationMappingManager.tsx": {
-    "ui-settings-group": 3
-  },
-  "ee/server/src/components/settings/integrations/ninjaone/OrganizationMappingManager.tsx": {
-    "ui-settings-group": 5
-  },
-  "ee/server/src/components/settings/integrations/salesbuildr/SalesbuildrMappingManager.tsx": {
-    "ui-settings-group": 3
-  },
-  "ee/server/src/components/settings/integrations/salesbuildr/SalesbuildrSyncSettings.tsx": {
-    "ui-settings-group": 3
+  "ee/server/src/components/settings/integrations/entra/FieldSyncRules.tsx": {
+    "ui-raw-button": 1
   },
   "ee/server/src/components/settings/policy/PolicyManagement.tsx": {
     "ui-raw-button": 2
@@ -768,90 +698,11 @@
   "packages/integrations/src/components/email/providers/gmail/ProcessingSettingsCard.tsx": {
     "ui-settings-group": 3
   },
-  "packages/integrations/src/components/settings/integrations/AccountingIntegrationsSetup.tsx": {
-    "ui-settings-group": 10
-  },
-  "packages/integrations/src/components/settings/integrations/CSVIntegrationSettings.tsx": {
-    "ui-settings-group": 12
-  },
-  "packages/integrations/src/components/settings/integrations/GoogleIntegrationSettings.tsx": {
-    "ui-settings-group": 3
-  },
-  "packages/integrations/src/components/settings/integrations/IntegrationsSettingsPage.tsx": {
-    "ui-raw-button": 1,
-    "ui-settings-group": 5
-  },
   "packages/integrations/src/components/settings/integrations/MicrosoftEmailSetupDialog.tsx": {
     "ui-raw-button": 3
   },
-  "packages/integrations/src/components/settings/integrations/MicrosoftIntegrationSettings.tsx": {
-    "ui-settings-group": 3
-  },
-  "packages/integrations/src/components/settings/integrations/ProviderCredentialsWorkbench.tsx": {
-    "ui-raw-button": 1,
-    "ui-settings-group": 1
-  },
-  "packages/integrations/src/components/settings/integrations/QboIntegrationSettings.tsx": {
-    "ui-settings-group": 18
-  },
-  "packages/integrations/src/components/settings/integrations/QuickBooksDesktopIntegrationSettings.tsx": {
-    "ui-settings-group": 15
-  },
-  "packages/integrations/src/components/settings/integrations/RmmAlertAutomationSettings.tsx": {
-    "ui-settings-group": 10
-  },
-  "packages/integrations/src/components/settings/integrations/RmmDeviceSyncSettings.tsx": {
-    "ui-settings-group": 3
-  },
-  "packages/integrations/src/components/settings/integrations/RmmIntegrationsSetup.tsx": {
-    "ui-raw-button": 1,
-    "ui-settings-group": 1
-  },
-  "packages/integrations/src/components/settings/integrations/TacticalRmmIntegrationSettings.tsx": {
-    "ui-settings-group": 3
-  },
-  "packages/integrations/src/components/settings/integrations/TeamsIntegrationSettings.tsx": {
-    "ui-settings-group": 12
-  },
-  "packages/integrations/src/components/settings/integrations/XeroCsvClientSyncPanel.tsx": {
-    "ui-settings-group": 3
-  },
-  "packages/integrations/src/components/settings/integrations/XeroCsvIntegrationSettings.tsx": {
-    "ui-settings-group": 21
-  },
-  "packages/integrations/src/components/settings/integrations/XeroIntegrationSettings.tsx": {
-    "ui-settings-group": 15
-  },
-  "packages/integrations/src/components/settings/integrations/teams/TeamsAuditLogViewer.tsx": {
-    "ui-settings-group": 3
-  },
-  "packages/integrations/src/components/settings/integrations/teams/TeamsDeliveryLogViewer.tsx": {
-    "ui-settings-group": 3
-  },
   "packages/integrations/src/components/settings/integrations/teams/TeamsTroubleshootingPanel.tsx": {
-    "ui-raw-button": 1,
-    "ui-settings-group": 3
-  },
-  "packages/integrations/src/components/settings/integrations/telephony/SoftphoneLinkCard.tsx": {
-    "ui-settings-group": 3
-  },
-  "packages/integrations/src/components/settings/integrations/telephony/TeamsPhoneIntegrationSettings.tsx": {
-    "ui-settings-group": 3
-  },
-  "packages/integrations/src/components/settings/integrations/telephony/TelephonyIntegrationSettings.tsx": {
-    "ui-settings-group": 6
-  },
-  "packages/integrations/src/components/settings/integrations/telephony/TelephonyUnavailableCard.tsx": {
-    "ui-settings-group": 3
-  },
-  "packages/integrations/src/components/settings/integrations/telephony/ThreecxIntegrationSettings.tsx": {
-    "ui-settings-group": 3
-  },
-  "packages/integrations/src/components/settings/integrations/telephony/YeastarIntegrationSettings.tsx": {
-    "ui-settings-group": 3
-  },
-  "packages/integrations/src/components/settings/integrations/telephony/ZoomPhoneIntegrationSettings.tsx": {
-    "ui-settings-group": 2
+    "ui-raw-button": 1
   },
   "packages/inventory/src/components/ImportOpeningBalances.tsx": {
     "ui-raw-button": 1
