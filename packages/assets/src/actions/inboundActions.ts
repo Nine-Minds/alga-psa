@@ -160,6 +160,7 @@ const upsertAssetByExternalIdAction: InboundActionDefinition<UpsertAssetByExtern
 
       await writeEntityMapping(ctx.tenant, namespace, 'asset', created.asset_id, mappedValues.external_id, {
         knex: trx,
+        externalRealmId: null,
         metadata: { source: 'inbound_webhook', delivery_id: ctx.deliveryId },
       });
 

@@ -68,6 +68,11 @@ function createFakeKnex(state: DbState) {
       return this;
     }
 
+    modify(callback: (query: QueryBuilder) => void) {
+      callback(this);
+      return this;
+    }
+
     forKeyShare() { return this; }
 
     whereRaw(_sql: string, values: unknown[]) {

@@ -112,7 +112,7 @@
   },
   {
     "id": "T013",
-    "description": "DB integration: an inbound asset webhook upsert with provider datto (or another installed provider), external_id equal to a real natively-mapped device and lifecycleState deleted does not retire the native asset or touch its mapping; the same payload scoped to the webhook's own namespace upserts/tombstones only that namespace; native RMM ingestion of the same device is unchanged.",
+    "description": "DB integration: webhook updates and retirement stay in the configured webhook namespace and exact realm. Two realms with the same webhook slug and external ID produce distinct assets. Retirement in one realm preserves the other realm's asset and mapping. Native RMM ingestion still updates the original native asset.",
     "implemented": true,
     "featureIds": [
       "F012"

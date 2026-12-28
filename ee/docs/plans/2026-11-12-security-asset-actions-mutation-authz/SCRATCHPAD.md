@@ -190,3 +190,16 @@ Focused T012 passed using the documented planned regression command with `TEST_D
 The final code is in `bcea39414d2d0c4b41f4c8154655417dbf4c06bb`. The documented 12 GiB incremental server typecheck exited 0. The CI-equivalent Nx dependency build exited 0 for all 74 tasks, with 38 cache hits. Assets rebuilt, and Nx reused the unchanged Authorization and Shared build outputs. Both reused packages had passed the prior direct builds.
 
 The documented Enterprise webpack command exited 0 with the 18 GiB Node heap, prebuilt packages and one page-data worker. It used a temporary copy of `.env.example` as in the Enterprise build guard. Webpack compilation took 21 minutes. Next generated all 78 static pages and completed optimization and tracing. Next skipped type validation under the existing config, and the separate server typecheck provided that verification. The verification database was dropped and the CI build output was moved outside the worktree.
+
+### Review follow-up
+
+The prior regression run omitted the asset inbound action and shared RMM ingestion unit suites. Review reproduced four stale webhook assertions and 17 failures from the fake query builder's missing `modify` method. The unit tests now check the trusted slug and the namespaced asset keys with an explicit null realm. The fake executes the conditional query callback and returns the builder. The plain webhook write passes null explicitly, matching the persistence helper's existing default.
+
+T013 now verifies that a retirement request in a realm without a mapping leaves the first realm unchanged. It creates a separate asset under the same slug and external ID in that second realm and checks that retiring the first realm leaves the second asset and mapping intact.
+
+Vitest exited 0 with 66 tests across four files. The run used the documented workspace PostgreSQL settings, `TEST_DB_NAME=asset_mutation_review_fixes_test`, `--no-file-parallelism --maxWorkers=1 --coverage.enabled=false`, and these filters:
+
+- `src/test/unit/inboundWebhooks/assetInboundActions.test.ts` (7)
+- `../packages/integrations/src/lib/rmm/sharedAssetIngestionService.test.ts` (17)
+- `src/test/integration/assetMutationAuthorization.db.test.ts` (16)
+- `src/test/integration/assetNumberingPersistence.integration.test.ts` (26)

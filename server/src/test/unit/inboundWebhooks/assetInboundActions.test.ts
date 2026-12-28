@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { inboundAssetMappingNamespace } from '@alga-psa/shared/inboundWebhooks/assetMappingNamespace';
 
 const mocks = vi.hoisted(() => ({
   createTenantKnex: vi.fn(),
@@ -148,6 +149,7 @@ describe('asset inbound webhook actions', () => {
     );
     expect(mocks.ingestNormalizedRmmDeviceSnapshot).toHaveBeenCalledWith({
       tenant: 'tenant-a',
+      webhookSlug: 'rmm-alerts',
       resolvedClientId: 'client-1',
       knex: tenantKnex,
       snapshot: expect.objectContaining({
@@ -212,6 +214,7 @@ describe('asset inbound webhook actions', () => {
 
     expect(mocks.ingestNormalizedRmmDeviceSnapshot).toHaveBeenCalledWith({
       tenant: 'tenant-a',
+      webhookSlug: 'rmm-alerts',
       resolvedClientId: 'client-1',
       knex: tenantKnex,
       snapshot: {
@@ -295,12 +298,13 @@ describe('asset inbound webhook actions', () => {
     });
 
     expect(mocks.ingestNormalizedRmmDeviceSnapshot).not.toHaveBeenCalled();
+    const namespace = inboundAssetMappingNamespace('asset-feed');
     expect(mocks.lookupAlgaEntityByExternalId).toHaveBeenCalledWith(
       'tenant-a',
-      'asset-feed',
+      namespace,
       'asset',
       'switch-42',
-      { knex: trx },
+      { knex: trx, externalRealmId: null },
     );
     expect(await trx('asset_tag_claims').first()).toMatchObject({
       tenant: 'tenant-a', normalized_tag: 'NET-42', owner_kind: 'asset',
@@ -323,12 +327,13 @@ describe('asset inbound webhook actions', () => {
     );
     expect(mocks.writeEntityMapping).toHaveBeenCalledWith(
       'tenant-a',
-      'asset-feed',
+      namespace,
       'asset',
       'asset-1',
       'switch-42',
       {
         knex: trx,
+        externalRealmId: null,
         metadata: {
           source: 'inbound_webhook',
           delivery_id: 'delivery-1',

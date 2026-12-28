@@ -488,7 +488,7 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     expect(await table('tickets').where({ ticket_id: ticket }).first('assigned_to')).toEqual({ assigned_to: null });
   });
 
-  it('T013 isolates native ingestion and each webhook source namespace', async () => {
+  it('T013 isolates native ingestion, webhook source namespaces and realms', async () => {
     const native = {
       provider: 'datto', integrationId: uid(), externalDeviceId: 'device-1', externalScopeId: 'branch',
       displayName: 'Native device', assetType: 'unknown', lifecycleState: 'online',
@@ -498,9 +498,9 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     const original = await ingestion(native);
     expect(original.action).toBe('created');
     const before = await snapshot('assets', 'tenant_external_entity_mappings');
-    const send = (slug: string, lifecycleState: string) => assetInboundActions[0].handle(
+    const send = (slug: string, lifecycleState: string, realm: string = native.externalScopeId) => assetInboundActions[0].handle(
       { tenant, webhookSlug: slug, deliveryId: uid(), headers: {}, rawBody: null, idempotencyKey: null },
-      { external_id: native.externalDeviceId, client_id: clientB, rmm_snapshot: { ...native, lifecycleState, displayName: 'Webhook device' } },
+      { external_id: native.externalDeviceId, client_id: clientB, rmm_snapshot: { ...native, externalScopeId: realm, lifecycleState, displayName: 'Webhook device' } },
     );
     expect(await send('datto', 'deleted')).toMatchObject({ success: false });
     expect(await snapshot('assets', 'tenant_external_entity_mappings')).toEqual(before);
@@ -508,8 +508,20 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     expect(webhook).toMatchObject({ success: true, metadata: { action: 'created' } });
     expect(webhook.entityId).not.toBe(original.assetId);
     expect(await send('other-source', 'deleted')).toMatchObject({ success: false });
+    const beforeOtherRealm = await snapshot('assets', 'tenant_external_entity_mappings');
+    expect(await send('datto', 'deleted', 'other-branch')).toMatchObject({ success: false });
+    expect(await snapshot('assets', 'tenant_external_entity_mappings')).toEqual(beforeOtherRealm);
+    const otherRealm = await send('datto', 'active', 'other-branch');
+    expect(otherRealm).toMatchObject({ success: true, metadata: { action: 'created' } });
+    expect(otherRealm.entityId).not.toBe(webhook.entityId);
+    const otherRealmMapping = await table('tenant_external_entity_mappings').where({
+      alga_entity_id: otherRealm.entityId, external_realm_id: 'other-branch',
+    }).first();
+    expect(otherRealmMapping).toBeDefined();
     expect(await send('datto', 'deleted')).toMatchObject({ success: true, entityId: webhook.entityId });
     expect(await table('assets').where({ asset_id: webhook.entityId }).first('status')).toEqual({ status: 'retired' });
+    expect(await table('assets').where({ asset_id: otherRealm.entityId }).first('status')).toEqual({ status: 'active' });
+    expect(await table('tenant_external_entity_mappings').where({ id: otherRealmMapping.id }).first()).toEqual(otherRealmMapping);
     expect(await table('assets').where({ asset_id: original.assetId }).first('status')).toEqual({ status: 'active' });
     expect(await ingestion({ ...native, displayName: 'Native refresh' })).toMatchObject({ action: 'updated', assetId: original.assetId });
   });
