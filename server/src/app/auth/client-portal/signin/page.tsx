@@ -33,7 +33,7 @@ export default async function ClientSignInPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const params = await searchParams;
-  const callbackUrl = typeof params?.callbackUrl === 'string' ? params.callbackUrl : '/client-portal/dashboard';
+  const callbackUrl = typeof params?.callbackUrl === 'string' && params.callbackUrl ? params.callbackUrl : '/client-portal/dashboard';
 
   // Get portalDomain from query parameter (set by middleware for vanity domains)
   const portalDomain = typeof params?.portalDomain === 'string' ? params.portalDomain : null;
@@ -143,6 +143,7 @@ export default async function ClientSignInPage({
       <PortalBrandingStyles branding={branding} />
       <ClientPortalSignIn
         branding={branding}
+        callbackUrl={callbackUrl}
         portalDomain={portalDomain || undefined}
         tenantSlug={tenantSlug}
         offeredProviders={offeredProviders}

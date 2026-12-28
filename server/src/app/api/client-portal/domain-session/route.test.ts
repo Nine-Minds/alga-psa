@@ -301,17 +301,15 @@ describe('client portal domain session exchange', () => {
     expect(setCookieCall).toMatchObject({ secure: false });
   });
 
-  it('falls back to default dashboard when return path is unsafe', async () => {
-    const request = buildRequest({
-      ott: 'ott-token-123',
-      returnPath: 'https://malicious.invalid',
-    });
-
-    const response = await POST(request);
-    const payload = await response.json();
-
-    expect(payload.redirectTo).toBe('/client-portal/dashboard');
-  });
+  it.each(['https://untrusted.invalid', '//untrusted.invalid', '/\\untrusted.invalid'])(
+    'falls back to the dashboard for an unsafe legacy return path %s',
+    async (returnPath) => {
+      const record = await consumeOttMock();
+      consumeOttMock.mockResolvedValue({ metadata: { ...record.metadata, returnPath: undefined } });
+      const response = await POST(buildRequest({ ott: 'ott-token-123', returnPath }));
+      expect((await response.json()).redirectTo).toBe('/client-portal/dashboard');
+    },
+  );
 
   it('returns error when OTT is invalid', async () => {
     consumeOttMock.mockResolvedValue(null);

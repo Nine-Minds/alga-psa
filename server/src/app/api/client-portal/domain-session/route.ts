@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers.js';
 import { promises as dns } from 'node:dns';
 import logger from '@alga-psa/core/logger';
 import { getAdminConnection } from '@alga-psa/db/admin';
@@ -18,13 +17,14 @@ import {
 } from '@alga-psa/auth';
 import { getPortalDomainByHostname, normalizeHostname } from 'server/src/models/PortalDomainModel';
 import { resolveRequestProto } from '@/lib/deployment/requestHost';
+import { portalDomainServes } from '@alga-psa/shared/core/portalDomainSurface';
 
 function sanitizeReturnPath(returnPath: unknown, fallback: string): string {
   if (typeof returnPath !== 'string' || returnPath.length === 0) {
     return fallback;
   }
 
-  if (!returnPath.startsWith('/')) {
+  if (!returnPath.startsWith('/') || returnPath.startsWith('//') || /[\\\u0000-\u001f\u007f]/u.test(returnPath)) {
     return fallback;
   }
 
@@ -151,6 +151,10 @@ export async function POST(request: Request): Promise<Response> {
         error: 'domain_inactive',
         canonicalHost: portalDomain.canonicalHost,
       }, { status: 403 });
+    }
+
+    if (!portalDomainServes(portalDomain.surface, 'client_portal')) {
+      return NextResponse.json({ error: 'domain_mismatch' }, { status: 403 });
     }
 
     const normalizedHost = normalizeHostname(hostParts.hostname);
@@ -289,7 +293,7 @@ export async function POST(request: Request): Promise<Response> {
     const requestUrl = new URL(request.url);
     const requestScheme = resolveRequestProto(request) ?? requestUrl.protocol.replace(/:$/, '');
     const redirectTo = sanitizeReturnPath(
-      requestedReturnPath ?? ottRecord.metadata.returnPath,
+      ottRecord.metadata.returnPath ?? requestedReturnPath,
       '/client-portal/dashboard',
     );
 

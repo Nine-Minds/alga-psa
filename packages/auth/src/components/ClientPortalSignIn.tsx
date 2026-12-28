@@ -26,20 +26,20 @@ type TenantBranding = {
 
 interface ClientPortalSignInProps {
   branding?: TenantBranding | null;
+  callbackUrl: string;
   portalDomain?: string;
   tenantSlug?: string;
   /** SSO providers the tenant offers, computed server-side by the sign-in page. */
   offeredProviders?: readonly SsoProviderId[];
 }
 
-export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug: tenantSlugProp, offeredProviders }: ClientPortalSignInProps) {
+export default function ClientPortalSignIn({ branding, callbackUrl, portalDomain, tenantSlug: tenantSlugProp, offeredProviders }: ClientPortalSignInProps) {
   const { t } = useTranslation('client-portal');
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [alertInfo, setAlertInfo] = useState<AlertProps>({ type: 'success', title: '', message: '' });
   const [isOpen2FA, setIsOpen2FA] = useState(false);
   const searchParams = useSearchParams();
 
-  const callbackUrl = searchParams?.get('callbackUrl') || '/client-portal/dashboard';
   const error = searchParams?.get('error');
   const registered = searchParams?.get('registered');
   // SSO mapping failures carry why they failed and which email the provider
