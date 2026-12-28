@@ -131,24 +131,9 @@ export function serializeCsvCell(value: unknown, { numeric, quote }: CsvCellOpti
   } else {
     text = neutralizeCsvInjection(text);
   }
-  return quoteCsvText(text, quote);
-}
-
-function quoteCsvText(text: string, quote?: CsvCellOptions['quote']): string {
   return (quote === 'always' || /[",\n\r]/.test(text) || (quote === 'whitespace' && /^\s|\s$/.test(text)))
     ? `"${text.replaceAll('"', '""')}"`
     : text;
-}
-
-/** Encodes machine-replay input without changing field values. */
-export function serializeCsvReplay(
-  data: readonly Record<string, string>[],
-  fields: readonly string[],
-): string {
-  return [
-    fields.map(field => quoteCsvText(field)).join(','),
-    ...data.map(row => fields.map(field => quoteCsvText(row[field] ?? '', 'whitespace')).join(',')),
-  ].join('\n');
 }
 
 export function serializeCsvRow(
