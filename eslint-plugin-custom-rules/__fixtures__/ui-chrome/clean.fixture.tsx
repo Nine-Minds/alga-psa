@@ -23,7 +23,7 @@ export function Clean({ t, dateNavigator }) {
       </Button>
       <ViewSwitcher size="sm" className="ml-auto w-fit self-end text-center" />
       <ViewSwitcher className={cn('sm:ml-auto', 'max-w-full')} options={[{ value: 'h-7', label: 'text-xs' }]} />
-      <div className="bg-white h-7" />
+      <div className="bg-white h-6" />
     </>
   );
 }
