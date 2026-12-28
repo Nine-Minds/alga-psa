@@ -13,12 +13,7 @@ import {
   usePrintColumnSelection,
 } from '@alga-psa/ui/components/PrintOptionsDialog';
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
-import { Tooltip } from '@alga-psa/ui/components/Tooltip';
-import {
-  DropdownMenuContent as StyledDropdownMenuContent,
-  DropdownMenuItem as StyledDropdownMenuItem,
-  DropdownMenuSeparator as StyledDropdownMenuSeparator,
-} from '@alga-psa/ui/components/DropdownMenu';
+import { ShareActionsMenu } from '@alga-psa/ui/components/ShareActionsMenu';
 import QuickAddClient from './QuickAddClient';
 import { getAllClients, getClientOpenTicketCounts } from '@alga-psa/clients/actions';
 import {
@@ -37,8 +32,7 @@ import { useRouter } from 'next/navigation';
 import { useSearchParams } from 'next/navigation';
 import ClientsGrid from './ClientsGrid';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
-import { TrashIcon, MoreVertical, CloudDownload, Upload, LayoutGrid, List, XCircle, Power, RotateCcw, Printer, Settings2, Share2 } from 'lucide-react';
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { TrashIcon, MoreVertical, CloudDownload, Upload, LayoutGrid, List, XCircle, Power, RotateCcw, Printer, Settings2 } from 'lucide-react';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
@@ -52,7 +46,7 @@ import { useListTagPermissions } from '../../hooks/useListTagPermissions';
 import type { SharedTagChoices, TagManagerPermissions } from '@alga-psa/tags/components';
 import { useListTagChoices } from '../../hooks/useListTagChoices';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
   getErrorMessage,
@@ -66,6 +60,7 @@ import {
   type ClientListLiveState,
 } from '../../lib/clientListViewAdapters';
 import { getClientEditHref } from '../../lib/clientRoutes';
+import { clientDependencyLabel } from './clientDependencyLabel';
 
 export { getClientEditHref };
 
@@ -75,6 +70,7 @@ import {
   CLIENTS_LIST_PAGE_SIZE_SETTING,
   DEFAULT_CLIENTS_GRID_PAGE_SIZE,
   DEFAULT_CLIENTS_LIST_PAGE_SIZE,
+  toClientsGridPageSize,
 } from '../../lib/clientListPreferences';
 
 type ClientListPage = Awaited<ReturnType<typeof loadClientListPage>>;
@@ -308,33 +304,34 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   const initial = useRef(initialProp).current;
   const tagPermissions = useListTagPermissions('client', initial?.tagPermissions);
   const { t } = useTranslation('msp/clients');
+  const { formatDate } = useFormatters();
   
 
    const { automationIdProps: containerProps, updateMetadata } = useAutomationIdAndRegister({
      id: 'clients-page',
      type: 'container',
-     label: 'Clients Page',
+     label: 'Clients page',
      helperText: "Main clients management page with search, filters, and client grid/list view"
    });
 
    const { automationIdProps: createButtonProps } = useAutomationIdAndRegister({
      id: 'create-client-btn',
      type: 'button',
-     label: 'Create Client',
+     label: 'Create client',
      helperText: "Opens dialog to create a new client/client"
    });
 
    const { automationIdProps: actionsMenuProps } = useAutomationIdAndRegister({
      id: 'actions-menu-btn',
      type: 'button',
-     label: 'Actions Menu',
+     label: 'Actions menu',
      helperText: "Menu for importing/exporting clients"
    });
 
    const { automationIdProps: deleteSelectedProps } = useAutomationIdAndRegister({
      id: 'delete-selected-btn',
      type: 'button',
-     label: 'Delete Selected',
+     label: 'Delete selected',
      helperText: "Delete multiple selected clients"
    });
 
@@ -391,7 +388,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
 
   // Use user preferences for page sizes (separate for grid and list views)
   const {
-    value: gridPageSize,
+    value: storedGridPageSize,
     setValue: setGridPageSize,
     isLoading: isGridPageSizeLoading
   } = useUserPreference<number>(
@@ -421,7 +418,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   );
 
   // Current page size based on view mode
-  const pageSize = viewMode === 'grid' ? gridPageSize : listPageSize;
+  const pageSize = viewMode === 'grid' ? toClientsGridPageSize(storedGridPageSize) : listPageSize;
   const areClientPreferencesLoading = isViewModeLoading || isGridPageSizeLoading || isListPageSizeLoading;
 
   const [selectedClients, setSelectedClients] = useState<string[]>([]);
@@ -480,46 +477,26 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   const formatSelectedSummary = useCallback((count: number) => {
     if (count === 1) {
       return t('clientsPage.selectedSingle', {
-        defaultValue: '{{count}} Selected',
+        defaultValue: '{{count}} selected',
         count,
       });
     }
 
     return t('clientsPage.selectedPlural', {
-      defaultValue: '{{count}} Selected',
+      defaultValue: '{{count}} selected',
       count,
     });
   }, [t]);
 
   const localizeClientDeleteValidation = useCallback((result: DeletionValidationResult): DeletionValidationResult => {
     const hasClientOnlyAlternative = result.alternatives.some((alternative) => alternative.action === 'deactivate_client_only');
-    const dependencyLabel = (type: string, count: number, fallback: string) => {
-      const dependencyKeys: Record<string, [string, string, string, string]> = {
-        contact: ['clientsPage.dependency.contact', 'contact', 'clientsPage.dependency.contacts', 'contacts'],
-        ticket: ['clientsPage.dependency.ticket', 'ticket', 'clientsPage.dependency.tickets', 'tickets'],
-        project: ['clientsPage.dependency.project', 'project', 'clientsPage.dependency.projects', 'projects'],
-        invoice: ['clientsPage.dependency.invoice', 'invoice', 'clientsPage.dependency.invoices', 'invoices'],
-        document: ['clientsPage.dependency.document', 'document', 'clientsPage.dependency.documents', 'documents'],
-        interaction: ['clientsPage.dependency.interaction', 'interaction', 'clientsPage.dependency.interactions', 'interactions'],
-        asset: ['clientsPage.dependency.asset', 'asset', 'clientsPage.dependency.assets', 'assets'],
-        usage: ['clientsPage.dependency.serviceUsageRecord', 'service usage record', 'clientsPage.dependency.serviceUsageRecords', 'service usage records'],
-        bucket_usage: ['clientsPage.dependency.bucketUsageRecord', 'bucket usage record', 'clientsPage.dependency.bucketUsageRecords', 'bucket usage records'],
-      };
-      const keys = dependencyKeys[type];
-      if (!keys) return fallback;
-      const [singularKey, singularDefault, pluralKey, pluralDefault] = keys;
-      return count === 1
-        ? t(singularKey, { defaultValue: singularDefault })
-        : t(pluralKey, { defaultValue: pluralDefault });
-    };
-
     const message = (() => {
       if (result.code === 'DEPENDENCIES_EXIST') {
         return t('clientsPage.deleteClientUnable', { defaultValue: 'Unable to delete this client.' });
       }
       if (result.code === 'IS_DEFAULT') {
         return t('clientsPage.defaultClientDeleteError', {
-          defaultValue: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+          defaultValue: 'Cannot delete the default client. Please set another client as default in General settings first.',
         });
       }
       if (result.code === 'NOT_FOUND') {
@@ -538,13 +515,13 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
       message,
       dependencies: result.dependencies.map((dependency) => ({
         ...dependency,
-        label: dependencyLabel(dependency.type, dependency.count, dependency.label),
+        label: clientDependencyLabel(dependency.type, dependency.count, dependency.label, t),
       })),
       alternatives: result.alternatives.map((alternative) => {
         if (alternative.action === 'deactivate_client_only') {
           return {
             ...alternative,
-            label: t('clientDetails.clientOnly', { defaultValue: 'Client Only' }),
+            label: t('clientDetails.clientOnly', { defaultValue: 'Client only' }),
             description: t('clientDetails.deactivateClientOnlyDescription', {
               defaultValue: 'Deactivate the client but leave its contacts active.',
             }),
@@ -555,8 +532,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
           return {
             ...alternative,
             label: hasClientOnlyAlternative
-              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & Contacts' })
-              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as Inactive' }),
+              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & contacts' })
+              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as inactive' }),
             description: t('clientDetails.deactivateClientDescription', {
               defaultValue: 'Deactivates the record without deleting its data.',
             }),
@@ -1052,7 +1029,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
           const client = loadedClients.find(c => c.client_id === clientId);
             const clientName = client
               ? client.client_name
-              : t('clientsPage.unknownClient', { defaultValue: 'Unknown Client' });
+              : t('clientsPage.unknownClient', { defaultValue: 'Unknown client' });
 
           if ('code' in result && result.code === 'DEPENDENCIES_EXIST' && result.dependencies?.length > 0) {
             const reason = formatDependencyText(result);
@@ -1156,7 +1133,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   };
 
   const formatDependencyText = (result: DeletionValidationResult): string => {
-    return result.dependencies.map((dep) => `${dep.count} ${dep.label}`).join(', ');
+    return result.dependencies.map((dep) => `${dep.count} ${clientDependencyLabel(dep.type, dep.count, dep.label, t)}`).join(', ');
   };
 
   const resetDeleteState = () => {
@@ -1302,7 +1279,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
       label: t('clientsList.created', { defaultValue: 'Created' }),
       header: t('clientsList.created', { defaultValue: 'Created' }),
       render: (client) => client.created_at
-        ? new Date(client.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        ? formatDate(client.created_at, { month: 'short', day: 'numeric', year: 'numeric' })
         : t('common.states.na', { defaultValue: 'N/A' }),
     },
     {
@@ -1331,8 +1308,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     },
     {
       key: 'account_manager_full_name',
-      label: t('clientsList.accountManager', { defaultValue: 'Account Manager' }),
-      header: t('clientsList.accountManager', { defaultValue: 'Account Manager' }),
+      label: t('clientsList.accountManager', { defaultValue: 'Account manager' }),
+      header: t('clientsList.accountManager', { defaultValue: 'Account manager' }),
       render: (client) => client.account_manager_full_name || t('common.states.na', { defaultValue: 'N/A' }),
     },
     {
@@ -1360,7 +1337,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         ? t('common.states.inactive', { defaultValue: 'Inactive' })
         : t('common.states.active', { defaultValue: 'Active' }),
     },
-  ], [clientTags, t]);
+  ], [clientTags, formatDate, t]);
   const {
     selectedColumnKeys: selectedClientPrintColumnKeys,
     selectedColumns: selectedClientPrintColumns,
@@ -1374,7 +1351,6 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   });
 
   const handleImportComplete = async () => {
-    setIsImportDialogOpen(false);
     tagChoices.invalidate();
     await refreshClients();
     router.refresh();
@@ -1382,19 +1358,19 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
 
   if (viewMode === null || areClientPreferencesLoading) {
     return (
-      <div className="w-full">
-        <div className="flex justify-end mb-4 flex-wrap gap-6">
+      <div className="w-full pb-page-edge">
+        <div className="flex justify-end mb-page-head flex-wrap gap-toolbar">
           {/* Show loading skeleton for controls */}
-          <div className="w-64 h-10 bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
-          <div className="w-64 h-10 bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
-          <div className="w-32 h-10 bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
+          <div className="w-64 h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
+          <div className="w-64 h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
+          <div className="w-32 h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col min-h-full">
+    <div className="flex flex-col min-h-full pb-page-edge">
         {/* Quick Add Client Dialog */}
         <QuickAddClient
           open={isDialogOpen}
@@ -1403,69 +1379,54 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         />
 
         {/* Actions row */}
-        <div className="flex justify-end items-center mb-4 gap-4">
-          <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end items-center mb-page-head gap-toolbar">
+          <div className="flex gap-toolbar">
             <Button
               id="create-client-button"
               onClick={openCreateClient}
             >
-              {t('clientsPage.createClientShort', { defaultValue: '+ Create Client' })}
+              {t('clientsPage.createClientShort', { defaultValue: '+ Create client' })}
             </Button>
 
-            <DropdownMenu.Root>
-              <Tooltip content={t('clientsPage.shareTooltip', { defaultValue: 'Print, import and export' })}>
-                <DropdownMenu.Trigger asChild>
-                  <Button
-                    id="clients-actions-button"
-                    variant="outline"
-                    size="default"
-                    className="w-10 px-0"
-                    aria-label={t('clientsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
-                  >
-                    <Share2 className="h-4 w-4" />
-                  </Button>
-                </DropdownMenu.Trigger>
-              </Tooltip>
-              <StyledDropdownMenuContent align="end" className="w-56">
-                <StyledDropdownMenuItem
-                  onSelect={(event) => { event.preventDefault(); void triggerPrintClients(); }}
-                  disabled={isPreparingClientPrint}
-                  className="gap-2"
-                >
-                  <Printer className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">
-                    {selectedClients.length > 0
-                      ? t('actions.printSelected', {
-                          count: selectedClients.length,
-                          defaultValue: 'Print selected ({{count}})',
-                        })
-                      : t('actions.print', { defaultValue: 'Print' })}
-                  </span>
-                </StyledDropdownMenuItem>
-                <StyledDropdownMenuItem
-                  onSelect={(event) => { event.preventDefault(); setIsPrintOptionsOpen(true); }}
-                  className="gap-2"
-                >
-                  <Settings2 className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">{t('actions.printOptions', { defaultValue: 'Print options' })}</span>
-                </StyledDropdownMenuItem>
-                <StyledDropdownMenuSeparator />
-                <StyledDropdownMenuItem
-                  onSelect={() => setIsImportDialogOpen(true)}
-                  className="gap-2"
-                >
-                  <Upload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">{t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' })}</span>
-                </StyledDropdownMenuItem>
-                <StyledDropdownMenuItem
-                  onSelect={() => void handleExportToCSV()}
-                  className="gap-2"
-                >
-                  <CloudDownload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">{t('common.actions.downloadCsv', { defaultValue: 'Download CSV' })}</span>
-                </StyledDropdownMenuItem>
-              </StyledDropdownMenuContent>
-            </DropdownMenu.Root>
+            <ShareActionsMenu
+              id="clients-actions-button"
+              aria-label={t('clientsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
+              actions={[
+                {
+                  id: 'clients-actions-print',
+                  icon: Printer,
+                  label: selectedClients.length > 0
+                    ? t('actions.printSelected', {
+                        count: selectedClients.length,
+                        defaultValue: 'Print selected ({{count}})',
+                      })
+                    : t('actions.print', { defaultValue: 'Print' }),
+                  disabled: isPreparingClientPrint,
+                  onSelect: () => { void triggerPrintClients(); },
+                },
+                {
+                  id: 'clients-actions-print-options',
+                  icon: Settings2,
+                  label: t('actions.printOptions', { defaultValue: 'Print options' }),
+                  onSelect: () => setIsPrintOptionsOpen(true),
+                },
+                {
+                  id: 'clients-actions-upload-csv',
+                  icon: Upload,
+                  label: t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' }),
+                  separator: true,
+                  closeOnSelect: true,
+                  onSelect: () => setIsImportDialogOpen(true),
+                },
+                {
+                  id: 'clients-actions-download-csv',
+                  icon: CloudDownload,
+                  label: t('common.actions.downloadCsv', { defaultValue: 'Download CSV' }),
+                  closeOnSelect: true,
+                  onSelect: () => { void handleExportToCSV(); },
+                },
+              ]}
+            />
           </div>
 
           <ViewSwitcher
@@ -1478,20 +1439,22 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         {/* Grid view drops the card panel: the cards ARE card-surfaced, so a
             card-surfaced container behind them left nothing to see. The table
             keeps it — a table needs a surface to sit on. */}
-        <div className={`flex flex-col rounded-lg p-4 ${viewMode === 'grid' ? '' : 'bg-card shadow-sm'}`}>
+        <div className={`flex flex-col rounded-lg ${viewMode === 'grid' ? '' : 'bg-card shadow-sm p-card'}`}>
         {/* Filter row */}
-        <div className="flex items-center mb-3 gap-4">
+        <div className="flex flex-wrap items-end mb-head gap-x-toolbar gap-y-head">
             <SearchInput
               id="search-clients"
-              className="w-64 h-9 text-sm"
+              className="w-64 text-sm"
+              containerClassName="p-0"
               onClear={() => setSearchInput('')}
               value={searchInput}
               onChange={handleSearchInputChange}
               placeholder={t('clientsPage.searchPlaceholder', { defaultValue: 'Search clients, notes, documents, and interactions' })}
             />
 
-            <div className="w-48 shrink-0">
+            <div className="w-40 shrink-0">
               <CustomSelect
+                containerClassName="mb-0"
                 id="status-filter"
                 value={filterStatus}
                 onValueChange={(value) => {
@@ -1499,17 +1462,18 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                   setCurrentPage(1);
                 }}
                 options={[
-                  { value: 'active', label: t('clientsPage.activeClients', { defaultValue: 'Active Clients' }) },
-                  { value: 'inactive', label: t('clientsPage.inactiveClients', { defaultValue: 'Inactive Clients' }) },
-                  { value: 'all', label: t('clientsPage.allClients', { defaultValue: 'All Clients' }) }
+                  { value: 'active', label: t('clientsPage.activeClients', { defaultValue: 'Active clients' }) },
+                  { value: 'inactive', label: t('clientsPage.inactiveClients', { defaultValue: 'Inactive clients' }) },
+                  { value: 'all', label: t('clientsPage.allClients', { defaultValue: 'All clients' }) }
                 ]}
                 placeholder={t('clientsPage.filterByStatus', { defaultValue: 'Filter by status' })}
-                label={t('clientsPage.statusFilterLabel', { defaultValue: 'Status Filter' })}
+                label={t('clientsPage.statusFilterLabel', { defaultValue: 'Status filter' })}
               />
             </div>
 
-            <div className="w-48 shrink-0">
+            <div className="w-40 shrink-0">
               <CustomSelect
+                containerClassName="mb-0"
                 id="lifecycle-filter"
                 value={lifecycleFilter}
                 onValueChange={(value) => {
@@ -1517,18 +1481,19 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                   setCurrentPage(1);
                 }}
                 options={[
-                  { value: 'active', label: t('clientLifecycle.active', { defaultValue: 'Active clients' }) },
-                  { value: 'prospect', label: t('clientLifecycle.prospect', { defaultValue: 'Prospects' }) },
-                  { value: 'former', label: t('clientLifecycle.former', { defaultValue: 'Former clients' }) },
+                  { value: 'active', label: t('clientLifecycle.active', { defaultValue: 'Active client' }) },
+                  { value: 'prospect', label: t('clientLifecycle.prospect', { defaultValue: 'Prospect' }) },
+                  { value: 'former', label: t('clientLifecycle.former', { defaultValue: 'Former client' }) },
                   { value: 'all', label: t('clientLifecycle.all', { defaultValue: 'All lifecycle stages' }) }
                 ]}
                 placeholder={t('clientsPage.filterByLifecycle', { defaultValue: 'Filter by lifecycle' })}
-                label={t('clientsPage.lifecycleFilterLabel', { defaultValue: 'Lifecycle Filter' })}
+                label={t('clientsPage.lifecycleFilterLabel', { defaultValue: 'Lifecycle filter' })}
               />
             </div>
 
-            <div className="w-48 shrink-0">
+            <div className="w-40 shrink-0">
               <CustomSelect
+                containerClassName="mb-0"
                 id="client-type-filter"
                 value={clientTypeFilter}
                 onValueChange={(value) => {
@@ -1536,12 +1501,12 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                   setCurrentPage(1);
                 }}
                 options={[
-                  { value: 'all', label: t('clientsPage.allTypes', { defaultValue: 'All Types' }) },
+                  { value: 'all', label: t('clientsPage.allTypes', { defaultValue: 'All types' }) },
                   { value: 'company', label: t('clientsPage.companies', { defaultValue: 'Companies' }) },
                   { value: 'individual', label: t('clientsPage.individuals', { defaultValue: 'Individuals' }) }
                 ]}
                 placeholder={t('clientsPage.filterByType', { defaultValue: 'Filter by type' })}
-                label={t('clientsPage.clientTypeFilterLabel', { defaultValue: 'Client Type Filter' })}
+                label={t('clientsPage.clientTypeFilterLabel', { defaultValue: 'Client type filter' })}
               />
             </div>
 
@@ -1578,7 +1543,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         </div>
 
       {/* Selection */}
-      <div className="flex items-center gap-8 mb-2 ms-4">
+      <div className="flex items-center gap-8 mb-group-label ms-[calc(var(--ui-space-card-x)+1px)]">
         <div className="[&>div]:flex [&>div]:items-center">
           <Checkbox
             id="select-all-clients"
@@ -1603,7 +1568,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
           title={selectedClients.length > 0
             ? t('clientsPage.print.selectedTitle', {
                 count: selectedClients.length,
-                defaultValue: 'Selected Clients',
+                defaultValue: 'Selected clients',
               })
             : t('clientsPage.print.title', { defaultValue: 'Clients' })}
           subtitle={t('clientsPage.print.subtitle', {
@@ -1696,8 +1661,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         }}
         id="multi-delete-confirmation-dialog"
         title={multiDeleteResults
-          ? t('clientsPage.deleteResults', { defaultValue: 'Delete Results' })
-          : t('clientsPage.deleteSelectedClients', { defaultValue: 'Delete Selected Clients' })}
+          ? t('clientsPage.deleteResults', { defaultValue: 'Delete results' })
+          : t('clientsPage.deleteSelectedClients', { defaultValue: 'Delete selected clients' })}
       >
         <DialogContent>
           <div className="space-y-4">
@@ -1744,7 +1709,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                               {t('clientsPage.table.client', { defaultValue: 'Client' })}
                             </th>
                             <th className="text-left p-2 font-medium text-[rgb(var(--color-text-700))]">
-                              {t('clientsPage.associatedRecords', { defaultValue: 'Associated Records' })}
+                              {t('clientsPage.associatedRecords', { defaultValue: 'Associated records' })}
                             </th>
                           </tr>
                         </thead>
@@ -1802,7 +1767,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                   id="multi-delete-mark-inactive"
                 >
                   {t('clientsPage.markFailedAsInactive', {
-                    defaultValue: 'Mark {{count}} as Inactive',
+                    defaultValue: 'Mark {{count}} as inactive',
                     count: multiDeleteResults.failedClients.length,
                   })}
                 </Button>
@@ -1841,7 +1806,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
           <ClientsImportDialog
             isOpen={isImportDialogOpen}
             onClose={() => setIsImportDialogOpen(false)}
-            onImportComplete={() => void handleImportComplete()}
+            onImportComplete={handleImportComplete}
           />
         </Suspense>
       )}
@@ -1856,7 +1821,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         actions={[
           {
             id: 'mark-inactive',
-            label: t('clientsPage.bulk.actionBar.markInactive', { defaultValue: 'Mark Inactive' }),
+            label: t('clientsPage.bulk.actionBar.markInactive', { defaultValue: 'Mark inactive' }),
             icon: <Power className="h-4 w-4" />,
             onClick: () => void handleBulkMarkInactive(),
           },

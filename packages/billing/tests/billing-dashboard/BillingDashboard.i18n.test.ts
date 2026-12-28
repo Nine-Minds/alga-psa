@@ -29,8 +29,7 @@ describe('BillingDashboard i18n wiring contract', () => {
     expect(source).toContain("const { t } = useTranslation('msp/billing');");
     expect(source).toContain("t('dashboard.title', { defaultValue: 'Billing' })");
     expect(source).toContain("t('dashboard.errorPrefix', { defaultValue: 'Error:' })");
-    expect(source).toContain("t('dashboard.quoteTemplatesHeading', { defaultValue: 'Quote Templates' })");
-    expect(source).toContain("t('dashboard.backToPresets', { defaultValue: 'Back to Contract Line Presets List' })");
+    expect(source).toContain("t('dashboard.quoteTemplatesHeading', { defaultValue: 'Quote templates' })");
   });
 
   it('T028: keeps the billing dashboard shell backed by xx pseudo-locale keys for remaining shell labels', () => {
@@ -42,7 +41,6 @@ describe('BillingDashboard i18n wiring contract', () => {
       'dashboard.title',
       'dashboard.errorPrefix',
       'dashboard.quoteTemplatesHeading',
-      'dashboard.backToPresets',
     ];
 
     for (const key of pseudoKeys) {

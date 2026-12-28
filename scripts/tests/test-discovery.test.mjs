@@ -219,6 +219,30 @@ test('Entra tenant sync result recording executes in Temporal readiness', () => 
   assert.equal(inspect({ candidates, collections: [{ runner: 'temporal-readiness', status: 'passed', files: [{ file: `/repo/${file}` }] }] }).status, 'passed');
 });
 
+test('Entra sync mapping guard propagation executes in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/activities/__tests__/entra-sync-mapping-guard.test.ts';
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
+  const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  assert.match(readinessConfig, /'src\/activities\/__tests__\/entra-sync-mapping-guard\.test\.ts'/);
+  const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
+  assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
+  assert.equal(inspect({ candidates, collections: [{ runner: 'temporal-readiness', status: 'passed', files: [{ file: `/repo/${file}` }] }] }).status, 'passed');
+});
+
+test('Entra directory-planned sync workflows execute in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/workflows/__tests__/entra-directory-sync-workflows.test.ts';
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
+  const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  assert.match(readinessConfig, /'src\/workflows\/__tests__\/entra-directory-sync-workflows\.test\.ts'/);
+  const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
+  assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
+  assert.equal(inspect({ candidates, collections: [{ runner: 'temporal-readiness', status: 'passed', files: [{ file: `/repo/${file}` }] }] }).status, 'passed');
+});
+
 test('quote acceptance finalization forwarding executes in Temporal readiness', () => {
   const file = 'ee/temporal-workflows/src/activities/__tests__/quote-acceptance-finalization-forwarding.test.ts';
   assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
@@ -339,4 +363,20 @@ test('worker billing catalog loader registration must execute in Temporal readin
   assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
   const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
   assert.ok(readinessConfig.includes("'src/__tests__/worker.billingCatalogLoader.test.ts'"));
+});
+
+test('legacy maintenance behavior runs in lanes that provide its dependencies', () => {
+  const root = 'ee/temporal-workflows/src/schedules/__tests__';
+  const databaseConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.database.config.ts', import.meta.url), 'utf8');
+  for (const name of ['retireLegacyMaintenanceTrackers.db', 'setupSchedules.retirement.db']) {
+    const file = `${root}/${name}.test.ts`;
+    assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), true, file);
+    assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), false, file);
+    assert.ok(databaseConfig.includes(file.slice('ee/temporal-workflows/'.length)), file);
+  }
+  assert.equal(isWorkspaceDbTest('packages/jobs/src/actions/jobMonitoringRetiredTrackers.db.test.ts'), true);
+  const probe = `${root}/retireLegacyMaintenanceTrackers.live.test.ts`;
+  assert.equal(isAdditionalWorkspaceTest(probe, 'temporal-readiness'), false);
+  const manualRunners = JSON.parse(readFileSync(new URL('../manual-vitest-runners.json', import.meta.url), 'utf8'));
+  assert.ok(manualRunners.some(({ cwd, filters }) => filters.some(file => `${cwd}/${file}` === probe)));
 });

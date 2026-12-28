@@ -1,6 +1,7 @@
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { ArrowLeft, ChevronLeft } from 'lucide-react';
 
 export function Clean({ t, dateNavigator }) {
@@ -10,7 +11,9 @@ export function Clean({ t, dateNavigator }) {
         <ArrowLeft className="h-4 w-4" /> ← {t('backToTickets')}
       </BackNav>
       <ArrowLeft />
+      <p>{t('common:backTo.exports')}</p>
       <ListPageHeading title="Tickets" />
+      <PageHeader back={<BackNav href="/msp/tickets" backTo="tickets" />} title="Tickets" />
       <Button id="previous-page" aria-label="Previous page"><ChevronLeft /></Button>
       <Button id="background-picker"><ChevronLeft /></Button>
       <Button id="previous-period" onClick={dateNavigator.goBack} disabled={!dateNavigator.canGoBack}>

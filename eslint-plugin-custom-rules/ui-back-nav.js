@@ -4,6 +4,8 @@ const HOSTS = new Set(["Button", "button", "Link", "a"]);
 const ARROWS = new Set(["ArrowLeft", "ArrowLeftIcon", "LucideArrowLeft"]);
 const CHEVRONS = new Set(["ChevronLeft", "ChevronLeftIcon", "LucideChevronLeft"]);
 const GLYPH = "←";
+// BackNav's own label strings, `common:backTo.*`: its tooltip and accessible name.
+const LABEL_KEY = /^(?:common:)?backTo\./;
 
 const elementName = (node) => node.openingElement.name.name;
 
@@ -45,13 +47,14 @@ export default createRatchetRule({
   name: "ui-back-nav",
   description: "Disallow new hand-made back controls",
   pattern: "Hand-made back control",
-  sharedControl: "`BackNav` from @alga-psa/ui/components/BackNav",
+  sharedControl: "`BackNav` from @alga-psa/ui/components/BackNav, first in the title row,",
   visitors(context, add) {
     const arrows = new Set();
     const chevrons = new Set();
 
-    const addGlyphHost = (node) => {
-      if (!stringValue(node).includes(GLYPH)) return;
+    const addTextHost = (node) => {
+      const text = stringValue(node);
+      if (!text.includes(GLYPH) && !LABEL_KEY.test(text)) return;
       const host = closestHost(node);
       if (host) add(host);
     };
@@ -72,10 +75,10 @@ export default createRatchetRule({
         if (!host) return;
         if (arrows.has(name) || containsBackText(host, context.sourceCode.visitorKeys)) add(host);
       },
-      // A typed arrow is the same control without the icon.
-      Literal: addGlyphHost,
-      JSXText: addGlyphHost,
-      TemplateElement: addGlyphHost,
+      // A typed arrow or a BackNav label is the same control without the icon.
+      Literal: addTextHost,
+      JSXText: addTextHost,
+      TemplateElement: addTextHost,
     };
   },
 });

@@ -17,6 +17,7 @@ import logger from '@alga-psa/core/logger';
 import { PullOptionUnsupported, normalizePullOptions, requirePuller } from '@alga-psa/migration-sources';
 import { MspManagerUploadError } from '@alga-psa/jobs/lib/migrations/mspManagerUpload';
 import { MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
+import { unlessHeld } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { isPullOverLimit, matchesReviewedFeeds } from '@alga-psa/jobs/lib/migrations/pullReview';
 import { pullResumeIsIntact, storedFeedPartGaps } from '@alga-psa/jobs/lib/migrations/pullPartLedger';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
@@ -102,6 +103,7 @@ export function requestedPullOptions(
   }
 }
 
+/** Every caller has moved the row with `unlessHeld`: a held tenant's runner skips the job. */
 async function schedulePull(
   tenant: string,
   userId: string,
@@ -137,7 +139,7 @@ export async function recountPull(
   }
   const requested = requestedPullOptions(String(job.source_type), options, parsePullOptionsRecord(job.pull_options));
   const progress = parseProgress(job.pull_progress);
-  const updated = await tenantDb(knex, tenant).table('migration_jobs')
+  const updated = await unlessHeld(knex, tenant, async (trx) => tenantDb(trx, tenant).table('migration_jobs')
     .where({ migration_job_id: migrationJobId, pull_options: job.pull_options })
     .whereIn('state', ['pull_review', 'connecting'])
     .update({
@@ -152,7 +154,7 @@ export async function recountPull(
       failure_code: null,
       error: null,
       updated_at: knex.fn.now(),
-    });
+    }));
   if (!updated) throw new MspManagerUploadError('AMP_PULL_STATE_INVALID');
   await schedulePull(tenant, userId, migrationJobId, 'check');
   return { state: 'connecting' };
@@ -186,7 +188,7 @@ export async function startPull(
   }
   if (isPullOverLimit(progress)) throw new MspManagerUploadError('AMP_PULL_OVER_LIMIT');
 
-  const updated = await tenantDb(knex, tenant).table('migration_jobs')
+  const updated = await unlessHeld(knex, tenant, async (trx) => tenantDb(trx, tenant).table('migration_jobs')
     // Another recount can finish between reading the limits and this write.
     .where({
       migration_job_id: migrationJobId, state: 'pull_review',
@@ -206,7 +208,7 @@ export async function startPull(
       failure_code: null,
       error: null,
       updated_at: knex.fn.now(),
-    });
+    }));
   if (!updated) throw new MspManagerUploadError('AMP_PULL_STATE_INVALID');
   await markConnectionUsed(knex, tenant, job.source_connection_id!);
   await schedulePull(tenant, userId, migrationJobId, 'pull');
@@ -271,7 +273,7 @@ export async function retryPull(
   const resumable = pullResumeIsIntact(progress)
     && matchesReviewedFeeds(progress, requirePuller(String(job.source_type)).feeds);
   const state = resumable ? 'pulling' : 'connecting';
-  const updated = await tenantDb(knex, tenant).table('migration_jobs')
+  const updated = await unlessHeld(knex, tenant, async (trx) => tenantDb(trx, tenant).table('migration_jobs')
     .where({ migration_job_id: migrationJobId })
     .whereIn('state', ['failed', 'cancelled'])
     .update({
@@ -299,7 +301,7 @@ export async function retryPull(
         }),
       }),
       updated_at: knex.fn.now(),
-    });
+    }));
   if (!updated) throw new MspManagerUploadError('AMP_PULL_STATE_INVALID');
   await schedulePull(tenant, userId, migrationJobId, resumable ? 'pull' : 'check');
   logger.info('[migrations] pull retried', { tenant, migrationJobId, resumable });

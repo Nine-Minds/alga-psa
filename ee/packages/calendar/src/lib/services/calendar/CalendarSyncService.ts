@@ -4,7 +4,7 @@
  */
 
 import type { Knex } from 'knex';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, isTenantSuspended, tenantDb, withTransaction } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import type {
   CalendarProviderConfig,
@@ -307,6 +307,10 @@ export class CalendarSyncService {
         throw new Error('Tenant context is required for calendar synchronization');
       }
       
+      if (await isTenantSuspended(knex, tenant)) {
+        return { success: false, error: 'Calendar sync is off while the tenant is suspended' };
+      }
+
       // Get the schedule entry
       const entry = await ScheduleEntry.get(knex, tenant!, entryId);
       if (!entry) {
@@ -1968,6 +1972,7 @@ export class CalendarSyncService {
   async removeProviderCopy(entryId: string, providerId: string): Promise<void> {
     const { knex, tenant } = await createTenantKnex();
     if (!tenant) throw new Error('Tenant context is required for calendar synchronization');
+    if (await isTenantSuspended(knex, tenant)) return;
     const mapping = await this.getMappingByScheduleEntry(entryId, providerId, tenant);
     if (!mapping) return;
     const provider = await this.providerService.getProvider(providerId, tenant);

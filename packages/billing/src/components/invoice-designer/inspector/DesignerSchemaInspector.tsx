@@ -36,7 +36,7 @@ import { getNodeMetadata } from '../utils/nodeProps';
 import { isPlainObject, readFieldValue, isFieldSetOnNode, isRuleVisible } from './fieldState';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { type InvoiceFieldCategory } from '../fields/fieldCatalog';
-import { designerFieldTranslationKey } from '../fields/fieldTranslationKey';
+import { designerLabelFallback, designerFieldTranslationKey } from '../fields/fieldTranslationKey';
 import { resolveDesignerDocumentKind } from '../utils/documentKind';
 import {
   buildDocumentExpressionPathOptions,
@@ -87,6 +87,7 @@ type BindingOption = {
   path: string;
   label: string;
   category: InvoiceFieldCategory;
+  documentLabel: string;
   description: string;
   searchText: string;
 };
@@ -97,11 +98,13 @@ const toBindingOption = (
 ): BindingOption | null => {
   const described = describeBindingOption(option);
   if (!described) return null;
-  const label = translate(designerFieldTranslationKey(option.path, 'label'), described.label, option.path);
+  const fallback = designerLabelFallback(described.label);
+  const label = translate(designerFieldTranslationKey(option.path, 'label'), fallback, option.path);
   const description = translate(designerFieldTranslationKey(option.path, 'description'), described.description, option.path);
   return {
     path: option.path,
     ...described,
+    documentLabel: label === fallback ? described.label : label,
     label,
     description,
     searchText: `${label} ${option.path} ${description} ${described.category}`.toLowerCase(),
@@ -283,10 +286,10 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
     const shouldSyncPlaceholder =
       currentPlaceholder.length === 0 || currentPlaceholder === autoPlaceholderLabel;
     if (shouldSyncPlaceholder) {
-      applyNormalized('metadata.placeholder', option.label, false);
+      applyNormalized('metadata.placeholder', option.documentLabel, false);
     }
     // Format, label and layer name follow the binding as one undo step (shared with the FIELDS tab).
-    rebindDataField(nodeId, option.path, option.label);
+    rebindDataField(nodeId, option.path, option.documentLabel);
     setQuery('');
   };
 
@@ -294,7 +297,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
 
   const currentLabel = normalizedBinding
     ? t(designerFieldTranslationKey(normalizedBinding, 'label'), {
-        defaultValue: resolveDocumentFieldLabel(normalizedBinding),
+        defaultValue: designerLabelFallback(resolveDocumentFieldLabel(normalizedBinding)),
       })
     : t('designer.inspector.binding.noFieldSelected', { defaultValue: 'No field selected' });
 
@@ -371,7 +374,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
           Object.entries(groupedOptions).map(([category, categoryOptions]) => (
             <div key={category} className="space-y-1">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {t(`designer.palette.fields.categories.${category.toLowerCase().replace(/\s+/g, '-')}`, { defaultValue: category })}
+                {t(`designer.palette.fields.categories.${category.toLowerCase().replace(/\s+/g, '-')}`, { defaultValue: designerLabelFallback(category) })}
               </p>
               {categoryOptions.map((option) => {
                 const selected = option.path === normalizedBinding;
@@ -681,7 +684,24 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
   );
   const translateOption = useCallback(
     (panel: DesignerInspectorPanel, field: DesignerInspectorField, optionValue: string, optionLabel: string) =>
-      t(`designer.schema.panels.${panel.id}.fields.${field.id}.options.${optionValue}`, { defaultValue: optionLabel }),
+      // A key cannot end in an empty segment, so the "unset" option is keyed as `default`.
+      t(`designer.schema.panels.${panel.id}.fields.${field.id}.options.${optionValue || 'default'}`, { defaultValue: optionLabel }),
+    [t],
+  );
+  const translateTooltip = useCallback(
+    (panel: DesignerInspectorPanel, field: DesignerInspectorField, optionValue: string, tooltip: string) =>
+      t(`designer.schema.panels.${panel.id}.fields.${field.id}.tooltips.${optionValue}`, { defaultValue: tooltip }),
+    [t],
+  );
+  const translatePlaceholder = useCallback(
+    (panel: DesignerInspectorPanel, field: Extract<DesignerInspectorField, { kind: 'string' | 'textarea' }>) =>
+      field.placeholder && field.placeholderIsText
+        ? t(`designer.schema.panels.${panel.id}.fields.${field.id}.placeholder`, {
+            defaultValue: field.placeholder,
+            // The text block's hint shows the token syntax itself.
+            binding: { path: '{{binding.path}}' },
+          })
+        : field.placeholder,
     [t],
   );
   const setNodeProp = useInvoiceDesignerStore((state) => state.setNodeProp);
@@ -820,7 +840,7 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
           <Input
             id={domId}
             value={valueAsString}
-            placeholder={examplePlaceholder(field.placeholder)}
+            placeholder={examplePlaceholder(translatePlaceholder(panel, field))}
             data-template-insert-target={field.enableExpressionInsert ? field.path : undefined}
             onChange={(event) => applyLive(field.path, event.target.value, normalizeStringLive)}
             onBlur={(event) => {
@@ -845,7 +865,7 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
             id={domId}
             className="w-full border border-slate-300 rounded-md px-2 py-1 text-sm"
             value={valueAsString}
-            placeholder={field.placeholder}
+            placeholder={translatePlaceholder(panel, field)}
             data-template-insert-target={field.enableExpressionInsert ? field.path : undefined}
             onChange={(event) => applyLive(field.path, event.target.value, normalizeStringLive)}
             onBlur={(event) => {
@@ -927,8 +947,9 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
             {field.options.map((option) => {
               const Icon = option.icon;
               const isSelected = option.value === valueAsString;
+              const optionLabel = translateOption(panel, field, option.value, option.label);
               return (
-                <Tooltip key={option.value} content={option.tooltip ?? option.label}>
+                <Tooltip key={option.value} content={option.tooltip ? translateTooltip(panel, field, option.value, option.tooltip) : optionLabel}>
                   <button
                     type="button"
                     onClick={() => setNodeProp(node.id, field.path, option.value, true)}
@@ -939,11 +960,11 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
                         : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
                     ].join(' ')}
                     aria-pressed={isSelected}
-                    aria-label={`${translateFieldLabel(panel, field)}: ${option.label}`}
+                    aria-label={`${translateFieldLabel(panel, field)}: ${optionLabel}`}
                     data-automation-id={`designer-inspector-icon-enum-${field.id}-${option.value}`}
                   >
                     <Icon className="h-4 w-4" aria-hidden />
-                    <span className="text-[10px] leading-none">{translateOption(panel, field, option.value, option.label)}</span>
+                    <span className="text-[10px] leading-none">{optionLabel}</span>
                   </button>
                 </Tooltip>
               );

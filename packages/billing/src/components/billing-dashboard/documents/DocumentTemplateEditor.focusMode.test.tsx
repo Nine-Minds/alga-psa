@@ -15,6 +15,11 @@ const preferences = vi.hoisted(() => ({
 }));
 const saveDocumentTemplateMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUser: (...args: unknown[]) => preferences.getCurrentUser(...args),
   getUserPreference: (...args: unknown[]) => preferences.getUserPreference(...args),

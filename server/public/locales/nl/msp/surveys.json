@@ -92,7 +92,6 @@
       },
       "actions": {
         "create": "Sjabloon maken",
-        "save": "Wijzigingen opslaan",
         "delete": "Sjabloon verwijderen"
       },
       "delete": {
@@ -176,7 +175,6 @@
       },
       "actions": {
         "create": "Trigger maken",
-        "save": "Wijzigingen opslaan",
         "delete": "Trigger verwijderen"
       },
       "noTemplates": "Maak een enquêtesjabloon voordat u triggers toevoegt.",
@@ -341,7 +339,7 @@
         "rating": "Beoordeling",
         "comment": "Opmerking",
         "ticket": "Ticket",
-        "subject": "Ticket / Project"
+        "subject": "Ticket / project"
       },
       "fallbacks": {
         "unknownClient": "Onbekende klant",
@@ -479,7 +477,7 @@
       "technician": "Technicus",
       "submitted": "Ingediend",
       "comment": "Opmerking",
-      "subject": "Ticket / Project",
+      "subject": "Ticket / project",
       "answers": "Antwoorden"
     },
     "metrics": {

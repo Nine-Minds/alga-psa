@@ -6,6 +6,7 @@ import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { Target, X } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type {
@@ -151,22 +152,23 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
 
   return (
     <div className="p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-          {t('marketing.campaigns.title', 'Campaigns')}
-        </h1>
-        <Button
-          id="marketing-campaigns-new"
-          type="button"
-          size="sm"
-          onClick={() => {
-            setDialogFor(null);
-            setDialogOpen(true);
-          }}
-        >
-          {t('marketing.campaigns.new', 'New campaign')}
-        </Button>
-      </div>
+      <PageHeader
+        className="mb-4"
+        title={t('marketing.campaigns.title', 'Campaigns')}
+        actions={
+          <Button
+            id="marketing-campaigns-new"
+            type="button"
+            size="sm"
+            onClick={() => {
+              setDialogFor(null);
+              setDialogOpen(true);
+            }}
+          >
+            {t('marketing.campaigns.new', 'New campaign')}
+          </Button>
+        }
+      />
 
       {items.length === 0 ? (
         <EmptyState

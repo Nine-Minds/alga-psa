@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     ...base.test,
     globalSetup: [],
+    exclude: [...(base.test?.exclude ?? []), '**/*.db.test.ts', '**/*.live.test.ts'],
     include: [
       'src/__tests__/marketing-worker-registration.test.ts',
       'src/__tests__/worker-registration.test.ts',
@@ -24,6 +25,7 @@ export default defineConfig({
       'src/__tests__/worker-queue-ownership.test.ts',
       'src/__tests__/worker-health.test.ts',
       'src/__tests__/worker.capabilityBoot.test.ts',
+      'src/__tests__/worker.scheduleStartup.test.ts',
       'src/__tests__/worker.billingCatalogLoader.test.ts',
       'src/__tests__/temporal-worker-shared-tenant-secrets.helm.test.ts',
       'src/__tests__/temporal-worker-direct-database.helm.test.ts',
@@ -62,6 +64,7 @@ export default defineConfig({
       'src/activities/__tests__/comment-recovery-forwarding.test.ts',
       'src/activities/__tests__/migration-apply-forwarding.test.ts',
       'src/activities/__tests__/customer-tracking-activities.test.ts',
+      'src/activities/__tests__/entra-sync-mapping-guard.test.ts',
       'src/activities/__tests__/entra-sync-record-tenant-result.test.ts',
       'src/activities/__tests__/email-activities-portal-status.test.ts',
       'src/activities/__tests__/portal-user-operations.test.ts',
@@ -80,6 +83,7 @@ export default defineConfig({
       'src/activities/__tests__/threecx-call-control-session.test.ts',
       'src/workflows/__tests__/marketing-fanout-workflow.test.ts',
       'src/workflows/__tests__/ninjaone-token-refresh-workflow.test.ts',
+      'src/workflows/__tests__/entra-directory-sync-workflows.test.ts',
       'src/workflows/__tests__/tenant-deletion-workflow.behavior.test.ts',
       'src/workflows/__tests__/threecx-call-control-workflow.test.ts',
       'src/db/__tests__/product-bootstrap-resolver.test.ts',

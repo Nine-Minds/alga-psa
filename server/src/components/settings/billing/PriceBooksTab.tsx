@@ -6,6 +6,7 @@ import { MoreVertical } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -196,12 +197,15 @@ export default function PriceBooksTab({
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">{t('priceBooks.description', { defaultValue: 'A price book is a named, dated set of catalog prices. The active one is the latest whose date has arrived.' })}</p>
-        <Button id="price-book-new-from-csv" onClick={() => setImportOpen(true)}>{t('priceBooks.actions.newFromCsv', { defaultValue: 'New price book from CSV' })}</Button>
-      </div>
+    <SettingsSection
+      wide
+      title={t('tabs.priceBooks', { defaultValue: 'Price books' })}
+      description={t('priceBooks.description', { defaultValue: 'A price book is a named, dated set of catalog prices. The active one is the latest whose date has arrived.' })}
+    >
       <DataTable id="price-books-table" data={books} columns={columns} pagination pageSize={10} />
+      <SettingsRow>
+        <Button id="price-book-new-from-csv" onClick={() => setImportOpen(true)}>{t('priceBooks.actions.newFromCsv', { defaultValue: 'New price book from CSV' })}</Button>
+      </SettingsRow>
       {/* Reload on close too: the upload creates the draft, so a dialog closed before Apply leaves one to list. */}
       <PriceBookImportDialog isOpen={importOpen} savedJobId={savedJobId} marketplaceSubscriptionsEnabled={marketplaceSubscriptionsEnabled} onClose={() => { setImportOpen(false); setSavedJobId(null); void load(); }} onApplied={() => void load()} />
 
@@ -264,6 +268,6 @@ export default function PriceBooksTab({
           </div>
         )}
       </Dialog>
-    </div>
+    </SettingsSection>
   );
 }

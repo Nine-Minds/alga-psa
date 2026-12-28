@@ -45,8 +45,15 @@ vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
   getPhaseById: async (_trx: unknown, _tenant: string, phaseId: string) => state.phases[phaseId] ?? null,
   getProjectStatusMapping: async (_trx: unknown, _tenant: string, mappingId: string) => state.mappings[mappingId] ?? null,
-  generateNextWbsCode: async () => '2.1',
 } }));
+vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', () => ({
+  moveProjectTaskToPhase: async (_trx: unknown, _tenant: string, _actor: unknown, move: { phaseId: string; statusMappingId: string }) => {
+    const data = { phase_id: move.phaseId, project_status_mapping_id: move.statusMappingId, wbs_code: '2.1' };
+    state.writes.push({ table: 'project_tasks', data });
+    Object.assign(state.task, data);
+    return { task: { ...state.task } };
+  },
+}));
 vi.mock('../models/projectTask', () => ({ default: {
   getTaskById: async () => ({ ...state.task }),
   getTaskTicketLinks: async () => [],
@@ -93,10 +100,10 @@ describe('cross-project task move authorization', () => {
     expect(state.task.phase_id).toBe('source-phase');
   });
 
-  it('moves the task and executes related link updates when both parents allow', async () => {
+  it('moves the task when both parents allow', async () => {
     const result = await moveTaskToPhase('task1', 'dest-phase', 'dest-map');
     expect(result).toMatchObject({ phase_id: 'dest-phase', project_status_mapping_id: 'dest-map', wbs_code: '2.1' });
     expect(state.task.phase_id).toBe('dest-phase');
-    expect(state.writes.map((write) => write.table)).toEqual(['project_tasks', 'project_ticket_links']);
+    expect(state.writes.map((write) => write.table)).toEqual(['project_tasks']);
   });
 });

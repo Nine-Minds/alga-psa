@@ -56,11 +56,11 @@ export const CLIENT_VALIDATION_MESSAGES_EN = {
     "tooLong": "City name must be 100 characters or less"
   },
   "stateProvince": {
-    "emoji": "State/Province cannot contain emojis",
-    "empty": "State/Province cannot be empty",
-    "invalidCharacters": "State/Province contains invalid characters",
-    "noLetters": "State/Province must contain letters",
-    "tooLong": "State/Province must be 100 characters or less"
+    "emoji": "State/province cannot contain emojis",
+    "empty": "State/province cannot be empty",
+    "invalidCharacters": "State/province contains invalid characters",
+    "noLetters": "State/province must contain letters",
+    "tooLong": "State/province must be 100 characters or less"
   },
   "postalCode": {
     "au": "Please enter a valid Australian postal code (e.g., 2000)",

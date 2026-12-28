@@ -128,7 +128,8 @@ describeDb('Marketplace evidence core S1 (T001, real PostgreSQL)', () => {
     const [completedMigrations] = (await admin.migrate.list()) as [Array<{ name: string }>, unknown];
     const newerMigrations = completedMigrations
       .map((m) => (typeof m === 'string' ? m : m.name))
-      .filter((name) => name > MIGRATION_FILENAME)
+      // Only marketplace migrations can depend on S1; unrelated ones may be irreversible.
+      .filter((name) => /^\d+_.*marketplace/.test(name) && name > MIGRATION_FILENAME)
       .sort()
       .reverse();
     try {
@@ -893,7 +894,8 @@ describeDb('Marketplace evidence core S1 (T001, real PostgreSQL)', () => {
     const [completedMigrations] = (await admin.migrate.list()) as [Array<{ name: string }>, unknown];
     const newerMigrations = completedMigrations
       .map((m) => (typeof m === 'string' ? m : m.name))
-      .filter((name) => name > MIGRATION_FILENAME)
+      // Only marketplace migrations can depend on S1; unrelated ones may be irreversible.
+      .filter((name) => /^\d+_.*marketplace/.test(name) && name > MIGRATION_FILENAME)
       .sort()
       .reverse();
     try {

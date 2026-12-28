@@ -256,8 +256,8 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               ? t('createMaintenanceScheduleDialog.actions.updating', { defaultValue: 'Updating...' })
               : t('createMaintenanceScheduleDialog.actions.creating', { defaultValue: 'Creating...' }))
           : (isEditing
-              ? t('createMaintenanceScheduleDialog.actions.update', { defaultValue: 'Update Schedule' })
-              : t('createMaintenanceScheduleDialog.actions.create', { defaultValue: 'Create Schedule' }))}
+              ? t('createMaintenanceScheduleDialog.actions.update', { defaultValue: 'Update schedule' })
+              : t('createMaintenanceScheduleDialog.actions.create', { defaultValue: 'Create schedule' }))}
       </Button>
     </div>
   );
@@ -267,8 +267,8 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
       isOpen={isOpen}
       onClose={handleClose}
       title={isEditing
-        ? t('createMaintenanceScheduleDialog.titles.edit', { defaultValue: 'Edit Maintenance Schedule' })
-        : t('createMaintenanceScheduleDialog.titles.create', { defaultValue: 'Schedule Maintenance' })}
+        ? t('createMaintenanceScheduleDialog.titles.edit', { defaultValue: 'Edit maintenance schedule' })
+        : t('createMaintenanceScheduleDialog.titles.create', { defaultValue: 'Schedule maintenance' })}
       id={isEditing ? 'edit-maintenance-schedule-dialog' : 'create-maintenance-schedule-dialog'}
       footer={footer}
     >
@@ -282,14 +282,14 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
 
           <div>
             <Label htmlFor="schedule-name">
-              {t('createMaintenanceScheduleDialog.fields.scheduleName', { defaultValue: 'Schedule Name *' })}
+              {t('createMaintenanceScheduleDialog.fields.scheduleName', { defaultValue: 'Schedule name *' })}
             </Label>
             <Input
               id="schedule-name"
               value={scheduleName}
               onChange={(e) => setScheduleName(e.target.value)}
               placeholder={t('createMaintenanceScheduleDialog.placeholders.scheduleName', {
-                defaultValue: 'e.g., Monthly Server Maintenance'
+                defaultValue: 'e.g., Monthly server maintenance'
               })}
               className="mt-1"
               required
@@ -315,7 +315,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
           <div>
             <Label htmlFor="maintenance-type">
               {t('createMaintenanceScheduleDialog.fields.maintenanceType', {
-                defaultValue: 'Maintenance Type *'
+                defaultValue: 'Maintenance type *'
               })}
             </Label>
             <CustomSelect
@@ -441,7 +441,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
           <div>
             <Label htmlFor="next-maintenance">
               {t('createMaintenanceScheduleDialog.fields.nextMaintenanceDate', {
-                defaultValue: 'Next Maintenance Date *'
+                defaultValue: 'Next maintenance date *'
               })}
             </Label>
             <DatePicker

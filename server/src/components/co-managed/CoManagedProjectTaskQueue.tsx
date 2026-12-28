@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { listCoManagedAssignedTasksAction, listCoManagedSharedProjectsAction } from '@/lib/actions/coManagedProjectTaskActions';
@@ -84,11 +85,10 @@ export default function CoManagedProjectTaskQueue() {
   ];
 
   return <div id="co-managed-shared-tasks" className="min-w-0 space-y-6">
-    <header>
-      <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.sharedTasks.heading', { defaultValue: 'Shared Tasks' })}</h1>
-      <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-        {t('coManaged.sharedTasks.description', { defaultValue: 'Tasks on projects your co-managed customers have shared with you.' })}</p>
-    </header>
+    <PageHeader
+      title={t('coManaged.sharedTasks.heading', { defaultValue: 'Shared tasks' })}
+      subtitle={t('coManaged.sharedTasks.description', { defaultValue: 'Tasks on projects your co-managed customers have shared with you.' })}
+    />
     {error && <Alert variant="destructive"><AlertDescription id="co-managed-shared-tasks-error">
       {t('coManaged.sharedTasks.loadError', { defaultValue: 'Could not load shared tasks.' })}</AlertDescription></Alert>}
     <section className="space-y-3">

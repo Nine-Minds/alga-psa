@@ -100,7 +100,7 @@ describe('ContractWizard pool configuration', () => {
     expect(await screen.findByText('Bucket pools for this line')).not.toBeNull();
     // The legacy per-service bucket-of-hours input no longer exists.
     expect(screen.queryByText('Set bucket of hours')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Add Pool' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add pool' }));
 
     // Fill the create form: 20 hours, 150 $/hr overage, member service svc-1 at 2x.
     // Locate inputs by their stable ids: the shared NumericInput/CurrencyInput

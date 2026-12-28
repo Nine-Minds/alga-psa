@@ -473,7 +473,7 @@ function RuleEditorDialog({
         {saving ? (
           <>
             <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-            {t("integrations.rmm.alertAutomation.actions.saving")}
+            {t("common:actions.saving")}
           </>
         ) : (
           <>
@@ -868,7 +868,7 @@ function WindowEditorDialog({
         {saving ? (
           <>
             <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-            {t("integrations.rmm.alertAutomation.actions.saving")}
+            {t("common:actions.saving")}
           </>
         ) : (
           <>
@@ -1889,7 +1889,7 @@ export function RmmAlertAutomationSettings({
               {savingPolling ? (
                 <>
                   <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                  {t("integrations.rmm.alertAutomation.actions.saving")}
+                  {t("common:actions.saving")}
                 </>
               ) : (
                 <>

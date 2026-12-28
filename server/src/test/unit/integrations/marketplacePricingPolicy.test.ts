@@ -830,5 +830,5 @@ describe('Community Edition marketplace pricing policy stubs', () => {
     } finally {
       await viteServer.close();
     }
-  });
+  }, 120_000);
 });

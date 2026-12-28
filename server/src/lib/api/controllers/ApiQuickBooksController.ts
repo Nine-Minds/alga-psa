@@ -68,9 +68,7 @@ import {
   ApiKeyServiceForApi 
 } from '../../services/apiKeyServiceForApi';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
 } from '../../db/db';
@@ -264,7 +262,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'connections_manage');
           
           const data = await this.validateData(apiRequest, qboOAuthRequestSchema);
@@ -298,7 +296,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'connections_manage');
           
           const data = await this.validateData(apiRequest, qboOAuthCallbackSchema);
@@ -336,7 +334,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'connections_manage');
           
           await this.qbService.disconnectQuickBooks(
@@ -370,7 +368,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const status = await this.qbService.getConnectionStatus(apiRequest.context!.tenant);
@@ -404,7 +402,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const data = await this.validateData(apiRequest, qboConnectionTestSchema);
@@ -436,7 +434,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'connections_manage');
           
           // TODO: Implement refreshOAuthTokens method in QuickBooksService
@@ -479,7 +477,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'exports_execute');
           
           const data = await this.validateData(apiRequest, customerSyncRequestSchema);
@@ -513,7 +511,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const validatedQuery = this.validateQuery(apiRequest, qboEntityFilterSchema);
@@ -555,7 +553,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'mappings_manage');
           
           const mappingId = await this.extractIdFromPath(apiRequest, 'mapping_id');
@@ -593,7 +591,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'exports_execute');
           
           const data = await this.validateData(apiRequest, invoiceExportRequestSchema);
@@ -627,7 +625,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'exports_execute');
           
           const data = await this.validateData(apiRequest, invoiceImportRequestSchema);
@@ -665,7 +663,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'exports_execute');
           
           const data = await this.validateData(apiRequest, paymentSyncRequestSchema);
@@ -702,7 +700,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const validatedQuery = this.validateQuery(apiRequest, qboEntityFilterSchema);
@@ -733,7 +731,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const url = new URL(req.url);
@@ -771,7 +769,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'mappings_manage');
           
           const data = await this.validateData(apiRequest, accountMappingRequestSchema);
@@ -802,7 +800,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const validatedQuery = this.validateQuery(apiRequest, qboEntityFilterSchema);
@@ -833,7 +831,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const url = new URL(req.url);
@@ -871,7 +869,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'mappings_manage');
           
           const data = await this.validateData(apiRequest, taxMappingRequestSchema);
@@ -906,7 +904,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           // Temporary stub while QuickBooksService method is not implemented
@@ -935,7 +933,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const validatedQuery = this.validateQuery(apiRequest, syncHistoryFilterSchema);
@@ -984,7 +982,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const syncId = await this.extractIdFromPath(apiRequest, 'sync_id');
@@ -1019,7 +1017,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'exports_execute');
           
           const syncId = await this.extractIdFromPath(apiRequest, 'sync_id');
@@ -1053,7 +1051,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'exports_execute');
           
           const syncId = await this.extractIdFromPath(apiRequest, 'sync_id');
@@ -1099,7 +1097,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'exports_execute');
           
           const data = await this.validateData(apiRequest, bulkSyncRequestSchema);
@@ -1130,7 +1128,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'exports_execute');
           
           // TODO: Implement executeFullSync method in QuickBooksService
@@ -1163,7 +1161,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const url = new URL(req.url);
@@ -1202,7 +1200,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'mappings_manage');
           
           const data = await this.validateData(apiRequest, mappingConfigRequestSchema);
@@ -1232,7 +1230,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const mappingId = await this.extractIdFromPath(apiRequest, 'mapping_id');
@@ -1272,7 +1270,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'mappings_manage');
           
           const mappingId = await this.extractIdFromPath(apiRequest, 'mapping_id');
@@ -1307,7 +1305,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'mappings_manage');
           
           const mappingId = await this.extractIdFromPath(apiRequest, 'mapping_id');
@@ -1340,7 +1338,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const result = await this.qbService.getIntegrationHealth(
@@ -1371,7 +1369,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           // TODO: Implement getHealthMonitoringConfig method in QuickBooksService
@@ -1400,7 +1398,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'connections_manage');
           
           const data = await this.validateData(apiRequest, healthMonitoringConfigSchema);
@@ -1437,7 +1435,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'connections_manage');
           
           // TODO: Implement runComprehensiveDiagnostics method in QuickBooksService
@@ -1484,7 +1482,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const validatedQuery = this.validateQuery(apiRequest, qboEntityFilterSchema);
@@ -1535,7 +1533,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const validatedQuery = this.validateQuery(apiRequest, qboEntityFilterSchema);
@@ -1592,7 +1590,7 @@ export class ApiQuickBooksController {
       try {
         const apiRequest = await this.authenticate(req);
         
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'catalog_read');
           
           const validatedQuery = this.validateQuery(apiRequest, qboEntityFilterSchema);

@@ -870,7 +870,7 @@ describe('MicrosoftIntegrationSettings contracts', () => {
     const displayNameInput = within(editDialog).getByDisplayValue('Primary Profile');
     await user.clear(displayNameInput);
     await user.type(displayNameInput, 'Primary Profile Updated');
-    await user.click(within(editDialog).getByRole('button', { name: 'Save Changes' }));
+    await user.click(within(editDialog).getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() => {
       expect(updateMicrosoftProfileMock).toHaveBeenCalledWith({

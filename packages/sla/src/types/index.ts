@@ -354,6 +354,8 @@ export interface SlaRecoveryTiming {
   totalPauseMinutes: number;
   pausedAt: string | null;
   responseCompleted: boolean;
+  /** Set for a clock taken up again without a timer: thresholds due by then were dealt with before it stopped. */
+  handledUntil?: string;
 }
 
 /**

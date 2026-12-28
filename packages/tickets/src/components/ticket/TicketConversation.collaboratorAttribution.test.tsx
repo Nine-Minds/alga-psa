@@ -198,13 +198,13 @@ describe('TicketConversation collaborator attribution', () => {
   it('updates the Entry conversation author when its live map refreshes', () => {
     const conversation = comment({ user_id: 'posting-user', author_type: 'internal' });
     const view = renderWith([conversation], {});
-    expect(screen.getByText('Unknown User')).toBeInTheDocument();
+    expect(screen.getByText('Unknown user')).toBeInTheDocument();
 
     view.rerender(conversationElement([conversation], {
       'posting-user': { user_id: 'posting-user', first_name: 'Ada', last_name: 'Technician', user_type: 'internal', avatarUrl: null },
     }));
 
     expect(screen.getByText('Ada Technician')).toBeInTheDocument();
-    expect(screen.queryByText('Unknown User')).not.toBeInTheDocument();
+    expect(screen.queryByText('Unknown user')).not.toBeInTheDocument();
   });
 });

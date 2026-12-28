@@ -40,10 +40,12 @@ import CustomTabs from '@alga-psa/ui/components/CustomTabs';
 import { useClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import type { ClientCoManagedSlots } from '../../context/ClientCrossFeatureContext';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader, type PrintableDetailField } from '@alga-psa/ui/components/PrintableDetailHeader';
-import { ArrowLeft, ClipboardPlus, ExternalLink, Merge, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { ClipboardPlus, ExternalLink, Merge, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { IInteraction } from '@alga-psa/types';
 import { useDrawer } from "@alga-psa/ui";
 import TimezonePicker from '@alga-psa/ui/components/TimezonePicker';
@@ -96,6 +98,7 @@ import { useCredentialsVaultTab } from './useCredentialsVaultTab';
 import { useClientEquipmentTab } from './useClientEquipmentTab';
 import { useClientAuditsTab } from './useClientAuditsTab';
 import { useClientServiceSummaryTab } from './useClientServiceSummaryTab';
+import { clientDependencyLabel } from './clientDependencyLabel';
 
 // Code-split everything that does not render on the command-center landing:
 // focus-view tabs and dialogs load on first use instead of in the initial chunk.
@@ -104,6 +107,7 @@ const dynamicFallback = (minHeightClass: string) => () => (
 );
 const TabFallback = dynamicFallback('h-40');
 const ClientContactsList = dynamic(() => import('../contacts/ClientContactsList'), { loading: TabFallback });
+const ClientContactGroupsTab = dynamic(() => import('./contact-groups/ClientContactGroupsTab'), { loading: TabFallback });
 const BillingConfiguration = dynamic(() => import('./BillingConfiguration'), { loading: TabFallback });
 const ClientChecklistsTab = dynamic(() => import('./ClientChecklistsTab'), { loading: TabFallback });
 const InteractionsFeed = dynamic(() => import('../interactions/InteractionsFeed'), { loading: TabFallback });
@@ -243,14 +247,6 @@ interface ClientDetailsProps {
   initialSoftware?: Promise<any>;
 }
 
-const mapInboundDestinationOptions = (rows: any[]): SelectOption[] =>
-  rows.map((row: any) => ({
-    value: row.id,
-    label: row.is_active
-      ? `${row.display_name} (${row.short_name})`
-      : `${row.display_name} (${row.short_name}) [inactive]`,
-  })) as SelectOption[];
-
 /**
  * Mounted only while the Tickets tab content is rendered; triggers the lazy
  * ticket form options fetch the first time it is shown.
@@ -319,6 +315,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     ...client,
     client_type: client.client_type || 'company',
   }));
+  useRecordCrumb(editedClient.client_name);
   // `client` is a prop and does not advance after this component saves. Keep
   // the comparison baseline current so a later save is compared to last save.
   const savedClientRef = useRef(client);
@@ -332,9 +329,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const [interactions, setInteractions] = useState<IInteraction[]>([]);
   // Full-page landing renders the command center, which needs none of the legacy
   // tab data. That data loads lazily when the relevant focus view mounts; drawer
-  // and quick view render tabs directly, so they keep loading on mount.
+  // and quick view render tabs directly. Quick view always shows Details.
   const commandCenterMode = !isInDrawer && !quickView;
-  const [detailsRequested, setDetailsRequested] = useState(!commandCenterMode);
+  const [detailsRequested, setDetailsRequested] = useState(quickView);
+  const shouldLoadDetails = quickView || detailsRequested;
   const [documentsRequested, setDocumentsRequested] = useState(!commandCenterMode);
   const [contactsRequested, setContactsRequested] = useState(false);
   const [lazyContacts, setLazyContacts] = useState<IContact[] | null>(null);
@@ -509,7 +507,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           return;
         }
 
-        setEntraSyncStatus(formatEntraRunStatusLabel(nextStatus));
+        setEntraSyncStatus(formatEntraRunStatusLabel(nextStatus, t));
         if (isTerminalEntraRunStatus(nextStatus)) {
           setEntraSyncRunId(null);
         }
@@ -527,29 +525,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [entraSyncRunId, fetchEntraSyncRunStatus]);
+  }, [entraSyncRunId, fetchEntraSyncRunStatus, t]);
 
   const localizeClientDeleteValidation = useCallback((result: DeletionValidationResult): DeletionValidationResult => {
     const hasClientOnlyAlternative = result.alternatives.some((alternative) => alternative.action === 'deactivate_client_only');
-    const dependencyLabel = (type: string, count: number, fallback: string) => {
-      const dependencyKeys: Record<string, [string, string, string, string]> = {
-        contact: ['clientsPage.dependency.contact', 'contact', 'clientsPage.dependency.contacts', 'contacts'],
-        ticket: ['clientsPage.dependency.ticket', 'ticket', 'clientsPage.dependency.tickets', 'tickets'],
-        project: ['clientsPage.dependency.project', 'project', 'clientsPage.dependency.projects', 'projects'],
-        invoice: ['clientsPage.dependency.invoice', 'invoice', 'clientsPage.dependency.invoices', 'invoices'],
-        document: ['clientsPage.dependency.document', 'document', 'clientsPage.dependency.documents', 'documents'],
-        interaction: ['clientsPage.dependency.interaction', 'interaction', 'clientsPage.dependency.interactions', 'interactions'],
-        asset: ['clientsPage.dependency.asset', 'asset', 'clientsPage.dependency.assets', 'assets'],
-        usage: ['clientsPage.dependency.serviceUsageRecord', 'service usage record', 'clientsPage.dependency.serviceUsageRecords', 'service usage records'],
-        bucket_usage: ['clientsPage.dependency.bucketUsageRecord', 'bucket usage record', 'clientsPage.dependency.bucketUsageRecords', 'bucket usage records'],
-      };
-      const keys = dependencyKeys[type];
-      if (!keys) return fallback;
-      const [singularKey, singularDefault, pluralKey, pluralDefault] = keys;
-      return count === 1
-        ? t(singularKey, { defaultValue: singularDefault })
-        : t(pluralKey, { defaultValue: pluralDefault });
-    };
 
     const message = (() => {
       if (result.code === 'DEPENDENCIES_EXIST') {
@@ -557,7 +536,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
       if (result.code === 'IS_DEFAULT') {
         return t('clientsPage.defaultClientDeleteError', {
-          defaultValue: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+          defaultValue: 'Cannot delete the default client. Please set another client as default in General settings first.',
         });
       }
       if (result.code === 'NOT_FOUND') {
@@ -576,13 +555,13 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       message,
       dependencies: result.dependencies.map((dependency) => ({
         ...dependency,
-        label: dependencyLabel(dependency.type, dependency.count, dependency.label),
+        label: clientDependencyLabel(dependency.type, dependency.count, dependency.label, t),
       })),
       alternatives: result.alternatives.map((alternative) => {
         if (alternative.action === 'deactivate_client_only') {
           return {
             ...alternative,
-            label: t('clientDetails.clientOnly', { defaultValue: 'Client Only' }),
+            label: t('clientDetails.clientOnly', { defaultValue: 'Client only' }),
             description: t('clientDetails.deactivateClientOnlyDescription', {
               defaultValue: 'Deactivate the client but leave its contacts active.',
             }),
@@ -593,8 +572,8 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           return {
             ...alternative,
             label: hasClientOnlyAlternative
-              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & Contacts' })
-              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as Inactive' }),
+              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & contacts' })
+              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as inactive' }),
             description: t('clientDetails.deactivateClientDescription', {
               defaultValue: 'Deactivates the record without deleting its data.',
             }),
@@ -681,7 +660,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       const result = await markClientInactiveWithContacts(editedClient.client_id, true);
 
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to mark client as inactive'));
+        handleError(new Error(result.message || t('clientsPage.markInactiveFailed', { defaultValue: 'Failed to mark client as inactive' })));
         resetDeleteState();
         return;
       }
@@ -704,7 +683,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       resetDeleteState();
       router.refresh();
     } catch (error: any) {
-      handleError(error, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(error, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
       resetDeleteState();
     }
   };
@@ -716,7 +697,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       const result = await markClientInactiveWithContacts(editedClient.client_id, false);
 
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to mark client as inactive'));
+        handleError(new Error(result.message || t('clientsPage.markInactiveFailed', { defaultValue: 'Failed to mark client as inactive' })));
         resetDeleteState();
         return;
       }
@@ -731,7 +712,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       resetDeleteState();
       router.refresh();
     } catch (error: any) {
-      handleError(error, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(error, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
       resetDeleteState();
     }
   };
@@ -751,7 +734,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         const result = await markClientInactiveWithContacts(editedClient.client_id, false);
 
         if (!result.success) {
-          handleError(new Error(result.message || 'Failed to mark client as inactive'));
+          handleError(new Error(result.message || t('clientsPage.markInactiveFailed', { defaultValue: 'Failed to mark client as inactive' })));
           return;
         }
 
@@ -763,7 +746,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         router.refresh();
       }
     } catch (error: any) {
-      handleError(error, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(error, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
     }
   };
 
@@ -782,7 +767,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         const result = await markClientActiveWithContacts(editedClient.client_id, false);
 
         if (!result.success) {
-          handleError(new Error(result.message || 'Failed to reactivate client'));
+          handleError(new Error(result.message || t('clientsPage.reactivateFailed', { defaultValue: 'Failed to reactivate client' })));
           return;
         }
 
@@ -794,7 +779,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         router.refresh();
       }
     } catch (error: any) {
-      handleError(error, 'An error occurred while reactivating the client. Please try again.');
+      handleError(error, t('clientDetails.reactivateError', {
+        defaultValue: 'An error occurred while reactivating the client. Please try again.',
+      }));
     }
   };
 
@@ -804,7 +791,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       const result = await markClientActiveWithContacts(editedClient.client_id, reactivateContacts);
 
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to reactivate client'));
+        handleError(new Error(result.message || t('clientsPage.reactivateFailed', { defaultValue: 'Failed to reactivate client' })));
         setIsReactivateDialogOpen(false);
         return;
       }
@@ -827,7 +814,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       setIsReactivateDialogOpen(false);
       router.refresh();
     } catch (error: any) {
-      handleError(error, 'An error occurred while reactivating the client. Please try again.');
+      handleError(error, t('clientDetails.reactivateError', {
+        defaultValue: 'An error occurred while reactivating the client. Please try again.',
+      }));
     }
   };
 
@@ -842,7 +831,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       const result = await markClientInactiveWithContacts(editedClient.client_id, deactivateContacts);
 
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to deactivate client'));
+        handleError(new Error(result.message || t('clientsPage.deactivateFailed', { defaultValue: 'Failed to deactivate client' })));
         setIsDeactivateDialogOpen(false);
         return;
       }
@@ -865,7 +854,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       setIsDeactivateDialogOpen(false);
       router.refresh();
     } catch (error: any) {
-      handleError(error, 'An error occurred while deactivating the client. Please try again.');
+      handleError(error, t('clientDetails.deactivateError', {
+        defaultValue: 'An error occurred while deactivating the client. Please try again.',
+      }));
     }
   };
 
@@ -946,7 +937,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   // Fetch MSP users once or when needed
   useEffect(() => {
     const fetchAllUsers = async () => {
-      if (!detailsRequested || internalUsers.length > 0) return;
+      if (!shouldLoadDetails || internalUsers.length > 0) return;
       setIsLoadingUsers(true);
       try {
         const users = await getAllUsersBasicAsync();
@@ -958,7 +949,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchAllUsers();
-  }, [internalUsers.length, detailsRequested]);
+  }, [internalUsers.length, shouldLoadDetails]);
 
   // Ticket form options are loaded lazily by the Tickets tab (see ClientTicketsTabContent),
   // not on mount.
@@ -986,7 +977,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
 
   // Fetch tags when component mounts
   useEffect(() => {
-    if (!detailsRequested) return;
+    if (!shouldLoadDetails) return;
     const fetchTags = async () => {
       try {
         const clientTags = await findTagsByEntityId(client.client_id, 'client');
@@ -1001,12 +992,12 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchTags();
-  }, [client.client_id, detailsRequested]);
+  }, [client.client_id, shouldLoadDetails]);
 
   // Fetch SLA policies
   useEffect(() => {
     const fetchSlaPolicies = async () => {
-      if (!detailsRequested || slaPolicies.length > 0) return;
+      if (!shouldLoadDetails || slaPolicies.length > 0) return;
       setIsLoadingSlaPolicies(true);
       try {
         const policies = await getSlaPolicies();
@@ -1018,7 +1009,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchSlaPolicies();
-  }, [slaPolicies.length, detailsRequested]);
+  }, [slaPolicies.length, shouldLoadDetails]);
 
   const handleFieldChange = async (field: string, value: string | boolean | null) => {
     // Check if client is being deactivated (is_inactive changing from false to true)
@@ -1237,7 +1228,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       // Prefer workflowId because the upstream `runId` here is Temporal's
       // firstExecutionRunId, which has no row in entra_sync_runs — polling it
       // would never reach a terminal state.
-      const syncState = resolveEntraClientSyncStartState(result.data?.workflowId || result.data?.runId);
+      const syncState = resolveEntraClientSyncStartState(result.data?.workflowId || result.data?.runId, t);
       if (syncState.shouldPoll && syncState.runId) {
         setEntraSyncRunId(syncState.runId);
         setEntraSyncStatus(syncState.statusMessage);
@@ -1421,13 +1412,24 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   );
   const [inboundDomainDraft, setInboundDomainDraft] = useState('');
   const [isInboundDomainBusy, setIsInboundDomainBusy] = useState(false);
-  const [inboundDestinationOptions, setInboundDestinationOptions] = useState<SelectOption[]>(
-    []
+  const [inboundDestinations, setInboundDestinations] = useState<any[]>([]);
+  const inboundDestinationOptions = useMemo<SelectOption[]>(
+    () => inboundDestinations.map((row) => ({
+      value: row.id,
+      label: row.is_active
+        ? `${row.display_name} (${row.short_name})`
+        : t('clientDetails.inboundDestinationInactive', {
+            name: row.display_name,
+            shortName: row.short_name,
+            defaultValue: '{{name}} ({{shortName}}) [inactive]',
+          }),
+    })),
+    [inboundDestinations, t]
   );
   const [isInboundDestinationOptionsLoading, setIsInboundDestinationOptionsLoading] = useState(commandCenterMode);
 
   useEffect(() => {
-    if (!detailsRequested) return;
+    if (!shouldLoadDetails) return;
     let cancelled = false;
     (async () => {
       try {
@@ -1446,10 +1448,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient.client_id, detailsRequested]);
+  }, [editedClient.client_id, shouldLoadDetails]);
 
   useEffect(() => {
-    if (!detailsRequested) return;
+    if (!shouldLoadDetails) return;
     let cancelled = false;
     (async () => {
       setIsInboundDestinationOptionsLoading(true);
@@ -1458,14 +1460,14 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         if (cancelled) return;
         if (isClientActionError(rows)) {
           console.error('Failed to load inbound ticket destination options:', getErrorMessage(rows));
-          setInboundDestinationOptions([]);
+          setInboundDestinations([]);
           return;
         }
-        setInboundDestinationOptions(mapInboundDestinationOptions(rows ?? []));
+        setInboundDestinations(rows ?? []);
       } catch (error) {
         if (cancelled) return;
         console.error('Failed to load inbound ticket destination options:', error);
-        setInboundDestinationOptions([]);
+        setInboundDestinations([]);
       } finally {
         if (!cancelled) {
           setIsInboundDestinationOptionsLoading(false);
@@ -1475,7 +1477,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [detailsRequested]);
+  }, [shouldLoadDetails]);
 
   const normalizeInboundDomain = useCallback((raw: string) => {
     const trimmed = (raw ?? '').trim().toLowerCase();
@@ -1548,7 +1550,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const [isAliasBusy, setIsAliasBusy] = useState(false);
 
   useEffect(() => {
-    if (!detailsRequested) return;
+    if (!shouldLoadDetails) return;
     let cancelled = false;
     (async () => {
       try {
@@ -1567,7 +1569,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient.client_id, detailsRequested]);
+  }, [editedClient.client_id, shouldLoadDetails]);
 
   const handleAddClientNameAlias = useCallback(async () => {
     const alias = aliasDraft.replace(/\s+/g, ' ').trim();
@@ -1787,7 +1789,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     },
     {
       id: 'billing-dashboard',
-      label: t('clientDetails.billingDashboard', { defaultValue: 'Billing Dashboard' }),
+      label: t('clientDetails.billingDashboard', { defaultValue: 'Billing dashboard' }),
       content: (
         <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm space-y-6">
           <ClientContractLineDashboard clientId={client.client_id} />
@@ -1801,7 +1803,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     ...(marketplaceSubscriptionsEnabled && shouldRenderPsaOnlyClientSurfaces && renderClientMarketplaceAllocations
       ? [{
           id: 'marketplace-allocations',
-          label: t('clientDetails.marketplaceAllocations', { defaultValue: 'Subscriptions & Allocations' }),
+          label: t('clientDetails.marketplaceAllocations', { defaultValue: 'Subscriptions & allocations' }),
           content: (
             <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
               {renderClientMarketplaceAllocations({ clientId: client.client_id })}
@@ -1818,6 +1820,15 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             clientId={client.client_id}
             client={client}
           />
+        </div>
+      )
+    },
+    {
+      id: 'contact-groups',
+      label: t('clientDetails.contactGroupsTab', { defaultValue: 'Contact groups' }),
+      content: (
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+          <ClientContactGroupsTab clientId={client.client_id} />
         </div>
       )
     },
@@ -1854,7 +1865,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     },
     {
       id: 'tax-settings',
-      label: t('clientDetails.taxSettings', { defaultValue: 'Tax Settings' }),
+      label: t('clientDetails.taxSettings', { defaultValue: 'Tax settings' }),
       content: (
         <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <Suspense fallback={<div>{t('clientDetails.loadingTaxSettings', { defaultValue: 'Loading tax settings...' })}</div>}>
@@ -1865,7 +1876,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     },
     {
       id: 'additional-info',
-      label: t('clientDetails.additionalInfo', { defaultValue: 'Additional Info' }),
+      label: t('clientDetails.additionalInfo', { defaultValue: 'Additional info' }),
       content: (
         <div className="space-y-6 bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <div className="grid grid-cols-2 gap-4">
@@ -1893,20 +1904,20 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               />
             </FieldContainer>
             <TextDetailItem
-              label="Tax ID"
+              label={t('clientDetails.taxId', { defaultValue: 'Tax ID' })}
               value={editedClient.tax_id_number ?? ""}
               onEdit={(value) => handleFieldChange('tax_id_number', value)}
               automationId="tax-id-field"
             />
             <TextDetailItem
-              label={t('clientDetails.paymentTerms', { defaultValue: 'Payment Terms' })}
+              label={t('clientDetails.paymentTerms', { defaultValue: 'Payment terms' })}
               value={editedClient.properties?.payment_terms ?? ""}
               onEdit={(value) => handleFieldChange('properties.payment_terms', value)}
               automationId="payment-terms-field"
             />
             <div className="space-y-2" data-automation-id="parent-client-field">
               <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
-                {t('clientDetails.parentClient', { defaultValue: 'Parent Client' })}
+                {t('clientDetails.parentClient', { defaultValue: 'Parent client' })}
               </label>
               <div className="flex items-center gap-2">
                 <ClientPicker
@@ -1982,15 +1993,13 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                 {t('clientDetails.requiredFields', { defaultValue: 'Please fill in all required fields' })}
               </span>
             )}
-            <Button
-              id="save-additional-info-btn"
-              onClick={handleSave}
-              disabled={isSaving}
-            >
-              {isSaving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('clientDetails.saveChanges', { defaultValue: 'Save' })}
-            </Button>
+            <FormActions
+              id="client-additional-info"
+              saveId="save-additional-info-btn"
+              mode="edit"
+              isSaving={isSaving}
+              onSave={handleSave}
+            />
           </DrawerFooter>
         </div>
       )
@@ -2143,46 +2152,31 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const renderClientBody = (coManagedSlots: ClientCoManagedSlots | null) => {
     const clientTabs = coManagedSlots?.tab ? [...tabContent, coManagedSlots.tab] : tabContent;
     return (
-    <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client Details' })}>
+    <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client details' })}>
       <div className="mb-4 pt-1 flex flex-col gap-2.5">
-        {(!quickView || isInDrawer) && (
-          <div
-            className={`flex items-center justify-between gap-2 ${isInDrawer ? 'mr-8' : ''}`}
-            data-print-hide
-          >
-            {!quickView ? (
-              <div className="-ml-2 shrink-0">
-                <BackNav href="/msp/clients" variant="ghost" size="sm">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {isInDrawer
-                      ? t('common.actions.back', { defaultValue: 'Back' })
-                      : t('clientDetails.backToClients', { defaultValue: 'Back to Clients' })}
-                  </span>
-                </BackNav>
-              </div>
-            ) : (
-              <div />
-            )}
-
-            {isInDrawer && (
-              <Button
-                id={`${id}-open-in-new-tab-button`}
-                onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
-                variant="soft"
-                size="sm"
-                className="gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
-              </Button>
-            )}
+        {isInDrawer && (
+          <div className="mr-8 flex justify-end" data-print-hide>
+            <Button
+              id={`${id}-open-in-new-tab-button`}
+              onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
+              variant="soft"
+              size="sm"
+              className="gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
+            </Button>
           </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           {/* Logo Display and Edit Container */}
           <div className="flex items-center gap-3 min-w-[min(100%,18rem)] flex-1">
+            {!quickView && (
+              <div className="shrink-0" data-print-hide>
+                <BackNav href="/msp/clients" backTo={isInDrawer ? 'previous' : 'clients'} />
+              </div>
+            )}
             <div className="flex items-center shrink-0">
               <EntityImageUpload
                 entityType="client"
@@ -2217,7 +2211,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
 
             <div
               aria-hidden="true"
-              className="h-8 w-px shrink-0 bg-[rgb(var(--color-border-200))]"
+              className="h-control w-px shrink-0 bg-[rgb(var(--color-border-200))]"
             />
 
             <div className="flex items-center gap-2.5 min-w-0">
@@ -2259,7 +2253,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                     className={`h-4 w-4 shrink-0 ${isSyncingEntra ? 'animate-spin' : ''}`}
                     aria-hidden="true"
                   />
-                  {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra Now' })}
+                  {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra now' })}
                 </Button>
               )}
               {submitServiceRequestHref && (
@@ -2336,7 +2330,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             ].filter(Boolean).join(' — ')}
             fields={[
               {
-                label: t('clientDetails.fields.accountManager', { defaultValue: 'Account Manager' }),
+                label: t('clientDetails.fields.accountManager', { defaultValue: 'Account manager' }),
                 value: editedClient.account_manager_full_name,
               },
               {
@@ -2435,7 +2429,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             setIsLocationsDialogOpen(false);
             setLocationsRefreshKey(prev => prev + 1);
           }}
-          title={t('clientDetails.manageLocations', { defaultValue: 'Manage Locations' })}
+          title={t('clientDetails.manageLocations', { defaultValue: 'Manage locations' })}
         >
           <DialogContent className="max-w-4xl">
             <ClientLocations
@@ -2465,7 +2459,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           isOpen={isDeactivateDialogOpen}
           onClose={handleCancelDeactivation}
           onConfirm={() => handleDeactivateClient(true)}
-          title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate Client' })}
+          title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate client' })}
           message={
             <div className="space-y-3">
               <p>
@@ -2496,10 +2490,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </p>
             </div>
           }
-          confirmLabel={t('clientDetails.clientAndContacts', { defaultValue: 'Client & Contacts' })}
+          confirmLabel={t('clientDetails.clientAndContacts', { defaultValue: 'Client & contacts' })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
           onCancel={() => handleDeactivateClient(false)}
-          thirdButtonLabel={t('clientDetails.clientOnly', { defaultValue: 'Client Only' })}
+          thirdButtonLabel={t('clientDetails.clientOnly', { defaultValue: 'Client only' })}
           isConfirming={false}
         />
 
@@ -2509,7 +2503,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           isOpen={isReactivateDialogOpen}
           onClose={handleCancelReactivation}
           onConfirm={() => handleReactivateClient(true)}
-          title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate Client' })}
+          title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate client' })}
           message={
             <div className="space-y-3">
               <p>
@@ -2535,10 +2529,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               )}
             </div>
           }
-          confirmLabel={t('clientDetails.clientAndContacts', { defaultValue: 'Client & Contacts' })}
+          confirmLabel={t('clientDetails.clientAndContacts', { defaultValue: 'Client & contacts' })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
           onCancel={() => handleReactivateClient(false)}
-          thirdButtonLabel={t('clientDetails.clientOnly', { defaultValue: 'Client Only' })}
+          thirdButtonLabel={t('clientDetails.clientOnly', { defaultValue: 'Client only' })}
           isConfirming={false}
         />
       </div>

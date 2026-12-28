@@ -355,8 +355,8 @@ describe('AssetDashboardClient custom types (T314)', () => {
       expect(table.textContent).toContain('Door Access System');
     });
     expect(table.textContent).toContain('Workstation');
-    // Unknown slug keeps the historical title-cased fallback.
-    expect(table.textContent).toContain('Mystery Thing');
+    // Unknown slugs use sentence case.
+    expect(table.textContent).toContain('Mystery thing');
     expect(table.textContent).not.toContain('door_access');
     // Custom registry icon renders in the type cell.
     expect(screen.getAllByTestId('custom-type-icon').length).toBeGreaterThan(0);

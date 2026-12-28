@@ -13,6 +13,7 @@ import DocumentsPagination from './DocumentsPagination';
 import { DocumentsGridSkeleton } from './DocumentsPageSkeleton';
 import { DocumentCredentialsSection } from './DocumentCredentialsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import Drawer from '@alga-psa/ui/components/Drawer';
@@ -66,6 +67,9 @@ import { getProductImage, setProductImage, type ProductImageState } from '../act
 import { syncCollabSnapshot } from '../actions/collaborativeEditingActions';
 import { DocumentEditor } from './DocumentEditor';
 import { DocumentViewer } from './DocumentViewer';
+
+// Stored as the document's name when the field is left blank, so it is not translated.
+const UNTITLED_DOCUMENT_NAME = 'Untitled Document';
 
 const DEFAULT_BLOCKS: PartialBlock[] = [{
   type: "paragraph",
@@ -624,10 +628,10 @@ const Documents = ({
   // Page size options for grid view (list view uses DataTable defaults)
   const gridPageSizeOptions = useMemo(
     () => [
-      { value: '9', label: tDoc('pagination.perPage', { count: 9, defaultValue: '9 per page' }) },
-      { value: '18', label: tDoc('pagination.perPage', { count: 18, defaultValue: '18 per page' }) },
-      { value: '27', label: tDoc('pagination.perPage', { count: 27, defaultValue: '27 per page' }) },
-      { value: '36', label: tDoc('pagination.perPage', { count: 36, defaultValue: '36 per page' }) }
+      { value: '9', label: tDoc('pagination.perPage', { count: 9, defaultValue: '{{count}} per page' }) },
+      { value: '18', label: tDoc('pagination.perPage', { count: 18, defaultValue: '{{count}} per page' }) },
+      { value: '27', label: tDoc('pagination.perPage', { count: 27, defaultValue: '{{count}} per page' }) },
+      { value: '36', label: tDoc('pagination.perPage', { count: 36, defaultValue: '{{count}} per page' }) }
     ],
     [t]
   );
@@ -784,7 +788,7 @@ const Documents = ({
     setDocumentFolderPath(folderPath);
     setShowDocumentFolderModal(false);
 
-    const initialName = newDocumentName.trim() || tDoc('untitledDocument', 'Untitled Document');
+    const initialName = newDocumentName.trim() || UNTITLED_DOCUMENT_NAME;
     const emptyDoc = { type: 'doc', content: [{ type: 'paragraph' }] };
 
     try {
@@ -1067,7 +1071,7 @@ const Documents = ({
 
       // For new documents or when the name changed, update the document name
       const finalName = wasCreatingNew
-        ? (newDocumentName.trim() || tDoc('untitledDocument', 'Untitled Document'))
+        ? (newDocumentName.trim() || UNTITLED_DOCUMENT_NAME)
         : documentName;
 
       const result = await syncCollabSnapshot(selectedDocument.document_id);
@@ -1134,7 +1138,7 @@ const Documents = ({
       const wasCreatingNew = isCreatingNew;
 
       const finalName = wasCreatingNew
-        ? (newDocumentName.trim() || tDoc('untitledDocument', 'Untitled Document'))
+        ? (newDocumentName.trim() || UNTITLED_DOCUMENT_NAME)
         : documentName;
 
       const content = fallbackEditorRef.current?.getJSON()
@@ -1310,7 +1314,7 @@ const Documents = ({
         await handleDocumentClickRef.current(result as IDocument);
       } catch (err) {
         if (!cancelled) {
-          handleError(err, 'Failed to open document');
+          handleError(err, tDoc('messages.openFailed', 'Failed to open document'));
         }
       } finally {
         if (!cancelled) {
@@ -1472,7 +1476,7 @@ const Documents = ({
     <div className="flex flex-col h-full">
       <div className="flex justify-between items-center mb-4 pb-4">
         <h2 className="text-lg font-semibold">
-          {isCreatingNew ? tDoc('newDocument', 'Add document') : (isEditModeInDrawer ? tDoc('editDocument', 'Edit Document') : tDoc('viewDocument', 'View Document'))}
+          {isCreatingNew ? tDoc('newDocument', 'Add document') : (isEditModeInDrawer ? tDoc('editDocument', 'Edit document') : tDoc('viewDocument', 'View document'))}
         </h2>
         <div className="flex items-center space-x-2">
           {selectedDocument &&
@@ -1583,7 +1587,7 @@ const Documents = ({
           <Input
             id={`${id}-document-name`}
             type="text"
-            placeholder={tDoc('untitledDocument', 'Untitled Document')}
+            placeholder={tDoc('untitledDocument', 'Untitled document')}
             value={isCreatingNew ? newDocumentName : documentName}
             onChange={(e) => {
               if (isCreatingNew || isEditModeInDrawer) {
@@ -1657,26 +1661,24 @@ const Documents = ({
           </div>
         </div>
 
-        <div className="flex justify-end space-x-2">
-          <Button
-            id={`${id}-cancel-btn`}
-            onClick={handleDrawerClose}
-            variant="outline"
-          >
-            {tDoc('actions.cancel', 'Cancel')}
-          </Button>
-          {(isCreatingNew || isEditModeInDrawer) && (
-            <Button
-              id={`${id}-save-btn`}
-              onClick={getSaveHandler()}
-              disabled={isSaveDisabled}
-              variant="default"
-              className={isCreatingNew && !newDocumentName.trim() ? 'opacity-50' : ''}
-            >
-              {isSaving ? tDoc('actions.saving', 'Saving...') : tDoc('actions.save', 'Save')}
+        {isCreatingNew || isEditModeInDrawer ? (
+          <FormActions
+            id={id}
+            cancelId={`${id}-cancel-btn`}
+            saveId={`${id}-save-btn`}
+            mode={isCreatingNew ? 'create' : 'edit'}
+            isSaving={isSaving}
+            saveDisabled={isSaveDisabled}
+            onCancel={handleDrawerClose}
+            onSave={getSaveHandler()}
+          />
+        ) : (
+          <div className="flex justify-end">
+            <Button id={`${id}-cancel-btn`} onClick={handleDrawerClose} variant="outline">
+              {tDoc('actions.cancel', 'Cancel')}
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1741,7 +1743,7 @@ const Documents = ({
           isOpen={showUnsavedChangesDialog}
           onClose={() => setShowUnsavedChangesDialog(false)}
           onConfirm={executeDrawerClose}
-          title={tDoc('unsavedChanges.title', 'Unsaved Changes')}
+          title={tDoc('unsavedChanges.title', 'Unsaved changes')}
           message={tDoc('unsavedChanges.message', 'Are you sure you want to cancel? Any unsaved changes will be lost.')}
           confirmLabel={tDoc('unsavedChanges.confirm', 'Discard changes')}
           cancelLabel={tDoc('unsavedChanges.cancel', 'Continue editing')}
@@ -1788,7 +1790,7 @@ const Documents = ({
                 onClick={() => setShowFolderManager(true)}
               >
                 <FolderPlus className="w-4 h-4 mr-2" />
-                {tDoc('folderSelector.newFolderButton', 'New Folder')}
+                {tDoc('folderSelector.newFolderButton', 'New folder')}
               </Button>
             </div>
 
@@ -1893,21 +1895,21 @@ const Documents = ({
                         ...(!entityId && !entityType
                           ? [{
                               id: 'move',
-                              label: tDoc('bulkActions.moveToFolder', 'Move to Folder'),
+                              label: tDoc('bulkActions.moveToFolder', 'Move to folder'),
                               icon: <FolderInput className="w-4 h-4" />,
                               onClick: () => setShowBulkMoveFolderModal(true),
                             }]
                           : []),
                         {
                           id: 'delete',
-                          label: tDoc('bulkActions.deleteSelected', 'Delete Selected'),
+                          label: tDoc('bulkActions.deleteSelected', 'Delete selected'),
                           icon: <Trash2 className="w-4 h-4" />,
                           onClick: () => { void handleBulkDelete(); },
                           destructive: true,
                         },
                       ]}
                       onClear={() => setSelectedDocumentsForMove(new Set())}
-                      clearLabel={tDoc('bulkActions.clearSelection', 'Clear Selection')}
+                      clearLabel={tDoc('bulkActions.clearSelection', 'Clear selection')}
                     />
                   )}
 
@@ -1968,7 +1970,7 @@ const Documents = ({
             isOpen={showDocumentFolderModal}
             onClose={() => setShowDocumentFolderModal(false)}
             onSelectFolder={handleDocumentFolderSelected}
-            title={tDoc('folderSelector.newDocumentTitle', 'Select Folder for New Document')}
+            title={tDoc('folderSelector.newDocumentTitle', 'Select folder for new document')}
             description={tDoc('folderSelector.newDocumentDescription', 'Choose where to save this new document')}
             namespace={namespace}
             entityId={entityId}
@@ -1984,7 +1986,7 @@ const Documents = ({
               setDocumentToMove(null);
             }}
             onSelectFolder={handleMoveFolderSelected}
-            title={tDoc('folderSelector.moveTitle', 'Move Document')}
+            title={tDoc('folderSelector.moveTitle', 'Move document')}
             description={
               documentToMove
                 ? tDoc('folderSelector.moveDescriptionWithName', {
@@ -2006,7 +2008,7 @@ const Documents = ({
               setShowBulkMoveFolderModal(false);
             }}
             onSelectFolder={handleMoveDocuments}
-            title={tDoc('folderSelector.bulkMoveTitle', 'Move Selected Documents')}
+            title={tDoc('folderSelector.bulkMoveTitle', 'Move selected documents')}
             description={tDoc('folderSelector.bulkMoveDescription', {
               count: selectedDocumentsForMove.size,
               defaultValue: `Select destination folder for ${selectedDocumentsForMove.size} document${selectedDocumentsForMove.size !== 1 ? 's' : ''}`
@@ -2040,7 +2042,7 @@ const Documents = ({
           isOpen={showUnsavedChangesDialog}
           onClose={() => setShowUnsavedChangesDialog(false)}
           onConfirm={executeDrawerClose}
-          title={tDoc('unsavedChanges.title', 'Unsaved Changes')}
+          title={tDoc('unsavedChanges.title', 'Unsaved changes')}
           message={tDoc('unsavedChanges.message', 'Are you sure you want to cancel? Any unsaved changes will be lost.')}
           confirmLabel={tDoc('unsavedChanges.confirm', 'Discard changes')}
           cancelLabel={tDoc('unsavedChanges.cancel', 'Continue editing')}
@@ -2209,7 +2211,7 @@ const Documents = ({
           isOpen={showDocumentFolderModal}
           onClose={() => setShowDocumentFolderModal(false)}
           onSelectFolder={handleDocumentFolderSelected}
-          title={tDoc('folderSelector.newDocumentTitle', 'Select Folder for New Document')}
+          title={tDoc('folderSelector.newDocumentTitle', 'Select folder for new document')}
           description={tDoc('folderSelector.newDocumentDescription', 'Choose where to save this new document')}
           namespace={namespace}
           entityId={entityId}
@@ -2223,7 +2225,7 @@ const Documents = ({
           isOpen={showUnsavedChangesDialog}
           onClose={() => setShowUnsavedChangesDialog(false)}
           onConfirm={executeDrawerClose}
-          title={tDoc('unsavedChanges.title', 'Unsaved Changes')}
+          title={tDoc('unsavedChanges.title', 'Unsaved changes')}
           message={tDoc('unsavedChanges.message', 'Are you sure you want to cancel? Any unsaved changes will be lost.')}
           confirmLabel={tDoc('unsavedChanges.confirm', 'Discard changes')}
           cancelLabel={tDoc('unsavedChanges.cancel', 'Continue editing')}

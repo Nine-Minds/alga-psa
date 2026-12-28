@@ -1136,7 +1136,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
               className="sticky left-0 z-10 flex items-end justify-between px-3 pb-1 bg-white border-r border-gray-200 text-xs font-medium text-gray-500"
               style={{ width: LEFT_COLUMN_WIDTH, minWidth: LEFT_COLUMN_WIDTH }}
             >
-              {ganttT('taskColumn', 'Phase / Task')}
+              {ganttT('taskColumn', 'Phase / task')}
               <Tooltip content={allCollapsed ? ganttT('expandAll', 'Expand all phases') : ganttT('collapseAll', 'Collapse all phases')}>
                 <Button
                   id="gantt-toggle-all-phases"
@@ -1233,7 +1233,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                       {/* Same chip and completion figure as the task list's phase header. */}
                       {summary && (
                         <span className="chip-primary inline-flex flex-shrink-0 items-center rounded px-2 py-0.5 text-xs font-medium">
-                          {summary.total} {t(summary.total === 1 ? 'task' : 'tasks.title', summary.total === 1 ? 'task' : 'tasks')}
+                          {summary.total} {t(summary.total === 1 ? 'task' : 'tasks.title', summary.total === 1 ? 'task' : 'Tasks')}
                         </span>
                       )}
                       {summary && summary.total > 0 && (

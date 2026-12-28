@@ -179,7 +179,7 @@ export function NewWarrantyClaimDialog({ isOpen, onClose, vendors, initialAssetI
             {t('common.cancel', 'Cancel')}
           </Button>
           <Button id="rma-new-claim-save" onClick={() => void save()} disabled={saving}>
-            {saving ? t('common.saving', 'Saving…') : t('rma.warranty.claim.submit', 'Open claim')}
+            {saving ? t('common:actions.saving') : t('rma.warranty.claim.submit', 'Open claim')}
           </Button>
         </div>
       </div>

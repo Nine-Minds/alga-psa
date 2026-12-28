@@ -92,7 +92,6 @@
       },
       "actions": {
         "create": "Crea modello",
-        "save": "Salva modifiche",
         "delete": "Elimina modello"
       },
       "delete": {
@@ -176,7 +175,6 @@
       },
       "actions": {
         "create": "Crea trigger",
-        "save": "Salva modifiche",
         "delete": "Elimina trigger"
       },
       "noTemplates": "Crea un modello di sondaggio prima di aggiungere trigger.",
@@ -341,7 +339,7 @@
         "rating": "Valutazione",
         "comment": "Commento",
         "ticket": "Ticket",
-        "subject": "Ticket / Progetto"
+        "subject": "Ticket / progetto"
       },
       "fallbacks": {
         "unknownClient": "Cliente sconosciuto",
@@ -479,7 +477,7 @@
       "technician": "Tecnico",
       "submitted": "Inviato",
       "comment": "Commento",
-      "subject": "Ticket / Progetto",
+      "subject": "Ticket / progetto",
       "answers": "Risposte"
     },
     "metrics": {

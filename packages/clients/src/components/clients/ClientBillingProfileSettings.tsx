@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
+import { isValidEmail } from '@alga-psa/core';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -11,6 +12,7 @@ import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
+  handleError,
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
@@ -33,7 +35,14 @@ import {
   paymentTermsLabels,
   paymentTermsOptions,
 } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
+import {
+  getInvoiceCopyRecipients,
+  saveInvoiceCopyRecipients,
+  type InvoiceCopyRecipientsState,
+} from '../../actions/invoiceCopyRecipientActions';
 import BillingProfileContacts from './BillingProfileContacts';
+import InvoiceCopyRecipientsField, { toCopyRecipientInputs } from './InvoiceCopyRecipientsField';
+import { loadInvoiceCopyGroups, type InvoiceCopyGroup } from './loadInvoiceCopyGroups';
 
 /**
  * A billing profile's own bill-to identity, tax, PO, and delivery settings
@@ -57,6 +66,7 @@ const isReturnedActionError = (value: unknown) =>
 interface ClientBillingProfileSettingsProps {
   clientId: string;
   billingProfileId: string;
+  onSaved?: () => void;
 }
 
 type Draft = Record<string, string | boolean | null>;
@@ -67,6 +77,7 @@ const INHERIT_VALUE = '__inherit__';
 export function ClientBillingProfileSettings({
   clientId,
   billingProfileId,
+  onSaved,
 }: ClientBillingProfileSettingsProps) {
   const { t } = useTranslation('msp/clients');
   // Option labels live in `features/billing`, shared with tenant billing settings.
@@ -80,18 +91,28 @@ export function ClientBillingProfileSettings({
     preferredPaymentMethod: null,
     tenantDefaultPaymentTerms: DEFAULT_PAYMENT_TERMS,
   });
-  const [cardOnFile, setCardOnFile] = useState<ClientBillingProfileCardOnFile | null>(null);
+  const [cardOnFile, setCardOnFile] = useState<ClientBillingProfileCardOnFile | null>();
   const [legacyPaymentTerms, setLegacyPaymentTerms] = useState<string | null>(null);
+  const [copyRecipients, setCopyRecipients] = useState<InvoiceCopyRecipientsState | null>(null);
+  const [copyRecipientsChanged, setCopyRecipientsChanged] = useState(false);
+  const [copyGroups, setCopyGroups] = useState<InvoiceCopyGroup[]>([]);
+  const [storedNoCopies, setStoredNoCopies] = useState(false);
 
+  const cardLoadError = t('clientBillingProfileSettings.cardLoadError', { defaultValue: 'Could not load the saved card.' });
+  const settingsLoadError = t('common:messages.loadError', { defaultValue: 'Failed to load data' });
   const load = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [result, card] = await Promise.all([
+      const [result, card, copies] = await Promise.all([
         getClientBillingProfileSettings({ clientId, billingProfileId }),
-        getClientBillingProfileCardOnFile({ clientId, billingProfileId }),
+        getClientBillingProfileCardOnFile({ clientId, billingProfileId }).catch((error: unknown) => {
+          handleError(error, cardLoadError);
+          return undefined;
+        }),
+        getInvoiceCopyRecipients({ clientId, billingProfileId }),
       ]);
       if (isReturnedActionError(result)) {
-        toast.error(getErrorMessage(result));
+        handleError(result, settingsLoadError);
         return;
       }
       // Payment terms used to be free text here. A value that is not one of
@@ -112,11 +133,30 @@ export function ClientBillingProfileSettings({
       });
       setEffective(result.effective as unknown as Record<string, unknown>);
       setClientValues(result.clientValues);
-      setCardOnFile(isReturnedActionError(card) ? null : card);
+      if (isReturnedActionError(card)) {
+        handleError(card, cardLoadError);
+        setCardOnFile(undefined);
+      } else {
+        setCardOnFile(card);
+      }
+      setStoredNoCopies(Boolean(result.stored.no_invoice_copies));
+      setCopyRecipientsChanged(false);
+      if (isReturnedActionError(copies)) {
+        // Without billing:read the list is left out, like the client's other billing fields.
+        if (!isActionPermissionError(copies)) toast.error(getErrorMessage(copies));
+        setCopyRecipients(null);
+        setCopyGroups([]);
+      } else {
+        setCopyRecipients(copies);
+        // Not awaited: the settings need not wait for an optional way to fill the list.
+        void loadInvoiceCopyGroups(clientId).then(setCopyGroups);
+      }
+    } catch (error) {
+      handleError(error, settingsLoadError);
     } finally {
       setIsLoading(false);
     }
-  }, [clientId, billingProfileId]);
+  }, [clientId, billingProfileId, cardLoadError, settingsLoadError]);
 
   useEffect(() => {
     void load();
@@ -125,9 +165,27 @@ export function ClientBillingProfileSettings({
   const set = (field: string, value: string | boolean | null) =>
     setDraft((prev) => ({ ...prev, [field]: value }));
 
+  const noCopies = Boolean(draft.no_invoice_copies);
+
   const save = async () => {
     setIsSaving(true);
     try {
+      // First, because the server can refuse it: nothing else is saved when it does. Only when it was
+      // edited: the server checks the list against today's contacts, and one that has gone stale must
+      // not block a change to another setting.
+      if (copyRecipients && (copyRecipientsChanged || noCopies !== storedNoCopies)) {
+        const saved = await saveInvoiceCopyRecipients({
+          clientId,
+          billingProfileId,
+          recipients: noCopies ? [] : toCopyRecipientInputs(copyRecipients.recipients),
+          noCopies,
+        });
+        if (isReturnedActionError(saved)) {
+          toast.error(getErrorMessage(saved));
+          return;
+        }
+      }
+
       // Blank strings are sent as null, not as "": clearing a field must mean
       // "go back to inheriting", not "override with empty".
       const settings: ClientBillingProfileSettingsInput = Object.fromEntries(
@@ -149,6 +207,7 @@ export function ClientBillingProfileSettings({
       toast.success(
         t('clientBillingProfileSettings.saved', { defaultValue: 'Billing profile settings saved' }),
       );
+      onSaved?.();
       await load();
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -228,7 +287,7 @@ export function ClientBillingProfileSettings({
                 defaultValue: ', exp {{month}}/{{year}}',
               })
             : '',
-        defaultValue: '{{type}} •••• {{last4}}{{expiry}}',
+        defaultValue: '{{type}} ending in {{last4}}{{expiry}}',
       })
     : t('clientBillingProfileSettings.noCardOnFile', { defaultValue: 'No card on file' });
 
@@ -330,24 +389,66 @@ export function ClientBillingProfileSettings({
           }),
           t('clientBillingProfileSettings.paymentMethodHint', {
             defaultValue:
-              'Invoices for Check or Bank Transfer do not include an online "Pay now" link.',
+              'Invoices for check or bank transfer do not include an online "Pay now" link.',
           }),
         )}
       </div>
 
-      <div>
-        <Label>
-          {t('clientBillingProfileSettings.cardOnFileLabel', { defaultValue: 'Saved card on file' })}
-        </Label>
-        <p id="profile-card-on-file" className="text-sm">
-          {cardOnFileText}
-        </p>
-        <p className="text-xs text-gray-500">
-          {t('clientBillingProfileSettings.cardOnFileHint', {
-            defaultValue: 'Saved cards are managed by the client in the client portal.',
-          })}
-        </p>
-      </div>
+      {copyRecipients && (
+        <div className="space-y-3">
+          {!noCopies && (
+            <InvoiceCopyRecipientsField
+              id={`profile-invoice-copies-${billingProfileId}`}
+              clientId={clientId}
+              recipients={copyRecipients.recipients}
+              candidates={copyRecipients.candidates}
+              groups={copyGroups}
+              noMainRecipient={!copyRecipients.hasOtherMainRecipient
+                && !isValidEmail(draft.billing_email as string | null)}
+              onChange={(recipients) => {
+                setCopyRecipients({ ...copyRecipients, recipients });
+                setCopyRecipientsChanged(true);
+              }}
+              emptyHint={t('clientBillingProfileSettings.usingClientCopyList', {
+                defaultValue: "Using the client's list. Add someone here to use a separate list for this profile.",
+              })}
+            />
+          )}
+          <div className="flex items-start gap-2">
+            <Switch
+              id="profile-no-invoice-copies"
+              checked={noCopies}
+              onCheckedChange={(checked) => set('no_invoice_copies', checked)}
+            />
+            <div>
+              <Label htmlFor="profile-no-invoice-copies">
+                {t('clientBillingProfileSettings.noInvoiceCopies', { defaultValue: 'Do not send copies for this profile' })}
+              </Label>
+              <p className="text-xs text-[rgb(var(--color-text-500))]">
+                {t('clientBillingProfileSettings.noInvoiceCopiesHint', {
+                  defaultValue: 'Invoices on this profile go only to their main recipient. Saving clears the list for this profile.',
+                })}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {cardOnFile !== undefined && (
+        <div>
+          <Label>
+            {t('clientBillingProfileSettings.cardOnFileLabel', { defaultValue: 'Saved card on file' })}
+          </Label>
+          <p id="profile-card-on-file" className="text-sm">
+            {cardOnFileText}
+          </p>
+          <p className="text-xs text-gray-500">
+            {t('clientBillingProfileSettings.cardOnFileHint', {
+              defaultValue: 'Saved cards are managed by the client in the client portal.',
+            })}
+          </p>
+        </div>
+      )}
 
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
@@ -372,14 +473,13 @@ export function ClientBillingProfileSettings({
               : ''}
           </span>
         </div>
-        <Button
-          id="save-billing-profile-settings"
-          variant="default"
-          disabled={isSaving}
-          onClick={() => void save()}
-        >
-          {t('common.actions.save', { defaultValue: 'Save' })}
-        </Button>
+        <FormActions
+          id="billing-profile-settings"
+          saveId="save-billing-profile-settings"
+          mode="edit"
+          isSaving={isSaving}
+          onSave={() => void save()}
+        />
       </div>
 
       <BillingProfileContacts billingProfileId={billingProfileId} />

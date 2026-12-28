@@ -93,6 +93,8 @@ describe('SendInvoiceEmailDialog alga-pay delivery mode gating', () => {
           recipientEmail: 'ap@example.test',
           recipientName: 'AP Desk',
           recipientSource: 'billing_email',
+          copies: [],
+          copiesSource: 'client',
           totalAmount: '$150.00',
           currencyCode: 'USD',
           dueDate: null,
@@ -139,7 +141,7 @@ describe('SendInvoiceEmailDialog alga-pay delivery mode gating', () => {
     mocks.algaPayEnabled = true;
     render(<SendInvoiceEmailDialog isOpen onClose={vi.fn()} invoiceIds={['invoice-1']} />);
 
-    const modeSelect = (await screen.findByLabelText('Delivery Method')) as HTMLSelectElement;
+    const modeSelect = (await screen.findByLabelText('Delivery method')) as HTMLSelectElement;
     expect(modeSelect.value).toBe('automatic');
 
     // Selecting delegated hides the local From sender dropdown and passes { deliveryMode: 'delegated' }
@@ -193,7 +195,7 @@ describe('SendInvoiceEmailDialog alga-pay delivery mode gating', () => {
 
     render(<SendInvoiceEmailDialog isOpen onClose={vi.fn()} invoiceIds={['invoice-1']} />);
 
-    const modeSelect = (await screen.findByLabelText('Delivery Method')) as HTMLSelectElement;
+    const modeSelect = (await screen.findByLabelText('Delivery method')) as HTMLSelectElement;
     expect(modeSelect.value).toBe('automatic');
     expect(document.getElementById('invoice-email-sender-select')).toBeNull();
     expect(screen.getByText('ap@example.test', { exact: false })).toBeTruthy();
@@ -218,6 +220,8 @@ describe('SendInvoiceEmailDialog alga-pay delivery mode gating', () => {
           recipientEmail: 'ap@example.test',
           recipientName: 'AP Desk',
           recipientSource: 'billing_email',
+          copies: [],
+          copiesSource: 'client',
           totalAmount: '$150.00',
           currencyCode: 'USD',
           dueDate: null,

@@ -318,7 +318,8 @@ describeDb('Marketplace reconciliation issues lifecycle & mapping repair S9 (T00
     const migration = req(path.join(repoRoot, 'ee/server/migrations', MIGRATION_FILENAME));
     const newerEeMigrations = fs
       .readdirSync(path.join(repoRoot, 'ee/server/migrations'))
-      .filter((name) => /^\d+_/.test(name) && name > MIGRATION_FILENAME)
+      // Only marketplace migrations can depend on S9; unrelated ones may be irreversible.
+      .filter((name) => /^\d+_.*marketplace/.test(name) && name > MIGRATION_FILENAME)
       .sort()
       .reverse()
       .map((name) => req(path.join(repoRoot, 'ee/server/migrations', name)));

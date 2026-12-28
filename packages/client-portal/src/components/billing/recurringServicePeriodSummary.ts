@@ -1,22 +1,25 @@
+import type { TFunction } from 'i18next';
 import type { IInvoiceCharge, InvoiceViewModel } from '@alga-psa/types';
 
 function buildServicePeriodLabel(
   start: string | { toString(): string } | null | undefined,
   end: string | { toString(): string } | null | undefined,
-  formatDate: (date: string | { toString(): string } | undefined | null) => string
+  formatDate: (date: string | { toString(): string } | undefined | null) => string,
+  t: TFunction
 ): string | null {
   if (!start && !end) {
     return null;
   }
 
-  const startLabel = start ? formatDate(start) : 'Unknown start';
-  const endLabel = end ? formatDate(end) : 'Unknown end';
+  const startLabel = start ? formatDate(start) : t('dates.unknownStart', { defaultValue: 'Unknown start' });
+  const endLabel = end ? formatDate(end) : t('dates.unknownEnd', { defaultValue: 'Unknown end' });
   return `${startLabel} - ${endLabel}`;
 }
 
 function collectChargePeriodLabels(
   invoiceCharges: IInvoiceCharge[] | undefined,
-  formatDate: (date: string | { toString(): string } | undefined | null) => string
+  formatDate: (date: string | { toString(): string } | undefined | null) => string,
+  t: TFunction
 ): string[] {
   if (!invoiceCharges || invoiceCharges.length === 0) {
     return [];
@@ -30,7 +33,8 @@ function collectChargePeriodLabels(
         const label = buildServicePeriodLabel(
           period.service_period_start,
           period.service_period_end,
-          formatDate
+          formatDate,
+          t
         );
         if (label) {
           labels.push({
@@ -46,7 +50,8 @@ function collectChargePeriodLabels(
     const chargeLabel = buildServicePeriodLabel(
       charge.service_period_start,
       charge.service_period_end,
-      formatDate
+      formatDate,
+      t
     );
     if (chargeLabel) {
       labels.push({
@@ -69,9 +74,10 @@ function collectChargePeriodLabels(
 
 export function getRecurringServicePeriodSummary(
   invoice: Pick<InvoiceViewModel, 'service_period_start' | 'service_period_end' | 'invoice_charges'>,
-  formatDate: (date: string | { toString(): string } | undefined | null) => string
+  formatDate: (date: string | { toString(): string } | undefined | null) => string,
+  t: TFunction
 ): string | null {
-  const detailLabels = collectChargePeriodLabels(invoice.invoice_charges, formatDate);
+  const detailLabels = collectChargePeriodLabels(invoice.invoice_charges, formatDate, t);
   if (detailLabels.length > 0) {
     return detailLabels.join('; ');
   }
@@ -79,6 +85,7 @@ export function getRecurringServicePeriodSummary(
   return buildServicePeriodLabel(
     invoice.service_period_start,
     invoice.service_period_end,
-    formatDate
+    formatDate,
+    t
   );
 }

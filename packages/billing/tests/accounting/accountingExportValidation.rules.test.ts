@@ -514,7 +514,7 @@ describe('AccountingExportValidation.ensureMappingsForBatch', () => {
           expect.objectContaining({
             code: 'invalid_tax_mapping',
             message:
-              'Tax region DEFAULT is mapped to QuickBooks tax code "Out of scope (0%)", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax Codes.',
+              'Tax region DEFAULT is mapped to QuickBooks tax code "Out of scope (0%)", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax codes.',
             metadata: expect.objectContaining({
               tax_region: 'DEFAULT',
               external_entity_id: '2',

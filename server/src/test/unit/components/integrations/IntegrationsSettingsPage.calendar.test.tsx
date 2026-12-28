@@ -103,12 +103,12 @@ vi.mock('@alga-psa/ui/components/CustomTabs', () => ({
 
 vi.mock('@alga-psa/integrations/components/settings/integrations/AccountingIntegrationsSetup', () => ({
   __esModule: true,
-  default: () => <div data-testid="accounting-integrations-setup-stub">Accounting Integrations</div>,
+  default: () => <div data-testid="accounting-integrations-setup-stub">Accounting integrations</div>,
 }));
 
 vi.mock('@alga-psa/integrations/components/settings/integrations/RmmIntegrationsSetup', () => ({
   __esModule: true,
-  default: () => <div data-testid="rmm-integrations-setup-stub">RMM Integrations</div>,
+  default: () => <div data-testid="rmm-integrations-setup-stub">RMM integrations</div>,
 }));
 
 vi.mock('@alga-psa/integrations/components/settings/integrations/GoogleIntegrationSettings', () => ({
@@ -125,7 +125,7 @@ vi.mock('@alga-psa/integrations/components/settings/integrations/MicrosoftIntegr
 
 vi.mock('@alga-psa/integrations/components/settings/integrations/MspSsoLoginDomainsSettings', () => ({
   __esModule: true,
-  MspSsoLoginDomainsSettings: () => <div data-testid="msp-sso-domains-stub">MSP SSO Login Domains</div>,
+  MspSsoLoginDomainsSettings: () => <div data-testid="msp-sso-domains-stub">MSP SSO login domains</div>,
 }));
 
 vi.mock('@alga-psa/integrations/components', () => ({
@@ -195,7 +195,7 @@ describe('IntegrationsSettingsPage Calendar placement', () => {
 
     render(<IntegrationsSettingsPage />);
 
-    expect(screen.getByRole('heading', { name: 'Accounting Integrations' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Accounting integrations' })).toBeInTheDocument();
     expect(screen.queryByText('Calendar')).not.toBeInTheDocument();
     expect(screen.queryByTestId('calendar-enterprise-settings-shell')).not.toBeInTheDocument();
   });
@@ -212,7 +212,7 @@ describe('IntegrationsSettingsPage Calendar placement', () => {
 
     render(<IntegrationsSettingsPage />);
 
-    expect(screen.getByText('Calendar Integrations')).toBeInTheDocument();
+    expect(screen.getByText('Calendar integrations')).toBeInTheDocument();
     expect(screen.getByText('Pro-only calendar sync for Google and Outlook keeps dispatch and client appointments aligned.')).toBeInTheDocument();
     expect(
       (await screen.findByTestId('calendar-enterprise-settings-shell').catch(() => null)) ??
@@ -234,7 +234,7 @@ describe('IntegrationsSettingsPage Calendar placement', () => {
 
     // The simplified Providers tab renders no category heading/description banner,
     // so no shared Providers copy (Calendar guidance included) can appear.
-    expect(screen.queryByText('Providers Integrations')).not.toBeInTheDocument();
+    expect(screen.queryByText('Providers integrations')).not.toBeInTheDocument();
     expect(screen.getByText('Google Integration Settings')).toBeInTheDocument();
     expect(screen.getByText('Microsoft Integration Settings')).toBeInTheDocument();
     expect(screen.queryByText(/Calendar integration screens/i)).not.toBeInTheDocument();

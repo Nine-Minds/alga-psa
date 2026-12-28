@@ -396,7 +396,9 @@ const upsertContactByExternalIdAction: InboundActionDefinition<UpsertContactByEx
           };
 
           const before = await ContactModel.getContactById(existingMapping.algaEntityId, ctx.tenant, trx);
-          const updated = await ContactModel.updateContact(existingMapping.algaEntityId, input, ctx.tenant, trx);
+          const updated = await ContactModel.updateContact(existingMapping.algaEntityId, input, ctx.tenant, trx, {
+            source: 'inbound_webhook',
+          });
           if (before) {
             queueContactUpdated(trx, ctx.tenant, before as any, updated as any, Object.keys(input).filter((k) => (input as any)[k] !== undefined));
           }

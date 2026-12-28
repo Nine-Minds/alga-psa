@@ -84,8 +84,8 @@ export function ProviderSetupWizardDialog({ isOpen, onClose, onComplete, tenant,
       isOpen={isOpen}
       onClose={handleClose}
       title={step === 'select'
-        ? t('wizard.title.select', { defaultValue: 'Choose Email Provider' })
-        : t('wizard.title.setup', { defaultValue: '{{provider}} Configuration', provider: providerTitle })}
+        ? t('wizard.title.select', { defaultValue: 'Choose email provider' })
+        : t('wizard.title.setup', { defaultValue: '{{provider}} configuration', provider: providerTitle })}
       footer={footer}
     >
       <DialogContent>

@@ -131,7 +131,7 @@ describe('FixedContractLineConfiguration base-rate seeding', () => {
     fireEvent.click(screen.getByTestId('report-services-total'));
 
     await waitFor(() => expect(baseRateInput().value).toBe('50.00'));
-    expect((screen.getByRole('button', { name: 'Save Changes' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'actions.saveChanges' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('T007: never replaces a populated base rate with the service total', async () => {
@@ -197,7 +197,7 @@ describe('FixedContractLineConfiguration base-rate seeding', () => {
     // dirty flag must survive the load completing.
     resolveConfig({ base_rate: null, enable_proration: false, billing_cycle_alignment: 'start' });
     await waitFor(() => expect(baseRateInput().value).toBe('50.00'));
-    const saveButton = screen.getByRole('button', { name: 'Save Changes' }) as HTMLButtonElement;
+    const saveButton = screen.getByRole('button', { name: 'actions.saveChanges' }) as HTMLButtonElement;
     expect(saveButton.disabled).toBe(false);
 
     // The seeded rate must survive the empty-config assignment: saving has to
@@ -301,7 +301,7 @@ describe('FixedContractLineConfiguration base-rate seeding', () => {
     // The manual value must remain the authoritative rate: saving has to
     // persist 999.00 rather than losing it to the empty persisted config and
     // falling back to the catalog total (or failing validation).
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     await waitFor(() =>
       expect(actions.updateContractLineFixedConfig).toHaveBeenCalledWith(
         'line-1',

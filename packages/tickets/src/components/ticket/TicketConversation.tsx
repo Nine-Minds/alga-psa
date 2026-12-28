@@ -902,9 +902,9 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   const baseTabs = [
     {
       id: ALL_COMMENTS_TAB_ID,
-      label: `${t('conversation.allComments', 'All Comments')} (${threadTabState.counts.all})`,
+      label: `${t('conversation.allComments', 'All comments')} (${threadTabState.counts.all})`,
       content: (
-        <ReflectionContainer id={`${id}-all-comments`} label={t('conversation.allComments', 'All Comments')}>
+        <ReflectionContainer id={`${id}-all-comments`} label={t('conversation.allComments', 'All comments')}>
           {renderComments(hideInternalTab
             // For client portal, "All Comments" should exclude internal comments (same as "Client Visible")
             ? threadTabState.allTabComments
@@ -917,7 +917,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       id: CLIENT_TAB_ID,
       label: `${t('conversation.client', 'Client')} (${threadTabState.counts.client})`,
       content: (
-        <ReflectionContainer id={`${id}-client-visible-comments`} label={t('conversation.clientComments', 'Client Comments')}>
+        <ReflectionContainer id={`${id}-client-visible-comments`} label={t('conversation.clientComments', 'Client comments')}>
           {renderComments(threadTabState.clientTabComments)}
           {renderExternalComments()}
         </ReflectionContainer>
@@ -927,8 +927,8 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       id: INTERNAL_TAB_ID,
       label: `${t('conversation.internal', 'Internal')} (${threadTabState.counts.internal})`,
       content: (
-        <ReflectionContainer id={`${id}-internal-comments`} label={t('conversation.internalComments', 'Internal Comments')}>
-          <h3 className="text-lg font-medium mb-4">{t('conversation.internalComments', 'Internal Comments')}</h3>
+        <ReflectionContainer id={`${id}-internal-comments`} label={t('conversation.internalComments', 'Internal comments')}>
+          <h3 className="text-lg font-medium mb-4">{t('conversation.internalComments', 'Internal comments')}</h3>
           {renderComments(threadTabState.internalTabComments)}
         </ReflectionContainer>
       )
@@ -937,8 +937,8 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       id: RESOLUTION_TAB_ID,
       label: `${t('conversation.resolution', 'Resolution')} (${threadTabState.counts.resolution})`,
       content: (
-        <ReflectionContainer id={`${id}-resolution-comments`} label={t('conversation.resolutionComments', 'Resolution Comments')}>
-          <h3 className="text-lg font-medium mb-4">{t('conversation.resolutionComments', 'Resolution Comments')}</h3>
+        <ReflectionContainer id={`${id}-resolution-comments`} label={t('conversation.resolutionComments', 'Resolution comments')}>
+          <h3 className="text-lg font-medium mb-4">{t('conversation.resolutionComments', 'Resolution comments')}</h3>
           {renderComments(threadTabState.resolutionTabComments)}
         </ReflectionContainer>
       )
@@ -1009,7 +1009,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
                 onCheckedChange={setIsInternalToggle}
               />
               <Label htmlFor={`${id}-internal-toggle`}>
-                {isInternalToggle ? t('conversation.markedAsInternal', 'Marked as Internal') : t('conversation.markAsInternal', 'Mark as Internal')}
+                {isInternalToggle ? t('conversation.markedAsInternal', 'Marked as internal') : t('conversation.markAsInternal', 'Mark as internal')}
               </Label>
             </div>
           )}
@@ -1033,7 +1033,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
                 onCheckedChange={applyResolutionToggle}
               />
               <Label htmlFor={`${compId}-resolution-toggle`}>
-                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
+                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as resolution') : t('conversation.markAsResolution', 'Mark as resolution')}
               </Label>
             </div>
           )}
@@ -1108,7 +1108,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             searchSuggestions={searchEmailRecipients}
           />
         )}
-        <Suspense fallback={<RichTextEditorSkeleton height="200px" title={t('conversation.commentEditor', 'Comment Editor')} />}>
+        <Suspense fallback={<RichTextEditorSkeleton height="200px" title={t('conversation.commentEditor', 'Comment editor')} />}>
           <TextEditor
             allowFileAttachments
             {...withDataAutomationId({ id: `${compId}-editor` })}
@@ -1148,7 +1148,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
               || (showEmailRecipients && !isInternalToggle && emailRecipients.hasErrors)
             }
           >
-            {isSubmitting ? tCore('common.loading', 'Loading...') : isScheduleToggle ? t('conversation.schedule', 'Schedule') : t('conversation.addComment', 'Add Comment')}
+            {isSubmitting ? tCore('common.loading', 'Loading...') : isScheduleToggle ? t('conversation.schedule', 'Schedule') : t('conversation.addComment', 'Add comment')}
           </Button>
           <Button
             id={`${compId}-cancel-comment-btn`}
@@ -1173,7 +1173,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
               id={`${compId}-show-comment-editor-btn`}
               onClick={() => handleAddCommentClick('top')}
             >
-              {t('conversation.addComment', 'Add Comment')}
+              {t('conversation.addComment', 'Add comment')}
             </Button>
           )}
         </div>
@@ -1219,14 +1219,14 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
         onClose={() => composeUploadSession.setShowDraftCancelDialog(false)}
         onConfirm={composeUploadSession.deleteTrackedDraftClipboardImages}
         onCancel={composeUploadSession.keepDraftClipboardImages}
-        title={t('conversation.clipboardDraftCancelTitle', 'Pasted Images Detected')}
+        title={t('conversation.clipboardDraftCancelTitle', 'Pasted images detected')}
         message={t(
           'conversation.clipboardDraftCancelMessage',
           'This draft includes pasted images that were already uploaded as ticket documents. Keep them, or delete them permanently?'
         )}
-        confirmLabel={t('conversation.deleteUploadedImages', 'Delete Images')}
-        thirdButtonLabel={t('conversation.keepUploadedImages', 'Keep Images')}
-        cancelLabel={t('common.continueEditing', 'Continue Editing')}
+        confirmLabel={t('conversation.deleteUploadedImages', 'Delete images')}
+        thirdButtonLabel={t('conversation.keepUploadedImages', 'Keep images')}
+        cancelLabel={t('common.continueEditing', 'Continue editing')}
         isConfirming={composeUploadSession.isDeletingDraftImages}
       />
       <CommentThreadDrawer<IComment>

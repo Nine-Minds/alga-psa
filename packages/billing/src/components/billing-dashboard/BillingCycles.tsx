@@ -292,10 +292,7 @@ const BillingCycles: React.FC = () => {
 
   const formatBillingCycle = (cycle: BillingCycleType): string =>
     t(`billingCycles.cycles.${cycle}`, {
-      defaultValue: cycle
-        .split('-')
-        .map((word): string => word.charAt(0).toUpperCase() + word.slice(1))
-        .join('-'),
+      defaultValue: cycle.charAt(0).toUpperCase() + cycle.slice(1),
     });
 
   const columns: ColumnDefinition<Partial<IClient>>[] = [
@@ -343,7 +340,7 @@ const BillingCycles: React.FC = () => {
     },
     {
       title: t('billingCycles.columns.currentBillingCycle', {
-        defaultValue: 'Current Billing Cycle',
+        defaultValue: 'Current billing cycle',
       }),
       id: 'current_billing_cycle',
       dataIndex: 'client_id',
@@ -374,7 +371,7 @@ const BillingCycles: React.FC = () => {
           <Button id="billing-cycles-view-client" asChild variant="outline" size="sm">
             <Link href={`/msp/clients/${value}?tab=Billing`}>
               {t('billingCycles.actions.viewClientBilling', {
-                defaultValue: 'View Client Billing',
+                defaultValue: 'View client billing',
               })}
             </Link>
           </Button>
@@ -398,7 +395,7 @@ const BillingCycles: React.FC = () => {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h2 className="text-2xl font-bold">
-            {t('billingCycles.title', { defaultValue: 'Billing Cycles' })}
+            {t('billingCycles.title', { defaultValue: 'Billing cycles' })}
           </h2>
           <Tooltip
             content={t('billingCycles.tooltip', {

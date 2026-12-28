@@ -180,19 +180,19 @@ test.describe('Ticket Response State UI Tests', () => {
         await page.waitForLoadState('networkidle', { timeout: 30_000 });
 
         // T027: Verify awaiting_client badge is rendered
-        const awaitingClientBadge = page.locator('text=Awaiting Client').first();
+        const awaitingClientBadge = page.locator('text=Awaiting client').first();
         await expect(awaitingClientBadge).toBeVisible({ timeout: 10_000 });
 
         // T028: Verify awaiting_internal badge is rendered
-        const awaitingInternalBadge = page.locator('text=Awaiting Internal').first();
+        const awaitingInternalBadge = page.locator('text=Awaiting internal').first();
         await expect(awaitingInternalBadge).toBeVisible({ timeout: 10_000 });
 
         // T029-T030: Verify badges have icons
-        const awaitingClientBadgeContainer = page.locator('.rounded-full:has-text("Awaiting Client")').first();
+        const awaitingClientBadgeContainer = page.locator('.rounded-full:has-text("Awaiting client")').first();
         const awaitingClientIcon = awaitingClientBadgeContainer.locator('svg');
         await expect(awaitingClientIcon).toBeVisible();
 
-        const awaitingInternalBadgeContainer = page.locator('.rounded-full:has-text("Awaiting Internal")').first();
+        const awaitingInternalBadgeContainer = page.locator('.rounded-full:has-text("Awaiting internal")').first();
         const awaitingInternalIcon = awaitingInternalBadgeContainer.locator('svg');
         await expect(awaitingInternalIcon).toBeVisible();
 
@@ -220,7 +220,7 @@ test.describe('Ticket Response State UI Tests', () => {
         });
         await page.waitForLoadState('networkidle', { timeout: 30_000 });
 
-        const awaitingClientBadge = page.locator('.rounded-full:has-text("Awaiting Client")').first();
+        const awaitingClientBadge = page.locator('.rounded-full:has-text("Awaiting client")').first();
         await awaitingClientBadge.hover();
         await page.waitForTimeout(500);
 
@@ -285,10 +285,10 @@ test.describe('Ticket Response State UI Tests', () => {
         await expect(responseStateFilter).toBeVisible({ timeout: 10_000 });
         await responseStateFilter.click();
 
-        await expect(page.getByRole('option', { name: 'All Response States' })).toBeVisible();
-        await expect(page.getByRole('option', { name: 'Awaiting Client' })).toBeVisible();
-        await expect(page.getByRole('option', { name: 'Awaiting Internal' })).toBeVisible();
-        await expect(page.getByRole('option', { name: 'No Response State' })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'All response states' })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'Awaiting client' })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'Awaiting internal' })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'No response state' })).toBeVisible();
 
       } finally {
         await db.destroy().catch(() => undefined);
@@ -325,20 +325,20 @@ test.describe('Ticket Response State UI Tests', () => {
         await responseStateFilter.click();
 
         // Verify filter options exist
-        await expect(page.getByRole('option', { name: 'All Response States' })).toBeVisible();
-        await expect(page.getByRole('option', { name: 'Awaiting Client' })).toBeVisible();
-        await expect(page.getByRole('option', { name: 'Awaiting Internal' })).toBeVisible();
-        await expect(page.getByRole('option', { name: 'No Response State' })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'All response states' })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'Awaiting client' })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'Awaiting internal' })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'No response state' })).toBeVisible();
 
         // T035: Select Awaiting Client filter
-        await page.getByRole('option', { name: 'Awaiting Client' }).click();
+        await page.getByRole('option', { name: 'Awaiting client' }).click();
         await page.waitForTimeout(2000);
         await page.waitForLoadState('networkidle', { timeout: 10_000 });
 
         // T036: Verify the filter dropdown now shows "Awaiting Client" as selected
         // Note: Due to server-side filtering complexity, we're verifying the UI filter state
         // rather than the exact filtered results
-        await expect(responseStateFilter).toContainText('Awaiting Client');
+        await expect(responseStateFilter).toContainText('Awaiting client');
 
       } finally {
         await db.destroy().catch(() => undefined);
@@ -366,7 +366,7 @@ test.describe('Ticket Response State UI Tests', () => {
 
         const responseStateFilter = page.locator('[data-automation-id$="-response-state-select"]');
         await responseStateFilter.click();
-        await page.getByRole('option', { name: 'Awaiting Client' }).click();
+        await page.getByRole('option', { name: 'Awaiting client' }).click();
         await page.waitForLoadState('networkidle', { timeout: 10_000 });
 
         const statusFilter = page.locator('[data-automation-id$="-status-select"]');
@@ -403,7 +403,7 @@ test.describe('Ticket Response State UI Tests', () => {
           timeout: 60_000,
         });
         await page.waitForLoadState('networkidle', { timeout: 30_000 });
-        await expect(page.locator('text=Awaiting Client').first()).toBeVisible({ timeout: 10_000 });
+        await expect(page.locator('text=Awaiting client').first()).toBeVisible({ timeout: 10_000 });
 
         // T040: View ticket with awaiting_internal
         await page.goto(`${TEST_CONFIG.baseUrl}/msp/tickets/${awaitingInternalTicketId}`, {
@@ -411,7 +411,7 @@ test.describe('Ticket Response State UI Tests', () => {
           timeout: 60_000,
         });
         await page.waitForLoadState('networkidle', { timeout: 30_000 });
-        await expect(page.locator('text=Awaiting Internal').first()).toBeVisible({ timeout: 10_000 });
+        await expect(page.locator('text=Awaiting internal').first()).toBeVisible({ timeout: 10_000 });
 
         // T041: View ticket with no response state
         await page.goto(`${TEST_CONFIG.baseUrl}/msp/tickets/${noStateTicketId}`, {
@@ -420,7 +420,7 @@ test.describe('Ticket Response State UI Tests', () => {
         });
         await page.waitForLoadState('networkidle', { timeout: 30_000 });
         // Check for Response State heading specifically
-        await expect(page.getByRole('heading', { name: 'Response State' })).toBeVisible({ timeout: 10_000 });
+        await expect(page.getByRole('heading', { name: 'Response state' })).toBeVisible({ timeout: 10_000 });
         const awaitingBadges = page.locator('.rounded-full:has-text("Awaiting")');
         await expect(awaitingBadges).toHaveCount(0);
 
@@ -448,12 +448,12 @@ test.describe('Ticket Response State UI Tests', () => {
         });
         await page.waitForLoadState('networkidle', { timeout: 30_000 });
 
-        const responseStateDropdown = page.locator('text=Set Response State').first();
+        const responseStateDropdown = page.locator('text=Set response state').first();
         await expect(responseStateDropdown).toBeVisible({ timeout: 10_000 });
         await responseStateDropdown.click();
 
-        await expect(page.getByRole('option', { name: 'Awaiting Client' })).toBeVisible();
-        await expect(page.getByRole('option', { name: 'Awaiting Internal' })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'Awaiting client' })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'Awaiting internal' })).toBeVisible();
         await expect(page.getByRole('option', { name: 'Clear' })).toBeVisible();
 
       } finally {
@@ -487,12 +487,12 @@ test.describe('Ticket Response State UI Tests', () => {
         ).catch(() => null);
 
         // Click on the Set Response State dropdown (combobox within the Response State section)
-        const dropdownButton = page.locator('[role="combobox"]:near(h5:has-text("Response State"))').first();
+        const dropdownButton = page.locator('[role="combobox"]:near(h5:has-text("Response state"))').first();
         await dropdownButton.waitFor({ state: 'visible', timeout: 10_000 });
         await dropdownButton.click();
 
         // Wait for dropdown options to appear and click Awaiting Client
-        const awaitingClientOption = page.getByRole('option', { name: 'Awaiting Client' });
+        const awaitingClientOption = page.getByRole('option', { name: 'Awaiting client' });
         await awaitingClientOption.waitFor({ state: 'visible', timeout: 5_000 });
         await awaitingClientOption.click();
 
@@ -500,7 +500,7 @@ test.describe('Ticket Response State UI Tests', () => {
         await updatePromise;
 
         // Wait for UI to update showing the badge
-        await expect(page.locator('text=Awaiting Client').first()).toBeVisible({ timeout: 10_000 });
+        await expect(page.locator('text=Awaiting client').first()).toBeVisible({ timeout: 10_000 });
 
         // Add delay to ensure the server has processed the update
         await page.waitForTimeout(3000);
@@ -555,12 +555,12 @@ test.describe('Ticket Response State UI Tests', () => {
         await page.waitForLoadState('networkidle', { timeout: 30_000 });
 
         // T048-T049: Client-friendly wording for awaiting_client
-        const awaitingYourResponse = page.locator('text=Awaiting Your Response');
+        const awaitingYourResponse = page.locator('text=Awaiting your response');
         await expect(awaitingYourResponse.first()).toBeVisible({ timeout: 10_000 });
 
         // T050-T051: Client-friendly wording for awaiting_internal
         // The client-friendly label is "Awaiting Support Response" (not "Awaiting Our Response")
-        const awaitingSupportResponse = page.locator('text=Awaiting Support Response');
+        const awaitingSupportResponse = page.locator('text=Awaiting support response');
         await expect(awaitingSupportResponse.first()).toBeVisible({ timeout: 10_000 });
 
       } finally {
@@ -600,7 +600,7 @@ test.describe('Ticket Response State UI Tests', () => {
         await page.waitForLoadState('networkidle', { timeout: 30_000 });
 
         // Verify no manual override dropdown is present
-        const overrideDropdown = page.locator('text=Set Response State');
+        const overrideDropdown = page.locator('text=Set response state');
         await expect(overrideDropdown).toHaveCount(0);
 
       } finally {

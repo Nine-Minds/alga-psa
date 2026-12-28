@@ -1,0 +1,272 @@
+import { randomUUID } from 'node:crypto';
+import type { Knex } from 'knex';
+import { tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
+import { mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
+import { isConversationUuid, resolveConversationAccess } from './access';
+import { assertConversationPostable } from './conversations';
+import { ConversationError } from './errors';
+import { isTicketConversationsOpen, requireTicketConversations } from './gate';
+import { publishConversationMessage } from './messages';
+import type {
+  ConsumePreparedConversationDraftInput, ConversationActor, ConversationDraft, ConversationMessagePublication,
+  ConversationOwnerRef, DraftExtensionValue, PublishConversationDraftInput, SaveConversationDraftInput,
+} from './types';
+
+type Db = Knex | Knex.Transaction;
+
+interface DraftRow {
+  revision: number;
+  content: string | null;
+  parent_comment_id: string | null;
+  selected_files: string[] | null;
+  extension_fields: Record<string, DraftExtensionValue> | null;
+  consumed_revision: number | null;
+  consumed_comment_id: string | null;
+  updated_at: Date;
+}
+
+const extensionFields = new Map<string, (value: unknown) => boolean>();
+
+/** Extensions register their own payload validators on the server. */
+export function registerConversationDraftExtensionField(name: string, validate: (value: unknown) => boolean): void {
+  extensionFields.set(name, validate);
+}
+
+function assertRevision(revision: unknown): asserts revision is number {
+  if (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 0 || revision > 2147483647) {
+    throw new ConversationError('INVALID_CONVERSATION_DRAFT');
+  }
+}
+
+async function authorize(db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null) {
+  if (![owner?.tenant, owner?.ownerId, actor?.tenant, actor?.userId].every(isConversationUuid) ||
+      actor.tenant.toLowerCase() !== owner.tenant.toLowerCase()) {
+    throw new ConversationError('CONVERSATION_NOT_FOUND');
+  }
+  if (conversationId !== null) {
+    const destination = await assertConversationPostable(db, actor, owner, conversationId);
+    if (!destination.kind.audiences.includes(destination.conversation.audience)) {
+      throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
+    }
+    return destination.kind;
+  }
+
+  // Preparing a main-stream draft is also available on admitted tenants with no named conversation yet.
+  if (!await isTicketConversationsOpen(owner.tenant, 'serve')) await requireTicketConversations(owner.tenant, 'start');
+  const access = await resolveConversationAccess(owner, actor, { db });
+  if (access.status === 'unsupported') throw new ConversationError('CONVERSATION_NOT_SUPPORTED');
+  if (access.status !== 'allowed') throw new ConversationError('CONVERSATION_NOT_FOUND');
+  if (!access.canWrite) throw new ConversationError('CONVERSATION_FORBIDDEN');
+  return null;
+}
+
+function destinationKey(actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null) {
+  return { owner_type: owner.ownerType, owner_id: owner.ownerId, author_id: actor.userId, conversation_id: conversationId };
+}
+
+function drafts(db: Db, owner: ConversationOwnerRef) {
+  return tenantDb(db, owner.tenant).table('conversation_drafts');
+}
+
+/** Only call with conversation IDs already authorized for this actor and owner. */
+export async function activeDraftDestinations(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, readableIds: string[],
+): Promise<Set<string>> {
+  const rows: Array<{ conversation_id: string }> = await drafts(db, owner)
+    .where({ owner_type: owner.ownerType, owner_id: owner.ownerId, author_id: actor.userId })
+    .whereIn('conversation_id', readableIds)
+    .whereNotNull('content')
+    .select('conversation_id');
+  return new Set(rows.map(({ conversation_id }) => conversation_id));
+}
+
+function requireActive(row: DraftRow | undefined, revision: number): DraftRow & { content: string } {
+  if (!row || row.revision !== revision || row.content === null) {
+    throw new ConversationError('CONVERSATION_DRAFT_CONFLICT');
+  }
+  return row as DraftRow & { content: string };
+}
+
+const CLEARED_PAYLOAD = {
+  content: null, parent_comment_id: null, selected_files: null, extension_fields: null, provenance: null,
+};
+
+function nextRevision(revision: number) {
+  return { revision: revision + 1, updated_at: new Date() };
+}
+
+export async function getConversationDraft(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null,
+): Promise<ConversationDraft> {
+  await authorize(db, actor, owner, conversationId);
+  const row: DraftRow | undefined = await drafts(db, owner).where(destinationKey(actor, owner, conversationId)).first();
+  return {
+    revision: row?.revision ?? 0,
+    payload: row?.content != null ? {
+      content: row.content, parentCommentId: row.parent_comment_id, selectedFileIds: row.selected_files ?? [],
+      extensionFields: row.extension_fields ?? {},
+    } : null,
+  };
+}
+
+/** The destination index arbitrates revision-zero writes. Updates compare and advance in one statement. */
+async function writeDraftRevision(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null,
+  expectedRevision: number, payload: {
+    content: string | null;
+    parent_comment_id: string | null;
+    selected_files: string | null;
+    extension_fields: string | null;
+    provenance?: string | null;
+  }, requireEmpty = false,
+): Promise<number> {
+  return db.transaction(async (trx) => {
+    await authorize(trx, actor, owner, conversationId);
+    const key = destinationKey(actor, owner, conversationId);
+    const update = { ...payload, ...nextRevision(expectedRevision) };
+    if (expectedRevision === 0) {
+      const [saved] = await drafts(trx, owner).insert({
+        ...key, ...update, tenant: owner.tenant, draft_id: randomUUID(), created_at: update.updated_at,
+      }).onConflict(['tenant', 'owner_type', 'owner_id', 'author_id', 'conversation_id']).ignore().returning('revision');
+      if (!saved) throw new ConversationError('CONVERSATION_DRAFT_CONFLICT');
+    } else {
+      const current = drafts(trx, owner).where(key).where('revision', expectedRevision);
+      if (requireEmpty) current.whereNull('content');
+      const updated = await current.update(update);
+      if (updated !== 1) throw new ConversationError('CONVERSATION_DRAFT_CONFLICT');
+    }
+    // The unique check or update can wait for a competing writer.
+    await authorize(trx, actor, owner, conversationId);
+    return update.revision;
+  });
+}
+
+export async function saveConversationDraft(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null,
+  input: SaveConversationDraftInput,
+): Promise<number> {
+  return saveDraft(db, actor, owner, conversationId, input);
+}
+
+/** Server-authored provenance stays outside the ordinary draft payload. */
+export async function savePreparedConversationDraft(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null,
+  input: { content: string; expectedRevision: number; confirmedReplacementRevision?: number },
+  provenance: Readonly<Record<string, DraftExtensionValue>>,
+): Promise<number> {
+  return saveDraft(db, actor, owner, conversationId, {
+    expectedRevision: input.expectedRevision,
+    payload: { content: input.content, parentCommentId: null, selectedFileIds: [], extensionFields: {} },
+  }, {
+    provenance: JSON.stringify(provenance),
+    requireEmpty: input.confirmedReplacementRevision !== input.expectedRevision,
+  });
+}
+
+async function saveDraft(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null,
+  input: SaveConversationDraftInput, prepared?: { provenance: string; requireEmpty: boolean },
+): Promise<number> {
+  assertRevision(input?.expectedRevision);
+  const payload = input?.payload;
+  if (!payload || typeof payload.content !== 'string' || payload.content.includes('\0') ||
+      /\p{Surrogate}/u.test(payload.content) ||
+      (payload.parentCommentId !== null && !isConversationUuid(payload.parentCommentId)) ||
+      !Array.isArray(payload.selectedFileIds) || !Array.from(payload.selectedFileIds).every(isConversationUuid) ||
+      !payload.extensionFields || typeof payload.extensionFields !== 'object' ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(payload.extensionFields)) ||
+      Object.entries(payload.extensionFields).some(([name, value]) => !extensionFields.get(name)?.(value))) {
+    throw new ConversationError('INVALID_CONVERSATION_DRAFT');
+  }
+
+  return writeDraftRevision(db, actor, owner, conversationId, input.expectedRevision, {
+    content: payload.content,
+    parent_comment_id: payload.parentCommentId, selected_files: JSON.stringify(payload.selectedFileIds),
+    extension_fields: JSON.stringify(payload.extensionFields),
+    ...(prepared && { provenance: prepared.provenance }),
+  }, prepared?.requireEmpty);
+}
+
+export async function discardConversationDraft(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null, expectedRevision: number,
+): Promise<number> {
+  assertRevision(expectedRevision);
+  // An initial discard also fences an in-flight first autosave.
+  return writeDraftRevision(db, actor, owner, conversationId, expectedRevision, CLEARED_PAYLOAD);
+}
+
+export async function publishConversationDraft(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string, input: PublishConversationDraftInput,
+): Promise<ConversationMessagePublication> {
+  assertRevision(input?.revision);
+  if (!isConversationUuid(conversationId) || !isConversationUuid(input?.operationId)) {
+    throw new ConversationError('INVALID_CONVERSATION_DRAFT');
+  }
+
+  const write = async (trx: Knex.Transaction): Promise<ConversationMessagePublication> => {
+    await authorize(trx, actor, owner, conversationId);
+    const key = destinationKey(actor, owner, conversationId);
+    const row: DraftRow | undefined = await drafts(trx, owner).where(key).forUpdate().first();
+    // A concurrent publication can clear the row while we wait. Resolve current authority
+    // and inspect its immutable receipt before requiring an active revision.
+    const kind = await authorize(trx, actor, owner, conversationId);
+    if (kind?.kind !== 'internal' || kind.publish !== 'post') {
+      throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
+    }
+    const first = await tenantDb(trx, owner.tenant).table('conversation_message_publications').where({
+      ...key, operation_id: input.operationId,
+    }).first('draft_revision', 'comment_id', 'thread_id');
+    if (first) {
+      if (first.draft_revision !== input.revision) throw new ConversationError('CONVERSATION_OPERATION_CONFLICT');
+      if (!first.thread_id) throw new Error('Conversation publication receipt is incomplete');
+      return { commentId: first.comment_id, threadId: first.thread_id };
+    }
+
+    const draft = requireActive(row, input.revision);
+    if (draft.selected_files?.length) {
+      throw new ConversationError('CONVERSATION_DRAFT_FILES_UNSUPPORTED');
+    }
+    const publication = await publishConversationMessage(trx, actor, owner, conversationId, {
+      operationId: input.operationId, content: draft.content,
+    }, draft.parent_comment_id, draft.revision);
+    await drafts(trx, owner).where(key).update({ ...CLEARED_PAYLOAD, ...nextRevision(draft.revision) });
+    return publication;
+  };
+  return db.isTransaction ? withSavepoint(db as Knex.Transaction, write) : withTransaction(db, write);
+}
+
+export async function consumePreparedConversationDraft(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, input: ConsumePreparedConversationDraftInput,
+): Promise<void> {
+  assertRevision(input?.revision);
+  if (!isConversationUuid(input?.commentId)) throw new ConversationError('INVALID_CONVERSATION_DRAFT');
+
+  return db.transaction(async (trx) => {
+    await authorize(trx, actor, owner, null);
+    if (owner.ownerType !== 'ticket') throw new ConversationError('CONVERSATION_NOT_SUPPORTED');
+    const key = destinationKey(actor, owner, null);
+    const row: DraftRow | undefined = await drafts(trx, owner).where(key).forUpdate().first();
+    await authorize(trx, actor, owner, null);
+    const commentId = input.commentId.toLowerCase();
+    if (row?.consumed_revision === input.revision && row.consumed_comment_id === commentId) return;
+    const draft = requireActive(row, input.revision);
+    if (draft.consumed_comment_id === commentId) throw new ConversationError('CONVERSATION_DRAFT_COMMENT_NOT_FOUND');
+
+    const scoped = tenantDb(trx, owner.tenant);
+    // The native editor can serialize or edit the prepared text before publishing.
+    // Match the published comment by its identity, author, destination, reply target and age.
+    const comments = scoped.table('comments as message').where({
+      'message.ticket_id': owner.ownerId, 'message.comment_id': commentId, 'message.user_id': actor.userId,
+      'message.author_type': 'internal', 'message.publish_state': 'published', 'message.is_system_generated': false,
+      'message.parent_comment_id': draft.parent_comment_id,
+    }).whereNull('message.deleted_at').where('message.created_at', '>=', draft.updated_at);
+    const comment = await scoped.tenantJoin(comments, 'comment_threads as thread', 'message.thread_id', 'thread.thread_id', {
+      on: (join) => join.andOn('message.ticket_id', '=', 'thread.ticket_id'),
+    }).where(mainStreamThreadSql(trx, 'thread')).first('message.comment_id');
+    if (!comment) throw new ConversationError('CONVERSATION_DRAFT_COMMENT_NOT_FOUND');
+
+    await drafts(trx, owner).where(key).update({
+      ...CLEARED_PAYLOAD, ...nextRevision(draft.revision), consumed_revision: draft.revision, consumed_comment_id: commentId,
+    });
+  });
+}

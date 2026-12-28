@@ -11,7 +11,7 @@ describe('contracts hub template separation wiring', () => {
     expect(source).toContain("{ id: 'templates', label: contractSubtabLabels.templates, content: renderTemplateTab() },");
     expect(source).toContain("{ id: 'client-contracts', label: contractSubtabLabels['client-contracts'], content: renderClientContractsTab() },");
     expect(source).toContain("templates: t('common.tabs.templates', { defaultValue: 'Templates' }),");
-    expect(source).toContain("'client-contracts': t('common.tabs.clientContracts', { defaultValue: 'Client Contracts' }),");
+    expect(source).toContain("'client-contracts': t('common.tabs.clientContracts', { defaultValue: 'Client contracts' }),");
     expect(source).toContain('Templates are reusable definitions. Client contracts are client-owned instances.');
   });
 });

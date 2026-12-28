@@ -35,6 +35,11 @@ function getReturnedActionError(value: unknown): string | null {
       : null;
 }
 
+function wholeMinorUnits(amount: number | string): number {
+  const whole = Math.floor(Number(amount));
+  return Number.isSafeInteger(whole) && whole > 0 ? whole : 0;
+}
+
 const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
   clientId,
   invoiceId,
@@ -45,6 +50,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
 }) => {
   const { t } = useTranslation('msp/credits');
   const { money } = useCurrencyFormat();
+  const failedToLoadCredits = t('application.failedToLoadCredits', { defaultValue: 'Failed to load available credits' });
   const [availableCredits, setAvailableCredits] = useState<ICreditTracking[]>([]);
   const [selectedCreditId, setSelectedCreditId] = useState<string>('');
   const [applicationAmount, setApplicationAmount] = useState<number>(0);
@@ -53,7 +59,8 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
-  const [totalPages, setTotalPages] = useState<number>(1);
+  const [remainingInvoiceAmount, setRemainingInvoiceAmount] = useState<number>();
+  const [spendableTotal, setSpendableTotal] = useState<number>();
   const [totalCredits, setTotalCredits] = useState<number>(0);
   const [creditOrder, setCreditOrder] = useState<'expiration_first' | 'oldest_first' | 'newest_first'>('expiration_first');
 
@@ -76,83 +83,108 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
     fetchOrder();
   }, [clientId]);
 
-  // Fetch available credits
+  const protectedListing = spendableTotal !== undefined;
+  // Ordinary selection has historically refreshed the page; protected pages
+  // carry their own eligible total and select from the current server snapshot.
+  const ordinarySelection = protectedListing ? '' : selectedCreditId;
   useEffect(() => {
+    let cancelled = false;
+
     const fetchCredits = async () => {
+      setLoading(true);
+      let clampingPage = false;
       try {
-        setLoading(true);
-        
-        // Fetch real credits from the server using the server action
-        const result = await listClientCredits(clientId, false, page, pageSize);
-        const returnedError = getReturnedActionError(result);
-        if (returnedError) {
-          setError(returnedError);
+        const result = await listClientCredits(clientId, false, page, pageSize, undefined, invoiceId, true);
+        if (cancelled) return;
+
+        if (!('credits' in result)) {
+          setError(getReturnedActionError(result));
           setAvailableCredits([]);
-          setTotalPages(1);
           setTotalCredits(0);
           return;
         }
-        
-        setAvailableCredits(result.credits);
-        setTotalPages(result.totalPages);
+
         setTotalCredits(result.total);
-        
-        // If there are credits and an invoice amount, pre-select the first credit
-        if (result.credits.length > 0 && invoiceAmount > 0 && !selectedCreditId) {
-          setSelectedCreditId(result.credits[0].credit_id);
-          
-          // Set default application amount (up to invoice amount or available credit)
+        setSpendableTotal(result.spendableTotal);
+        setRemainingInvoiceAmount(result.remainingInvoiceAmount);
+
+        if (result.spendableTotal !== undefined) {
+          setError(null);
+          if (result.total > 0 && page > result.totalPages) {
+            clampingPage = true;
+            setPage(result.totalPages);
+            return;
+          }
+          // PostgreSQL returns NUMERIC tracking amounts as strings.
+          const credits = result.credits.filter(credit => wholeMinorUnits(credit.remaining_amount) > 0);
+          setAvailableCredits(credits);
+          const firstCredit = credits[0];
+          setSelectedCreditId(firstCredit?.credit_id ?? '');
+          setApplicationAmount(Math.min(
+            wholeMinorUnits(firstCredit?.remaining_amount ?? 0),
+            wholeMinorUnits(result.remainingInvoiceAmount ?? invoiceAmount),
+          ));
+        } else {
+          setAvailableCredits(result.credits);
           const firstCredit = result.credits[0];
-          setApplicationAmount(Math.min(invoiceAmount, firstCredit.remaining_amount));
+          if (firstCredit && invoiceAmount > 0 && !ordinarySelection) {
+            setSelectedCreditId(firstCredit.credit_id);
+            setApplicationAmount(Math.min(invoiceAmount, firstCredit.remaining_amount));
+          }
         }
-        
-        setLoading(false);
       } catch (error) {
+        if (cancelled) return;
         console.error('Error fetching credits:', error);
-        setError(t('application.failedToLoadCredits', { defaultValue: 'Failed to load available credits' }));
-        setLoading(false);
+        setError(failedToLoadCredits);
+      } finally {
+        if (!cancelled && !clampingPage) setLoading(false);
       }
     };
-    
-    fetchCredits();
-  }, [clientId, invoiceAmount, page, pageSize, selectedCreditId]);
 
-  const handleCreditSelection = (creditId: string) => {
-    setSelectedCreditId(creditId);
-    
-    // Update application amount based on selected credit
-    const selectedCredit = availableCredits.find(c => c.credit_id === creditId);
-    if (selectedCredit) {
-      setApplicationAmount(Math.min(invoiceAmount || selectedCredit.remaining_amount, selectedCredit.remaining_amount));
-    } else {
-      setApplicationAmount(0);
-    }
+    fetchCredits();
+    return () => { cancelled = true; };
+  }, [clientId, invoiceId, invoiceAmount, page, pageSize, ordinarySelection, failedToLoadCredits]);
+
+  const invoiceLimit = protectedListing ? wholeMinorUnits(remainingInvoiceAmount ?? invoiceAmount) : invoiceAmount;
+  const selectedCredit = availableCredits.find(credit => credit.credit_id === selectedCreditId);
+  const protectedMaxAmount = Math.min(invoiceLimit, wholeMinorUnits(selectedCredit?.remaining_amount ?? 0));
+  const canApply = protectedListing
+    ? !loading && Boolean(selectedCredit) && Number.isSafeInteger(applicationAmount) &&
+      applicationAmount > 0 && applicationAmount <= protectedMaxAmount
+    : Boolean(selectedCreditId) && applicationAmount > 0;
+
+  const handleCreditSelection = (credit: ICreditTracking) => {
+    setSelectedCreditId(credit.credit_id);
+    setApplicationAmount(protectedListing
+      ? Math.min(invoiceLimit, wholeMinorUnits(credit.remaining_amount))
+      : Math.min(invoiceAmount || credit.remaining_amount, credit.remaining_amount));
   };
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (protectedListing) {
+      const value = e.target.valueAsNumber;
+      setApplicationAmount(Number.isSafeInteger(value) && value > 0 ? Math.min(value, protectedMaxAmount) : 0);
+      return;
+    }
+
     const value = parseFloat(e.target.value);
     if (isNaN(value)) {
       setApplicationAmount(0);
-      return;
-    }
-    
-    const selectedCredit = availableCredits.find(c => c.credit_id === selectedCreditId);
-    if (selectedCredit) {
-      // Ensure amount doesn't exceed remaining credit or invoice amount
+    } else if (selectedCredit) {
       const maxAmount = invoiceAmount
         ? Math.min(invoiceAmount, selectedCredit.remaining_amount)
         : selectedCredit.remaining_amount;
-      
       setApplicationAmount(Math.min(value, maxAmount));
     }
   };
 
   const handleApplyCredit = async () => {
+    if (protectedListing && (!canApply || applying)) return;
     if (!selectedCreditId || applicationAmount <= 0) {
       setError(t('application.selectCreditError', { defaultValue: 'Please select a credit and enter a valid amount' }));
       return;
     }
-    
+
     setApplying(true);
     setError(null);
     
@@ -179,16 +211,13 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
     }
   };
 
-  const getTotalAvailableCredit = () => {
-    return availableCredits.reduce((sum, credit) => sum + credit.remaining_amount, 0);
-  };
-
   // Define columns for the DataTable
   const columns = [
     {
-      title: t('columns.amountAvailable', { defaultValue: 'Amount Available' }),
+      title: t('columns.amountAvailable', { defaultValue: 'Amount available' }),
       dataIndex: 'remaining_amount',
-      render: (value: number, record: ICreditTracking) => money(value, record.currency_code || currencyCode)
+      render: (value: number, record: ICreditTracking) =>
+        money(protectedListing ? wholeMinorUnits(value) : value, record.currency_code || currencyCode)
     },
     {
       title: t('columns.created', { defaultValue: 'Created' }),
@@ -223,7 +252,8 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
           id={`select-credit-${value}`}
           variant={selectedCreditId === value ? "default" : "outline"}
           size="sm"
-          onClick={() => handleCreditSelection(value)}
+          onClick={() => handleCreditSelection(record)}
+          disabled={protectedListing && (loading || applying || invoiceLimit === 0)}
         >
           {selectedCreditId === value
             ? t('actions.selected', { defaultValue: 'Selected' })
@@ -236,7 +266,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
   return (
     <Card className="w-full max-w-lg">
       <CardHeader>
-        <CardTitle>{t('application.title', { defaultValue: 'Apply Credit' })}</CardTitle>
+        <CardTitle>{t('application.title', { defaultValue: 'Apply credit' })}</CardTitle>
         <CardDescription>
           {invoiceId
             ? t('application.applyToInvoice', { defaultValue: 'Apply available credits to this invoice' })
@@ -252,7 +282,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
           </div>
         ) : error ? (
           <div className="text-red-500">{error}</div>
-        ) : availableCredits.length === 0 ? (
+        ) : (protectedListing ? totalCredits === 0 : availableCredits.length === 0) ? (
           <div className="text-muted-foreground">
             {t('application.noCreditsAvailable', { defaultValue: 'No credits available for this client' })}
           </div>
@@ -260,15 +290,16 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
           <div className="space-y-4">
             <div className="flex justify-between text-sm">
               <span className="font-medium">
-                {t('application.totalAvailableCredit', { defaultValue: 'Total Available Credit:' })}
+                {t('application.totalAvailableCredit', { defaultValue: 'Total available credit:' })}
               </span>
-              <span>{money(getTotalAvailableCredit(), currencyCode || availableCredits[0]?.currency_code)}</span>
+              <span>{money(spendableTotal ?? availableCredits.reduce((sum, credit) => sum + credit.remaining_amount, 0),
+                currencyCode || availableCredits[0]?.currency_code)}</span>
             </div>
             
             {invoiceAmount > 0 && (
               <div className="flex justify-between text-sm">
                 <span className="font-medium">
-                  {t('application.invoiceAmount', { defaultValue: 'Invoice Amount:' })}
+                  {t('application.invoiceAmount', { defaultValue: 'Invoice amount:' })}
                 </span>
                 <span>{money(invoiceAmount, currencyCode)}</span>
               </div>
@@ -276,7 +307,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
             
             <div className="space-y-2">
               <Label htmlFor="credit-select">
-                {t('application.selectCreditToApply', { defaultValue: 'Select Credit to Apply' })}
+                {t('application.selectCreditToApply', { defaultValue: 'Select credit to apply' })}
               </Label>
               <DataTable
                 id="credit-application-table"
@@ -293,16 +324,17 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
             
             <div className="space-y-2">
               <Label htmlFor="amount-input">
-                {t('application.amountToApply', { defaultValue: 'Amount to Apply' })}
+                {t('application.amountToApply', { defaultValue: 'Amount to apply' })}
               </Label>
               <Input
                 id="amount-input"
                 type="number"
-                min={0}
-                step={0.01}
+                min={protectedListing ? 1 : 0}
+                max={protectedListing ? protectedMaxAmount : undefined}
+                step={protectedListing ? 1 : 0.01}
                 value={applicationAmount}
                 onChange={handleAmountChange}
-                disabled={!selectedCreditId}
+                disabled={protectedListing ? loading || applying || protectedMaxAmount === 0 : !selectedCreditId}
                 className="w-full"
               />
               <p className="text-xs text-muted-foreground">
@@ -337,11 +369,11 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
           id="apply-credit-button"
           type="button"
           onClick={handleApplyCredit}
-          disabled={applying || !selectedCreditId || applicationAmount <= 0}
+          disabled={applying || !canApply}
         >
           {applying
             ? t('actions.applying', { defaultValue: 'Applying...' })
-            : t('actions.applyCredit', { defaultValue: 'Apply Credit' })}
+            : t('actions.applyCredit', { defaultValue: 'Apply credit' })}
         </Button>
       </CardFooter>
     </Card>

@@ -1,7 +1,7 @@
 import { TenantEntity } from './index';
 import type { IExternalEntityLink } from './externalSystem.interfaces';
 
-export type CommentAuthorType = 'internal' | 'client' | 'contact' | 'system' | 'unknown';
+export type CommentAuthorType = 'internal' | 'client' | 'contact' | 'system' | 'unknown' | 'ai';
 export const COMMENT_RESPONSE_SOURCES = {
   CLIENT_PORTAL: 'client_portal',
   INBOUND_EMAIL: 'inbound_email',
@@ -14,12 +14,11 @@ export const COMMENT_RESPONSE_SOURCES = {
  * - Contact-only comments have `contact_id` and no `user_id`.
  * - Client-user comments can carry both IDs, preserving user identity while
  *   retaining contact linkage for display/notification fallbacks.
+ * - AI comments carry neither user nor contact identity.
  */
-export interface CommentAuthorship {
-  author_type: CommentAuthorType;
-  user_id?: string | null;
-  contact_id?: string | null;
-}
+export type CommentAuthorship =
+  | { author_type: Exclude<CommentAuthorType, 'ai'>; user_id?: string | null; contact_id?: string | null }
+  | { author_type: 'ai'; user_id?: null; contact_id?: null };
 
 export type CommentResponseSource =
   (typeof COMMENT_RESPONSE_SOURCES)[keyof typeof COMMENT_RESPONSE_SOURCES];

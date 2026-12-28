@@ -312,7 +312,7 @@ describe('ContractLines arrears first-invoice hint', () => {
       await billedQuarterlyLine();
 
       fireEvent.click(screen.getByText('Confirm the rate is per monthly client billing period'));
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
       await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
         line: {
@@ -328,7 +328,7 @@ describe('ContractLines arrears first-invoice hint', () => {
     it('sends no frequency at all when the mismatch is left alone', async () => {
       await billedQuarterlyLine();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
       await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
         line: { invoice_line_description: null, invoice_line_subtitle: null, start_date: null, end_date: null },

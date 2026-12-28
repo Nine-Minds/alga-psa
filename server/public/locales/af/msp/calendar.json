@@ -160,7 +160,6 @@
         },
         "actions": {
           "cancel": "Kanselleer",
-          "saving": "Stoor tans...",
           "updateProvider": "Werk verskaffer by",
           "createProvider": "Skep verskaffer"
         },

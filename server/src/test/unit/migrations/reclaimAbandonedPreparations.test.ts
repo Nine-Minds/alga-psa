@@ -187,4 +187,13 @@ describe('abandoned migration preparations', () => {
     )).toBe(0);
     expect(hoisted.updates).toEqual([]);
   });
+
+  it('works before the migration that adds records imports, without naming their column', async () => {
+    hoisted.jobs.push({ migration_job_id: 'job-1', state: 'converting', updated_at: minutesAgo(40), records_import: 'would not match' });
+    const { reclaimAbandonedPreparations } = await import('@/lib/migrations/migrationRunnerRecovery');
+    const before = {
+      schema: { hasColumn: async (_table: string, column: string) => column !== 'records_import' }, fn: { now: () => 'now()' },
+    } as never;
+    expect(await reclaimAbandonedPreparations(before, 'tenant-1')).toBe(1);
+  });
 });

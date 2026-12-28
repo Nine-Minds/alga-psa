@@ -54,11 +54,11 @@ export function DefaultTaxRateSettings({
     try {
       const [rates, settings] = await Promise.all([getTaxRates(), getTenantTaxSettings()]);
       if (isReturnedActionError(rates)) {
-        handleError(rates, t('tax.defaultRate.errors.load', { defaultValue: 'Failed to load tax rates.' }));
+        handleError(rates, t('tax.defaultRate.errors.load', { defaultValue: 'Failed to load the default tax rate.' }));
         return;
       }
       if (isReturnedActionError(settings)) {
-        handleError(settings, t('tax.defaultRate.errors.load', { defaultValue: 'Failed to load tax rates.' }));
+        handleError(settings, t('tax.defaultRate.errors.load', { defaultValue: 'Failed to load the default tax rate.' }));
         return;
       }
       setTaxRates(rates.filter((rate) => rate.is_active !== false));
@@ -67,7 +67,7 @@ export function DefaultTaxRateSettings({
       setSelectedId(stored ?? UNSET_VALUE);
       setSavedId(stored ?? UNSET_VALUE);
     } catch (err) {
-      handleError(err, t('tax.defaultRate.errors.load', { defaultValue: 'Failed to load tax rates.' }));
+      handleError(err, t('tax.defaultRate.errors.load', { defaultValue: 'Failed to load the default tax rate.' }));
     } finally {
       setIsLoading(false);
     }
@@ -95,7 +95,7 @@ export function DefaultTaxRateSettings({
       {
         value: UNSET_VALUE,
         label: t('tax.defaultRate.options.none', {
-          defaultValue: 'No default (new clients use the oldest active rate; catalog items are non-taxable)',
+          defaultValue: 'No tenant default',
         }),
       },
       ...rateOptions,
@@ -127,11 +127,11 @@ export function DefaultTaxRateSettings({
     return (
       <Card id="default-tax-rate-settings-card">
         <CardHeader>
-          <CardTitle>{t('tax.defaultRate.title', { defaultValue: 'Default Tax Rate' })}</CardTitle>
+          <CardTitle>{t('tax.defaultRate.title', { defaultValue: 'Default tax rate' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-center p-4 text-muted-foreground">
-            {t('tax.defaultRate.loading', { defaultValue: 'Loading tax rates...' })}
+            {t('tax.defaultRate.loading', { defaultValue: 'Loading default tax rate...' })}
           </div>
         </CardContent>
       </Card>
@@ -142,11 +142,11 @@ export function DefaultTaxRateSettings({
     <Card id="default-tax-rate-settings-card">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          {t('tax.defaultRate.title', { defaultValue: 'Default Tax Rate' })}
+          {t('tax.defaultRate.title', { defaultValue: 'Default tax rate' })}
           <Tooltip
             content={t('tax.defaultRate.tooltip', {
               defaultValue:
-                'New clients and, when no rate is chosen, new products and services inherit this rate. It does not change existing assignments or issued invoices.',
+                'Choose the tax rate inherited by new clients, products, and services.',
             })}
           >
             <Info className="h-4 w-4 text-muted-foreground cursor-help" />
@@ -155,7 +155,7 @@ export function DefaultTaxRateSettings({
         <CardDescription>
           {t('tax.defaultRate.description', {
             defaultValue:
-              'Choose the regional rate that new clients, products, and services should inherit.',
+              'Set the tax rate assigned to new clients and catalog items. Existing records are unchanged.',
           })}
         </CardDescription>
       </CardHeader>
@@ -165,7 +165,7 @@ export function DefaultTaxRateSettings({
             <AlertDescription>
               {t('tax.defaultRate.invalid', {
                 defaultValue:
-                  'The saved default tax rate is no longer usable (inactive, expired, or its region is inactive). Choose a replacement rate.',
+                  'The configured default is no longer active or valid. Choose another rate.',
               })}
             </AlertDescription>
           </Alert>
@@ -176,7 +176,7 @@ export function DefaultTaxRateSettings({
             <AlertDescription>
               {t('tax.defaultRate.empty', {
                 defaultValue:
-                  'No active tax rates yet. Create a region and an active rate below, then choose it here.',
+                  'Create an active tax rate before choosing a default.',
               })}
             </AlertDescription>
           </Alert>
@@ -196,7 +196,7 @@ export function DefaultTaxRateSettings({
           <p className="text-xs text-muted-foreground">
             {t('tax.defaultRate.help', {
               defaultValue:
-                'When this is cleared, new clients are not made tax-exempt: they fall back to the oldest active rate. New products and services created without a chosen rate are left non-taxable (no rate). Existing client and catalog assignments and issued invoices are unchanged.',
+                'When unset, new catalog items remain non-taxable and new clients use the oldest active rate when one exists.',
             })}
           </p>
         </div>
@@ -209,8 +209,8 @@ export function DefaultTaxRateSettings({
               disabled={isSaving || !hasChanges}
             >
               {isSaving
-                ? t('tax.defaultRate.actions.saving', { defaultValue: 'Saving...' })
-                : t('tax.defaultRate.actions.save', { defaultValue: 'Save Default Rate' })}
+                ? t('common:actions.saving')
+                : t('tax.defaultRate.actions.save', { defaultValue: 'Save default' })}
             </Button>
           </div>
         )}

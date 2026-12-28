@@ -24,6 +24,7 @@ import {
   migrationEntityLabel,
   migrationDiagnosticMessage,
   migrationDisplayErrorMessage,
+  migrationUploadErrorCopy,
   type MigrationDisplayError,
 } from './migrationUi';
 
@@ -113,7 +114,11 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
     setIsExecuting(true);
     setActionError(null);
     try {
-      await executeMigrationJob(details.migrationJobId);
+      const started = await executeMigrationJob(details.migrationJobId);
+      if ('error' in started) {
+        setActionError(migrationUploadErrorCopy(started.error));
+        return;
+      }
       await onStateChanged();
     } catch (error) {
       setActionError({ error, key: 'importExport.migration.preflight.errors.startMigration', defaultValue: 'Failed to start the migration.' });
