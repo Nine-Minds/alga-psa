@@ -4,8 +4,8 @@
  *
  * Adding a service that is already on a line is an upsert: it rewrites the
  * stored configuration with caller-controlled values. The permission therefore
- * follows the rows the call creates or changes: `billing:create` when the
- * membership or configuration is missing, `billing:update` when both exist.
+ * follows the rows the call creates or changes, including writes that both
+ * create a membership and update existing pricing.
  * Real DB (see the integration-testing skill); the auth mocks mirror
  * contractTemplateLineServiceTypes.integration.test.ts, except that
  * `hasPermission` honours a per-user permission set (via setupCommonMocks).
@@ -346,6 +346,53 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     expect(Number(config.quantity)).toBe(7);
     expect(Number(config.custom_rate)).toBe(2500);
   }, 60_000);
+
+  it.each(['standalone', 'batch'] as const)('requires both grants to attach and reprice an existing configuration through the %s action', async (path) => {
+    const lineId = await insertLiveLine();
+    await t('contract_lines').where({ contract_line_id: lineId }).update({ contract_line_type: 'Hourly' });
+    const { serviceId } = await insertService('Configured labor');
+    const { serviceId: freshServiceId } = await insertService('New labor');
+    const { upsertPlanServiceHourlyConfiguration } = await import('@alga-psa/billing/actions/contractLineServiceConfigurationActions');
+    const { applyContractLineServiceMembershipChanges } = await import('@alga-psa/billing/actions/contractLineServiceActions');
+
+    authRef.user = asUser(CREATE_ONLY);
+    const configId = await runWithTenant(tenantId, () =>
+      upsertPlanServiceHourlyConfiguration(lineId, serviceId, { hourly_rate: 1200 }));
+    expect(configId).toEqual(expect.any(String));
+
+    const hourlyConfig = () => t('contract_line_service_hourly_configs').where({ config_id: configId }).first();
+    const before = await liveConfig(lineId, serviceId);
+    const hourlyBefore = await hourlyConfig();
+    expect(Number(hourlyBefore.hourly_rate)).toBe(1200);
+    expect(await liveMembership(lineId, serviceId)).toBeUndefined();
+
+    const typeConfig = { hourly_rate: 300 };
+    const attach = () => runWithTenant(tenantId, () => path === 'standalone'
+      ? addServiceToContractLine(lineId, serviceId, 2, 300, 'Hourly', typeConfig)
+      : applyContractLineServiceMembershipChanges(lineId, {
+        removals: [],
+        additions: [
+          { serviceId: freshServiceId, configurationType: 'Hourly', typeConfig },
+          { serviceId, quantity: 2, customRate: 300, configurationType: 'Hourly', typeConfig },
+        ],
+      }));
+    expect(await attach()).toMatchObject({ permissionError: expect.stringContaining('billing:update') });
+    expect(await liveConfig(lineId, serviceId)).toEqual(before);
+    expect(await hourlyConfig()).toEqual(hourlyBefore);
+    expect(await liveMembership(lineId, serviceId)).toBeUndefined();
+    expect(await liveMembership(lineId, freshServiceId)).toBeUndefined();
+    expect(await liveConfig(lineId, freshServiceId)).toBeUndefined();
+
+    authRef.user = asUser(UPDATE_ONLY);
+    expect(await attach()).toMatchObject({ permissionError: expect.stringContaining('billing:create') });
+    expect(await hourlyConfig()).toEqual(hourlyBefore);
+    expect(await liveMembership(lineId, serviceId)).toBeUndefined();
+
+    authRef.user = asUser(BOTH);
+    expect(await attach()).toBe(path === 'standalone' ? configId : true);
+    expect(await liveMembership(lineId, serviceId)).toBeTruthy();
+    expect(Number((await hourlyConfig()).hourly_rate)).toBe(300);
+  });
 
   it('5. authorizeMembershipWrite names the service and permission, and never sees another tenant\'s line', async () => {
     const lineId = await insertLiveLine();

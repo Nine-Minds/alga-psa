@@ -413,9 +413,10 @@ export async function authorizeMembershipWrite(
  *
  * Permission is decided from the rows the transaction is about to write, read
  * under a lock on the line, never from a list the caller declared:
- *   - the membership row or the service's configuration row is missing, so the
- *     write creates one of them: `billing:create`;
- *   - both exist, so the write only modifies them: `billing:update`.
+ *   - a missing membership or configuration requires `billing:create`;
+ *   - rewriting an existing configuration requires `billing:update`, even
+ *     when a membership must also be created;
+ *   - template writes also update any existing membership row.
  *
  * The configuration row is `contract_line_service_configuration` for a live
  * line (what addServiceToLiveContractLine creates/updates) and
@@ -450,8 +451,12 @@ async function authorizeLockedMembershipWrite(
     configurationExists: Boolean(configuration),
   };
 
-  const action = state.membershipExists && state.configurationExists ? 'update' : 'create';
-  if (!await hasMspBillingPermission(user, tenant, 'billing', action, trx)) {
+  const requiredActions: Array<'create' | 'update'> = [];
+  if (!state.membershipExists || !state.configurationExists) requiredActions.push('create');
+  if (state.configurationExists || (template && state.membershipExists)) requiredActions.push('update');
+
+  for (const action of requiredActions) {
+    if (await hasMspBillingPermission(user, tenant, 'billing', action, trx)) continue;
     const service = await tenantScopedTable(trx, tenant, 'service_catalog')
       .where({ service_id: serviceId })
       .first('service_name') as { service_name?: string } | undefined;
