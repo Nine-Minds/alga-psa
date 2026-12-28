@@ -218,9 +218,11 @@ async function readConversationAiSources(
   return sources;
 }
 
-function snapshotContext(outputFingerprint: string, sources: AdmittedSource[]): LoadedConversationAiContext {
+function snapshotContext(
+  outputFingerprint: string, sources: AdmittedSource[], modelSources = sources,
+): LoadedConversationAiContext {
   return {
-    sources: sources.map(({ commentId, text }) => ({ commentId, text })),
+    sources: modelSources.map(({ commentId, text }) => ({ commentId, text })),
     snapshot: {
       outputFingerprint,
       sources: sources.map(({ commentId, fingerprint }) => ({ commentId, fingerprint })),
@@ -282,5 +284,6 @@ export async function loadAskAiContext(
     included.push(...thread.reverse());
   }
 
-  return { context: snapshotContext(admission.outputFingerprint, included), omittedThreads, omittedMessages };
+  // Skipped messages still contribute to the published omission notice.
+  return { context: snapshotContext(admission.outputFingerprint, sources, included), omittedThreads, omittedMessages };
 }

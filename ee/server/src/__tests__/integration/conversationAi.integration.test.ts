@@ -392,11 +392,28 @@ describe('T028 Ask AI', () => {
   });
   const owner = () => ({ tenant: fixture.tenant, ownerType: 'ticket' as const, ownerId: fixture.ticketId });
 
-  async function expectNoPublication() {
+  async function seedMessage(
+    conversationId: string, note: string, time: number, parent?: { threadId: string; commentId: string },
+  ) {
+    const commentId = randomUUID();
+    const threadId = parent?.threadId ?? randomUUID();
+    if (!parent) await admin('comment_threads').insert({
+      tenant: fixture.tenant, thread_id: threadId, ticket_id: fixture.ticketId,
+      root_comment_id: commentId, conversation_id: conversationId, collaboration_audience: SHARED, is_internal: true,
+    });
+    await admin('comments').insert({
+      tenant: fixture.tenant, ticket_id: fixture.ticketId, thread_id: threadId, comment_id: commentId, note,
+      parent_comment_id: parent?.commentId ?? null, created_at: new Date(Date.UTC(2026, 11, 26, 0, 0, time)),
+      publish_state: 'published', author_type: 'internal', user_id: fixture.staff.userId, is_internal: true, is_resolution: false,
+    });
+    return { threadId, commentId };
+  }
+
+  async function expectNoPublication(expectedCommentCount = 3) {
     expect(await scoped('conversation_message_publications').select()).toEqual([]);
     expect(await scoped('conversation_message_events').select()).toEqual([]);
     expect(await scoped('conversation_participants').select()).toEqual([]);
-    expect(await scoped('comments').pluck('comment_id')).toHaveLength(3);
+    expect(await scoped('comments').pluck('comment_id')).toHaveLength(expectedCommentCount);
     expect(publishStoredWorkflowEvent).not.toHaveBeenCalled();
   }
 
@@ -525,24 +542,10 @@ describe('T028 Ask AI', () => {
     await scoped('comments').where({ comment_id: newest.commentId }).update({
       note: 'n'.repeat(12000), created_at: new Date('2026-12-26T00:00:04Z'),
     });
-    async function thread(note: string, time: number, parent?: { threadId: string; commentId: string }) {
-      const commentId = randomUUID();
-      const threadId = parent?.threadId ?? randomUUID();
-      if (!parent) await admin('comment_threads').insert({
-        tenant: fixture.tenant, thread_id: threadId, ticket_id: fixture.ticketId,
-        root_comment_id: commentId, conversation_id: fixture.sharedId, collaboration_audience: SHARED, is_internal: true,
-      });
-      await admin('comments').insert({
-        tenant: fixture.tenant, ticket_id: fixture.ticketId, thread_id: threadId, comment_id: commentId, note,
-        parent_comment_id: parent?.commentId ?? null, created_at: new Date(Date.UTC(2026, 11, 26, 0, 0, time)),
-        publish_state: 'published', author_type: 'internal', user_id: fixture.staff.userId, is_internal: true, is_resolution: false,
-      });
-      return { threadId, commentId };
-    }
-    const oldest = await thread('short eligible data', 0);
-    await thread('m'.repeat(13000), 2);
-    const oversized = await thread('o'.repeat(15000), 1);
-    await thread('r'.repeat(15000), 5, oversized);
+    const oldest = await seedMessage(fixture.sharedId, 'short eligible data', 0);
+    const overRemainingBudget = await seedMessage(fixture.sharedId, 'm'.repeat(13000), 2);
+    const oversized = await seedMessage(fixture.sharedId, 'o'.repeat(15000), 1);
+    const oversizedReply = await seedMessage(fixture.sharedId, 'r'.repeat(15000), 5, oversized);
     const result = await askConversationAi(app, input);
     expect(result.status).toBe('succeeded');
     if (result.status !== 'succeeded') return;
@@ -552,7 +555,65 @@ describe('T028 Ask AI', () => {
     const answer = await scoped('comments').where({ comment_id: result.answer.commentId }).first('note');
     expect(answer.note).toContain('omitted 2 eligible thread(s) containing 3 message(s)');
     const run = await scoped(TABLE).first('sources');
-    expect(run.sources.map((source: { commentId: string }) => source.commentId)).toEqual([newest.commentId, oldest.commentId]);
+    expect(run.sources).toEqual([oversizedReply, newest, overRemainingBudget, oversized, oldest].map(({ commentId }) => ({
+      commentId, fingerprint: expect.stringMatching(/^[a-f0-9]{64}$/),
+    })));
+  });
+
+  it.each([
+    { scenario: 'discards an exchange when an oversized source thread becomes private', makePrivate: true },
+    { scenario: 'publishes accurate counts when the oversized source thread stays visible', makePrivate: false },
+  ])('$scenario', async ({ makePrivate }) => {
+    const destinationId = randomUUID();
+    const omittedSourceId = randomUUID();
+    await admin('conversations').insert([destinationId, omittedSourceId].map(conversationId => ({
+      tenant: fixture.tenant, owner_type: 'ticket', owner_id: fixture.ticketId,
+      conversation_id: conversationId, audience: SHARED, kind: 'internal',
+      name: 'Shared Ask AI fixture', created_by: fixture.staff.userId, creation_operation_id: randomUUID(),
+    })));
+    const [, fitting] = fixture.sources;
+    const oversized = await seedMessage(omittedSourceId, 'omitted root '.repeat(1200), 0);
+    await seedMessage(omittedSourceId, 'omitted reply '.repeat(1200), 1, oversized);
+
+    const input = {
+      ...request(), conversationId: destinationId, sourceConversationIds: [fixture.sharedId, omittedSourceId],
+    };
+    const eligible = await listAskAiSources(app, input);
+    expect(eligible?.map(source => source.conversationId)).toEqual(
+      expect.arrayContaining(input.sourceConversationIds),
+    );
+
+    complete.mockImplementationOnce(async () => {
+      if (makePrivate) {
+        await scoped('comment_threads').where({ thread_id: oversized.threadId })
+          .update({ collaboration_audience: PRIVATE });
+      }
+      return { choices };
+    });
+    const result = await askConversationAi(app, input);
+    expect(complete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      sources: [{ commentId: fitting.commentId, text: fitting.note }],
+    }));
+
+    if (makePrivate) {
+      expect(await readTicketConversation(app, fixture.seat, owner(), omittedSourceId))
+        .toMatchObject({ messages: [] });
+      expect(result).toEqual({ status: 'discarded' });
+      expect(await scoped(TABLE).first('status')).toEqual({ status: 'discarded' });
+      await expectNoPublication(5);
+    } else {
+      expect(result.status).toBe('succeeded');
+      if (result.status !== 'succeeded') return;
+      const answer = await scoped('comments').where({ comment_id: result.answer.commentId }).first();
+      expect(answer).toMatchObject({
+        author_type: 'ai', user_id: null, contact_id: null,
+        note: expect.stringContaining('omitted 1 eligible thread(s) containing 2 message(s)'),
+      });
+      expect(answer.note).toContain(ANSWER);
+      expect(await scoped('conversation_message_events').pluck('comment_id')).toEqual([result.question.commentId]);
+    }
+    expect(publishEvent).not.toHaveBeenCalled();
+    expect(await scoped('ticket_comment_email_deliveries').select()).toEqual([]);
   });
 
   it('refuses when no admitted thread fits the budget', async () => {

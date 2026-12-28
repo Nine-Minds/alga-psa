@@ -82,6 +82,7 @@ export async function runConversationAi(
   }
   if (!context) return { status: 'refused' };
 
+  const sourceCommentIds = context.sources.map(source => source.commentId);
   let answer: ConversationAiModelResult | undefined;
   try {
     answer = await generate({
@@ -109,9 +110,9 @@ export async function runConversationAi(
       const stored = await pending(trx).first('output_fingerprint', 'sources').forUpdate();
       if (!stored) return { status: 'discarded', runId };
 
-      // Only re-read the admitted IDs, independent of model output and the original candidates.
-      const sourceCommentIds = context.snapshot.sources.map(source => source.commentId);
-      const current = await loadConversationAiContext(trx, { actor, ticketId, output, candidateCommentIds: sourceCommentIds }, Boolean(publication));
+      // Re-read the admitted IDs, including those that contributed only to the omission notice.
+      const candidateCommentIds = context.snapshot.sources.map(source => source.commentId);
+      const current = await loadConversationAiContext(trx, { actor, ticketId, output, candidateCommentIds }, Boolean(publication));
       const before = { outputFingerprint: stored.output_fingerprint, sources: stored.sources };
       if (!current || !sameSnapshot(context.snapshot, before) || !sameSnapshot(before, current.snapshot)) {
         await finish(trx, 'discarded');
