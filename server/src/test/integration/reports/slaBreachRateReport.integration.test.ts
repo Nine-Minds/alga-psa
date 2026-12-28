@@ -499,11 +499,13 @@ describe('SLA breach rate report (real DB)', () => {
     expect(tickets.rows).toHaveLength(0);
   });
 
-  it('refuses both reads when a readable board has a title redaction', async () => {
+  it('projects drill-down titles while retaining the aggregate refusal for redacting policies', async () => {
     currentUser = { user_id: redactedId, tenant: tenantId, user_type: 'internal', roles: [] };
     const input = { dimension: 'technician', range: 7, dimensionId: techOne, rowScope: 'all' };
     expect(await getSlaBreachRateReport(input)).toMatchObject({ permissionError: expect.any(String) });
-    expect(await getSlaBreachedTickets(input)).toMatchObject({ permissionError: expect.any(String) });
+    const drill = await getSlaBreachedTickets(input);
+    expect(drill.rows).toHaveLength(2);
+    expect(drill.rows.every((ticket: { title: string | null }) => ticket.title === null)).toBe(true);
   });
 
   it('does not take row scope from the request', async () => {

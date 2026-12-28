@@ -30,7 +30,8 @@ describe('SLA breach report access and visibility contract', () => {
   it('narrows the aggregate AND the drill through client scope and ticket read scope', () => {
     expect(report.match(/clientScopedTenantDb\(trx, tenant, user, \{/g)).toHaveLength(2);
     expect(report.match(/reportId: 'sla\.breach_rate'/g)).toHaveLength(2);
-    expect(report.match(/await restrictVisibleTickets\(trx, tenant, user, query\)/g)).toHaveLength(2);
+    expect(report.match(/await restrictVisibleTickets\(trx, tenant, user, query\)/g)).toHaveLength(1);
+    expect(report).toContain('await projectReadableTicketRows(trx, tenant, user, rows.slice(0, limit), requestCache)');
     expect(report).toContain("await narrowTicketQueryToReadable(trx, readScope, query, 't')");
     expect(report).not.toContain('rowScope: z.');
     // Narrowing is applied before the aggregate is shaped, so the count behind a

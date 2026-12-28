@@ -2,17 +2,29 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import knex, { type Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { createUser } from '../../../test-utils/testDataFactory';
+import { getDefaultRoles } from '../../../migrations/utils/permissions/roleGrants.cjs';
+import { syncPermissionCatalog } from '../../../migrations/utils/permissions/syncPermissionCatalog.cjs';
+import { hasPermission } from '@alga-psa/authorization/rbac';
 import { getSecret } from '../../lib/utils/getSecret';
 
-const context = vi.hoisted(() => ({ tenant: '', db: null as any }));
-vi.mock('@alga-psa/auth', () => ({
-  hasPermission: async () => true,
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_type: 'internal', tenant: context.tenant }, { tenant: context.tenant }, ...args),
+const context = vi.hoisted(() => ({ tenant: '', userId: '', db: null as any }));
+vi.mock('@alga-psa/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth')>()),
+  withAuth: (fn: any) => (...args: any[]) => fn(
+    { user_id: context.userId, user_type: 'internal', tenant: context.tenant },
+    { tenant: context.tenant },
+    ...args,
+  ),
 }));
 vi.mock('@alga-psa/db', async importOriginal => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(),
   createTenantKnex: async () => ({ knex: context.db, tenant: context.tenant }),
 }));
+import { getClientById } from '@alga-psa/clients/actions/queryActions';
+import { getHoursByServiceType } from '@alga-psa/reporting/actions/report-actions/getHoursByServiceType';
+import { getUsageDataMetrics } from '@alga-psa/reporting/actions/report-actions/getUsageDataMetrics';
+import { getRecentClientInvoices } from '@alga-psa/reporting/actions/report-actions/getRecentClientInvoices';
 import { getRemainingBucketUnits } from '@alga-psa/reporting/actions/report-actions/getRemainingBucketUnits';
 
 let db: Knex;
@@ -41,7 +53,18 @@ async function fixture(shared: { contractId?: string; lineId?: string; bucketId?
   const lineId = shared.lineId ?? randomUUID();
   const bucketId = shared.bucketId ?? randomUUID();
   const serviceIds = shared.serviceIds ?? [randomUUID(), randomUUID()].sort();
-  await db('tenants').insert({ tenant, client_name: 'Bucket summary test', email: `${tenant}@example.test` });
+  await db('tenants').insert({ tenant, client_name: 'Bucket summary test', email: `${tenant}@example.test`, product_code: 'psa' });
+  const roles = await db('roles').insert(getDefaultRoles('psa').map((role) => ({
+    tenant, role_name: role.roleName, msp: role.msp, client: role.client,
+  }))).returning(['role_id', 'role_name', 'msp']);
+  await syncPermissionCatalog(db, tenant, 'psa');
+  const staff = async (roleName: string) => {
+    const userId = await createUser(db, tenant);
+    const role = roles.find((role) => role.msp && role.role_name === roleName)!;
+    await db('user_roles').insert({ tenant, user_id: userId, role_id: role.role_id });
+    return userId;
+  };
+  const financeId = await staff('Finance');
   await db('clients').insert({ tenant, client_id: clientId, client_name: 'Bucket client' });
   const serviceTypeId = randomUUID();
   await db('service_types').insert({ tenant, id: serviceTypeId, name: 'Bucket services' });
@@ -59,7 +82,7 @@ async function fixture(shared: { contractId?: string; lineId?: string; bucketId?
   for (const serviceId of [...serviceIds].reverse()) {
     await db('contract_line_bucket_services').insert({ tenant, bucket_id: bucketId, contract_line_id: lineId, service_id: serviceId, burn_multiplier: 1 });
   }
-  return { tenant, clientId, contractId, lineId, bucketId, serviceIds };
+  return { tenant, clientId, contractId, lineId, bucketId, serviceIds, financeId, staff };
 }
 async function usage(f: Awaited<ReturnType<typeof fixture>>, overrides: Record<string, unknown> = {}) {
   await db('bucket_usage').insert({ tenant: f.tenant, usage_id: randomUUID(), client_id: f.clientId,
@@ -69,6 +92,7 @@ async function usage(f: Awaited<ReturnType<typeof fixture>>, overrides: Record<s
 }
 function read(f: Awaited<ReturnType<typeof fixture>>, currentDate = '2026-03-15') {
   context.tenant = f.tenant;
+  context.userId = f.financeId;
   return getRemainingBucketUnits({ clientId: f.clientId, currentDate });
 }
 
@@ -84,6 +108,7 @@ it('returns tenant-isolated weighted usage, rollover and deterministic first-mem
     rolled_over_minutes: 60, remaining_minutes: 420, period_start: '2026-03-01', period_end: '2026-04-01',
   })]);
   context.tenant = foreign.tenant;
+  context.userId = foreign.financeId;
   expect(await getRemainingBucketUnits({ clientId: own.clientId, currentDate: '2026-03-15' })).toEqual([]);
 });
 
@@ -171,4 +196,69 @@ it('isolates colliding contract, line, bucket and service IDs across tenants', a
     contract_line_id: foreign.lineId, contract_line_name: 'Foreign retainer', service_id: foreign.serviceIds[0], service_name: 'Foreign service',
     display_label: 'Foreign pool', total_minutes: 9999, minutes_used: 590, rolled_over_minutes: 900, remaining_minutes: 10309,
   })]);
+});
+
+it('opens the client billing dashboard data as seeded PSA staff with the applicable grants', async () => {
+  const f = await fixture();
+  const { tenant, clientId, financeId } = f;
+  context.tenant = tenant;
+  const serviceId = f.serviceIds[0];
+  const ticketId = randomUUID();
+  const boardId = randomUUID();
+  const statusId = randomUUID();
+  const priorityId = randomUUID();
+  const invoiceId = randomUUID();
+  await db('boards').insert({ tenant, board_id: boardId, board_name: 'Support' });
+  await db('statuses').insert({ tenant, status_id: statusId, board_id: boardId, name: 'Open', status_type: 'ticket', order_number: 1, created_by: financeId });
+  await db('priorities').insert({ tenant, priority_id: priorityId, priority_name: 'Normal', item_type: 'ticket', order_number: 1, created_by: financeId });
+  await db('tickets').insert({
+    tenant, ticket_id: ticketId, ticket_number: 'STAFF-1', title: 'Staff dashboard fixture', client_id: clientId,
+    board_id: boardId, status_id: statusId, priority_id: priorityId, entered_by: financeId,
+  });
+  await db('time_entries').insert({
+    tenant, user_id: financeId, work_item_id: ticketId, work_item_type: 'ticket', service_id: serviceId,
+    start_time: '2026-03-10T14:00:00Z', end_time: '2026-03-10T15:00:00Z', billable_duration: 60, work_date: '2026-03-10', work_timezone: 'UTC', approval_status: 'APPROVED',
+  });
+  await usage(f);
+  await db('usage_tracking').insert({
+    tenant, client_id: clientId, service_id: serviceId, usage_date: '2026-03-10', quantity: 7,
+  });
+  await db('invoices').insert({
+    tenant, invoice_id: invoiceId, client_id: clientId, invoice_number: 'STAFF-INV-1', status: 'sent',
+    invoice_date: '2026-03-12', due_date: '2026-04-12', subtotal: 12500, tax: 0, total_amount: 12500,
+  });
+
+  const dates = { clientId, startDate: '2026-03-01', endDate: '2026-03-31' };
+  const hours = () => getHoursByServiceType({ ...dates, groupByServiceType: false });
+  const billing = () => Promise.all([
+    getRemainingBucketUnits({ clientId, currentDate: '2026-03-15' }),
+    getUsageDataMetrics(dates),
+    getRecentClientInvoices({ clientId }),
+  ]);
+  const populated = [
+    [expect.objectContaining({ display_label: 'Retainer - Service 0', remaining_minutes: 420 })],
+    [expect.objectContaining({ service_id: serviceId, total_quantity: 7 })],
+    [expect.objectContaining({ invoice_id: invoiceId, invoice_number: 'STAFF-INV-1' })],
+  ];
+  for (const role of ['Finance', 'Project Manager', 'Technician', 'Dispatcher', 'Manager']) {
+    context.userId = role === 'Finance' ? financeId : await f.staff(role);
+    const subject = { tenant, user_id: context.userId, user_type: 'internal' as const };
+    const canReadBilling = ['Finance', 'Project Manager'].includes(role);
+    expect(await hasPermission(subject, 'client', 'read', db)).toBe(true);
+    expect(await hasPermission(subject, 'contact', 'read', db)).toBe(true);
+    expect(await hasPermission(subject, 'time_entry', 'read', db)).toBe(true);
+    expect(await hasPermission(subject, 'billing', 'read', db)).toBe(canReadBilling);
+    expect(await getClientById(clientId)).toMatchObject({ client_id: clientId });
+    expect(await hours()).toEqual([expect.objectContaining({ service_type_name: 'Bucket services', total_duration: 60 })]);
+    expect(await billing()).toEqual(canReadBilling ? populated : Array.from({ length: 3 }, () =>
+      expect.objectContaining({ permissionError: expect.any(String) })));
+  }
+
+  // Revoke an actual role grant in this disposable tenant to verify the independent hours gate.
+  context.userId = financeId;
+  const finance = await db('user_roles').where({ tenant, user_id: financeId }).first('role_id');
+  const timeRead = await db('permissions').where({ tenant, msp: true, resource: 'time_entry', action: 'read' }).first('permission_id');
+  expect(await db('role_permissions').where({ tenant, role_id: finance.role_id, permission_id: timeRead.permission_id }).delete()).toBe(1);
+  expect(await hours()).toHaveProperty('permissionError');
+  expect(await billing()).toEqual(populated);
 });

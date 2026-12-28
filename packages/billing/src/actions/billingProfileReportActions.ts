@@ -3,13 +3,12 @@
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
-import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
-import { clientOutOfScopeError } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
+import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { clientOutOfScopeError, reportingActionErrorFrom } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { BillingProfileSource } from '@alga-psa/types';
 import {
   actionError,
-  permissionError,
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
@@ -104,16 +103,8 @@ async function refuseReport(
   knex: Knex,
   clientId: string,
 ): Promise<BillingProfileReportError | null> {
-  const refused = await reportAccessRefusal(user, tenant, 'spend-by-billing-profile', knex);
-  if (refused) return refused;
-  return clientOutOfScopeError(knex, tenant, user, clientId);
-}
-
-function reportErrorFrom(error: unknown): BillingProfileReportError | null {
-  if (error instanceof Error && error.message.includes('Permission denied')) {
-    return permissionError(error.message);
-  }
-  return null;
+  const report = await assertReportAccess(user, tenant, 'spend-by-billing-profile', knex);
+  return clientOutOfScopeError(knex, tenant, user, clientId, report.dataResources);
 }
 
 function normalizeRange(periodStart: string, periodEnd: string): { start: string; end: string } | null {
@@ -236,7 +227,7 @@ export const getSpendByBillingProfile = withAuth(async (
 
     return result;
   } catch (error) {
-    const expected = reportErrorFrom(error);
+    const expected = reportingActionErrorFrom(error);
     if (expected) return expected;
     throw error;
   }
@@ -311,7 +302,7 @@ export const getChargesForBillingProfile = withAuth(async (
       contractName: row.contract_name ?? null,
     }));
   } catch (error) {
-    const expected = reportErrorFrom(error);
+    const expected = reportingActionErrorFrom(error);
     if (expected) return expected;
     throw error;
   }

@@ -5,7 +5,7 @@ import { getClientIdFromPortalUser } from '@alga-psa/db';
 import { isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
 import { FEATURE_MINIMUM_TIER, TIER_LABELS, type TIER_FEATURES } from '@alga-psa/types';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
-import { resolveReportClientScope } from '../../lib/reports/clientScope/reportClientScope';
+import { resolveReportClientScope, type ReportDataResources } from '../../lib/reports/clientScope/reportClientScope';
 import {
   ClientScopeRefusedError,
   describeClientScopeRefusal,
@@ -128,12 +128,13 @@ export async function clientOutOfScopeError(
   tenant: string,
   user: SubjectUserInput & { contact_id?: string | null },
   clientId: string,
+  dataResources?: ReportDataResources,
 ): Promise<ReportingActionError | null> {
   if (user.user_type === 'client' && user.contact_id) {
     const ownClient = await getClientIdFromPortalUser(conn, { user_type: 'client', contact_id: user.contact_id }, tenant);
     if (ownClient === clientId) return null;
   } else if (isMspPrincipalUserType(user.user_type)) {
-    const scope = await resolveReportClientScope(conn, { tenant, user });
+    const scope = await resolveReportClientScope(conn, { tenant, user, dataResources });
     if (await scope.permitsClient(conn, tenant, clientId)) return null;
   }
   return permissionError('You do not have access to this client.', 'msp/reports:errors.report.clientOutOfScope');
@@ -150,12 +151,5 @@ export async function clientReportAccessError(
     return permissionError('Permission denied: Cannot read report data', 'msp/reports:errors.report.access.notPermitted');
   }
 
-  if (resource === 'billing' && isMspPrincipalUserType(user.user_type)) {
-    const scope = await resolveReportClientScope(conn, {
-      tenant, user, dataResources: { clients: ['billing'] },
-    });
-    if (await scope.permitsClient(conn, tenant, clientId)) return null;
-    return permissionError('You do not have access to this client.', 'msp/reports:errors.report.clientOutOfScope');
-  }
-  return clientOutOfScopeError(conn, tenant, user, clientId);
+  return clientOutOfScopeError(conn, tenant, user, clientId, resource === 'billing' ? { clients: ['billing'] } : undefined);
 }

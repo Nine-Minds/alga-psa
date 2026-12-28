@@ -50,6 +50,10 @@ vi.mock('@alga-psa/reporting/lib/reports/clientScope', () => ({
     narrowAnchors: () => undefined,
   }),
 }));
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/ticketRecordAuthorization')>()),
+  projectReadableTicketRows: async (_db: unknown, _tenant: string, _user: unknown, rows: unknown[]) => rows,
+}));
 import { getGhostUsageReport } from '../actions/ghostUsageActions';
 
 const databaseConnection = getInventoryTestDatabaseConnection();

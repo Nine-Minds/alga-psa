@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import type { AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import { findReport } from '@alga-psa/reporting/catalog/reportCatalog';
 import { resolveReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -18,9 +19,10 @@ export async function ghostTicketNarrowing(
   conn: Knex | Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
+  requestCache?: AuthorizationRequestCache,
 ): Promise<NarrowGhostTickets> {
   const scope = await resolveReportClientScope(conn, {
-    tenant, user, dataResources: findReport('inventory-ghost-usage')?.dataResources ?? {},
+    tenant, user, requestCache, dataResources: findReport('inventory-ghost-usage')?.dataResources ?? {},
   });
   return (builder: Knex.QueryBuilder, alias: string) => scope.narrowAnchors(builder, [{ table: 'tickets', alias }]);
 }

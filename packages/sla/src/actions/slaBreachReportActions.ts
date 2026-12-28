@@ -17,6 +17,8 @@ import {
   createTicketReadScope,
   narrowTicketQueryToReadable,
 } from '@alga-psa/authorization/ticketReadAuthorization';
+import { projectReadableTicketRows, TICKET_AUTHORIZATION_COLUMNS, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
 import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
 import {
@@ -89,8 +91,8 @@ export interface SlaBreachedTicketRow {
   clientName: string | null;
   priorityName: string | null;
   assigneeName: string | null;
-  responseBreached: boolean;
-  resolutionBreached: boolean;
+  responseBreached?: boolean;
+  resolutionBreached?: boolean;
   breachedAt: string | null;
 }
 
@@ -331,8 +333,9 @@ export const getSlaBreachedTickets = withAuth(
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
 
       return await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const requestCache = new RequestLocalAuthorizationCache();
         const scopedDb = await clientScopedTenantDb(trx, tenant, user, {
-          reportId: 'sla.breach_rate', dataResources: findReport('sla-breach')?.dataResources ?? {}
+          reportId: 'sla.breach_rate', dataResources: findReport('sla-breach')?.dataResources ?? {}, requestCache,
         });
 
         const query = scopedDb.table('tickets as t').whereNotNull('t.sla_policy_id');
@@ -349,40 +352,43 @@ export const getSlaBreachedTickets = withAuth(
         scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
         scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
 
-        await restrictVisibleTickets(trx, tenant, user, query);
-
         const rows = (await query
           .select(
-            't.ticket_id',
+            ...TICKET_AUTHORIZATION_COLUMNS.map((column) => `t.${column}`),
             't.ticket_number',
             't.title',
             'c.client_name',
             'p.priority_name',
-            trx.raw("NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') as assignee_name"),
+            trx.raw("NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') as assigned_to_name"),
             't.sla_response_met',
             't.sla_resolution_met',
-            trx.raw('COALESCE(t.sla_resolution_at, t.sla_response_at, t.updated_at) as breached_at'),
+            't.sla_resolution_at',
+            't.sla_response_at',
+            't.updated_at',
           )
-          .orderBy('breached_at', 'desc')
+          .orderByRaw('COALESCE(t.sla_resolution_at, t.sla_response_at, t.updated_at) DESC')
           // One more than the cap, so "there are more" is a fact rather than a
           // guess from a full page.
-          .limit(limit + 1)) as Array<Record<string, unknown>>;
+          .limit(limit + 1)) as Array<TicketRecordRow & Record<string, unknown>>;
 
         const truncated = rows.length > limit;
-        const mapped = rows.slice(0, limit).map((row): SlaBreachedTicketRow => ({
-          ticketId: String(row.ticket_id),
-          ticketNumber: (row.ticket_number as string | null) ?? null,
-          title: (row.title as string | null) ?? null,
-          clientName: (row.client_name as string | null) ?? null,
-          priorityName: (row.priority_name as string | null) ?? null,
-          assigneeName: (row.assignee_name as string | null) ?? null,
-          responseBreached: row.sla_response_met === false,
-          resolutionBreached: row.sla_resolution_met === false,
-          breachedAt:
-            row.breached_at instanceof Date
-              ? row.breached_at.toISOString()
-              : ((row.breached_at as string | null) ?? null),
-        }));
+        const readable = await projectReadableTicketRows(trx, tenant, user, rows.slice(0, limit), requestCache);
+        const mapped = readable.map((row): SlaBreachedTicketRow => {
+          const breachedAt = 'sla_resolution_at' in row && 'sla_response_at' in row && 'updated_at' in row
+            ? row.sla_resolution_at ?? row.sla_response_at ?? row.updated_at
+            : null;
+          return {
+            ticketId: String(row.ticket_id),
+            ticketNumber: (row.ticket_number as string | null) ?? null,
+            title: (row.title as string | null) ?? null,
+            clientName: (row.client_name as string | null) ?? null,
+            priorityName: (row.priority_name as string | null) ?? null,
+            assigneeName: (row.assigned_to_name as string | null) ?? null,
+            ...('sla_response_met' in row ? { responseBreached: row.sla_response_met === false } : {}),
+            ...('sla_resolution_met' in row ? { resolutionBreached: row.sla_resolution_met === false } : {}),
+            breachedAt: breachedAt instanceof Date ? breachedAt.toISOString() : (breachedAt as string | null),
+          };
+        });
 
         return { rows: mapped, truncated };
       });

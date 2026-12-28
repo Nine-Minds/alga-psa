@@ -119,7 +119,7 @@ export async function assertReportAccess(
   }
 
   if (isUnrestrictedOnly(entry)) {
-    const scope = await resolveReportClientScope(knex, { tenant, user });
+    const scope = await resolveReportClientScope(knex, { tenant, user, dataResources: entry.dataResources });
     if (scope.narrowed) {
       throw new ClientScopeRefusedError({
         code: entry.clientScope.reason,

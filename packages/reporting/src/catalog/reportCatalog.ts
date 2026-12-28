@@ -433,6 +433,13 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     // every client to someone restricted to a few, the report is unrestricted-only until those fact
     // queries are rebuilt as structured ones.
     clientScope: { mode: 'unrestricted-only', reason: 'raw_sql' },
+    dataResources: {
+      invoices: ['billing'],
+      client_contracts: ['contracts'],
+      time_entries: ['time_entry'],
+      tickets: ['ticket'],
+      projects: ['project'],
+    },
     employeeScope: 'none',
   },
   {
@@ -456,6 +463,14 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     // Takes one client id, so narrowing is the per-client scope check rather than a scoped handle: a
     // viewer asking about a client outside their scope is refused.
     clientScope: 'narrowed',
+    dataResources: {
+      // The client anchor governs both the totals and the charge drill-down.
+      clients: ['billing', 'contracts'],
+      invoices: ['billing'],
+      invoice_charges: ['billing'],
+      client_billing_profiles: ['billing'],
+      client_contracts: ['contracts'],
+    },
     employeeScope: 'none',
   },
   {
@@ -577,7 +592,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     // No plan floor, and deliberately so: see INVENTORY_HAS_NO_PLAN_FLOOR below.
     minimumTier: 'essentials',
-    requiredPermissions: [READ_INVENTORY],
+    requiredPermissions: [READ_INVENTORY, READ_TICKETS],
     href: '/msp/inventory/ghost-usage',
     rangeMode: 'days',
     // Every row is a closed ticket, so unlike the other two inventory reports this one does narrow.

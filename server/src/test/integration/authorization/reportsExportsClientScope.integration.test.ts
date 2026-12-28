@@ -18,6 +18,7 @@ import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures
 import { getWarrantyAgingReport } from '../../../../../packages/reporting/src/actions/assetReportActions';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
+import { createBillingProfile } from '../../../../test-utils/billingProfileTestHelpers';
 import {
   createAuthorizationBundle,
   createBundleAssignment,
@@ -107,6 +108,12 @@ import { getSurveyDashboardData } from '../../../../../packages/surveys/src/acti
 import { getSurveyFilterOptions } from '../../../../../packages/surveys/src/actions/survey-actions/surveyResponseFilterActions';
 import { checkScheduledReportAccess } from '../../../../../packages/reporting/src/lib/schedulable/reportAccess';
 import { findSchedulableReport } from '../../../../../packages/reporting/src/lib/schedulable/catalog';
+import { qualifyRecipients } from '../../../../../packages/reporting/src/lib/schedulable/recipients';
+import { buildGhostUsageCsv } from '../../../../../packages/inventory/src/lib/GhostUsageReportCsv';
+import { getGhostUsageReport } from '../../../../../packages/inventory/src/actions/ghostUsageActions';
+import { getSlaBreachedTickets } from '../../../../../packages/sla/src/actions/slaBreachReportActions';
+import { getProfitabilitySummary } from '../../../../../packages/billing/src/actions/profitabilityReportActions';
+import { getChargesForBillingProfile, getSpendByBillingProfile } from '../../../../../packages/billing/src/actions/billingProfileReportActions';
 
 const HOOK_TIMEOUT = 900_000;
 const isRefusal = (value: unknown): value is { actionError: string; messageKey?: string } =>
@@ -158,6 +165,9 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
       await db('contacts').insert({ tenant, contact_name_id: contacts[key], full_name: `Contact ${key.toUpperCase()} ${mark}`, client_id: clients[key], email: `${key}-${mark}@example.com`, is_inactive: false });
     }
     await db('contacts').insert({ tenant, contact_name_id: contacts.orphan, full_name: `Contact ORPHAN ${mark}`, client_id: null, email: `orphan-${mark}@example.com`, is_inactive: false });
+    for (const clientId of [clients.a, clients.b]) {
+      await createBillingProfile({ db, tenantId: tenant }, clientId, 'Secondary');
+    }
 
     ids.board = uuidv4(); ids.status = uuidv4(); ids.priority = uuidv4(); ids.projectStatus = uuidv4();
     await db('boards').insert({ tenant, board_id: ids.board, board_name: 'Support', is_default: true, is_inactive: false });
@@ -664,6 +674,165 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
         clients: expect.arrayContaining([expect.objectContaining({ clientId: clients.b })]),
       }],
     });
+  });
+
+  const scheduleAccess = (
+    reportId: 'profitability' | 'spend-by-billing-profile' | 'inventory-ghost-usage',
+    clientId?: string,
+    dataOwnerId?: string,
+  ) => {
+    const report = findSchedulableReport(reportId)!;
+    const entitlement = { productCode: 'psa', tier: 'pro' } as const;
+    if (!dataOwnerId) {
+      return checkScheduledReportAccess(db, { tenant, user: ref.user, report, entitlement, clientId });
+    }
+    return qualifyRecipients(db, {
+      tenant, report, entitlement, clientId: clientId ?? null, dataOwnerId,
+      userIds: [ref.user.user_id], contactIds: [],
+    });
+  };
+
+  it('requires ticket read for live Ghost Usage', async () => {
+    asUser(ids.unrestricted);
+    ref.deny.add('ticket');
+    expect(await getGhostUsageReport()).toHaveProperty('permissionError');
+    asUser(ids.unrestricted);
+    ref.deny.add('inventory');
+    expect(await getGhostUsageReport()).toHaveProperty('permissionError');
+  });
+
+  it.each(['owner', 'recipient'])('requires ticket read for a scheduled Ghost Usage %s', async (reader) => {
+    asUser(ids.unrestricted);
+    expect(await scheduleAccess('inventory-ghost-usage')).toEqual({ ok: true });
+    ref.deny.add('ticket');
+    expect(await scheduleAccess('inventory-ghost-usage', undefined, reader === 'recipient' ? ids.admin : undefined))
+      .toMatchObject(reader === 'recipient'
+        ? { users: [], refused: [{ id: ids.unrestricted, code: 'missing_permission' }] }
+        : { ok: false, reason: 'missing_permission' });
+    ref.deny.clear();
+    ref.deny.add('inventory');
+    expect(await scheduleAccess('inventory-ghost-usage')).toMatchObject({ ok: false, reason: 'missing_permission' });
+  });
+
+  it('projects Ghost Usage candidates and worklists independently of funnel scope', async () => {
+    const closedStatus = uuidv4();
+    await db('statuses').insert({
+      tenant, status_id: closedStatus, board_id: ids.board, name: 'Resolved hardware',
+      status_type: 'ticket', is_closed: true, order_number: 20, created_by: ids.admin,
+    });
+    const confirmedTicket = uuidv4();
+    const [base] = await db('tickets').where({ tenant, ticket_id: tickets.a });
+    const closed = { is_closed: true, closed_at: '2026-01-10T12:00:00Z', status_id: closedStatus };
+    await db('tickets').insert({
+      tenant, ticket_id: confirmedTicket, ticket_number: `G-${mark}`, title: `Confirmed ${mark}`,
+      client_id: clients.a, board_id: ids.board, entered_by: ids.admin, entered_at: base.entered_at,
+      ...closed,
+    });
+    await db('tickets').where({ tenant }).whereIn('ticket_id', [tickets.a, tickets.b]).update(closed);
+    await db('ghost_usage_reviews').insert({
+      tenant, ticket_id: confirmedTicket, disposition: 'confirmed', ai_classification: 'hardware_missing',
+      ai_reason: `Confirmed ${mark}`,
+    });
+    try {
+      asUser(resourceReaders.ticket);
+      const restricted = await getGhostUsageReport();
+      expect(restricted).toMatchObject({
+        funnel: { closed_in_scope: 2, candidates: 2 },
+        candidates: [{ ticket_id: tickets.a, ticket_number: `T-${mark}-A` }],
+        worklist: [{ ticket_id: confirmedTicket, disposition: 'confirmed' }],
+      });
+      for (const hidden of [`Ticket A ${mark}`, nameOf('a'), `Confirmed ${mark}`, tickets.b]) {
+        expect(JSON.stringify(restricted)).not.toContain(hidden);
+      }
+      if (!('funnel' in restricted)) throw new Error('Expected Ghost Usage');
+      const csv = buildGhostUsageCsv(restricted, { from: '', to: '' }, (_key, fallback) => fallback, (iso) => iso ?? '');
+      expect(JSON.stringify(csv)).not.toContain(nameOf('a'));
+      expect(JSON.stringify(csv)).not.toContain(`Ticket A ${mark}`);
+      expect(await scheduleAccess('inventory-ghost-usage', undefined, ids.unrestricted))
+        .toMatchObject({ users: [], refused: [{ id: resourceReaders.ticket, code: 'client_narrowed_user' }] });
+
+      asUser(ids.unrestricted);
+      expect(await scheduleAccess('inventory-ghost-usage')).toEqual({ ok: true });
+      expect(await getGhostUsageReport()).toMatchObject({
+        funnel: { closed_in_scope: 3, candidates: 3 },
+        candidates: expect.arrayContaining([expect.objectContaining({ title: `Ticket A ${mark}`, client_name: nameOf('a') })]),
+        worklist: [{ title: `Confirmed ${mark}`, ai_reason: `Confirmed ${mark}` }],
+      });
+    } finally {
+      await db('ghost_usage_reviews').where({ tenant, ticket_id: confirmedTicket }).delete();
+      await db('tickets').where({ tenant, ticket_id: confirmedTicket }).delete();
+      await db('tickets').where({ tenant }).whereIn('ticket_id', [tickets.a, tickets.b])
+        .update({ is_closed: false, closed_at: null, status_id: ids.status });
+    }
+  });
+
+  it('projects SLA breach drill-down without dropping permitted tickets', async () => {
+    const policy = uuidv4();
+    await db('sla_policies').insert({ tenant, sla_policy_id: policy, policy_name: 'Repair SLA' });
+    await db('tickets').where({ tenant }).whereIn('ticket_id', [tickets.a, tickets.b]).update({
+      sla_policy_id: policy, sla_response_met: false,
+    });
+    const drill = { dimension: 'technician' as const, dimensionId: ids.admin };
+    asUser(resourceReaders.ticket);
+    const restricted = await getSlaBreachedTickets(drill);
+    expect(restricted).toMatchObject({
+      rows: [{ ticketId: tickets.a, ticketNumber: `T-${mark}-A`, responseBreached: true, priorityName: 'High' }],
+      truncated: false,
+    });
+    for (const hidden of [`Ticket A ${mark}`, nameOf('a'), tickets.b]) {
+      expect(JSON.stringify(restricted)).not.toContain(hidden);
+    }
+    asUser(ids.unrestricted);
+    expect(await getSlaBreachedTickets(drill)).toMatchObject({
+      rows: expect.arrayContaining([
+        expect.objectContaining({ ticketId: tickets.a, title: `Ticket A ${mark}`, clientName: nameOf('a') }),
+        expect.objectContaining({ ticketId: tickets.b }),
+      ]),
+    });
+  });
+
+  it('refuses live Profitability on billing-only scope', async () => {
+    asUser(resourceReaders.billing);
+    expect((await resolveReportClientScope(db, { tenant, user: ref.user })).narrowed).toBe(false);
+    const dates = { startDate: '2026-01-01', endDate: '2026-02-01' };
+    expect(await getProfitabilitySummary(dates)).toHaveProperty('actionError');
+    asUser(ids.unrestricted);
+    expect(isRefusal(await getProfitabilitySummary(dates))).toBe(false);
+  });
+
+  it.each(['owner', 'recipient'])('refuses a scheduled Profitability %s with billing-only scope', async (reader) => {
+    asUser(resourceReaders.billing);
+    expect(await scheduleAccess('profitability', undefined, reader === 'recipient' ? ids.unrestricted : undefined))
+      .toMatchObject(reader === 'recipient'
+        ? { users: [], refused: [{ id: resourceReaders.billing, code: 'client_narrowed_user' }] }
+        : { ok: false, reason: 'client_narrowed_user' });
+    asUser(ids.unrestricted);
+    expect(await scheduleAccess('profitability')).toEqual({ ok: true });
+  });
+
+  it('guards live Spend totals and charges against billing-only scope', async () => {
+    const dates = { periodStart: '2026-01-01', periodEnd: '2026-02-01' };
+    asUser(resourceReaders.billing);
+    expect(await getSpendByBillingProfile({ ...dates, clientId: clients.a })).toHaveProperty('rows');
+    expect(await getChargesForBillingProfile({ ...dates, clientId: clients.a, billingProfileId: uuidv4() })).toEqual([]);
+    expect(await getSpendByBillingProfile({ ...dates, clientId: clients.b })).toHaveProperty('permissionError');
+    expect(await getChargesForBillingProfile({ ...dates, clientId: clients.b, billingProfileId: uuidv4() }))
+      .toHaveProperty('permissionError');
+    asUser(ids.unrestricted);
+    expect(await getSpendByBillingProfile({ ...dates, clientId: clients.b })).toHaveProperty('rows');
+  });
+
+  it.each(['owner', 'recipient'])('checks the selected Spend client for a scheduled %s', async (reader) => {
+    asUser(resourceReaders.billing);
+    const ownerId = reader === 'recipient' ? ids.unrestricted : undefined;
+    expect(await scheduleAccess('spend-by-billing-profile', clients.a, ownerId)).toMatchObject(reader === 'recipient'
+      ? { users: [{ userId: resourceReaders.billing }], refused: [] }
+      : { ok: true });
+    expect(await scheduleAccess('spend-by-billing-profile', clients.b, ownerId)).toMatchObject(reader === 'recipient'
+      ? { users: [], refused: [{ id: resourceReaders.billing, code: 'client_not_in_scope' }] }
+      : { ok: false, reason: 'client_not_in_scope' });
+    asUser(ids.unrestricted);
+    expect(await scheduleAccess('spend-by-billing-profile', clients.b)).toEqual({ ok: true });
   });
 
   // ------------------------------------------------------------------ F027: exports

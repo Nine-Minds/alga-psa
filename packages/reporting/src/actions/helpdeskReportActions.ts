@@ -1,9 +1,7 @@
 'use server';
 
-import { createTicketAuthorizationContext, toTicketAuthorizationRecord, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { projectReadableTicketRows, TICKET_AUTHORIZATION_COLUMNS, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
-import { probeTenantAuthorizationScope } from '@alga-psa/authorization/subject';
-import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { withAuth } from '@alga-psa/auth';
 import { getReportExecutionClock } from '../lib/reportExecutionClock';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
@@ -713,9 +711,7 @@ export const getTicketAgingReport = withAuth(
         .orderBy('count', 'desc'),
       withinRange(withClient(withStatus(scopedDb.table('tickets as t'))).where('s.is_closed', false), 't.entered_at', reportWindow, timeZone)
         .select(
-          't.ticket_id',
-          't.client_id', 't.board_id', 't.assigned_to', 't.assigned_team_id',
-          't.entered_by', 't.contact_name_id', 't.billing_profile_id', 't.attributes',
+          ...TICKET_AUTHORIZATION_COLUMNS.map((column) => `t.${column}`),
           't.ticket_number',
           't.title',
           't.entered_at',
@@ -749,24 +745,7 @@ export const getTicketAgingReport = withAuth(
       age_days: number | string | null;
     }>;
 
-    const tenantScope = await probeTenantAuthorizationScope(knex, tenant, requestCache);
-    let projectedOldestRows = typedOldestRows;
-    if (typedOldestRows.length && (tenantScope.publishedAssignments || tenantScope.resolverSubjects)) {
-      const context = await createTicketAuthorizationContext(knex, tenant, user);
-      const readable = await Promise.all(typedOldestRows.map(async (row) => {
-        const decision = await context.authorizationKernel.authorizeResource({
-          subject: context.authorizationSubject,
-          resource: { type: 'ticket', action: 'read', id: row.ticket_id },
-          record: toTicketAuthorizationRecord(row),
-          requestCache: context.requestCache,
-          selectedBoardIds: context.selectedBoardIds,
-          contactVisibility: context.contactVisibility,
-          knex,
-        });
-        return decision.allowed ? projectReadableRecord('ticket', row, decision.redactedFields ?? []) : null;
-      }));
-      projectedOldestRows = readable.filter((row) => row !== null);
-    }
+    const projectedOldestRows = await projectReadableTicketRows(knex, tenant, user, typedOldestRows, requestCache);
 
       return {
         rangeDays: reportWindow.rangeDays,
