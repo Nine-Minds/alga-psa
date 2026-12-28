@@ -250,3 +250,57 @@ From `server/` with the isolated PostgreSQL connection described above, run:
 All 105 tests across eight suites passed, including both F012 principals, all four T017 ownership cases, and both coverage contracts (`draft-repair/project-auth-regressions.log`). Both principal tests compare the entire project row after denied assignment and denied clearing.
 
 Billing and incremental server typechecks passed with `NODE_OPTIONS=--max-old-space-size=15000`. The server check used `--incremental --tsBuildInfoFile .next-draft-billing/server-project-auth.tsbuildinfo`. The clean billing build and `node --no-experimental-strip-types --test scripts/tests/billing-membership-build-runtime.test.mjs` passed. These logs start with `project-auth-` in the repair evidence directory.
+
+## Shared-ID authorization and tax rollout repair
+
+Starting revision was `ce145966b7810fe633ab747f8e77ad753dcd9437`. All six files in the tracked plan remain part of the branch. The board plan was read in place.
+
+- F012, F011, F019, F020. The line settings write checks `billing:update`. Hourly, usage, and bucket configuration writes check `billing:create`. They call `assertMspResourcePermission` in the writing transaction with permission bypass disabled, before the live/template branch and child access. The live path still checks client scope after locking. Default resolution prefers the live parent, and explicit template selection uses the template parent. Membership permission classification and the server-action, bulk, and REST lock paths are unchanged.
+- The four shared-ID PostgreSQL cases failed against the baseline actions. The denied portal and foreign-tenant principals held the relevant persisted grants and the baseline wrote rows. The repaired tests capture both parent rows, membership and relevant configuration, check denial for each principal and target, and compare the saved state after every attempt. Successful writes by the same-tenant MSP preserve the other parent.
+- The shared package's clean tsup build emits the seven declared public billing subpaths. The native Node regression checks the functions used by consumers with type stripping disabled. Each of the seven imports failed before the entry changes. The billing membership import regression remains part of package verification.
+- F004, F014, F017, T010. The same creation drawer is reachable before assignment and when a default already exists. It refreshes the available tax rates on success and leaves the client association alone. The new component test failed on the baseline because the create button was unavailable with an existing default. Assigning, changing, or removing a client rate now applies the existing `client:update` permission and target-client scope through `requireBillingClient` inside the write, retaining the explicit no-bypass behavior. The PostgreSQL test covers scoped denial and successful assignment and replacement.
+- F016, T009. The [rollout permissions](RELEASE_NOTES.md) distinguish `billing:read` screen access, dedicated tax mutation grants, the separate `service:update` backfill prerequisite, and per-client grants. The catalog grants the tax permissions to MSP Admin and Finance and `service:update` to MSP Admin. The backfill test checks that a tax editor's denied apply preserves the eligible catalog row and succeeds once the service grant is present.
+
+### Baseline confirmations
+
+The relevant main revision is `ecd1fe7b1aa18183c29be6270870e53da6ee5051`. F015 is confirmed by the generic billing checks in `packages/billing/src/actions/taxSettingsActions.ts:437–605,978–989,1062,1154`, alongside the distinct per-client gates at lines 629 and 658. F020 is confirmed by the REST tenant locks at `server/src/lib/api/services/ContractLineService.ts:892,1036` and the removal that reads configuration directly at lines 997–1009. F024 is confirmed by the completion-only project preparation at `shared/lib/projects/projectCompletion.ts:24–54`, invoked by `packages/projects/src/models/project.ts:365,418` and `server/src/lib/api/services/ProjectService.ts:374,456`.
+
+The partial refutation for F011 and F019 still holds at that revision. `packages/billing/src/lib/billing/contractLineMembership.ts:399–415,538–574` already locked a parent before the standalone and bulk server-action removals. The historical F013 `getClients` subpath remains refuted. `packages/billing/src/actions/usageActions.ts:645–665` ends with eligible contract lines and `packages/billing/src/components/billing-dashboard/UsageTracking.tsx:674,818` uses the shared `ClientPicker`. The ownership migration retains blob `e4629c982dae5033c681bf1fddf01d23a2a52a63` and the pinned Citus verification remains applicable.
+
+### Prepare Human Review
+
+Start with portal denials against both parent types under a shared ID, then create a tenant-wide rate from a client that already has a default using a rate creator without client update permission. Verify the other parent's persisted state after successful writes and both parents after denials. Run the role checklist in the release notes, including tax editing with and without the catalog backfill grant. Cover all eleven original findings across the six source cards in the walkthrough.
+
+The HTML guides maintained in the local evidence directory now route sign-in through the workspace helper. Published copies, screenshots, recordings, captions, and attachments still require sanitation by Prepare Human Review. Before the next capture, run the helper in a private terminal and keep its output and credentials out of committed files and evidence.
+
+```sh
+node ~/.alga-xo/scripts/ensure-test-login.mjs ~/alga-psa
+```
+
+Republish a sanitized walkthrough against the repair SHA, verify the running revision, and repeat the steps without displaying credentials. The guide at `http://100.92.73.110:8765/index.html` is prior-revision evidence. No live review ran during this repair.
+
+### Fresh offline evidence
+
+Logs are under `/home/alga/card-reviews/f26c78dd-4b84-407d-9a36-1df0384a46d6/draft-repair/current-repair/`. Tests used PostgreSQL database `test_billing_draft_repair_full` with one Vitest worker.
+
+| Check | Passed | Log |
+| --- | ---: | --- |
+| Shared-ID authorization, live/template concurrency, bulk writes, REST lock sharing, true-ups, and per-seat behavior | 80 | `membership-final.log` |
+| Tax settings, client helpers, usage, catalog, contract authorization, profile ownership, and billing engine | 196 | `tax-usage-ownership-final.log` |
+| Unit, component, and permission coverage contracts | 93 | `unit.log` |
+| Bucket action return shape and template service compatibility | 17 | `bucket-contract-final.log` |
+| Native Node ESM after clean shared and billing builds | 8 | `node-esm-final.log` |
+
+The profile and engine total includes 10 PostgreSQL work-item ownership tests and 20 PostgreSQL billing trace tests. The 93-test run includes all eight client tax permission component tests. The baseline logs are `config-before.log`, `shared-esm-before.log`, and `client-tax-before.log`. Two verification retries corrected test setup. The client assignment fixture initially seeded its own default, and the bucket unit test needed its module mock initialized before import.
+
+The package builds used `npm run build -w @alga-psa/shared` and `npm run build -w @alga-psa/billing`. The native tests used:
+
+```sh
+env -u NODE_OPTIONS node --no-experimental-strip-types --test \
+  scripts/tests/shared-billing-build-runtime.test.mjs \
+  scripts/tests/billing-membership-build-runtime.test.mjs
+```
+
+The offline Community build ran through `npm run build` with `NEXT_DIST_DIR=.next-draft-billing/final-repair-ce` in a private mount namespace. It exited zero after compiling and generating all 78 static pages. The source timer and app container were active at entry and were stopped before verification. The review HTML server on port 8765 serves historical evidence independently of the app. The reconciliation condition remains in place for the offline handoff.
+
+The shared, billing, clients, and server typechecks all exited zero. The billing command includes the tooling tests. Checks ran sequentially with `NODE_OPTIONS=--max-old-space-size=15000`. The server used `--incremental --tsBuildInfoFile .next-draft-billing/server-final-repair.tsbuildinfo`. See `typechecks.tsv` and the four `typecheck-*.log` files alongside the build logs.
