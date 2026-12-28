@@ -3385,25 +3385,24 @@ export const bulkAddTagsToTasks = withAuth(async (
         .select<Array<{ task_id: string; project_id: string }>>('pt.task_id', 'pp.project_id');
       const projectIdByTask = new Map(taskProjectRows.map((row) => [row.task_id, row.project_id]));
 
+      // Each check locks its project row, so take them in the order every other writer uses, not the order the
+      // tasks were submitted in. One check per project keeps a denial from failing the other projects' tasks.
       const projectAllowed = new Map<string, boolean>();
+      for (const projectId of [...new Set(projectIdByTask.values())].map((id) => id.toLowerCase()).sort()) {
+        try {
+          await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+            { resource: 'project_tasks', fields: ['tags'] },
+          ]);
+          projectAllowed.set(projectId, true);
+        } catch {
+          projectAllowed.set(projectId, false);
+        }
+      }
+
       const authorizedIds: string[] = [];
       for (const taskId of validIds) {
         const projectId = projectIdByTask.get(taskId);
-        if (!projectId) {
-          unauthorizedIds.add(taskId);
-          continue;
-        }
-        if (!projectAllowed.has(projectId)) {
-          try {
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
-              { resource: 'project_tasks', fields: ['tags'] },
-            ]);
-            projectAllowed.set(projectId, true);
-          } catch {
-            projectAllowed.set(projectId, false);
-          }
-        }
-        if (projectAllowed.get(projectId)) authorizedIds.push(taskId);
+        if (projectId && projectAllowed.get(projectId.toLowerCase())) authorizedIds.push(taskId);
         else unauthorizedIds.add(taskId);
       }
 

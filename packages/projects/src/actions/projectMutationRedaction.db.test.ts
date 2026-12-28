@@ -57,13 +57,19 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/tags/lib/tagCleanup', () => ({ deleteEntityTags: vi.fn(), deleteEntitiesTags: vi.fn() }));
 vi.mock('@alga-psa/tags/actions/tagActions', () => ({ bulkApplyTagsToEntities: vi.fn(), findTagsByEntityIds: vi.fn(async () => []) }));
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
+// For the bulk tag test's real tag writer, whose package keeps its own copy of the permission lookup.
+vi.mock('../../../tags/src/lib/authHelpers', () => ({
+  hasPermissionAsync: async (_user: unknown, resource: string, action: string) => testState.permissions.has(`${resource}:${action}`),
+  throwPermissionErrorAsync: async () => { throw new Error('Permission denied'); },
+}));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(async () => undefined) }));
 
 import { createProject as createProjectAction, deletePhase, deleteProject, getProjectsWithPhases, getProjectTreeData, updateProject, updateProjectStructure, updatePhase } from './projectActions';
 import {
-  addChecklistItemToTask, addTaskDependency, addTaskToPhase, assignTeamToProjectTask, getTaskChecklistItems, getTasksForPhase,
+  addChecklistItemToTask, addTaskDependency, addTaskToPhase, assignTeamToProjectTask, bulkAddTagsToTasks, getTaskChecklistItems, getTasksForPhase,
   removeTeamFromProjectTask, reorderTask, reorderTasksInStatus, updateTaskStatus, updateTaskWithChecklist,
 } from './projectTaskActions';
+import { bulkApplyTagsToEntities } from '@alga-psa/tags/actions/tagActions';
 import ProjectModel from '../models/project';
 import { createTemplateFromProject } from './projectTemplateActions';
 import { reorderProjectStatuses } from './projectTaskStatusActions';
@@ -85,7 +91,7 @@ let tenant: string;
 let defaultStatusId: string;
 
 beforeAll(async () => {
-  knex = knexLib({ client: 'pg', connection: databaseConnection, pool: { min: 1, max: 4 } });
+  knex = knexLib({ client: 'pg', connection: databaseConnection, pool: { min: 1, max: 8 } });
   tenant = await createInventoryTestTenant(knex);
   testState.tenant = tenant;
   defaultStatusId = randomUUID();
@@ -1027,19 +1033,20 @@ describe('project authorization acceptance against persisted records', () => {
   it.each(bulkCases)('T013 %s UUIDs in %s retain per-project masks', async (casing, operation, path, patch, persistedPatch) => {
     const f = await apiFixture();
     const row = (id: string) => trx()('projects').where({ tenant, project_id: id });
-    const statusId = randomUUID();
-    await trx()('statuses').insert({
-      tenant, status_id: statusId, status_type: 'project', name: 'Closed for bulk fixture', is_closed: true, order_number: 2,
-    });
+    const statusId = await createClosedStatus(`${operation} ${casing}`);
     await row(f.projectId).update({ description: 'First project notes', budgeted_hours: 40 });
-    await row(f.foreignProjectId).update({ description: 'Second project notes', budgeted_hours: 60 });
+    await row(f.foreignProjectId).update({
+      description: 'Second project notes', budgeted_hours: 60,
+      // A stored closed status that the bulk edit leaves alone and the second project's mask hides.
+      ...(operation === 'bulkUpdate' ? { status: statusId, completion_timestamps: ['2026-01-01T00:00:00Z'] } : {}),
+    });
     setResponseMask(f.userId, ({ record, resource }) => {
       if (resource.action !== 'update') return [];
       if (record?.id === f.projectId) {
         return operation !== 'bulkAssign' || record.ownerUserId === f.userId ? ['projects.description'] : [];
       }
       if (record?.id === f.foreignProjectId) {
-        return operation === 'bulkStatusUpdate' ? ['projects.budgeted_hours', 'projects.status'] : ['projects.budgeted_hours'];
+        return operation === 'bulkUpdate' ? ['projects.budgeted_hours', 'projects.status'] : ['projects.budgeted_hours'];
       }
       return [];
     });
@@ -1070,9 +1077,112 @@ describe('project authorization acceptance against persisted records', () => {
     if (operation === 'bulkStatusUpdate') {
       expect(first.status).toBe(statusId);
       expect(first.completion_timestamps).toHaveLength(1);
+      expect(second.status).toBe(statusId);
+    }
+    if (operation === 'bulkUpdate') {
+      expect(first.status).toBe(defaultStatusId);
       expect.soft(second).not.toHaveProperty('status');
       expect(second.completion_timestamps).toBeNull();
     }
+  });
+
+  async function createClosedStatus(label: string): Promise<string> {
+    const statusId = randomUUID();
+    await trx()('statuses').insert({
+      tenant, status_id: statusId, status_type: 'project', name: `Closed ${label} ${statusId}`, is_closed: true,
+      order_number: 1000 + Math.floor(Math.random() * 1_000_000),
+    });
+    return statusId;
+  }
+
+  it.each([
+    ['bulkUpdate', 'bulk-update', 'projects.project_name'],
+    ['bulkAssign', 'bulk-assign', 'projects.assigned_to'],
+    ['bulkStatusUpdate', 'bulk-status', 'projects.status'],
+  ] as const)('T013 %s naming a hidden field is refused and rolls back the batch', async (operation, path, hidden) => {
+    const f = await apiFixture();
+    const statusId = await createClosedStatus(operation);
+    const rows = () => trx()('projects').where({ tenant }).whereIn('project_id', [f.projectId, f.foreignProjectId]).orderBy('project_id');
+    const before = await rows();
+    // Only the second project hides it, so the first write has already happened when the batch is refused.
+    setResponseMask(f.userId, ({ record, resource }) =>
+      record?.id === f.foreignProjectId && resource.action === 'update' ? [hidden] : []);
+
+    const response = await f.controller[operation]()(f.request(`/api/v1/projects/${path}`, 'PUT', {
+      projectIds: [f.projectId, f.foreignProjectId],
+      ...(operation === 'bulkUpdate' ? { updates: { project_name: 'Bulk edit' } } : {}),
+      ...(operation === 'bulkAssign' ? { assignments: f.userId } : {}),
+      ...(operation === 'bulkStatusUpdate' ? { status: statusId } : {}),
+    }));
+
+    expect(response.status, await response.text()).toBe(403);
+    expect(await rows()).toEqual(before);
+  });
+
+  describe('REST project writes of hidden fields', () => {
+    const projectRow = (projectId: string) => trx()('projects').where({ tenant, project_id: projectId }).first();
+    const put = (f: Awaited<ReturnType<typeof apiFixture>>, patch: Record<string, unknown>) =>
+      f.controller.update()(f.request(`/api/v1/projects/${f.foreignProjectId}`, 'PUT', patch));
+
+    it.each(['read', 'update'] as const)('refuses a field a %s rule hides and saves and masks visible edits', async action => {
+      const f = await apiFixture();
+      await trx()('projects').where({ tenant, project_id: f.foreignProjectId }).update({ description: 'Stored hidden value' });
+      await assignProjectRule(f.userId, ['projects.description'], [f.foreignClientId], action);
+      const before = await projectRow(f.foreignProjectId);
+
+      const refused = await put(f, { project_name: 'Refused', description: 'Overwritten' });
+      expect(refused.status, await refused.text()).toBe(403);
+      expect(await projectRow(f.foreignProjectId)).toEqual(before);
+
+      const saved = await put(f, { project_name: 'Visible edit' });
+      expect(saved.status).toBe(200);
+      const { data } = await saved.json();
+      expect(data.project_name).toBe('Visible edit');
+      expect(data).not.toHaveProperty('description');
+      expect(await projectRow(f.foreignProjectId))
+        .toMatchObject({ project_name: 'Visible edit', description: 'Stored hidden value' });
+    });
+
+    it.each([
+      ['a derived status field', 'projects.status_name', 'status'],
+      ['a derived closed flag', 'projects.is_closed', 'status'],
+      ['the singular alias', 'project.budgeted_hours', 'budgeted_hours'],
+    ] as const)('matches %s as the server action does', async (_label, hidden, field) => {
+      const f = await apiFixture();
+      const value = field === 'status' ? await createClosedStatus(hidden) : 12;
+      await assignProjectRule(f.userId, [hidden], [f.foreignClientId]);
+      const before = await projectRow(f.foreignProjectId);
+
+      const response = await put(f, { [field]: value });
+
+      expect(response.status, await response.text()).toBe(403);
+      expect(await projectRow(f.foreignProjectId)).toEqual(before);
+      await expect(updateProject(f.foreignProjectId, { [field]: value })).resolves.toMatchObject(permissionDenial);
+    });
+
+    it('applies the masks of the resulting record when an edit changes scope', async () => {
+      const f = await apiFixture();
+      setResponseMask(f.userId, ({ record }) => record?.clientId === f.clientId ? ['projects.description'] : []);
+      const before = await projectRow(f.foreignProjectId);
+
+      const refused = await put(f, { client_id: f.clientId, description: 'Hidden at the destination' });
+      expect(refused.status, await refused.text()).toBe(403);
+      expect(await projectRow(f.foreignProjectId)).toEqual(before);
+
+      const moved = await put(f, { client_id: f.clientId });
+      expect(moved.status, await moved.text()).toBe(200);
+      expect(await projectRow(f.foreignProjectId)).toMatchObject({ client_id: f.clientId });
+    });
+
+    it('leaves background service callers, who have no user or API key, unrestricted', async () => {
+      const f = await apiFixture();
+      await assignProjectRule(f.userId, ['projects.description'], [f.foreignClientId]);
+
+      await new ProjectService().update(f.foreignProjectId, { description: 'Background write' },
+        { tenant, userId: f.userId, db: trx() } as never);
+
+      expect(await projectRow(f.foreignProjectId)).toMatchObject({ description: 'Background write' });
+    });
   });
 
   it('T013 rolls back an earlier bulk update when a later candidate is denied', async () => {
@@ -1182,9 +1292,11 @@ describe('project authorization acceptance against persisted records', () => {
     15000,
   );
 
-  it.each(['ownership', 'update scope', 'read mask'] as const)('checks a waiting REST task edit after %s changes', async change => {
+  it.each(['ownership', 'update scope', 'read mask', 'hidden field'] as const)('checks a waiting REST task edit after %s changes', async change => {
     const f = await apiFixture(` ${change}`);
-    if (change === 'read mask') {
+    // Both masks start to apply only once the waiting writer's project has moved to the other client.
+    const masked = change === 'read mask' || change === 'hidden field';
+    if (masked) {
       setResponseMask(f.userId, ({ record, resource }) =>
         resource.action === 'read' && record?.clientId === f.clientId ? ['project_tasks.description'] : []);
     } else {
@@ -1201,12 +1313,16 @@ describe('project authorization acceptance against persisted records', () => {
       await holder('projects').where({ tenant, project_id: f.foreignProjectId }).forUpdate().first();
       testState.trx = writer;
       const pending = await waitForProjectLock(holder, writer, () => (edit = f.controller.updateTask()(
-        f.request(f.task, 'PUT', { task_name: 'Waiting edit', description: 'Transaction-only mask' }),
+        f.request(f.task, 'PUT', change === 'read mask'
+          ? { task_name: 'Waiting edit' } : { task_name: 'Waiting edit', description: 'Transaction-only mask' }),
       )));
       if (change === 'ownership') {
         await holder('project_tasks').where({ tenant, task_id: f.foreignTaskId }).update({ phase_id: f.phaseId });
       } else {
         await holder('projects').where({ tenant, project_id: f.foreignProjectId }).update({ client_id: f.clientId });
+      }
+      if (change === 'read mask') {
+        await holder('project_tasks').where({ tenant, task_id: f.foreignTaskId }).update({ description: 'Transaction-only mask' });
       }
       await holder.commit();
 
@@ -1214,7 +1330,7 @@ describe('project authorization acceptance against persisted records', () => {
       if ('error' in outcome) throw outcome.error;
       const response = outcome.value;
       const payload = await response.json();
-      expect(response.status, JSON.stringify(payload)).toBe(change === 'ownership' ? 404 : change === 'update scope' ? 403 : 200);
+      expect(response.status, JSON.stringify(payload)).toBe(change === 'ownership' ? 404 : change === 'read mask' ? 200 : 403);
       await writer.commit();
       const persisted = await knex('project_tasks').where({ tenant, task_id: f.foreignTaskId }).first();
       expect(persisted.phase_id).toBe(change === 'ownership' ? f.phaseId : f.foreignPhaseId);
@@ -1331,43 +1447,81 @@ describe('project authorization acceptance against persisted records', () => {
     }, 15000);
   });
 
+  // `defaulted` is a column the create schemas or writers fill in when the caller leaves it out.
   const childWrites = [
-    ['phase create', 'project_phases', 'phase_name', 'description', 201],
-    ['phase update', 'project_phases', 'phase_name', 'description', 200],
-    ['task create', 'project_tasks', 'task_name', 'description', 201],
-    ['task update', 'project_tasks', 'task_name', 'description', 200],
-    ['checklist create', 'task_checklist_items', 'item_name', 'description', 201],
-    ['checklist update', 'task_checklist_items', 'item_name', 'description', 200],
+    ['phase create', 'project_phases', 'phase_name', 'description', 'status', 201],
+    ['phase update', 'project_phases', 'phase_name', 'description', 'status', 200],
+    ['task create', 'project_tasks', 'task_name', 'description', 'task_type_key', 201],
+    ['task update', 'project_tasks', 'task_name', 'description', 'task_type_key', 200],
+    ['checklist create', 'task_checklist_items', 'item_name', 'description', 'completed', 201],
+    ['checklist update', 'task_checklist_items', 'item_name', 'description', 'completed', 200],
   ] as const;
 
-  describe.each(childWrites)('REST %s response', (operation, table, name, description, successStatus) => {
-    it.each(['update', 'read', 'combined', 'unrestricted', 'denied'] as const)('honors %s policy', async (policy) => {
+  async function childWrite(operation: typeof childWrites[number][0], body: Record<string, unknown>,
+    f: Awaited<ReturnType<typeof apiFixture>>): Promise<Response> {
+    const writes = {
+      'phase create': () => f.controller.createPhase()(f.request(`${f.project}/phases`, 'POST', body)),
+      'phase update': () => f.controller.updatePhase()(f.request(f.phase, 'PUT', body)),
+      'task create': () => f.controller.createPhaseTask()(f.request(`${f.phase}/tasks`, 'POST', {
+        ...body, project_status_mapping_id: f.mappingId,
+      })),
+      'task update': () => f.controller.updateTask()(f.request(f.task, 'PUT', body)),
+      'checklist create': () => f.controller.createChecklistItem()(f.request(f.checklist, 'POST', body)),
+      'checklist update': () => f.controller.updateChecklistItem()(f.request(`${f.checklist}/${f.itemId}`, 'PATCH', body)),
+    };
+    return writes[operation]();
+  }
+
+  const childRows = (table: string, f: Awaited<ReturnType<typeof apiFixture>>) =>
+    trx()(table).where({ tenant, ...(table === 'project_phases' ? { project_id: f.foreignProjectId }
+      : table === 'project_tasks' ? { phase_id: f.foreignPhaseId } : { task_id: f.foreignTaskId }) });
+
+  describe.each(childWrites)('REST %s response', (operation, table, name, description, defaulted, successStatus) => {
+    it.each(['update', 'read', 'combined'] as const)('refuses hidden fields under a %s policy', async (policy) => {
       const f = await apiFixture();
-      const rowScope = table === 'project_phases' ? { project_id: f.foreignProjectId }
-        : table === 'project_tasks' ? { phase_id: f.foreignPhaseId } : { task_id: f.foreignTaskId };
-      const before = await trx()(table).where({ tenant, ...rowScope });
+      const before = await childRows(table, f);
+      if (policy !== 'read') await assignProjectRule(f.userId, [`${table}.${description}`], [f.foreignClientId]);
+      if (policy !== 'update') await assignProjectRule(f.userId, [`${table}.${name}`], [f.foreignClientId], 'read');
+
+      const response = await childWrite(operation, { [name]: 'Saved title', [description]: 'Saved description' }, f);
+
+      expect(response.status, await response.text()).toBe(403);
+      expect(await childRows(table, f)).toEqual(before);
+    });
+
+    it.each(['update', 'read', 'combined'] as const)('saves visible fields and masks stored hidden ones under a %s policy', async (policy) => {
+      const f = await apiFixture();
+      const stored = successStatus === 200 ? 'Stored hidden value' : null;
+      if (stored) await childRows(table, f).update({ [description]: stored });
+      const hidden = [`${table}.${description}`, `${table}.${defaulted}`];
+      if (policy === 'combined') {
+        await assignProjectRule(f.userId, [hidden[0]], [f.foreignClientId], 'read');
+        await assignProjectRule(f.userId, [hidden[1]], [f.foreignClientId]);
+      } else {
+        await assignProjectRule(f.userId, hidden, [f.foreignClientId], policy);
+      }
+
+      const response = await childWrite(operation, { [name]: 'Saved title' }, f);
+      const payload = await response.json();
+
+      expect(response.status, JSON.stringify(payload)).toBe(successStatus);
+      const saved = (await childRows(table, f)).find(row => row[name] === 'Saved title');
+      expect(saved).toMatchObject({ [description]: stored });
+      expect(saved[defaulted]).not.toBeNull();
+      expect(payload.data[name]).toBe('Saved title');
+      expect(payload.data[description] ?? null).toBeNull();
+      expect(payload.data[defaulted] ?? null).toBeNull();
+    });
+
+    it.each(['unrestricted', 'denied'] as const)('honors %s policy', async (policy) => {
+      const f = await apiFixture();
+      const before = await childRows(table, f);
       const body = { [name]: 'Saved title', [description]: 'Saved description' };
-      if (policy === 'update' || policy === 'combined') {
-        await assignProjectRule(f.userId, [`${table}.${description}`], [f.foreignClientId]);
-      }
-      if (policy === 'read' || policy === 'combined') {
-        await assignProjectRule(f.userId, [`${table}.${name}`], [f.foreignClientId], 'read');
-      }
       if (policy === 'denied') await assignProjectRule(f.userId, [], [f.clientId]);
 
-      const writes = {
-        'phase create': () => f.controller.createPhase()(f.request(`${f.project}/phases`, 'POST', body)),
-        'phase update': () => f.controller.updatePhase()(f.request(f.phase, 'PUT', body)),
-        'task create': () => f.controller.createPhaseTask()(f.request(`${f.phase}/tasks`, 'POST', {
-          ...body, project_status_mapping_id: f.mappingId,
-        })),
-        'task update': () => f.controller.updateTask()(f.request(f.task, 'PUT', body)),
-        'checklist create': () => f.controller.createChecklistItem()(f.request(f.checklist, 'POST', body)),
-        'checklist update': () => f.controller.updateChecklistItem()(f.request(`${f.checklist}/${f.itemId}`, 'PATCH', body)),
-      };
-      const response = await writes[operation]();
+      const response = await childWrite(operation, body, f);
       const payload = await response.json();
-      const rows = await trx()(table).where({ tenant, ...rowScope });
+      const rows = await childRows(table, f);
       if (policy === 'denied') {
         expect(response.status, JSON.stringify(payload)).toBe(403);
         expect(rows).toEqual(before);
@@ -1378,16 +1532,93 @@ describe('project authorization acceptance against persisted records', () => {
       expect(rows).toHaveLength(before.length + (successStatus === 201 ? 1 : 0));
       const saved = rows.find(row => row[name] === body[name]);
       expect(saved).toMatchObject(body);
-      if (policy === 'unrestricted') {
-        const expected = { ...saved };
-        if (table === 'project_tasks') delete expected.description_rich_text;
-        expect(payload.data).toEqual(JSON.parse(JSON.stringify(expected)));
-      }
-      expect(payload.data[name] ?? null).toBe(policy === 'read' || policy === 'combined' ? null : body[name]);
-      expect(payload.data[description] ?? null).toBe(policy === 'update' || policy === 'combined' ? null : body[description]);
+      const expected = { ...saved };
+      if (table === 'project_tasks') delete expected.description_rich_text;
+      expect(payload.data).toEqual(JSON.parse(JSON.stringify(expected)));
       expect(payload.data).not.toHaveProperty('decisions');
     });
   });
+
+  it.each([
+    ['the singular alias', 'project_task.description', 'task update', { description: 'x' }],
+    ['a resource wildcard', 'project_tasks.*', 'task create', { task_name: 'x' }],
+    ['the legacy item_text spelling', 'task_checklist_items.item_name', 'checklist create', { item_text: 'x' }],
+    ['the legacy is_completed spelling', 'task_checklist_item.completed', 'checklist update', { is_completed: true }],
+  ] as const)('T013 refuses a REST write matching %s', async (_label, hidden, operation, body) => {
+    const f = await apiFixture();
+    const table = hidden.startsWith('task_checklist') ? 'task_checklist_items' : 'project_tasks';
+    const before = await childRows(table, f);
+    await assignProjectRule(f.userId, [hidden], [f.foreignClientId]);
+
+    const response = await childWrite(operation, body, f);
+
+    expect(response.status, await response.text()).toBe(403);
+    expect(await childRows(table, f)).toEqual(before);
+  });
+
+  it('T013 does not count the cleared editor content as a field the REST caller sent', async () => {
+    const f = await apiFixture();
+    await assignProjectRule(f.userId, ['project_tasks.description_rich_text'], [f.foreignClientId]);
+
+    const response = await childWrite('task update', { description: 'Visible markdown' }, f);
+
+    expect(response.status, await response.text()).toBe(200);
+    expect(await childRows('project_tasks', f).first()).toMatchObject({ description: 'Visible markdown' });
+  });
+
+  it('bulk tagging locks projects in one order whatever order the tasks arrive in', async () => {
+    const f = await fixture(' bulk tags');
+    testState.permissions.add('tag:create');
+    const actual = await vi.importActual<typeof import('@alga-psa/tags/actions/tagActions')>('@alga-psa/tags/actions/tagActions');
+    vi.mocked(bulkApplyTagsToEntities)
+      .mockImplementationOnce(actual.bulkApplyTagsToEntities as never)
+      .mockImplementationOnce(actual.bulkApplyTagsToEntities as never);
+    const [low, high] = [
+      { projectId: f.projectId, taskId: f.taskId }, { projectId: f.foreignProjectId, taskId: f.foreignTaskId },
+    ].sort((a, b) => a.projectId.localeCompare(b.projectId));
+    await commitFixtureForContention();
+    // Each request opens and commits its own transaction on an independent connection.
+    testState.trx = knex;
+
+    const waitForBlockedRequests = async (count: number) => {
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const { rows } = await knex.raw(`SELECT count(*)::int AS blocked FROM pg_stat_activity
+          WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`);
+        if (rows[0].blocked >= count) return;
+        await delay(20);
+      }
+      throw new Error(`Expected ${count} bulk tag requests to be waiting on a lock`);
+    };
+
+    const holder = await knex.transaction();
+    const requests: ReturnType<typeof bulkAddTagsToTasks>[] = [];
+    try {
+      // Holding the later project queues the reverse-order request first for it. Taking locks in submitted order,
+      // that request then wants the project the other one holds: a deadlock.
+      await holder('projects').where({ tenant, project_id: high.projectId }).forUpdate().first();
+      requests.push(bulkAddTagsToTasks([high.taskId, low.taskId], ['Reverse order']));
+      await waitForBlockedRequests(1);
+      requests.push(bulkAddTagsToTasks([low.taskId, high.taskId], ['Sorted order']));
+      await waitForBlockedRequests(2);
+      await holder.commit();
+
+      expect(await Promise.all(requests)).toEqual([
+        { updatedIds: [high.taskId, low.taskId], failed: [] },
+        { updatedIds: [low.taskId, high.taskId], failed: [] },
+      ]);
+      const mappings = await knex('tag_mappings as tm')
+        .join('tag_definitions as td', function () { this.on('td.tenant', 'tm.tenant').andOn('td.tag_id', 'tm.tag_id'); })
+        .where('tm.tenant', tenant).whereIn('tm.tagged_id', [low.taskId, high.taskId])
+        .select('tm.tagged_id', 'td.tag_text');
+      expect(mappings.map(row => `${row.tagged_id} ${row.tag_text}`).sort()).toEqual(
+        [low.taskId, high.taskId].flatMap(id => [`${id} Reverse order`, `${id} Sorted order`]).sort(),
+      );
+    } finally {
+      if (!holder.isCompleted()) await holder.rollback();
+      await Promise.allSettled(requests);
+      testState.trx = null;
+    }
+  }, 15000);
 
   it('T013 gates every REST write before changing persisted rows', async () => {
     const f = await apiFixture();

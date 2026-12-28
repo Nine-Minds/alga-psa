@@ -60,6 +60,14 @@ import { ApiRequest, AuthenticatedApiRequest, ConflictError, ForbiddenError, Not
 import { ZodError } from 'zod';
 import type { Knex } from 'knex';
 
+const CHECKLIST_BODY_ALIASES = { item_text: 'item_name', is_completed: 'completed' };
+
+/** The parsed fields the caller actually sent: a write guard must not refuse a schema default. */
+function sentFields(body: unknown, parsed: object, aliases: Record<string, string> = {}): string[] {
+  const sent = new Set(Object.keys(body && typeof body === 'object' ? body : {}).map((key) => aliases[key] ?? key));
+  return Object.keys(parsed).filter((key) => sent.has(key));
+}
+
 export class ApiProjectController extends ApiBaseController {
   private projectService: ProjectService;
 
@@ -1576,12 +1584,14 @@ export class ApiProjectController extends ApiBaseController {
           const projectGate = await this.assertProjectReadAllowed(apiRequest as AuthenticatedApiRequest, projectId, knex);
 
           // Parse and validate body
+          const body = await req.clone().json().catch(() => ({}));
           const data = await this.validateData(apiRequest as AuthenticatedApiRequest, createProjectPhaseSchema);
 
           const { record: phase, decisions } = await this.projectService.createPhaseWithDecisions(
             projectId,
             data,
-            apiRequest.context!
+            apiRequest.context!,
+            sentFields(body, data),
           );
 
           return createSuccessResponse(reprojectUnderDecisions([projectGate, ...decisions], phase, PROJECT_PHASE_RECORD_SOURCE), 201);
@@ -1908,6 +1918,7 @@ export class ApiProjectController extends ApiBaseController {
             throw new NotFoundError('Project phase not found');
           }
 
+          const body = await req.clone().json().catch(() => ({}));
           const data = await this.validateData(
             apiRequest as AuthenticatedApiRequest,
             createProjectTaskSchema,
@@ -1918,6 +1929,7 @@ export class ApiProjectController extends ApiBaseController {
             data,
             apiRequest.context!,
             projectId,
+            sentFields(body, data),
           );
 
           return createSuccessResponse(
@@ -2094,7 +2106,9 @@ export class ApiProjectController extends ApiBaseController {
           const { record: task, decisions } = await this.projectService.updateTaskWithDecisions(
             taskId,
             updatePayload,
-            apiRequest.context!
+            apiRequest.context!,
+            // The cleared editor content is ours, not a field the caller sent.
+            sentFields(raw, data),
           );
 
           if (!task) {
@@ -2389,9 +2403,11 @@ export class ApiProjectController extends ApiBaseController {
           const projectGate = await this.assertTaskProjectAllowed(apiRequest as AuthenticatedApiRequest, taskId, knex);
 
           // Parse body (accepts the legacy item_text / is_completed spellings too)
+          let body: unknown;
           let data;
           try {
-            data = createTaskChecklistItemSchema.parse(await req.json());
+            body = await req.json();
+            data = createTaskChecklistItemSchema.parse(body);
           } catch (error) {
             if (error instanceof ZodError) {
               throw new ValidationError('Validation failed', error.issues);
@@ -2402,7 +2418,8 @@ export class ApiProjectController extends ApiBaseController {
           const { record: checklistItem, decisions } = await this.projectService.createChecklistItemWithDecisions(
             taskId,
             data,
-            apiRequest.context!
+            apiRequest.context!,
+            sentFields(body, data, CHECKLIST_BODY_ALIASES),
           );
 
           return createSuccessResponse(reprojectUnderDecisions([projectGate, ...decisions], checklistItem, PROJECT_TASK_CHECKLIST_ITEM_SOURCE), 201);
@@ -2475,9 +2492,11 @@ export class ApiProjectController extends ApiBaseController {
         return await runWithApiContext(apiRequest.context, async () => {
           const projectGate = await this.assertTaskProjectAllowed(apiRequest, taskId, knex);
 
+          let body: unknown;
           let data;
           try {
-            data = updateTaskChecklistItemSchema.parse(await req.json());
+            body = await req.json();
+            data = updateTaskChecklistItemSchema.parse(body);
           } catch (error) {
             if (error instanceof ZodError) {
               throw new ValidationError('Validation failed', error.issues);
@@ -2485,7 +2504,9 @@ export class ApiProjectController extends ApiBaseController {
             throw error;
           }
 
-          const { record: item, decisions } = await this.projectService.updateChecklistItemWithDecisions(taskId, checklistItemId, data, apiRequest.context!);
+          const { record: item, decisions } = await this.projectService.updateChecklistItemWithDecisions(
+            taskId, checklistItemId, data, apiRequest.context!, sentFields(body, data, CHECKLIST_BODY_ALIASES),
+          );
           return createSuccessResponse(reprojectUnderDecisions([projectGate, ...decisions], item, PROJECT_TASK_CHECKLIST_ITEM_SOURCE));
         });
       } catch (error) {

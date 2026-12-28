@@ -48,13 +48,14 @@ import {
   ProjectExportQuery
 } from '../schemas/project';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
-import { createPredicateGuard, projectApiResourceAction, projectApiResourceRead, reprojectUnderDecision, type AuthorizedProjection } from '../controllers/authorizationKernel';
+import { authorizedProjectionRedactions, createPredicateGuard, projectApiResourceAction, projectApiResourceRead, reprojectUnderDecision, type AuthorizedProjection } from '../controllers/authorizationKernel';
 import { buildProjectRecordContext } from '../controllers/recordContexts';
 import { PROJECT_PHASE_RECORD_SOURCE, PROJECT_RECORD_SOURCE, PROJECT_TASK_RECORD_SOURCE } from '@alga-psa/authorization/recordProjectionDescriptors';
 import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { projectUpdateAuthorizationCandidate } from '@alga-psa/authorization/projectReadAuthorization';
 import { updateProjectSchema } from '../schemas/project';
 import { ProjectModel } from '@alga-psa/projects/models';
+import { assertProjectChildFieldsWritable, assertProjectFieldsWritable } from '@alga-psa/projects/lib/projectReadProjection';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { projectKanbanHiddenStatusesKey } from '@alga-psa/projects/lib/kanbanPreferences';
 import { publishEvent, publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
@@ -143,6 +144,29 @@ async function withRestTaskErrors<T>(write: () => Promise<T>): Promise<T> {
       throw new NotFoundError(error.code === 'phase_not_found' ? 'Project phase not found' : 'Project task not found');
     }
     throw error;
+  }
+}
+
+/** The fields a write names. Callers whose schema adds defaults or internal values pass what was sent instead. */
+function definedFields(data: object): string[] {
+  return Object.entries(data).filter(([, value]) => value !== undefined).map(([field]) => field);
+}
+
+/**
+ * Refuses a write naming a field that the decisions admitting it hide, matched as the server actions match it.
+ * No decisions means a background caller, which owns its own authorization boundary.
+ */
+function assertSubmittedFieldsWritable(
+  decisions: AuthorizedProjection[],
+  resource: 'projects' | 'project_phases' | 'project_tasks' | 'task_checklist_items',
+  fields: readonly string[],
+): void {
+  const redactedFields = [...new Set(decisions.flatMap(authorizedProjectionRedactions))];
+  try {
+    if (resource === 'projects') assertProjectFieldsWritable(redactedFields, fields);
+    else assertProjectChildFieldsWritable(redactedFields, resource, fields);
+  } catch (error) {
+    throw new ForbiddenError((error as Error).message);
   }
 }
 
@@ -544,6 +568,7 @@ export class ProjectService extends BaseService<IProject> {
             throw error;
           }
         }
+        assertSubmittedFieldsWritable(decisions, 'projects', definedFields(data));
 
         // Handle status name to UUID conversion if needed
         let statusId = data.status;
@@ -683,11 +708,13 @@ export class ProjectService extends BaseService<IProject> {
 
   async createPhaseWithDecisions(
     projectId: string, data: CreateProjectPhaseData, context: ServiceContext,
+    submittedFields: readonly string[] = definedFields(data),
   ): Promise<ChildMutationResult<IProjectPhase>> {
       const knex = await this.getDbForContext(context);
       
       return withTransaction(knex, async (trx) => {
         const gate = await this.assertProjectIdAction(trx, context, projectId, 'update');
+        assertSubmittedFieldsWritable(gate ? [gate.readable, gate.writable] : [], 'project_phases', submittedFields);
         const project = await this.getById(projectId, { ...context, db: trx });
         if (!project) {
           throw new NotFoundError('Project not found');
@@ -749,11 +776,13 @@ export class ProjectService extends BaseService<IProject> {
 
   async updatePhaseWithDecisions(
     phaseId: string, data: UpdateProjectPhaseData, context: ServiceContext,
+    submittedFields: readonly string[] = definedFields(data),
   ): Promise<ChildMutationResult<IProjectPhase>> {
       const knex = await this.getDbForContext(context);
       
       return withTransaction(knex, async (trx) => {
         const gate = await this.assertPhaseProjectActionAllowed(trx, context, phaseId);
+        assertSubmittedFieldsWritable(gate ? [gate.readable, gate.writable] : [], 'project_phases', submittedFields);
         const updateData = {
           ...data,
           updated_at: new Date()
@@ -941,11 +970,13 @@ export class ProjectService extends BaseService<IProject> {
 
   async createTaskWithDecisions(
     phaseId: string, data: CreateProjectTaskData, context: ServiceContext, expectedProjectId?: string,
+    submittedFields: readonly string[] = definedFields(data),
   ): Promise<ChildMutationResult<IProjectTask>> {
       const knex = await this.getDbForContext(context);
       
       return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
         const gate = await this.assertPhaseProjectActionAllowed(trx, context, phaseId, expectedProjectId);
+        assertSubmittedFieldsWritable(gate ? [gate.readable, gate.writable] : [], 'project_tasks', submittedFields);
         const db = tenantDb(trx, context.tenant);
         const phase = await db.table('project_phases')
           .where({ phase_id: phaseId })
@@ -995,11 +1026,13 @@ export class ProjectService extends BaseService<IProject> {
 
   async updateTaskWithDecisions(
     taskId: string, data: InternalUpdateProjectTaskData, context: ServiceContext,
+    submittedFields: readonly string[] = definedFields(data),
   ): Promise<ChildMutationResult<IProjectTask>> {
       const knex = await this.getDbForContext(context);
       
       return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
         const gate = await this.assertTaskProjectActionAllowed(trx, context, taskId);
+        assertSubmittedFieldsWritable(gate ? [gate.readable, gate.writable] : [], 'project_tasks', submittedFields);
         const { actual_hours: _derivedActualHours, wbs_code: _wbs, ...patch } = data as InternalUpdateProjectTaskData & { actual_hours?: number };
         // REST supplies Markdown and clears the internal editor field. Preserve
         // the richer representation when the projection itself did not change.
@@ -1056,11 +1089,13 @@ export class ProjectService extends BaseService<IProject> {
 
   async createChecklistItemWithDecisions(
     taskId: string, data: CreateTaskChecklistItemData, context: ServiceContext,
+    submittedFields: readonly string[] = definedFields(data),
   ): Promise<ChildMutationResult<ITaskChecklistItem>> {
       const knex = await this.getDbForContext(context);
       
       return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
         const gate = await this.assertTaskProjectActionAllowed(trx, context, taskId);
+        assertSubmittedFieldsWritable(gate ? [gate.readable, gate.writable] : [], 'task_checklist_items', submittedFields);
         const items = await this.getTaskChecklistItems(taskId, { ...context, db: trx });
         const [item] = await addProjectTaskChecklistItems(trx, context.tenant, { userId: context.userId }, {
           taskId,
@@ -1077,11 +1112,13 @@ export class ProjectService extends BaseService<IProject> {
 
   async updateChecklistItemWithDecisions(
     taskId: string, checklistItemId: string, data: UpdateTaskChecklistItemData, context: ServiceContext,
+    submittedFields: readonly string[] = definedFields(data),
   ): Promise<ChildMutationResult<ITaskChecklistItem>> {
     const knex = await this.getDbForContext(context);
 
     return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
       const gate = await this.assertTaskProjectActionAllowed(trx, context, taskId);
+      assertSubmittedFieldsWritable(gate ? [gate.readable, gate.writable] : [], 'task_checklist_items', submittedFields);
       // The writer rechecks, under the task lock taken above, that the item is on this task.
       const item = await updateProjectTaskChecklistItem(trx, context.tenant, { userId: context.userId }, { taskId, itemId: checklistItemId, patch: data });
       return { record: item, decisions: gate ? [gate.readable, gate.writable] : [] };
