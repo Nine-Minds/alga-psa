@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { resolveQuoteItemTaxRegion } from '@alga-psa/shared/lib/quotes/quoteItemTaxRegion';
 
 import { isQuoteItemIncluded } from '../lib/quoteItemInclusion';
 import { allocateIncludedQuoteDiscounts, computeQuoteTotals, rowGrossAmount } from '@alga-psa/core';
@@ -330,12 +331,7 @@ async function resolveQuoteRowTaxes(
 
   for (const item of items) {
     const isDiscount = item.is_discount === true;
-    // Preserve manual override: if tax_region was explicitly set on the item, keep it.
-    // Otherwise fall back to the item's location.region_code, then to the client default.
-    const locationRegionCode = item.location_id
-      ? (locationRegionMap.get(item.location_id) ?? null)
-      : null;
-    const taxRegion = item.tax_region ?? locationRegionCode ?? client?.region_code ?? null;
+    const taxRegion = resolveQuoteItemTaxRegion(item, locationRegionMap, client?.region_code);
 
     const resolvedTotalPrice = isDiscount
       ? (discountAmountById.get(item.quote_item_id) ?? 0)

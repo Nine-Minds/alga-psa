@@ -159,7 +159,7 @@ The T004 regressions in `quoteDecisionService.integration.test.ts` and `quoteApi
 
 The portal authenticates the viewer and checks tenant, client and quote visibility before loading the decision snapshot. The current lifecycle status comes from the authorized quote. Decision-time content, location groups, totals and pictures come from the verified snapshot. The rejection comment comes from the decision audit row. The portal maps snapshot line and location references to its existing display keys. Sent quotes keep live optional-item selection, and decisions with no snapshot retain the legacy live view. A stored snapshot that fails validation causes the detail and image reads to fail.
 
-The billing tax resolver and the workflow worker's draft recalculation both scope item location resolution by tenant and client. A foreign location reference with no item tax override falls back to the same client or tenant defaults as a missing location. The existing `tax_region` column has no provenance marker. Values already written into that column are still honored as overrides, so this repair cannot distinguish an old calculated value from an intentional override.
+The initial repair scoped location resolution by tenant and client in both calculators. It still treated an existing `tax_region` as an override. The follow-up below closes that gap for unowned location references.
 
 Workflow submit and send use one read projection of the resulting quote for both the nested object and the response fields derived from it. A denied read leaves the schema's null and empty values and the `no_op` acknowledgement. A redacted status suppresses both status aliases. A redacted timestamp suppresses `sent_at` independently. Delivery response metadata respects redactions on recipient sources. The workflow still records the actual change in its activity, audit and lifecycle events.
 
@@ -246,3 +246,22 @@ The workflow and link runs used the workspace Vitest aliases and only `server/vi
 - The Seattle application server was running at intake. Compose dependencies and a workspace source reconcile started it again after it was stopped. All test runs used direct database or action calls, and the application container was stopped for handoff.
 - The isolated cold API rerun passed all 7 cases with the repair. The fresh-process case took about 132 seconds in this workspace.
 - The final workflow database run passed all 40 tests, including 20 full-response cases. The first baseline matrix failed 10 of 18 response cases and passed its 8 controls. The added billing-email case failed on the baseline transition because it returned the protected delivery data. The baseline repeat returned no delivery data and passed. The workflow worker build passed TypeScript, runtime import and native storage import validation.
+
+### Historical stored tax regions
+
+Both calculators persisted location-derived values in `quote_items.tax_region`, the column also used for overrides. The shared resolver now requires a referenced location to resolve under the quote's tenant and client before trusting the stored region. An unowned or missing referenced location uses the client region or existing tax fallback. A location can have changed since the value was stored, so comparing its current region to the stored value cannot establish provenance. Overrides retain precedence on owned locations and on lines without a location. There is no migration or update to existing signed snapshots.
+
+T004 in `quoteDecisionService.integration.test.ts` covers two clients with distinct region rates. It seeds the foreign location and its formerly persisted region and rate independently of authoring validation. It checks the preview rate and amount, the workflow draft recalculation, the accepted quote and line amounts, and the stored snapshot totals. The controls cover a same-client location, an override on an owned location, an override on a line without a location, and foreign lines with no stored override.
+
+At `55a187ea1a`, the two stored-region cases failed while the two null-region controls passed. The baseline preview charged 3,000 minor units on the foreign reference instead of 750. The workflow persisted 3,800 minor units of total tax instead of 1,550.
+
+```sh
+TEST_DB_NAME=test_quote_stale_region npm exec -w server -- vitest run --maxWorkers=1 --testTimeout=60000 \
+  quoteDecisionService.integration quoteLineImages.integration
+TEST_DB_NAME=test_quote_stale_region_tax npm exec -w server -- vitest run --maxWorkers=1 --testTimeout=60000 \
+  quoteItemTaxDerivation.test quotePreviewParity.test quoteConversionTaxSource.test
+TEST_DB_NAME=test_quote_stale_region_workflow npm exec -w server -- vitest run \
+  --config vitest.workspace-db.config.ts businessOperations.crm.db --testTimeout=60000
+```
+
+The follow-up passed all 69 quote decision and line image tests, all 23 tax infrastructure tests, and all 40 workflow database tests. The existing signed snapshot and PDF rendering regressions passed in the decision and line image run. Billing build and typecheck, the worker build and runtime import validation, and the scoped server TypeScript check passed. The application container remained stopped.

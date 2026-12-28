@@ -1,3 +1,4 @@
+import { resolveQuoteItemTaxRegion } from '../../../../lib/quotes/quoteItemTaxRegion';
 import { resolveQuoteConversionLocationNames } from '../../../../lib/quotes/quoteConversionLocations';
 import { assertQuoteItemLocation, lockEditableQuote, prepareQuoteHeaderPatch } from '../../../../lib/quotes/quoteContentWrites';
 import { invoiceTermSnapshot } from '../../../../billingClients/invoiceTermSnapshot';
@@ -487,8 +488,7 @@ async function recalculateQuoteFinancials(
     const totalPrice = toNumber(item.quantity) * toNumber(item.unit_price);
     const isIncludedInTotals = isQuoteItemIncluded(item);
     const isDiscount = item.is_discount === true;
-    const locationRegionCode = item.location_id ? (locationRegionMap.get(item.location_id) ?? null) : null;
-    const taxRegion = item.tax_region ?? locationRegionCode ?? client?.region_code ?? null;
+    const taxRegion = resolveQuoteItemTaxRegion(item, locationRegionMap, client?.region_code);
 
     const scopedBaseAmount = item.applies_to_item_id
       ? (baseItemTotals.get(item.applies_to_item_id) ?? 0)

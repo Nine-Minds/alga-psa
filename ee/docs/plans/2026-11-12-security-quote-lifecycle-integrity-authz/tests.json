@@ -29,7 +29,7 @@
   },
   {
     "id": "T004",
-    "description": "getQuoteForRendering / fetchQuoteItemLocations does not return another client's location name or address even if a foreign location_id is already stored on an item. Foreign locations cannot change portal preview, decision snapshot totals or workflow recalculation tax.",
+    "description": "getQuoteForRendering / fetchQuoteItemLocations does not return another client's location name or address even if a foreign location_id is already stored on an item. Foreign locations and historical regions derived from them cannot change portal preview, decision snapshot totals or workflow recalculation tax. Owned locations and legitimate overrides retain their existing precedence.",
     "implemented": true,
     "featureIds": [
       "F002",
