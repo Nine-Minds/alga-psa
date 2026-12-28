@@ -282,6 +282,8 @@ export async function createTeamsGuestTicket(params: {
           // Client-level (rung 3) senders have no contact; the model maps an
           // absent contact_id to a null contact_name_id.
           ...(sender.contactId ? { contact_id: sender.contactId } : {}),
+          // As in the client portal: the guest is not told about the client's default contact group.
+          contact_group_id: null,
           source: 'teams_guest',
           board_id: defaults.boardId!,
           status_id: defaults.statusId!,
