@@ -15,15 +15,31 @@ const h = vi.hoisted(() => ({
   },
 }));
 
+const directoryContact = { contact_name_id: 'linked-contact', full_name: 'Linked contact', client_id: 'c1' };
+
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'u1' }, { tenant: h.tenant }, ...args),
-  withOptionalAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'u1' }, { tenant: h.tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'u1', user_type: 'internal' }, { tenant: h.tenant }, ...args),
+  withOptionalAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'u1', user_type: 'internal' }, { tenant: h.tenant }, ...args),
 }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
   withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({}),
   tenantDb: () => ({
     table: (table: string) => {
+      if (table === 'contacts') {
+        const query = {
+          modify: () => query,
+          orderBy: () => query,
+          select: async () => [directoryContact, { contact_name_id: 'other-contact', full_name: 'Other contact', client_id: 'c2' }],
+        };
+        return query;
+      }
+      if (table === 'clients') {
+        return { select: () => ({ whereIn: async () => [
+          { client_id: 'c1', client_name: 'restored client' },
+          { client_id: 'c2', client_name: 'Other client' },
+        ] }) };
+      }
       const builder = { where: () => builder, select: () => Promise.resolve(
         table === 'time_entries' ? [{ billable_duration: 60 }] : [{ is_closed: true }]
       ) };
@@ -43,7 +59,13 @@ vi.mock('../models/project', () => ({ default: {
   update: h.update,
   enrichDisplayData: async (_trx: unknown, _tenant: string, records: any[]) => {
     h.enrichedInput = records;
-    return records.map((record) => ({ ...record, ...(record.project_name === undefined ? { project_name: 'restored hidden name' } : {}), description: 'restored secret', client_name: 'restored client' }));
+    return records.map((record) => ({
+      ...record,
+      ...(record.project_name === undefined ? { project_name: 'restored hidden name' } : {}),
+      ...(record.contact_name_id === directoryContact.contact_name_id ? { contact_name: directoryContact.full_name } : {}),
+      description: 'restored secret',
+      client_name: 'restored client',
+    }));
   },
 } }));
 vi.mock('@alga-psa/authorization/projectReadAuthorization', async importOriginal => ({
@@ -67,7 +89,29 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/tags/models/tagMapping', () => ({ default: { getByEntities: async () => [] } }));
+vi.mock('../../../clients/src/lib/authHelpers', () => ({ hasPermissionAsync: async () => true }));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({
+    narrowing: async () => ({ apply: (query: unknown) => query }),
+  }),
+}));
+vi.mock('@alga-psa/shared/models/contactModel', () => ({
+  ContactModel: { hydrateContactsWithPhoneNumbers: async (rows: unknown[]) => rows },
+}));
+vi.mock('@alga-psa/formatting/avatarUtils', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/formatting/avatarUtils')>(),
+  getContactAvatarUrlsBatch: async () => new Map(),
+  getClientLogoUrlsBatch: async () => new Map(),
+}));
+vi.mock('../../../clients/src/lib/contactLocations', () => ({
+  attachContactLocations: async (_db: unknown, _tenant: string, rows: unknown[]) => rows,
+}));
+vi.mock('../../../clients/src/lib/displayTags', () => ({
+  attachDisplayTags: async (_db: unknown, _tenant: string, _user: unknown, _type: string, rows: unknown[]) => rows,
+}));
 
+import { getAllContacts } from '../../../clients/src/actions/queryActions';
+import { nativeProjectDataSource } from '../lib/nativeProjectDataSource';
 import { calculateProjectCompletion } from '../lib/projectUtils';
 import { getProject, getProjectDetails, getProjectMetadata, getProjects, loadProjectListItemsByIds, updateProject } from './projectActions';
 
@@ -157,6 +201,39 @@ describe('project list/detail authorization and enrichment', () => {
       expect(JSON.parse(JSON.stringify(await getProjectMetadata('p1')))).toEqual(visible);
     },
   );
+
+  it('keeps the Projects directory independent of the project metadata loaded on navigation', async () => {
+    // Projects starts its contact filter read before its link opens the native detail loader.
+    Object.assign(h.rows[0], { contact_name_id: directoryContact.contact_name_id });
+    try {
+      h.decision.redactedFields = ['fields.projects.client_id'];
+      const loadDirectory = () => getAllContacts('all');
+      const loadDetail = () => nativeProjectDataSource.project.metadata('p1');
+      const list = await getProjects();
+      const [directory, detail] = await Promise.all([loadDirectory(), loadDetail()]);
+      const hidden = JSON.stringify({ list, detail });
+      expect(detail).toMatchObject({ project: { project_id: 'p1', project_name: 'Visible' } });
+      for (const identity of ['"c1"', 'restored client', 'linked-contact', 'Linked contact', 'contact_name_id']) {
+        expect(hidden).not.toContain(identity);
+      }
+      expect(h.enrichedInput[0]).not.toHaveProperty('contact_name_id');
+      const serializedDirectory = JSON.parse(JSON.stringify(directory));
+      expect(serializedDirectory).toEqual([
+        { ...directoryContact, client_name: 'restored client', avatarUrl: null, client_logo_url: null },
+        { contact_name_id: 'other-contact', full_name: 'Other contact', client_id: 'c2', client_name: 'Other client', avatarUrl: null, client_logo_url: null },
+      ]);
+
+      h.decision.redactedFields = [];
+      expect(await loadDetail()).toMatchObject({
+        project: { client_id: 'c1', contact_name_id: 'linked-contact', client_name: 'restored client' },
+        contact: { full_name: 'Linked contact' },
+      });
+      expect(JSON.parse(JSON.stringify(await loadDirectory()))).toEqual(serializedDirectory);
+    } finally {
+      // Other fixtures in this suite have no designated project contact.
+      Reflect.deleteProperty(h.rows[0], 'contact_name_id');
+    }
+  });
 
   it.each(['description', 'fields.project_tasks.description', 'fields.tasks.description_rich_text'])(
     'omits both task description representations under %s',
