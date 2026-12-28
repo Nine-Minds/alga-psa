@@ -136,6 +136,13 @@ function assets() {
     .orderBy('rmm_device_id');
 }
 
+function deviceMappings() {
+  return trx('tenant_external_entity_mappings')
+    .where({ tenant: args.tenant, integration_type: 'unifi', alga_entity_type: 'asset' })
+    .select('external_entity_id', 'alga_entity_id', 'sync_status', 'metadata')
+    .orderBy('external_entity_id');
+}
+
 function integration() {
   return trx('rmm_integrations').where({ tenant: args.tenant }).first();
 }
@@ -216,19 +223,37 @@ describe('UniFi Site Manager over HTTP', () => {
     });
   });
 
-  it('returns 401 when the last active key is rejected and another key already requires reconnect', async () => {
-    const active = await addKey('independent');
+  it('returns 401 on last active key rejection and on retry before reconnect', async () => {
+    await addKey('independent');
     const parked = await addKey('north');
     await scopeSync();
     await mapDiscoveredSites([SCOPES.independent]);
     expect(await triggerSync()).toMatchObject({ status: 200, body: { data: { devicesProcessed: 2 } } });
-    const before = await snapshot('before last active key rejection');
-    const credentials = () => trx('unifi_credentials').where({ tenant: args.tenant });
+    // Distinct earlier values expose writes even with PostgreSQL transaction-stable now().
+    const timestamps = {
+      last_sync_at: new Date('2000-01-03T00:00:00Z'),
+      last_full_sync_at: new Date('2000-01-01T00:00:00Z'),
+      last_incremental_sync_at: new Date('2000-01-02T00:00:00Z'),
+    };
+    await trx('rmm_integrations').where({ tenant: args.tenant, integration_id: args.integrationId }).update(timestamps);
+    const credentials = () => trx('unifi_credentials')
+      .where({ tenant: args.tenant, integration_id: args.integrationId, mode: 'site_manager' });
+    const readCredentialStates = () => credentials().select('label', 'status', 'last_error', 'last_checked_at').orderBy('label');
     await credentials().where({ credential_id: parked }).update({ status: 'reconnect_required' });
     await simulate('key', { key: 'independent', revoked: true });
+    const before = await snapshot('before last active key rejection');
+    const mappingsBefore = await deviceMappings();
+    const credentialStatesBefore = await readCredentialStates();
+    const requestsBefore = (await simulate('log')).length;
+    recordEvidence('before last active key rejection mappings and credentials', {
+      mappingsBefore, credentialStatesBefore, requestsBefore,
+    });
+    expect(before.timestamps).toEqual(timestamps);
+    expect(before.inventory.map((row) => row.rmm_device_id)).toEqual(['sm-ec-ap', 'sm-ec-gw']);
+    expect(mappingsBefore.map((row) => row.alga_entity_id)).toEqual(before.inventory.map((row) => row.asset_id));
     fixture.publishEvent.mockClear();
 
-    expect(await triggerSync('incremental')).toEqual({
+    const reconnectResponse = {
       status: 401,
       body: {
         error: {
@@ -236,19 +261,50 @@ describe('UniFi Site Manager over HTTP', () => {
           message: 'UniFi rejected the API key. Create a new key and reconnect the integration.',
         },
       },
-    });
-    const requests = await simulate('log');
-    recordEvidence('rejected key HTTP exchanges', requests);
-    expect(requests).toEqual(expect.arrayContaining([
+    };
+    expect(await triggerSync('incremental')).toEqual(reconnectResponse);
+    const requestsAfterRejection = await simulate('log');
+    recordEvidence('rejected key HTTP exchanges', requestsAfterRejection.slice(requestsBefore));
+    expect(requestsAfterRejection.slice(requestsBefore)).toEqual([
       expect.objectContaining({ key: 'independent', path: expect.stringContaining('/devices?'), status: 401 }),
-    ]));
-    expect(await credentials().where({ credential_id: active }).first()).toMatchObject({ status: 'reconnect_required' });
-    expect(await snapshot('after last active key rejection')).toEqual(before);
+    ]);
+    const afterRejection = await snapshot('after last active key rejection, before retry');
+    const mappingsAfterRejection = await deviceMappings();
+    const credentialStatesAfterRejection = await readCredentialStates();
+    recordEvidence('before retry mappings, credentials and provider count', {
+      mappings: mappingsAfterRejection,
+      credentials: credentialStatesAfterRejection,
+      providerRequestCount: requestsAfterRejection.length,
+    });
+    expect(credentialStatesAfterRejection).toMatchObject([
+      { label: 'independent', status: 'reconnect_required' },
+      { label: 'north', status: 'reconnect_required' },
+    ]);
+    expect(afterRejection).toEqual(before);
+    expect(mappingsAfterRejection).toEqual(mappingsBefore);
     expect(await integration()).toMatchObject({
       sync_status: 'error',
       settings: { reconnectRequired: true },
     });
     expect(fixture.publishEvent.mock.calls.map(([event]) => event.event_type)).toEqual(['RMM_SYNC_STARTED', 'RMM_SYNC_FAILED']);
+
+    const retry = await triggerSync('incremental');
+    const afterRetry = await snapshot('after retry without reconnection');
+    const mappingsAfterRetry = await deviceMappings();
+    const credentialStatesAfterRetry = await readCredentialStates();
+    const requestsAfterRetry = await simulate('log');
+    recordEvidence('after retry mappings, credentials and provider count', {
+      mappings: mappingsAfterRetry,
+      credentials: credentialStatesAfterRetry,
+      providerRequestCount: requestsAfterRetry.length,
+      providerRequestDelta: requestsAfterRetry.length - requestsAfterRejection.length,
+    });
+
+    expect(retry).toEqual(reconnectResponse);
+    expect(requestsAfterRetry).toEqual(requestsAfterRejection);
+    expect(afterRetry).toEqual(afterRejection);
+    expect(mappingsAfterRetry).toEqual(mappingsAfterRejection);
+    expect(credentialStatesAfterRetry).toEqual(credentialStatesAfterRejection);
   });
 
   it('syncs a mapped console through an active alternate after the first key is rejected', async () => {
@@ -293,12 +349,8 @@ describe('UniFi Site Manager over HTTP', () => {
     });
     const credentials = () => trx('unifi_credentials').where({ tenant: args.tenant, integration_id: args.integrationId });
     const readCredentialStates = () => credentials().select('label', 'status').orderBy('label');
-    const readDeviceMappings = () => trx('tenant_external_entity_mappings')
-      .where({ tenant: args.tenant, integration_type: 'unifi', alga_entity_type: 'asset' })
-      .select('external_entity_id', 'alga_entity_id', 'sync_status', 'metadata')
-      .orderBy('external_entity_id');
     const before = await snapshot('before mixed-state console denial');
-    const mappingsBefore = await readDeviceMappings();
+    const mappingsBefore = await deviceMappings();
     const credentialStatesBefore = await readCredentialStates();
     recordEvidence('before mixed-state console denial mappings and credentials', { mappingsBefore, credentialStatesBefore });
     expect(before.inventory.map((row) => row.rmm_device_id)).toEqual(['sm-ec-ap', 'sm-ec-gw']);
@@ -316,7 +368,7 @@ describe('UniFi Site Manager over HTTP', () => {
     const response = await triggerSync('incremental');
     const requests = (await simulate('log')).slice(requestsBefore);
     const after = await snapshot('after mixed-state console denial');
-    const mappingsAfter = await readDeviceMappings();
+    const mappingsAfter = await deviceMappings();
     const credentialStatesAfter = await readCredentialStates();
     recordEvidence('mixed-state console denial HTTP exchanges', requests);
     recordEvidence('after mixed-state console denial mappings and credentials', { mappingsAfter, credentialStatesAfter });

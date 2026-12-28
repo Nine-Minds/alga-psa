@@ -286,7 +286,7 @@ export class UniFiFleetClient implements UniFiClientSurface {
   private async runOnConsole<T>(
     console: Pick<UniFiConsole, 'hostId' | 'name'>,
     operation: (child: UniFiChildClient, childHostId: string) => Promise<T>,
-    options: { preferConsoleDenial?: boolean } = {}
+    options: { deviceListing?: boolean } = {}
   ): Promise<T> {
     const state = await this.getState();
     const { hostId } = console;
@@ -304,6 +304,13 @@ export class UniFiFleetClient implements UniFiClientSurface {
       );
     }
     let candidates = locals.length > 0 ? locals : siteManager;
+
+    // A retry with only parked keys must fail before inspecting cached routes.
+    if (options.deviceListing && candidates.length === 0 && state.credentials.some(
+      (credential) => credential.mode === 'site_manager' && credential.status === 'reconnect_required'
+    )) {
+      throw new UniFiApiError('UniFi rejected the API key. Create a new key and reconnect the integration.', 'auth', 401);
+    }
 
     // Trusted route: try the owner first, otherwise probe in stable order.
     let trustedOwnerId: string | null = null;
@@ -376,7 +383,7 @@ export class UniFiFleetClient implements UniFiClientSurface {
     }
     // Device scans count observed denials across mapped sites. Discovery still
     // reports parked keys as reconnect failures.
-    const deniedByActiveKeys = options.preferConsoleDenial && sawForbidden && authFailed.length === 0;
+    const deniedByActiveKeys = options.deviceListing && sawForbidden && authFailed.length === 0;
     if (!deniedByActiveKeys && (parkedKeys.length > 0 || authFailed.length > 0)) {
       const labels = [...new Set([...parkedKeys, ...authFailed].map((credential) => credential.label))];
       throw new UniFiApiError(
@@ -536,7 +543,7 @@ export class UniFiFleetClient implements UniFiClientSurface {
     return this.runOnConsole(
       this.consoleFor(state, site),
       (child, childHostId) => child.listDevices({ hostId: childHostId, siteId: site.siteId }),
-      { preferConsoleDenial: true }
+      { deviceListing: true }
     );
   }
 
