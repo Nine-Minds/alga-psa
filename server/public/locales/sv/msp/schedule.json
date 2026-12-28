@@ -511,6 +511,10 @@
     "exceptions": {
       "form": {
         "title": "Lägg till undantag",
+        "rangeTitle": "Lägg till undantag",
+        "dateRange": {
+          "label": "Datumintervall"
+        },
         "date": {
           "label": "Välj datum"
         },
@@ -519,6 +523,7 @@
           "placeholder": "Välj användare"
         },
         "isAvailable": {
+          "rangeLabel": "Tillgänglig på dessa datum",
           "label": "Tillgänglig den här dagen"
         },
         "reason": {
@@ -527,9 +532,12 @@
         }
       },
       "common": {
+        "unknownUser": "Okänd användare",
         "companyWide": "Hela företaget"
       },
       "actions": {
+        "addingRange": "Lägger till undantag…",
+        "addRange": "Lägg till undantag",
         "add": "Lägg till undantag"
       },
       "list": {
@@ -541,6 +549,10 @@
         }
       },
       "feedback": {
+        "addRangeError": "Det gick inte att lägga till undantagen",
+        "invalidRange": "Välj ett datumintervall på 1 till {{maxDays}} dagar.",
+        "rangeResult": "Tillagda datum: {{added}}. Överhoppade datum: {{skipped}}.",
+        "refreshError": "Det gick inte att uppdatera befintliga undantag",
         "selectDateError": "Välj ett datum",
         "addSuccess": "Undantaget har lagts till",
         "addError": "Det gick inte att lägga till undantaget",

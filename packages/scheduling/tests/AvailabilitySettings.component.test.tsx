@@ -20,7 +20,7 @@ const createOrUpdateAvailabilitySetting = vi.fn();
 const saveUserAvailabilityWeek = vi.fn();
 const deleteAvailabilitySetting = vi.fn();
 const getAvailabilityExceptions = vi.fn();
-const addAvailabilityException = vi.fn();
+const addAvailabilityExceptionRange = vi.fn();
 const deleteAvailabilityException = vi.fn();
 const getServices = vi.fn();
 const toastSuccess = vi.fn();
@@ -33,7 +33,7 @@ vi.mock('@alga-psa/scheduling/actions', () => ({
   saveUserAvailabilityWeek: (...args: unknown[]) => saveUserAvailabilityWeek(...(args as [])),
   deleteAvailabilitySetting: (...args: unknown[]) => deleteAvailabilitySetting(...(args as [])),
   getAvailabilityExceptions: (...args: unknown[]) => getAvailabilityExceptions(...(args as [])),
-  addAvailabilityException: (...args: unknown[]) => addAvailabilityException(...(args as [])),
+  addAvailabilityExceptionRange: (...args: unknown[]) => addAvailabilityExceptionRange(...(args as [])),
   deleteAvailabilityException: (...args: unknown[]) => deleteAvailabilityException(...(args as [])),
   getServices: (...args: unknown[]) => getServices(...(args as [])),
 }));
@@ -173,8 +173,19 @@ vi.mock('@alga-psa/ui/components/TimePicker', () => ({
   ),
 }));
 
-vi.mock('@alga-psa/ui/components/Calendar', () => ({
-  Calendar: () => null,
+vi.mock('@alga-psa/ui/components/DatePicker', () => ({
+  DatePicker: ({ id, onChange, disabled }: any) => (
+    <input
+      type="date"
+      id={id}
+      data-testid={id}
+      disabled={disabled}
+      onChange={(event) => {
+        const [year, month, day] = event.target.value.split('-').map(Number);
+        onChange(event.target.value ? new Date(year, month - 1, day) : undefined);
+      }}
+    />
+  ),
 }));
 
 vi.mock('@alga-psa/ui/components/Badge', () => ({
@@ -267,6 +278,68 @@ afterAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   window.sessionStorage.clear();
+});
+
+describe('AvailabilitySettings exception ranges', () => {
+  async function openExceptionsTab() {
+    bootstrap();
+    render(<AvailabilitySettings isOpen onClose={() => {}} />);
+    fireEvent.click(await screen.findByTestId('tab-exceptions'));
+    return screen.getByTestId('add-exception');
+  }
+
+  function selectDate(bound: 'from' | 'to', value: string) {
+    fireEvent.change(screen.getByTestId(`exception-date-range-${bound}`), { target: { value } });
+  }
+
+  it('prevents incomplete, reversed and oversized ranges', async () => {
+    const submit = await openExceptionsTab();
+    expect(submit).toBeDisabled();
+    selectDate('from', '2032-12-24');
+    expect(submit).toBeDisabled();
+    selectDate('to', '2032-12-23');
+    expect(submit).toBeDisabled();
+    selectDate('to', '2033-12-25');
+    expect(submit).toBeDisabled();
+    expect(screen.getByText('Select a date range of 1 to 366 days.')).toBeInTheDocument();
+    fireEvent.click(submit);
+    expect(addAvailabilityExceptionRange).not.toHaveBeenCalled();
+    selectDate('to', '2032-12-24');
+    expect(submit).toBeEnabled();
+  });
+
+  it.each([{ added: 10, skipped: 2 }, { added: 0, skipped: 12 }])(
+    'submits once, refreshes the dates and reports $added added and $skipped skipped',
+    async (counts) => {
+      const submit = await openExceptionsTab();
+      const save = deferred<{ success: boolean; data: typeof counts }>();
+      addAvailabilityExceptionRange.mockReturnValueOnce(save.promise);
+      getAvailabilityExceptions.mockResolvedValueOnce({ success: true, data: [
+        { exception_id: 'new', date: '2032-12-24', user_id: 'user-a', is_available: false },
+        { exception_id: 'existing', date: '2033-01-04', is_available: true },
+      ] });
+
+      selectDate('from', '2032-12-24');
+      selectDate('to', '2033-01-04');
+      fireEvent.change(screen.getByTestId('exception-user-selector'), { target: { value: 'user-a' } });
+      fireEvent.change(screen.getByTestId('exception-reason'), { target: { value: 'Christmas shutdown' } });
+      fireEvent.click(submit);
+      expect(submit).toBeDisabled();
+      fireEvent.click(submit);
+      expect(addAvailabilityExceptionRange).toHaveBeenCalledOnce();
+      expect(addAvailabilityExceptionRange).toHaveBeenCalledWith({
+        start_date: '2032-12-24', end_date: '2033-01-04',
+        user_id: 'user-a', reason: 'Christmas shutdown', is_available: false,
+      });
+
+      save.resolve({ success: true, data: counts });
+      expect(await screen.findByText('2032-12-24')).toBeInTheDocument();
+      expect(screen.getByText('2033-01-04')).toBeInTheDocument();
+      expect(toastSuccess).toHaveBeenCalledWith(`Dates added: ${counts.added}. Dates skipped: ${counts.skipped}.`);
+      expect(getAvailabilityExceptions).toHaveBeenCalledTimes(2);
+      expect(submit).toBeDisabled();
+    }
+  );
 });
 
 describe('AvailabilitySettings rendered regressions', () => {
