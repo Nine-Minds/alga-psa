@@ -224,6 +224,24 @@ describe('page bootstrap waves (modelled, not observed latency)', () => {
     expect(m.result!.userId).toBe('user-1');
   });
 
+  it('loadClientsPage: the address changes the query, not what the list opened with', async () => {
+    savedView = { view_id: 'v1', list_key: 'clients', settings: { filters: { status: 'all', tags: ['vip'] }, sort: { by: 'created_at', direction: 'desc' } } };
+    const { loadClientsPage } = await import('./clientListPageActions');
+    const { result } = await measure(() => loadClientsPage('view=v1&tags=&lifecycle=prospect&search=emerald&page=2'));
+    expect(result!.live).toMatchObject({ filters: { status: 'all', tags: ['vip'] }, sort: { by: 'created_at' } });
+    expect(result!.query).toEqual({
+      page: 2,
+      pageSize: 12,
+      statusFilter: 'all',
+      clientTypeFilter: 'all',
+      lifecycleFilter: 'prospect',
+      selectedTags: [],
+      sortBy: 'created_at',
+      sortDirection: 'desc',
+      searchTerm: 'emerald',
+    });
+  });
+
   it('loadClientsPage: ticket counts are off the critical path', async () => {
     const { loadClientsPage } = await import('./clientListPageActions');
     const m = await measure(() => loadClientsPage(undefined));

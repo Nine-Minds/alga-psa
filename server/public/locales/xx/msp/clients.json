@@ -44,8 +44,6 @@
     "all": "⟦Ȧŀŀ ŀīƒḗƈẏƈŀḗ şŧȧɠḗş⟧"
   },
   "clientsPage": {
-    "filterByLifecycle": "⟦Ƒīŀŧḗř ƀẏ ŀīƒḗƈẏƈŀḗ⟧",
-    "lifecycleFilterLabel": "⟦Ŀīƒḗƈẏƈŀḗ ƒīŀŧḗř⟧",
     "title": "⟦Ƈŀīḗƞŧş ƥȧɠḗ⟧",
     "description": "⟦Ḿȧīƞ ƈŀīḗƞŧş ḿȧƞȧɠḗḿḗƞŧ ƥȧɠḗ ẇīŧħ şḗȧřƈħ, ƒīŀŧḗřş, ȧƞḓ ƈŀīḗƞŧ ɠřīḓ/ŀīşŧ ṽīḗẇ⟧",
     "searchPlaceholder": "⟦Şḗȧřƈħ ƈŀīḗƞŧş, ƞȯŧḗş, ḓȯƈŭḿḗƞŧş, ȧƞḓ īƞŧḗřȧƈŧīȯƞş⟧",
@@ -59,8 +57,6 @@
     "individuals": "⟦Īƞḓīṽīḓŭȧŀş⟧",
     "filterByStatus": "⟦Ƒīŀŧḗř ƀẏ şŧȧŧŭş⟧",
     "filterByType": "⟦Ƒīŀŧḗř ƀẏ ŧẏƥḗ⟧",
-    "statusFilterLabel": "⟦Şŧȧŧŭş ƒīŀŧḗř⟧",
-    "clientTypeFilterLabel": "⟦Ƈŀīḗƞŧ ŧẏƥḗ ƒīŀŧḗř⟧",
     "cardsView": "⟦Ƈȧřḓş⟧",
     "tableView": "⟦Ŧȧƀŀḗ⟧",
     "loadingClients": "⟦Ŀȯȧḓīƞɠ ƈŀīḗƞŧş...⟧",
@@ -70,7 +66,6 @@
     "deleteSelectedClients": "⟦Ḓḗŀḗŧḗ şḗŀḗƈŧḗḓ ƈŀīḗƞŧş⟧",
     "markAsInactive": "⟦Ḿȧřķ ȧş īƞȧƈŧīṽḗ⟧",
     "markShort": "⟦Ḿȧřķ⟧",
-    "reset": "⟦Řḗşḗŧ⟧",
     "deleteResults": "⟦Ḓḗŀḗŧḗ řḗşŭŀŧş⟧",
     "associatedRecords": "⟦Ȧşşȯƈīȧŧḗḓ řḗƈȯřḓş⟧",
     "deleteBlockedSingle": "⟦Ŭƞȧƀŀḗ ŧȯ ḓḗŀḗŧḗ ŧħīş ƈŀīḗƞŧ ḓŭḗ ŧȯ ŧħḗ ƒȯŀŀȯẇīƞɠ ȧşşȯƈīȧŧḗḓ řḗƈȯřḓş:⟧",

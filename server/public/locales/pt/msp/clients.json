@@ -44,8 +44,6 @@
     "all": "Todas as fases do ciclo de vida"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filtrar por ciclo de vida",
-    "lifecycleFilterLabel": "Filtro de ciclo de vida",
     "title": "Página de clientes",
     "description": "Página principal de gerenciamento de clientes com pesquisa, filtros e visualização em grade/lista de clientes",
     "searchPlaceholder": "Pesquise clientes, notas, documentos e interações",
@@ -59,8 +57,6 @@
     "individuals": "Indivíduos",
     "filterByStatus": "Filtrar por status",
     "filterByType": "Filtrar por tipo",
-    "statusFilterLabel": "Filtro de status",
-    "clientTypeFilterLabel": "Filtro de tipo de cliente",
     "cardsView": "Cartões",
     "tableView": "Mesa",
     "loadingClients": "Carregando clientes...",
@@ -70,7 +66,6 @@
     "deleteSelectedClients": "Excluir clientes selecionados",
     "markAsInactive": "Marcar como inativo",
     "markShort": "Marca",
-    "reset": "Reiniciar",
     "deleteResults": "Excluir resultados",
     "associatedRecords": "Registros associados",
     "deleteBlockedSingle": "Não foi possível excluir este cliente devido aos seguintes registros associados:",

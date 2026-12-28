@@ -107,6 +107,8 @@ export interface ListController<F extends readonly ListFilter[]> extends ListToo
    * differs from the view, and `params`, written in the same step (`null` removes one).
    */
   applyView: (preset: ListPreset<F>, params?: Record<string, string | null>) => void;
+  /** Tells that a view now holds this state. From the next change on, the address holds what differs from it. */
+  viewSaved: (preset: ListPreset<F>) => void;
   /** A link to a record that `BackNav` turns into the way back to this list as it is now. */
   recordHref: (href: string) => string;
   /** Opens a record through `recordHref`. */
@@ -194,20 +196,23 @@ export function useListController<const F extends readonly ListFilter[], Row ext
     if (!onAddress) return;
     pathname.current ??= window.location.pathname;
     if (leaving.current || window.location.pathname !== pathname.current) return;
-    const { params: known, addressOptions: names } = latest.current;
+    const { params: known, addressOptions: names, baseline: base } = latest.current;
     const current = new URLSearchParams(window.location.search);
-    const next = writeListAddress(current, known, state, baseline, names);
-    for (const [key, value] of Object.entries(pendingParams.current)) {
+    const next = writeListAddress(current, known, state, base, names);
+    const extra = Object.entries(pendingParams.current);
+    for (const [key, value] of extra) {
       if (value === null) next.delete(key);
       else next.set(key, value);
     }
     pendingParams.current = {};
     written.current = pickListAddress(next, known, names);
-    if (next.toString() === current.toString()) return;
+    // The order of the parameters alone is no reason to write.
+    if (written.current === pickListAddress(current, known, names)
+      && extra.every(([key]) => next.get(key) === current.get(key))) return;
     // The state of the router stays out of it: with `null` Next.js takes the new address as its own.
     const query = next.toString();
     window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
-  }, [onAddress, state, baseline]);
+  }, [onAddress, state]);
 
   // The browser's own steps, and links to this page with other filters. `useSearchParams` only says
   // that something changed; the address bar is what counts, also while writes are still on their way.
@@ -330,6 +335,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
       setBaseline(next);
       change(() => ({ search: next.search, values: next.values, sort: next.sort }));
     },
+    viewSaved: (preset) => setBaseline(presetState(preset)),
     recordHref,
     openRecord,
   };

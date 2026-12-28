@@ -44,8 +44,6 @@
     "all": "Alle Lebenszyklusphasen"
   },
   "clientsPage": {
-    "filterByLifecycle": "Nach Lebenszyklus filtern",
-    "lifecycleFilterLabel": "Lebenszyklusfilter",
     "title": "Kundenseite",
     "description": "Hauptseite zur Kundenverwaltung mit Suche, Filtern und Kundenraster-/Listenansicht",
     "searchPlaceholder": "Kunden, Notizen, Dokumente und Interaktionen suchen",
@@ -59,8 +57,6 @@
     "individuals": "Einzelpersonen",
     "filterByStatus": "Nach Status filtern",
     "filterByType": "Nach Typ filtern",
-    "statusFilterLabel": "Statusfilter",
-    "clientTypeFilterLabel": "Clienttypfilter",
     "cardsView": "Karten",
     "tableView": "Tabelle",
     "loadingClients": "Kunden werden geladen...",
@@ -70,7 +66,6 @@
     "deleteSelectedClients": "Ausgewählte Kunden löschen",
     "markAsInactive": "Als inaktiv markieren",
     "markShort": "Markieren",
-    "reset": "Zurücksetzen",
     "deleteResults": "Ergebnisse löschen",
     "associatedRecords": "Zugehörige Aufzeichnungen",
     "deleteBlockedSingle": "Dieser Kunde kann aufgrund der folgenden zugehörigen Datensätze nicht gelöscht werden:",

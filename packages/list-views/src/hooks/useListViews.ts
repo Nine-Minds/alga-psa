@@ -61,8 +61,8 @@ export interface UseListViewsOptions<TLive, F> {
    * router-authoritative URL. This matters because the patched `history`
    * `replaceState` turns every null-state call into a router action, and a
    * filter write immediately followed by a second view write races itself and
-   * can settle on the older URL. Lists that carry only `?view=` (Clients,
-   * Contacts, Assets) leave this off and the hook writes the parameter for them.
+   * can settle on the older URL. Lists that carry only `?view=` (Contacts, Assets)
+   * leave this off and the hook writes the parameter for them.
    */
   // LEVERAGE: friction list-view-url-ownership — URL ownership is split between
   // this hook and each list (lists that mirror filters opt into `ownsUrl` and

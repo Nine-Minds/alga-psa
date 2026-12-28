@@ -44,8 +44,6 @@
     "all": "Wszystkie etapy cyklu życia"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filtruj według cyklu życia",
-    "lifecycleFilterLabel": "Filtr cyklu życia",
     "title": "Strona klientów",
     "description": "Główna strona zarządzania klientami z wyszukiwaniem, filtrami i widokiem siatki/listy klientów",
     "searchPlaceholder": "Szukaj klientów, notatek, dokumentów i interakcji",
@@ -59,8 +57,6 @@
     "individuals": "Osoby fizyczne",
     "filterByStatus": "Filtruj według statusu",
     "filterByType": "Filtruj według typu",
-    "statusFilterLabel": "Filtr stanu",
-    "clientTypeFilterLabel": "Filtr typu klienta",
     "cardsView": "Karty",
     "tableView": "Tabela",
     "loadingClients": "Ładowanie klientów...",
@@ -70,7 +66,6 @@
     "deleteSelectedClients": "Usuń wybranych klientów",
     "markAsInactive": "Oznacz jako nieaktywne",
     "markShort": "Ocena",
-    "reset": "Nastawić",
     "deleteResults": "Usuń wyniki",
     "associatedRecords": "Powiązane rekordy",
     "deleteBlockedSingle": "Nie można usunąć tego klienta z powodu następujących powiązanych rekordów:",

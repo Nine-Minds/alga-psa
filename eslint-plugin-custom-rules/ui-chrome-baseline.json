@@ -663,7 +663,7 @@
     "ui-raw-button": 2
   },
   "packages/clients/src/components/clients/Clients.tsx": {
-    "ui-list-spacing": 11
+    "ui-list-spacing": 10
   },
   "packages/clients/src/components/clients/MergeClientsDialog.tsx": {
     "ui-raw-button": 1

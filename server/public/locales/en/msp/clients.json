@@ -44,8 +44,6 @@
     "all": "All lifecycle stages"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filter by lifecycle",
-    "lifecycleFilterLabel": "Lifecycle filter",
     "title": "Clients page",
     "description": "Main clients management page with search, filters, and client grid/list view",
     "searchPlaceholder": "Search clients, notes, documents, and interactions",
@@ -59,8 +57,6 @@
     "individuals": "Individuals",
     "filterByStatus": "Filter by status",
     "filterByType": "Filter by type",
-    "statusFilterLabel": "Status filter",
-    "clientTypeFilterLabel": "Client type filter",
     "cardsView": "Cards",
     "tableView": "Table",
     "loadingClients": "Loading clients...",
@@ -70,7 +66,6 @@
     "deleteSelectedClients": "Delete selected clients",
     "markAsInactive": "Mark as inactive",
     "markShort": "Mark",
-    "reset": "Reset",
     "deleteResults": "Delete results",
     "associatedRecords": "Associated records",
     "deleteBlockedSingle": "Unable to delete this client due to the following associated records:",

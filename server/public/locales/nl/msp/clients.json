@@ -44,8 +44,6 @@
     "all": "Alle levenscyclusfasen"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filteren op levenscyclus",
-    "lifecycleFilterLabel": "Levenscyclusfilter",
     "title": "Klantenpagina",
     "description": "Hoofdbeheerpagina voor klanten met zoeken, filters en klantenraster/lijstweergave",
     "searchPlaceholder": "Zoek klanten, notities, documenten en interacties",
@@ -59,8 +57,6 @@
     "individuals": "Individuen",
     "filterByStatus": "Filter op status",
     "filterByType": "Filter op type",
-    "statusFilterLabel": "Statusfilter",
-    "clientTypeFilterLabel": "Klanttypefilter",
     "cardsView": "Kaarten",
     "tableView": "Tafel",
     "loadingClients": "Klanten laden...",
@@ -70,7 +66,6 @@
     "deleteSelectedClients": "Geselecteerde klanten verwijderen",
     "markAsInactive": "Markeer als inactief",
     "markShort": "Markering",
-    "reset": "Opnieuw instellen",
     "deleteResults": "Resultaten verwijderen",
     "associatedRecords": "Bijbehorende records",
     "deleteBlockedSingle": "Kan deze client niet verwijderen vanwege de volgende gekoppelde records:",

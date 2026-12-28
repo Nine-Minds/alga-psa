@@ -44,8 +44,6 @@
     "all": "Alle lewensiklusfases"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filtreer volgens lewensiklus",
-    "lifecycleFilterLabel": "Lewensiklusfilter",
     "title": "Kliëntebladsy",
     "description": "Hoofbladsy vir kliëntebestuur met ’n soekfunksie, filters en ’n rooster- of lysaansig van kliënte",
     "searchPlaceholder": "Deursoek kliënte, notas, dokumente en interaksies",
@@ -59,8 +57,6 @@
     "individuals": "Individue",
     "filterByStatus": "Filtreer volgens status",
     "filterByType": "Filtreer volgens tipe",
-    "statusFilterLabel": "Statusfilter",
-    "clientTypeFilterLabel": "Kliënttipefilter",
     "cardsView": "Kaarte",
     "tableView": "Tabel",
     "loadingClients": "Laai tans kliënte...",
@@ -70,7 +66,6 @@
     "deleteSelectedClients": "Skrap geselekteerde kliënte",
     "markAsInactive": "Merk as onaktief",
     "markShort": "Merk",
-    "reset": "Stel terug",
     "deleteResults": "Resultate van skrapping",
     "associatedRecords": "Gekoppelde rekords",
     "deleteBlockedSingle": "Die volgende gekoppelde rekords verhinder dat hierdie kliënt geskrap word:",

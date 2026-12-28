@@ -36,6 +36,12 @@ describe('loadInitialListView', () => {
     expect(mocks.get).toHaveBeenCalledTimes(2);
   });
 
+  it('opens with the personal default, unless the address says what to show', async () => {
+    mocks.list.mockResolvedValue({ ...collection, defaultViewId: known });
+    expect((await loadInitialListView('clients')).view?.view_id).toBe(known);
+    expect(await loadInitialListView('clients', undefined, false)).toMatchObject({ view: null, invalidView: false });
+  });
+
   it('rejects a looked-up view that belongs to another list', async () => {
     mocks.get.mockResolvedValue({ view_id: 'Custom', list_key: 'contacts', settings: {} });
     const result = await loadInitialListView('clients', 'Custom');
