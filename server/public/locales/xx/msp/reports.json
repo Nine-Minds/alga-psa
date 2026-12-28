@@ -1021,13 +1021,13 @@
     }
   },
   "slaBreach": {
-    "breachedTickets": "11111",
-    "measuredTickets": "11111",
     "title": "⟦ŞĿȦ ƀřḗȧƈħ řȧŧḗ⟧",
     "description": "⟦Řḗşƥȯƞşḗ ȧƞḓ řḗşȯŀŭŧīȯƞ ƀřḗȧƈħ řȧŧḗş ƥḗř ŧḗƈħƞīƈīȧƞ ȧƞḓ ƥḗř ƈŀīḗƞŧ, ḗȧƈħ ȧɠȧīƞşŧ ŧħḗ ŧīƈķḗŧş ẇħȯşḗ ƈŀȯƈķ ȧƈŧŭȧŀŀẏ řȧƞ.⟧",
     "notMeasured": "⟦Ƞȯŧ ḿḗȧşŭřḗḓ⟧",
     "ratePercent": "⟦{{rate}}%⟧",
     "ofTickets": "⟦({{breached}} ȯƒ {{total}})⟧",
+    "breachedTickets": "⟦{{count}} ƀřḗȧƈħḗḓ⟧",
+    "measuredTickets": "⟦{{count}} ḿḗȧşŭřḗḓ⟧",
     "unassigned": "⟦Ŭƞȧşşīɠƞḗḓ⟧",
     "noClient": "⟦Ƞȯ ƈŀīḗƞŧ⟧",
     "printTable": "⟦Ɓřḗȧƈħ řȧŧḗ ƀẏ {{dimension}}⟧",

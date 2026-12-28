@@ -2751,6 +2751,8 @@
       "CPU",
       "RAM",
       "Firmware",
+      "{{count}} ticket",
+      "{{count}} tickets",
       "{{count}} ticket(s)",
       "status",
       "{{actor}} • {{eventType}}",
