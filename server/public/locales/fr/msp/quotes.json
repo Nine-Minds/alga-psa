@@ -755,7 +755,6 @@
   },
   "quoteApproval": {
     "title": "Approbations de devis",
-    "description": "Examinez les devis en attente de l'approbation du responsable avant de pouvoir être envoyés aux clients.",
     "settings": {
       "label": "Approbation requise avant l’envoi",
       "enabled": "Les projets de devis doivent être approuvés avant envoi.",
@@ -922,12 +921,8 @@
   },
   "templatesPage": {
     "title": "Mises en page des devis",
-    "description": "Concevez les mises en page utilisées pour afficher les PDF et les aperçus des devis.",
     "actions": {
       "openMenu": "Ouvrir le menu"
-    },
-    "cards": {
-      "availableLayouts": "Dispositions disponibles"
     },
     "dialogs": {
       "deleteConfirm": "Etes-vous sûr de vouloir supprimer « {{name}} » ?"

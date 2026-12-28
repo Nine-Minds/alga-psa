@@ -1326,7 +1326,6 @@
         "renewing": "Renewing",
         "snoozed": "Snoozed"
       },
-      "title": "Upcoming renewals",
       "type": {
         "evergreen": "Evergreen",
         "fixedTerm": "Fixed-term"
