@@ -10,9 +10,11 @@ import { createTestDbConnection } from '@main-test-utils/dbConfig';
 import { POST } from '../../../../../server/src/app/api/v1/integrations/rmm/[provider]/sync/route';
 import {
   credentialApiKeySecretName,
+  credentialLocalUrlSecretName,
   LEGACY_API_KEY_SECRET,
 } from '../../lib/integrations/unifi/credentials/credentialStore';
-import { runUniFiFullSync, runUniFiScopeSync } from '../../lib/integrations/unifi/sync/syncEngine';
+import { UniFiFleetClient } from '../../lib/integrations/unifi/fleetClient';
+import { loadMappedSites, runUniFiFullSync, runUniFiScopeSync } from '../../lib/integrations/unifi/sync/syncEngine';
 import { createUniFiClient } from '../../lib/integrations/unifi/unifiApiClient';
 
 const fixture = vi.hoisted(() => ({
@@ -81,7 +83,14 @@ const KEYS = {
   south: 'fixture-south',
 };
 
+// The local controller simulator. The client rejects loopback controller URLs, so
+// it listens on the Docker bridge address.
+const LOCAL_URL = 'http://172.17.0.1:18794';
+const LOCAL_KEY = 'fixture-local';
+const LOCAL_SCOPE = 'local:site-hq-0001';
+
 let simulator: ChildProcess | undefined;
+let controller: ChildProcess | undefined;
 let baseUrl: string;
 let db: Knex | undefined;
 let trx: Knex.Transaction;
@@ -94,6 +103,57 @@ async function simulate(path: string, body?: Record<string, unknown>) {
   });
   expect(response.ok).toBe(true);
   return response.json();
+}
+
+async function simulateController(path: string, body?: Record<string, unknown>) {
+  const response = await fetch(`${LOCAL_URL}/__sim/${path}`, {
+    ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(5000),
+  });
+  expect(response.ok).toBe(true);
+  return response.json();
+}
+
+async function addLocalController() {
+  const id = randomUUID();
+  await trx('unifi_credentials').insert({
+    tenant: args.tenant,
+    integration_id: args.integrationId,
+    credential_id: id,
+    label: 'controller',
+    mode: 'local',
+    local_host_id: 'local',
+    created_at: new Date(10_000),
+  });
+  fixture.secrets.set(credentialApiKeySecretName(id), LOCAL_KEY);
+  fixture.secrets.set(credentialLocalUrlSecretName(id), LOCAL_URL);
+  return id;
+}
+
+/** Starts a simulator script and returns the URL it reports once it is listening. */
+async function startSimulator(file: string, env: Record<string, string>) {
+  const script = fileURLToPath(new URL(`../../../../../tools/smoke-sim/unifi-sim/${file}`, import.meta.url));
+  const child = spawn(process.execPath, [script], {
+    env: { NODE_ENV: 'test', ...env },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  const lines = createInterface({ input: child.stdout! });
+  try {
+    const [line] = await Promise.race([
+      once(lines, 'line', { signal: AbortSignal.timeout(5000) }),
+      once(child, 'exit', { signal: AbortSignal.timeout(5000) }).then(([code]) => {
+        throw new Error(`${file} exited during startup (${code})`);
+      }),
+    ]);
+    const match = /listening on (http:\/\/[\d.]+:\d+)/.exec(line);
+    if (!match) throw new Error(`Unexpected ${file} startup message`);
+    return { child, url: match[1] };
+  } catch (error) {
+    child.kill();
+    throw error;
+  } finally {
+    lines.close();
+  }
 }
 
 async function addKey(label: keyof typeof KEYS, options: { adopt?: boolean; key?: string } = {}) {
@@ -178,32 +238,20 @@ async function snapshot(label: string) {
 describe('UniFi Site Manager over HTTP', () => {
   beforeAll(async () => {
     db = await createTestDbConnection({ recreate: false });
-    const script = fileURLToPath(new URL('../../../../../tools/smoke-sim/unifi-sim/unifi-site-manager-sim.mjs', import.meta.url));
-    simulator = spawn(process.execPath, [script], {
-      env: {
-        NODE_ENV: 'test', SIM_HOST: '127.0.0.1', SIM_PORT: '0', SIM_PAGE_SIZE_CAP: '1',
-        SIM_KEY_INDEPENDENT: KEYS.independent, SIM_KEY_NORTH: KEYS.north, SIM_KEY_SOUTH: KEYS.south,
-      },
-      stdio: ['ignore', 'pipe', 'inherit'],
-    });
-    const lines = createInterface({ input: simulator.stdout! });
-    try {
-      const [line] = await Promise.race([
-        once(lines, 'line', { signal: AbortSignal.timeout(5000) }),
-        once(simulator, 'exit', { signal: AbortSignal.timeout(5000) }).then(([code]) => {
-          throw new Error(`Site Manager simulator exited during startup (${code})`);
-        }),
-      ]);
-      const match = /^unifi-site-manager-sim listening on (http:\/\/127\.0\.0\.1:\d+)$/.exec(line);
-      if (!match) throw new Error('Unexpected Site Manager simulator startup message');
-      baseUrl = match[1];
-    } finally {
-      lines.close();
-    }
+    ({ child: simulator, url: baseUrl } = await startSimulator('unifi-site-manager-sim.mjs', {
+      SIM_HOST: '127.0.0.1', SIM_PORT: '0', SIM_PAGE_SIZE_CAP: '1',
+      SIM_KEY_INDEPENDENT: KEYS.independent, SIM_KEY_NORTH: KEYS.north, SIM_KEY_SOUTH: KEYS.south,
+    }));
+    const url = new URL(LOCAL_URL);
+    ({ child: controller } = await startSimulator('unifi-controller-sim.mjs', {
+      SIM_HOST: url.hostname, SIM_PORT: url.port, SIM_API_KEY: LOCAL_KEY,
+    }));
   });
 
   afterAll(async () => {
-    if (simulator?.kill()) await once(simulator, 'exit');
+    for (const child of [simulator, controller]) {
+      if (child?.kill()) await once(child, 'exit');
+    }
     await db?.destroy();
   });
 
@@ -395,7 +443,109 @@ describe('UniFi Site Manager over HTTP', () => {
     expect(fixture.publishEvent.mock.calls.map(([event]) => event.event_type)).toEqual(['RMM_SYNC_STARTED', 'RMM_SYNC_FAILED']);
   });
 
+  it.each(['cloud', 'local'] as const)(
+    'keeps a mapped local controller syncing after the last cloud key is rejected (%s site scanned first)',
+    async (first) => {
+      await addKey('independent');
+      await addLocalController();
+      await scopeSync();
+      await mapDiscoveredSites([SCOPES.independent, LOCAL_SCOPE]);
+      // loadMappedSites has no ORDER BY. Force a heap scan, where rewriting a row moves
+      // it to the end, so each case can choose which site comes last.
+      await trx.raw('set local enable_indexscan = off');
+      await trx.raw('set local enable_indexonlyscan = off');
+      await trx.raw('set local enable_bitmapscan = off');
+      await trx('rmm_organization_mappings')
+        .where({ tenant: args.tenant, external_organization_id: first === 'cloud' ? LOCAL_SCOPE : SCOPES.independent })
+        .update({ updated_at: new Date() });
+      const scanOrder = first === 'cloud' ? [SCOPES.independent, LOCAL_SCOPE] : [LOCAL_SCOPE, SCOPES.independent];
+      expect((await loadMappedSites({ knex: trx } as never, args.tenant, args.integrationId)).map((site) => site.scopeKey))
+        .toEqual(scanOrder);
+
+      expect(await triggerSync()).toMatchObject({ status: 200, body: { data: { devicesProcessed: 5 } } });
+      const timestamps = {
+        last_sync_at: new Date('2000-01-03T00:00:00Z'),
+        last_full_sync_at: new Date('2000-01-01T00:00:00Z'),
+        last_incremental_sync_at: new Date('2000-01-02T00:00:00Z'),
+      };
+      await trx('rmm_integrations').where({ tenant: args.tenant }).update(timestamps);
+      const cloudAssets = async () => (await assets()).filter((row) => row.rmm_device_id.startsWith('sm-'));
+      const cloudMappings = async () => (await deviceMappings()).filter((row) => row.external_entity_id.startsWith('sm-'));
+      const localGateway = async () => (await assets()).find((row) => row.rmm_device_id === 'dev-gw-0001');
+      const before = { assets: await cloudAssets(), mappings: await cloudMappings() };
+      expect(before.assets).toHaveLength(2);
+      expect(await localGateway()).toMatchObject({ agent_status: 'online' });
+      await snapshot(`mixed ${first}-first before rejection`);
+      await simulate('key', { key: 'independent', revoked: true });
+      const listDevices = vi.spyOn(UniFiFleetClient.prototype, 'listDevices');
+
+      try {
+        for (const [run, state] of [['rejection', 'OFFLINE'], ['retry', 'ONLINE']] as const) {
+          await simulateController('device', { siteId: 'site-hq-0001', id: 'dev-gw-0001', state });
+          const requestsBefore = (await simulate('log')).length;
+          listDevices.mockClear();
+
+          const response = await triggerSync('incremental');
+          const after = await snapshot(`mixed ${first}-first after ${run}`);
+          expect(response).toEqual({
+            status: 500,
+            body: { error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' } },
+          });
+          expect(listDevices.mock.calls.map(([site]) => `${site.hostId}:${site.siteId}`)).toEqual(scanOrder);
+          const requests = (await simulate('log')).slice(requestsBefore);
+          recordEvidence(`mixed ${first}-first ${run} cloud HTTP exchanges`, requests);
+          expect(requests).toEqual(run === 'retry' ? [] : [expect.objectContaining({ status: 401 })]);
+          expect(await localGateway()).toMatchObject({ agent_status: state.toLowerCase() });
+          expect(await cloudAssets()).toEqual(before.assets);
+          expect(await cloudMappings()).toEqual(before.mappings);
+          expect(after.timestamps.last_incremental_sync_at).toEqual(timestamps.last_incremental_sync_at);
+          expect(after.timestamps.last_full_sync_at).toEqual(timestamps.last_full_sync_at);
+          expect(after.timestamps.last_sync_at).not.toEqual(timestamps.last_sync_at);
+          expect(await integration()).toMatchObject({ sync_status: 'error' });
+        }
+      } finally {
+        await simulateController('device', { siteId: 'site-hq-0001', id: 'dev-gw-0001', state: 'ONLINE' });
+      }
+    },
+  );
+
+  it('reports a missing stored key without calling UniFi or marking the console unreachable', async () => {
+    const id = await addKey('independent');
+    await scopeSync();
+    await mapDiscoveredSites([SCOPES.independent]);
+    expect(await triggerSync()).toMatchObject({ status: 200, body: { data: { devicesProcessed: 2 } } });
+    const timestamps = {
+      last_sync_at: new Date('2000-01-03T00:00:00Z'),
+      last_full_sync_at: new Date('2000-01-01T00:00:00Z'),
+      last_incremental_sync_at: new Date('2000-01-02T00:00:00Z'),
+    };
+    await trx('rmm_integrations').where({ tenant: args.tenant }).update(timestamps);
+    const routes = () => trx('unifi_console_routes').where({ tenant: args.tenant }).orderBy('host_id');
+    const routesBefore = await routes();
+    const before = await snapshot('before missing key');
+    const mappingsBefore = await deviceMappings();
+    const requestsBefore = await simulate('log');
+    fixture.secrets.delete(credentialApiKeySecretName(id));
+    fixture.publishEvent.mockClear();
+
+    const response = await triggerSync('incremental');
+    const after = await snapshot('after missing key');
+    recordEvidence('missing key routes', { routesBefore, routesAfter: await routes() });
+
+    expect(response).toEqual({
+      status: 500,
+      body: { error: { code: 'UNKNOWN_ERROR', message: expect.stringContaining('stored UniFi API key is missing') } },
+    });
+    expect(await simulate('log')).toEqual(requestsBefore);
+    expect(await routes()).toEqual(routesBefore);
+    expect(after).toEqual(before);
+    expect(await deviceMappings()).toEqual(mappingsBefore);
+    expect(await integration()).toMatchObject({ sync_status: 'error' });
+    expect(fixture.publishEvent.mock.calls.map(([event]) => event.event_type)).toEqual(['RMM_SYNC_STARTED', 'RMM_SYNC_FAILED']);
+  });
+
   afterEach(async () => {
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
     await fixture.trx?.rollback();
     fixture.trx = undefined;

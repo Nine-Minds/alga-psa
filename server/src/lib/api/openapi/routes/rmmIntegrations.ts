@@ -148,8 +148,8 @@ export function registerRmmIntegrationRoutes(registry: ApiOpenApiRegistry) {
         schema: syncErrorEnvelope('FORBIDDEN for missing PSA permissions. UNKNOWN_ERROR when the UniFi Cloud Connector denies every mapped site. Other PSA access policies may supply their own codes.'),
       },
       500: {
-        description: 'An unexpected error or an incomplete device scan. A partial UniFi scan can reconcile accessible sites and still return an error. The shared sync cursor advances only after a successful scan.',
-        schema: syncErrorEnvelope('INTERNAL_ERROR when the sync strategy reports a partial scan as a failure.'),
+        description: 'An unexpected error, an incomplete device scan, or a missing stored UniFi API key for every mapped site. A partial UniFi scan can reconcile accessible sites and still return an error. The shared sync cursor advances only after a successful scan.',
+        schema: syncErrorEnvelope('INTERNAL_ERROR when the sync strategy reports a partial scan as a failure. UNKNOWN_ERROR when the stored UniFi API key is missing for every mapped site and must be replaced.'),
       },
     },
     extensions: { 'x-permission': 'system_settings:update' },
