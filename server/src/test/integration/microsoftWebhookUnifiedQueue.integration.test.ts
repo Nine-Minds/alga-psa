@@ -7,7 +7,6 @@ const withTransactionMock = vi.fn();
 const tryConsumeMock = vi.fn();
 
 const trxMock = vi.fn();
-const trxRawMock = vi.fn((expression: string) => expression);
 const providerQueryMock = {
   join: vi.fn(function join() {
     return this;
@@ -75,7 +74,6 @@ describe('Microsoft unified inbound pointer queue ingress', () => {
     tryConsumeMock.mockReset();
     tryConsumeMock.mockResolvedValue({ allowed: true, remaining: 99 });
     trxMock.mockReset();
-    trxRawMock.mockClear();
     providerQueryMock.join.mockClear();
     providerQueryMock.where.mockClear();
     providerQueryMock.andWhere.mockClear();
@@ -113,7 +111,6 @@ describe('Microsoft unified inbound pointer queue ingress', () => {
       }
       throw new Error(`Unexpected table in test transaction: ${table}`);
     });
-    (trxMock as any).raw = trxRawMock;
 
     getAdminConnectionMock.mockResolvedValue({});
     withTransactionMock.mockImplementation(async (_conn: unknown, callback: (trx: any) => Promise<void>) => {
@@ -122,8 +119,24 @@ describe('Microsoft unified inbound pointer queue ingress', () => {
   });
 
   const malformedBatchBodies = ['', 'invalid', 'null', '[]', 'false', '{}', '{"value":{}}', '{"value":[null]}',
-    JSON.stringify({ value: Array(101).fill({ subscriptionId: 's', clientState: 'c', resource: 'r', changeType: 'created' }) }),
+    JSON.stringify({ value: [{ subscriptionId: 's', clientState: 'c', resource: '/users/u', changeType: 'created' }] }),
+    JSON.stringify({ value: Array(101).fill({ subscriptionId: 's', clientState: 'c', resource: '/messages/m', changeType: 'created' }) }),
   ];
+  it('T011 accepts a valid multi-notification batch using both supported message identifiers', async () => {
+    const { handleMicrosoftWebhookPost } = await import('@alga-psa/integrations/webhooks/email/handlers/microsoftWebhookHandler');
+    const notification = { subscriptionId: 'sub-ms-1', clientState: 'expected-client-state', changeType: 'created' };
+    const request = new NextRequest('https://example.test/webhook', {
+      method: 'POST',
+      body: JSON.stringify({ value: [
+        { ...notification, resource: '/users/u/messages/first' },
+        { ...notification, resource: '/users/u/messages/second', resourceData: { id: 'second' } },
+      ] }),
+    });
+    const response = await handleMicrosoftWebhookPost(request);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ unifiedQueuedCount: 2, messageIds: ['first', 'second'] });
+    expect(withTransactionMock).toHaveBeenCalledTimes(2);
+  });
   it.each(malformedBatchBodies)('T011/T031 refuses malformed batches before DB work (%s)', async (body) => {
     const { handleMicrosoftWebhookPost } = await import('@alga-psa/integrations/webhooks/email/handlers/microsoftWebhookHandler');
     const request = new NextRequest('https://example.test/webhook', { method: 'POST', body });
@@ -336,6 +349,8 @@ describe('Microsoft unified inbound pointer queue ingress', () => {
     const response = await handleMicrosoftWebhookPost(request);
     expect(response.status).toBe(401);
     expect(enqueueUnifiedInboundEmailQueueJobMock).not.toHaveBeenCalled();
+    expect(tenantsQueryMock.first).not.toHaveBeenCalled();
+    expect(updateQueryMock.update).not.toHaveBeenCalled();
   });
 
   it('rejects a notification with no stored clientState and emits a security event', async () => {

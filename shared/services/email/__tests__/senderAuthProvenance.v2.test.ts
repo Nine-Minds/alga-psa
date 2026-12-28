@@ -112,6 +112,7 @@ function expectAdmitted(result: any) {
 
 describe('sender-auth header provenance (durable V2 path)', () => {
   beforeEach(() => {
+    vi.stubEnv('INBOUND_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_IDS', 'p1');
     vi.clearAllMocks(); writes.length = 0; servesMock.mockResolvedValue({ served: true });
     coManagedDeliverySeam.reset(); coManagedInboundCommentSeam.reset();
     coManagedDeliverySeam.register(() => ({ admitReplyToken: admitSpy } as any));
@@ -125,7 +126,11 @@ describe('sender-auth header provenance (durable V2 path)', () => {
     createCommentFromEmailMock.mockResolvedValue('native-comment');
     findContactByEmailMock.mockResolvedValue(null);
   });
-  afterEach(() => { coManagedDeliverySeam.reset(); coManagedInboundCommentSeam.reset(); });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    coManagedDeliverySeam.reset();
+    coManagedInboundCommentSeam.reset();
+  });
 
   describe('google', () => {
     it('failing topmost mx.google.com block plus a forged lower dmarc=pass is refused', async () => {

@@ -7,6 +7,7 @@ const SENSITIVE_HEADER_NAMES = new Set([
 ]);
 
 export type PersistableHeaders = Record<string, string | string[]>;
+type DeliveryPathProvenance = 'ingress' | 'legacy' | 'scrubbed';
 
 export function filterInboundWebhookHeaders(headers: Headers | Record<string, string | string[] | undefined>): PersistableHeaders {
   const entries =
@@ -41,7 +42,7 @@ export function scrubDeliveryCredentials(
   requestPath: string,
   requestHeaders: Headers | Record<string, string | string[] | undefined>,
   webhook?: DeliveryAuthConfig | null,
-  historical = false,
+  pathProvenance: DeliveryPathProvenance = 'ingress',
 ): { requestPath: string; requestHeaders: PersistableHeaders } {
   const headers = filterInboundWebhookHeaders(requestHeaders);
   const config = webhook?.auth_config;
@@ -56,12 +57,15 @@ export function scrubDeliveryCredentials(
   const queryStart = requestPath.indexOf('?');
   if (queryStart !== -1) {
     const pathname = requestPath.slice(0, queryStart);
-    if (!webhook || !config || historical) {
+    if (pathProvenance === 'legacy') {
       // Older deliveries can contain an earlier credential parameter name.
       requestPath = pathname;
-    } else if (webhook.auth_type === 'path_token') {
+    } else if (!webhook && pathProvenance === 'ingress') {
+      // The former authentication configuration is unavailable.
+      requestPath = pathname;
+    } else if (webhook?.auth_type === 'path_token') {
       const query = new URLSearchParams(requestPath.slice(queryStart + 1));
-      const tokenName = String(config.query_param ?? config.queryParam ?? 'token');
+      const tokenName = String(config?.query_param ?? config?.queryParam ?? 'token');
       const tokens = new Set(query.getAll(tokenName));
       const safeQuery = new URLSearchParams();
       for (const [key, value] of query) {
@@ -76,14 +80,14 @@ export function scrubDeliveryCredentials(
 
 export function scrubDeliveryResponse<T extends {
   requestPath: string;
-  requestHeaders: PersistableHeaders;
+  requestHeaders: Parameters<typeof scrubDeliveryCredentials>[1];
   idempotencyKey?: string | null;
   userAgent?: string | null;
-}>(delivery: T, webhook?: DeliveryAuthConfig): T {
+}>(delivery: T, webhook?: DeliveryAuthConfig | null, pathProvenance: DeliveryPathProvenance = 'legacy') {
   return {
     ...delivery,
-    ...scrubDeliveryCredentials(delivery.requestPath, delivery.requestHeaders, webhook, true),
-    ...(looksLikeWebhookSignature(delivery.idempotencyKey) ? { idempotencyKey: null } : {}),
+    ...scrubDeliveryCredentials(delivery.requestPath, delivery.requestHeaders, webhook, pathProvenance),
+    ...(pathProvenance !== 'ingress' && looksLikeWebhookSignature(delivery.idempotencyKey) ? { idempotencyKey: null } : {}),
     ...(looksLikeWebhookSignature(delivery.userAgent) ||
         (webhook?.auth_type === 'hmac_sha256' &&
           String(webhook?.auth_config?.signature_header ?? webhook?.auth_config?.signatureHeader ?? '')

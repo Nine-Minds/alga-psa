@@ -370,23 +370,6 @@ describe('inbound webhook REST API routes', () => {
     );
   });
 
-  it('T007 scrubs legacy credentials at the REST boundary', async () => {
-    const signature = 'f'.repeat(64);
-    inboundActions.getInboundDelivery.mockResolvedValue({
-      ...deliveryFixture,
-      requestPath: '/api/inbound/t/slug?formerCredential=legacy-fixture',
-      requestHeaders: { 'content-type': 'application/json', 'x-former-signature': signature },
-    });
-    const { GET } = await import('@/app/api/v1/inbound-webhooks/[id]/deliveries/[deliveryId]/route');
-    const response = await GET(new Request('https://example.test/api/v1/inbound-webhooks/webhook-1/deliveries/delivery-1'), {
-      params: Promise.resolve({ id: 'webhook-1', deliveryId: 'delivery-1' }),
-    });
-    expect(response.status).toBe(200);
-    const result = await response.json();
-    expect(result.data.requestPath).toBe('/api/inbound/t/slug');
-    expect(result.data.requestHeaders).toEqual({ 'content-type': 'application/json' });
-  });
-
   it('returns one inbound delivery when it belongs to the path webhook', async () => {
     inboundActions.getInboundDelivery.mockResolvedValue(deliveryFixture);
 

@@ -1,6 +1,6 @@
 import { buildProviderHeaderBag } from '../../../lib/email/inboundHeaderBag';
 import { buildSenderAuthEvidence } from '../../../lib/email/senderAuthVerification';
-import { MICROSOFT_TRUSTED_AUTHSERV_IDS } from '../../../lib/email/trustedAuthservIds';
+import { microsoftReceiverAuthservIds } from '../../../lib/email/trustedAuthservIds';
 import { resolveMicrosoftOAuthAuthority } from '../microsoftAuthority';
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { randomBytes, randomUUID } from 'crypto';
@@ -1141,7 +1141,7 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
             .filter((header: { name?: string }) => header.name?.toLowerCase() === 'authentication-results')
             .map((header: { value?: string }) => header.value ?? ''),
           fromEmail: message.from?.emailAddress?.address,
-          trustedAuthservIds: MICROSOFT_TRUSTED_AUTHSERV_IDS,
+          trustedAuthservIds: microsoftReceiverAuthservIds(this.config.id),
         }),
         headers: buildProviderHeaderBag(message.internetMessageHeaders ?? []),
         messageSize: message.bodyPreview?.length,

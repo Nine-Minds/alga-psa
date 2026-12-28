@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { evaluateContactAttribution } from '../authResultsChain';
 import { buildSenderAuthEvidence, trustedAuthBlocksFromEvidence } from '../senderAuthVerification';
 import {
-  MICROSOFT_TRUSTED_AUTHSERV_IDS,
-  MICROSOFT_TRUSTS_OMITTED_AUTHSERV_ID,
+  MICROSOFT_RECEIVER_AUTHSERV_IDS,
 } from '../trustedAuthservIds';
 
 // Contact (requester) crediting for a new inbound ticket reads the receiving MTA's block from
@@ -27,7 +26,7 @@ function imap(trustedAuthservIds: string[]) {
 function microsoft(header: string) {
   return buildSenderAuthEvidence({
     provider: 'microsoft', authenticationResults: [header], fromEmail: SENDER,
-    trustedAuthservIds: MICROSOFT_TRUSTED_AUTHSERV_IDS, trustOmittedAuthservId: MICROSOFT_TRUSTS_OMITTED_AUTHSERV_ID,
+    trustedAuthservIds: MICROSOFT_RECEIVER_AUTHSERV_IDS,
   });
 }
 

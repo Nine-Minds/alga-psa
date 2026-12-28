@@ -152,6 +152,7 @@ export async function parseStagedMimeIntoEmailDetails(params: {
   // shared/lib/email/inboundHeaderBag.ts for the full rationale.
   const senderAuth = buildSenderAuthEvidenceFromParsedMime({
     provider: params.providerType,
+    providerId: params.providerId,
     parsed,
     fromEmail: parsed?.from?.value?.[0]?.address,
     imapTrustedAuthservIds: params.imapTrustedAuthservIds,

@@ -341,6 +341,7 @@ export function mapParsedMimeToEmailMessageDetails(params: {
 
   const senderAuth = buildSenderAuthEvidenceFromParsedMime({
     provider: params.provider,
+    providerId: params.providerId,
     parsed: params.parsed,
     fromEmail: params.parsed?.from?.value?.[0]?.address,
     imapTrustedAuthservIds: params.imapTrustedAuthservIds,

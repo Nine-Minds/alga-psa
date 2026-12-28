@@ -4,7 +4,6 @@
  */
 
 import { NextResponse } from 'next/server';
-import { scrubDeliveryResponse } from '@/lib/inboundWebhooks/headerFilter';
 
 import { getInboundDelivery, replayInboundDelivery } from '@/lib/actions/inboundWebhookActions';
 import {
@@ -35,7 +34,7 @@ export async function POST(request: Request, context: RouteContext) {
     if (isServerActionErrorResult(replayedDelivery)) {
       return createServerActionErrorResponse(replayedDelivery);
     }
-    return NextResponse.json({ data: scrubDeliveryResponse(replayedDelivery) }, { status: 202 });
+    return NextResponse.json({ data: replayedDelivery }, { status: 202 });
   } catch (error) {
     return handleApiError(error);
   }

@@ -48,9 +48,14 @@ vi.mock('@/lib/inboundWebhooks/dispatcher', () => ({
 vi.mock('@/lib/inboundWebhooks/rateLimitConfig', () => ({
   checkInboundWebhookRateLimit: async () => ({ allowed: true }),
 }));
+vi.mock('server/src/lib/api/middleware/runWithApiKeyOrSession', () => ({
+  runWithApiKeyOrSession: async (_request: Request, action: () => unknown) => action(),
+}));
 
 import { processInboundWebhookRequest } from '@/lib/inboundWebhooks/requestProcessor';
 import { getInboundDelivery, listInboundDeliveries, replayInboundDelivery, rotateExposedInboundWebhookSecret } from '@/lib/actions/inboundWebhookActions';
+import { GET as getDeliveryRoute } from '@/app/api/v1/inbound-webhooks/[id]/deliveries/[deliveryId]/route';
+import { GET as listDeliveriesRoute } from '@/app/api/v1/inbound-webhooks/[id]/deliveries/route';
 
 let db: Knex;
 let tenantA: string;
@@ -131,6 +136,22 @@ it('T005/T006 scrubs verified, rejected and unknown ingress before persistence',
   for (const value of [path.secret, 'rejected-fixture', 'unknown-fixture', signature, 'fixture-default']) {
     expect(JSON.stringify(persisted)).not.toContain(value);
   }
+  const saved = persisted.find(row => row.request_path.endsWith('?keep=ok'));
+  await scrubMigration.scrubTenant(fixture.trx!, tenantA);
+  expect(await getInboundDelivery(saved.delivery_id)).toMatchObject({
+    requestPath: '/api/inbound/fixture/path_token?keep=ok',
+  });
+  const response = await listDeliveriesRoute(new Request('https://example.test/api/v1/inbound-webhooks/fixture/deliveries'), {
+    params: Promise.resolve({ id: path.id }),
+  });
+  expect(response.status).toBe(200);
+  const result = await response.json();
+  expect(result).toMatchObject({
+    data: expect.arrayContaining([expect.objectContaining({
+      requestPath: '/api/inbound/fixture/path_token?keep=ok',
+    })]),
+  });
+  expect(JSON.stringify(result)).not.toContain(path.secret);
 });
 
 it('T007/T009 scrubs legacy results for read permission and replays the original body', async () => {
@@ -142,6 +163,19 @@ it('T007/T009 scrubs legacy results for read permission and replays the original
     expect(JSON.stringify(result)).not.toContain('old-signature');
     expect(JSON.stringify(result)).toContain('application/json');
   }
+  const response = await getDeliveryRoute(new Request('https://example.test/api/v1/inbound-webhooks/fixture/deliveries/legacy'), {
+    params: Promise.resolve({ id: webhook.id, deliveryId }),
+  });
+  expect(response.status).toBe(200);
+  const result = await response.json();
+  expect(result).toMatchObject({
+    data: {
+      requestPath: '/api/inbound/fixture/path_token',
+      requestHeaders: { 'content-type': 'application/json' },
+    },
+  });
+  expect(JSON.stringify(result)).not.toContain(webhook.secret);
+  expect(JSON.stringify(result)).not.toContain('old-signature');
   fixture.role = 'replay';
   expect(await replayInboundDelivery(deliveryId)).toMatchObject({ isReplay: true, replayedFrom: deliveryId });
   expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ body: JSON.parse(body) }));

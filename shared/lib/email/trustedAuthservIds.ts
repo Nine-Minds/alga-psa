@@ -11,8 +11,19 @@
  */
 export const GOOGLE_TRUSTED_AUTHSERV_IDS: readonly string[] = ['mx.google.com'];
 
-// Exchange assertions without a named receiver cannot establish provenance.
-export const MICROSOFT_TRUSTED_AUTHSERV_IDS: readonly string[] = ['mx.microsoft.com'];
+export const MICROSOFT_RECEIVER_AUTHSERV_IDS: readonly string[] = ['mx.microsoft.com'];
+
+/**
+ * Enable only for inboxes whose administrator has verified that the receiver
+ * removes inbound copies of its assertion and prepends its own. The Graph
+ * headers collection alone does not attest to who wrote a header.
+ */
+export function microsoftReceiverAuthservIds(providerId?: string): readonly string[] {
+  const configured = process.env.INBOUND_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_IDS?.split(',') ?? [];
+  return providerId && configured.some(id => id.trim() === providerId)
+    ? MICROSOFT_RECEIVER_AUTHSERV_IDS
+    : [];
+}
 
 /**
  * Per-mailbox trusted authserv-ids (IMAP `trusted_authserv_ids`). This is the single

@@ -1,11 +1,13 @@
 /** @vitest-environment node */
 import { simpleParser } from 'mailparser';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { MicrosoftGraphAdapter } from '@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter';
 import { buildInboundHeaderBag, resolveInboundHeaders } from '@alga-psa/shared/lib/email/inboundHeaderBag';
 import {
   allowsContactSenderAttribution, buildSenderAuthEvidenceFromParsedMime, isMicrosoftIntraOrgSender,
 } from '@alga-psa/shared/lib/email/senderAuthVerification';
+
+afterEach(() => vi.unstubAllEnvs());
 
 const from = 'sender@example.test';
 const trusted = 'mx.receiver.test';
@@ -33,10 +35,20 @@ it.each([
   [['mx.microsoft.com; auth=pass smtp.auth=sender@example.test policy.auth-mechanism=smtp-auth'], true],
   [[], false],
 ] as const)('T015/T017 uses only receiver assertions and binds internal attribution to From', async (headers, allowed) => {
+  vi.stubEnv('INBOUND_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_IDS', 'provider');
   const result = await graphMessage([...headers]);
   expect(result.senderAuth?.assertions?.map(item => item.value)).toEqual(headers);
   expect(isMicrosoftIntraOrgSender(result.senderAuth, result.from.email)).toBe(allowed);
   expect(result.headers).not.toHaveProperty('authentication-results');
+});
+
+it('T015 refuses a named assertion when the Graph inbox has no verified receiver contract', async () => {
+  vi.stubEnv('INBOUND_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_IDS', undefined);
+  const result = await graphMessage([
+    'mx.microsoft.com; auth=pass smtp.auth=sender@example.test policy.auth-mechanism=mailbox; dkim=pass header.d=example.test',
+  ]);
+  expect(result.senderAuth).toMatchObject({ source: 'none', trusted: false });
+  expect(isMicrosoftIntraOrgSender(result.senderAuth, result.from.email)).toBe(false);
 });
 
 it.each([

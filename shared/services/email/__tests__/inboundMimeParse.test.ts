@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { simpleParser } from 'mailparser';
 
 import { INBOUND_MIME_PARSE_OPTIONS } from '../inboundMimeParseOptions';
@@ -163,6 +163,7 @@ const msMime = () =>
   ]);
 
 describe('V2 stager propagates the MIME header bag', () => {
+  afterEach(() => vi.unstubAllEnvs());
   it('T1: both Authentication-Results blocks are retained in ordered typed evidence', async () => {
     const emailData = await stage(directMime());
     expect(emailData.headers).not.toHaveProperty('authentication-results');
@@ -217,8 +218,9 @@ describe('V2 stager propagates the MIME header bag', () => {
     }
   });
 
-  it('T5: Microsoft intra-org mail is recognised on V2 output', async () => {
+  it.each([false, true])('T5: Microsoft V2 attestation requires a configured inbox (%s)', async configured => {
+    vi.stubEnv('INBOUND_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_IDS', configured ? 'provider-1' : 'different-provider');
     const emailData = await stage(msMime(), 'microsoft');
-    expect(isMicrosoftIntraOrgSender(emailData.senderAuth, emailData.from.email)).toBe(true);
+    expect(isMicrosoftIntraOrgSender(emailData.senderAuth, emailData.from.email)).toBe(configured);
   });
 });

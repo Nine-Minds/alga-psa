@@ -17,6 +17,7 @@ async function scrubTenant(knex, tenant) {
   for (;;) {
     const query = db.table('inbound_webhook_deliveries')
       .select('delivery_id', 'inbound_webhook_id', 'request_path', 'request_headers', 'idempotency_key', 'user_agent')
+      .where('request_credentials_scrubbed', false)
       .orderBy('delivery_id').limit(BATCH_SIZE);
     if (cursor) query.where('delivery_id', '>', cursor);
     const rows = await query;
@@ -41,7 +42,6 @@ async function scrubTenant(knex, tenant) {
         const requestPath = row.request_path.split('?')[0];
         const clearIdempotency = isSignature(row.idempotency_key);
         const clearUserAgent = Boolean(row.user_agent) && (customSignature === 'user-agent' || isSignature(row.user_agent));
-        if (requestPath === row.request_path && filtered.length === headers.length && !clearIdempotency && !clearUserAgent) continue;
         if (webhook?.auth_type === 'path_token' && requestPath !== row.request_path) {
           const target = () => scoped.table('inbound_webhooks').where({
             inbound_webhook_id: row.inbound_webhook_id, auth_type: 'path_token',
@@ -55,6 +55,7 @@ async function scrubTenant(knex, tenant) {
         await scoped.table('inbound_webhook_deliveries').where({ delivery_id: row.delivery_id }).update({
           request_path: requestPath,
           request_headers: Object.fromEntries(filtered),
+          request_credentials_scrubbed: true,
           ...(clearIdempotency ? { idempotency_key: null } : {}),
           ...(clearUserAgent ? { user_agent: null } : {}),
         });
@@ -66,6 +67,10 @@ async function scrubTenant(knex, tenant) {
 
 exports.scrubTenant = scrubTenant;
 exports.up = async function up(knex) {
+  await knex.raw(`
+    ALTER TABLE inbound_webhook_deliveries
+    ADD COLUMN IF NOT EXISTS request_credentials_scrubbed boolean NOT NULL DEFAULT false
+  `);
   const tenants = await tenantDb(knex, 'delivery-scrub')
     .unscoped('tenants', 'enumerate workspaces for the credential scrub migration').select('tenant');
   for (const { tenant } of tenants) await scrubTenant(knex, tenant);

@@ -127,6 +127,7 @@ function expectAdmitted(result: any) {
 
 describe('sender-auth header provenance', () => {
   beforeEach(() => {
+    vi.stubEnv('INBOUND_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_IDS', 'p1');
     vi.clearAllMocks(); writes.length = 0; servesMock.mockResolvedValue({ served: true });
     coManagedDeliverySeam.reset(); coManagedInboundCommentSeam.reset();
     coManagedDeliverySeam.register(() => ({ admitReplyToken: admitSpy } as any));
@@ -140,7 +141,11 @@ describe('sender-auth header provenance', () => {
     createCommentFromEmailMock.mockResolvedValue('native-comment');
     findContactByEmailMock.mockResolvedValue(null);
   });
-  afterEach(() => { coManagedDeliverySeam.reset(); coManagedInboundCommentSeam.reset(); });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    coManagedDeliverySeam.reset();
+    coManagedInboundCommentSeam.reset();
+  });
 
   describe('Gmail', () => {
     it('keeps duplicate Authentication-Results headers in wire order at the adapter boundary', async () => {

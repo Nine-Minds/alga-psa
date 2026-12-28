@@ -80,6 +80,7 @@ interface InboundWebhookDeliveryRow {
   request_method: string;
   request_path: string;
   request_headers: Record<string, string | string[]>;
+  request_credentials_scrubbed: boolean;
   request_body: unknown | null;
   source_ip: string | null;
   user_agent: string | null;
@@ -297,7 +298,7 @@ function mapInboundDelivery(row: InboundWebhookDeliveryRow, webhook?: DeliveryAu
     replayedFrom: row.replayed_from,
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
-  }, webhook);
+  }, webhook, row.request_credentials_scrubbed === true ? 'scrubbed' : 'legacy');
 }
 
 function mapWebhookRowToDispatchWebhook(row: InboundWebhookRow) {

@@ -3,7 +3,7 @@ import { parseAuthenticationResults, splitAuthenticationResultClauses, stripComm
 import type { AuthServBlock, SenderAuthResults } from './authResultsChain';
 import {
   GOOGLE_TRUSTED_AUTHSERV_IDS,
-  MICROSOFT_TRUSTED_AUTHSERV_IDS,
+  microsoftReceiverAuthservIds,
 } from './trustedAuthservIds';
 import type { SenderAuthEvidence, UnifiedInboundEmailProvider } from '../../interfaces/inbound-email.interfaces';
 
@@ -58,11 +58,12 @@ export function extractAuthenticationResultsInWireOrder(parsed: any): string[] {
 }
 
 /**
- * Evidence for a parsed MIME message under the provider's trust rules: Google and Microsoft
- * use their fixed authserv-ids; IMAP trusts only what the mailbox configured (empty = nothing).
+ * Evidence for provider-fetched MIME. Gmail has a fixed receiver. Microsoft
+ * and IMAP require configuration for the receiving inbox.
  */
 export function buildSenderAuthEvidenceFromParsedMime(input: {
   provider: UnifiedInboundEmailProvider;
+  providerId?: string;
   parsed: any;
   fromEmail: string | null | undefined;
   imapTrustedAuthservIds?: ReadonlyArray<string>;
@@ -70,7 +71,7 @@ export function buildSenderAuthEvidenceFromParsedMime(input: {
   const base = { provider: input.provider, fromEmail: input.fromEmail,
     authenticationResults: extractAuthenticationResultsInWireOrder(input.parsed) };
   if (input.provider === 'microsoft') {
-    return buildSenderAuthEvidence({ ...base, trustedAuthservIds: MICROSOFT_TRUSTED_AUTHSERV_IDS });
+    return buildSenderAuthEvidence({ ...base, trustedAuthservIds: microsoftReceiverAuthservIds(input.providerId) });
   }
   if (input.provider === 'google') {
     return buildSenderAuthEvidence({ ...base, trustedAuthservIds: GOOGLE_TRUSTED_AUTHSERV_IDS });
