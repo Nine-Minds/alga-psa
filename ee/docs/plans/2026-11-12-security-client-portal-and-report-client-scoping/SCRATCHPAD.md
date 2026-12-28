@@ -207,3 +207,11 @@ For visual review in a separately authorized review session, use the seeded Fina
 - In the isolated build checkout, `npm run build:assemblyscript` and `NX_DAEMON=false NX_LOAD_DOT_ENV_FILES=false npx nx build-deps server --parallel=2` passed. Nx completed 74 tasks, including 19 cached tasks. `NODE_OPTIONS=--max-old-space-size=18432 npm run typecheck` passed from `server/`.
 - The first isolated Enterprise webpack run exhausted the build worker's 18 GiB Node heap. The typecheck used that same heap size successfully. The production build was retried with a 24 GiB Node heap.
 - The second run also failed during V8 young-object promotion. The third run set a 16 MiB semi-space size and collected build traces in a separate worker. A startup probe confirmed a 24,624 MiB heap limit in the webpack worker.
+- The third webpack run reproduced the V8 failure near 17 GiB of live heap. The isolated Enterprise Turbopack build passed with the same prebuilt dependencies. It compiled in 8.2 minutes, generated all 78 static pages, wrote `BUILD_ID`, and exited zero. A temporary 16 GiB swap file let the fallback complete and was removed afterward. The production command from `server/` was:
+
+```bash
+EDITION=enterprise NEXT_PUBLIC_EDITION=enterprise USE_PREBUILT=true \
+  NEXT_BUILD_CPUS=1 ALGA_TURBOPACK_BUILD_CACHE=1 NEXT_TELEMETRY_DISABLED=1 \
+  NEXT_DIST_DIR=.next-report-auth-repair-turbo NODE_OPTIONS=--max-old-space-size=24576 \
+  ../node_modules/.bin/next build --turbopack
+```
