@@ -668,7 +668,6 @@
     "loading": "Chargement des paramètres de paiement..."
   },
   "serviceCategories": {
-    "title": "Catégories de services",
     "description": "Regroupements facultatifs de vos produits. Les catégories alimentent la colonne et le filtre Catégorie de l'onglet Produits, et sont distinctes des Types de service, obligatoires et utilisés dans les rapports et la saisie du temps.",
     "dialog": {
       "addTitle": "Ajouter une catégorie de service",
@@ -733,8 +732,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Types de services personnalisés",
-    "description": "Gérez les types de services personnalisés de votre organisation.",
     "loading": "Chargement des types de services...",
     "dialog": {
       "addTitle": "Ajouter un type de service personnalisé",
@@ -946,7 +943,6 @@
     }
   },
   "products": {
-    "title": "Produits",
     "loading": "Chargement des produits",
     "thisProduct": "ce produit",
     "actions": {

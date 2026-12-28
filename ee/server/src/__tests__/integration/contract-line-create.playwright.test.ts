@@ -39,7 +39,7 @@ async function openAddContractLineDialog(page: Page) {
 async function navigateToContractLines(page: Page, tenantId: string) {
   const url = `${TEST_CONFIG.baseUrl}/msp/billing?tab=contract-lines&tenantId=${tenantId}`;
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Billing Dashboard' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { name: 'Contract line presets' })).toBeVisible({ timeout: 15_000 });
 }
 
 async function selectFromCustomSelect(page: Page, containerId: string, optionText: string) {

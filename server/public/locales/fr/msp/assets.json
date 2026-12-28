@@ -116,7 +116,6 @@
   },
   "assetDashboardClient": {
     "title": "Espace de travail des actifs",
-    "description": "Travaillez à grande échelle avec des filtres, des vues enregistrées et des actions groupées.",
     "reflection": {
       "label": "Tableau de bord des actifs"
     },
@@ -1522,7 +1521,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Centre de contrôle de maintenance",
-    "description": "La prochaine échéance est calculée à partir de la date de réalisation réelle.",
     "assetsLink": "Actifs",
     "notRecorded": "Non renseigné",
     "system": "Système",
@@ -3122,7 +3120,6 @@
   },
   "checkoutLedger": {
     "title": "Attributions",
-    "description": "Toutes les attributions d'actifs, de licences et de stock : qui détient quoi, la date de restitution prévue et l'état d'acceptation.",
     "filters": {
       "itemKind": "Type d'élément",
       "holderKind": "Type de détenteur",

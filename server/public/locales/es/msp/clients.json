@@ -2116,6 +2116,7 @@
     "emptyWarning": "Seleccione al menos un segmento, o desactive la restricción para mostrarlos todos."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "No se pudo cargar la tarjeta guardada.",
     "saved": "Configuración del perfil de facturación guardada",
     "inherited": "Heredado: {{value}}",
     "notSet": "Sin definir",
@@ -2420,6 +2421,9 @@
     "loadError": "No se pudo cargar el servicio predeterminado para registros de tiempo"
   },
   "clientAutopay": {
+    "readDenied": "No tiene permiso para ver la configuración de pagos automáticos.",
+    "loadError": "No se pudo cargar la configuración de pagos automáticos. Inténtalo de nuevo.",
+    "updateError": "No se pudo actualizar la configuración de pagos automáticos. Inténtalo de nuevo.",
     "setupLinkTitle": "Enlace de configuración de tarjeta",
     "setupLinkFallback": "Copie este enlace para compartirlo con su cliente.",
     "unknownUser": "Usuario desconocido",

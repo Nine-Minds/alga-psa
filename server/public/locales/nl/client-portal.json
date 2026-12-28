@@ -1391,6 +1391,9 @@
     "account": {
       "userNotLinkedToContact": "Uw portaalgebruiker is niet gekoppeld aan een contactpersoon. Neem contact op met de support als dit blijft gebeuren.",
       "userNotLinkedToClient": "Uw portaalgebruiker is niet gekoppeld aan een klantaccount. Neem contact op met de support als dit blijft gebeuren.",
+      "billingProfileAccessDenied": "U hebt geen toegang tot dit factureringsprofiel.",
+      "autopayProfileLoadFailed": "De instellingen voor automatisch betalen van een factureringsprofiel konden niet worden geladen. Probeer het opnieuw.",
+      "savedPaymentMethodsLoadFailed": "Opgeslagen betaalmethoden konden niet worden geladen. Probeer het opnieuw.",
       "contactNotLinkedToClient": "Uw contactpersoon is niet gekoppeld aan een klantaccount. Neem contact op met de support als dit blijft gebeuren.",
       "clientNotFound": "Klantaccount niet gevonden. Het is mogelijk verwijderd of u hebt er geen toegang meer toe.",
       "serviceNotFound": "Service niet gevonden of niet langer actief. Vernieuw de pagina en probeer het opnieuw.",
@@ -1537,7 +1540,6 @@
       "description": "Wat een ronde langs uw locatie heeft aangetroffen, wat niet, en wat daar niet werd verwacht.",
       "detailTitle": "Controle op locatie",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Elke controle noemt de apparaten die op een locatie zijn aangetroffen, en die niet.",
       "empty": "Uw provider heeft nog geen controle op locatie met u gedeeld.",
       "emptyRestricted": "Een controle op locatie omvat alle apparaten op een locatie en wordt daarom alleen getoond aan mensen die al uw apparaten kunnen zien. Uw toegang is beperkt tot een deel ervan.",
       "truncated": "Er worden {{count}} apparaten weergegeven, ontbrekende en onverwachte eerst; de aantallen hierboven gelden voor de hele controle.",

@@ -3718,5 +3718,43 @@
     "mobileDevice": "Mobiel apparaat",
     "printer": "Printer",
     "unknown": "Overig"
+  },
+  "navigator": {
+    "unread_one": "{{count}} ongelezen",
+    "unread_other": "{{count}} ongelezen",
+    "draft": "Concept",
+    "done": "Afgerond",
+    "follow": "Volgen",
+    "unfollow": "Niet meer volgen",
+    "markDone": "Markeren als afgerond",
+    "reopen": "Heropenen",
+    "attentionFailed": "Het gesprek kon niet worden bijgewerkt. Probeer het opnieuw.",
+    "openEmailWarning_one": "{{count}} e-mailgesprek bij dit ticket is nog open.",
+    "openEmailWarning_other": "{{count}} e-mailgesprekken bij dit ticket zijn nog open.",
+    "label": "Gesprekken",
+    "ticket": "Ticket",
+    "newConversation": "Nieuw gesprek",
+    "name": "Naam",
+    "audience": "Doelgroep",
+    "privateAudience": "Uw organisatie",
+    "sharedAudience": "Uw organisatie en de IT-afdeling van de klant",
+    "kind": {
+      "internal": "Intern",
+      "email": "E-mail",
+      "other": "Ander type"
+    },
+    "create": "Aanmaken",
+    "creating": "Bezig met aanmaken…",
+    "invalidName": "Voer een naam van 1 tot {{max}} tekens in.",
+    "createFailed": "Het gesprek kon niet worden aangemaakt. Probeer het opnieuw.",
+    "loading": "Gesprekken laden…",
+    "listFailed": "De gesprekken konden niet worden geladen.",
+    "retry": "Opnieuw proberen",
+    "audiencesFailed": "De beschikbare doelgroepen konden niet worden geladen.",
+    "loadingMessages": "Berichten laden…",
+    "noMessages": "Nog geen berichten.",
+    "readFailed": "Dit gesprek is niet beschikbaar.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}"
   }
 }

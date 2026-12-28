@@ -1550,6 +1550,9 @@
     "loadErrorDescription": "Die notas kon nie gelaai word nie. Probeer weer."
   },
   "clientAutopay": {
+    "readDenied": "U het nie toestemming om outomatiese betaalinstellings te lees nie.",
+    "loadError": "Kon nie outomatiese betaalinstellings laai nie. Probeer weer.",
+    "updateError": "Kon nie outomatiese betaalinstellings opdateer nie. Probeer weer.",
     "setupLinkTitle": "Skakel vir kaartopstelling",
     "setupLinkFallback": "Kopieer hierdie skakel om dit met u kliënt te deel.",
     "unknownUser": "Onbekende gebruiker",
@@ -2159,6 +2162,7 @@
     "emptyWarning": "Kies minstens een segment of skakel die beperking af om almal te wys."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Kon nie die gestoorde kaart laai nie.",
     "saved": "Instellings vir die faktureringsprofiel gestoor",
     "inherited": "Oorgeërf: {{value}}",
     "notSet": "Nie ingestel nie",

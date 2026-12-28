@@ -116,7 +116,6 @@
   },
   "assetDashboardClient": {
     "title": "Espaço de trabalho de ativos",
-    "description": "Trabalhe em grande escala com filtros, visualizações salvas e ações em massa.",
     "reflection": {
       "label": "Painel de ativos"
     },
@@ -1522,7 +1521,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Central de controle de manutenção",
-    "description": "A próxima data de vencimento é calculada a partir da data de conclusão real.",
     "assetsLink": "Ativos",
     "notRecorded": "Não registrado",
     "system": "Sistema",
@@ -3122,7 +3120,6 @@
   },
   "checkoutLedger": {
     "title": "Entregas",
-    "description": "Todas as entregas de ativos, licenças e estoque: quem está com o quê, quando vence a devolução e se foi aceita.",
     "filters": {
       "itemKind": "Tipo de item",
       "holderKind": "Tipo de responsável",

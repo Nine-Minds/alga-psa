@@ -1391,6 +1391,9 @@
     "account": {
       "userNotLinkedToContact": "Seu usuário do portal não está vinculado a nenhum contato. Entre em contato com o suporte se isso continuar.",
       "userNotLinkedToClient": "Seu usuário do portal não está vinculado a nenhuma conta de cliente. Entre em contato com o suporte se isso continuar.",
+      "billingProfileAccessDenied": "Você não tem acesso a esse perfil de faturamento.",
+      "autopayProfileLoadFailed": "Não foi possível carregar as configurações de pagamento automático de um perfil de faturamento. Tente novamente.",
+      "savedPaymentMethodsLoadFailed": "Não foi possível carregar os métodos de pagamento salvos. Tente novamente.",
       "contactNotLinkedToClient": "Seu contato não está vinculado a nenhuma conta de cliente. Entre em contato com o suporte se isso continuar.",
       "clientNotFound": "Conta de cliente não encontrada. Ela pode ter sido excluída ou você pode não ter mais acesso.",
       "serviceNotFound": "Serviço não encontrado ou não está mais ativo. Atualize a página e tente novamente.",
@@ -1537,7 +1540,6 @@
       "description": "O que uma vistoria do seu local encontrou, o que não encontrou e o que não era previsto ali.",
       "detailTitle": "Auditoria no local",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Cada auditoria lista os dispositivos encontrados em um local e os que não foram.",
       "empty": "Seu provedor ainda não compartilhou nenhuma auditoria no local com você.",
       "emptyRestricted": "Uma auditoria no local abrange todos os dispositivos de um local, por isso é exibida apenas para quem pode ver todos os seus dispositivos. Seu acesso está limitado a alguns deles.",
       "truncated": "Exibindo {{count}} dispositivos, primeiro os ausentes e os inesperados; as contagens acima abrangem toda a auditoria.",

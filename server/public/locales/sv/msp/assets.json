@@ -116,7 +116,6 @@
   },
   "assetDashboardClient": {
     "title": "Arbetsyta för tillgångar",
-    "description": "Arbeta i stor skala med filter, sparade vyer och massåtgärder.",
     "reflection": {
       "label": "Tillgångsöversikt"
     },
@@ -1522,7 +1521,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Underhåll",
-    "description": "Kontrollcenter för förebyggande arbete med alla kunders tillgångar.",
     "assetsLink": "Tillgångar",
     "notRecorded": "Inte registrerat",
     "system": "System",
@@ -3122,7 +3120,6 @@
   },
   "checkoutLedger": {
     "title": "Utlämningar",
-    "description": "Alla utlämningar av tillgångar, licenser och lager: vem som har vad, när det ska lämnas tillbaka och om det har godkänts.",
     "filters": {
       "itemKind": "Artikeltyp",
       "holderKind": "Innehavartyp",

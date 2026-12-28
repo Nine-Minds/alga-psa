@@ -13,13 +13,19 @@ describe('tenant export order', () => {
     expect(order).toContain('tenant_payment_terms');
   });
 
-  it('exports named message receipts after their conversations and comments', () => {
+  it('exports drafts after their conversations and message receipts after their comments', () => {
     const order = tenantExportOrder();
     expect(order).toContain('conversations');
     expect(order).toContain('comments');
+    expect(order).toContain('conversation_drafts');
+    expect(order.indexOf('conversations')).toBeLessThan(order.indexOf('conversation_drafts'));
     expect(order).toContain('conversation_message_publications');
     expect(order.indexOf('conversations')).toBeLessThan(order.indexOf('conversation_message_publications'));
     expect(order.indexOf('comments')).toBeLessThan(order.indexOf('conversation_message_publications'));
+    for (const table of ['conversation_message_events', 'conversation_participants']) {
+      expect(order).toContain(table);
+      expect(order.indexOf('conversations')).toBeLessThan(order.indexOf(table));
+    }
   });
 
   it('exports fixed-fee service entries alongside ticket materials', () => {

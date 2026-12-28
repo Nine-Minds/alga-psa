@@ -30,7 +30,6 @@
       "description": "Ons opgeknapte stelsel vir rekeningadministrasie is tans in die betafase. U kan probleme ondervind en sommige funksies is dalk nog onvolledig. Ons waardeer u geduld terwyl ons die stelsel verder verbeter."
     },
     "errorPrefix": "Fout:",
-    "quoteTemplatesHeading": "Kwotasiesjablone",
     "tabs": {
       "quotes": "Kwotasies",
       "quoteLayouts": "Kwotasie-uitlegte",
@@ -143,7 +142,6 @@
     "bucketLoadError": "Die urepoelsaldo’s kon nie gelaai word nie. Probeer weer om die huidige saldo’s te sien.",
     "retryBucketBalances": "Laai urepoelsaldo’s weer",
     "bucketHoursOverview": "Oorsig van urepoele",
-    "usageRecords": "Verbruiksrekords",
     "actions": {
       "addUsage": "Voeg verbruik by",
       "updateUsage": "Werk verbruik by",
@@ -396,7 +394,6 @@
     }
   },
   "accountingExports": {
-    "title": "Uitvoer van rekeningkundige data",
     "description": "Skep uitvoerbondels, valideer karterings en lewer lêers af wat u handmatig in u rekeningkundige stelsel kan invoer.",
     "table": {
       "batch": "Bondel",
@@ -842,11 +839,6 @@
     "more": "Laai meer ({{count}} oor)"
   },
   "payments": {
-    "header": {
-      "title": "AlgaPay-betalings",
-      "description": "Monitor invorderings, uitbetalings, sinchronisasiegesondheid en hersieningskonflikte, en bestuur u AlgaPay-handelaarsverbinding.",
-      "staffDescription": "Monitor AlgaPay-invorderings, uitbetalings, sinchronisasiegesondheid en rekonsiliasiekonflikte."
-    },
     "tabs": {
       "collections": "Invorderings",
       "payouts": "Uitbetalings",
@@ -1090,6 +1082,7 @@
       "paymentNotFound": "Geen vereffende AlgaPay-betaling met daardie verwysing is op hierdie faktuur gevind nie.",
       "currencyMismatch": "Die betaling se geldeenheid stem nie met die faktuur se geldeenheid ooreen nie en moet handmatig nagegaan word.",
       "openDisputeBlocksRefund": "’n Betaling kan nie terugbetaal word terwyl ’n dispuut oop is nie.",
+      "refundRefreshRequired": "Verfris die faktuur en kies die vereffende betaling weer. As die terugbetaling steeds nie beskikbaar is nie, gaan die AlgaPay-geskiedenis na voordat jy weer probeer.",
       "refundExceedsRemaining": "Die terugbetalingsbedrag oorskry hierdie betaling se oorblywende terugbetaalbare saldo."
     },
     "adjustments": {
@@ -1100,7 +1093,15 @@
       "noCapacity": "Die vereffening het geen beskikbare bedrag vir hierdie keuse nie.",
       "mappingRequired": "Kontroleer die aanpassingsitem en die toewysings vir inkomste en belasting voordat jy ’n kwotasie aanvra.",
       "capacityExceeded": "Verminder die aanpassing tot die oorblywende beskikbare bedrag.",
-      "cashUnavailable": "Hierdie AlgaPay-betaling kan nie nou terugbetaal word nie.",
+      "pendingAch": "Wag totdat die ACH-betaling vereffen is voordat jy die aanpassingsopsies nagaan.",
+      "achServiceConfirmation": "AlgaPay moet bevestig dat terugbetalings vir ACH-betalings ondersteun word.",
+      "unsupportedCashMethod": "Verifieer die oorspronklike betaalmetode. Kontantterugbetalings vereis ’n vereffende kaartbetaling.",
+      "refundConnectionUnavailable": "Herstel die AlgaPay-handelaarsverbinding voordat jy ’n terugbetaling versoek.",
+      "refundsDisabled": "Aktiveer terugbetalings op die AlgaPay-handelaarsverbinding voordat jy ’n terugbetaling versoek.",
+      "missingRefundGrant": "Magtig die AlgaPay-verbinding weer met terugbetalingstoestemming voordat jy ’n terugbetaling versoek.",
+      "refundWriterUnavailable": "Versoen die AlgaPay-verbinding en faktuurdelegering met die aktiewe skrywer voordat jy ’n terugbetaling versoek.",
+      "invalidRefundPayload": "Gaan die oorspronklike betaalverwysing en terugbetalingsbesonderhede na voordat jy weer probeer.",
+      "openDispute": "Los die oop AlgaPay-dispuut op voordat jy ’n aanpassing maak.",
       "invalidSubmission": "Kontroleer die aansuiwering se besonderhede en gee ’n geldige rede.",
       "staleQuote": "Die aansuiweringskwotasie het verander. Verfris dit en gaan die nuwe bedrae na.",
       "submissionConflict": "Hierdie indieningsleutel is reeds vir ’n ander aansuiwering gebruik.",
@@ -1505,7 +1506,6 @@
       "unmappedSubjects": "Ongekoppelde / dubbelsinnige onderwerpe",
       "expectedUnusedCapacity": "Verwagte ongebruikte kapasiteit"
     },
-    "title": "Markplek-fakturering-kwessiewaglys",
     "varianceCodes": {
       "expected_pool_residual": "Verwagte ongebruikte poelkapasiteit",
       "expected_contracted_commitment": "Verwagte kontrakverbintenis",

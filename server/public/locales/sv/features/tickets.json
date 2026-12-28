@@ -3580,5 +3580,43 @@
     "mobileDevice": "Mobil enhet",
     "printer": "Skrivare",
     "unknown": "Annat"
+  },
+  "navigator": {
+    "unread_one": "{{count}} oläst",
+    "unread_other": "{{count}} olästa",
+    "draft": "Utkast",
+    "done": "Klar",
+    "follow": "Följ",
+    "unfollow": "Sluta följa",
+    "markDone": "Markera som klar",
+    "reopen": "Öppna igen",
+    "attentionFailed": "Det gick inte att uppdatera konversationen. Försök igen.",
+    "openEmailWarning_one": "{{count}} e-postkonversation på ärendet är fortfarande öppen.",
+    "openEmailWarning_other": "{{count}} e-postkonversationer på ärendet är fortfarande öppna.",
+    "label": "Konversationer",
+    "ticket": "Ärende",
+    "newConversation": "Ny konversation",
+    "name": "Namn",
+    "audience": "Målgrupp",
+    "privateAudience": "Din organisation",
+    "sharedAudience": "Din organisation och kundens IT-team",
+    "kind": {
+      "internal": "Intern",
+      "email": "E-post",
+      "other": "Annan typ"
+    },
+    "create": "Skapa",
+    "creating": "Skapar…",
+    "invalidName": "Ange ett namn med 1 till {{max}} tecken.",
+    "createFailed": "Konversationen kunde inte skapas. Försök igen.",
+    "loading": "Läser in konversationer…",
+    "listFailed": "Konversationerna kunde inte läsas in.",
+    "retry": "Försök igen",
+    "audiencesFailed": "Tillgängliga målgrupper kunde inte läsas in.",
+    "loadingMessages": "Läser in meddelanden…",
+    "noMessages": "Inga meddelanden än.",
+    "readFailed": "Den här konversationen är inte tillgänglig.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}"
   }
 }

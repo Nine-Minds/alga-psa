@@ -9,16 +9,18 @@ import { projectInsertWithCompletion } from '@alga-psa/shared/lib/projects/proje
 import { unboundSoftwareInstallationKey } from '@alga-psa/shared/rmm/softwareInventory';
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
-import { IMMUTABLE_ENTITIES, jsonReferenceDocuments, nativeJsonDocument } from '../workspaceJsonReferences';
+import { IMMUTABLE_ENTITIES, composedTexts, jsonReferenceDocuments, nativeJsonDocument, nativeText } from '../workspaceJsonReferences';
 import { LAYOUT_CHOICES, builtInLayoutId } from '../layoutChoices';
 import '../unregisteredTables';
 import { recurringSchedule, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { pricingRows } from '../workspacePricing';
 import { isParentScoped } from '../ownRows';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
+import { auditHistoryRow } from './auditHistory';
 import { TAG_REFERRER_TYPES, TAG_TARGET_TYPES, folderRuleEntityType, nativeTagOwner } from './documentTargetTypes';
 import { carriedSourceNumber, restoredProjectNumber } from './carriedHistory';
 import { nativeOwnerType, settleFolder } from './documentFolders';
+import { arrivingRule } from './marketplaceRules';
 import { freePosition, matchSeededRow } from './seededRowMatching';
 import { NATURAL_KEYS, type ApplierContext } from './context';
 import type { AppliedTarget, EntityApplier } from './entityAppliers';
@@ -59,8 +61,11 @@ async function settleLogo(own: ReturnType<typeof tenantDb>, native: Record<strin
 export const restoredSlotKey = (native: Record<string, any>): string =>
   templateAmountSlotKey(native.slot_kind, native as Parameters<typeof templateAmountSlotKey>[1]);
 
-/** Rows whose `revision_id` may be a revision of either kind, or of none any more. */
-export const NAMES_A_REVISION: ReadonlySet<string> = new Set<AmpWorkspaceEntity>(['unit_pricing_revision_history', 'unit_adjustments', 'unit_adjustment_segments']);
+/** Columns that take no empty value although the record they name may be deleted at the source, or have stayed there. */
+export const NAMES_ITSELF: Readonly<Record<string, readonly string[]>> = {
+  unit_pricing_revision_history: ['revision_id'], unit_adjustments: ['revision_id'], unit_adjustment_segments: ['revision_id'],
+  marketplace_invoice_evidence_segments: ['service_id', 'client_id', 'client_contract_id', 'contract_line_id', 'binding_id'],
+} satisfies Partial<Record<AmpWorkspaceEntity, readonly string[]>>;
 
 /** Create-only native projections of the neutral dictionary. No source IDs, credentials, execution
  * claims or provider bindings become native keys. The caller owns the transaction and identity ledger. */
@@ -100,7 +105,7 @@ class WorkspaceApplier implements EntityApplier {
         native[nativeColumn] = resolved;
       } else if (field.kind === 'flag') native[nativeColumn] = value === 1;
       else if (field.kind === 'json') native[nativeColumn] = nativeJson(value, info[nativeColumn]?.type);
-      else native[nativeColumn] = value;
+      else native[nativeColumn] = composedTexts(this.entityType).includes(column) ? await nativeText(trx, context, value) : value;
     }
     // Created/updated metadata is retained; operational clocks and provider identities are never inferred.
     if (payload.created_at != null) native.created_at = payload.created_at;
@@ -243,8 +248,10 @@ class WorkspaceApplier implements EntityApplier {
     }
     if (this.entityType === 'contract_template_prices') native.slot_key = restoredSlotKey(native);
     if (this.entityType === 'services') native.billing_method ??= 'fixed';
-    // The revision was deleted at the source, and the column takes no empty value: the row names itself, as `reconcileTransfer` expects.
-    if (NAMES_A_REVISION.has(this.entityType)) native.revision_id ??= id;
+    // The row names itself in place of the missing record, as `reconcileTransfer` expects.
+    for (const column of NAMES_ITSELF[this.entityType] ?? []) native[column] ??= id;
+    const rule = arrivingRule(this.entityType, payload);
+    if (rule) Object.assign(native, { status: rule.status, metadata: JSON.stringify({ ...JSON.parse(String(native.metadata ?? '{}')), ...rule.note }) });
     const purchase = this.entityType === 'hour_blocks' ? unnamedPurchase(native) : undefined;
     if (purchase) {
       await own.table('contract_line_block_issuances').insert({ tenant: context.tenant, ...purchase });
@@ -271,6 +278,10 @@ class WorkspaceApplier implements EntityApplier {
         timestamp: payload.updated_at ?? payload.created_at ?? trx.fn.now(), changed_data: {}, details: { amp_entity: this.entityType, amp_record: payload, amp_references: Object.fromEntries(Object.entries(workspaceFields(this.entityType)).filter(([, field]) => field.kind === 'reference').map(([column, field]) => [column, { entityType: field.target, id: native[(mapping.columns as Record<string, string>)[column]] ?? null }])), dispatch: 'paused' } });
       return { targetEntityType: 'audit_logs', targetEntityId: id };
     }
+    if (this.entityType === 'audit_entries') {
+      await own.table('audit_logs').insert({ tenant: context.tenant, audit_id: id, ...await auditHistoryRow(trx, context, id, payload) });
+      return { targetEntityType: 'audit_logs', targetEntityId: id };
+    }
     if (this.entityType === 'files') {
       const attachment = payload.attachment as Record<string, unknown> | undefined;
       if (!attachment) throw new Error('File has no verified AMP attachment');
@@ -288,7 +299,7 @@ class WorkspaceApplier implements EntityApplier {
       if (settled) return settled;
     }
     if (context.admittedBy) {
-      const settled = await matchSeededRow(trx, context, this.entityType, id, native, payload);
+      const settled = await matchSeededRow(trx, context, this.entityType, id, native, payload, warnings);
       if (settled) return settled;
     }
     if (this.entityType === 'interaction_kinds') await freePosition(own, mapping.table, 'display_order', native);

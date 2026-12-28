@@ -234,6 +234,7 @@ export const WORKFLOW_EVENT_CATALOG = {
   INVENTORY_COUNT_APPROVED: { schemaRef: 'payload.InventoryCountApproved.v1' },
   CLIENT_ANNIVERSARY_UPCOMING: { schemaRef: 'payload.ClientAnniversaryUpcoming.v1' },
   TICKET_COMMENT_ADDED: { schemaRef: 'payload.TicketCommentAdded.v1' },
+  TICKET_CONVERSATION_MESSAGE_ADDED: { schemaRef: 'payload.TicketConversationMessageAdded.v1' },
   TICKET_ADDITIONAL_AGENT_ASSIGNED: { schemaRef: 'payload.TicketAdditionalAgentAssigned.v1' },
   APPOINTMENT_REQUEST_CREATED: { schemaRef: 'payload.AppointmentRequestCreated.v1' },
   APPOINTMENT_REQUEST_APPROVED: { schemaRef: 'payload.AppointmentRequestApproved.v1' },

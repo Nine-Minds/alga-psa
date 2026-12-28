@@ -574,11 +574,12 @@ const ContractTemplateDetail: React.FC = () => {
       setError(null);
 
       try {
+        const assignmentOptions = { includeTemplateAssignments: true };
         const templateResults = await Promise.all([
           getContractById(id),
-          getContractSummary(id),
+          getContractSummary(id, assignmentOptions),
           getDetailedContractLines(id),
-          getContractAssignments(id),
+          getContractAssignments(id, assignmentOptions),
         ]);
         const expectedLoadError = templateResults.find(isReturnedActionError);
         if (expectedLoadError) {
@@ -1396,7 +1397,8 @@ const ContractTemplateDetail: React.FC = () => {
                     })}
                   </span>
                   <span className="font-medium">
-                    {summary?.totalClientAssignments ?? assignments.length}
+                    {summary?.totalClientAssignments ??
+                      new Set(assignments.map((assignment) => assignment.client_contract_id)).size}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -1407,8 +1409,11 @@ const ContractTemplateDetail: React.FC = () => {
                   </span>
                   <span className="font-medium">
                     {summary?.activeClientCount ??
-                      assignments.filter((assignment) => assignment.is_active)
-                        .length}
+                      new Set(
+                        assignments
+                          .filter((assignment) => assignment.assignment_status === "active")
+                          .map((assignment) => assignment.client_id),
+                      ).size}
                   </span>
                 </div>
                 <div className="space-y-1">

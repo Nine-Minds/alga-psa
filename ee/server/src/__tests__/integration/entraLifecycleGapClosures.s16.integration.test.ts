@@ -1014,13 +1014,14 @@ describe('S16: S8+S14+S10 lifecycle & capability gap closures (PostgreSQL)', () 
     const mappingA = confirmed.mappings!.find((m) => m.clientId === clientA)!;
     const mappingB = confirmed.mappings!.find((m) => m.clientId === clientB)!;
 
-    // Default capability is false -> shared directory unmap MUST reject with SHARED_DIRECTORY_WRITES_DISABLED
+    // Explicit closed capability gate -> shared directory unmap MUST reject with SHARED_DIRECTORY_WRITES_DISABLED
     await expect(
       unmapEntraMappingWithDb(db, {
         tenant: ws.tenantId,
         userId: ws.adminUserId,
         mappingId: mappingA.mappingId,
         expectedRevision: mappingA.revision,
+        allowSharedDirectoryWrites: false,
       })
     ).rejects.toSatisfy(
       (err: unknown) =>
@@ -1033,23 +1034,23 @@ describe('S16: S8+S14+S10 lifecycle & capability gap closures (PostgreSQL)', () 
       .select('mapping_id');
     expect(activeBefore).toHaveLength(2);
 
-    // Explicit allowSharedDirectoryWrites: true permits shared-directory unmap
+    // Default open capability gate (omitted allowSharedDirectoryWrites) permits shared-directory unmap
     const unmappedA = await unmapEntraMappingWithDb(db, {
       tenant: ws.tenantId,
       userId: ws.adminUserId,
       mappingId: mappingA.mappingId,
       expectedRevision: mappingA.revision,
-      allowSharedDirectoryWrites: true,
     });
     expect(unmappedA.status).toBe('unmapped');
     expect(unmappedA.remainingActiveMappingCount).toBe(1);
 
-    // Now only 1 active mapped row remains (single-client) -> unmap WITHOUT allowSharedDirectoryWrites succeeds!
+    // Now only 1 active mapped row remains (single-client) -> unmap succeeds even when closed gate is forced
     const unmappedB = await unmapEntraMappingWithDb(db, {
       tenant: ws.tenantId,
       userId: ws.adminUserId,
       mappingId: mappingB.mappingId,
       expectedRevision: mappingB.revision,
+      allowSharedDirectoryWrites: false,
     });
     expect(unmappedB.status).toBe('unmapped');
     expect(unmappedB.remainingActiveMappingCount).toBe(0);

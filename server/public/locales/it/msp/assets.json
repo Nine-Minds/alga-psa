@@ -116,7 +116,6 @@
   },
   "assetDashboardClient": {
     "title": "Area di lavoro degli asset",
-    "description": "Lavora su larga scala con filtri, viste salvate e azioni collettive.",
     "reflection": {
       "label": "Dashboard degli asset"
     },
@@ -1522,7 +1521,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Centro di controllo manutenzione",
-    "description": "La prossima scadenza viene calcolata dalla data effettiva di completamento.",
     "assetsLink": "Asset",
     "notRecorded": "Non registrato",
     "system": "Sistema",
@@ -3122,7 +3120,6 @@
   },
   "checkoutLedger": {
     "title": "Assegnazioni",
-    "description": "Tutte le assegnazioni di asset, licenze e scorte: chi detiene cosa, quando è prevista la riconsegna e se è stata accettata.",
     "filters": {
       "itemKind": "Tipo di articolo",
       "holderKind": "Tipo di assegnatario",

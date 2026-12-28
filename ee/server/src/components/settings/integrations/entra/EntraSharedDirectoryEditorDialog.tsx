@@ -812,6 +812,7 @@ export function EntraSharedDirectoryEditorDialog({
                   id={`entra-shared-row-card-${row.rowKey}`}
                   wide
                   title={rowHeading}
+                  description={t('integrations.entra.sharedDirectory.clientRowDescription')}
                   actions={
                     <>
                       <Badge variant={row.mappingId ? 'secondary' : 'outline'} size="sm">

@@ -2721,6 +2721,7 @@
         "description": "Exporteer de records en bestanden van deze werkruimte als AMP-pakket, CSV-ZIP of beide. Downloads verlopen na zeven dagen. Geheimen zijn uitgesloten. Neem voor een verhuizing naar een nieuwe werkruimte de bestanden mee en upload het AMP {{version}}-pakket daar onder Instellingen > Importeren/exporteren.",
         "activeExplanation": "Er loopt één export tegelijk. Wacht tot de huidige klaar is of annuleer die.",
         "progress": "{{entity}} · {{rows}} records · {{files}} bestanden",
+        "progressPdfs": "Factuur-pdf’s maken: {{done}} van {{total}}",
         "empty": {
           "title": "Nog geen exports",
           "amp": "AMP is een gevalideerd archief van records en bestanden. Een beheerder kan een AMP {{version}}-pakket met bestanden in een nieuwe werkruimte importeren. De export vermeldt wat zou achterblijven.",
@@ -2759,7 +2760,7 @@
       },
       "dialog": {
         "title": "Nieuwe export",
-        "scope": "Deze export bevat de hele klantenportefeuille van deze tenant: klanten, contacten, tickets met hun opmerkingen, assets, projecten, documenten, kennisartikelen, contracten, facturen, offertes en factureerbare tijd. Inloggegevens, sessies, verbindingen met andere systemen, logboeken en persoonlijke weergavevoorkeuren worden nooit meegenomen. Alle andere weggelaten bedrijfsrecords of gegevens staan vermeld bij de voltooide export.",
+        "scope": "Deze export bevat de hele klantenportefeuille van deze tenant: klanten, contacten, tickets met hun opmerkingen, assets, projecten, documenten, kennisartikelen, contracten, facturen, offertes, factureerbare tijd en het auditlogboek met vastgelegde wijzigingen. Inloggegevens, sessies, verbindingen met andere systemen, technische logboeken en persoonlijke weergavevoorkeuren worden nooit meegenomen, en auditvermeldingen over inloggegevens, wachtwoorden en aanmelden ook niet. Alle andere weggelaten bedrijfsrecords of gegevens staan vermeld bij de voltooide export.",
         "estimateTotals": "{{records}} records · {{files}} bestanden · {{bytes}}",
         "estimateMore": "en {{types}} andere recordtypen",
         "recordsOnlyOffer": "Exporteer alleen records en de export past. De bestanden worden als uitsluiting vermeld, zodat niets stil verdwijnt.",
@@ -2768,6 +2769,7 @@
         "formatHelp": "Kies AMP {{version}} met bestanden om de gegevens in een nieuwe werkruimte te importeren. CSV levert één spreadsheet per recordtype en kan niet opnieuw worden geïmporteerd.",
         "includeFilesLabel": "Bestanden meenemen",
         "includeFilesHelp": "De inhoud van documenten en bijlagen reist mee met de records. Zet dit uit voor een export met alleen records.",
+        "invoicePdfs": "Definitieve facturen en creditnota’s zonder pdf waarvan kan worden bevestigd dat die is uitgereikt: {{number}}. De export maakt voor elk een pdf en markeert die als gemaakt voor de export. Dat kost extra tijd.",
         "start": "Export starten",
         "starting": "Starten…"
       },
@@ -2784,6 +2786,15 @@
         "exclusions": "Weggelaten uit deze export",
         "downloads": "Downloadgeschiedenis",
         "noDownloads": "Niemand heeft deze export al gedownload."
+      },
+      "invoicePdfs": {
+        "title": "Pdf’s van definitieve facturen en creditnota’s",
+        "stored": "De pdf die bij de factuur is opgeslagen, ongewijzigd",
+        "rendered": "Op {{date}} gemaakt voor deze export, omdat van geen opgeslagen pdf kon worden bevestigd dat die is uitgereikt. De pdf kan afwijken van wat de klant heeft ontvangen, en de bestandsnaam vermeldt dat.",
+        "missing": "Geen pdf: van geen opgeslagen pdf kon worden bevestigd dat die is uitgereikt, en er kon er geen worden gemaakt. Voer de export opnieuw uit om het nog eens te proberen.",
+        "missingList": "Zonder pdf",
+        "showAll": "Alle {{number}} tonen",
+        "showFirst": "Alleen de eerste {{number}} tonen"
       },
       "exclusionReasons": {
         "secret": "Geheimen, nooit geëxporteerd",
@@ -2822,19 +2833,42 @@
         "REFERENCE_CLEARED": "{{entity}}: de koppeling met ‘{{target}}’ is gewist omdat het doel niet in deze export zit. De records zelf reizen mee.",
         "RECORDS_NOT_CARRIED": "{{entity}}: geen onderdeel van deze export. Deze records blijven in de geëxporteerde werkruimte.",
         "DETAILS_NOT_CARRIED": "{{entity}}: de records gaan mee zonder deze gegevens: {{fields}}.",
+        "PART_NOT_CARRIED": "{{entity}} ({{count}}): dit blijft in de geëxporteerde werkruimte: {{fields}}.",
         "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): komen geannuleerd aan, en terugkerende items herhalen zich niet meer.",
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): komen geannuleerd aan.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): komen als beëindigd aan; deelnemen is niet meer mogelijk.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): komen uitgeschakeld aan.",
         "ARRIVES_PAUSED": "{{entity}} ({{count}}): hun SLA-klok komt gepauzeerd aan.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): worden alleen in het auditlogboek bewaard en verschijnen niet als taken.",
+        "ARRIVES_AS_AUDIT_HISTORY": "{{entity}} ({{count}}): worden bewaard als geschiedenis van de geëxporteerde werkruimte, niet als wijzigingen in deze werkruimte.",
+        "AUDIT_SECURITY_WITHHELD": "Vermeldingen in het auditlogboek die om veiligheidsredenen zijn weggelaten en nooit worden geëxporteerd ({{count}}): {{fields}}.",
+        "AUDIT_ENTRIES_NOT_CARRIED": "Vermeldingen in het auditlogboek die in de geëxporteerde werkruimte blijven ({{count}}): {{fields}}.",
+        "AUDIT_DETAILS_WITHHELD": "Vermeldingen in het auditlogboek die zonder een deel van hun details meegaan ({{count}}): technische verwijzingen, vervangen factuurregels en velden met een naam die op een geheim wijst, blijven achter.",
+        "INVOICE_PDFS_RENDERED": "Definitieve facturen en creditnota’s zonder opgeslagen pdf waarvan kon worden bevestigd dat die is uitgereikt ({{count}}): de export bevat er een die ervoor is gemaakt en die kan afwijken van wat de klant heeft ontvangen.",
+        "INVOICE_PDF_MISSING": "Een definitieve factuur of creditnota gaat zonder pdf mee: van geen opgeslagen pdf kon worden bevestigd dat die is uitgereikt, en er kon er geen worden gemaakt.",
         "unknown": "Dit pakket meldt een uitsluiting die deze versie niet beschrijft: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: de records gaan mee, maar sommige factureringsgegevens ervan niet. Die gegevens blijven in de geëxporteerde werkruimte.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} documentmap(pen) van records die zijn verwijderd of niet in deze export zitten, zijn weggelaten."
       },
+      "withheldAuditGroups": {
+        "credential_vault": "toegang tot en wijzigingen in de kluis met inloggegevens",
+        "sign_in": "wachtwoorden, aanmelden en mobiele apparaten",
+        "connection_secrets": "sleutels, mailboxen en verbindingen met andere systemen",
+        "agent_subscriptions": "gebeurtenisabonnementen van AI-agents",
+        "payment_accounts": "betaalmethoden en accounts bij betaalproviders",
+        "source_downloads": "downloads van importbestanden",
+        "workflow_log": "inrichting en uitvoeringslogboek van workflows, behalve wijzigingen in klanten en omgezette offertes",
+        "service_requests": "verwerking van serviceaanvragen",
+        "board_notifications": "meldingsregels van borden",
+        "portal_invitations": "opschonen van verlopen portaaluitnodigingen",
+        "accounting_reads": "opzoekingen in het boekhoudsysteem",
+        "shared_work": "werk dat met een andere organisatie is gedeeld",
+        "other": "andere bewerkingen"
+      },
       "uncarriedAreas": {
         "contract_pricing": "Contractbundels, blokschema’s en eenheidsprijzen",
         "marketplace_pricing": "Marketplace-prijsregels en hoeveelheidskoppelingen van contracten",
+        "marketplace_quantity_updates": "Logboek van hoeveelheidswijzigingen uit marketplace-abonnementen",
         "discounts": "Kortingen",
         "contract_templates": "Contractsjablonen en voorinstellingen",
         "materials": "Ticket- en projectmaterialen",
@@ -2935,7 +2969,13 @@
         "inbound_defaults": "standaardwaarden voor inkomende tickets",
         "calendar": "agenda waarin ze staan",
         "document_template": "documentsjabloon waarmee ze zijn gemaakt",
-        "service_request": "serviceaanvraagvoorwaarde"
+        "service_request": "serviceaanvraagvoorwaarde",
+        "provider_offer_costs": "kosten die handmatig of uit een bestand zijn ingevoerd voor aanbiedingen van een verbonden provider",
+        "provider_cost_calculations": "prijzen die zijn berekend met de kosten van een verbonden provider",
+        "subscription_quantity_links": "koppelingen die hun hoeveelheid uit een abonnement van de provider halen, en hun problemen",
+        "open_marketplace_issues": "problemen die nog openstaan",
+        "draft_invoice_evidence": "gegevens van facturen die niet definitief zijn",
+        "provider_renewal_rules": "regels voor één verbinding, abonnement of aanbieding van een provider"
       },
       "limits": {
         "packageBytes": "De bestanden van deze tenant zijn samen {{actual}} bytes, meer dan de {{value}} bytes die één pakket mag bevatten.",
@@ -3913,7 +3953,22 @@
         "contract_line_presets": "Voorinstellingen voor contractregels",
         "contract_line_preset_services": "Diensten van voorinstellingen voor contractregels",
         "contract_line_preset_fixed_configs": "Instellingen voor vaste bedragen van voorinstellingen voor contractregels",
-        "contract_line_preset_prepaid_blocks": "Prepaid blokken van voorinstellingen voor contractregels"
+        "contract_line_preset_prepaid_blocks": "Prepaid blokken van voorinstellingen voor contractregels",
+        "marketplace_supplier_offers": "Marketplace-leveranciersaanbiedingen",
+        "marketplace_offer_costs": "Kosten van marketplace-leveranciersaanbiedingen",
+        "marketplace_pricing_policies": "Marketplace-prijsbeleid",
+        "marketplace_pricing_policy_versions": "Versies van marketplace-prijsbeleid",
+        "marketplace_pricing_assignments": "Marketplace-prijsregels van producten en contracten",
+        "marketplace_pricing_decisions": "Marketplace-prijsberekeningen",
+        "marketplace_pricing_publications": "Gepubliceerde marketplace-prijzen",
+        "marketplace_quantity_links": "Marketplace-hoeveelheidskoppelingen van contracten",
+        "marketplace_pricing_review_issues": "Problemen met marketplace-prijzen",
+        "marketplace_reconciliation_issues": "Problemen met marketplace-facturering",
+        "marketplace_reconciliation_issue_events": "Geschiedenis van problemen met marketplace-facturering",
+        "marketplace_invoice_evidence": "Marketplace-kosten en -marges van facturen",
+        "marketplace_invoice_evidence_segments": "Marketplace-kosten- en margeregels van facturen",
+        "marketplace_renewal_rules": "Regels voor marketplace-verlengingstermijnen",
+        "audit_entries": "Vermeldingen in het auditlogboek"
       },
       "states": {
         "uploaded": "Geüpload",
@@ -3951,8 +4006,7 @@
         "comment": "Opmerking",
         "asset": "Asset",
         "product": "Product",
-        "vendor": "Leverancier",
-        "audit_logs": "Auditlogboeken"
+        "vendor": "Leverancier"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Er staan tickets klaar, maar er is geen ticketconfiguratie opgegeven (bord, status- en prioriteitskoppelingen, klant die als standaardaanvrager is ingesteld).",
@@ -3978,6 +4032,8 @@
         "AMP_29_REQUIRED": "Voor deze tabel is AMP 2.9.0 of hoger vereist.",
         "AMP_210_REQUIRED": "Voor deze tabel is AMP 2.10.0 of hoger vereist.",
         "AMP_211_REQUIRED": "Voor deze tabel is AMP 2.11.0 of hoger vereist.",
+        "AMP_212_REQUIRED": "Voor deze tabel is AMP 2.12.0 of hoger vereist.",
+        "AMP_213_REQUIRED": "Voor deze tabel is AMP 2.13.0 of hoger vereist.",
         "CONTRACT_DATE_INVALID": "Gebruik geldige contractdatums in de indeling YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "De einddatum van het contract ligt vóór de begindatum.",
         "TIME_ENTRY_DURATION_INVALID": "De duur van de tijdsvermelding moet een geheel aantal minuten tussen 0 en 2147483647 zijn.",
@@ -4299,8 +4355,10 @@
           "title": "Records hier die de import vervangt of wijzigt",
           "text": "Een werkruimte kan maar één product met dezelfde SKU of barcode hebben, en één leverancier of voorraadlocatie met dezelfde naam. Een record dat het record uit het pakket wordt, neemt alle velden daarvan over, ook de lege.",
           "products": "Producten: {{number}}. Ook hun prijzen, leveranciersprijzen, voorraadinstellingen en onderdelen van kits worden vervangen.",
+          "pricing": "Producten die ook de marketplace-prijzen van het pakket overnemen: {{number}}. Hun eigen prijsregels worden uitgeschakeld en hun eigen leveranciersaanbiedingen ontkoppeld.",
           "vendors": "Leveranciers: {{number}}. Hun contactgegevens, betalingsvoorwaarden, rekeningnummer en notities worden vervangen.",
           "locations": "Voorraadlocaties: {{number}}. Hun type, adres en toewijzing worden vervangen, en ook of ze actief of de standaard zijn.",
+          "offers": "Marketplace-leveranciersaanbiedingen: {{number}}. Het pakket bevat dezelfde aanbiedingen, dus deze nemen de waarden, het product en de kosten daarvan over. Andere kosten die hier zijn ingevoerd, tellen niet meer mee. Een aanbieding uit een prijslijst kan niet blijven zoals die is.",
           "byName": "‘{{here}}’ wordt ‘{{incoming}}’",
           "bySku": "‘{{here}}’ wordt ‘{{incoming}}’ (zelfde SKU: {{value}})",
           "byBarcode": "‘{{here}}’ wordt ‘{{incoming}}’ (zelfde barcode: {{value}})",
@@ -4410,6 +4468,15 @@
         "currencies": "Andere valuta's van sjablonen waarin, net als in de geëxporteerde werkruimte, een bedrag ontbreekt dat een nieuw contract nodig heeft: {{number}}. Vul de prijzen in het sjabloon aan voordat u die valuta gebruikt.",
         "discounts": "Standaardkortingen voor een regel of dienst die in de geëxporteerde werkruimte is verwijderd: {{number}}. Corrigeer ze in het sjabloon voordat u er een contract van maakt."
       },
+      "marketplacePricing": {
+        "title": "Marketplace-prijzen",
+        "policies": "Prijsbeleid: {{active}} actief, {{archived}} gearchiveerd.",
+        "assignments": "Prijsregels van producten en contracten: {{on}} actief, {{held}} wachten op een provider.",
+        "quantityLinks": "Hoeveelheidskoppelingen van contracten: {{on}} actief, {{held}} wachten op een provider.",
+        "waitsFor": "Regels die op een provider wachten, zijn uitgeschakeld aangekomen, omdat ze de aanbiedingen of abonnementen ervan nodig hebben: {{names}}. Stel, nadat u de provider hier hebt verbonden, de aanbieding of het abonnement opnieuw in op het product of contractitem.",
+        "history": "Prijsberekeningen: {{calculations}}. Gepubliceerde prijzen: {{publications}}. Facturen met hun kosten en marges: {{invoices}}.",
+        "disagreements": "Marketplace-records die elkaar in de geëxporteerde werkruimte tegenspraken: {{number}}. Ze zijn ongewijzigd gekopieerd."
+      },
       "adjustments": {
         "title": "Aangepast aan deze werkruimte",
         "clients": "Klanten van wie de naam hier al bestaat, zijn geïmporteerd met “(imported)” erachter: {{names}}.",
@@ -4421,7 +4488,9 @@
         "folders": "Documentmappen waarvan het record niet in het pakket zit, zijn weggelaten ({{number}}): {{names}}.",
         "workflowVersions": "Versies van workflows die hier al bestaan, zijn weggelaten, omdat de workflows hier hun eigen versies houden: {{number}}.",
         "costRates": "Tarieven voor arbeidskosten van mensen die hier al eigen tarieven hebben, zijn weggelaten: {{number}}.",
-        "timeSheets": "Urenstaten die hier al waren, houden hun eigen status, die afwijkt van die in het pakket: {{names}}."
+        "timeSheets": "Urenstaten die hier al waren, houden hun eigen status, die afwijkt van die in het pakket: {{names}}.",
+        "productPricing": "Producten die hier al waren, nemen de marketplace-prijzen van het pakket over. Hun eigen prijsregels zijn uitgeschakeld en hun eigen leveranciersaanbiedingen ontkoppeld: {{names}}.",
+        "offerCosts": "Leveranciersaanbiedingen die hier al waren, nemen de kosten van het pakket over. Andere kosten die hier zijn ingevoerd, tellen niet meer mee: {{names}}."
       },
       "next": {
         "title": "Volgende stappen",
@@ -5081,6 +5150,7 @@
           "link": "Koppeling",
           "product": "Product"
         },
+        "description": "Wat een bron per uitvoering heeft gelezen: klaargezette pagina’s, afgewezen rijen en waarnemingen, en de contracten waarop dit van invloed is.",
         "loading": "Uitvoeringsgeschiedenis, klaargezette pagina’s en waarnemingen laden...",
         "noObservations": "Nog geen waarnemingen opgeslagen voor deze bron.",
         "noRuns": "Nog geen opname-uitvoeringen vastgelegd voor deze bron.",
@@ -5218,7 +5288,8 @@
         "stale": "Verouderd",
         "removed": "Verwijderd"
       }
-    }
+    },
+    "heading": "Integratie-instellingen"
   },
   "orgChart": {
     "emptyState": "Geen gebruikers beschikbaar.",

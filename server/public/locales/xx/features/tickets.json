@@ -3718,5 +3718,43 @@
     "mobileDevice": "⟦Ḿȯƀīŀḗ ḓḗṽīƈḗ⟧",
     "printer": "⟦Ƥřīƞŧḗř⟧",
     "unknown": "⟦Ȯŧħḗř⟧"
+  },
+  "navigator": {
+    "unread_one": "⟦{{count}} ŭƞřḗȧḓ⟧",
+    "unread_other": "⟦{{count}} ŭƞřḗȧḓ⟧",
+    "draft": "⟦Ḓřȧƒŧ⟧",
+    "done": "⟦Ḓȯƞḗ⟧",
+    "follow": "⟦Ƒȯŀŀȯẇ⟧",
+    "unfollow": "⟦Ŭƞƒȯŀŀȯẇ⟧",
+    "markDone": "⟦Ḿȧřķ ḓȯƞḗ⟧",
+    "reopen": "⟦Řḗȯƥḗƞ⟧",
+    "attentionFailed": "⟦Ƈȯŭŀḓ ƞȯŧ ŭƥḓȧŧḗ ŧħḗ ƈȯƞṽḗřşȧŧīȯƞ. Ŧřẏ ȧɠȧīƞ.⟧",
+    "openEmailWarning_one": "⟦{{count}} ḗḿȧīŀ ƈȯƞṽḗřşȧŧīȯƞ ȯƞ ŧħīş ŧīƈķḗŧ īş şŧīŀŀ ȯƥḗƞ.⟧",
+    "openEmailWarning_other": "⟦{{count}} ḗḿȧīŀ ƈȯƞṽḗřşȧŧīȯƞş ȯƞ ŧħīş ŧīƈķḗŧ ȧřḗ şŧīŀŀ ȯƥḗƞ.⟧",
+    "label": "⟦Ƈȯƞṽḗřşȧŧīȯƞş⟧",
+    "ticket": "⟦Ŧīƈķḗŧ⟧",
+    "newConversation": "⟦Ƞḗẇ ƈȯƞṽḗřşȧŧīȯƞ⟧",
+    "name": "⟦Ƞȧḿḗ⟧",
+    "audience": "⟦Ȧŭḓīḗƞƈḗ⟧",
+    "privateAudience": "⟦Ẏȯŭř ȯřɠȧƞīẑȧŧīȯƞ⟧",
+    "sharedAudience": "⟦Ẏȯŭř ȯřɠȧƞīẑȧŧīȯƞ ȧƞḓ ƈŀīḗƞŧ ĪŦ⟧",
+    "kind": {
+      "internal": "⟦Īƞŧḗřƞȧŀ⟧",
+      "email": "⟦Ḗḿȧīŀ⟧",
+      "other": "⟦Ȯŧħḗř ķīƞḓ⟧"
+    },
+    "create": "⟦Ƈřḗȧŧḗ⟧",
+    "creating": "⟦Ƈřḗȧŧīƞɠ…⟧",
+    "invalidName": "⟦Ḗƞŧḗř ȧ ƞȧḿḗ ƒřȯḿ 1 ŧȯ {{max}} ƈħȧřȧƈŧḗřş.⟧",
+    "createFailed": "⟦Ƈȯŭŀḓ ƞȯŧ ƈřḗȧŧḗ ŧħḗ ƈȯƞṽḗřşȧŧīȯƞ. Ŧřẏ ȧɠȧīƞ.⟧",
+    "loading": "⟦Ŀȯȧḓīƞɠ ƈȯƞṽḗřşȧŧīȯƞş…⟧",
+    "listFailed": "⟦Ƈȯŭŀḓ ƞȯŧ ŀȯȧḓ ƈȯƞṽḗřşȧŧīȯƞş.⟧",
+    "retry": "⟦Řḗŧřẏ⟧",
+    "audiencesFailed": "⟦Ƈȯŭŀḓ ƞȯŧ ŀȯȧḓ ȧṽȧīŀȧƀŀḗ ȧŭḓīḗƞƈḗş.⟧",
+    "loadingMessages": "⟦Ŀȯȧḓīƞɠ ḿḗşşȧɠḗş…⟧",
+    "noMessages": "⟦Ƞȯ ḿḗşşȧɠḗş ẏḗŧ.⟧",
+    "readFailed": "⟦Ŧħīş ƈȯƞṽḗřşȧŧīȯƞ īş ŭƞȧṽȧīŀȧƀŀḗ.⟧",
+    "choice": "⟦{{name}} · {{kind}} · {{audience}}⟧",
+    "metadata": "⟦{{kind}} · {{audience}}⟧"
   }
 }

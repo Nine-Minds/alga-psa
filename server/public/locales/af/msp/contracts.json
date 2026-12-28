@@ -1326,7 +1326,6 @@
         "renewing": "Word hernu",
         "snoozed": "Uitgestel"
       },
-      "title": "Komende hernuwings",
       "type": {
         "evergreen": "Deurlopend sonder einddatum",
         "fixedTerm": "Vaste termyn"
@@ -1880,7 +1879,8 @@
       "hint": "Die koste van hierdie kontrak word op hierdie profiel gefaktureer tensy ’n reël ’n ander profiel spesifiseer."
     },
     "billingTiming": {
-      "label": "Faktureringstydstip"
+      "label": "Faktureringstydstip",
+      "templateHelp": "Elke reël behou die faktureringstydstip wat in die sjabloon ingestel is. U kan dit onder {{templateLines}} en {{reviewCreate}} nagaan."
     }
   },
   "wizardFixed": {

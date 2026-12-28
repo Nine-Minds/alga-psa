@@ -164,7 +164,8 @@
         "currentIntegration": "Integrazione contabile",
         "selectedAction": "Selezionata",
         "reconnectRequired": "È necessario riconnettersi",
-        "settingsTitle": "Impostazioni di {{title}}"
+        "settingsTitle": "Impostazioni di {{title}}",
+        "title": "Integrazioni contabili"
       },
       "modules": {
         "tabs": {
@@ -761,7 +762,8 @@
             "info": "Per informazione",
             "warning": "Avviso"
           },
-          "title": "Richiede attenzione"
+          "title": "Richiede attenzione",
+          "description": "Ciò che blocca o limita la sincronizzazione in questo momento, a partire dal più urgente, ognuno con il passaggio che lo risolve."
         },
         "clients": {
           "columns": {
@@ -803,7 +805,9 @@
           "syncFinished": "Sincronizzazione completata per {{client}}.",
           "syncing": "Sincronizzazione…",
           "syncTrackingFailed": "La sincronizzazione è stata avviata, ma questa pagina non ha potuto seguirla fino al completamento. Aggiorna per vedere il risultato più recente.",
-          "syncWorkerUnavailable": "La sincronizzazione è in coda, ma al momento nulla sta elaborando la coda in background. Verrà eseguita quando il worker tornerà attivo; se resta bloccata, riavvia il servizio temporal-worker."
+          "syncWorkerUnavailable": "La sincronizzazione è in coda, ma al momento nulla sta elaborando la coda in background. Verrà eseguita quando il worker tornerà attivo; se resta bloccata, riavvia il servizio temporal-worker.",
+          "title": "Clienti associati",
+          "description": "I clienti che si sincronizzano con Microsoft Entra e l'esito della loro ultima sincronizzazione. Sincronizza subito un cliente, visualizza in anteprima le modifiche o scollegalo."
         },
         "connection": {
           "changeAction": "Modifica connessione",
@@ -815,7 +819,9 @@
           "rotate": "Ruota credenziale",
           "validate": "Prova connessione",
           "validated": "La connessione funziona.",
-          "validating": "Prova in corso…"
+          "validating": "Prova in corso…",
+          "detailsDescription": "Come AlgaPSA raggiunge Microsoft e a quale tenant è collegato.",
+          "permissionsDescription": "Cosa può leggere questa connessione in Microsoft e cosa non può mai modificare."
         },
         "errors": {
           "loadFailed": "Questa schermata non è stata caricata, quindi ciò che mostra potrebbe essere incompleto.",
@@ -852,7 +858,9 @@
             "all": "Tutte le esecuzioni",
             "manual": "Manuali",
             "scheduled": "Pianificate"
-          }
+          },
+          "title": "Cronologia sincronizzazioni",
+          "description": "Ogni esecuzione della sincronizzazione e cosa ha modificato. Filtra l'elenco ed esportalo in CSV."
         },
         "lastRun": {
           "columns": {
@@ -893,7 +901,8 @@
             "unknown": "Ultima esecuzione {{time}}."
           },
           "title": "Ultima sincronizzazione",
-          "unavailable": "Non è stato possibile leggere la cronologia delle esecuzioni."
+          "unavailable": "Non è stato possibile leggere la cronologia delle esecuzioni.",
+          "description": "Cosa ha fatto l'ultima sincronizzazione per ogni cliente: contatti creati, collegati, modificati e resi inattivi."
         },
         "lead": "{{clients}} clienti abbinati · connesso tramite {{method}}",
         "overwrites": {
@@ -901,7 +910,8 @@
           "inactivateOff": "Gli account Microsoft disabilitati vengono lasciati invariati.",
           "inactivateOn": "Gli account Microsoft disabilitati vengono contrassegnati come inattivi.",
           "none": "Non viene sovrascritto nulla.",
-          "title": "Sovrascritture consentite"
+          "title": "Sovrascritture consentite",
+          "description": "I campi dei contatti che una sincronizzazione può sostituire con i valori di Microsoft. Puoi modificarli nella scheda Regole sui campi."
         },
         "schedule": {
           "cadence": {
@@ -930,7 +940,8 @@
           "saveFailed": "Non è stato possibile salvare la pianificazione.",
           "saved": "Pianificazione salvata.",
           "savedPending": "Impostazione salvata. La pianificazione si aggiornerà alla prossima riconciliazione del worker.",
-          "title": "Sincronizzazione automatica"
+          "title": "Sincronizzazione automatica",
+          "overviewDescription": "Se tutti i clienti associati vengono sincronizzati in modo pianificato e con quale frequenza. Puoi modificarlo nella scheda Sincronizzazione e pianificazione."
         },
         "sideRail": {
           "runs": "Viene eseguito {{cadence}}",
@@ -963,7 +974,7 @@
         "empty": "Conferma prima un'associazione tenant-client; non c'è ancora nulla da pilotare.",
         "errors": {
           "loadMappings": "Impossibile caricare i client associati.",
-          "preflightFailed": "Non è stato possibile completare l'anteprima.",
+          "preflightFailed": "Non è stato possibile completare l'anteprima. Esegui la diagnostica per verificare la connessione a Entra.",
           "syncFailed": "Non è stato possibile avviare la sincronizzazione."
         },
         "gateNote": "Sincronizza prima un client. Gli altri si sbloccano quando la sua esecuzione termina.",
@@ -1252,7 +1263,8 @@
             "coManagedSeat": "Riconciliazione postazione co-gestita",
             "pendingLinkPromotion": "Promozione in sospeso del collegamento contatto"
           }
-        }
+        },
+        "description": "Utenti Microsoft che la sincronizzazione non è riuscita ad associare con certezza a un solo contatto. Collega ciascuno a un contatto esistente, creane uno nuovo o ignoralo."
       },
       "settings": {
         "actions": {
@@ -1445,7 +1457,8 @@
           "empty": "Nessun tenant è attualmente contrassegnato come saltato.",
           "noPrimaryDomain": "Nessun dominio primario",
           "remap": "Rimappa",
-          "title": "Tenant saltati"
+          "title": "Tenant saltati",
+          "description": "Tenant Microsoft che hai scelto di non associare a un cliente. Restano fuori da ogni sincronizzazione finché non li rimappi."
         },
         "status": {
           "connectionHealth": "Integrità connessione",
@@ -1909,7 +1922,8 @@
             "sameClient": "Scegli un cliente di destinazione diverso.",
             "alreadyMappedSibling": "Questo cliente è già mappato a questa directory."
           }
-        }
+        },
+        "clientRowDescription": "Scegli quali utenti e gruppi di questa directory appartengono a questo cliente e come viene gestito il loro accesso al portale."
       }
     },
     "google": {
@@ -2630,7 +2644,6 @@
           "capabilitiesHelp": "Only enabled capabilities can bind to this Microsoft app."
         },
         "empty": {
-          "createButton": "Crea profilo Microsoft",
           "descriptionCe": "Crea una registrazione app Microsoft per la posta Outlook.",
           "descriptionEe": "Crea prima un profilo con nome, poi collegalo esplicitamente a MSP SSO, e-mail Outlook, sincronizzazione del calendario e Teams.",
           "title": "Nessun profilo Microsoft ancora"
@@ -2686,7 +2699,7 @@
           "setDefault": "Imposta come predefinito",
           "storedSecret": "Secret memorizzato",
           "teamsAppIdUri": "Application ID URI Teams",
-          "tenantIdLabel": "ID tenant Microsoft:",
+          "tenantIdLabel": "ID tenant Microsoft",
           "updating": "Aggiornamento…",
           "enabledCapabilities": "Enabled capabilities",
           "noEnabledCapabilities": "No enabled capabilities"
@@ -3785,7 +3798,7 @@
           "devices": "Dispositivi",
           "devicesDescription": "Sincronizza i dispositivi Datto come asset Alga per i siti con la sincronizzazione automatica attiva.",
           "alerts": "Avvisi",
-          "alertsDescription": "Gli avvisi vengono recuperati secondo la pianificazione configurata in Automazione degli avvisi, più in basso. Usa «Sincronizza avvisi» per recuperare subito gli avvisi aperti.",
+          "alertsDescription": "Gli avvisi vengono recuperati secondo la pianificazione configurata in «Polling degli avvisi», più in basso. Usa «Sincronizza avvisi» per recuperare subito gli avvisi aperti.",
           "webhooks": "Webhook (percorso rapido opzionale)",
           "webhooksDescription": "Il polling è il percorso garantito. Per ricevere gli avvisi in pochi secondi, aggiungi un’azione di risposta webhook alle policy di monitoraggio Datto usando l’URL, l’intestazione personalizzata e il modello del corpo qui sotto.",
           "assetActions": "Azioni sugli asset",
@@ -5473,7 +5486,8 @@
         "configure": "Configura integrazione",
         "selectedAction": "Selezionata",
         "currentIntegration": "Integrazione telefonia",
-        "changeIntegration": "Scegli un’altra"
+        "changeIntegration": "Scegli un’altra",
+        "title": "Fornitori di telefonia"
       },
       "providers": {
         "teamsPhone": {
@@ -5501,7 +5515,7 @@
           "missingScopes": "Concedi gli scope Zoom Phone richiesti.",
           "requestFailed": "Richiesta non riuscita. Riprova.",
           "permission": "È necessario il permesso di gestire le impostazioni di sistema.",
-          "heading": "Zoom Phone · OAuth da server a server"
+          "connectionDescription": "L'app OAuth da server a server che collega AlgaPSA al tuo account Zoom, e se le chiamate e i messaggi vocali associati creano ticket."
         },
         "threecx": {
           "label": "3CX",
@@ -5533,7 +5547,8 @@
             "lastChecked": "Ultimo controllo",
             "notConnectedHint": "Collega l'API del centralino qui sopra per usare questa funzione.",
             "usersBlocked": "Il ruolo dell'app API di 3CX non può leggere gli utenti. Concedigli i diritti necessari in 3CX Admin Console > Integrations > API > (app) > Role.",
-            "contactsBlocked": "Il ruolo dell'app API di 3CX non può gestire i contatti. Concedigli i diritti necessari in 3CX Admin Console > Integrations > API > (app) > Role."
+            "contactsBlocked": "Il ruolo dell'app API di 3CX non può gestire i contatti. Concedigli i diritti necessari in 3CX Admin Console > Integrations > API > (app) > Role.",
+            "description": "Collega AlgaPSA alle API di controllo chiamate e di configurazione di 3CX. Il pop-up chiamata, la chiamata con un clic, l'importazione della cronologia chiamate e la sincronizzazione della rubrica richiedono questa connessione."
           },
           "extensions": {
             "title": "Interni",
@@ -5545,7 +5560,8 @@
             "pbxUser": "Utente del centralino",
             "algaUser": "Utente AlgaPSA",
             "unmapped": "Non associato",
-            "auto": "associato tramite e-mail"
+            "auto": "associato tramite e-mail",
+            "description": "Associa ogni interno 3CX a un utente AlgaPSA, così le chiamate su quell'interno vengono mostrate a quell'utente e registrate per lui. Quando possibile, gli interni vengono associati tramite l'email."
           },
           "cdr": {
             "title": "Importazione dello storico chiamate",
@@ -5583,7 +5599,8 @@
             "email": "E-mail",
             "number": "Numero di telefono",
             "cancel": "Annulla",
-            "save": "Crea contatto"
+            "save": "Crea contatto",
+            "description": "Contatti aggiunti dal client 3CX che non hanno ancora un cliente o un'email. Scegli un cliente, completa il contatto o ignoralo."
           }
         },
         "yeastar": {
@@ -5606,7 +5623,8 @@
             "lastChecked": "Ultimo controllo",
             "notConnectedHint": "Collega l'API del centralino qui sopra per usare questa funzione.",
             "unreachable": "AlgaPSA non ha raggiunto l’indirizzo del centralino. Le chiamate continuano a essere registrate dal webhook, ma registrazioni, associazione degli interni e click-to-call richiedono che i nostri server raggiungano il centralino.",
-            "refused": "Il centralino ha rifiutato queste credenziali. Controlla il Client ID e il Client Secret dell’applicazione API."
+            "refused": "Il centralino ha rifiutato queste credenziali. Controlla il Client ID e il Client Secret dell’applicazione API.",
+            "description": "Collega AlgaPSA al tuo centralino Yeastar. Le registrazioni, l'elenco degli interni e la chiamata con un clic richiedono questa connessione."
           },
           "webhook": {
             "title": "Invio eventi via webhook",
@@ -5618,7 +5636,8 @@
             "notVerified": "Non ancora verificato",
             "verifiedAt": "Verificato",
             "awaiting": "In attesa del primo evento firmato dal centralino.",
-            "callStatusMonitor": "Le schede in tempo reale richiedono «Call Status Monitor» attivo sui trunk del centralino. Senza quello le chiamate vengono registrate alla fine, ma nessuno vede la scheda della chiamata in arrivo."
+            "callStatusMonitor": "Le schede in tempo reale richiedono «Call Status Monitor» attivo sui trunk del centralino. Senza quello le chiamate vengono registrate alla fine, ma nessuno vede la scheda della chiamata in arrivo.",
+            "description": "Permette al centralino di avvisare AlgaPSA quando una chiamata squilla e quando termina, così le chiamate vengono registrate e il tecnico vede chi chiama."
           },
           "extensions": {
             "title": "Interni",
@@ -5630,7 +5649,8 @@
             "pbxUser": "Utente del centralino",
             "algaUser": "Utente AlgaPSA",
             "unmapped": "Non associato",
-            "auto": "associato tramite e-mail"
+            "auto": "associato tramite e-mail",
+            "description": "Associa ogni interno Yeastar a un utente AlgaPSA, così le chiamate su quell'interno vengono mostrate a quell'utente e registrate per lui."
           }
         }
       },
@@ -6113,6 +6133,10 @@
           "remote_refused": "Salesbuildr non ha accettato il valore di AlgaPSA.",
           "close_gate": "AlgaPSA non ha potuto contrassegnare l’opportunità come vinta.",
           "changed_again": "L’opportunità è cambiata dopo la visualizzazione o la decisione. Controlla i valori e scegli di nuovo."
+        },
+        "itemDescriptions": {
+          "progress": "A che punto è l'opportunità su ciascun lato.",
+          "value": "Quanto vale l'opportunità su ciascun lato."
         }
       },
       "closeRefusals": {
@@ -6123,6 +6147,11 @@
         "title": "Opportunità da Salesbuildr",
         "nextAction": "Controllare l’opportunità da Salesbuildr"
       }
+    },
+    "setup": {
+      "configure": "Configura",
+      "overview": "Panoramica",
+      "connection": "Connessione"
     }
   },
   "errors": {
