@@ -97,7 +97,7 @@ const primaryOperations = {
   updateContractAssignment: ['update', 'PUT', 'updateContractAssignment', 200, { is_active: false }],
   updateContractTemplateLine: ['update', 'PUT', 'updateContractTemplateLine', 200, { custom_rate: 1500 }],
   updatePlanService: ['update', 'PUT', 'updatePlanService', 200, { custom_rate: 1500 }],
-  upsertFixedPlanConfig: ['create', 'PUT', 'upsertFixedPlanConfig', 200, { base_rate: 1500 }],
+  upsertFixedPlanConfig: ['update', 'PUT', 'upsertFixedPlanConfig', 200, { base_rate: 1500 }],
 } as const satisfies Record<string, OperationCase>;
 
 const operations = {

@@ -162,3 +162,90 @@ The HTTP tests supply verified key context at the authentication boundary and ex
 - `npm test -w @alga-psa/billing -- --maxWorkers=2 billingMspActionBoundary contractAuthorization authorizeMembershipWrite contractLineServiceMembershipActions contractLineServiceActions.templateNonFixed contractLineClientScope upsertBucketConfiguration.successContract bucketPool prepaidBlock contractLinePresetCopy.semiannualBoundary` passed 131 tests.
 - The billing build and the billing source, billing tooling and server typechecks passed. The billing typechecks used a 10000 MiB heap and the server typecheck used a 14000 MiB heap.
 - The isolated production Turbopack rebuild passed with a private tmpfs over the tenant secrets path and four build workers. It compiled in 7.8 minutes, generated all 78 static pages and wrote the build ID and app route manifest. The host secret permissions and ownership stayed intact. Port `3000` remained closed throughout verification.
+
+### Fixed-configuration authorization repair
+
+The REST fixed-configuration PUT requires `billing:update`. `ContractLineService.upsertFixedPlanConfig` requires an existing Fixed line, and `ContractLineFixedConfig.upsert` updates its `contract_lines` row. This supersedes the create mapping recorded in the initial implementation. The alias and exported route delegate to the same guarded operation.
+
+`contractLineService.routes.integration.test.ts` runs six cases for each of the two controller names and the exported PUT. The request fixture supplies verified API-key context. The database holds the effective user, role assignments and principal grants. The CE fixture supplies the acting principal's EE service user type at lookup. The real context intersection and line write run on isolated PostgreSQL.
+
+| Caller | Response | Stored base rate, proration and alignment |
+| --- | --- | --- |
+| Create-only owner | 403 | 12500, false, start |
+| Update-only owner | 200 | 17000, true, prorated |
+| Effective user has update, principal has create | 403 | 12500, false, start |
+| Effective user has create, principal has update | 403 | 12500, false, start |
+| Both identities have update | 200 | 17000, true, prorated |
+| Owner without billing grants | 403 | 12500, false, start |
+
+The original mapping failed 9 of the 18 cases. It returned 200 to the create-only owner and 403 to the update-only and jointly authorized callers through all three entry points. The repaired mapping passed all 18 cases.
+
+### Findings and review checks for the repair
+
+The numbered findings below follow the original order in `source-findings.md`. The portal matrix is `billingPortalDenialMatrix.integration.test.ts`. It names each tested export and runs it against tenant-matched client Admin and Finance roles. The Admin role has client billing read, create and update. The Finance role has client billing read. Both identities belong to the fixture client. The suite uses actual action exports and database-backed RBAC. Write cases compare entire tenant-scoped rows, including existing relationships and defaults, around each denied call.
+
+| # | Finding | Regression evidence to inspect |
+| --- | --- | --- |
+| 1 | Custom contract-line creation | Portal matrix `createCustomContractLine`; `contractActionsMspAuthorization.integration.test.ts` case “protects custom line creation and presets before any rows are written” also verifies a create-only MSP can create and copy lines. |
+| 2 | Service-level rates | Portal matrix `updateContractLineService`; `contractLineServiceMembershipAuthz.integration.test.ts` also exercises line ownership, membership updates, template and live rate storage, and rollback. |
+| 3 | Tenant-wide contract line enumeration | Portal matrix `getContractLines`, `getContractLineById` and fixed-config and association readers; “blocks portal users from reading lines and all five tenant-wide reports” in the MSP action suite verifies an MSP service reader. |
+| 4 | Portal caller changing a line rate | Portal matrix `updateContractLine` with persisted custom-rate snapshot and “lets an update-only MSP save fixed configuration and a labor cost rate”; the membership integration suite preserves the MSP update-only line control. Prepare Human Review should demonstrate this against the repaired revision. |
+| 5 | Billing cycle update | Portal matrix `updateBillingCycle` and all cycle and invoice operations; the MSP action suite's “keeps the client billing calendar and recurring periods intact on a portal denial” verifies a successful MSP cadence update. |
+| 6 | Contract revenue disclosure | Portal matrix `getContractRevenueReport` and four sibling reports; the MSP action suite verifies eligible internal access through the existing catalog checks. |
+| 7 | Employee cost-rate disclosure | Portal matrix `listCostRates` checks the refusal and verifies a read-only MSP can see the seeded internal employee and rate history. `costRateActions.test.ts` retains the no-model-call checks. |
+| 8 | Employee cost-rate writes | Portal matrix `upsertCostRate`, `deleteCostRate` and `checkCostRateWorkedTimeImpact` checks the existing refusal contracts and snapshots the seeded rate for both writes. |
+| 9 | REST service update | `apiBillingContractLineAuthorization.test.ts` cases for `updatePlanService`, its alias and service PUT route; the restricted-context MSP action suite checks unchanged services and configurations. |
+| 10 | REST bulk delete | REST authorization cases for `bulkDeletePlans`, its alias and both bulk route methods; the restricted-context MSP action suite snapshots affected lines. |
+| 11 | REST bulk service removal | REST authorization cases for `bulkRemoveServicesFromPlan`, its alias and both bulk route methods; the restricted-context MSP action suite snapshots memberships. `apiContractLineBulkBody.test.ts` covers positive body and query handling. |
+| 12 | Configuration create versus update | Portal matrix for usage, hourly, bucket and user-type rates; the membership integration suite checks both grant directions and a rolled-back earlier batch addition when a mixed-state operation lacks update. |
+| 13 | REST contract collection | REST authorization cases for `listContracts` and the exported contract collection GET. |
+| 14 | REST line create and sibling mutations | REST authorization cases for CRUD, activation, assignment, copy and template operations. The route integration suite verifies stored authorized changes, and the MSP action suite verifies representative denial snapshots. |
+| 15 | REST controller-wide boundary | REST authorization factory and route completeness cases cover 59 factories and aliases and 54 method exports in 31 modules. The 18 fixed-config persistence cases verify the corrected permission with real RBAC and the real service. |
+| 16 | Document template save and activation | Portal matrix for all seven template actions with seeded tenant default and client override. The MSP action suite verifies an MSP role with generic billing grants is denied and a role with billing settings can read. Document preview suites exercise the sales-order grant. See [release notes](RELEASE_NOTES.md). |
+| 17 | Acting principal intersection | REST authorization cases run effective-user, acting-principal and jointly granted variants. The fixed-config regression checks both directions on stored data. `apiBillingSiblingPrincipalIntersection.test.ts` exercises the five sibling handlers. The pre-existing contract helper and asset-audit checks are pinned in the original evidence above. |
+
+Send the repaired revision to human review. For the current HTML guide, prioritize the fixed-config PUT and the portal database matrix. Use an MSP update-only key and a create-only key against the same initial fixed line and check the response and stored values after each call. Show the two one-sided delegation refusals, plus the successful delegated case. For finding 4, verify a line rate edit saves and survives reload for a permitted MSP, then verify an owning client Admin cannot change the same rate. Include billing cycle settings, template defaults and the applicable sales-order preview grant in the review. The prior guide and recording under `/home/alga/review/790e7a35-5daf-44ff-aae4-1a9daa22428e` show the earlier revision. This round uses in-process action and route execution. Live login, browser workflows and end-to-end key issuance remain for Prepare Human Review.
+
+### Repeat the offline checks
+
+Run the server Vitest commands from `server/`. For the database lane, use a disposable name beginning with `test_billing_repair_` in `TEST_DB_NAME`, `DB_NAME_SERVER` and `DB_NAME`. Point `DB_HOST` at `127.0.0.1` and `DB_PORT` and `TEST_DB_PORT` at `5432`. Use the workspace PostgreSQL admin and app credentials from the local secret files. The harness clones or migrates its isolated schema. For the separate opt-in lane, point both `CONTRACT_LINE_SAVE_DB_*` and `HOUR_BLOCK_DB_*` connection settings at a migrated disposable database and set `CONTRACT_LINE_SAVE_DB_TESTS=1 HOUR_BLOCK_DB_TESTS=1`.
+
+```sh
+../node_modules/.bin/vitest run --coverage.enabled=false --project node --no-file-parallelism contractLineService.routes -t 'authorization and persistence'
+../node_modules/.bin/vitest run --coverage.enabled=false --project node --no-file-parallelism billingPortalDenialMatrix contractActionsMspAuthorization contractLineServiceMembershipAuthz contractLineServiceConfigurationIdentity templateBucketPoolRoundTrip contractLineService.routes bucketPoolActions.integration bucketUsageReport.integration client-owned-contracts-resource-semantics
+../node_modules/.bin/vitest run --config vitest.workspace-db.config.ts contractLineSaveAction.authz.db contractLineSave.db prepaidBlockConfigActions.db prepaidBlockWizardSubmission.db quickAddContractSave.db prepaidBlockTemplateClone.db
+SKIP_DB_TESTS=1 ../node_modules/.bin/vitest run --coverage.enabled=false --project node --no-file-parallelism apiBillingContractLineAuthorization apiBillingSiblingPrincipalIntersection apiContractLineBulkBody apiAssetAuditController costRateActions contractWizardResume.clientOwnedDraft controllerPermissionCatalog.contract permissionCoverage.contract middleware.apiKeyAuth apiContextPermission
+```
+
+Run the package suite and build checks from the repo root.
+
+```sh
+npm test -w @alga-psa/billing -- --maxWorkers=2 billingMspActionBoundary contractAuthorization authorizeMembershipWrite contractPricingScheduleActions contractAssociation.clientCadence contractLineAction.protectedHistory contractLineUpdate.clientCadenceFrequency contractLinePresetCadenceOwner contractLinePresetCopy.semiannualBoundary contractLineServiceActions.templateNonFixed contractLineServiceMembershipActions contractLineClientScope contractLineMappingDetailedProjection upsertBucketConfiguration.successContract documentTemplateActions draftContractForResume templateCadenceOwnerRoundTrip hourBlockManualExpire hourBlockInvoiceDate rateReview bucketPool prepaidBlock
+npm run build -w @alga-psa/billing
+NODE_OPTIONS=--max-old-space-size=10000 npm run typecheck -w @alga-psa/billing
+NODE_OPTIONS=--max-old-space-size=14000 npm run typecheck -w server
+NEXT_DIST_DIR=.next-billing-repair NEXT_BUILD_CPUS=4 NODE_OPTIONS=--max-old-space-size=10000 NEXT_TELEMETRY_DISABLED=1 npm run build:turbo -w server
+git diff --check
+git diff --cached --check
+```
+
+Run the Turbopack command as the workspace user inside a private mount namespace with an empty tmpfs mounted over `/home/alga/alga-psa/secrets/tenants`. The namespace isolates build-time file discovery from the owner-only secrets path. The production output directory is separate from the workspace supervisor's build store.
+
+### Repair verification results
+
+| Lane | Result |
+| --- | --- |
+| Fixed-config focused PostgreSQL run | Original mapping produced 9 failures and 9 passes. Repaired mapping passed all 18. The name filter skipped the 9 pre-existing route tests in each focused run. All 27 passed in the full integration lane. |
+| Affected integration and resource contracts | 421 passed across 9 files, zero skipped. The portal matrix accounts for 304 tests, including both portal roles against 68 read and 82 write exports. It matches the exports of all 21 guarded families, including aliases. The other suites include ownership, configuration identity, membership, bucket pools, reports and the actual route handlers. |
+| Opt-in PostgreSQL | 70 passed across 6 files, zero skipped. The initial run had 62 passes and 8 failures in `contractLineSave.db.test.ts`, whose auth scaffold omitted tenant and user type. The fixture now supplies a tenant-matched internal user. All original atomic-save and rollback assertions passed on retry. |
+| REST authorization, middleware and contracts | 236 passed across 10 files, zero skipped in the selected lane. Includes all 59 controller factories and aliases, 54 HTTP exports, and the five sibling principal-intersection handlers. |
+| Focused billing actions and contracts | 334 passed across 34 files, zero skipped. Includes the source-level guard and portal import contracts, bypass assertions, and document-template preview tests. |
+| Billing package build and typecheck | Passed both tsup build stages and the source and tooling typechecks at a 10000 MiB Node heap. |
+| Server typecheck | Passed at a 14000 MiB Node heap. The first server and billing typecheck attempts were stopped while the production build held most available memory. The recorded results are from fresh runs. |
+| Isolated server production build | Turbopack exited 0, compiled in 7.7 minutes, generated 78 static pages, and wrote the production build ID and route manifests. Next skipped its inline type validation per repository config. Warnings covered dynamic filesystem tracing and the middleware convention. |
+
+The full lanes account for 1,061 passing tests. The smaller focused runs overlap the full lanes. The first fixed-config attempt recorded 3 passes, 15 failures and 9 filtered cases. Nine of those failures were from the CE user-type fixture rejecting service rows. The corrected baseline run in the table isolates the permission regression. During portal fixture construction, two runs skipped all cases at setup due to an invalid template status column and an incomplete invoice-period linkage. A separate run passed 294 cases and exposed eight cost-rate refusal shape mismatches in the new assertions and two rate-tier timestamp errors in the MSP controls. The final portal run includes the corrected assertions and populated invoice linkage.
+
+The portal suite initially exposed a service-rate-tier success-path schema mismatch on PostgreSQL timestamps. The tier model reached by an authorized caller expects string timestamps and receives `Date` values in this runner. The matrix verifies portal denial and unchanged stored tiers. The update-only controls demonstrate successful fixed configuration and labor cost-rate saves.
+
+The server was already serving readiness HTTP 200 when the repair started, and the board reported the dev-server live on readback. The container's start time remained `2026-12-28T02:50:30Z` and the workspace source timer remained inactive. This work did not change the application, timer, or board service state. The prior review guide and recording were left in place.

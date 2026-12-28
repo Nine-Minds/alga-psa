@@ -389,7 +389,7 @@ export class ApiContractLineController {
    * PUT /api/v2/contract-lines/{id}/fixed-config - Update fixed plan configuration
    */
   upsertFixedPlanConfig() {
-    return this.guarded('create', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+    return this.guarded('update', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const data = await req.json();
       const requestContext = requireRequestContext(req);
