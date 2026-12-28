@@ -2419,7 +2419,11 @@
       "selectionNotThisClient": "Jeden z wybranych profili rozliczeniowych nie należy do tego klienta.",
       "ignoredPaymentTerm": "Pominięto nieznany termin płatności „{{value}}”.",
       "invalidPaymentTerms": "Wybierz jeden z wymienionych terminów płatności.",
-      "invalidPaymentMethod": "Wybierz jedną z wymienionych metod płatności."
+      "invalidPaymentMethod": "Wybierz jedną z wymienionych metod płatności.",
+      "invalidBillToLocation": "Lokalizacja rozliczeniowa nie należy do tego klienta.",
+      "invalidBillingContact": "Kontakt rozliczeniowy nie należy do tego klienta.",
+      "invalidInvoiceTemplate": "Ten szablon faktury nie istnieje.",
+      "defaultCannotBeUnset": "Klient musi zawsze mieć domyślny profil rozliczeniowy. Zamiast tego ustaw inny profil jako domyślny."
     },
     "clientMerge": {
       "blocked": "Nie można ukończyć tego scalenia.",

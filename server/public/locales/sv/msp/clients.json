@@ -2394,7 +2394,11 @@
       "selectionNotThisClient": "En av de valda faktureringsprofilerna tillhör inte kunden.",
       "ignoredPaymentTerm": "Det okända betalningsvillkoret ”{{value}}” ignorerades.",
       "invalidPaymentTerms": "Välj ett av de listade betalningsvillkoren.",
-      "invalidPaymentMethod": "Välj en av de listade betalningsmetoderna."
+      "invalidPaymentMethod": "Välj en av de listade betalningsmetoderna.",
+      "invalidBillToLocation": "Faktureringsplatsen tillhör inte kunden.",
+      "invalidBillingContact": "Faktureringskontakten tillhör inte kunden.",
+      "invalidInvoiceTemplate": "Fakturamallen finns inte.",
+      "defaultCannotBeUnset": "En kund måste alltid ha en standardfaktureringsprofil. Ange en annan profil som standard i stället."
     },
     "clientMerge": {
       "blocked": "Den här sammanslagningen kan inte genomföras.",

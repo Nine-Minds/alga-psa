@@ -1,23 +1,25 @@
 'use server'
 
-import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { Knex } from 'knex';
 import { algapayTables, createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { listClientBillingProfiles } from '@alga-psa/shared/billingClients/billingProfiles';
 import {
-  ensureClientDefaultBillingProfile,
-  listClientBillingProfiles,
-} from '@alga-psa/shared/billingClients/billingProfiles';
+  BILLING_PROFILE_SETTINGS_FIELDS,
+  BillingProfileRuleError,
+  createBillingProfile,
+  deleteBillingProfile,
+  updateBillingProfile,
+  type ClientBillingProfileSettingsInput,
+} from '@alga-psa/shared/billingClients/billingProfileMutations';
 import {
   resolveEffectiveBillingIdentity,
   type EffectiveBillingIdentity,
 } from '@alga-psa/shared/billingClients/billingProfileSettings';
-import { removeInvoiceCopyRecipientsForProfile } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import type { PaymentTerm } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { listPaymentTerms, findPaymentTerm, resolveTenantDefaultPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { isMissingPaymentRelation, listPaymentMethods, PAYMENT_METHODS_TABLE } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import {
-  isPreferredPaymentMethod,
   normalizePreferredPaymentMethod,
   type PreferredPaymentMethod,
 } from '@alga-psa/shared/billingClients/paymentPreferences';
@@ -43,6 +45,8 @@ import { headers } from 'next/headers';
  * actions guard that invariant rather than assuming it.
  */
 
+export type { ClientBillingProfileSettingsInput } from '@alga-psa/shared/billingClients/billingProfileMutations';
+
 export type ClientBillingProfileActionError = ActionMessageError | ActionPermissionError;
 
 export interface ClientBillingProfile {
@@ -57,6 +61,12 @@ export interface ClientBillingProfile {
 }
 
 function billingProfileActionErrorFrom(error: unknown): ClientBillingProfileActionError | null {
+  // The rule codes are the translation keys; the message is the English fallback.
+  if (error instanceof BillingProfileRuleError) {
+    return error.references.length > 0
+      ? actionError(error.message, `msp/clients:errors.billingProfile.${error.code}`, { references: error.references.join(', ') })
+      : actionError(error.message, `msp/clients:errors.billingProfile.${error.code}`);
+  }
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
       return permissionError(error.message);
@@ -85,37 +95,6 @@ const assertCanRead = (user: any) =>
 
 const assertCanUpdate = (user: any) =>
   assertMspPermission(user, 'client', 'update', 'Permission denied: Cannot manage billing profiles');
-
-/**
- * Tables that hold a reference to a billing profile, and the column that holds
- * it. Used both to decide whether a profile may be deleted (F041) and to give
- * the user a reason rather than a constraint error.
- */
-const PROFILE_REFERENCE_SOURCES: Array<{ table: string; column: string; label: string }> = [
-  { table: 'invoice_charges', column: 'billing_profile_id', label: 'invoice charges' },
-  { table: 'client_contracts', column: 'billing_profile_id', label: 'contracts' },
-  { table: 'contract_lines', column: 'billing_profile_id', label: 'contract lines' },
-  { table: 'client_locations', column: 'default_billing_profile_id', label: 'locations' },
-  { table: 'tickets', column: 'billing_profile_id', label: 'tickets' },
-  { table: 'projects', column: 'billing_profile_id', label: 'projects' },
-];
-
-async function referencesToProfile(
-  trx: Knex.Transaction,
-  tenant: string,
-  billingProfileId: string,
-): Promise<string[]> {
-  const db = tenantDb(trx, tenant);
-  const found: string[] = [];
-  for (const source of PROFILE_REFERENCE_SOURCES) {
-    const row = await db
-      .table(source.table)
-      .where({ [source.column]: billingProfileId })
-      .first(trx.raw('1 as present'));
-    if (row) found.push(source.label);
-  }
-  return found;
-}
 
 /**
  * The client's billing profiles, default first.
@@ -200,243 +179,87 @@ export const setClientAutopay = withAuth(async (user, { tenant }, input: { clien
   return true;
 });
 
+/** Shared shape of the profile writes: permission, one transaction, expected refusals as values. */
+async function runProfileWrite<T>(
+  user: any,
+  write: (trx: Knex.Transaction) => Promise<T>,
+): Promise<T | ClientBillingProfileActionError> {
+  try {
+    await assertCanUpdate(user);
+    const { knex } = await createTenantKnex();
+    return await withTransaction(knex, write);
+  } catch (error) {
+    const expected = billingProfileActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+}
+
 export const createClientBillingProfile = withAuth(async (
   user,
   { tenant },
   input: { clientId: string; name: string },
-): Promise<ClientBillingProfile | ClientBillingProfileActionError> => {
-  const name = input.name?.trim();
-  if (!name) {
-    return actionError('A billing profile needs a name.', 'msp/clients:errors.billingProfile.nameRequired');
-  }
-
-  try {
-    await assertCanUpdate(user);
-    const { knex } = await createTenantKnex();
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      // The first profile a client holds must be the default, or the database
-      // guard rejects the commit.
-      await ensureClientDefaultBillingProfile(trx, tenant, input.clientId);
-
-      const [created] = await tenantDb(trx, tenant)
-        .table('client_billing_profiles')
-        .insert(
-          {
-            tenant,
-            client_id: input.clientId,
-            name,
-            is_default: false,
-            is_system_managed_default: false,
-            is_active: true,
-            created_by: user.user_id,
-            updated_by: user.user_id,
-          },
-          ['billing_profile_id', 'client_id', 'name', 'is_default', 'is_active', 'is_system_managed_default'],
-        );
-      return created as ClientBillingProfile;
-    });
-  } catch (error) {
-    const expected = billingProfileActionErrorFrom(error);
-    if (expected) return expected;
-    throw error;
-  }
-});
+): Promise<ClientBillingProfile | ClientBillingProfileActionError> =>
+  runProfileWrite(user, (trx) =>
+    createBillingProfile(trx, tenant, { ...input, actorUserId: user.user_id })));
 
 export const renameClientBillingProfile = withAuth(async (
   user,
   { tenant },
-  input: { billingProfileId: string; name: string },
-): Promise<{ success: true } | ClientBillingProfileActionError> => {
-  const name = input.name?.trim();
-  if (!name) {
-    return actionError('A billing profile needs a name.', 'msp/clients:errors.billingProfile.nameRequired');
-  }
-
-  try {
-    await assertCanUpdate(user);
-    const { knex } = await createTenantKnex();
-    await withTransaction(knex, async (trx: Knex.Transaction) => {
-      await tenantDb(trx, tenant)
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billingProfileId })
-        .update({
-          name,
-          // A renamed profile is no longer the one the system named.
-          is_system_managed_default: false,
-          updated_by: user.user_id,
-          updated_at: knex.fn.now(),
-        });
+  input: { clientId: string; billingProfileId: string; name: string },
+): Promise<{ success: true } | ClientBillingProfileActionError> =>
+  runProfileWrite(user, async (trx) => {
+    await updateBillingProfile(trx, tenant, {
+      clientId: input.clientId,
+      billingProfileId: input.billingProfileId,
+      name: input.name ?? '',
+      actorUserId: user.user_id,
     });
-    return { success: true };
-  } catch (error) {
-    const expected = billingProfileActionErrorFrom(error);
-    if (expected) return expected;
-    throw error;
-  }
-});
+    return { success: true as const };
+  }));
 
-/**
- * Move the client's default to another profile (F039).
- *
- * Both writes happen in one transaction: the F002 guard is deferred to COMMIT
- * precisely so an atomic switch is expressible, while a committed
- * zero-default state stays unreachable.
- */
+/** Move the client's default to another profile (F039). */
 export const setDefaultClientBillingProfile = withAuth(async (
   user,
   { tenant },
   input: { clientId: string; billingProfileId: string },
-): Promise<{ success: true } | ClientBillingProfileActionError> => {
-  try {
-    await assertCanUpdate(user);
-    const { knex } = await createTenantKnex();
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const db = tenantDb(trx, tenant);
-      const target = await db
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billingProfileId, client_id: input.clientId })
-        .first('is_active');
-      if (!target) {
-        return actionError('That billing profile does not belong to this client.', 'msp/clients:errors.billingProfile.notThisClient');
-      }
-      if (!target.is_active) {
-        return actionError('An archived billing profile cannot be made the default.', 'msp/clients:errors.billingProfile.archivedCannotBeDefault');
-      }
+): Promise<{ success: true } | ClientBillingProfileActionError> =>
+  runProfileWrite(user, async (trx) => {
+    await updateBillingProfile(trx, tenant, { ...input, isDefault: true, actorUserId: user.user_id });
+    return { success: true as const };
+  }));
 
-      await db
-        .table('client_billing_profiles')
-        .where({ client_id: input.clientId })
-        .whereNot({ billing_profile_id: input.billingProfileId })
-        .update({ is_default: false, updated_by: user.user_id, updated_at: knex.fn.now() });
-      await db
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billingProfileId })
-        .update({ is_default: true, updated_by: user.user_id, updated_at: knex.fn.now() });
-
-      return { success: true as const };
-    });
-  } catch (error) {
-    const expected = billingProfileActionErrorFrom(error);
-    if (expected) return expected;
-    throw error;
-  }
-});
-
-/**
- * Archiving removes a profile from pickers without touching history (F038).
- * The default may not be archived (F040): it is where attribution terminates,
- * so archiving it would leave charges pointing at a profile no one can see.
- */
+/** Archiving removes a profile from pickers without touching history (F038). */
 export const archiveClientBillingProfile = withAuth(async (
   user,
   { tenant },
-  input: { billingProfileId: string },
-): Promise<{ success: true } | ClientBillingProfileActionError> => {
-  try {
-    await assertCanUpdate(user);
-    const { knex } = await createTenantKnex();
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const db = tenantDb(trx, tenant);
-      const profile = await db
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billingProfileId })
-        .first('is_default');
-      if (!profile) {
-        return actionError('That billing profile no longer exists.', 'msp/clients:errors.billingProfile.notFound');
-      }
-      if (profile.is_default) {
-        return actionError(
-          'The default billing profile cannot be archived. Make another profile the default first.',
-          'msp/clients:errors.billingProfile.defaultCannotArchive',
-        );
-      }
-
-      await db
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billingProfileId })
-        .update({ is_active: false, updated_by: user.user_id, updated_at: knex.fn.now() });
-      return { success: true as const };
-    });
-  } catch (error) {
-    const expected = billingProfileActionErrorFrom(error);
-    if (expected) return expected;
-    throw error;
-  }
-});
+  input: { clientId: string; billingProfileId: string },
+): Promise<{ success: true } | ClientBillingProfileActionError> =>
+  runProfileWrite(user, async (trx) => {
+    await updateBillingProfile(trx, tenant, { ...input, isActive: false, actorUserId: user.user_id });
+    return { success: true as const };
+  }));
 
 export const unarchiveClientBillingProfile = withAuth(async (
   user,
   { tenant },
-  input: { billingProfileId: string },
-): Promise<{ success: true } | ClientBillingProfileActionError> => {
-  try {
-    await assertCanUpdate(user);
-    const { knex } = await createTenantKnex();
-    await withTransaction(knex, async (trx: Knex.Transaction) => {
-      await tenantDb(trx, tenant)
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billingProfileId })
-        .update({ is_active: true, updated_by: user.user_id, updated_at: knex.fn.now() });
-    });
-    return { success: true };
-  } catch (error) {
-    const expected = billingProfileActionErrorFrom(error);
-    if (expected) return expected;
-    throw error;
-  }
-});
+  input: { clientId: string; billingProfileId: string },
+): Promise<{ success: true } | ClientBillingProfileActionError> =>
+  runProfileWrite(user, async (trx) => {
+    await updateBillingProfile(trx, tenant, { ...input, isActive: true, actorUserId: user.user_id });
+    return { success: true as const };
+  }));
 
-/**
- * Deletion is only for profiles nothing points at (F041). Once a charge has
- * been attributed to a profile, deleting it would erase the attribution rather
- * than retire the profile — so the user is offered archiving instead.
- */
+/** Only for profiles nothing points at (F041); the refusal names what does. */
 export const deleteClientBillingProfile = withAuth(async (
   user,
   { tenant },
-  input: { billingProfileId: string },
-): Promise<{ success: true } | ClientBillingProfileActionError> => {
-  try {
-    await assertCanUpdate(user);
-    const { knex } = await createTenantKnex();
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const db = tenantDb(trx, tenant);
-      const profile = await db
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billingProfileId })
-        .first('is_default');
-      if (!profile) {
-        return actionError('That billing profile no longer exists.', 'msp/clients:errors.billingProfile.notFound');
-      }
-      if (profile.is_default) {
-        return actionError(
-          'The default billing profile cannot be deleted. Make another profile the default first.',
-          'msp/clients:errors.billingProfile.defaultCannotDelete',
-        );
-      }
-
-      const references = await referencesToProfile(trx, tenant, input.billingProfileId);
-      if (references.length > 0) {
-        return actionError(
-          `This billing profile is used by ${references.join(', ')}. Archive it instead — deleting it would erase how those charges were attributed.`,
-          'msp/clients:errors.billingProfile.inUse',
-          { references: references.join(', ') },
-        );
-      }
-
-      await removeInvoiceCopyRecipientsForProfile(trx, tenant, input.billingProfileId);
-      await db
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billingProfileId })
-        .del();
-      return { success: true as const };
-    });
-  } catch (error) {
-    const expected = billingProfileActionErrorFrom(error);
-    if (expected) return expected;
-    throw error;
-  }
-});
+  input: { clientId: string; billingProfileId: string },
+): Promise<{ success: true } | ClientBillingProfileActionError> =>
+  runProfileWrite(user, async (trx) => {
+    await deleteBillingProfile(trx, tenant, input);
+    return { success: true as const };
+  }));
 
 type ProfileAssignmentTarget =
   | { kind: 'contract'; clientContractId: string }
@@ -581,59 +404,6 @@ export const assignBillingProfile = withAuth(async (
   }
 });
 
-/**
- * The phase-2 bill-to, tax, PO, and delivery settings a profile may carry
- * (F080–F088, F129).
- *
- * Every field is nullable and NULL means "inherit from the client" (F087) — so
- * clearing a field is a real operation, not a no-op, and the editor sends
- * explicit nulls.
- *
- * `billing_profile_id` is **not** part of the tax *region* chain and never
- * becomes one (F089, decision D9): region follows delivery, and a profile's
- * bill-to jurisdiction is not where the work happened.
- */
-export interface ClientBillingProfileSettingsInput {
-  bills_separately?: boolean;
-  bill_to_name?: string | null;
-  bill_to_location_id?: string | null;
-  billing_contact_id?: string | null;
-  billing_email?: string | null;
-  is_tax_exempt?: boolean | null;
-  tax_exemption_certificate?: string | null;
-  tax_id_number?: string | null;
-  po_number?: string | null;
-  po_required?: boolean | null;
-  invoice_delivery_method?: string | null;
-  invoice_template_id?: string | null;
-  billing_cycle?: string | null;
-  /** One of PAYMENT_TERMS; null inherits the client's terms. */
-  payment_terms?: string | null;
-  /** One of PREFERRED_PAYMENT_METHODS; null inherits the client's method. */
-  preferred_payment_method?: string | null;
-  /** True: invoices on this profile carry no copies, not even the client's list. */
-  no_invoice_copies?: boolean;
-}
-
-const SETTINGS_FIELDS: Array<keyof ClientBillingProfileSettingsInput> = [
-  'bills_separately',
-  'bill_to_name',
-  'bill_to_location_id',
-  'billing_contact_id',
-  'billing_email',
-  'is_tax_exempt',
-  'tax_exemption_certificate',
-  'tax_id_number',
-  'po_number',
-  'po_required',
-  'invoice_delivery_method',
-  'invoice_template_id',
-  'billing_cycle',
-  'payment_terms',
-  'preferred_payment_method',
-  'no_invoice_copies',
-];
-
 /** The client-level values a profile falls back to for its select fields. */
 export interface ClientBillingProfileInheritedValues {
   paymentTerms: string | null;
@@ -691,7 +461,7 @@ export const getClientBillingProfileSettings = withAuth(async (
       const row = await tenantDb(trx, tenant)
         .table('client_billing_profiles')
         .where({ billing_profile_id: input.billingProfileId, client_id: input.clientId })
-        .first(...SETTINGS_FIELDS);
+        .first(...BILLING_PROFILE_SETTINGS_FIELDS);
       if (!row) {
         return actionError('That billing profile does not belong to this client.', 'msp/clients:errors.billingProfile.notThisClient');
       }
@@ -734,78 +504,11 @@ export const updateClientBillingProfileSettings = withAuth(async (
     billingProfileId: string;
     settings: ClientBillingProfileSettingsInput;
   },
-): Promise<{ success: true } | ClientBillingProfileActionError> => {
-  try {
-    await assertCanUpdate(user);
-    const { knex } = await createTenantKnex();
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const db = tenantDb(trx, tenant);
-      const profile = await db
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billingProfileId, client_id: input.clientId })
-        .first('billing_profile_id', 'payment_terms');
-      if (!profile) {
-        return actionError('That billing profile does not belong to this client.', 'msp/clients:errors.billingProfile.notThisClient');
-      }
-
-      // Only fields the caller actually sent are written; an omitted field is
-      // left alone, while an explicit null clears it back to inheriting.
-      const update: Record<string, unknown> = {};
-      for (const field of SETTINGS_FIELDS) {
-        if (field in input.settings) {
-          update[field] = input.settings[field] ?? null;
-        }
-      }
-      if (Object.keys(update).length === 0) {
-        return { success: true as const };
-      }
-
-      // Both drive billing behaviour (due date, whether an invoice offers
-      // online payment), so only known keys are accepted. Null still clears
-      // the field back to inheriting.
-      try {
-        await assertPaymentTermAssignment(trx, tenant, update.payment_terms, profile.payment_terms);
-        if (update.payment_terms === '') update.payment_terms = null;
-      } catch (error) {
-        if (!(error instanceof InvalidPaymentTermError)) throw error;
-        return actionError(
-          'Choose one of the listed payment terms.',
-          'msp/clients:errors.billingProfile.invalidPaymentTerms',
-        );
-      }
-      if (
-        update.preferred_payment_method != null &&
-        !isPreferredPaymentMethod(update.preferred_payment_method)
-      ) {
-        return actionError(
-          'Choose one of the listed payment methods.',
-          'msp/clients:errors.billingProfile.invalidPaymentMethod',
-        );
-      }
-
-      // bills_separately is the phase-2 gate and is never nullable.
-      if ('bills_separately' in update) {
-        update.bills_separately = Boolean(update.bills_separately);
-      }
-      if ('no_invoice_copies' in update) {
-        update.no_invoice_copies = Boolean(update.no_invoice_copies);
-      }
-
-      update.updated_by = user.user_id;
-      update.updated_at = knex.fn.now();
-
-      await db
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billingProfileId })
-        .update(update);
-      return { success: true as const };
-    });
-  } catch (error) {
-    const expected = billingProfileActionErrorFrom(error);
-    if (expected) return expected;
-    throw error;
-  }
-});
+): Promise<{ success: true } | ClientBillingProfileActionError> =>
+  runProfileWrite(user, async (trx) => {
+    await updateBillingProfile(trx, tenant, { ...input, actorUserId: user.user_id });
+    return { success: true as const };
+  }));
 
 /** The saved card a billing profile would be charged with, for display only. */
 export interface ClientBillingProfileCardOnFile {

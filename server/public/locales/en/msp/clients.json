@@ -2403,7 +2403,11 @@
       "selectionNotThisClient": "One of the selected billing profiles does not belong to this client.",
       "ignoredPaymentTerm": "Ignored unknown payment term “{{value}}”.",
       "invalidPaymentTerms": "Choose one of the listed payment terms.",
-      "invalidPaymentMethod": "Choose one of the listed payment methods."
+      "invalidPaymentMethod": "Choose one of the listed payment methods.",
+      "invalidBillToLocation": "The bill-to location does not belong to this client.",
+      "invalidBillingContact": "The billing contact does not belong to this client.",
+      "invalidInvoiceTemplate": "That invoice template does not exist.",
+      "defaultCannotBeUnset": "A client must always have a default billing profile. Make another profile the default instead."
     },
     "clientMerge": {
       "blocked": "This merge cannot be completed.",

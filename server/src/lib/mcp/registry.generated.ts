@@ -17707,7 +17707,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients/{id}/billing-profiles",
     "displayName": "List client billing profiles",
     "summary": "List client billing profiles",
-    "description": "Lists every billing profile of the client, including inactive ones: default profile first, then by name. billing_profile_id is the value used on invoices, contract lines, tickets and assets. Nullable settings mean \"inherit from the client\".",
+    "description": "Lists every billing profile of the client, including inactive ones: default profile first, then by name. billing_profile_id is the value used on invoices, contract lines, tickets and assets. Nullable settings mean \"inherit from the client\". Without the billing read permission the billing settings are left out; id, name, default, active and bills_separately are always returned.",
     "tags": [
       "Clients"
     ],
@@ -17745,12 +17745,191 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "post-_api_v1_clients_id_billingprofiles",
+    "method": "post",
+    "path": "/api/v1/clients/{id}/billing-profiles",
+    "displayName": "Create a client billing profile",
+    "summary": "Create a client billing profile",
+    "description": "Creates a billing profile, optionally with all its billing settings in the same call. Use one profile per site, facility or legal entity that needs its own invoice, and set bills_separately to true: only profiles with bills_separately get their own invoice, all other charges go to the invoice of the client default profile. Then point contract lines at the returned billing_profile_id. The new profile is active and is not the default. Omitted or null settings are inherited from the client. Billing settings also need the billing update permission.",
+    "tags": [
+      "Clients"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID from clients.client_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID from clients.client_id."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "bills_separately": {
+          "type": "boolean",
+          "description": "True: this profile gets its own invoice. False (the default): its charges are billed on the invoice of the client default profile."
+        },
+        "bill_to_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "bill_to_location_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "A location of this client. Null clears it."
+        },
+        "billing_contact_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "A contact of this client. Null inherits from the client."
+        },
+        "billing_email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "email",
+          "description": "Null inherits from the client."
+        },
+        "is_tax_exempt": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "tax_exemption_certificate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "tax_id_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "po_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "po_required": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "invoice_delivery_method": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "email",
+            "mail",
+            "portal",
+            null
+          ]
+        },
+        "invoice_template_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "An invoice template of the tenant. Null inherits from the client."
+        },
+        "billing_cycle": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "weekly",
+            "bi-weekly",
+            "monthly",
+            "quarterly",
+            "semi-annually",
+            "annually",
+            null
+          ]
+        },
+        "payment_terms": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A built-in term such as net_30, or the UUID of a tenant payment term. Null inherits from the client."
+        },
+        "preferred_payment_method": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "credit_card",
+            "bank_transfer",
+            "check",
+            null
+          ]
+        },
+        "no_invoice_copies": {
+          "type": "boolean",
+          "description": "True: invoices of this profile go only to their main recipient."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/ClientBillingProfile"
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
     "id": "get-_api_v1_clients_id_billingprofiles_profileid",
     "method": "get",
     "path": "/api/v1/clients/{id}/billing-profiles/{profileId}",
     "displayName": "Get a client billing profile",
     "summary": "Get a client billing profile",
-    "description": "Returns one billing profile of the client. billing_profile_id is the value used on invoices, contract lines, tickets and assets. A profile that belongs to another client returns 404, the same as an unknown one.",
+    "description": "Returns one billing profile of the client. billing_profile_id is the value used on invoices, contract lines, tickets and assets. A profile that belongs to another client returns 404, the same as an unknown one. Without the billing read permission the billing settings are left out.",
     "tags": [
       "Clients"
     ],
@@ -17794,6 +17973,432 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "data"
       ]
     }
+  },
+  {
+    "id": "put-_api_v1_clients_id_billingprofiles_profileid",
+    "method": "put",
+    "path": "/api/v1/clients/{id}/billing-profiles/{profileId}",
+    "displayName": "Update a client billing profile (alias of PATCH)",
+    "summary": "Update a client billing profile (alias of PATCH)",
+    "description": "Renames the profile, changes its billing settings, makes it the default (is_default true), archives it (is_active false) or restores it (is_active true), in any combination. PUT behaves exactly like PATCH and does not replace the whole profile. An omitted field is left untouched; null goes back to inheriting from the client. An unknown field is refused. Only profiles with bills_separately get their own invoice. Billing settings also need the billing update permission.",
+    "tags": [
+      "Clients"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID from clients.client_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID from clients.client_id."
+        }
+      },
+      {
+        "name": "profileId",
+        "in": "path",
+        "required": true,
+        "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "bills_separately": {
+          "type": "boolean",
+          "description": "True: this profile gets its own invoice. False (the default): its charges are billed on the invoice of the client default profile."
+        },
+        "bill_to_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "bill_to_location_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "A location of this client. Null clears it."
+        },
+        "billing_contact_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "A contact of this client. Null inherits from the client."
+        },
+        "billing_email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "email",
+          "description": "Null inherits from the client."
+        },
+        "is_tax_exempt": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "tax_exemption_certificate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "tax_id_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "po_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "po_required": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "invoice_delivery_method": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "email",
+            "mail",
+            "portal",
+            null
+          ]
+        },
+        "invoice_template_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "An invoice template of the tenant. Null inherits from the client."
+        },
+        "billing_cycle": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "weekly",
+            "bi-weekly",
+            "monthly",
+            "quarterly",
+            "semi-annually",
+            "annually",
+            null
+          ]
+        },
+        "payment_terms": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A built-in term such as net_30, or the UUID of a tenant payment term. Null inherits from the client."
+        },
+        "preferred_payment_method": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "credit_card",
+            "bank_transfer",
+            "check",
+            null
+          ]
+        },
+        "no_invoice_copies": {
+          "type": "boolean",
+          "description": "True: invoices of this profile go only to their main recipient."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "is_default": {
+          "type": "boolean",
+          "description": "Only true is accepted: it makes this the client default profile and takes the flag from the previous one. False is refused, because a client always has one default."
+        },
+        "is_active": {
+          "type": "boolean",
+          "description": "False archives the profile, true restores it. The default profile cannot be archived."
+        }
+      },
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/ClientBillingProfile"
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "patch-_api_v1_clients_id_billingprofiles_profileid",
+    "method": "patch",
+    "path": "/api/v1/clients/{id}/billing-profiles/{profileId}",
+    "displayName": "Update a client billing profile",
+    "summary": "Update a client billing profile",
+    "description": "Renames the profile, changes its billing settings, makes it the default (is_default true), archives it (is_active false) or restores it (is_active true), in any combination. An omitted field is left untouched; null goes back to inheriting from the client. An unknown field is refused. Only profiles with bills_separately get their own invoice. Billing settings also need the billing update permission.",
+    "tags": [
+      "Clients"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID from clients.client_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID from clients.client_id."
+        }
+      },
+      {
+        "name": "profileId",
+        "in": "path",
+        "required": true,
+        "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "bills_separately": {
+          "type": "boolean",
+          "description": "True: this profile gets its own invoice. False (the default): its charges are billed on the invoice of the client default profile."
+        },
+        "bill_to_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "bill_to_location_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "A location of this client. Null clears it."
+        },
+        "billing_contact_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "A contact of this client. Null inherits from the client."
+        },
+        "billing_email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "email",
+          "description": "Null inherits from the client."
+        },
+        "is_tax_exempt": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "tax_exemption_certificate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "tax_id_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "po_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "po_required": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "invoice_delivery_method": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "email",
+            "mail",
+            "portal",
+            null
+          ]
+        },
+        "invoice_template_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "An invoice template of the tenant. Null inherits from the client."
+        },
+        "billing_cycle": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "weekly",
+            "bi-weekly",
+            "monthly",
+            "quarterly",
+            "semi-annually",
+            "annually",
+            null
+          ]
+        },
+        "payment_terms": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A built-in term such as net_30, or the UUID of a tenant payment term. Null inherits from the client."
+        },
+        "preferred_payment_method": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "credit_card",
+            "bank_transfer",
+            "check",
+            null
+          ]
+        },
+        "no_invoice_copies": {
+          "type": "boolean",
+          "description": "True: invoices of this profile go only to their main recipient."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "is_default": {
+          "type": "boolean",
+          "description": "Only true is accepted: it makes this the client default profile and takes the flag from the previous one. False is refused, because a client always has one default."
+        },
+        "is_active": {
+          "type": "boolean",
+          "description": "False archives the profile, true restores it. The default profile cannot be archived."
+        }
+      },
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/ClientBillingProfile"
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "delete-_api_v1_clients_id_billingprofiles_profileid",
+    "method": "delete",
+    "path": "/api/v1/clients/{id}/billing-profiles/{profileId}",
+    "displayName": "Delete an unused client billing profile",
+    "summary": "Delete an unused client billing profile",
+    "description": "Deletes a billing profile that nothing uses. A profile used by invoices, contracts, contract lines, locations, tickets, projects or assets is refused with 409 and error.details.references lists what uses it; archive it instead with PATCH and is_active false. The default profile cannot be deleted.",
+    "tags": [
+      "Clients"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID from clients.client_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID from clients.client_id."
+        }
+      },
+      {
+        "name": "profileId",
+        "in": "path",
+        "required": true,
+        "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+        }
+      }
+    ]
   },
   {
     "id": "get-_api_v1_clients_id_contactgroups",

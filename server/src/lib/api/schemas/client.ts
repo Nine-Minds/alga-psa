@@ -7,6 +7,7 @@
  */
 
 import { INVOICE_COPY_RECIPIENT_LIMIT } from '@alga-psa/shared/billingClients/invoiceCopyRecipientRules';
+import { PREFERRED_PAYMENT_METHODS } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { z } from 'zod';
 import { normalizeLocale } from '@alga-psa/core/i18n/config';
@@ -361,23 +362,11 @@ export const setBillingProfileContactsSchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
-// Billing profiles (read-only)
+// Billing profiles
 // ---------------------------------------------------------------------------
 
-/**
- * A client billing profile as stored. Settings that are nullable mean
- * "inherit from the client", so null is returned as null, not resolved.
- * `*_name` fields are display names for the matching `*_id`; null when the id is unset.
- * `client_name` is deliberately omitted: the profile is read under /clients/{id}.
- */
-export const clientBillingProfileResponseSchema = z.object({
-  billing_profile_id: uuidSchema,
-  client_id: uuidSchema,
-  name: z.string(),
-  is_default: z.boolean(),
-  is_system_managed_default: z.boolean(),
-  is_active: z.boolean(),
-  bills_separately: z.boolean(),
+/** Billing settings of a profile that need `billing:read`; left out of the response without it. */
+const billingProfileSettingsResponseShape = z.object({
   bill_to_name: z.string().nullable(),
   bill_to_location_id: uuidSchema.nullable(),
   bill_to_location_name: z.string().nullable(),
@@ -395,12 +384,75 @@ export const clientBillingProfileResponseSchema = z.object({
   billing_cycle: z.string().nullable(),
   payment_terms: z.string().nullable(),
   preferred_payment_method: z.string().nullable(),
-  no_invoice_copies: z.boolean(),
+  no_invoice_copies: z.boolean()
+}).partial().shape;
+
+export const BILLING_PROFILE_PERMISSIONED_FIELDS = Object.keys(billingProfileSettingsResponseShape) as Array<
+  keyof typeof billingProfileSettingsResponseShape
+>;
+
+/**
+ * A client billing profile as stored. Settings that are nullable mean
+ * "inherit from the client", so null is returned as null, not resolved.
+ * `*_name` fields are display names for the matching `*_id`; null when the id is unset.
+ * `client_name` is deliberately omitted: the profile is read under /clients/{id}.
+ */
+export const clientBillingProfileResponseSchema = z.object({
+  billing_profile_id: uuidSchema,
+  client_id: uuidSchema,
+  name: z.string(),
+  is_default: z.boolean(),
+  is_system_managed_default: z.boolean(),
+  is_active: z.boolean(),
+  bills_separately: z.boolean(),
+  ...billingProfileSettingsResponseShape,
   created_at: z.string().nullable(),
   updated_at: z.string().nullable()
 });
 
 export type ClientBillingProfileResponse = z.infer<typeof clientBillingProfileResponseSchema>;
+
+const inheritableText = z.string().trim().min(1).nullable().optional();
+
+/** Writable profile settings. Omitted is untouched; null goes back to inheriting from the client. */
+const billingProfileSettingsBody = z.object({
+  bills_separately: z.boolean().optional(),
+  bill_to_name: inheritableText,
+  bill_to_location_id: uuidSchema.nullable().optional(),
+  billing_contact_id: uuidSchema.nullable().optional(),
+  billing_email: emailFieldSchema.nullable().optional(),
+  is_tax_exempt: z.boolean().nullable().optional(),
+  tax_exemption_certificate: inheritableText,
+  tax_id_number: inheritableText,
+  po_number: inheritableText,
+  po_required: z.boolean().nullable().optional(),
+  invoice_delivery_method: z.enum(['email', 'mail', 'portal']).nullable().optional(),
+  invoice_template_id: uuidSchema.nullable().optional(),
+  billing_cycle: z.enum(['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually']).nullable().optional(),
+  // The shared rules check the term against the tenant's list and keep a stored legacy value valid.
+  payment_terms: storedPaymentTermSchema,
+  preferred_payment_method: z.enum(PREFERRED_PAYMENT_METHODS).nullable().optional(),
+  no_invoice_copies: z.boolean().optional()
+});
+
+// Strict: a mistyped setting must be refused, not reported as saved.
+export const createClientBillingProfileSchema = billingProfileSettingsBody.extend({
+  name: z.string().trim().min(1, 'A billing profile needs a name')
+}).strict();
+
+export const updateClientBillingProfileObjectSchema = billingProfileSettingsBody.extend({
+  name: z.string().trim().min(1, 'A billing profile needs a name').optional(),
+  is_default: z.boolean().optional(),
+  is_active: z.boolean().optional()
+}).strict();
+
+export const updateClientBillingProfileSchema = updateClientBillingProfileObjectSchema.refine(
+  (body) => Object.values(body).some((value) => value !== undefined),
+  { message: 'Send at least one field to change' }
+);
+
+export type CreateClientBillingProfileData = z.infer<typeof createClientBillingProfileSchema>;
+export type UpdateClientBillingProfileData = z.infer<typeof updateClientBillingProfileSchema>;
 
 // ---------------------------------------------------------------------------
 // Invoice copy recipients

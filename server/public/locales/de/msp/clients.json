@@ -2403,7 +2403,11 @@
       "selectionNotThisClient": "Eines der ausgewählten Abrechnungsprofile gehört nicht zu diesem Kunden.",
       "ignoredPaymentTerm": "Die unbekannte Zahlungsbedingung „{{value}}“ wurde ignoriert.",
       "invalidPaymentTerms": "Wählen Sie eine der aufgeführten Zahlungsbedingungen.",
-      "invalidPaymentMethod": "Wählen Sie eine der aufgeführten Zahlungsmethoden."
+      "invalidPaymentMethod": "Wählen Sie eine der aufgeführten Zahlungsmethoden.",
+      "invalidBillToLocation": "Der Rechnungsstandort gehört nicht zu diesem Kunden.",
+      "invalidBillingContact": "Der Rechnungskontakt gehört nicht zu diesem Kunden.",
+      "invalidInvoiceTemplate": "Diese Rechnungsvorlage existiert nicht.",
+      "defaultCannotBeUnset": "Ein Kunde muss immer ein Standard-Abrechnungsprofil haben. Legen Sie stattdessen ein anderes Profil als Standard fest."
     },
     "clientMerge": {
       "blocked": "Diese Zusammenführung kann nicht abgeschlossen werden.",

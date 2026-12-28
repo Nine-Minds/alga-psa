@@ -13865,24 +13865,6 @@
           "is_system_managed_default",
           "is_active",
           "bills_separately",
-          "bill_to_name",
-          "bill_to_location_id",
-          "bill_to_location_name",
-          "billing_contact_id",
-          "billing_contact_name",
-          "billing_email",
-          "is_tax_exempt",
-          "tax_exemption_certificate",
-          "tax_id_number",
-          "po_number",
-          "po_required",
-          "invoice_delivery_method",
-          "invoice_template_id",
-          "invoice_template_name",
-          "billing_cycle",
-          "payment_terms",
-          "preferred_payment_method",
-          "no_invoice_copies",
           "created_at",
           "updated_at"
         ]
@@ -13919,6 +13901,289 @@
         "required": [
           "data"
         ]
+      },
+      "ClientBillingProfileCreateRequest": {
+        "type": "object",
+        "properties": {
+          "bills_separately": {
+            "type": "boolean",
+            "description": "True: this profile gets its own invoice. False (the default): its charges are billed on the invoice of the client default profile."
+          },
+          "bill_to_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "bill_to_location_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A location of this client. Null clears it."
+          },
+          "billing_contact_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A contact of this client. Null inherits from the client."
+          },
+          "billing_email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email",
+            "description": "Null inherits from the client."
+          },
+          "is_tax_exempt": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "tax_exemption_certificate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "tax_id_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "po_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "po_required": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "invoice_delivery_method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "email",
+              "mail",
+              "portal",
+              null
+            ]
+          },
+          "invoice_template_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "An invoice template of the tenant. Null inherits from the client."
+          },
+          "billing_cycle": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "weekly",
+              "bi-weekly",
+              "monthly",
+              "quarterly",
+              "semi-annually",
+              "annually",
+              null
+            ]
+          },
+          "payment_terms": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A built-in term such as net_30, or the UUID of a tenant payment term. Null inherits from the client."
+          },
+          "preferred_payment_method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "credit_card",
+              "bank_transfer",
+              "check",
+              null
+            ]
+          },
+          "no_invoice_copies": {
+            "type": "boolean",
+            "description": "True: invoices of this profile go only to their main recipient."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "ClientBillingProfileUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "bills_separately": {
+            "type": "boolean",
+            "description": "True: this profile gets its own invoice. False (the default): its charges are billed on the invoice of the client default profile."
+          },
+          "bill_to_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "bill_to_location_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A location of this client. Null clears it."
+          },
+          "billing_contact_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A contact of this client. Null inherits from the client."
+          },
+          "billing_email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email",
+            "description": "Null inherits from the client."
+          },
+          "is_tax_exempt": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "tax_exemption_certificate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "tax_id_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "po_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "po_required": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "invoice_delivery_method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "email",
+              "mail",
+              "portal",
+              null
+            ]
+          },
+          "invoice_template_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "An invoice template of the tenant. Null inherits from the client."
+          },
+          "billing_cycle": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "weekly",
+              "bi-weekly",
+              "monthly",
+              "quarterly",
+              "semi-annually",
+              "annually",
+              null
+            ]
+          },
+          "payment_terms": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A built-in term such as net_30, or the UUID of a tenant payment term. Null inherits from the client."
+          },
+          "preferred_payment_method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "credit_card",
+              "bank_transfer",
+              "check",
+              null
+            ]
+          },
+          "no_invoice_copies": {
+            "type": "boolean",
+            "description": "True: invoices of this profile go only to their main recipient."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "Only true is accepted: it makes this the client default profile and takes the flag from the previous one. False is refused, because a client always has one default."
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "False archives the profile, true restores it. The default profile cannot be archived."
+          }
+        },
+        "additionalProperties": false
       },
       "ContactGroupClientParams": {
         "type": "object",
@@ -64214,7 +64479,7 @@
     "/api/v1/clients/{id}/billing-profiles": {
       "get": {
         "summary": "List client billing profiles",
-        "description": "Lists every billing profile of the client, including inactive ones: default profile first, then by name. billing_profile_id is the value used on invoices, contract lines, tickets and assets. Nullable settings mean \"inherit from the client\".",
+        "description": "Lists every billing profile of the client, including inactive ones: default profile first, then by name. billing_profile_id is the value used on invoices, contract lines, tickets and assets. Nullable settings mean \"inherit from the client\". Without the billing read permission the billing settings are left out; id, name, default, active and bills_separately are always returned.",
         "tags": [
           "Clients"
         ],
@@ -64307,12 +64572,118 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Create a client billing profile",
+        "description": "Creates a billing profile, optionally with all its billing settings in the same call. Use one profile per site, facility or legal entity that needs its own invoice, and set bills_separately to true: only profiles with bills_separately get their own invoice, all other charges go to the invoice of the client default profile. Then point contract lines at the returned billing_profile_id. The new profile is active and is not the default. Omitted or null settings are inherited from the client. Billing settings also need the billing update permission.",
+        "tags": [
+          "Clients"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "client",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientBillingProfileCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Billing profile created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, unknown or invalid field, or a location, contact, template or payment term that this client cannot use.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied: client update, plus billing update when the body contains a billing setting.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client not found, or not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected billing profile failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/clients/{id}/billing-profiles/{profileId}": {
       "get": {
         "summary": "Get a client billing profile",
-        "description": "Returns one billing profile of the client. billing_profile_id is the value used on invoices, contract lines, tickets and assets. A profile that belongs to another client returns 404, the same as an unknown one.",
+        "description": "Returns one billing profile of the client. billing_profile_id is the value used on invoices, contract lines, tickets and assets. A profile that belongs to another client returns 404, the same as an unknown one. Without the billing read permission the billing settings are left out.",
         "tags": [
           "Clients"
         ],
@@ -64397,6 +64768,370 @@
           },
           "404": {
             "description": "Billing profile not found for this client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected billing profile failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update a client billing profile",
+        "description": "Renames the profile, changes its billing settings, makes it the default (is_default true), archives it (is_active false) or restores it (is_active true), in any combination. An omitted field is left untouched; null goes back to inheriting from the client. An unknown field is refused. Only profiles with bills_separately get their own invoice. Billing settings also need the billing update permission.",
+        "tags": [
+          "Clients"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "client",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+            },
+            "required": true,
+            "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path.",
+            "name": "profileId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientBillingProfileUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Billing profile updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, unknown or invalid field, or a location, contact, template or payment term that this client cannot use.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied: client update, plus billing update when the body contains a billing setting.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Billing profile not found for this client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused by the default rules: the default profile cannot be archived or unset, and an archived profile cannot become the default.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected billing profile failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update a client billing profile (alias of PATCH)",
+        "description": "Renames the profile, changes its billing settings, makes it the default (is_default true), archives it (is_active false) or restores it (is_active true), in any combination. PUT behaves exactly like PATCH and does not replace the whole profile. An omitted field is left untouched; null goes back to inheriting from the client. An unknown field is refused. Only profiles with bills_separately get their own invoice. Billing settings also need the billing update permission.",
+        "tags": [
+          "Clients"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "client",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+            },
+            "required": true,
+            "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path.",
+            "name": "profileId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientBillingProfileUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Billing profile updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, unknown or invalid field, or a location, contact, template or payment term that this client cannot use.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied: client update, plus billing update when the body contains a billing setting.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Billing profile not found for this client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused by the default rules: the default profile cannot be archived or unset, and an archived profile cannot become the default.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected billing profile failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete an unused client billing profile",
+        "description": "Deletes a billing profile that nothing uses. A profile used by invoices, contracts, contract lines, locations, tickets, projects or assets is refused with 409 and error.details.references lists what uses it; archive it instead with PATCH and is_active false. The default profile cannot be deleted.",
+        "tags": [
+          "Clients"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "client",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+            },
+            "required": true,
+            "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path.",
+            "name": "profileId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Billing profile deleted."
+          },
+          "400": {
+            "description": "Invalid client or profile id format.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied for client update.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Billing profile not found for this client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The profile is the default, or it is in use.",
             "content": {
               "application/json": {
                 "schema": {

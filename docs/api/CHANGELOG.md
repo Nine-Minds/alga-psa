@@ -2,6 +2,21 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-28 — Client billing profiles can be managed over REST
+
+**Affected endpoints:** `POST /api/v1/clients/{id}/billing-profiles`, `GET`, `PATCH`, `PUT` and `DELETE /api/v1/clients/{id}/billing-profiles/{profileId}`
+
+**Changes:**
+
+- **Create.** `POST` takes a `name` and, in the same call, any billing setting: `bills_separately`, bill-to name and location, billing contact and email, tax fields, PO fields, delivery method, invoice template, billing cycle, payment terms, preferred payment method and `no_invoice_copies`. Only profiles with `bills_separately` get their own invoice.
+- **Change.** `PATCH` (and `PUT`, which behaves the same) renames, changes settings, archives (`is_active: false`), restores (`is_active: true`) and makes default (`is_default: true`), in any combination. An omitted field is untouched; `null` goes back to inheriting from the client.
+- **Default rules.** A client always has exactly one default profile. Archiving or deleting the default, making an archived profile the default, and `is_default: false` return `409`.
+- **Delete.** Only an unused profile can be deleted. Otherwise the answer is `409` with `error.details.references`; archive the profile instead.
+- **Checks.** Unknown fields return `400`. A location or contact of another client, or a template of another tenant, returns `400`. A profile of another client returns `404`.
+- **Permissions.** Writes need `client:update`. A body with a billing setting also needs `billing:update`, as on the client itself.
+
+**Migration note:** Reading billing profiles without `billing:read` now returns only the id, client, name, default and active flags, `bills_separately` and timestamps. The billing settings are left out, as they already are on the client. Give the API key user `billing:read` to keep them.
+
 ## 2026-12-28 — Vendor bills over REST
 
 **Affected endpoints:** `GET`, `POST /api/v1/inventory/vendor-bills`, `GET /api/v1/inventory/vendor-bills/{billId}`, `POST /api/v1/inventory/vendor-bills/{billId}/status`, `GET /api/v1/inventory/vendor-bills/aging`, `POST /api/v1/inventory/purchase-orders/{poId}/vendor-bills`

@@ -2403,7 +2403,11 @@
       "selectionNotThisClient": "Een van de geselecteerde facturatieprofielen hoort niet bij deze klant.",
       "ignoredPaymentTerm": "De onbekende betalingstermijn ‘{{value}}’ is genegeerd.",
       "invalidPaymentTerms": "Kies een van de vermelde betalingstermijnen.",
-      "invalidPaymentMethod": "Kies een van de vermelde betaalmethoden."
+      "invalidPaymentMethod": "Kies een van de vermelde betaalmethoden.",
+      "invalidBillToLocation": "De factuurlocatie hoort niet bij deze klant.",
+      "invalidBillingContact": "De factuurcontactpersoon hoort niet bij deze klant.",
+      "invalidInvoiceTemplate": "Dat factuursjabloon bestaat niet.",
+      "defaultCannotBeUnset": "Een klant moet altijd een standaard facturatieprofiel hebben. Stel in plaats daarvan een ander profiel in als standaard."
     },
     "clientMerge": {
       "blocked": "Deze samenvoeging kan niet worden voltooid.",

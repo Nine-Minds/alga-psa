@@ -2357,7 +2357,11 @@
       "selectionNotThisClient": "Uno de los perfiles de facturación seleccionados no pertenece a este cliente.",
       "ignoredPaymentTerm": "Se ha ignorado el plazo de pago desconocido «{{value}}».",
       "invalidPaymentTerms": "Elija uno de los plazos de pago de la lista.",
-      "invalidPaymentMethod": "Elija uno de los métodos de pago de la lista."
+      "invalidPaymentMethod": "Elija uno de los métodos de pago de la lista.",
+      "invalidBillToLocation": "La ubicación de facturación no pertenece a este cliente.",
+      "invalidBillingContact": "El contacto de facturación no pertenece a este cliente.",
+      "invalidInvoiceTemplate": "Esa plantilla de factura no existe.",
+      "defaultCannotBeUnset": "Un cliente siempre debe tener un perfil de facturación predeterminado. Establezca otro perfil como predeterminado."
     },
     "clientMerge": {
       "blocked": "Esta fusión no se puede completar.",

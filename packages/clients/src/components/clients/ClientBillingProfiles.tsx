@@ -145,7 +145,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
     }
     const renamed = await run(
       profile.billing_profile_id,
-      () => renameClientBillingProfile({ billingProfileId: profile.billing_profile_id, name }),
+      () => renameClientBillingProfile({ clientId, billingProfileId: profile.billing_profile_id, name }),
       t('clientBillingProfiles.renamed', { defaultValue: 'Billing profile renamed' }),
     );
     if (renamed) setEditingProfileId(null);
@@ -285,6 +285,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                                 profile.billing_profile_id,
                                 () =>
                                   archiveClientBillingProfile({
+                                    clientId,
                                     billingProfileId: profile.billing_profile_id,
                                   }),
                                 t('clientBillingProfiles.archived', { name: profile.name, defaultValue: '"{{name}}" archived' }),
@@ -306,6 +307,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                                 profile.billing_profile_id,
                                 () =>
                                   deleteClientBillingProfile({
+                                    clientId,
                                     billingProfileId: profile.billing_profile_id,
                                   }),
                                 t('clientBillingProfiles.deleted', { name: profile.name, defaultValue: '"{{name}}" deleted' }),
@@ -365,6 +367,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                         profile.billing_profile_id,
                         () =>
                           unarchiveClientBillingProfile({
+                            clientId,
                             billingProfileId: profile.billing_profile_id,
                           }),
                         t('clientBillingProfiles.restored', { name: profile.name, defaultValue: '"{{name}}" restored' }),

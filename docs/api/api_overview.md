@@ -322,6 +322,20 @@ Supply `source_client_id` in the request body. Additional options control per-co
 
 `billing_strategy` decides what happens to moving tickets, projects, assets, and RMM organization mappings that have no billing profile of their own. `source_profile` (the default) stamps them with the source's moved default billing profile; `target_default` leaves them unset so they inherit the target client's default profile.
 
+#### Billing Profiles
+
+A billing profile lets one client be billed as several sites, facilities or legal entities. Every client has exactly one default profile. Only a profile with `bills_separately: true` gets its own invoice; charges of every other profile are billed on the default profile's invoice.
+
+| Method | Path | Purpose |
+|--------|------|-------|
+| `GET` | `/clients/{id}/billing-profiles` | List the client's profiles, archived ones included |
+| `POST` | `/clients/{id}/billing-profiles` | Create a profile, optionally with all its settings |
+| `GET` | `/clients/{id}/billing-profiles/{profileId}` | Read one profile |
+| `PATCH`, `PUT` | `/clients/{id}/billing-profiles/{profileId}` | Rename, change settings, archive, restore or make default; only the sent fields change |
+| `DELETE` | `/clients/{id}/billing-profiles/{profileId}` | Delete an unused profile; `409` lists what uses it |
+
+A `null` setting inherits the client's value. Writes require `client:update`, plus `billing:update` when the body contains a billing setting. Without `billing:read` the billing settings are left out of every response.
+
 #### Billing Profile Contacts
 
 After a merge, a target client may carry multiple billing profiles — one per absorbed source client. Each profile can have dedicated contacts designated as profile managers, who gain visibility into that profile's tickets from the client portal without affecting any other contact's access.

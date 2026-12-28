@@ -2357,7 +2357,11 @@
       "selectionNotThisClient": "L’un des profils de facturation sélectionnés n’appartient pas à ce client.",
       "ignoredPaymentTerm": "La condition de paiement inconnue « {{value}} » a été ignorée.",
       "invalidPaymentTerms": "Choisissez l’une des conditions de paiement proposées.",
-      "invalidPaymentMethod": "Choisissez l’un des modes de paiement proposés."
+      "invalidPaymentMethod": "Choisissez l’un des modes de paiement proposés.",
+      "invalidBillToLocation": "Le site de facturation n’appartient pas à ce client.",
+      "invalidBillingContact": "Le contact de facturation n’appartient pas à ce client.",
+      "invalidInvoiceTemplate": "Ce modèle de facture n’existe pas.",
+      "defaultCannotBeUnset": "Un client doit toujours avoir un profil de facturation par défaut. Définissez plutôt un autre profil par défaut."
     },
     "clientMerge": {
       "blocked": "Cette fusion ne peut pas être effectuée.",
