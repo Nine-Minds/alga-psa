@@ -59,8 +59,12 @@ export function decideDestination(args: {
   let requested: BoundDestination;
   try {
     if (mode === 'local') {
-      const rawUrl = request.localBaseUrl ?? stored?.localBaseUrl;
-      if (!rawUrl?.trim()) return { ok: false, error: 'A controller URL is required for local mode.' };
+      const rawUrl = request.localBaseUrl === undefined ? stored?.localBaseUrl : request.localBaseUrl;
+      if (!rawUrl?.trim()) {
+        return { ok: false, error: stored && !newKey
+          ? DESTINATION_CHANGE_NEEDS_KEY
+          : 'A controller URL is required for local mode.' };
+      }
       const localBaseUrl = normalizeLocalBaseUrl(rawUrl);
       const controllerCa = request.controllerCa === undefined
         ? stored?.controllerCa ?? null

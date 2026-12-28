@@ -209,7 +209,13 @@ export const connectHudu = withHuduSettingsAccess(
       const { knex } = await createTenantKnex(tenant);
       // Whether this connection now points at a DIFFERENT Hudu. Read before the
       // row is written, because the stored base URL is what it is compared to.
-      const { row, instanceChanged } = await withCredentialLock(knex, tenant, async (trx) => {
+      const connection = await withCredentialLock(knex, tenant, async (trx) => {
+        if (!apiKey) {
+          // The probe ran outside the lock. A rotation or disconnect may have
+          // completed since it read the pair we reused.
+          const current = await resolveHuduCredentials(tenant, trx).catch(() => null);
+          if (current?.apiKey !== credentials.apiKey || current.baseUrl !== credentials.baseUrl) return null;
+        }
         const previous = await getHuduIntegration(trx, tenant);
         const previousBaseUrl = previous?.base_url?.trim();
         let instanceChanged = Boolean(previousBaseUrl);
@@ -232,6 +238,10 @@ export const connectHudu = withHuduSettingsAccess(
         });
         return { row, instanceChanged };
       });
+      if (!connection) {
+        return { success: false, error: 'Hudu credentials changed during validation. Retry with the current connection details.' };
+      }
+      const { row, instanceChanged } = connection;
 
       if (instanceChanged) {
         // Cached lists were fetched from the old instance.

@@ -100,3 +100,13 @@ The existing UniFi schema migration suite uses its own throwaway database. It ra
 - The route-scoped production EE Webpack compile succeeded. Its output contains the integrations settings page and Hudu API route. The default full EE Webpack build exceeded the worker’s 8 GiB V8 heap.
 - Translation validation passed across all 11 non-English and pseudo-locales.
 - The address audit found the existing shared and GeoIP classifiers described above. The original source findings compared byte for byte with the board copy.
+
+## Draft recovery
+
+Recovery started from `3fb5cb7ad388f50d3b9e71d0654d547e7a809d58`. All five plan files were committed. The 16 feature definitions and 22 test definitions match board revision 1 apart from completion flags. The source findings match byte for byte.
+
+- F001 and F016, T001. UniFi now distinguishes an omitted controller URL from an explicit clear in `credentials/destinationBinding.ts`. Null, empty, and whitespace-only URLs are rejected before a stored key can be reused. A local credential with a fresh key still requires a valid URL. The destination-binding unit suite exercises each representation.
+- F014, T013 and T020. A Hudu connection probe can finish after another settings action rotates the key and URL. `connectHudu` now compares the reused pair with the current pair inside the tenant credential lock before publishing. The connection action test commits a replacement during the probe and checks that the stale reconnect cannot overwrite either the envelope or the connection row.
+- The saved default production build exceeded the 8 GiB worker heap. The saved 20 GiB retry compiled the full Webpack graph and generated 78 static pages. Its log ends during build-trace collection without a successful exit record. The saved route-scoped compile emitted the integrations settings page and Hudu API route.
+- Recovery passed 1,012 EE regression cases in 61 files, eight cases against the migrated Seattle schema, and all 17 cases in the isolated transport suite. Both ordinary-environment skips ran in the isolated suite. The EE TypeScript check and translation validation passed. The committed range audit found only the existing classifiers and their applicable `LEVERAGE` markers.
+- The application container was stopped. The workspace source timer and source service were stopped after automatic reconciliation recreated the server. Postgres remained available for the migrated-schema tests.

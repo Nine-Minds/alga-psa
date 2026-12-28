@@ -19,6 +19,13 @@ describe('decideDestination: a stored key only goes to the destination it was sa
     expect(decision).toEqual({ ok: false, error: DESTINATION_CHANGE_NEEDS_KEY });
   });
 
+  it.each([null, '', ' '])('rejects an explicit controller URL clear (%j) before reusing the stored key', (localBaseUrl) => {
+    expect(decideDestination({ stored: STORED_LOCAL, request: { mode: 'local', localBaseUrl } }))
+      .toEqual({ ok: false, error: DESTINATION_CHANGE_NEEDS_KEY });
+    expect(decideDestination({ stored: STORED_LOCAL, request: { mode: 'local', localBaseUrl, apiKey: 'fresh' } }))
+      .toEqual({ ok: false, error: 'A controller URL is required for local mode.' });
+  });
+
   it('rejects a mode change without a new key, in both directions', () => {
     expect(decideDestination({ stored: STORED_CLOUD, request: { mode: 'local', localBaseUrl: 'https://10.0.0.9' } })).toEqual({
       ok: false,

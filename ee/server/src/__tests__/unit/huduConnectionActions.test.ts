@@ -260,6 +260,30 @@ describe('T023: connectHudu', () => {
     expect(setTenantSecretMock).not.toHaveBeenCalled();
   });
 
+  it('preserves a replacement committed while a blank-key reconnect is validating', async () => {
+    const { connectHudu } = await importActions();
+    let envelope = ENVELOPE;
+    getTenantSecretMock.mockImplementation(async (_tenant: string, name: string) =>
+      name === 'hudu_credential' ? envelope : undefined
+    );
+    setTenantSecretMock.mockImplementation(async (_tenant: string, _name: string, value: string) => {
+      envelope = value;
+    });
+    const replacement = { baseUrl: 'https://other.example.test', apiKey: 'replacement-fixture-key' };
+    validateConnectionMock.mockImplementationOnce(async () => {
+      expect(await connectHudu(replacement)).toMatchObject({ success: true });
+      return validResult;
+    });
+
+    expect(await connectHudu({ baseUrl: BASE_URL })).toMatchObject({
+      success: false,
+      error: 'Hudu credentials changed during validation. Retry with the current connection details.',
+    });
+    expect(JSON.parse(envelope)).toEqual({ version: 1, ...replacement });
+    expect(setTenantSecretMock).toHaveBeenCalledTimes(1);
+    expect(connectHuduIntegrationMock).toHaveBeenCalledTimes(1);
+  });
+
   it('F033: still requires an api key when none is stored', async () => {
     const { connectHudu } = await importActions();
 
