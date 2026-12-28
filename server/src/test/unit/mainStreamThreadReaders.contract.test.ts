@@ -189,6 +189,13 @@ const CONVERSATION_AWARE_READERS: Allowance[] = [
     reason: 'Counts messages only for conversations the viewer was already resolved to read. Returns no content.',
   },
   {
+    file: 'packages/conversations/src/drafts.ts',
+    scope: 'consumePreparedConversationDraft',
+    reads: 2,
+    guards: 1,
+    reason: 'One tenant-qualified comment and thread join, guarded by the main-stream predicate on the thread.',
+  },
+  {
     file: 'packages/tickets/src/lib/conversations/namedCommentMutationTarget.ts',
     scope: 'resolveNamedCommentMutationTarget',
     reads: 2,

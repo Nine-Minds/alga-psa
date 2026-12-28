@@ -26,4 +26,8 @@ export { recordConversationMessageAttention, type ConversationMessageAttention }
 export {
   listConversationAttention, acknowledgeConversationMessages, setConversationFollowing, setConversationStatus,
 } from './viewerAttention';
+export {
+  consumePreparedConversationDraft, discardConversationDraft, getConversationDraft, publishConversationDraft,
+  registerConversationDraftExtensionField, saveConversationDraft,
+} from './drafts';
 export { reconcileConversationMessageEvents } from './messageWorkflowDelivery';

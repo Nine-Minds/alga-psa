@@ -102,7 +102,7 @@
   {
     "id": "T012",
     "description": "Migrated database: draft save, conflict, discard, late autosave, author isolation, and publish-once with replay and conflicting reuse",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F023",
       "F025",
