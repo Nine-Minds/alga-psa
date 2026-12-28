@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import * as rbac from '@alga-psa/auth/rbac';
+import * as billingDb from '@alga-psa/db';
+import * as authorization from '@alga-psa/billing/lib/billing/contractAuthorization';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { templateAmountSlotKey } from '@alga-psa/shared/billingClients/templateAmounts';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -38,6 +40,8 @@ let admin: IUserWithRoles;
 let finance: IUserWithRoles;
 let mspReader: IUserWithRoles;
 let mspUpdater: IUserWithRoles;
+let mspCreator: IUserWithRoles;
+let mspDeleter: IUserWithRoles;
 
 const withAuth = vi.hoisted(() => <Args extends unknown[], Result>(
   action: (user: IUserWithRoles, context: { tenant: string }, ...args: Args) => Promise<Result>,
@@ -137,6 +141,8 @@ async function seedBillingTargets() {
   finance = await actor('Portal Finance', 'client', ['read'], contactId);
   mspReader = await actor('MSP Read', 'internal', ['read']);
   mspUpdater = await actor('MSP Update', 'internal', ['update']);
+  mspCreator = await actor('MSP Create', 'internal', ['create']);
+  mspDeleter = await actor('MSP Delete', 'internal', ['delete']);
 
   await insert('contracts', {
     contract_id: ids.contract, contract_name: 'Private MSP recurring contract', owner_client_id: clientId,
@@ -583,10 +589,10 @@ describe('billing portal denial matrix', () => {
     expect(admin.clientId).toBe(clientId);
     expect(finance.clientId).toBe(clientId);
     for (const operation of ['read', 'create', 'update']) {
-      expect(await hasPermission(admin, 'billing', operation)).toBe(true);
-      expect(await hasPermission(finance, 'billing', operation)).toBe(operation === 'read');
+      expect(await rbac.hasPermission(admin, 'billing', operation)).toBe(true);
+      expect(await rbac.hasPermission(finance, 'billing', operation)).toBe(operation === 'read');
     }
-    expect(await hasPermission(admin, 'billing', 'delete')).toBe(false);
+    expect(await rbac.hasPermission(admin, 'billing', 'delete')).toBe(false);
   });
 
   describe.each(['Admin', 'Finance'] as const)('client %s', (role) => {
@@ -605,7 +611,7 @@ describe('billing portal denial matrix', () => {
 
   it('lets a read-only MSP see stored billing records and internal labor rates', async () => {
     caller = mspReader;
-    expect(await hasPermission(caller, 'billing', 'update')).toBe(false);
+    expect(await rbac.hasPermission(caller, 'billing', 'update')).toBe(false);
     expect(await readers.getBillingCycle()).toBe('monthly');
     expect(await readers.getContractLineById()).toMatchObject({ contract_line_id: ids.fixed });
     expect(await readers.getContractLinePresetById()).toMatchObject({ preset_id: ids.preset });
@@ -620,10 +626,274 @@ describe('billing portal denial matrix', () => {
     ]) });
   });
 
+  it('returns seeded service rate tiers to a read-only MSP', async () => {
+    caller = mspReader;
+    const stored = await table('service_rate_tiers').where({ tier_id: ids.tier }).first();
+    const expected = {
+      tenant, tier_id: ids.tier, service_id: usageServiceId,
+      min_quantity: 1, max_quantity: null, rate: storedRate,
+      created_at: stored.created_at.toISOString(), updated_at: stored.updated_at.toISOString(),
+    };
+    expect(await tiers.getServiceRateTierById(ids.tier)).toEqual(expected);
+    expect(await tiers.getServiceRateTiers(usageServiceId)).toEqual([expected]);
+  });
+
+  it('creates, updates, replaces and deletes service rate tiers with the matching MSP grants', async () => {
+    const rows = () => table('service_rate_tiers').where({ service_id: spareServiceId }).orderBy('min_quantity');
+    const publicTier = (row: Record<string, any>) => ({
+      ...row, rate: Number(row.rate), created_at: row.created_at.toISOString(), updated_at: row.updated_at.toISOString(),
+    });
+
+    caller = mspCreator;
+    expect(await rbac.hasPermission(caller, 'billing', 'update')).toBe(false);
+    const initial = { min_quantity: 1, max_quantity: 9, rate: 123.45 };
+    const created = await tiers.createServiceRateTier({ ...initial, service_id: spareServiceId });
+    const [storedCreated] = await rows();
+    expect(created).toEqual(publicTier(storedCreated));
+    expect(created).toMatchObject({ ...initial, tier_id: expect.any(String), service_id: spareServiceId, tenant });
+
+    caller = mspUpdater;
+    expect(await rbac.hasPermission(caller, 'billing', 'create')).toBe(false);
+    const changes = { min_quantity: 2, max_quantity: 10, rate: 234.56 };
+    const updated = await tiers.updateServiceRateTier(storedCreated.tier_id, changes);
+    const [storedUpdated] = await rows();
+    expect(updated).toEqual(publicTier(storedUpdated));
+    expect(updated).toMatchObject({
+      ...changes, tier_id: storedCreated.tier_id, created_at: storedCreated.created_at.toISOString(),
+    });
+    expect(storedUpdated.updated_at.getTime()).toBeGreaterThanOrEqual(storedCreated.updated_at.getTime());
+
+    const replacement = [
+      { min_quantity: 1, max_quantity: 10, rate: 110.25 },
+      { min_quantity: 11, max_quantity: null, rate: 99.5 },
+    ];
+    const replaced = await tiers.updateServiceRateTiers(spareServiceId, replacement);
+    const storedReplacement = await rows();
+    expect(replaced).toEqual(storedReplacement.map(publicTier));
+    expect(replaced).toMatchObject(replacement);
+    const replacementIds = storedReplacement.map(({ tier_id }) => tier_id);
+    expect(new Set(replacementIds).size).toBe(2);
+    expect(replacementIds).not.toContain(storedCreated.tier_id);
+
+    caller = mspReader;
+    expect(await tiers.getServiceRateTierById(storedCreated.tier_id)).toBeNull();
+    expect(await tiers.getServiceRateTiers(spareServiceId)).toEqual(replaced);
+
+    caller = mspDeleter;
+    expect(await rbac.hasPermission(caller, 'billing', 'update')).toBe(false);
+    expect(await tiers.deleteServiceRateTier(replacementIds[0])).toBeUndefined();
+    expect((await rows()).map(publicTier)).toEqual([storedReplacement.map(publicTier)[1]]);
+    expect(await tiers.deleteServiceRateTiersByServiceId(spareServiceId)).toBeUndefined();
+    expect(await rows()).toEqual([]);
+    expect(await table('service_rate_tiers').where({ tier_id: ids.tier }).first()).toBeDefined();
+  });
+
+  it('finding 4: persists the update-only MSP rate and refuses the owning client Admin', async () => {
+    const lineId = randomUUID();
+    await insert('contract_lines', {
+      contract_line_id: lineId, contract_id: ids.contract, contract_line_name: 'Editable rate control',
+      contract_line_type: 'Fixed', billing_frequency: 'monthly', custom_rate: storedRate, rate_provenance: 'custom',
+    });
+    const readRate = async () => Number((await table('contract_lines')
+      .where({ contract_line_id: lineId }).first('custom_rate')).custom_rate);
+
+    expect(await readRate()).toBe(12347);
+    caller = mspUpdater;
+    expect(await rbac.hasPermission(caller, 'billing', 'update')).toBe(true);
+    expect(await rbac.hasPermission(caller, 'billing', 'create')).toBe(false);
+    expect(await lines.updateContractLine(lineId, { custom_rate: 18765 })).toMatchObject({ contract_line_id: lineId });
+    expect(await readRate()).toBe(18765);
+
+    caller = admin;
+    const owner = await table('contracts').where({ contract_id: ids.contract }).first('owner_client_id');
+    expect(caller.clientId).toBe(owner.owner_client_id);
+    expect(await rbac.hasPermission(caller, 'billing', 'update')).toBe(true);
+    await expectPortalRefusal('updateContractLine', () => lines.updateContractLine(lineId, { custom_rate: 23456 }));
+    expect(await readRate()).toBe(18765);
+  });
+
+  // Remove the test actor's role inside the action transaction. Real RBAC
+  // should see the grant during the early check and its absence before writing.
+  async function expectWriteTransactionRefusal({
+    name, action, lineIds, invoke, firstWrittenLine,
+  }: {
+    name: string;
+    action: 'update' | 'delete';
+    lineIds: string[];
+    invoke: () => Promise<unknown>;
+    firstWrittenLine?: string;
+  }) {
+    caller = action === 'update' ? mspUpdater : mspDeleter;
+    const before = await snapshot();
+    const authorizationSpy = vi.spyOn(authorization, 'assertContractLineMutationById');
+    const realTransaction = billingDb.withTransaction;
+    let writeTrx: Knex.Transaction | undefined;
+    const transactionSpy = vi.spyOn(billingDb, 'withTransaction').mockImplementation(
+      (connection, callback) => realTransaction(connection, (trx) => {
+        writeTrx = trx;
+        return callback(trx);
+      }),
+    );
+    const realPermission = rbac.hasPermission;
+    const grants: boolean[] = [];
+    let transactionalChecks = 0;
+    let earlierWrite: unknown;
+    const permissionSpy = vi.spyOn(rbac, 'hasPermission').mockImplementation(async (user, resource, verb, trx) => {
+      if (user.user_id !== caller.user_id || resource !== 'billing' || verb !== action) {
+        return realPermission(user, resource, verb, trx);
+      }
+      if (trx && ++transactionalChecks === lineIds.length) {
+        if (firstWrittenLine) {
+          earlierWrite = await tenantDb(trx, tenant).table('contract_lines')
+            .where({ contract_line_id: firstWrittenLine }).first('custom_rate', 'rate_provenance');
+        }
+        await tenantDb(trx, tenant).table('user_roles').where({ user_id: caller.user_id }).delete();
+      }
+      const allowed = await realPermission(user, resource, verb, trx);
+      grants.push(allowed);
+      return allowed;
+    });
+
+    try {
+      await expectPortalRefusal(name, invoke);
+      expect(writeTrx?.isTransaction).toBe(true);
+      expect(grants).toEqual([...lineIds.map(() => true), false]);
+      expect(authorizationSpy.mock.calls).toEqual(
+        lineIds.map((lineId) => [writeTrx, caller, tenant, lineId, action, 'live']),
+      );
+      expect(permissionSpy.mock.calls.filter(([, resource, verb]) => resource === 'billing' && verb === action)).toEqual([
+        [caller, 'billing', action, undefined],
+        ...lineIds.map(() => [caller, 'billing', action, writeTrx]),
+      ]);
+      if (firstWrittenLine) expect(earlierWrite).toEqual({ custom_rate: null, rate_provenance: 'inherited' });
+    } finally {
+      permissionSpy.mockRestore();
+      transactionSpy.mockRestore();
+      authorizationSpy.mockRestore();
+    }
+    expect(await snapshot()).toEqual(before);
+    expect(await rbac.hasPermission(caller, 'billing', action)).toBe(true);
+  }
+
+  it('checks billing:update on the configuration owner in the write transaction', async () => {
+    const update = () => configs.updateConfiguration(
+      ids.usageConfig, { custom_rate: 22000 }, { base_rate: 22500 },
+      [{ min_quantity: 1, max_quantity: null, rate: 22750 }],
+    );
+    await expectWriteTransactionRefusal({ name: 'updateConfiguration', action: 'update', lineIds: [ids.usage], invoke: update });
+
+    expect(await update()).toBe(true);
+    const configuration = await table('contract_line_service_configuration').where({ config_id: ids.usageConfig }).first();
+    expect(configuration.contract_line_id).toBe(ids.usage);
+    expect(Number(configuration.custom_rate)).toBe(storedRate);
+    const usage = await table('contract_line_service_usage_config').where({ config_id: ids.usageConfig }).first();
+    expect(Number(usage.base_rate)).toBe(storedRate);
+    const usageTiers = await table('contract_line_service_rate_tiers').where({ config_id: ids.usageConfig });
+    expect(usageTiers.map(({ rate, min_quantity, max_quantity }) => [Number(rate), min_quantity, max_quantity]))
+      .toEqual([[storedRate, 1, null]]);
+    const revisions = await table('usage_measurement_revisions').where({ config_id: ids.usageConfig });
+    expect(revisions).toHaveLength(1);
+    expect(revisions[0]).toMatchObject({
+      effective_period_start: expect.anything(),
+      measurement_mode: 'additive',
+      pricing: {
+        baseConfig: { custom_rate: 22000 },
+        typeConfig: { base_rate: 22500 },
+        rateTiers: [{ min_quantity: 1, max_quantity: null, rate: 22750 }],
+      },
+    });
+  });
+
+  it('checks billing:delete on the configuration owner in the write transaction', async () => {
+    const configId = randomUUID();
+    await insert('contract_line_service_configuration', {
+      config_id: configId, contract_line_id: ids.usage, service_id: spareServiceId, configuration_type: 'Usage',
+    });
+    await insert('contract_line_service_usage_config', {
+      config_id: configId, unit_of_measure: 'unit', unit_code: 'C62', measurement_mode: 'additive',
+      enable_tiered_pricing: true, minimum_usage: 1, base_rate: storedRate,
+    });
+    await insert('contract_line_service_rate_tiers', {
+      config_id: configId, tier_id: randomUUID(), min_quantity: 1, max_quantity: null, rate: storedRate,
+    });
+    const remove = () => configs.deleteConfiguration(configId);
+    await expectWriteTransactionRefusal({ name: 'deleteConfiguration', action: 'delete', lineIds: [ids.usage], invoke: remove });
+
+    expect(await remove()).toBe(true);
+    for (const name of ['contract_line_service_configuration', 'contract_line_service_usage_config', 'contract_line_service_rate_tiers']) {
+      expect(await table(name).where({ config_id: configId })).toEqual([]);
+    }
+    expect(await table('contract_line_service_configuration').where({ config_id: ids.usageConfig }).first())
+      .toMatchObject({ contract_line_id: ids.usage });
+  });
+
+  async function seedReviewLine(provenance: 'custom' | 'unreviewed') {
+    const lineId = randomUUID();
+    const configId = randomUUID();
+    await insert('contract_lines', {
+      contract_line_id: lineId, contract_id: ids.contract, contract_line_name: 'Rate review control',
+      contract_line_type: 'Fixed', billing_frequency: 'monthly', billing_timing: 'advance',
+      custom_rate: storedRate, rate_provenance: provenance,
+    });
+    const member = { contract_line_id: lineId, service_id: serviceId, quantity: 1 };
+    await insert('contract_line_services', member);
+    await insert('contract_line_service_configuration', { ...member, config_id: configId, configuration_type: 'Fixed' });
+    await insert('contract_line_service_fixed_config', {
+      config_id: configId, pricing_basis: 'bundle', base_rate: storedRate, base_rate_basis: 'share', rate_provenance: 'custom',
+    });
+    return { lineId, configId };
+  }
+
+  const reviewPeriod = { period: { start, end } };
+  const savedRate = (lineId: string) => table('contract_lines')
+    .where({ contract_line_id: lineId }).first('custom_rate', 'rate_provenance');
+  const fixedMember = (configId: string) => table('contract_line_service_fixed_config').where({ config_id: configId }).first();
+
+  it('checks billing:update for each reclassification and rolls back an earlier line on refusal', async () => {
+    const first = await seedReviewLine('unreviewed');
+    const second = await seedReviewLine('unreviewed');
+    const lineIds = [first.lineId, second.lineId];
+    const decisions = lineIds.map((contractLineId) => ({ contractLineId, target: 'inherited' as const }));
+    const apply = () => rateReview.applyRateReclassification(decisions, reviewPeriod);
+    const membersBefore = await Promise.all([fixedMember(first.configId), fixedMember(second.configId)]);
+    await expectWriteTransactionRefusal({
+      name: 'applyRateReclassification', action: 'update', lineIds, invoke: apply, firstWrittenLine: first.lineId,
+    });
+
+    expect(await apply()).toEqual({ applied: decisions, refused: [] });
+    for (const lineId of lineIds) {
+      expect(await savedRate(lineId)).toEqual({ custom_rate: null, rate_provenance: 'inherited' });
+    }
+    expect(await Promise.all([fixedMember(first.configId), fixedMember(second.configId)])).toEqual(membersBefore);
+  });
+
+  it('checks billing:update on the reset line and preserves per-unit member rates', async () => {
+    const { lineId, configId } = await seedReviewLine('custom');
+    const unitConfigId = randomUUID();
+    const unitMember = { contract_line_id: lineId, service_id: spareServiceId, quantity: 2 };
+    await insert('contract_line_services', unitMember);
+    await insert('contract_line_service_configuration', {
+      ...unitMember, config_id: unitConfigId, configuration_type: 'Fixed',
+    });
+    await insert('contract_line_service_fixed_config', {
+      config_id: unitConfigId, pricing_basis: 'unit', base_rate: 8200, base_rate_basis: 'per_unit', rate_provenance: 'custom',
+    });
+    const unitBefore = await fixedMember(unitConfigId);
+    const reset = () => rateReview.resetContractLineRateToStandard(lineId, reviewPeriod);
+    await expectWriteTransactionRefusal({
+      name: 'resetContractLineRateToStandard', action: 'update', lineIds: [lineId], invoke: reset,
+    });
+
+    expect(await reset()).toEqual({ applied: [{ contractLineId: lineId, target: 'inherited' }], refused: [] });
+    expect(await savedRate(lineId)).toEqual({ custom_rate: null, rate_provenance: 'inherited' });
+    expect(await fixedMember(configId)).toMatchObject({ base_rate: null, base_rate_basis: null, rate_provenance: 'inherited' });
+    expect(await fixedMember(unitConfigId)).toEqual(unitBefore);
+  });
+
   it('lets an update-only MSP save fixed configuration and a labor cost rate', async () => {
     caller = mspUpdater;
     for (const action of ['read', 'create', 'delete']) {
-      expect(await hasPermission(caller, 'billing', action)).toBe(false);
+      expect(await rbac.hasPermission(caller, 'billing', action)).toBe(false);
     }
     const connection = db;
     const transaction = await db.transaction();

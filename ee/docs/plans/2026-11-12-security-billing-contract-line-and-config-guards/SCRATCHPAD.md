@@ -249,3 +249,51 @@ The full lanes account for 1,061 passing tests. The smaller focused runs overlap
 The portal suite initially exposed a service-rate-tier success-path schema mismatch on PostgreSQL timestamps. The tier model reached by an authorized caller expects string timestamps and receives `Date` values in this runner. The matrix verifies portal denial and unchanged stored tiers. The update-only controls demonstrate successful fixed configuration and labor cost-rate saves.
 
 The server was already serving readiness HTTP 200 when the repair started, and the board reported the dev-server live on readback. The container's start time remained `2026-12-28T02:50:30Z` and the workspace source timer remained inactive. This work did not change the application, timer, or board service state. The prior review guide and recording were left in place.
+
+### Transactional billing authorization and review evidence
+
+The configuration update and delete actions read the persisted configuration owner, authorize the live line on the write transaction, then recheck the configuration and its owner under lock. Rate reclassification and reset use the same live-line authorizer with `billing:update` after the eligibility checks. Transactional permission errors return the existing action refusal. A refusal on a later reclassification decision rolls back the earlier updates.
+
+The new cases in `server/src/test/integration/billing/billingPortalDenialMatrix.integration.test.ts` use a migrated PostgreSQL database and tenant-matched MSPs with real billing grants. The test removes the actor's role within the write transaction before the targeted RBAC lookup. It verifies the successful initial check, the exact connection and owning line passed to the shared authorizer, and the transaction's refusal. Full row snapshots cover dependent prices and rate metadata. After rollback, the same role still holds the grant and the action succeeds.
+
+| Action | Authorized PostgreSQL result |
+| --- | --- |
+| `updateConfiguration` | The existing usage configuration and tier keep their 12347 baseline. The dated pricing revision contains configuration rate 22000, usage base rate 22500 and the open-ended tier from quantity 1 at 22750. |
+| `deleteConfiguration` | The targeted usage configuration, usage pricing and dependent tier are removed. The neighboring configuration on that line survives. |
+| `applyRateReclassification` | Two lines become inherited with null custom rates and unchanged member snapshots. The refusal control observes the first line's inherited state inside the transaction and verifies that both lines return to their original state after the second line's denial. |
+| `resetContractLineRateToStandard` | The line custom rate and the bundle member's rate and basis clear. Both provenances become inherited. The per-unit member's 8200 rate and other fields stay intact. |
+
+Finding 4 now exercises the same exported `updateContractLine` action for both actors against an editable line owned by the fixture client. Direct PostgreSQL readback in minor units was **12347 initially, 18765 after the update-only MSP save, and 18765 after the owning client Admin attempted 23456 and received a permission refusal**. The Admin holds the actual client-scoped billing update permission.
+
+The tier read control reproduced `expected string, received Date` for both timestamp columns with the model at `cd5688e2e1470246195020268a938618b90fae87`. The underlying table uses PostgreSQL timestamps and the production driver also parses timestamp OIDs 1114 and 1184 as `Date`. The tier model now normalizes validated dates to ISO strings at the row boundary. It uses the same numeric rate projection for creation and replacement as for reads and updates. The tier input schema and driver parsers retain their existing contracts.
+
+| MSP tier control | Returned and persisted result |
+| --- | --- |
+| Read list and by ID | Seeded tier, quantity 1 and above, rate 12347 |
+| Create | New ID, quantities 1–9 at 123.45 |
+| Update | Same ID and creation timestamp, quantities 2–10 at 234.56 |
+| Replace | Two new IDs, quantities 1–10 at 110.25 and 11 and above at 99.50. The old ID is absent. |
+| Delete one and delete all for the service | One replacement tier survives the single delete. The bulk delete leaves zero tiers on the target service. The seeded tier for the other service survives. |
+
+The comparisons verify that returned timestamps equal the stored PostgreSQL instants in ISO form. The complete portal matrix still requires the established permission refusals and unchanged rows for the restricted tier calls.
+
+For the regression comparison, a private mount namespace bound the two original action modules from `git show cd5688e2e1:<path>` over their checkout paths. The repaired tests ran against a disposable database in that namespace. All four failed at the missing permission refusal with the original modules. The separate baseline tier read had one failure at timestamp validation. Both comparisons used the same migrated schema as the positive controls.
+
+The first broad integration run passed 428 cases and failed the existing cadence snapshot comparison. Its PostgreSQL diff contained 1104 changed lines on each side and zero unmatched lines after ignoring order. The fixture now orders each snapshot by its primary key and still compares every stored field. A baseline rerun under production-build load timed out in the restricted-key case. All 26 cases passed in the subsequent baseline retry with a 60-second test timeout. A repair rerun under build load hit the 20-second case timeout in the cadence test. The final lane uses the direct runner with `--testTimeout=60000` and the same assertions.
+
+The broader integration invocation above also selects `contractServicesPerSeatRateReview`. The billing package invocation additionally selects `classifyLineRateProvenance` and `resolveFixedLineRate`. The isolated PostgreSQL databases used the `test_billing_repair_` prefix and the workspace loopback PostgreSQL service. The application was already running before this assignment. Verification used offline runners and left the app containers, supervisor, timers and board power settings alone.
+
+| Fresh verification | Result |
+| --- | --- |
+| Focused PostgreSQL repair controls | 7 passed, 0 failed, 304 filtered. The original action modules failed all 4 transactional controls with 307 filtered. The original tier read failed with 304 filtered. Early fixture runs corrected the update action's boolean result expectation and verified the dated price revision instead of looking for in-place repricing. |
+| PostgreSQL integration and resource contracts | 429 passed across 10 files, 0 failed or skipped. Includes 311 portal matrix cases, 27 route cases and the mixed-unit reset integration. |
+| REST authorization, delegated principals, aliases and middleware | 236 passed across 10 files, 0 failed or skipped. |
+| Billing action boundaries, portal imports and pricing regressions | 368 passed across 36 files, 0 failed or skipped. |
+| Opt-in contract-save and prepaid PostgreSQL | 70 passed across 6 files, 0 failed or skipped. |
+| Billing package build and typechecks | Both tsup stages passed. Source and tooling typechecks passed with a 10000 MiB Node heap. |
+| Server typecheck | Passed with a 14000 MiB Node heap. |
+| Isolated server production build | Exit 0 after compiling in 7.7 minutes and generating 78 static pages. Verified the build ID and app paths manifest. The private tenant-secret mount preserved host permissions. Build output was moved outside the checkout and supervisor store. |
+
+The four full test lanes total 1,103 passes. Focused runs overlap those lanes. All 34 feature records and 18 test records retain their completed status and the 17 original findings are intact.
+
+The review guide at `http://100.114.91.64:3211/` leads with the transactional refusals, finding 4's exact line-rate readback and the authorized tier results. The guide points to `node ~/.alga-xo/scripts/ensure-test-login.mjs ~/alga-psa` for local QA setup. Historic screenshots and captions carry their earlier revision labels. The original videos were moved out of the served directory after their metadata and sampled frames were inspected. Prepare Human Review should verify the deployed revision, capture authenticated live cases with a disposable review fixture and inspect the entire capture before any republication. The offline results apply to the repaired source and no live workflow was exercised in this round.

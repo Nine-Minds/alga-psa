@@ -402,9 +402,9 @@ describe('MSP contract actions authorization boundary', () => {
     const cycles = await import('@alga-psa/billing/actions/billingCycleActions');
     const snapshot = () => Promise.all([
       tenantTable(db, tenantId, 'clients').where({ client_id: cycleClientId }).first('billing_cycle'),
-      ...['client_billing_settings', 'client_billing_cycles', 'recurring_service_periods'].map(
-        (table) => tenantTable(db, tenantId, table).select(),
-      ),
+      tenantTable(db, tenantId, 'client_billing_settings').orderBy('client_id').select(),
+      tenantTable(db, tenantId, 'client_billing_cycles').orderBy('billing_cycle_id').select(),
+      tenantTable(db, tenantId, 'recurring_service_periods').orderBy('record_id').select(),
     ]);
     const before = await snapshot();
     authState.userType = 'client';

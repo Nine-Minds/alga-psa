@@ -36,13 +36,22 @@ import {
 
 export type { ContractLineServiceConfigActionError };
 
-async function lockConfigurationOwner(trx: Knex.Transaction, tenant: string, configId: string) {
+async function lockConfigurationOwner(
+  trx: Knex.Transaction,
+  tenant: string,
+  configId: string,
+  authorization?: { user: IUserWithRoles; action: 'update' | 'delete' },
+) {
   await lockTenantBilling(trx, tenant);
   const db = tenantDb(trx, tenant);
   const config = await db.table('contract_line_service_configuration')
     .where({ config_id: configId }).first('contract_line_id');
   if (!config) throw new Error('Service configuration not found.');
-  await lockContractLineOwner(trx, tenant, config.contract_line_id, 'live');
+  if (authorization) {
+    await assertContractLineMutationById(trx, authorization.user, tenant, config.contract_line_id, authorization.action, 'live');
+  } else {
+    await lockContractLineOwner(trx, tenant, config.contract_line_id, 'live');
+  }
   const locked = await db.table('contract_line_service_configuration')
     .where({ config_id: configId, contract_line_id: config.contract_line_id })
     .forUpdate().first('contract_line_id');
@@ -213,8 +222,7 @@ export const updateConfiguration = withAuth(async (
     const { knex } = await createTenantKnex();
     if (!tenant) throw new Error('tenant context not found');
     return await withTransaction(knex, async (trx) => {
-      const lineId = await lockConfigurationOwner(trx, tenant, configId);
-      await assertContractLineClientScope(trx, tenant, user, lineId);
+      await lockConfigurationOwner(trx, tenant, configId, { user, action: 'update' });
       await assertContractLineIsAuthorableByConfigId(trx, tenant, configId);
       const service = new ContractLineServiceConfigurationService(trx, tenant);
       return service.updateConfiguration(configId, baseConfig, typeConfig, rateTiers as any);
@@ -270,8 +278,7 @@ export const deleteConfiguration = withAuth(async (
       throw new Error('tenant context not found');
     }
     return await withTransaction(knex, async (trx) => {
-      const lineId = await lockConfigurationOwner(trx, tenant, configId);
-      await assertContractLineClientScope(trx, tenant, user, lineId);
+      await lockConfigurationOwner(trx, tenant, configId, { user, action: 'delete' });
       await assertContractLineIsAuthorableByConfigId(trx, tenant, configId);
       return new ContractLineServiceConfigurationService(trx, tenant).deleteConfiguration(configId);
     });

@@ -1,6 +1,6 @@
 'use server';
 
-import { hasMspBillingPermission, lockContractLineOwner } from '../lib/billing/contractAuthorization';
+import { assertContractLineMutationById, hasMspBillingPermission } from '../lib/billing/contractAuthorization';
 
 /**
  * Rate review: the assisted reclassification pass for legacy `unreviewed`
@@ -294,7 +294,7 @@ export const applyRateReclassification = withAuth(
             continue;
           }
 
-          await lockContractLineOwner(trx, tenant, bundle.contractLineId, 'live');
+          await assertContractLineMutationById(trx, user, tenant, bundle.contractLineId, 'update', 'live');
           if (decision.target === 'inherited') {
             await trx('contract_lines')
               .where({ tenant, contract_line_id: bundle.contractLineId })
@@ -310,6 +310,12 @@ export const applyRateReclassification = withAuth(
         return { applied, refused };
       });
     } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Permission denied')) {
+        return permissionError(
+          'Permission denied: Cannot reclassify contract rates',
+          'msp/billing:errors.permissions.billingUpdate',
+        );
+      }
       console.error('[rateReviewActions] applyRateReclassification failed:', error);
       return actionError(
         'Could not apply rate review. No changes were made.',
@@ -493,7 +499,7 @@ export const resetContractLineRateToStandard = withAuth(
           };
         }
 
-        await lockContractLineOwner(trx, tenant, contractLineId, 'live');
+        await assertContractLineMutationById(trx, user, tenant, contractLineId, 'update', 'live');
         await trx('contract_lines')
           .where({ tenant, contract_line_id: contractLineId })
           .update({ custom_rate: null, rate_provenance: 'inherited' });
@@ -522,6 +528,12 @@ export const resetContractLineRateToStandard = withAuth(
         };
       });
     } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Permission denied')) {
+        return permissionError(
+          'Permission denied: Cannot reset contract rates',
+          'msp/billing:errors.permissions.billingUpdate',
+        );
+      }
       console.error('[rateReviewActions] resetContractLineRateToStandard failed:', error);
       return actionError(
         'Could not reset the line rate. No changes were made.',
