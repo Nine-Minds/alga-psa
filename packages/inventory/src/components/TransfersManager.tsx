@@ -447,7 +447,7 @@ export function TransfersManager({
               {t('transfers.loadList', 'Load list')}
             </Button>
             <Button id="transfers-add-button" onClick={openCreate}>
-              {t('transfers.dispatchTransfer', 'Dispatch Transfer')}
+              {t('transfers.dispatchTransfer', 'Dispatch transfer')}
             </Button>
           </>
         }
@@ -473,7 +473,7 @@ export function TransfersManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={t('transfers.dispatchTransfer', 'Dispatch Transfer')}
+        title={t('transfers.dispatchTransfer', 'Dispatch transfer')}
         id="transfer-dialog"
       >
         <div className="space-y-4 p-1">
@@ -500,7 +500,7 @@ export function TransfersManager({
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('transfers.linesLabel', 'Lines *')}</label>
               <Button id="transfer-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('transfers.addLine', 'Add Line')}
+                {t('transfers.addLine', 'Add line')}
               </Button>
             </div>
             {form.lines.map((line, idx) => (

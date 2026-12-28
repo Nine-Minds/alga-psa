@@ -386,7 +386,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
           <div className="flex gap-2">
             <Button id="unifi-add-key-submit" onClick={handleAdd} disabled={disabled || isWorking || !canSubmitAdd}>
               {isFirstKey
-                ? t('integrations.rmm.unifi.actions.saveConfiguration', { defaultValue: 'Save Configuration' })
+                ? t('integrations.rmm.unifi.actions.saveConfiguration', { defaultValue: 'Save configuration' })
                 : t('integrations.rmm.unifi.credentials.addKey', { defaultValue: 'Add key' })}
             </Button>
             {!isFirstKey ? (

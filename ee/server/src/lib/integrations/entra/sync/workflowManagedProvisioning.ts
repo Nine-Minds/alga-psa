@@ -13,6 +13,7 @@ export interface WorkflowManagedPortalProvisioningContext {
   tenantId: string;
   clientId: string;
   managedTenantId: string | null;
+  mappingId?: string | null;
   contactNameId: string;
   defaultRoleName: string;
   syncRunId?: string;
@@ -35,10 +36,17 @@ export async function publishWorkflowManagedPortalProvisioningEvent(
     ? 'ENTRA_PORTAL_ACCESS_ELIGIBLE'
     : 'ENTRA_PORTAL_ACCESS_REMOVED';
 
+  const normalizedMappingId =
+    typeof context.mappingId === 'string' && context.mappingId.trim().length > 0
+      ? context.mappingId.trim()
+      : null;
+
   const idempotencyKey = [
     'entra_portal_access',
     context.tenantId,
     context.managedTenantId || 'none',
+    context.clientId,
+    ...(normalizedMappingId ? [normalizedMappingId] : []),
     user.entraTenantId,
     user.entraObjectId,
     user.clientPortalEntitlement?.groupId || 'none',
@@ -57,6 +65,7 @@ export async function publishWorkflowManagedPortalProvisioningEvent(
       idempotencyKey,
       tenantId: context.tenantId,
       clientId: context.clientId,
+      mappingId: normalizedMappingId,
       contactNameId: context.contactNameId,
       managedTenantId: context.managedTenantId,
       syncRunId: context.syncRunId || null,

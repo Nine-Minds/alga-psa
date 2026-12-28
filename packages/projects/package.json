@@ -24,6 +24,10 @@
     "./services": {
       "types": "./dist/services/index.d.ts",
       "import": "./dist/services/index.mjs"
+    },
+    "./lib/recordsImport/*": {
+      "types": "./src/lib/recordsImport/*.ts",
+      "import": "./src/lib/recordsImport/*.ts"
     }
   },
   "scripts": {

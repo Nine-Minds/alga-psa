@@ -297,16 +297,16 @@ test.describe("Contract simulator journeys", () => {
       await page.goto(`${baseUrl}/msp/billing?tab=contracts${tenantQuery}`, {
         waitUntil: "domcontentloaded",
       });
-      await page.getByRole("button", { name: "Create Contract" }).click();
+      await page.getByRole("button", { name: "Create contract" }).click();
       await expect(
-        page.getByRole("heading", { name: "Contract Basics" }),
+        page.getByRole("heading", { name: "Contract basics" }),
       ).toBeVisible();
       await page.getByRole("button", { name: "Select a client" }).click();
       await page
         .getByRole("option", { name: tenantData.client!.clientName })
         .click();
       await page
-        .getByRole("textbox", { name: "Contract Name *" })
+        .getByRole("textbox", { name: "Contract name *" })
         .fill(`Unsaved simulator draft ${uuidv4().slice(0, 6)}`);
       await page.getByRole("button", { name: "Select date" }).first().click();
       await page.getByRole("gridcell", { name: /\d/ }).first().click();

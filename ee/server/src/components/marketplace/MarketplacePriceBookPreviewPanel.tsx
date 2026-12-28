@@ -15,6 +15,7 @@ import type {
 } from '../../lib/integrations/marketplace';
 export type { MarketplaceSpreadsheetMonetaryDestination };
 import { formatDecimalMoney } from './marketplaceFormatting';
+import { costSourceLabel } from './marketplaceLabels';
 
 export interface MarketplacePriceBookPreviewRowView {
   sourceRow: number;
@@ -44,6 +45,8 @@ export interface MarketplacePriceBookPreviewRowView {
   competingSources: MarketplaceCostSourceKind[];
   requiresAuthorityChoice: boolean;
   validationError: string | null;
+  refusedWholesaleCost?: { text: string; reason: string };
+  refusedSuggestedRetail?: { text: string; reason: string };
 }
 
 export interface MarketplacePriceBookPreviewData {
@@ -144,10 +147,33 @@ export default function MarketplacePriceBookPreviewPanel({
   onSelectRowAuthority,
 }: MarketplacePriceBookPreviewPanelProps): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
+  const { t: tCommon } = useTranslation('common');
   const format = useCurrencyFormat();
 
-  const columns: ColumnDefinition<MarketplacePriceBookPreviewRowView>[] = useMemo(
-    () => [
+  const columns: ColumnDefinition<MarketplacePriceBookPreviewRowView>[] = useMemo(() => {
+    /** An amount in the file that is not imported, and why. */
+    const refusedAmount = (column: string, { text, reason }: { text: string; reason: string }): string =>
+      reason === 'ambiguous'
+        ? tCommon('csvFile.values.ambiguousNumber', {
+            defaultValue:
+              '{{column}}: "{{value}}" can mean a decimal number or thousands, so it is not imported. Change the decimal mark, or correct the file.',
+            column,
+            value: text,
+          })
+        : tCommon('csvFile.values.unusableAmount', {
+            defaultValue:
+              '{{column}}: "{{value}}" is not an amount that can be used, so it is not imported. Check the decimal mark, or correct the file.',
+            column,
+            value: text,
+          });
+    const wholesaleTitle = t('priceBooks.import.marketplace.columns.wholesale', {
+      defaultValue: 'Wholesale cost (offer)',
+    });
+    const msrpTitle = t('priceBooks.import.marketplace.columns.msrp', {
+      defaultValue: 'Suggested retail (ref only)',
+    });
+
+    return [
       {
         title: t('priceBooks.import.preview.columns.row', { defaultValue: 'Row' }),
         dataIndex: 'sourceRow' as const,
@@ -185,9 +211,7 @@ export default function MarketplacePriceBookPreviewPanel({
         ),
       },
       {
-        title: t('priceBooks.import.marketplace.columns.wholesale', {
-          defaultValue: 'Wholesale cost (Offer)',
-        }),
+        title: wholesaleTitle,
         dataIndex: 'wholesaleCost',
         render: (_: unknown, row) =>
           row.wholesaleCost
@@ -195,18 +219,18 @@ export default function MarketplacePriceBookPreviewPanel({
             : '—',
       },
       {
-        title: t('priceBooks.import.marketplace.columns.msrp', {
-          defaultValue: 'Suggested retail (Ref only)',
-        }),
+        title: msrpTitle,
         dataIndex: 'suggestedRetail',
         render: (_: unknown, row) =>
           row.suggestedRetail
             ? formatDecimalMoney(format, row.suggestedRetail, row.suggestedRetailCurrency)
-            : '—',
+            : row.refusedSuggestedRetail
+              ? <div className="text-xs">{refusedAmount(msrpTitle, row.refusedSuggestedRetail)}</div>
+              : '—',
       },
       {
         title: t('priceBooks.import.marketplace.columns.sell', {
-          defaultValue: 'MSP sell price (Catalogue)',
+          defaultValue: 'MSP sell price (catalogue)',
         }),
         dataIndex: 'sellPrices',
         sortable: false,
@@ -238,7 +262,7 @@ export default function MarketplacePriceBookPreviewPanel({
                 <Badge variant={row.requiresAuthorityChoice ? 'warning' : 'info'}>
                   {t('priceBooks.import.marketplace.competingBadge', {
                     defaultValue: 'Competing: {{sources}}',
-                    sources: row.competingSources.join(' vs '),
+                    sources: row.competingSources.map((source) => costSourceLabel(t, source)).join(', '),
                   })}
                 </Badge>
                 {onSelectRowAuthority && (
@@ -253,27 +277,50 @@ export default function MarketplacePriceBookPreviewPanel({
                       defaultValue: 'Select governing source',
                     })}
                     options={[
-                      { value: 'provider_api', label: 'Provider API governs' },
-                      { value: 'csv_import', label: 'CSV Import governs' },
-                      { value: 'statement', label: 'Statement governs' },
-                      { value: 'manual', label: 'Manual governs' },
+                      {
+                        value: 'provider_api',
+                        label: t('priceBooks.import.marketplace.authorityOptions.providerApi', {
+                          defaultValue: 'Provider API governs',
+                        }),
+                      },
+                      {
+                        value: 'csv_import',
+                        label: t('priceBooks.import.marketplace.authorityOptions.csvImport', {
+                          defaultValue: 'CSV import governs',
+                        }),
+                      },
+                      {
+                        value: 'statement',
+                        label: t('priceBooks.import.marketplace.authorityOptions.statement', {
+                          defaultValue: 'Statement governs',
+                        }),
+                      },
+                      {
+                        value: 'manual',
+                        label: t('priceBooks.import.marketplace.authorityOptions.manual', {
+                          defaultValue: 'Manual governs',
+                        }),
+                      },
                     ]}
                   />
                 )}
               </>
             ) : row.validationError ? (
-              <Badge variant="error">{row.validationError}</Badge>
+              <Badge variant="error">
+                {row.refusedWholesaleCost
+                  ? refusedAmount(wholesaleTitle, row.refusedWholesaleCost)
+                  : row.validationError}
+              </Badge>
             ) : (
               <Badge variant="success">
-                {row.selectedAuthorityPolicy ?? 'csv_import'}
+                {costSourceLabel(t, row.selectedAuthorityPolicy ?? 'csv_import')}
               </Badge>
             )}
           </div>
         ),
       },
-    ],
-    [busy, format, onSelectRowAuthority, t]
-  );
+    ];
+  }, [busy, format, onSelectRowAuthority, t, tCommon]);
 
   return (
     <div id="price-book-marketplace-preview" className="space-y-3">
@@ -306,10 +353,30 @@ export default function MarketplacePriceBookPreviewPanel({
                     defaultValue: 'Select governing source',
                   })}
                   options={[
-                    { value: 'provider_api', label: 'Provider API governs (retain CSV for reconciliation)' },
-                    { value: 'csv_import', label: 'CSV Import governs (retain API for reconciliation)' },
-                    { value: 'statement', label: 'Statement governs' },
-                    { value: 'manual', label: 'Manual cost governs' },
+                    {
+                      value: 'provider_api',
+                      label: t('priceBooks.import.marketplace.authorityOptions.providerApiRetainCsv', {
+                        defaultValue: 'Provider API governs (retain CSV for reconciliation)',
+                      }),
+                    },
+                    {
+                      value: 'csv_import',
+                      label: t('priceBooks.import.marketplace.authorityOptions.csvImportRetainApi', {
+                        defaultValue: 'CSV import governs (retain API for reconciliation)',
+                      }),
+                    },
+                    {
+                      value: 'statement',
+                      label: t('priceBooks.import.marketplace.authorityOptions.statement', {
+                        defaultValue: 'Statement governs',
+                      }),
+                    },
+                    {
+                      value: 'manual',
+                      label: t('priceBooks.import.marketplace.authorityOptions.manualCost', {
+                        defaultValue: 'Manual cost governs',
+                      }),
+                    },
                   ]}
                 />
               </div>
@@ -321,8 +388,9 @@ export default function MarketplacePriceBookPreviewPanel({
       <div className="space-y-1">
         <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
           {t('priceBooks.import.marketplace.rowsTitle', {
-            defaultValue: 'Supplier offer wholesale & reference preview ({{count}} rows)',
             count: preview.summary.wholesaleRows,
+            defaultValue: 'Supplier offer wholesale & reference preview ({{count}} rows)',
+            defaultValue_one: 'Supplier offer wholesale & reference preview ({{count}} row)',
           })}
         </h3>
         <DataTable

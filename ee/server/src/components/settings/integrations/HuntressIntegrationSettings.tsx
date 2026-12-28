@@ -259,14 +259,14 @@ const HuntressIntegrationSettings: React.FC = () => {
             <Input
               id="huntress-api-key"
               type="password"
-              placeholder={t('integrations.rmm.huntress.connect.apiKeyPlaceholder', { defaultValue: 'API Key' })}
+              placeholder={t('integrations.rmm.huntress.connect.apiKeyPlaceholder', { defaultValue: 'API key' })}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
             />
             <Input
               id="huntress-api-secret"
               type="password"
-              placeholder={t('integrations.rmm.huntress.connect.apiSecretPlaceholder', { defaultValue: 'API Secret Key' })}
+              placeholder={t('integrations.rmm.huntress.connect.apiSecretPlaceholder', { defaultValue: 'API secret key' })}
               value={apiSecret}
               onChange={(e) => setApiSecret(e.target.value)}
             />
@@ -353,7 +353,7 @@ const HuntressIntegrationSettings: React.FC = () => {
 
           <Card id="huntress-routing-card">
             <CardHeader>
-              <CardTitle>{t('integrations.rmm.huntress.routing.title', { defaultValue: 'Ticket Routing' })}</CardTitle>
+              <CardTitle>{t('integrations.rmm.huntress.routing.title', { defaultValue: 'Ticket routing' })}</CardTitle>
               <CardDescription>
                 {t('integrations.rmm.huntress.routing.description', {
                   defaultValue:

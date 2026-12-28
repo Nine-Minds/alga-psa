@@ -53,17 +53,19 @@ for (const [report, metricId] of [
         db.exec(`
           CREATE TABLE client_contracts (tenant TEXT, contract_id TEXT, is_active INTEGER, start_date TEXT, end_date TEXT);
           CREATE TABLE contracts (tenant TEXT, contract_id TEXT, owner_client_id TEXT);
-          CREATE TABLE contract_lines (tenant TEXT, contract_id TEXT, cadence_owner TEXT, billing_frequency TEXT, custom_rate NUMERIC);
+          CREATE TABLE contract_lines (tenant TEXT, contract_id TEXT, cadence_owner TEXT, billing_frequency TEXT, custom_rate NUMERIC, is_active INTEGER);
           CREATE TABLE clients (tenant TEXT, client_id TEXT, billing_cycle TEXT);
           INSERT INTO client_contracts VALUES ('tenant-a', 'contract', 1, '2027-01-01', '2027-03-01');
           INSERT INTO contracts VALUES ('tenant-a', 'contract', 'client');
         `);
         db.prepare('INSERT INTO clients VALUES (?, ?, ?)').run('tenant-a', 'client', cycle);
-        db.prepare('INSERT INTO contract_lines VALUES (?, ?, ?, ?, ?)').run('tenant-a', 'contract', owner, frequency, 90000);
+        db.prepare('INSERT INTO contract_lines VALUES (?, ?, ?, ?, ?, 1)').run('tenant-a', 'contract', owner, frequency, 90000);
         // Same ids in a different tenant must neither multiply nor affect revenue.
         db.exec(`INSERT INTO clients VALUES ('tenant-b', 'client', 'annually');
           INSERT INTO contracts VALUES ('tenant-b', 'contract', 'client');
-          INSERT INTO contract_lines VALUES ('tenant-b', 'contract', 'client', 'monthly', 999999);`);
+          INSERT INTO contract_lines VALUES ('tenant-b', 'contract', 'client', 'monthly', 999999, 1);
+          -- A removed line of the same contract bills nothing.
+          INSERT INTO contract_lines VALUES ('tenant-a', 'contract', 'client', 'monthly', 50000, 0);`);
         const metric = report.metrics.find((entry) => entry.id === metricId)!;
         const query = QueryBuilder.build(conn as any, metric.query, {
           tenant: 'tenant-a', today: '2027-02-01', in_90_days: '2027-05-01',

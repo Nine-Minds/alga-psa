@@ -115,8 +115,8 @@
     "description": "Wrapper di primo livello della dashboard degli asset che presenta l’esperienza degli asset del cliente"
   },
   "assetDashboardClient": {
-    "title": "Client della dashboard degli asset",
-    "description": "Pagina principale dell'elenco degli asset con filtri, visualizzazioni tabella e griglia, azioni collettive e flussi dei cassetti",
+    "title": "Area di lavoro degli asset",
+    "description": "Lavora su larga scala con filtri, viste salvate e azioni collettive.",
     "reflection": {
       "label": "Dashboard degli asset"
     },
@@ -253,13 +253,6 @@
       "client": "Cliente: {{value}}",
       "agent": "Agente: {{value}}",
       "sourceId": "ID di origine: {{value}}"
-    },
-    "types": {
-      "workstation": "Stazione di lavoro",
-      "server": "Server",
-      "network_device": "Dispositivo di rete",
-      "mobile_device": "Dispositivo mobile",
-      "printer": "Stampante"
     },
     "columns": {
       "select": "selezionare",
@@ -721,7 +714,7 @@
       "managementIp": "IP di gestione",
       "portCount": "Conteggio delle porte",
       "firmwareVersion": "Versione del firmware",
-      "powerDrawWatts": "Potenza assorbita (Watt)",
+      "powerDrawWatts": "Potenza assorbita (watt)",
       "supportsPoe": "Supporta PoE",
       "primaryIp": "IP primario",
       "raidConfig": "Configurazione RAID",
@@ -848,12 +841,12 @@
     },
     "securityStatuses": {
       "secure": "Sicuro",
-      "missingPatches": "{{count}} Patch mancanti",
+      "missingPatches": "{{count}} patch mancanti",
       "critical": "Critico",
       "unknown": "Sconosciuto"
     },
     "openTickets": {
-      "active": "[{{count}} Attivo]"
+      "active": "[{{count}} attivo]"
     },
     "warrantyStatuses": {
       "expiresIn": "Scade tra {{count}} giorni",
@@ -864,7 +857,7 @@
   "assetPatchStatusSection": {
     "title": "Sezione dello stato delle patch dell'asset",
     "description": "Wrapper dello stato delle patch aziendali e dell’antivirus mostrato nei dettagli dell'asset",
-    "heading": "Stato Patch",
+    "heading": "Stato patch",
     "compliance": {
       "unknown": "Sconosciuto",
       "actionRequired": "Azione richiesta",
@@ -891,7 +884,7 @@
   "assetSoftwareInventory": {
     "title": "Inventario software degli asset",
     "description": "Wrapper di inventario software aziendale per il software installato e i dati sulla versione",
-    "heading": "Inventario Software",
+    "heading": "Inventario software",
     "searchPlaceholder": "Cerca software...",
     "appsCount": "{{count}} app",
     "unknownName": "Sconosciuto",
@@ -1036,13 +1029,6 @@
       "assetTag": "Tag asset",
       "type": "Tipo",
       "status": "Stato"
-    },
-    "assetTypes": {
-      "workstation": "Stazione di lavoro",
-      "server": "Server",
-      "network_device": "Dispositivo di rete",
-      "mobile_device": "Dispositivo mobile",
-      "printer": "Stampante"
     },
     "relationshipTypes": {
       "affected": "Interessato",
@@ -1269,9 +1255,9 @@
     "values": {
       "unknownCpu": "CPU sconosciuta",
       "unknown": "Sconosciuto",
-      "unifiedMemory": "{{size}}GB Memoria unificata",
+      "unifiedMemory": "{{size}}GB memoria unificata",
       "memoryUsed": "({{size}}GB utilizzato)",
-      "freeStorage": "{{size}} GB Gratuito",
+      "freeStorage": "{{size}} GB gratuito",
       "totalStorage": "{{size}} GB"
     },
     "empty": "Nessun dato hardware disponibile",
@@ -1298,7 +1284,8 @@
       "taniumCriticality": "Criticità Tanium"
     },
     "values": {
-      "never": "Mai"
+      "never": "Mai",
+      "unknown": "Sconosciuto"
     },
     "empty": {
       "title": "Vitali RMM",
@@ -1326,7 +1313,7 @@
     "patchStatus": {
       "critical": "Critico",
       "atRisk": "A rischio",
-      "missingPatches": "- {{count}} Patch critiche del sistema operativo mancanti.",
+      "missingPatches": "- {{count}} patch critiche del sistema operativo mancanti.",
       "upToDate": "✔ Aggiornato"
     },
     "firewall": {
@@ -1434,10 +1421,14 @@
       "noneScheduled": "Nessuno pianificato"
     },
     "actions": {
-      "scheduleMaintenance": "Pianifica manutenzione"
+      "scheduleMaintenance": "Pianifica manutenzione",
+      "pause": "Sospendi piano di manutenzione",
+      "reactivate": "Riattiva piano di manutenzione"
     },
     "errors": {
-      "deleteFailed": "Impossibile eliminare il programma di manutenzione"
+      "deleteFailed": "Impossibile eliminare il programma di manutenzione",
+      "noOpenOccurrence": "Nessuna occorrenza di manutenzione aperta trovata per questa pianificazione",
+      "completeFailed": "Impossibile completare la manutenzione"
     },
     "table": {
       "scheduleName": "Nome pianificazione",
@@ -1572,6 +1563,11 @@
       "overdue": "{{count}} gg di ritardo",
       "dueToday": "in scadenza oggi",
       "inDays": "tra {{count}} gg"
+    },
+    "statuses": {
+      "completed": "Completata",
+      "skipped": "Saltata",
+      "cancelled": "Annullata"
     },
     "actions": {
       "cancel": "Annulla",
@@ -1718,7 +1714,13 @@
     "errors": {
       "performedDateRequired": "È richiesta una data di esecuzione.",
       "completeFailed": "Impossibile completare la manutenzione."
-    }
+    },
+    "nextDue": "Da questa data di completamento, la prossima scadenza passa al {{date}}.",
+    "nextDueUnavailable": "Impossibile calcolare la prossima scadenza da questa data di completamento.",
+    "complete": "Completa",
+    "performedDate": "Data di esecuzione",
+    "checklist": "Lista di controllo",
+    "notes": "Note"
   },
   "relatedAssetsTab": {
     "title": "Asset correlati ({{count}})",
@@ -1870,7 +1872,30 @@
     },
     "activeAlerts": "Avvisi attivi",
     "acknowledge": "Conferma",
-    "createTicket": "Crea ticket"
+    "createTicket": "Crea ticket",
+    "loading": "Caricamento avvisi...",
+    "empty": "Nessun avviso attivo",
+    "acknowledged": "Confermata",
+    "ticketCreated": "Ticket creato",
+    "severities": {
+      "critical": "Critica",
+      "major": "Alta",
+      "moderate": "Moderata",
+      "minor": "Bassa",
+      "none": "Nessuna"
+    },
+    "activityTypes": {
+      "condition": "Avviso di condizione",
+      "deviceOffline": "Dispositivo offline",
+      "monitor": "Avviso di monitoraggio",
+      "dattoAlert": "Avviso Datto",
+      "tacticalRmmAlert": "Avviso Tactical RMM",
+      "levelAlert": "Avviso da Level.io",
+      "endpointOffline": "Endpoint disconnesso",
+      "rebootRequired": "Riavvio necessario",
+      "missingCriticalUpdates": "Aggiornamenti critici mancanti",
+      "criticalVulnerabilities": "Vulnerabilità critiche"
+    }
   },
   "actions": {
     "print": "Stampa",
@@ -1970,7 +1995,8 @@
     "owner": "Proprietario",
     "ownerMsp": "MSP",
     "physicalLocation": "Posizione fisica",
-    "inCustody": "In custodia"
+    "inCustody": "In custodia",
+    "diskFree": "{{free}} GB liberi su {{total}} GB"
   },
   "assetTimeline": {
     "title": "Cronologia",

@@ -25,19 +25,19 @@ describe('Credit application and expiration i18n contract', () => {
     const source = read('../src/components/billing-dashboard/CreditApplicationUI.tsx');
 
     expect(source).toContain("const { t } = useTranslation('msp/credits');");
-    expect(source).toContain("t('application.title', { defaultValue: 'Apply Credit' })");
-    expect(source).toContain("t('columns.amountAvailable', { defaultValue: 'Amount Available' })");
+    expect(source).toContain("t('application.title', { defaultValue: 'Apply credit' })");
+    expect(source).toContain("t('columns.amountAvailable', { defaultValue: 'Amount available' })");
     expect(source).toContain("t('columns.expiration', { defaultValue: 'Expiration' })");
-    expect(source).toContain("t('application.totalAvailableCredit', { defaultValue: 'Total Available Credit:' })");
-    expect(source).toContain("t('application.invoiceAmount', { defaultValue: 'Invoice Amount:' })");
-    expect(source).toContain("t('application.selectCreditToApply', { defaultValue: 'Select Credit to Apply' })");
-    expect(source).toContain("t('application.amountToApply', { defaultValue: 'Amount to Apply' })");
+    expect(source).toContain("t('application.totalAvailableCredit', { defaultValue: 'Total available credit:' })");
+    expect(source).toContain("t('application.invoiceAmount', { defaultValue: 'Invoice amount:' })");
+    expect(source).toContain("t('application.selectCreditToApply', { defaultValue: 'Select credit to apply' })");
+    expect(source).toContain("t('application.amountToApply', { defaultValue: 'Amount to apply' })");
     expect(source).toContain("t('actions.select', { defaultValue: 'Select' })");
     expect(source).toContain("t('actions.selected', { defaultValue: 'Selected' })");
-    expect(source).toContain("t('actions.applyCredit', { defaultValue: 'Apply Credit' })");
+    expect(source).toContain("t('actions.applyCredit', { defaultValue: 'Apply credit' })");
   });
 
-  it('T022: CreditApplicationUI translates empty/error/help states and is backed by xx pseudo-locale keys', () => {
+  it('T022: CreditApplicationUI translates empty, error, help, and submit states and disables invalid submissions', () => {
     const source = read('../src/components/billing-dashboard/CreditApplicationUI.tsx');
     const pseudo = readJson<Record<string, unknown>>(
       '../../../server/public/locales/xx/msp/credits.json',
@@ -50,18 +50,26 @@ describe('Credit application and expiration i18n contract', () => {
     expect(source).toContain("t('application.creditOrderNoteOldestFirst', {");
     expect(source).toContain("t('application.creditOrderNoteNewestFirst', {");
     expect(source).toContain("t('application.creditOrderNoteExpirationFirst', {");
+    expect(source).toMatch(/id="apply-credit-button"[\s\S]*?disabled=\{applying \|\| !canApply\}/);
+    expect(source).toContain("t('actions.applying', { defaultValue: 'Applying...' })");
 
     expect(getLeaf(pseudo, 'application.noCreditsAvailable')).toMatch(pseudoPattern('xx'));
     expect(getLeaf(pseudo, 'application.failedToLoadCredits')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'application.selectCreditError')).toMatch(pseudoPattern('xx'));
     expect(getLeaf(pseudo, 'application.failedToApply')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'application.creditOrderNoteOldestFirst')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'application.creditOrderNoteNewestFirst')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'application.creditOrderNoteExpirationFirst')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'actions.applyCredit')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'actions.applying')).toMatch(pseudoPattern('xx'));
   });
 
   it('T023: CreditExpirationInfo wires card labels and help text through msp/credits', () => {
     const source = read('../src/components/billing-dashboard/CreditExpirationInfo.tsx');
 
     expect(source).toContain("const { t } = useTranslation('msp/credits');");
-    expect(source).toContain("t('expiration.appliedCredits', { defaultValue: 'Applied Credits' })");
-    expect(source).toContain("t('expiration.creditAmount', { defaultValue: 'Credit Amount:' })");
+    expect(source).toContain("t('expiration.appliedCredits', { defaultValue: 'Applied credits' })");
+    expect(source).toContain("t('expiration.creditAmount', { defaultValue: 'Credit amount:' })");
     expect(source).toContain("t('expiration.created', { defaultValue: 'Created:' })");
     expect(source).toContain("t('expiration.expiration', { defaultValue: 'Expiration:' })");
     expect(source).toContain("t('expiration.creditOrderNote', {");

@@ -710,7 +710,8 @@
       "closing": "Chiusura",
       "currencyHeading": "Valuta",
       "noClients": "Nessun cliente con saldi anticipati questo mese.",
-      "tenantTotal": "Totale tenant"
+      "tenantTotal": "Totale tenant",
+      "sectionLabel": "Riepilogo in {{currency}}"
     },
     "detail": {
       "credits": "Saldi dei crediti",
@@ -750,7 +751,11 @@
       "client": "Cliente",
       "currency": "Valuta"
     },
-    "month": "Mese"
+    "month": "Mese",
+    "printColumns": {
+      "credits": "Crediti: {{column}}",
+      "hours": "Ore: {{column}}"
+    }
   },
   "errors": {
     "report": {

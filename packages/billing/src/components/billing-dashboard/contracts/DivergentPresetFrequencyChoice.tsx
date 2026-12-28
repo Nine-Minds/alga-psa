@@ -108,7 +108,7 @@ export function DivergentPresetFrequencyChoice({
                     {service.service_name}: {money(Number(presetSelection.buildPresetOverrides(presetId)?.services?.[service.service_id]?.custom_rate
                       ?? service.custom_rate ?? service.default_rate ?? 0), currencyCode)}
                     {' — '}{preset.contract_line_type === 'Hourly'
-                      ? t('addLines.hourlyConfig.hourlyRate', { defaultValue: 'Hourly Rate' })
+                      ? t('addLines.hourlyConfig.hourlyRate', { defaultValue: 'Hourly rate' })
                       : t('addLines.usageConfig.ratePerUnit', { defaultValue: 'Rate (per unit)' })}
                   </li>
                 ))}

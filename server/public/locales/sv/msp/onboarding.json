@@ -393,6 +393,17 @@
     },
     "footer": {
       "note": "Alla fält på den här sidan måste fyllas i för att fortsätta."
+    },
+    "validation": {
+      "email": {
+        "required": "E-postadress krävs",
+        "spacesOnly": "E-postadressen får inte enbart innehålla blanksteg",
+        "noEmoji": "E-postadressen får inte innehålla emojier",
+        "invalid": "Ange en giltig e-postadress",
+        "permanentBusiness": "Använd en permanent e-postadress för företaget",
+        "business": "Ange en giltig e-postadress för företaget",
+        "domain": "Ange en giltig e-postdomän"
+      }
     }
   },
   "teamMembersStep": {

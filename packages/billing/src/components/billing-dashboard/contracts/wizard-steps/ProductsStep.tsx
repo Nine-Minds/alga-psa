@@ -286,13 +286,13 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
             className="flex items-center gap-2"
           >
             <Plus className="h-4 w-4" />
-            {t('wizardProducts.actions.addProduct', { defaultValue: 'Add Product' })}
+            {t('wizardProducts.actions.addProduct', { defaultValue: 'Add product' })}
           </Button>
 
           {data.product_services.length > 0 ? (
             <div className="space-y-2">
               <Label htmlFor="products-billing-timing" className="text-sm">
-                {t('wizardProducts.billingTimingLabel', { defaultValue: 'Billing Timing' })}
+                {t('wizardProducts.billingTimingLabel', { defaultValue: 'Billing timing' })}
               </Label>
               <BillingTimingField
                 id="products-billing-timing"

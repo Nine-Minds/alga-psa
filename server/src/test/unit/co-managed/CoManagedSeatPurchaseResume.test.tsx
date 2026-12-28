@@ -97,7 +97,7 @@ describe('short capacity from the seat setup (F087)', () => {
     await fill('5');
     fireEvent.click(screen.getByRole('button', { name: 'Enable seats' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Co-managed seats require a current Pro subscription. Check your subscription in Account Management.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Co-managed seats require a current Pro subscription. Check your subscription in Account management.');
 
     let resolveRetry!: (value: ReturnType<typeof pool>) => void;
     actions.state.mockImplementationOnce(() => new Promise((resolve) => { resolveRetry = resolve; }));

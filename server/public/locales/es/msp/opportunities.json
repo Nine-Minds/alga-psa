@@ -348,7 +348,7 @@
       "stalled": "estancado",
       "subtitle": "Embudo de ventas abierto y trabajo de seguimiento que necesita atención.",
       "title": "Instantánea de la oportunidad",
-      "unavailable": "Los totales de oportunidades no están disponibles temporalmente. Oportunidades Abiertas para seguir trabajando."
+      "unavailable": "Los totales de oportunidades no están disponibles temporalmente. Oportunidades abiertas para seguir trabajando."
     },
     "stage": {
       "assessment": "Evaluación",
@@ -418,7 +418,7 @@
       "assetAging": "{{clientName}} actualización de activos",
       "inboundLead": "{{clientName}} oportunidad entrante",
       "renewal": "{{contractName}} renovación",
-      "tmConversion": "{{clientName}} Conversión de acuerdo de T&M",
+      "tmConversion": "{{clientName}} conversión de acuerdo de T&M",
       "whitespace": "{{clientName}}: {{serviceName}} oportunidad"
     },
     "suggestions": {

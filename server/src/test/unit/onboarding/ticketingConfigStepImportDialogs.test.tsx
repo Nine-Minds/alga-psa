@@ -305,7 +305,7 @@ describe('TicketingConfigStep import dialogs (alga-2026-0003385)', () => {
     expect(table.getAllByText('Network')).toHaveLength(1);
     expect(table.getAllByText('Printer')).toHaveLength(1);
     expect(table.getAllByRole('row')).toHaveLength(4); // header plus three categories
-    expect(screen.getByText('Current Categories (3 total)')).toBeInTheDocument();
+    expect(screen.getByText('Current categories (3 total)')).toBeInTheDocument();
     expect(categories).toEqual(originalCategories); // the wizard still owns every board's copy
   });
 
@@ -320,7 +320,7 @@ describe('TicketingConfigStep import dialogs (alga-2026-0003385)', () => {
     await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
 
     expect(within(screen.getByRole('table')).getAllByText('Hardware')).toHaveLength(3);
-    expect(screen.getByText('Current Categories (3 total)')).toBeInTheDocument();
+    expect(screen.getByText('Current categories (3 total)')).toBeInTheDocument();
     for (const board of ['board-a', 'board-b']) {
       expect(document.getElementById(`remove-category-${board}-custom-button`)).toBeInTheDocument();
     }
@@ -342,7 +342,7 @@ describe('TicketingConfigStep import dialogs (alga-2026-0003385)', () => {
     expect(rows).toHaveLength(3);
     expect(rows[1]).toHaveTextContent('Hardware');
     expect(rows[2]).toHaveTextContent('Printer');
-    expect(screen.getByText('Current Categories (2 total)')).toBeInTheDocument();
+    expect(screen.getByText('Current categories (2 total)')).toBeInTheDocument();
     expect(categories[1].parent_category).toBe('parent-b');
   });
 

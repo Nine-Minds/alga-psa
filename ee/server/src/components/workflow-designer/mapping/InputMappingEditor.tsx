@@ -15,6 +15,7 @@ import {
   DialogHeader,
 } from '@alga-psa/ui/components/Dialog';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import type { TFunction } from 'i18next';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { InputMapping, MappingValue, Expr } from '@alga-psa/workflows/runtime';
 import {
@@ -56,7 +57,7 @@ import { WorkflowTextTemplateEditor } from './WorkflowTextTemplateEditor';
 import { WorkflowValueSourceChooser } from './WorkflowValueSourceChooser';
 import { countMissingRequiredInputs, isMappingValueSet } from './mappingValueState';
 import { isWorkflowFreeTextInput, isWorkflowMultilineTextInput } from './workflowTextInput';
-import { humanizeWorkflowRecordKind, takesAnArticle } from '../workflowFieldNames';
+import { humanizeWorkflowRecordKind, takesAnArticle, workflowRecordKindLabel } from '../workflowFieldNames';
 import {
   WorkflowPickableFieldsContext,
   buildWorkflowPickableFields,
@@ -586,12 +587,12 @@ export const MappingFieldEditor: React.FC<{
     const classes = getCompatibilityClasses(compatibility);
 
     return {
-      label: getCompatibilityLabel(compatibility),
+      label: getCompatibilityLabel(compatibility, t),
       classes,
       sourceType,
       targetType: field.type
     };
-  }, [valueType, value, field.type, resolveReferenceType, targetTypeForReference]);
+  }, [valueType, value, field.type, resolveReferenceType, targetTypeForReference, t]);
 
   const [showBrowseSources, setShowBrowseSources] = useState(false);
   const currentSourceMode = effectiveValueType === 'legacy' ? deriveWorkflowActionInputSourceMode(value).mode : effectiveValueType;
@@ -676,8 +677,8 @@ export const MappingFieldEditor: React.FC<{
             id={`${idPrefix}-ask-ai`}
             type="button"
             className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-[rgb(var(--color-primary-700))] transition-colors hover:text-[rgb(var(--color-primary-900))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2 dark:text-[rgb(var(--color-primary-300))] dark:hover:text-[rgb(var(--color-primary-200))]"
-            title={t('inputMappingEditor.askAi.shortcutHint', { defaultValue: showRegexAskAi ? 'Open Quick Ask for regex guidance' : 'Open Quick Ask for JSONata guidance' })}
-            aria-label={t('inputMappingEditor.askAi.ariaLabel', { defaultValue: showRegexAskAi ? 'Ask AI for regex help' : 'Ask AI for JSONata help' })}
+            title={t('inputMappingEditor.askAi.shortcutHint', { defaultValue: 'Open Quick ask for transform guidance' })}
+            aria-label={t('inputMappingEditor.askAi.ariaLabel', { defaultValue: 'Ask AI for transform help' })}
             onClick={openQuickAsk}
             disabled={disabled}
           >
@@ -734,7 +735,7 @@ export const MappingFieldEditor: React.FC<{
                 {compatibilityBadge && (
                   <Badge
                     className={`text-[10px] ${compatibilityBadge.classes.bg} ${compatibilityBadge.classes.text} ${compatibilityBadge.classes.border}`}
-                    title={`${compatibilityBadge.label}: ${compatibilityBadge.sourceType ?? 'unknown'} → ${compatibilityBadge.targetType}`}
+                    title={`${compatibilityBadge.label}: ${compatibilityBadge.sourceType ?? t('inputMappingEditor.compatibility.unknownType', { defaultValue: 'unknown' })} → ${compatibilityBadge.targetType}`}
                   >
                     {compatibilityBadge.label}
                   </Badge>
@@ -985,7 +986,8 @@ const formatPrimitiveList = (value: MappingValue | undefined): string => {
 const parsePrimitiveList = (
   text: string,
   itemType: string,
-  constraints?: ActionInputField['constraints']
+  constraints: ActionInputField['constraints'] | undefined,
+  t: TFunction
 ): { values: MappingValue[]; errors: string[] } => {
   const tokens = text
     .split(/[\n,;]+/g)
@@ -999,19 +1001,33 @@ const parsePrimitiveList = (
     if (itemType === 'number' || itemType === 'integer') {
       const parsed = Number(token);
       if (Number.isNaN(parsed)) {
-        errors.push(`Item ${index + 1} is not a valid number`);
+        errors.push(t('inputMappingEditor.primitiveList.errors.number', {
+          defaultValue: 'Item {{index}} is not a valid number',
+          index: index + 1,
+        }));
         return;
       }
       if (itemType === 'integer' && !Number.isInteger(parsed)) {
-        errors.push(`Item ${index + 1} must be an integer`);
+        errors.push(t('inputMappingEditor.primitiveList.errors.integer', {
+          defaultValue: 'Item {{index}} must be an integer',
+          index: index + 1,
+        }));
         return;
       }
       if (typeof constraints?.minimum === 'number' && parsed < constraints.minimum) {
-        errors.push(`Item ${index + 1} must be >= ${constraints.minimum}`);
+        errors.push(t('inputMappingEditor.primitiveList.errors.minimum', {
+          defaultValue: 'Item {{index}} must be >= {{value}}',
+          index: index + 1,
+          value: constraints.minimum,
+        }));
         return;
       }
       if (typeof constraints?.maximum === 'number' && parsed > constraints.maximum) {
-        errors.push(`Item ${index + 1} must be <= ${constraints.maximum}`);
+        errors.push(t('inputMappingEditor.primitiveList.errors.maximum', {
+          defaultValue: 'Item {{index}} must be <= {{value}}',
+          index: index + 1,
+          value: constraints.maximum,
+        }));
         return;
       }
       values.push(parsed);
@@ -1028,28 +1044,47 @@ const parsePrimitiveList = (
         values.push(false);
         return;
       }
-      errors.push(`Item ${index + 1} must be true/false`);
+      errors.push(t('inputMappingEditor.primitiveList.errors.boolean', {
+        defaultValue: 'Item {{index}} must be true/false',
+        index: index + 1,
+      }));
       return;
     }
 
     if (constraints?.format === 'email' && !looksLikeEmail(token)) {
-      errors.push(`Item ${index + 1} is not a valid email address`);
+      errors.push(t('inputMappingEditor.primitiveList.errors.email', {
+        defaultValue: 'Item {{index}} is not a valid email address',
+        index: index + 1,
+      }));
       return;
     }
 
     if (typeof constraints?.minLength === 'number' && token.length < constraints.minLength) {
-      errors.push(`Item ${index + 1} must be at least ${constraints.minLength} characters`);
+      errors.push(t('inputMappingEditor.primitiveList.errors.minLength', {
+        index: index + 1,
+        count: constraints.minLength,
+        defaultValue_one: 'Item {{index}} must be at least {{count}} character',
+        defaultValue_other: 'Item {{index}} must be at least {{count}} characters',
+      }));
       return;
     }
     if (typeof constraints?.maxLength === 'number' && token.length > constraints.maxLength) {
-      errors.push(`Item ${index + 1} must be at most ${constraints.maxLength} characters`);
+      errors.push(t('inputMappingEditor.primitiveList.errors.maxLength', {
+        index: index + 1,
+        count: constraints.maxLength,
+        defaultValue_one: 'Item {{index}} must be at most {{count}} character',
+        defaultValue_other: 'Item {{index}} must be at most {{count}} characters',
+      }));
       return;
     }
     if (constraints?.pattern) {
       try {
         const regex = new RegExp(constraints.pattern);
         if (!regex.test(token)) {
-          errors.push(`Item ${index + 1} does not match required format`);
+          errors.push(t('inputMappingEditor.primitiveList.errors.pattern', {
+            defaultValue: 'Item {{index}} does not match required format',
+            index: index + 1,
+          }));
           return;
         }
       } catch {
@@ -1060,10 +1095,18 @@ const parsePrimitiveList = (
   });
 
   if (typeof constraints?.minItems === 'number' && values.length < constraints.minItems) {
-    errors.push(`At least ${constraints.minItems} value(s) required`);
+    errors.push(t('inputMappingEditor.primitiveList.errors.minItems', {
+      count: constraints.minItems,
+      defaultValue_one: 'At least {{count}} value required',
+      defaultValue_other: 'At least {{count}} values required',
+    }));
   }
   if (typeof constraints?.maxItems === 'number' && values.length > constraints.maxItems) {
-    errors.push(`At most ${constraints.maxItems} value(s) allowed`);
+    errors.push(t('inputMappingEditor.primitiveList.errors.maxItems', {
+      count: constraints.maxItems,
+      defaultValue_one: 'At most {{count}} value allowed',
+      defaultValue_other: 'At most {{count}} values allowed',
+    }));
   }
 
   return { values, errors };
@@ -1781,7 +1824,7 @@ const LiteralValueEditor: React.FC<{
             onChange={(e) => {
               const nextText = e.target.value;
               setListText(nextText);
-              const { values, errors } = parsePrimitiveList(nextText, itemType, fieldConstraints);
+              const { values, errors } = parsePrimitiveList(nextText, itemType, fieldConstraints, t);
               setListError(errors[0] ?? null);
               if (errors.length === 0) {
                 onChange(values);
@@ -2362,14 +2405,15 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                       )}
                       {suggestion.confidence === 'kind' && (() => {
                         // Say what the match is: "(also a contact)", not "same kind of record".
-                        const kind = humanizeWorkflowRecordKind(field.editor?.picker?.resource ?? field.picker?.kind ?? '');
+                        const kindCode = field.editor?.picker?.resource ?? field.picker?.kind ?? '';
+                        const kind = workflowRecordKindLabel(kindCode, t);
                         return (
                           <span className="text-primary-400">
                             {kind
-                              ? takesAnArticle(kind)
+                              ? takesAnArticle(humanizeWorkflowRecordKind(kindCode))
                                 ? t('inputMappingEditor.kindMatchSuffixAn', { defaultValue: '(also an {{kind}})', kind })
                                 : t('inputMappingEditor.kindMatchSuffixA', { defaultValue: '(also a {{kind}})', kind })
-                              : t('inputMappingEditor.kindMatchSuffix', { defaultValue: '(the same kind of record)' })}
+                              : t('inputMappingEditor.kindMatchSuffix', { defaultValue: '(same kind of record)' })}
                           </span>
                         );
                       })()}
@@ -2402,10 +2446,10 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                       type="button"
                       className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-[rgb(var(--color-primary-700))] transition-colors hover:text-[rgb(var(--color-primary-900))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2 dark:text-[rgb(var(--color-primary-300))] dark:hover:text-[rgb(var(--color-primary-200))]"
                       title={t('inputMappingEditor.askAi.shortcutHint', {
-                        defaultValue: isRegexTransformActionId(actionId) ? 'Open Quick Ask for regex guidance' : 'Open Quick Ask for JSONata guidance'
+                        defaultValue: 'Open Quick ask for transform guidance'
                       })}
                       aria-label={t('inputMappingEditor.askAi.ariaLabel', {
-                        defaultValue: isRegexTransformActionId(actionId) ? 'Ask AI for regex help' : 'Ask AI for JSONata help'
+                        defaultValue: 'Ask AI for transform help'
                       })}
                       onClick={openQuickAsk}
                       disabled={disabled}

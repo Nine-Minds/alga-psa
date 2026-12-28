@@ -2,7 +2,8 @@
 
 import {
   ActivityType,
-  Activity
+  Activity,
+  type IUserWithRoles
 } from "@alga-psa/types";
 import { createTenantKnex, tenantDb } from "@alga-psa/db";
 import { withAuth } from "@alga-psa/auth";
@@ -17,10 +18,24 @@ import {
 } from '@shared/lib/tickets/ticketLifecycleEvents';
 import { ticketUpdateStamp } from '@shared/lib/tickets/ticketUpdateStamp';
 import { prepareTicketFieldPatch } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { assertTaskEditAllowed } from '@alga-psa/projects/lib/projectTaskWriteAuthorization';
+import { moveProjectTaskStatus, updateProjectTask } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { publishTicketUpdate } from '@alga-psa/event-bus/ticket-live-updates';
 
 function formatLiveUpdateDisplayName(user: any): string {
   return `${user?.first_name || ''} ${user?.last_name || ''}`.trim() || user?.username || 'Workflow';
+}
+
+/** Priority and assignee edits, under the same checks as the project board. */
+async function editProjectTask(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  taskId: string,
+  patch: { priority_id: string } | { assigned_to: string }
+): Promise<void> {
+  await assertTaskEditAllowed(trx, tenant, user, taskId, patch);
+  await updateProjectTask(trx, tenant, { userId: user.user_id }, { taskId, patch });
 }
 
 /**
@@ -54,30 +69,20 @@ export const updateActivityStatus = withAuth(async (
           break;
           
         case ActivityType.PROJECT_TASK:
-          // For project tasks, we need to get the status mapping ID
-          const statusMapping = await tenantScopedTable("project_status_mappings")
-            .modify((queryBuilder) => {
-              scopedDb.tenantJoin(
-                queryBuilder,
-                "statuses",
-                "project_status_mappings.status_id",
-                "statuses.status_id"
-              );
-            })
-            .where("statuses.name", newStatus)
-            .select("project_status_mappings.project_status_mapping_id")
-            .first();
-            
-          if (!statusMapping) {
+          // The name counts only among the statuses this task can have.
+          const statusOption = (await loadProjectTaskStatusOptions(trx, tenant, activityId))
+            .find((option) => option.name === newStatus);
+
+          if (!statusOption) {
             throw new Error(`Status '${newStatus}' not found for project tasks`);
           }
-          
-          await tenantScopedTable("project_tasks")
-            .where("task_id", activityId)
-            .update({ 
-              project_status_mapping_id: statusMapping.project_status_mapping_id,
-              updated_at: new Date()
-            });
+
+          await assertTaskEditAllowed(trx, tenant, user as IUserWithRoles, activityId, { project_status_mapping_id: statusOption.id });
+          await moveProjectTaskStatus(trx, tenant, { userId: user.user_id }, {
+            taskId: activityId,
+            statusMappingId: statusOption.id,
+            keepPlace: true,
+          });
           break;
           
         case ActivityType.TICKET:
@@ -192,12 +197,12 @@ export const updateActivityStatusById = withAuth(async (
         }
 
         case ActivityType.PROJECT_TASK:
-          return await tenantScopedTable("project_tasks")
-            .where("task_id", activityId)
-            .update({
-              project_status_mapping_id: statusId,
-              updated_at: new Date(),
-            });
+          await assertTaskEditAllowed(trx, tenant, user as IUserWithRoles, activityId, { project_status_mapping_id: statusId });
+          return await moveProjectTaskStatus(trx, tenant, { userId: user.user_id }, {
+            taskId: activityId,
+            statusMappingId: statusId,
+            keepPlace: true,
+          });
 
         case ActivityType.SCHEDULE:
           return await tenantScopedTable("schedule_entries")
@@ -234,6 +239,112 @@ export const updateActivityStatusById = withAuth(async (
     throw error;
   }
 });
+
+/** The statuses a task can have: its phase's own, or else its project's defaults. */
+async function loadProjectTaskStatusOptions(
+  trx: Knex.Transaction,
+  tenant: string,
+  taskId: string
+): Promise<ActivityStatusOption[]> {
+  const scopedDb = tenantDb(trx, tenant);
+  const tenantScopedTable = (table: string) => scopedDb.table(table);
+
+  // Need the task's project and phase to scope mappings correctly
+  const task = await tenantScopedTable("project_tasks")
+    .modify((queryBuilder) => {
+      scopedDb.tenantJoin(
+        queryBuilder,
+        "project_phases",
+        "project_tasks.phase_id",
+        "project_phases.phase_id",
+        { type: "left" }
+      );
+    })
+    .where("project_tasks.task_id", taskId)
+    .select(
+      "project_phases.project_id as project_id",
+      "project_tasks.phase_id as phase_id"
+    )
+    .first();
+
+  if (!task) return [];
+
+  // First, check for phase-specific mappings
+  const phaseMappings = await scopedDb.table("project_status_mappings as psm")
+    .modify((queryBuilder) => {
+      scopedDb.tenantJoin(
+        queryBuilder,
+        "statuses as s",
+        "psm.status_id",
+        "s.status_id",
+        { type: "left" }
+      );
+      scopedDb.tenantJoin(
+        queryBuilder,
+        "standard_statuses as ss",
+        "psm.standard_status_id",
+        "ss.standard_status_id",
+        { type: "left" }
+      );
+    })
+    .where("psm.project_id", task.project_id)
+    .where("psm.phase_id", task.phase_id)
+    .select(
+      "psm.project_status_mapping_id as id",
+      trx.raw(
+        "COALESCE(psm.custom_name, s.name, ss.name, psm.project_status_mapping_id::text) as name"
+      ),
+      trx.raw("COALESCE(s.is_closed, ss.is_closed, false) as is_closed"),
+      "psm.display_order as order_number"
+    )
+    .orderBy("psm.display_order");
+
+  if (phaseMappings.length > 0) {
+    return phaseMappings.map((m: any) => ({
+      id: m.id,
+      name: m.name,
+      isClosed: !!m.is_closed,
+      orderNumber: m.order_number ?? undefined,
+    }));
+  }
+
+  // Fall back to project-default mappings (phase_id IS NULL)
+  const projectMappings = await scopedDb.table("project_status_mappings as psm")
+    .modify((queryBuilder) => {
+      scopedDb.tenantJoin(
+        queryBuilder,
+        "statuses as s",
+        "psm.status_id",
+        "s.status_id",
+        { type: "left" }
+      );
+      scopedDb.tenantJoin(
+        queryBuilder,
+        "standard_statuses as ss",
+        "psm.standard_status_id",
+        "ss.standard_status_id",
+        { type: "left" }
+      );
+    })
+    .where("psm.project_id", task.project_id)
+    .whereNull("psm.phase_id")
+    .select(
+      "psm.project_status_mapping_id as id",
+      trx.raw(
+        "COALESCE(psm.custom_name, s.name, ss.name, psm.project_status_mapping_id::text) as name"
+      ),
+      trx.raw("COALESCE(s.is_closed, ss.is_closed, false) as is_closed"),
+      "psm.display_order as order_number"
+    )
+    .orderBy("psm.display_order");
+
+  return projectMappings.map((m: any) => ({
+    id: m.id,
+    name: m.name,
+    isClosed: !!m.is_closed,
+    orderNumber: m.order_number ?? undefined,
+  }));
+}
 
 /**
  * Server action to fetch the statuses available for a given activity.
@@ -286,101 +397,7 @@ export const getActivityStatusOptions = withAuth(async (
     }
 
     if (activityType === ActivityType.PROJECT_TASK) {
-      // Need the task's project and phase to scope mappings correctly
-      const task = await tenantScopedTable("project_tasks")
-        .modify((queryBuilder) => {
-          scopedDb.tenantJoin(
-            queryBuilder,
-            "project_phases",
-            "project_tasks.phase_id",
-            "project_phases.phase_id",
-            { type: "left" }
-          );
-        })
-        .where("project_tasks.task_id", activityId)
-        .select(
-          "project_phases.project_id as project_id",
-          "project_tasks.phase_id as phase_id"
-        )
-        .first();
-
-      if (!task) return [];
-
-      // First, check for phase-specific mappings
-      const phaseMappings = await scopedDb.table("project_status_mappings as psm")
-        .modify((queryBuilder) => {
-          scopedDb.tenantJoin(
-            queryBuilder,
-            "statuses as s",
-            "psm.status_id",
-            "s.status_id",
-            { type: "left" }
-          );
-          scopedDb.tenantJoin(
-            queryBuilder,
-            "standard_statuses as ss",
-            "psm.standard_status_id",
-            "ss.standard_status_id",
-            { type: "left" }
-          );
-        })
-        .where("psm.project_id", task.project_id)
-        .where("psm.phase_id", task.phase_id)
-        .select(
-          "psm.project_status_mapping_id as id",
-          trx.raw(
-            "COALESCE(psm.custom_name, s.name, ss.name, psm.project_status_mapping_id::text) as name"
-          ),
-          trx.raw("COALESCE(s.is_closed, ss.is_closed, false) as is_closed"),
-          "psm.display_order as order_number"
-        )
-        .orderBy("psm.display_order");
-
-      if (phaseMappings.length > 0) {
-        return phaseMappings.map((m: any) => ({
-          id: m.id,
-          name: m.name,
-          isClosed: !!m.is_closed,
-          orderNumber: m.order_number ?? undefined,
-        }));
-      }
-
-      // Fall back to project-default mappings (phase_id IS NULL)
-      const projectMappings = await scopedDb.table("project_status_mappings as psm")
-        .modify((queryBuilder) => {
-          scopedDb.tenantJoin(
-            queryBuilder,
-            "statuses as s",
-            "psm.status_id",
-            "s.status_id",
-            { type: "left" }
-          );
-          scopedDb.tenantJoin(
-            queryBuilder,
-            "standard_statuses as ss",
-            "psm.standard_status_id",
-            "ss.standard_status_id",
-            { type: "left" }
-          );
-        })
-        .where("psm.project_id", task.project_id)
-        .whereNull("psm.phase_id")
-        .select(
-          "psm.project_status_mapping_id as id",
-          trx.raw(
-            "COALESCE(psm.custom_name, s.name, ss.name, psm.project_status_mapping_id::text) as name"
-          ),
-          trx.raw("COALESCE(s.is_closed, ss.is_closed, false) as is_closed"),
-          "psm.display_order as order_number"
-        )
-        .orderBy("psm.display_order");
-
-      return projectMappings.map((m: any) => ({
-        id: m.id,
-        name: m.name,
-        isClosed: !!m.is_closed,
-        orderNumber: m.order_number ?? undefined,
-      }));
+      return loadProjectTaskStatusOptions(trx, tenant, activityId);
     }
 
     // Other activity types don't support inline status editing yet
@@ -473,12 +490,7 @@ export const updateActivityPriority = withAuth(async (
             throw new Error(`Priority '${newPriority}' not found for project tasks`);
           }
 
-          await tenantScopedTable("project_tasks")
-            .where("task_id", activityId)
-            .update({
-              priority_id: projectTaskPriority.priority_id,
-              updated_at: new Date()
-            });
+          await editProjectTask(trx, tenant, user as IUserWithRoles, activityId, { priority_id: projectTaskPriority.priority_id });
           break;
 
         case ActivityType.WORKFLOW_TASK:
@@ -551,12 +563,7 @@ export const updateActivityPriorityById = withAuth(async (
           break;
 
         case ActivityType.PROJECT_TASK:
-          await tenantScopedTable("project_tasks")
-            .where("task_id", activityId)
-            .update({
-              priority_id: priorityId,
-              updated_at: new Date()
-            });
+          await editProjectTask(trx, tenant, user as IUserWithRoles, activityId, { priority_id: priorityId });
           break;
 
         default:
@@ -628,12 +635,7 @@ export const reassignActivity = withAuth(async (
           break;
           
         case ActivityType.PROJECT_TASK:
-          await tenantScopedTable("project_tasks")
-            .where("task_id", activityId)
-            .update({ 
-              assigned_to: newAssigneeId,
-              updated_at: new Date()
-            });
+          await editProjectTask(trx, tenant, user as IUserWithRoles, activityId, { assigned_to: newAssigneeId });
           break;
           
         case ActivityType.TICKET: {

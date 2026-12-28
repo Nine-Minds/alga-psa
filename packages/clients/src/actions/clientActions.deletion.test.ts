@@ -372,13 +372,13 @@ describe('client deletion actions', () => {
       expect(result.alternatives).toEqual([
         {
           action: 'deactivate_client_only',
-          label: 'Client Only',
+          label: 'Client only',
           description: 'Deactivate the client but leave its contacts active.',
           warning: 'Keeps data',
         },
         {
           action: 'deactivate',
-          label: 'Client & Contacts',
+          label: 'Client & contacts',
           warning: 'Keeps data',
         },
       ]);

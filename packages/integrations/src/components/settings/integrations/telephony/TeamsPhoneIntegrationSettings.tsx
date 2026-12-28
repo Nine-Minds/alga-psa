@@ -33,7 +33,8 @@ export function TeamsPhoneIntegrationSettings({
   onSetAutoTicketKinds,
 }: TeamsPhoneIntegrationSettingsProps) {
   const { t } = useTranslation('msp/integrations');
-  const isActive = provider.status === 'active';
+  // 'error' is an active provider that has no subscription yet: still switched on.
+  const isActive = provider.status === 'active' || provider.status === 'error';
 
   return (
     <div className="space-y-6" id="teams-phone-integration-settings">

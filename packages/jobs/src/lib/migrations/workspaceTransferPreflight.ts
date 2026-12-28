@@ -4,12 +4,14 @@ import { migrationTargetPolicies } from './types';
 import { stat } from 'node:fs/promises';
 import type { Knex } from 'knex';
 import { registeredManagedRoleIdentities, tenantDb } from '@alga-psa/db';
-import { AMP_COMPATIBILITY, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_TABLE_COLUMNS, AMP_LIMITS, AMP_WORKSPACE_TABLES, type AmpManifest } from '@alga-psa/migration-spec';
+import { AMP_COMPATIBILITY, columnsRequiringAmp210, columnsRequiringAmp211, columnsRequiringAmp28, columnsRequiringAmp29, tablesRequiringAmp210, tablesRequiringAmp211, tablesRequiringAmp28, tablesRequiringAmp29, AMP_BILLING_TABLES, AMP_TENANT_OWNER_TABLES, AMP_ENTITY_TABLES, AMP_TABLE_COLUMNS, AMP_LIMITS, AMP_WORKSPACE_TABLES, type AmpManifest } from '@alga-psa/migration-spec';
 import { AmpSqliteReader, validateAmpPackage } from '@alga-psa/migration-sdk';
-import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
+import { CORE_DETAIL_MAPPING, WORKSPACE_MAPPING } from './apply/workspaceMapping';
+import { isParentScoped } from './ownRows';
 import { pricingRows, pricingTables } from './workspacePricing';
 import { ACCEPTABLE_EXCLUSIONS } from './workspaceTableCoverage';
-import { TransferGaps } from './transferBlockers';
+import { TransferGaps, hasUnfinishedClock } from './transferBlockers';
+import { LAYOUT_CHOICES, builtInLayoutCodes, clientInvoiceLayout } from './layoutChoices';
 import { assertWorkspacePackageBinding, workspacePackageDigest } from './workspaceProvenance';
 import type { TransferGap } from './types';
 
@@ -25,6 +27,8 @@ export interface WorkspaceTransferPreflight {
   state: 'blocked' | 'ready';
   package: { sha256: string; bytes: number; manifest?: AmpManifest; rowCounts: Record<string, number | undefined> };
   stagedCounts: Record<string, number | undefined>;
+  /** Tickets whose service level clock arrives paused. */
+  unfinishedClocks: number;
   destination: { targetTenant: string; reader: typeof AMP_COMPATIBILITY; resumeJobId?: string };
   limits: typeof AMP_LIMITS;
   /** Informational package claims; never used for authorization or admission. */
@@ -64,6 +68,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     state: 'blocked',
     package: { sha256, bytes, manifest: validation.manifest ?? undefined, rowCounts: validation.rowCounts },
     stagedCounts: { ...validation.rowCounts },
+    unfinishedClocks: 0,
     destination: { targetTenant, reader: AMP_COMPATIBILITY }, limits: AMP_LIMITS,
     declaredCapabilities: null,
     capabilities: { financialHistoryTransport: true, fullBillingRestore: false, activation: false },
@@ -129,12 +134,14 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     const tables = new Set(reader.tableNames());
     const workspace = validation.rowCounts.workspaces === 1 ? reader.allRows('workspaces')[0] : undefined;
     const profile = JSON.parse(String(workspace?.extension_json ?? 'null'));
+    // A package is whole by the minor it was written in; what a later one added was not there to carry.
+    const later = new Set<string>([...tablesRequiringAmp28(manifest.format_version), ...tablesRequiringAmp29(manifest.format_version), ...tablesRequiringAmp210(manifest.format_version), ...tablesRequiringAmp211(manifest.format_version)]);
     const complete = supportsFullTransfer(manifest.format_version) && manifest.producer_name === 'alga-export'
       && manifest.producer_version === '1.0.0' && manifest.source_instance_id && workspace?.source_record_id === manifest.source_instance_id
-      && profile?.profile === 'tenant_owner' && (profile.files === true || options.existingTarget) && [...AMP_BILLING_TABLES, 'people', 'locations', 'contacts', 'organizations', 'services', 'time_records']
+      && profile?.profile === 'tenant_owner' && (profile.files === true || options.existingTarget) && [...[...AMP_BILLING_TABLES, ...AMP_TENANT_OWNER_TABLES].filter(entity => !later.has(entity)), 'people', 'locations', 'contacts', 'organizations', 'services', 'time_records']
         .every(entity => {
           if (!tables.has(entity)) return false;
-          const columns = new Set(reader.columnNames(entity));
+          const columns = new Set([...reader.columnNames(entity), ...columnsRequiringAmp28(manifest.format_version, entity), ...columnsRequiringAmp29(manifest.format_version, entity), ...columnsRequiringAmp210(manifest.format_version, entity), ...columnsRequiringAmp211(manifest.format_version, entity)]);
           return AMP_TABLE_COLUMNS[entity as keyof typeof AMP_TABLE_COLUMNS].every(column => columns.has(column));
         });
     if (complete) {
@@ -151,6 +158,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
         for (const row of reader.readRows('organizations')) clientBillingDefaults(row.extension_json);
         for (const row of reader.readRows('locations')) locationTaxRegion(row.extension_json);
         for (const row of reader.readRows('contacts')) contactInactive(row.extension_json);
+        for (const row of reader.readRows('organizations')) clientInvoiceLayout(row.extension_json);
       } catch {
         issue('TRANSFER_DEFAULTS_MISSING', 'Missing currency, client defaults, location tax region or contact activity.', 'Re-export on a compatible source installation.');
       }
@@ -190,9 +198,23 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
           break;
         }
       }
+      const readable = !report.issues.some(item => item.code === 'TRANSFER_DEFAULTS_MISSING');
+      if (readable) for (const [entity, layouts] of Object.entries({ organizations: 'invoice_layouts', ...LAYOUT_CHOICES,
+        invoice_layout_assignments: 'invoice_layouts', quote_layout_assignments: 'quote_layouts' } as const)) {
+        if (!validation.rowCounts[entity as keyof typeof LAYOUT_CHOICES]) continue;
+        const known = new Set((await builtInLayoutCodes(own, layouts)).values());
+        for (const row of reader.readRows(entity as keyof typeof LAYOUT_CHOICES)) {
+          const code = entity === 'organizations' ? clientInvoiceLayout(row.extension_json).standardCode : row.standard_layout_code;
+          if (code == null || known.has(String(code))) continue;
+          issue('TRANSFER_LAYOUT_MISSING', `${entity} use a standard document layout this destination does not have.`, 'Upgrade and migrate the destination, or choose another layout at the source and export again.', { entity });
+          break;
+        }
+      }
       report.capabilities.fullBillingRestore = true;
       report.capabilities.activation = true;
     }
+    // An older package has no such column, and its tickets no clock.
+    if (tables.has('tickets')) for (const ticket of reader.readRows('tickets')) if (hasUnfinishedClock(ticket)) report.unfinishedClocks++;
     if (tables.has('attachments')) {
       for (const row of reader.readRows('attachments')) {
         if (row.entity_type === 'files') continue;
@@ -202,7 +224,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     }
     if (options.existingTarget) {
       if (tables.has('package_diagnostics')) for (const row of reader.readRows('package_diagnostics')) gaps.addDiagnostic(row);
-      if (gaps.tooMany) issue('TRANSFER_STATEMENTS_UNREADABLE', 'The package makes more unknown statements about missing data than an export writes.', 'Upload the package exactly as Settings > Import/Export produced it.');
+      if (gaps.tooMany) issue('TRANSFER_STATEMENTS_UNREADABLE', 'The package makes more unknown statements about missing data than an export writes.', 'Upload the package exactly as Settings > Import/export produced it.');
     } else if (tables.has('package_diagnostics') && reader.rowCount('package_diagnostics')) issue('TRANSFER_DIAGNOSTICS', 'Source diagnostics may indicate truncated data.', 'Resolve the export diagnostics and regenerate the package.');
     for (const entity of AMP_ENTITY_TABLES) {
       if (validation.rowCounts[entity] && ![...AMP_WORKSPACE_TABLES, 'organizations', 'locations', 'contacts', 'tickets', 'ticket_comments', 'assets'].includes(entity)) {
@@ -214,6 +236,12 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     for (const entity of ['tickets', 'assets'] as const) {
       if (validation.rowCounts[entity] && reader.validationDatabase.prepare(`SELECT 1 FROM ${entity} WHERE organization_package_record_id IS NULL LIMIT 1`).get()) {
         issue('TRANSFER_OWNER_MISSING', `Missing client for ${entity}.`, 'Assign the source records to their client and export again.', { entity });
+      }
+    }
+    // Written by an export that kept the layout assignment of a deleted client. The database refuses such a row.
+    for (const entity of ['invoice_layout_assignments', 'quote_layout_assignments'] as const) {
+      if (validation.rowCounts[entity] && reader.validationDatabase.prepare(`SELECT 1 FROM ${entity} WHERE scope <> 'tenant' AND organization_package_record_id IS NULL LIMIT 1`).get()) {
+        issue('TRANSFER_OWNER_MISSING', `Missing client for ${entity}.`, 'Update the source installation and export again: it leaves out the layout assignments of deleted clients.', { entity });
       }
     }
     if (validation.rowCounts.roles) {
@@ -268,15 +296,21 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
         continue;
       }
       const columns = await knex(mapping.table).columnInfo();
-      const missing = [...new Set(['tenant', mapping.key, ...(entity === 'recurring_periods' ? ['schedule_key'] : []), ...Object.values(mapping.columns)].filter(column => !columns[column]))];
+      const missing = [...new Set([...(isParentScoped(mapping.table) ? [] : ['tenant']), mapping.key, ...(entity === 'recurring_periods' ? ['schedule_key'] : []), ...Object.values(mapping.columns)].filter(column => !columns[column]))];
+      if (missing.length) issue('TRANSFER_FIELDS_MISSING', `The destination lacks mapped fields for ${entity}.`, 'Upgrade and migrate the destination to a compatible schema before retrying.', { entity, fields: missing });
+    }
+    for (const [entity, { table, columns }] of Object.entries(CORE_DETAIL_MAPPING)) {
+      if (!validation.rowCounts[entity as keyof typeof CORE_DETAIL_MAPPING]) continue;
+      const info = await knex(table).columnInfo();
+      const missing = Object.values(columns).filter(column => !info[column]);
       if (missing.length) issue('TRANSFER_FIELDS_MISSING', `The destination lacks mapped fields for ${entity}.`, 'Upgrade and migrate the destination to a compatible schema before retrying.', { entity, fields: missing });
     }
   } finally { reader.close(); }
   if (!report.capabilities.fullBillingRestore) {
     for (const entity of AMP_BILLING_TABLES.filter(entity => validation.rowCounts[entity])) {
-      issue('TRANSFER_BILLING_NOT_APPLIED', `Cannot restore ${entity} from an incomplete package.`, 'Generate an AMP 2.7 tenant-owner export with files.', { entity });
+      issue('TRANSFER_BILLING_NOT_APPLIED', `Cannot restore ${entity} from an incomplete package.`, 'Generate a tenant-owner export (AMP 2.7 or later) with files.', { entity });
     }
-    issue('TRANSFER_CAPABILITY_MISSING', 'The package lacks the complete AMP 2.7 tenant-owner transfer schema.', 'Upgrade the source and download a new tenant-owner AMP export including files. Older packages remain readable for partial import.');
+    issue('TRANSFER_CAPABILITY_MISSING', 'The package lacks the complete tenant-owner transfer schema of AMP 2.7 or later.', 'Upgrade the source and download a new tenant-owner AMP export including files. Older packages remain readable for partial import.');
   }
   report.gaps = gaps.list();
   report.state = report.issues.length ? 'blocked' : 'ready';

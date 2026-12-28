@@ -698,6 +698,8 @@ export const CLIENT_KEYED_TABLES_HANDLED_EXPLICITLY: ReadonlyArray<{
 }> = [
   { table: 'clients' },
   { table: 'client_billing_profiles' },
+  // The absorbed client's copy recipients stay with the billing profiles that came from it.
+  { table: 'client_invoice_copy_recipients' },
   { table: 'client_contracts' },
   { table: 'client_portal_visibility_groups' },
   { table: 'checkouts' },

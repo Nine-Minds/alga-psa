@@ -143,7 +143,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
     // Validate required fields
     const errors: string[] = [];
     if (!project.project_name?.trim()) {
-      errors.push(t('fields.projectName', 'Project Name'));
+      errors.push(t('fields.projectName', 'Project name'));
     }
     if (!project.status) {
       errors.push(t('fields.status', 'Status'));
@@ -280,7 +280,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
         <div className="space-y-3">
           <div>
             <label htmlFor="project_name" className="block text-sm font-medium text-gray-700 mb-1">
-              {t('projectEdit.projectNameLabel', 'Project Name *')}
+              {t('projectEdit.projectNameLabel', 'Project name *')}
             </label>
             <TextArea
               id="project_name"
@@ -324,7 +324,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                 value: status.status_id,
                 label: status.name
               }))}
-              placeholder={t('projectEdit.statusPlaceholder', 'Select Status')}
+              placeholder={t('projectEdit.statusPlaceholder', 'Select status')}
               className={hasAttemptedSubmit && !project.status ? 'ring-1 ring-red-500' : ''}
             />
           </div>
@@ -355,13 +355,13 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                 clearErrorIfSubmitted();
               }}
               options={contacts}
-              placeholder={t('projectEdit.contactPlaceholder', 'Select Contact')}
+              placeholder={t('projectEdit.contactPlaceholder', 'Select contact')}
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('fields.projectManager', 'Project Manager')}
+              {t('fields.projectManager', 'Project manager')}
             </label>
             <UserPicker
               value={project.assigned_to || ''}
@@ -380,7 +380,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
 
           <div>
             <label htmlFor="budgeted_hours" className="block text-sm font-medium text-gray-700 mb-1">
-              {t('projectEdit.budgetedHoursLabel', 'Budgeted Hours')}
+              {t('projectEdit.budgetedHoursLabel', 'Budgeted hours')}
             </label>
             <Input
               id="budgeted_hours"
@@ -417,7 +417,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('projectEdit.serviceLabel', 'Default Service (for time entries)')}
+              {t('projectEdit.serviceLabel', 'Default service (for time entries)')}
             </label>
             <CustomSelect
               id="project-service-select"
@@ -460,7 +460,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="start_date" className="block text-sm font-medium text-gray-700 mb-1">
-                {t('fields.startDate', 'Start Date')}
+                {t('fields.startDate', 'Start date')}
               </label>
               <DatePicker
                 id="start_date"
@@ -479,7 +479,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
 
             <div>
               <label htmlFor="end_date" className="block text-sm font-medium text-gray-700 mb-1">
-                {t('fields.endDate', 'End Date')}
+                {t('fields.endDate', 'End date')}
               </label>
               <DatePicker
                 id="end_date"
@@ -537,7 +537,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                 <ChevronRight className="h-4 w-4" />
               )}
               <Settings className="h-4 w-4" />
-              <span>{t('projectEdit.clientPortalVisibility', 'Client Portal Visibility')}</span>
+              <span>{t('projectEdit.clientPortalVisibility', 'Client portal visibility')}</span>
             </button>
             {showClientPortalConfig && (
               <div className="mt-3">
@@ -558,7 +558,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           <Dialog
             isOpen={showCancelConfirm}
             onClose={() => setShowCancelConfirm(false)}
-            title={t('projectEdit.unsavedTitle', 'Unsaved Changes')}
+            title={t('projectEdit.unsavedTitle', 'Unsaved changes')}
             id="cancel-confirm-dialog"
             className="max-w-md"
             draggable={false}
@@ -570,7 +570,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                   variant="outline"
                   onClick={() => setShowCancelConfirm(false)}
                 >
-                  {t('projectEdit.continueEditing', 'Continue Editing')}
+                  {t('projectEdit.continueEditing', 'Continue editing')}
                 </Button>
                 <Button
                   id="discard-button"
@@ -580,7 +580,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                     onCancel();
                   }}
                 >
-                  {t('projectEdit.discardChanges', 'Discard Changes')}
+                  {t('projectEdit.discardChanges', 'Discard changes')}
                 </Button>
               </div>
             }
@@ -603,7 +603,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                   variant="outline"
                   onClick={() => setShowSaveConfirm(false)}
                 >
-                  {t('projectEdit.continueEditing', 'Continue Editing')}
+                  {t('projectEdit.continueEditing', 'Continue editing')}
                 </Button>
                 <Button
                   id="save-and-close-button"
@@ -613,7 +613,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                     handleSubmit(e);
                   }}
                 >
-                  {t('projectEdit.saveAndClose', 'Save and Close')}
+                  {t('projectEdit.saveAndClose', 'Save and close')}
                 </Button>
               </div>
             }

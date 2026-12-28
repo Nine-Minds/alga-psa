@@ -88,7 +88,7 @@ export default function AlgaDeskMspShell({
           <PlatformNotificationBanner />
           <IntegrationHealthBanner />
           <StaleActionBanner />
-          <main className={`flex-1 overflow-hidden flex ${sidebarMode !== 'main' ? 'pt-0 pl-0 pr-3' : 'pt-2 px-3'}`}>
+          <main className={`flex-1 overflow-hidden flex ${sidebarMode === 'main' ? 'px-page-edge pt-page-top' : ''}`}>
             <Body>{children}</Body>
           </main>
         </div>

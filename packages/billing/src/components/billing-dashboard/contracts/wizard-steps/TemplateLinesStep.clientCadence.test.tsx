@@ -137,7 +137,7 @@ describe('TemplateLinesStep (client-cadence frequency)', () => {
     const clientNotice = "Lines follow the client's billing schedule (monthly).";
     const contractNotice = "Lines bill quarterly on the contract's own schedule.";
     expect(screen.getByText(clientNotice)).toBeInTheDocument();
-    expect(screen.queryByText(/open the Contract Lines tab/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/open the Contract lines tab/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('radio', { name: /on the contract’s own schedule/ }));
     expect(screen.getByText(contractNotice)).toBeInTheDocument();

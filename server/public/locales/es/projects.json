@@ -13,12 +13,6 @@
     }
   },
   "errors": {
-    "taskImport": {
-      "unexpected": "No se pudo crear la tarea. Inténtelo de nuevo.",
-      "rowFailed": "No se pudo crear la tarea «{{taskName}}» (fila {{row}}): {{error}}",
-      "taskFailed": "No se pudo crear la tarea «{{taskName}}»: {{error}}",
-      "imageUnavailable": "Una imagen de la descripción ya no está disponible"
-    },
     "permissions": {
       "descriptionImages": "Permiso denegado: no puede usar estas imágenes en la descripción de la tarea.",
       "createProject": "Permiso denegado: no se puede crear el proyecto",

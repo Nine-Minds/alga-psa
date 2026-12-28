@@ -200,14 +200,14 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
       options.push({
         value: transforms.sourceBindingId,
         label: t('invoiceDesigner.tableEditor.bindings.transformsSource', {
-          defaultValue: '{{binding}} (Transforms source)',
+          defaultValue: '{{binding}} (transforms source)',
           binding: transforms.sourceBindingId,
         }),
       });
       options.push({
         value: transforms.outputBindingId,
         label: t('invoiceDesigner.tableEditor.bindings.transformsOutput', {
-          defaultValue: '{{binding}} (Transforms output)',
+          defaultValue: '{{binding}} (transforms output)',
           binding: transforms.outputBindingId,
         }),
       });
@@ -494,7 +494,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
         <div className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2.5 shadow-sm space-y-2">
           <div>
             <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              {t('invoiceDesigner.tableEditor.sourceBinding.title', { defaultValue: 'Source Binding' })}
+              {t('invoiceDesigner.tableEditor.sourceBinding.title', { defaultValue: 'Source binding' })}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {t('invoiceDesigner.tableEditor.sourceBinding.description', {
@@ -520,7 +520,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
 
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-            {t('invoiceDesigner.tableEditor.columns.title', { defaultValue: 'Table Columns' })}
+            {t('invoiceDesigner.tableEditor.columns.title', { defaultValue: 'Table columns' })}
           </p>
           <Button id="designer-add-column" variant="outline" size="xs" onClick={handleAddColumn}>
             {t('invoiceDesigner.tableEditor.columns.add', { defaultValue: '+ Column' })}
@@ -549,7 +549,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
       {/* Table style */}
       <div className={panelClass}>
         <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-          {t('invoiceDesigner.tableEditor.style.title', { defaultValue: 'Table Style' })}
+          {t('invoiceDesigner.tableEditor.style.title', { defaultValue: 'Table style' })}
         </p>
         <div className="grid grid-cols-2 gap-2">
           <div>

@@ -651,6 +651,80 @@ describe('reconciliationQueueService resolve flows', () => {
     );
   });
 
+  it('S9: rejects contact resolution on portal_identity_conflict queue items with 409 while allowing operator dismissal', async () => {
+    const portalConflictRow = {
+      queue_item_id: 'queue-portal-conflict',
+      managed_tenant_id: 'managed-1',
+      client_id: 'client-a',
+      entra_tenant_id: 'entra-tenant-1',
+      entra_object_id: 'entra-object-1',
+      user_principal_name: 'user@alpha.test',
+      display_name: 'Portal Conflict User',
+      email: 'user@alpha.test',
+      status: 'open',
+      payload: {
+        reason: 'portal_identity_conflict',
+        conflictType: 'email_conflict',
+        source: 'entra_sync',
+      },
+    };
+
+    const existingHarness = buildQueueTrxHarness({
+      queueRow: portalConflictRow,
+      contactRow: { contact_name_id: 'contact-a', client_id: 'client-a' },
+    });
+
+    const {
+      dismissEntraQueueItem,
+      resolveEntraQueueToExistingContact,
+      resolveEntraQueueToNewContact,
+    } = await import('@ee/lib/integrations/entra/reconciliationQueueService');
+
+    await expect(
+      resolveEntraQueueToExistingContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-portal-conflict',
+        contactNameId: 'contact-a',
+      })
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_QUEUE_ITEM_REASON',
+      httpStatus: 409,
+    });
+    expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
+    expect(existingHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    const createHarness = buildQueueTrxHarness({ queueRow: portalConflictRow });
+    await expect(
+      resolveEntraQueueToNewContact({
+        tenantId: 'tenant-1',
+        queueItemId: 'queue-portal-conflict',
+        actor,
+      })
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_QUEUE_ITEM_REASON',
+      httpStatus: 409,
+    });
+    expect(createContactMock).not.toHaveBeenCalled();
+    expect(upsertEntraContactLinkActiveMock).not.toHaveBeenCalled();
+    expect(createHarness.queueUpdateMock).not.toHaveBeenCalled();
+
+    const dismissHarness = buildQueueTrxHarness({ queueRow: portalConflictRow });
+    const dismissed = await dismissEntraQueueItem({
+      tenantId: 'tenant-1',
+      queueItemId: 'queue-portal-conflict',
+      userId: 'operator-1',
+      reason: 'resolved out of band',
+    });
+    expect(dismissed).toEqual({ queueItemId: 'queue-portal-conflict', status: 'dismissed' });
+    expect(dismissHarness.queueUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'dismissed',
+        resolution_action: 'dismissed',
+        resolved_by: 'operator-1',
+      })
+    );
+  });
+
   it('rejects link/create manual resolution on excluded_contact_retained and ownership_conflict items with 409 while allowing operator dismissal', async () => {
     const {
       ENTRA_EXCLUDED_CONTACT_RETAINED_REASON,

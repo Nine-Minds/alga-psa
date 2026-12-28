@@ -52,10 +52,10 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 }));
 
 const DICT: Record<string, string> = {
-  'settings.statuses.add_existing': 'Add Existing',
+  'settings.statuses.add_existing': 'Add existing',
   'templates.statuses.pending_row_hint': 'Fill in the empty status column before adding another one.',
   'templates.statuses.select_placeholder': 'Select a status...',
-  'templates.statuses.create_new': 'Create New',
+  'templates.statuses.create_new': 'Create new',
 };
 
 function translate(key: string, arg2?: unknown): string {
@@ -98,12 +98,12 @@ afterEach(() => {
 });
 
 describe('TemplateStatusColumnsStep add-status guard', () => {
-  it('does not spawn a second empty row when Add Existing is clicked twice', () => {
+  it('does not spawn a second empty row when Add existing is clicked twice', () => {
     const { container } = render(<Harness />);
 
     const addButton = () => container.querySelector('#add-existing-status') as HTMLButtonElement;
 
-    expect(addButton().textContent).toContain('Add Existing');
+    expect(addButton().textContent).toContain('Add existing');
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
 
     fireEvent.click(addButton());
@@ -117,7 +117,7 @@ describe('TemplateStatusColumnsStep add-status guard', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
-  it('re-enables Add Existing once the pending row is filled', () => {
+  it('re-enables Add existing once the pending row is filled', () => {
     const { container } = render(<Harness />);
     const addButton = () => container.querySelector('#add-existing-status') as HTMLButtonElement;
 

@@ -93,13 +93,13 @@ export function BucketServiceConfigPanel({
     <Card className={`p-4 ${className}`}>
       <div className="space-y-4">
         <h3 className="text-md font-medium">
-          {t('bucketConfig.title', { defaultValue: 'Bucket Hours Configuration' })}
+          {t('bucketConfig.title', { defaultValue: 'Bucket hours configuration' })}
         </h3>
         
         <div className="grid gap-4">
           <div>
             <Label htmlFor="bucket-total-minutes">
-              {t('bucketConfig.fields.totalMinutes.label', { defaultValue: 'Total Minutes' })}
+              {t('bucketConfig.fields.totalMinutes.label', { defaultValue: 'Total minutes' })}
             </Label>
             <Input
               id="bucket-total-minutes"
@@ -127,7 +127,7 @@ export function BucketServiceConfigPanel({
 
           <div>
             <Label htmlFor="bucket-billing-period">
-              {t('bucketConfig.fields.billingPeriod.label', { defaultValue: 'Billing Period' })}
+              {t('bucketConfig.fields.billingPeriod.label', { defaultValue: 'Billing period' })}
             </Label>
             <CustomSelect
               id="bucket-billing-period"
@@ -165,7 +165,7 @@ export function BucketServiceConfigPanel({
 
           <div>
             <Label htmlFor="bucket-overage-rate">
-              {t('bucketConfig.fields.overageRate.label', { defaultValue: 'Overage Rate' })}
+              {t('bucketConfig.fields.overageRate.label', { defaultValue: 'Overage rate' })}
             </Label>
             <Input
               id="bucket-overage-rate"

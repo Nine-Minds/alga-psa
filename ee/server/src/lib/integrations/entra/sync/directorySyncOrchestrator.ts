@@ -1,5 +1,8 @@
 import type { Knex } from 'knex';
+import logger from '@alga-psa/core/logger';
 import type { EntraDirectorySnapshot } from '../snapshot/types';
+import { normalizeEntraId } from '../ownership/criteria';
+import { normalizeEntitlementMembershipMode } from './clientPortalEntitlementResolution';
 import {
   DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS,
   type EntraContactLinkGuardError,
@@ -13,7 +16,7 @@ import {
 import {
   type DrainPendingEntraTransitionEffectsResult,
   type EntraTransitionEffectRegistry,
-  drainPendingEntraTransitionEffectsWithDb,
+  drainAllPendingEntraTransitionEffectsWithDb,
 } from './transitionEffectsLedger';
 import {
   type EntraDirectorySyncPlan,
@@ -211,6 +214,21 @@ export async function executeManagedDirectorySyncWithReevaluation<TResult>(
       if (!dryRun && isEntraStaleTransitionError(error)) {
         staleErrorCodesEncountered.push(error.code);
         if (attempt >= maxReevaluations) {
+          if (input.drainPendingEffects) {
+            try {
+              await input.drainPendingEffects('after_apply', attempt);
+            } catch (drainError) {
+              logger.warn(
+                'Best-effort post-apply Entra transition effect drain failed after stale re-evaluation exhaustion',
+                {
+                  tenantId: input.tenantId,
+                  managedTenantId: input.managedTenantId,
+                  attempt,
+                  error: drainError instanceof Error ? drainError.message : String(drainError),
+                }
+              );
+            }
+          }
           throw new EntraStaleDirectorySyncExhaustedError({
             managedTenantId: context.managedTenantId,
             attempts: attempt + 1,
@@ -229,6 +247,22 @@ export async function executeManagedDirectorySyncWithReevaluation<TResult>(
           refreshSnapshot,
         });
         continue;
+      }
+
+      if (!dryRun && input.drainPendingEffects) {
+        try {
+          await input.drainPendingEffects('after_apply', attempt);
+        } catch (drainError) {
+          logger.warn(
+            'Best-effort post-apply Entra transition effect drain failed after applyPlan error',
+            {
+              tenantId: input.tenantId,
+              managedTenantId: input.managedTenantId,
+              attempt,
+              error: drainError instanceof Error ? drainError.message : String(drainError),
+            }
+          );
+        }
       }
 
       throw error;
@@ -305,7 +339,7 @@ export async function runManagedDirectorySyncWithDb(
       }),
     collectSnapshot: input.collectSnapshot,
     drainPendingEffects: async () =>
-      drainPendingEntraTransitionEffectsWithDb(knex, {
+      drainAllPendingEntraTransitionEffectsWithDb(knex, {
         tenantId: input.tenantId,
         managedTenantId: input.managedTenantId,
         registry: input.effectRegistry,
@@ -359,6 +393,69 @@ export async function runManagedDirectorySyncWithDb(
         const userTransitions = slice.transitions.filter(
           (t) => t.kind === 'join' || t.kind === 'same_owner'
         );
+        const sliceProvisioningMode =
+          slice.mapping.clientPortalEntraProvisioningMode ?? 'disabled';
+        const sliceEntitlementGroupId = slice.mapping.clientPortalEntitlementGroupId ?? null;
+        const sliceEntitlementMode = normalizeEntitlementMembershipMode(
+          slice.mapping.clientPortalEntitlementMembershipMode
+        );
+        const knownEntitlementMembers =
+          sliceProvisioningMode !== 'disabled' && sliceEntitlementGroupId
+            ? (() => {
+                const normalizedGroupId = normalizeEntraId(sliceEntitlementGroupId);
+                let fact = normalizedGroupId
+                  ? plan.snapshot.groupMemberships[normalizedGroupId]
+                  : undefined;
+                if (!fact && normalizedGroupId) {
+                  for (const [rawKey, entry] of Object.entries(plan.snapshot.groupMemberships)) {
+                    if (normalizeEntraId(rawKey) === normalizedGroupId) {
+                      fact = entry;
+                      break;
+                    }
+                  }
+                }
+                const factMode =
+                  fact?.status === 'known'
+                    ? ((fact as { membershipMode?: 'direct' | 'transitive' }).membershipMode ??
+                        plan.snapshot.membershipMode)
+                    : undefined;
+                return fact?.status === 'known' && factMode === sliceEntitlementMode
+                  ? new Set(
+                      fact.memberObjectIds
+                        .map((id) => normalizeEntraId(id))
+                        .filter((id): id is string => id !== null)
+                    )
+                  : null;
+              })()
+            : null;
+        const attachSlicePortalEntitlement = <T extends (typeof slice.users)[number]>(user: T): T => {
+          if (sliceProvisioningMode === 'disabled' || !sliceEntitlementGroupId) {
+            return user;
+          }
+          const userKey = normalizeEntraId(user.entraObjectId);
+          return {
+            ...user,
+            clientPortalEntitlement: {
+              groupId: sliceEntitlementGroupId,
+              membershipMode: sliceEntitlementMode,
+              isMember:
+                knownEntitlementMembers !== null
+                  ? userKey !== null && knownEntitlementMembers.has(userKey)
+                  : null,
+            },
+          };
+        };
+        const sliceUsersWithEntitlement =
+          sliceProvisioningMode !== 'disabled' && sliceEntitlementGroupId
+            ? slice.users.map(attachSlicePortalEntitlement)
+            : slice.users;
+        const sliceReturnTransitionsWithEntitlement =
+          sliceProvisioningMode !== 'disabled' && sliceEntitlementGroupId
+            ? slice.returnTransitions.map((transition) => ({
+                ...transition,
+                user: attachSlicePortalEntitlement(transition.user),
+              }))
+            : slice.returnTransitions;
         const result = await executeEntraSync({
           tenantId: input.tenantId,
           clientId: slice.mapping.clientId,
@@ -367,9 +464,22 @@ export async function runManagedDirectorySyncWithDb(
           expectedMappingRevision:
             mappingRevisionByClientId[slice.mapping.clientId] ?? slice.mapping.revision,
           expectedSiblingMappings,
-          users: slice.users,
+          users: sliceUsersWithEntitlement,
+          ...(sliceProvisioningMode !== 'disabled'
+            ? {
+                portalEntitlement: {
+                  provisioningMode: sliceProvisioningMode,
+                  groupId: sliceEntitlementGroupId,
+                  membershipMode: sliceEntitlementMode,
+                  defaultRoleName: slice.mapping.clientPortalDefaultRoleName ?? 'User',
+                  workflowTarget: slice.mapping.clientPortalWorkflowTarget ?? null,
+                  workflowConfig: slice.mapping.clientPortalWorkflowConfig ?? null,
+                  deactivateOnEntitlementRemoval: context.deactivateOnEntitlementRemoval,
+                },
+              }
+            : {}),
           userTransitions,
-          returnTransitions: slice.returnTransitions,
+          returnTransitions: sliceReturnTransitionsWithEntitlement,
           exclusionTransitions: slice.exclusionTransitions,
           departureTransitions: slice.departureTransitions,
           transfersIn: dryRun ? slice.transfersIn : [],

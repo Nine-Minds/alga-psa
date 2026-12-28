@@ -10,6 +10,7 @@
 import type * as monaco from 'monaco-editor';
 import { runtimeBuiltinFunctions } from './functionDefinitions';
 import { LANGUAGE_ID } from './jsonataLanguage';
+import { getExpressionEditorTranslator } from './workflowMetaDescriptions';
 import type { ExpressionContext, JsonSchema } from './completionProvider';
 
 /**
@@ -175,6 +176,7 @@ function tokenize(expression: string): Token[] {
  * Validate bracket matching
  */
 function validateBrackets(tokens: Token[]): ExpressionDiagnostic[] {
+  const t = getExpressionEditorTranslator();
   const diagnostics: ExpressionDiagnostic[] = [];
   const stack: { type: 'lparen' | 'lbracket' | 'lbrace'; token: Token }[] = [];
 
@@ -199,7 +201,10 @@ function validateBrackets(tokens: Token[]): ExpressionDiagnostic[] {
     } else if (token.type === 'rparen' || token.type === 'rbracket' || token.type === 'rbrace') {
       if (stack.length === 0) {
         diagnostics.push({
-          message: `Unexpected closing bracket '${bracketNames[token.type]}'`,
+          message: t('expressionEditor.diagnostics.unexpectedClosingBracket', {
+            defaultValue: "Unexpected closing bracket '{{bracket}}'",
+            bracket: bracketNames[token.type],
+          }),
           severity: DiagnosticSeverity.Error,
           startOffset: token.start,
           endOffset: token.end,
@@ -209,7 +214,11 @@ function validateBrackets(tokens: Token[]): ExpressionDiagnostic[] {
         const expectedClose = matchingClose[last.type];
         if (token.type !== expectedClose) {
           diagnostics.push({
-            message: `Mismatched brackets: expected '${bracketNames[expectedClose]}' but found '${bracketNames[token.type]}'`,
+            message: t('expressionEditor.diagnostics.mismatchedBrackets', {
+              defaultValue: "Mismatched brackets: expected '{{expected}}' but found '{{found}}'",
+              expected: bracketNames[expectedClose],
+              found: bracketNames[token.type],
+            }),
             severity: DiagnosticSeverity.Error,
             startOffset: token.start,
             endOffset: token.end,
@@ -222,7 +231,10 @@ function validateBrackets(tokens: Token[]): ExpressionDiagnostic[] {
   // Report unclosed brackets
   for (const item of stack) {
     diagnostics.push({
-      message: `Unclosed bracket '${bracketNames[item.type]}'`,
+      message: t('expressionEditor.diagnostics.unclosedBracket', {
+        defaultValue: "Unclosed bracket '{{bracket}}'",
+        bracket: bracketNames[item.type],
+      }),
       severity: DiagnosticSeverity.Error,
       startOffset: item.token.start,
       endOffset: item.token.end,
@@ -236,6 +248,7 @@ function validateBrackets(tokens: Token[]): ExpressionDiagnostic[] {
  * Validate string literals
  */
 function validateStrings(tokens: Token[]): ExpressionDiagnostic[] {
+  const t = getExpressionEditorTranslator();
   const diagnostics: ExpressionDiagnostic[] = [];
 
   for (const token of tokens) {
@@ -243,7 +256,7 @@ function validateStrings(tokens: Token[]): ExpressionDiagnostic[] {
       const quote = token.value[0];
       if (token.value.length < 2 || token.value[token.value.length - 1] !== quote) {
         diagnostics.push({
-          message: `Unterminated string literal`,
+          message: t('expressionEditor.diagnostics.unterminatedString', { defaultValue: 'Unterminated string literal' }),
           severity: DiagnosticSeverity.Error,
           startOffset: token.start,
           endOffset: token.end,
@@ -259,6 +272,7 @@ function validateStrings(tokens: Token[]): ExpressionDiagnostic[] {
  * Validate function calls
  */
 function validateFunctions(tokens: Token[]): ExpressionDiagnostic[] {
+  const t = getExpressionEditorTranslator();
   const diagnostics: ExpressionDiagnostic[] = [];
   const knownFunctions = new Set(runtimeBuiltinFunctions.map((f) => f.name));
 
@@ -275,8 +289,15 @@ function validateFunctions(tokens: Token[]): ExpressionDiagnostic[] {
 
         diagnostics.push({
           message: similar
-            ? `Unknown function '${token.value}'. Did you mean '${similar.name}'?`
-            : `Unknown function '${token.value}'`,
+            ? t('expressionEditor.diagnostics.unknownFunctionSuggestion', {
+                defaultValue: "Unknown function '{{name}}'. Did you mean '{{suggestion}}'?",
+                name: token.value,
+                suggestion: similar.name,
+              })
+            : t('expressionEditor.diagnostics.unknownFunction', {
+                defaultValue: "Unknown function '{{name}}'",
+                name: token.value,
+              }),
           severity: DiagnosticSeverity.Warning,
           startOffset: token.start,
           endOffset: token.end,
@@ -292,12 +313,16 @@ function validateFunctions(tokens: Token[]): ExpressionDiagnostic[] {
  * Validate unknown tokens
  */
 function validateUnknownTokens(tokens: Token[]): ExpressionDiagnostic[] {
+  const t = getExpressionEditorTranslator();
   const diagnostics: ExpressionDiagnostic[] = [];
 
   for (const token of tokens) {
     if (token.type === 'unknown') {
       diagnostics.push({
-        message: `Unexpected character '${token.value}'`,
+        message: t('expressionEditor.diagnostics.unexpectedCharacter', {
+          defaultValue: "Unexpected character '{{character}}'",
+          character: token.value,
+        }),
         severity: DiagnosticSeverity.Error,
         startOffset: token.start,
         endOffset: token.end,
@@ -348,6 +373,7 @@ function getSchemaAtPath(schema: JsonSchema | undefined, path: string[], rootSch
  * Validate path references
  */
 function validateReferences(tokens: Token[], context: ExpressionContext): ExpressionDiagnostic[] {
+  const t = getExpressionEditorTranslator();
   const diagnostics: ExpressionDiagnostic[] = [];
 
   // Build paths from consecutive identifier.identifier sequences
@@ -410,7 +436,11 @@ function validateReferences(tokens: Token[], context: ExpressionContext): Expres
 
         if (similar && root.length > 2) {
           diagnostics.push({
-            message: `Unknown identifier '${root}'. Did you mean '${similar}'?`,
+            message: t('expressionEditor.diagnostics.unknownIdentifierSuggestion', {
+              defaultValue: "Unknown identifier '{{name}}'. Did you mean '{{suggestion}}'?",
+              name: root,
+              suggestion: similar,
+            }),
             severity: DiagnosticSeverity.Hint,
             startOffset: pathTokens[0].start,
             endOffset: pathTokens[0].end,
@@ -433,7 +463,10 @@ function validateReferences(tokens: Token[], context: ExpressionContext): Expres
             // Path not found in schema - this is a warning, not error, as schemas might be incomplete
             const lastToken = pathTokens[pathTokens.length - 1];
             diagnostics.push({
-              message: `Path '${pathTokens.map(t => t.value).join('.')}' not found in schema`,
+              message: t('expressionEditor.diagnostics.pathNotFound', {
+                defaultValue: "Path '{{path}}' not found in schema",
+                path: pathTokens.map((pathToken) => pathToken.value).join('.'),
+              }),
               severity: DiagnosticSeverity.Information,
               startOffset: pathTokens[0].start,
               endOffset: lastToken.end,

@@ -120,7 +120,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
       isOpen={true}
       onClose={onClose}
       title={t('contractLineEdit.title', {
-        defaultValue: 'Edit Contract Line: {{name}}',
+        defaultValue: 'Edit contract line: {{name}}',
         name: line.contract_line_name ?? t('contractLineEdit.values.unnamedLine', { defaultValue: 'Unnamed line' }),
       })}
       className="max-w-md"
@@ -230,7 +230,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
           {/* Billing Timing Section */}
           <div className="space-y-4 border-t pt-4">
             <h4 className="font-medium text-sm">
-              {t('contractLineEdit.sections.billingTiming', { defaultValue: 'Billing Timing' })}
+              {t('contractLineEdit.sections.billingTiming', { defaultValue: 'Billing timing' })}
             </h4>
 
             <div>
@@ -267,7 +267,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
               <SwitchWithLabel
                 id="contract-line-enable-proration"
                 label={t('wizardFixed.proration.label', {
-                  defaultValue: 'Adjust for Partial Periods',
+                  defaultValue: 'Adjust for partial periods',
                 })}
                 checked={enableProration}
                 onCheckedChange={setEnableProration}

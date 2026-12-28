@@ -17,7 +17,7 @@ describe('secrets settings route', () => {
     const ignored = spawnSync('git', ['check-ignore', routePath], { cwd: repoRoot, encoding: 'utf8' });
     expect(ignored.status).toBe(1);
     expect(ignored.stdout.trim()).toBe('');
-    expect(routeSource).toContain('<SettingsTab tabId="secrets">');
+    expect(routeSource).toContain('<SettingsTab tabId="secrets" ownFrame>');
     expect(routeSource).toContain('<SecretsManagement />');
     expect(routeSource).toContain("settingsTabMetadata('secrets')");
   });

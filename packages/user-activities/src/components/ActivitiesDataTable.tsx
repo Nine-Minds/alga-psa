@@ -92,13 +92,13 @@ const getActivityTypeLabel = (type: ActivityType, t: TFn) => {
     case ActivityType.SCHEDULE:
       return t('table.activityTypes.schedule', { defaultValue: 'Schedule' });
     case ActivityType.PROJECT_TASK:
-      return t('table.activityTypes.projectTask', { defaultValue: 'Project Task' });
+      return t('table.activityTypes.projectTask', { defaultValue: 'Project task' });
     case ActivityType.TICKET:
       return t('table.activityTypes.ticket', { defaultValue: 'Ticket' });
     case ActivityType.TIME_ENTRY:
-      return t('table.activityTypes.timeEntry', { defaultValue: 'Time Entry' });
+      return t('table.activityTypes.timeEntry', { defaultValue: 'Time entry' });
     case ActivityType.WORKFLOW_TASK:
-      return t('table.activityTypes.workflowTask', { defaultValue: 'Workflow Task' });
+      return t('table.activityTypes.workflowTask', { defaultValue: 'Workflow task' });
     case ActivityType.NOTIFICATION:
       return t('table.activityTypes.notification', { defaultValue: 'Notification' });
     default:
@@ -161,7 +161,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
           )}
           <span className="font-medium text-gray-900 break-words">{value as string}</span>
           {record.type === ActivityType.SCHEDULE && (record as ScheduleActivity).isRecurring && (
-             <span title={t('table.values.recurringEvent', { defaultValue: 'Recurring Event' })}>
+             <span title={t('table.values.recurringEvent', { defaultValue: 'Recurring event' })}>
                <Repeat className="h-4 w-4 text-gray-500 flex-shrink-0" />
              </span>
           )}
@@ -209,7 +209,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
       },
     },
     {
-      title: t('table.columns.dueDate', { defaultValue: 'Due Date' }),
+      title: t('table.columns.dueDate', { defaultValue: 'Due date' }),
       dataIndex: 'dueDate',
       width: '6%',
       render: (value, record) => (

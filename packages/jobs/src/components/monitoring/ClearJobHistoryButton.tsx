@@ -103,7 +103,7 @@ export default function ClearJobHistoryButton({ canClear = false, className }: C
         onClick={() => setIsOpen(true)}
       >
         <Trash2 className="h-4 w-4" />
-        <span>{t('clearHistory.button', { defaultValue: 'Clear History' })}</span>
+        <span>{t('clearHistory.button', { defaultValue: 'Clear history' })}</span>
       </Button>
 
       <Dialog
@@ -172,7 +172,7 @@ export default function ClearJobHistoryButton({ canClear = false, className }: C
             >
               {isProcessing
                 ? t('clearHistory.dialog.clearing', { defaultValue: 'Clearing…' })
-                : t('clearHistory.dialog.confirm', { defaultValue: 'Clear History' })}
+                : t('clearHistory.dialog.confirm', { defaultValue: 'Clear history' })}
             </Button>
           </DialogFooter>
         </DialogContent>

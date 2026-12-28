@@ -271,7 +271,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Building2 className="h-5 w-5" />
-            {t('integrations.rmm.ninjaone.title', { defaultValue: 'Organization Mappings' })}
+            {t('integrations.rmm.ninjaone.title', { defaultValue: 'Organization mappings' })}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -294,7 +294,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
 
   const columns: ColumnDefinition<RmmOrganizationMapping>[] = [
     {
-      title: t('integrations.rmm.ninjaone.columns.organization', { defaultValue: 'NinjaOne Organization' }),
+      title: t('integrations.rmm.ninjaone.columns.organization', { defaultValue: 'NinjaOne organization' }),
       dataIndex: 'external_organization_name',
       render: (_v, mapping) => (
         <>
@@ -308,7 +308,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       ),
     },
     {
-      title: t('integrations.rmm.ninjaone.columns.company', { defaultValue: 'Alga Company' }),
+      title: t('integrations.rmm.ninjaone.columns.company', { defaultValue: 'Alga company' }),
       dataIndex: 'client_id',
       sortable: false,
       render: (_v, mapping) => {
@@ -333,7 +333,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       },
     },
     {
-      title: t('integrations.rmm.ninjaone.columns.defaultContact', { defaultValue: 'Default Contact' }),
+      title: t('integrations.rmm.ninjaone.columns.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
       sortable: false,
       render: (_v, mapping) => {
@@ -387,7 +387,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       ),
     },
     {
-      title: t('integrations.rmm.ninjaone.columns.autoSync', { defaultValue: 'Auto-Sync' }),
+      title: t('integrations.rmm.ninjaone.columns.autoSync', { defaultValue: 'Auto-sync' }),
       dataIndex: 'auto_sync_assets',
       sortable: false,
       headerClassName: 'text-center',
@@ -448,7 +448,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
           <div>
             <CardTitle className="flex items-center gap-2">
               <Building2 className="h-5 w-5" />
-              {t('integrations.rmm.ninjaone.title', { defaultValue: 'Organization Mappings' })}
+              {t('integrations.rmm.ninjaone.title', { defaultValue: 'Organization mappings' })}
             </CardTitle>
             <CardDescription>
               {t('integrations.rmm.ninjaone.description', { defaultValue: 'Map NinjaOne organizations to Alga companies to enable device sync' })}
@@ -469,7 +469,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
             ) : (
               <>
                 <RefreshCw className="mr-2 h-4 w-4" />
-                {t('integrations.rmm.ninjaone.refreshButton', { defaultValue: 'Refresh Organizations' })}
+                {t('integrations.rmm.ninjaone.refreshButton', { defaultValue: 'Refresh organizations' })}
               </>
             )}
           </Button>
@@ -507,7 +507,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
               {t('integrations.rmm.ninjaone.empty.title', { defaultValue: 'No organizations synced yet.' })}
             </p>
             <p className="text-xs text-muted-foreground">
-              {t('integrations.rmm.ninjaone.empty.hint', { defaultValue: 'Click "Refresh Organizations" to fetch organizations from NinjaOne.' })}
+              {t('integrations.rmm.ninjaone.empty.hint', { defaultValue: 'Click "Refresh organizations" to fetch organizations from NinjaOne.' })}
             </p>
           </div>
         ) : (

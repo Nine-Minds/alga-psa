@@ -237,8 +237,8 @@ describe('AutomaticInvoices i18n wiring contract', () => {
     const keyChecks = [
       'automaticInvoices.materializationGap.title',
       'automaticInvoices.materializationGap.description',
-      'automaticInvoices.materializationGap.labels.servicePeriod',
-      'automaticInvoices.materializationGap.labels.invoiceWindow',
+      'automaticInvoices.materializationGap.servicePeriodRange',
+      'automaticInvoices.materializationGap.invoiceWindowRange',
       'automaticInvoices.materializationGap.labels.scheduleKey',
       'automaticInvoices.materializationGap.reviewLink',
       'automaticInvoices.materializationGap.helpText',

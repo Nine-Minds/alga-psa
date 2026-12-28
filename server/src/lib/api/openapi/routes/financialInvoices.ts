@@ -505,11 +505,12 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/billing-analytics/overview',
     summary: 'Get billing overview analytics',
     description:
-      'Maps to ApiContractLineController.getBillingOverviewAnalytics() and returns tenant billing overview analytics. Authenticated and tenant-scoped via withApiKeyRouteAuth (req.context is populated before the handler runs).',
+      'Maps to ApiContractLineController.getBillingOverviewAnalytics() and returns tenant billing overview analytics. Authenticated and tenant-scoped via withApiKeyRouteAuth (req.context is populated before the handler runs). Requires billing:read.',
     tags: [billingAnalyticsTag],
     security: [{ ApiKeyAuth: [] }],
     responses: {
       200: { description: 'Billing analytics payload returned.', schema: BillingOverviewResponse },
+      403: { description: 'Permission denied: billing:read is required.', schema: ApiError },
       500: { description: 'Request context missing or other server failure.', schema: ApiError },
     },
     extensions: contextGapExtensions,
