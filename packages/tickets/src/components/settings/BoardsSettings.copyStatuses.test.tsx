@@ -426,6 +426,27 @@ describe('BoardsSettings ticket status copy flow', () => {
     });
   });
 
+  it('a new board shares new tickets with the client’s default group unless it is switched off', async () => {
+    getBoardTicketStatusesMock.mockResolvedValue([
+      { status_id: 'status-open', name: 'Open', is_closed: false, is_default: true, order_number: 10 },
+      { status_id: 'status-closed', name: 'Closed', is_closed: true, is_default: false, order_number: 20 },
+    ]);
+    renderBoardsSettings();
+    await waitFor(() => expect(document.querySelector('[id^="board-row-"]')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('add-board-button'));
+    fireEvent.change(screen.getByLabelText('ticketing.boards.fields.boardName.label'), { target: { value: 'HR' } });
+    fireEvent.change(screen.getByTestId('copy-ticket-statuses-select'), { target: { value: 'board-source' } });
+    await waitFor(() => expect(getBoardTicketStatusesMock).toHaveBeenCalledWith('board-source'));
+    await waitFor(() => expect(document.getElementById('inline-ticket-status-name-0')).toBeTruthy());
+
+    expandSection('display');
+    const setting = screen.getByTestId('board-use-client-default-contact-group') as HTMLInputElement;
+    expect(setting.checked).toBe(true);
+    fireEvent.click(setting);
+    fireEvent.click(screen.getByTestId('save-board-button'));
+    await waitFor(() => expect(createBoardMock).toHaveBeenCalledWith(expect.objectContaining({ use_client_default_contact_group: false })));
+  });
+
   it('replaces copied draft statuses when the source board selection changes', async () => {
     getBoardTicketStatusesMock.mockImplementation(async (boardId: string) => {
       if (boardId === 'board-source') {

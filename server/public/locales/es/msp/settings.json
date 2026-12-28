@@ -773,6 +773,10 @@
           "label": "Visible en el portal de clientes",
           "help": "Si está desactivado, este tablero y sus tickets se ocultan a todos los usuarios del portal de clientes, independientemente de los grupos de contactos."
         },
+        "clientDefaultContactGroup": {
+          "label": "Compartir los tickets nuevos con el grupo de contactos predeterminado del cliente",
+          "help": "Si está desactivado, los tickets nuevos de este tablero no se comparten con el grupo de contactos predeterminado del cliente. Un grupo elegido en el ticket siempre se aplica."
+        },
         "defaultBoard": {
           "label": "Tablero predeterminado para tickets del portal del cliente",
           "help": "Los nuevos tickets enviados desde el portal del cliente se asignan a este tablero. Solo un tablero puede ser el predeterminado."

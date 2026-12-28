@@ -773,6 +773,10 @@
           "label": "Im Kundenportal sichtbar",
           "help": "Wenn deaktiviert, sind dieses Board und seine Tickets für alle Kundenportal-Benutzer ausgeblendet, unabhängig von Kontaktgruppen."
         },
+        "clientDefaultContactGroup": {
+          "label": "Neue Tickets mit der Standardkontaktgruppe des Kunden teilen",
+          "help": "Wenn deaktiviert, werden neue Tickets auf diesem Board nicht mit der Standardkontaktgruppe des Kunden geteilt. Eine im Ticket gewählte Gruppe gilt immer."
+        },
         "defaultBoard": {
           "label": "Standard-Board für Tickets aus dem Kundenportal",
           "help": "Neue Tickets, die über das Kundenportal eingereicht werden, landen auf diesem Board. Nur ein Board kann das Standard-Board sein."

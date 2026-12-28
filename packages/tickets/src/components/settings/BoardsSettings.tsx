@@ -526,6 +526,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     inbound_reply_ai_ack_suppression_enabled: false,
     enable_live_ticket_timer: DEFAULT_BOARD_STOPWATCH_ENABLED,
     client_portal_visible: true,
+    use_client_default_contact_group: true,
     is_pinned: true,
     status_seed_mode: 'copy_existing' as TicketStatusSeedMode,
     copy_ticket_statuses_from_board_id: '',
@@ -1077,6 +1078,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       inbound_reply_ai_ack_suppression_enabled: board.inbound_reply_ai_ack_suppression_enabled ?? false,
       enable_live_ticket_timer: resolveBoardStopwatchEnabled(board.enable_live_ticket_timer),
       client_portal_visible: board.client_portal_visible ?? true,
+      use_client_default_contact_group: board.use_client_default_contact_group ?? true,
       is_pinned: board.is_pinned ?? false,
       ticket_statuses: [],
     });
@@ -1453,6 +1455,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           inbound_reply_ai_ack_suppression_enabled: formData.inbound_reply_ai_ack_suppression_enabled,
           enable_live_ticket_timer: formData.enable_live_ticket_timer,
           client_portal_visible: formData.client_portal_visible,
+          use_client_default_contact_group: formData.use_client_default_contact_group,
           is_pinned: formData.is_pinned,
           ticket_statuses: normalizedTicketStatuses,
         });
@@ -1543,6 +1546,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           inbound_reply_ai_ack_suppression_enabled: formData.inbound_reply_ai_ack_suppression_enabled,
           enable_live_ticket_timer: formData.enable_live_ticket_timer,
           client_portal_visible: formData.client_portal_visible,
+          use_client_default_contact_group: formData.use_client_default_contact_group,
           // The pin toggle renders during creation too, so it has to be sent:
           // createBoard defaults is_pinned to true, which would silently ignore
           // an admin turning it off on the way in.
@@ -1814,6 +1818,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     display: JSON.stringify({
       enable_live_ticket_timer: formData.enable_live_ticket_timer,
       client_portal_visible: formData.client_portal_visible,
+      use_client_default_contact_group: formData.use_client_default_contact_group,
       is_itil_compliant: formData.is_itil_compliant,
     }),
     appearance: JSON.stringify({
@@ -3296,6 +3301,20 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   id="client_portal_visible"
                   checked={formData.client_portal_visible}
                   onCheckedChange={(checked) => setFormData({ ...formData, client_portal_visible: checked })}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <Label htmlFor="board-use-client-default-contact-group">{t('ticketing.boards.fields.clientDefaultContactGroup.label')}</Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {t('ticketing.boards.fields.clientDefaultContactGroup.help')}
+                  </p>
+                </div>
+                <Switch
+                  id="board-use-client-default-contact-group"
+                  checked={formData.use_client_default_contact_group}
+                  onCheckedChange={(checked) => setFormData({ ...formData, use_client_default_contact_group: checked })}
                 />
               </div>
 

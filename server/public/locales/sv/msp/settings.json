@@ -773,6 +773,10 @@
           "label": "Synlig i kundportalen",
           "help": "När detta är avstängt döljs tavlan och dess ärenden för alla kundportalanvändare, oavsett kontaktgrupper."
         },
+        "clientDefaultContactGroup": {
+          "label": "Dela nya ärenden med kundens standardkontaktgrupp",
+          "help": "När detta är avstängt delas nya ärenden på den här tavlan inte med kundens standardkontaktgrupp. En grupp som väljs i ärendet gäller alltid."
+        },
         "defaultBoard": {
           "label": "Standardtavla för ärenden från kundportalen",
           "help": "Nya ärenden som skickas in från kundportalen hamnar på denna tavla. Endast en tavla kan vara standard."

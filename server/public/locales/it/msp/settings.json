@@ -773,6 +773,10 @@
           "label": "Visibile nel portale clienti",
           "help": "Se disattivato, questa bacheca e i suoi ticket sono nascosti a tutti gli utenti del portale clienti, indipendentemente dai gruppi di contatti."
         },
+        "clientDefaultContactGroup": {
+          "label": "Condividi i nuovi ticket con il gruppo di contatti predefinito del cliente",
+          "help": "Se disattivato, i nuovi ticket di questa bacheca non vengono condivisi con il gruppo di contatti predefinito del cliente. Un gruppo scelto nel ticket si applica sempre."
+        },
         "defaultBoard": {
           "label": "Bacheca predefinita per i ticket del portale clienti",
           "help": "I nuovi ticket inviati dal portale clienti vengono assegnati a questa bacheca. Solo una bacheca può essere quella predefinita."

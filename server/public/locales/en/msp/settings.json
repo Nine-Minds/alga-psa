@@ -773,6 +773,10 @@
           "label": "Visible in client portal",
           "help": "When off, this board and its tickets are hidden from every client portal user, regardless of contact groups."
         },
+        "clientDefaultContactGroup": {
+          "label": "Share new tickets with the client’s default contact group",
+          "help": "When off, new tickets on this board are not shared with the client’s default contact group. A group chosen on the ticket always applies."
+        },
         "defaultBoard": {
           "label": "Default board for client portal tickets",
           "help": "New tickets submitted from the client portal land on this board. Only one board can be the default."

@@ -779,6 +779,10 @@
           "label": "Widoczna w portalu klienta",
           "help": "Gdy wyłączone, ta tablica i jej zgłoszenia są ukryte przed wszystkimi użytkownikami portalu klienta, niezależnie od grup kontaktów."
         },
+        "clientDefaultContactGroup": {
+          "label": "Udostępniaj nowe zgłoszenia domyślnej grupie kontaktów klienta",
+          "help": "Gdy wyłączone, nowe zgłoszenia na tej tablicy nie są udostępniane domyślnej grupie kontaktów klienta. Grupa wybrana w zgłoszeniu obowiązuje zawsze."
+        },
         "defaultBoard": {
           "label": "Domyślna tablica dla zgłoszeń z portalu klienta",
           "help": "Nowe zgłoszenia przesłane z portalu klienta trafiają na tę tablicę. Tylko jedna tablica może być domyślna."

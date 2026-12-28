@@ -773,6 +773,10 @@
           "label": "Zichtbaar in klantportaal",
           "help": "Indien uitgeschakeld zijn dit bord en de bijbehorende tickets verborgen voor alle gebruikers van het klantportaal, ongeacht contactgroepen."
         },
+        "clientDefaultContactGroup": {
+          "label": "Nieuwe tickets delen met de standaardcontactgroep van de klant",
+          "help": "Indien uitgeschakeld worden nieuwe tickets op dit bord niet gedeeld met de standaardcontactgroep van de klant. Een groep die op het ticket is gekozen, geldt altijd."
+        },
         "defaultBoard": {
           "label": "Standaardbord voor tickets uit klantportaal",
           "help": "Nieuwe tickets die via het klantportaal worden ingediend, komen op dit bord terecht. Slechts één bord kan het standaardbord zijn."
