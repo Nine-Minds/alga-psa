@@ -109,7 +109,7 @@ No new UI. Delivery history shows redacted placeholders for removed credentials.
 
 ## Data / API / Integrations
 
-- `inbound_webhook_deliveries` (request_path, request_headers): scrub migration; no schema change required.
+- `inbound_webhook_deliveries` records whether the request credentials were scrubbed. New and migrated rows use this marker so the read paths can retain safe query diagnostics and apply conservative redaction to legacy rows.
 - `rmm_integrations.settings` (JSONB): read-only normalization; remediation step may update `webhookSecret`.
 - Email data model gains the typed evidence field; adapters and `processInboundEmailInApp` change together.
 - Optional provider configuration for a trusted IMAP receiving authserv-id.
@@ -128,6 +128,8 @@ Every finding is a judgment with evidence, not proof. The implementer confirms e
 - Existing tests encode the vulnerable behavior (leftmost IP, `?token=` stored in path); update them deliberately.
 
 ## Rollout / Migration
+
+Follow the proxy, mailbox, credential replacement, and retirement procedures in [Inbound ingress rollout](OPERATIONS.md).
 
 1. Ship the shared resolver, ingress guard and scrubber with tests.
 2. Run the delivery scrub migration, then run the path-token rotation routine (F041) so exposed tokens are invalidated; publish an operator note telling webhook owners to pick up the new tokens.

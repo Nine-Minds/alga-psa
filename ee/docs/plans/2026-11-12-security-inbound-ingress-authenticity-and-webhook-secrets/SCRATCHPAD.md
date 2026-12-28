@@ -143,3 +143,68 @@ Paths below are relative to the checkout. The original feature-to-test links rem
 - The isolated PostgreSQL command above passed 33 tests in four files on the final run. It included the HMAC no-op without an exposure flag and the rejection of the previous HMAC after flagged rotation.
 - With the two ARC header-line types made explicit, `NODE_OPTIONS=--max-old-space-size=8192 npm -w email-service run build` passed. The CE dependency graph had reported those two errors because the standalone email service checks with `noImplicitAny`.
 - The provider fixtures cover ordered named Microsoft receiving assertions, conflicting principal claims, connector refusal, and the mailbox and SMTP-authenticated acceptance contract. Native Exchange and Graph need representative receiver samples before rollout. Citus execution remains unverified in Seattle.
+
+## Reconciliation with main at `c1a95207cf`
+
+The local merge `734d5ef82c` preserves the original draft commit `a47f2e679c`. The only merge conflict was in the inbound email additional-paths test fixture, where main added the comment query mock and the draft added live permission lookups. Main's write-origin wrapper and named-conversation handling are present in the merged processor.
+
+| Verify-first feature | Evidence on main |
+| --- | --- |
+| F012 | `shared/services/email/processInboundEmailInApp.ts:1164` already consumed typed sender evidence. The generic-header provenance finding is inapplicable to that direct read on this revision. `shared/lib/email/listRewriteSender.ts:66–71` still consumed wire ARC and Authentication-Results. |
+| F013 | `shared/services/email/processInboundEmailInApp.ts:1868–1884` still allowed thread-header contact and recipient matches without the same admission gate used by tokens. |
+| F028 | `shared/services/email/providers/MicrosoftGraphAdapter.ts:1135` still collapsed provider headers with a last-value reduction. |
+| F029 | `shared/services/email/unifiedInboundEmailQueueJobProcessor.ts:622,779` and `shared/services/email/inboundEmailCoreProcessor.ts:80–81` already loaded configured IMAP authserv IDs. The lack-of-configuration premise is inapplicable to those paths. The downstream bag and list-recovery use of wire authentication remained in scope. |
+| F030 | `shared/services/email/providers/GmailAdapter.ts:761–770` already used the ordered list for typed evidence. The shared adapter's last-wins evidence premise is inapplicable. The sibling reducers at `server/src/services/email/providers/GmailAdapter.ts:645` and `packages/integrations/src/services/email/providers/GmailAdapter.ts:638` still needed consolidation. |
+| F034 | `shared/services/email/processInboundEmailInApp.ts:1741–1743,1868–1884` derived internal status without a current ticket read/update check at the thread sender gate. The draft checks tenant permissions and co-managed record authority. |
+| F038 | `ee/server/src/app/api/webhooks/ninjaone/route.ts:77,100` distinguished an unmapped lookup from a mapped request that required authentication. |
+
+Commit `1bb44a914b` makes Graph receiver trust explicit per inbox, uses the same configured contract for the Graph adapter and both MIME ingestion lanes, and exercises the unconfigured and configured cases. Microsoft notifications without a usable message identifier now fail before transaction creation. The subscription lookup selects only the fields used for admission and verifies client state before entitlement checks and writes. The real REST list and detail routes now exercise the delivery mapper against PostgreSQL. New scrubbed records carry a database marker so their safe query parameters survive the read boundary and the backfill. Legacy query strings are removed when their historical authentication settings cannot be recovered.
+
+### Resumed verification
+
+- The isolated PostgreSQL rerun passed 33 cases in four files on application source commit `1bb44a914b`. The database was `ingress_security_resume`, using loopback PostgreSQL. Coverage includes the actual delivery REST path, tenant-scoped backfill and rotation, replay, native/co-managed reply admission, NinjaOne registration retry with a mock, and quote persistence.
+- Real Citus 12.1 verification used a temporary loopback-only container and applied the migration using colocated, tenant-distributed tables created by the repository's webhook schema migrations. Both tenants had the same webhook and delivery UUIDs. The tenant-specific scrub preserved the other tenant, removed both credentials after the full backfill, set both rotation flags, and produced identical rows after a rerun. This is a single-node fixture matching the distribution model. It does not benchmark hosted migration duration.
+- Six EE SCIM tests passed using `vitest run --config vitest.unit.config.ts src/__tests__/unit/scimAuthentication.test.ts`.
+- The inherited EE artifact contained compile diagnostics and no `BUILD_ID`. The preserved build log ended with `Killed`. A CE rehearsal on the merged tree completed with a `BUILD_ID` using a private mount namespace that hid workspace secrets and a private network namespace. The final builds use the same isolation.
+- The final related Vitest command below passed 1,312 tests across 119 files. It includes marketing public routes and direct Microsoft handler tests in addition to the inherited suites.
+
+  ```sh
+  cd server
+  SKIP_DB_TESTS=1 VITEST_RECYCLE_FORKS=1 ../node_modules/.bin/vitest run --coverage.enabled=false --maxWorkers=2 \
+    src/test/unit/inboundWebhooks src/test/unit/email/inboundSenderEvidence \
+    src/test/unit/email/GmailAdapter src/test/unit/email/processInboundEmailInApp.threading.test.ts \
+    src/test/unit/marketing src/test/integration/microsoftWebhookUnifiedQueue \
+    ../shared/lib/email/__tests__ ../shared/services/email/__tests__ \
+    ../packages/integrations/src/webhooks/stripe
+  ```
+
+### Seattle reconciliation
+
+The application container was already stopped and stayed stopped during this run. The system Compose watch unit and the user `alga-workspace-source.timer` are inactive. The user service still has the runtime drop-in `/run/user/1001/systemd/user/alga-workspace-source.service.d/90-draft-ingress-offline.conf`. It checks for the absence of `/run/user/1001/alga-draft-ingress-offline`, which is still present.
+
+When application startup is authorized, remove those two runtime files, run `systemctl --user daemon-reload`, and start `alga-workspace-source.timer`. Reconciliation can start the application container. Check the running source revision before collecting browser evidence.
+
+### Review order
+
+1. Trace the first receiving assertion from the provider through MIME staging to `processInboundEmailInApp`. Check the opt-in Graph receiver contract and compare the fixture claims with sanitized provider samples before enabling a native mailbox.
+2. Check tenant read/update, active identity, and co-managed record authority on the two reply-match paths. Review the separate co-managed writer's admission before a comment or attachment is accepted.
+3. Check the ingress guards and authentication ordering before subscription processing, tenant discovery, webhook dispatch, and delivery writes.
+4. Review the migration's tenant predicate and rotation flag, then verify that a replay uses the stored body while history and audit rows contain no replacement credential.
+5. Check the Stripe keyring limit, refresh and invalidation windows, and tenant plus platform readiness before setting the retirement switch.
+
+### Workspace type and package checks
+
+Application source commit `1bb44a914b` passed the workspace typechecks and standalone package build.
+
+```sh
+NODE_OPTIONS=--max-old-space-size=14336 npm -w server run typecheck
+NODE_OPTIONS=--max-old-space-size=14336 npm -w sebastian-ee run typecheck
+NODE_OPTIONS=--max-old-space-size=8192 npm -w email-service run build
+```
+
+### Application builds
+
+- `npm run build:ce` passed on the final application source. Next compiled, generated all 79 static pages, and wrote a fresh `BUILD_ID`.
+- `npm run build:ee` reached the 14 GiB V8 heap limit in the webpack worker and exited with SIGABRT before writing a `BUILD_ID`. This was a compiler resource failure. The EE workspace typecheck passed separately.
+- `EDITION=ee USE_PREBUILT=true npm -w server run build:enterprise:turbo` passed on the same source. Next compiled, generated all 79 static pages, wrote a fresh `BUILD_ID`, finished writing its cache, and exited zero.
+- Build processes used two page-generation workers and ran serially. Private network and mount namespaces disconnected the build from the workspace stack and replaced its secrets mount with an empty directory for the build process.
