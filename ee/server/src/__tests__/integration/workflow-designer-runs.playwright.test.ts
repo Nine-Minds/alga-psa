@@ -370,7 +370,7 @@ async function openRunsTab(page: Page): Promise<void> {
   await page.goto(`${TEST_CONFIG.baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
   await page.waitForLoadState('networkidle', { timeout: 30_000 });
   await page.goto(`${TEST_CONFIG.baseUrl}/msp/workflows`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-  await page.getByRole('heading', { name: 'Workflow Designer' }).waitFor({ state: 'visible', timeout: 20_000 });
+  await page.getByRole('heading', { name: 'Workflow designer' }).waitFor({ state: 'visible', timeout: 20_000 });
   const runsTab = page.getByRole('tab', { name: 'Runs', exact: true });
   await runsTab.waitFor({ state: 'visible', timeout: 20_000 });
   await runsTab.click();
@@ -1459,7 +1459,7 @@ test.describe('Workflow Designer UI - run details panel', () => {
       await openRunDetails(page, runId);
       await selectFromCustomSelect(page, 'workflow-run-step-status-filter', 'Failed');
       const stepTable = page.locator('table').filter({
-        has: page.getByRole('columnheader', { name: 'Step Path' })
+        has: page.getByRole('columnheader', { name: 'Step path' })
       });
       await expect(stepTable.getByRole('cell', { name: RUN_DETAIL_PATHS.thenStep, exact: true })).toBeVisible();
       await expect(stepTable.getByRole('cell', { name: RUN_DETAIL_PATHS.ifBlock, exact: true })).toHaveCount(0);
@@ -1485,7 +1485,7 @@ test.describe('Workflow Designer UI - run details panel', () => {
       await openRunDetails(page, runId);
       await selectFromCustomSelect(page, 'workflow-run-step-type-filter', 'core.setState');
       const stepTable = page.locator('table').filter({
-        has: page.getByRole('columnheader', { name: 'Step Path' })
+        has: page.getByRole('columnheader', { name: 'Step path' })
       });
       await expect(stepTable.getByRole('cell', { name: RUN_DETAIL_PATHS.thenStep, exact: true })).toBeVisible();
       await expect(stepTable.getByRole('cell', { name: RUN_DETAIL_PATHS.ifBlock, exact: true })).toHaveCount(0);
@@ -1511,7 +1511,7 @@ test.describe('Workflow Designer UI - run details panel', () => {
       await openRunDetails(page, runId);
       await page.locator('#workflow-run-collapse-nested').click();
       const stepTable = page.locator('table').filter({
-        has: page.getByRole('columnheader', { name: 'Step Path' })
+        has: page.getByRole('columnheader', { name: 'Step path' })
       });
       await expect(stepTable.getByRole('cell', { name: RUN_DETAIL_PATHS.thenStep, exact: true })).toHaveCount(0);
       await expect(stepTable.getByRole('cell', { name: RUN_DETAIL_PATHS.elseStep, exact: true })).toHaveCount(0);
@@ -1536,7 +1536,7 @@ test.describe('Workflow Designer UI - run details panel', () => {
       const { runId, stepRuntimeIds } = await seedRunDetailFixture(db, tenantId, { includeSnapshot: true });
       await openRunDetails(page, runId);
       await page.locator(`#workflow-run-step-${stepRuntimeIds.thenStep}`).click();
-      const detailsCard = page.getByText('Step Details').locator('..').locator('..');
+      const detailsCard = page.getByText('Step details').locator('..').locator('..');
       await expect(detailsCard.getByText(RUN_DETAIL_PATHS.thenStep)).toBeVisible();
     } finally {
       await rollbackTenant(db, tenantId).catch(() => undefined);
@@ -1558,13 +1558,13 @@ test.describe('Workflow Designer UI - run details panel', () => {
       const { runId, stepRuntimeIds } = await seedRunDetailFixture(db, tenantId, { includeSnapshot: true });
       await openRunDetails(page, runId);
       await page.locator(`#workflow-run-step-${stepRuntimeIds.thenStep}`).click();
-      const detailsCard = page.getByText('Step Details').locator('..').locator('..');
+      const detailsCard = page.getByText('Step details').locator('..').locator('..');
       await expect(detailsCard.getByText('Attempt')).toBeVisible();
       const attemptField = detailsCard.getByText('Attempt', { exact: true }).locator('..');
       await expect(attemptField).toContainText('1');
       const durationField = detailsCard.getByText('Duration', { exact: true }).locator('..');
       await expect(durationField).toContainText('1.5s');
-      const definitionField = detailsCard.getByText('Definition Step ID', { exact: true }).locator('..');
+      const definitionField = detailsCard.getByText('Definition step ID', { exact: true }).locator('..');
       await expect(definitionField.getByText(RUN_DETAIL_STEP_IDS.thenStep, { exact: true })).toBeVisible();
     } finally {
       await rollbackTenant(db, tenantId).catch(() => undefined);
@@ -1586,7 +1586,7 @@ test.describe('Workflow Designer UI - run details panel', () => {
       const { runId, stepRuntimeIds } = await seedRunDetailFixture(db, tenantId, { includeSnapshot: true });
       await openRunDetails(page, runId);
       await page.locator(`#workflow-run-step-${stepRuntimeIds.thenStep}`).click();
-      const detailsCard = page.getByText('Step Details').locator('..').locator('..');
+      const detailsCard = page.getByText('Step details').locator('..').locator('..');
       await expect(detailsCard.getByText('Step failed', { exact: true })).toBeVisible();
     } finally {
       await rollbackTenant(db, tenantId).catch(() => undefined);
@@ -1611,7 +1611,7 @@ test.describe('Workflow Designer UI - run details panel', () => {
       });
       await openRunDetails(page, runId);
       await page.locator(`#workflow-run-step-${stepRuntimeIds.thenStep}`).click();
-      await expect(page.getByText('Wait History')).toBeVisible();
+      await expect(page.getByText('Wait history')).toBeVisible();
       await expect(page.getByText('WAIT_FOR_EVENT')).toBeVisible();
       await expect(page.getByText('Key: wait-key-1')).toBeVisible();
     } finally {
@@ -1669,8 +1669,8 @@ test.describe('Workflow Designer UI - run details panel', () => {
       const { runId, stepRuntimeIds } = await seedRunDetailFixture(db, tenantId, { includeSnapshot: true });
       await openRunDetails(page, runId);
       await page.locator(`#workflow-run-step-${stepRuntimeIds.thenStep}`).click();
-      const detailsCard = page.getByText('Step Details').locator('..').locator('..');
-      const envelopeSection = detailsCard.getByText('Envelope Data', { exact: true }).locator('..');
+      const detailsCard = page.getByText('Step details').locator('..').locator('..');
+      const envelopeSection = detailsCard.getByText('Envelope data', { exact: true }).locator('..');
       await expect(envelopeSection.getByText('Redacted values shown as ***.', { exact: true })).toBeVisible();
     } finally {
       await rollbackTenant(db, tenantId).catch(() => undefined);

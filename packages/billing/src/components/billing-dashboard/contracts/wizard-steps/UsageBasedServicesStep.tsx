@@ -151,7 +151,7 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
     <div className="space-y-6">
       <div className="mb-6">
         <h3 className="text-lg font-semibold mb-2">
-          {t('wizardUsage.heading', { defaultValue: 'Usage-Based Services' })}
+          {t('wizardUsage.heading', { defaultValue: 'Usage-based services' })}
         </h3>
         <p className="text-sm text-[rgb(var(--color-text-500))]">
           {t('wizardUsage.description', {
@@ -162,14 +162,14 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
 
       <div className="mb-6 space-y-1">
         <Label className="text-sm font-medium">
-          {t('wizardUsage.billingTimingLabel', { defaultValue: 'Billing Timing' })}
+          {t('wizardUsage.billingTimingLabel', { defaultValue: 'Billing timing' })}
         </Label>
         <BillingTimingField id="usage-billing-timing" lineType="Usage" value="arrears" onChange={() => undefined} />
       </div>
 
       <div className="p-4 bg-[rgb(var(--color-accent-50))] border border-[rgb(var(--color-accent-200))] rounded-md mb-6">
         <p className="text-sm text-[rgb(var(--color-accent-800))]">
-          <strong>{t('wizardUsage.explainer.title', { defaultValue: 'What are Usage-Based Services?' })}</strong>{' '}
+          <strong>{t('wizardUsage.explainer.title', { defaultValue: 'What are usage-based services?' })}</strong>{' '}
           {t('wizardUsage.explainer.description', {
             defaultValue: 'These services are billed based on actual consumption or usage metrics. Each unit consumed will be multiplied by the unit rate to calculate the invoice amount.',
           })}
@@ -222,7 +222,7 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
                 <div className="space-y-2">
                   <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-2 h-5">
                     <Coins className="h-3 w-3" />
-                    {t('wizardUsage.labels.ratePerUnit', { defaultValue: 'Rate per Unit' })}
+                    {t('wizardUsage.labels.ratePerUnit', { defaultValue: 'Rate per unit' })}
                   </Label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[rgb(var(--color-text-400))]">
@@ -288,7 +288,7 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
 
                 <div className="space-y-2">
                   <Label htmlFor={`unit-measure-${index}`} className="text-sm flex items-center gap-2 h-5">
-                    {t('wizardUsage.labels.unitOfMeasure', { defaultValue: 'Unit of Measure' })}
+                    {t('wizardUsage.labels.unitOfMeasure', { defaultValue: 'Unit of measure' })}
                   </Label>
                   <UnitOfMeasureInput
                     id={`unit-measure-${index}`}
@@ -326,7 +326,7 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
           className="w-full"
         >
           <Plus className="h-4 w-4 mr-2" />
-          {t('wizardUsage.actions.addUsageBasedService', { defaultValue: 'Add Usage-Based Service' })}
+          {t('wizardUsage.actions.addUsageBasedService', { defaultValue: 'Add usage-based service' })}
         </Button>
       </div>
 
@@ -334,7 +334,7 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
         <div className="p-4 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md">
           <p className="text-sm text-[rgb(var(--color-text-500))] text-center">
             {t('wizardUsage.emptyState', {
-              defaultValue: 'No usage-based services added yet. Click “Add Usage-Based Service” above or “Skip” if you don’t need consumption billing.',
+              defaultValue: 'No usage-based services added yet. Click “Add usage-based service” above or “Skip” if you don’t need consumption billing.',
             })}
           </p>
         </div>
@@ -366,7 +366,7 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
         <Alert variant="info" className="mt-6">
           <AlertDescription>
             <h4 className="text-sm font-semibold mb-2">
-              {t('wizardUsage.summary.title', { defaultValue: 'Usage-Based Summary' })}
+              {t('wizardUsage.summary.title', { defaultValue: 'Usage-based summary' })}
             </h4>
             <div className="text-sm space-y-1">
               <p>
@@ -408,7 +408,7 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
             // billing the stored frequency while this control said otherwise.
             usage_services: applyAlternateLineFrequency(data.usage_services ?? [], value),
           })}
-          label={t('wizardUsage.alternateFrequencyLabel', { defaultValue: 'Alternate Billing Frequency (Optional)' })}
+          label={t('wizardUsage.alternateFrequencyLabel', { defaultValue: 'Alternate billing frequency (optional)' })}
         />
       )}
     </div>

@@ -29,6 +29,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { useTranslation, useFormatters, translate } from '@alga-psa/ui/lib/i18n/client';
 import { interpolateFallback } from '@alga-psa/ui/lib/i18n/interpolateFallback';
 import { ticketActivityAttribution } from '../../lib/ticketActivityAttribution';
+import { contactGroupNotifiedLabel } from '../../lib/contactGroupNotifiedLabel';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -132,6 +133,8 @@ function fieldLabel(field: string, t: TimelineT): string {
       return t('activityTimeline.fields.client', { defaultValue: 'client' });
     case 'contact_name_id':
       return t('activityTimeline.fields.contact', { defaultValue: 'contact' });
+    case 'contact_group_id':
+      return t('activityTimeline.fields.contactGroup', { defaultValue: 'contact group' });
     case 'due_date':
       return t('activityTimeline.fields.dueDate', { defaultValue: 'due date' });
     case 'response_state':
@@ -194,6 +197,7 @@ function eventIcon(eventType: string): React.ReactElement {
     case 'TICKET_DOCUMENT_REMOVED':
       return <Paperclip className="h-4 w-4" />;
     case 'TICKET_INBOUND_EMAIL_RECEIVED':
+    case 'TICKET_CONTACT_GROUP_NOTIFIED':
       return <Mail className="h-4 w-4" />;
     case 'TICKET_EXTERNAL_LINK_ADDED':
     case 'TICKET_EXTERNAL_LINK_UPDATED':
@@ -406,6 +410,8 @@ function describeActivity(
         subtitle: subject ?? undefined,
       };
     }
+    case 'TICKET_CONTACT_GROUP_NOTIFIED':
+      return { title: contactGroupNotifiedLabel(activity, t) };
     case 'TICKET_UPDATED': {
       const fields = Object.keys(activity.changes ?? {});
       return {
@@ -529,6 +535,7 @@ const eventTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
   { value: 'TICKET_DOCUMENT_ATTACHED', label: t('activityTimeline.filters.events.documentAttached', { defaultValue: 'Document attached' }) },
   { value: 'TICKET_DOCUMENT_REMOVED', label: t('activityTimeline.filters.events.documentRemoved', { defaultValue: 'Document removed' }) },
   { value: 'TICKET_INBOUND_EMAIL_RECEIVED', label: t('activityTimeline.filters.events.inboundEmail', { defaultValue: 'Inbound email' }) },
+  { value: 'TICKET_CONTACT_GROUP_NOTIFIED', label: t('activityTimeline.filters.events.contactGroupNotified', { defaultValue: 'Contact group notified' }) },
   { value: 'TICKET_CREATED_FROM_TEMPLATE', label: t('activityTimeline.filters.events.createdFromTemplate', { defaultValue: 'Created from template' }) },
   { value: 'TICKET_BOARD_FIELD_ADJUSTED', label: t('activityTimeline.filters.events.boardFieldAdjusted', { defaultValue: 'Board values applied' }) },
   { value: 'TICKET_DUPLICATED_FROM', label: t('activityTimeline.filters.events.duplicatedFrom', { defaultValue: 'Duplicated from' }) },
@@ -542,11 +549,11 @@ const sourceOptions = (t: TimelineT): { value: string; label: string }[] => [
   // 'UI' and 'API' are acronyms, identical in every shipped locale.
   { value: 'ui', label: 'UI' },
   { value: 'api', label: 'API' },
-  { value: 'client_portal', label: t('activityTimeline.filters.sources.clientPortal', { defaultValue: 'Client Portal' }) },
-  { value: 'inbound_email', label: t('activityTimeline.filters.sources.inboundEmail', { defaultValue: 'Inbound Email' }) },
+  { value: 'client_portal', label: t('activityTimeline.filters.sources.clientPortal', { defaultValue: 'Client portal' }) },
+  { value: 'inbound_email', label: t('activityTimeline.filters.sources.inboundEmail', { defaultValue: 'Inbound email' }) },
   { value: 'workflow', label: t('activityTimeline.filters.sources.workflow', { defaultValue: 'Workflow' }) },
   { value: 'system', label: t('activityTimeline.filters.sources.system', { defaultValue: 'System' }) },
-  { value: 'internal', label: t('activityTimeline.filters.sources.internalNote', { defaultValue: 'Internal Note' }) },
+  { value: 'internal', label: t('activityTimeline.filters.sources.internalNote', { defaultValue: 'Internal note' }) },
 ];
 
 const actorTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
@@ -570,11 +577,11 @@ function sourceBadge(source: string, t: TimelineT): { label: string; className: 
     // 'UI' and 'API' are acronyms, identical in every shipped locale.
     ui: { label: 'UI', className: 'chip-primary' },
     api: { label: 'API', className: 'chip-secondary' },
-    client_portal: { label: t('activityTimeline.filters.sources.clientPortal', { defaultValue: 'Client Portal' }), className: 'bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300' },
-    inbound_email: { label: t('activityTimeline.filters.sources.inboundEmail', { defaultValue: 'Inbound Email' }), className: 'bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+    client_portal: { label: t('activityTimeline.filters.sources.clientPortal', { defaultValue: 'Client portal' }), className: 'bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300' },
+    inbound_email: { label: t('activityTimeline.filters.sources.inboundEmail', { defaultValue: 'Inbound email' }), className: 'bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
     workflow: { label: t('activityTimeline.filters.sources.workflow', { defaultValue: 'Workflow' }), className: 'bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300' },
     system: { label: t('activityTimeline.filters.sources.system', { defaultValue: 'System' }), className: 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]' },
-    internal: { label: t('activityTimeline.filters.sources.internalNote', { defaultValue: 'Internal Note' }), className: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300' },
+    internal: { label: t('activityTimeline.filters.sources.internalNote', { defaultValue: 'Internal note' }), className: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300' },
   };
   return (
     map[source] ?? {
@@ -823,7 +830,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
           id="ticket-activity-filter-reset"
           variant="ghost"
           size="sm"
-          className="h-9 px-3 text-xs"
+          className="px-3 text-xs"
           disabled={!filtersDirty}
           onClick={resetFilters}
         >

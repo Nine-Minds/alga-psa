@@ -78,7 +78,7 @@ export default function ClientChecklistsTab({ clientId }: ClientChecklistsTabPro
     <div className="bg-white p-6 rounded-lg shadow-sm space-y-3">
       <p className="text-sm text-gray-600">
         {t('clientDetails.checklists.description', {
-          defaultValue: 'Checklist templates that are only offered on this client\'s tickets. Edit them in Settings > Ticketing > Checklist Templates.',
+          defaultValue: 'Checklist templates that are only offered on this client\'s tickets. Edit them in Settings > Ticketing > Checklist templates.',
         })}
       </p>
       {templates.length === 0 ? (

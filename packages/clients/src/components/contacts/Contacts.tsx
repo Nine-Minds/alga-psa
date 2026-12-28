@@ -17,12 +17,7 @@ import { useContactsListPage } from '../../hooks/useContactsListPage';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Tooltip } from '@alga-psa/ui/components/Tooltip';
-import {
-  DropdownMenuContent as StyledDropdownMenuContent,
-  DropdownMenuItem as StyledDropdownMenuItem,
-  DropdownMenuSeparator as StyledDropdownMenuSeparator,
-} from '@alga-psa/ui/components/DropdownMenu';
+import { ShareActionsMenu } from '@alga-psa/ui/components/ShareActionsMenu';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
   PrintOptionsDialog,
@@ -33,7 +28,7 @@ import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { useClientPickerSearch } from '@alga-psa/ui/context';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, XCircle, ExternalLink, Power, RotateCcw, Printer, Settings2, Share2 } from 'lucide-react';
+import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, XCircle, ExternalLink, Power, RotateCcw, Printer, Settings2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
   handleError,
@@ -63,7 +58,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ContactsSkeleton from './ContactsSkeleton';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
@@ -106,6 +101,7 @@ interface ContactsProps {
 
 const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clientId, preSelectedClientId }) => {
   const { t } = useTranslation('msp/contacts');
+  const { formatDate } = useFormatters();
   const tagPermissions = useListTagPermissions('contact', initialPage?.tagPermissions);
   const tagChoices = useListTagChoices('contact');
 
@@ -268,7 +264,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   const getContactClientName = useCallback((contact: IContact) => (
     typeof contact.client_name === 'string' && contact.client_name
       ? contact.client_name
-      : t('contactsPage.unknownClient', { defaultValue: 'Unknown Client' })
+      : t('contactsPage.unknownClient', { defaultValue: 'Unknown client' })
   ), [t]);
 
   const handleContactAdded = (newContact: IContact) => {
@@ -616,8 +612,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
         if (!record.created_at) {
           return t('common.states.na', { defaultValue: 'N/A' });
         }
-        const date = new Date(record.created_at);
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        return formatDate(record.created_at, { month: 'short', day: 'numeric', year: 'numeric' });
       },
     },
     {
@@ -628,7 +623,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
         record.email || t('common.states.na', { defaultValue: 'N/A' }),
     },
     {
-      title: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone Number' }),
+      title: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone number' }),
       dataIndex: 'default_phone_number',
       sortable: false,
       width: '15%',
@@ -768,7 +763,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
               onSelect={() => handleQuickView(record)}
             >
               <ExternalLink size={14} className="mr-2" />
-              {t('contactsPage.quickView', { defaultValue: 'Quick View' })}
+              {t('contactsPage.quickView', { defaultValue: 'Quick view' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item 
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
@@ -877,7 +872,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
       label: t('contactsPage.table.created', { defaultValue: 'Created' }),
       header: t('contactsPage.table.created', { defaultValue: 'Created' }),
       render: (contact) => contact.created_at
-        ? new Date(contact.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        ? formatDate(contact.created_at, { month: 'short', day: 'numeric', year: 'numeric' })
         : t('common.states.na', { defaultValue: 'N/A' }),
     },
     {
@@ -888,8 +883,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     },
     {
       key: 'default_phone_number',
-      label: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone Number' }),
-      header: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone Number' }),
+      label: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone number' }),
+      header: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone number' }),
       render: (contact) => {
         const phone = contact.phone_numbers?.find((phoneNumber) => phoneNumber.is_default)
           || contact.phone_numbers?.[0];
@@ -907,7 +902,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
       header: t('contactsPage.table.client', { defaultValue: 'Client' }),
       render: (contact) => contact.client_id
         ? getContactClientName(contact)
-        : t('contactsPage.noClient', { defaultValue: 'No Client' }),
+        : t('contactsPage.noClient', { defaultValue: 'No client' }),
     },
     {
       key: 'tags',
@@ -928,7 +923,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
         ? t('common.states.inactive', { defaultValue: 'Inactive' })
         : t('common.states.active', { defaultValue: 'Active' }),
     },
-  ], [t, getContactClientName, contactTags, printResult]);
+  ], [t, formatDate, getContactClientName, contactTags, printResult]);
   const {
     selectedColumnKeys: selectedContactPrintColumnKeys,
     selectedColumns: selectedContactPrintColumns,
@@ -960,58 +955,46 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
           title={t('contactsPage.heading', { defaultValue: 'Contacts' })}
           actions={
             <>
-              <DropdownMenu.Root>
-                <Tooltip content={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}>
-                  <DropdownMenu.Trigger asChild>
-                    <Button
-                      id="contacts-actions-button"
-                      variant="outline"
-                      size="default"
-                      className="w-10 px-0"
-                      aria-label={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
-                    >
-                      <Share2 className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenu.Trigger>
-                </Tooltip>
-                <StyledDropdownMenuContent align="end" className="w-56">
-                  <StyledDropdownMenuItem
-                    onSelect={(event) => { event.preventDefault(); void triggerPrintContacts(); }}
-                    disabled={isPreparingContactPrint}
-                    className="gap-2"
-                  >
-                    <Printer className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                    <span className="flex-1">{t('actions.print', { defaultValue: 'Print' })}</span>
-                  </StyledDropdownMenuItem>
-                  <StyledDropdownMenuItem
-                    onSelect={(event) => { event.preventDefault(); setIsPrintOptionsOpen(true); }}
-                    className="gap-2"
-                  >
-                    <Settings2 className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                    <span className="flex-1">{t('actions.printOptions', { defaultValue: 'Print options' })}</span>
-                  </StyledDropdownMenuItem>
-                  <StyledDropdownMenuSeparator />
-                  <StyledDropdownMenuItem
-                    onSelect={() => setIsImportDialogOpen(true)}
-                    className="gap-2"
-                  >
-                    <Upload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                    <span className="flex-1">{t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' })}</span>
-                  </StyledDropdownMenuItem>
-                  <StyledDropdownMenuItem
-                    onSelect={() => void handleExportToCSV()}
-                    className="gap-2"
-                  >
-                    <CloudDownload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                    <span className="flex-1">{t('common.actions.downloadCsv', { defaultValue: 'Download CSV' })}</span>
-                  </StyledDropdownMenuItem>
-                </StyledDropdownMenuContent>
-              </DropdownMenu.Root>
+              <ShareActionsMenu
+                id="contacts-actions-button"
+                aria-label={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
+                triggerClassName="w-10"
+                actions={[
+                  {
+                    id: 'contacts-actions-print',
+                    icon: Printer,
+                    label: t('actions.print', { defaultValue: 'Print' }),
+                    disabled: isPreparingContactPrint,
+                    onSelect: () => { void triggerPrintContacts(); },
+                  },
+                  {
+                    id: 'contacts-actions-print-options',
+                    icon: Settings2,
+                    label: t('actions.printOptions', { defaultValue: 'Print options' }),
+                    onSelect: () => setIsPrintOptionsOpen(true),
+                  },
+                  {
+                    id: 'contacts-actions-upload-csv',
+                    icon: Upload,
+                    label: t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' }),
+                    separator: true,
+                    closeOnSelect: true,
+                    onSelect: () => setIsImportDialogOpen(true),
+                  },
+                  {
+                    id: 'contacts-actions-download-csv',
+                    icon: CloudDownload,
+                    label: t('common.actions.downloadCsv', { defaultValue: 'Download CSV' }),
+                    closeOnSelect: true,
+                    onSelect: () => { void handleExportToCSV(); },
+                  },
+                ]}
+              />
               <Button
                 id="new-contact-dialog-button"
                 onClick={openQuickAddContact}
               >
-                {t('contactsPage.addContact', { defaultValue: '+ Add Contact' })}
+                {t('contactsPage.addContact', { defaultValue: '+ Add contact' })}
               </Button>
             </>
           }
@@ -1184,7 +1167,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
           onConfirm={handleConfirmDeletePhoneTypes}
           onCancel={handleKeepPhoneTypes}
           title={t('contactsPage.lastPhoneTypeUsage.title', {
-            defaultValue: 'Last Phone Type Usage'
+            defaultValue: 'Last phone type usage'
           })}
           message={t('contactsPage.lastPhoneTypeUsage.message', {
             defaultValue:
@@ -1193,10 +1176,10 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
             labels: lastUsagePhoneTypes.map(type => `"${type.label}"`).join(', ')
           })}
           confirmLabel={t('contactsPage.lastPhoneTypeUsage.deleteType', {
-            defaultValue: 'Delete Type'
+            defaultValue: 'Delete type'
           })}
           thirdButtonLabel={t('contactsPage.lastPhoneTypeUsage.keepType', {
-            defaultValue: 'Keep Type'
+            defaultValue: 'Keep type'
           })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         />

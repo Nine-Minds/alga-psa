@@ -282,7 +282,7 @@ export function ServiceConfigurationPanel({
               {isSubmitting
                 ? t('common:actions.saving')
                 : t('serviceConfig.actions.save', {
-                    defaultValue: 'Save Configuration',
+                    defaultValue: 'Save configuration',
                   })}
             </Button>
           )}

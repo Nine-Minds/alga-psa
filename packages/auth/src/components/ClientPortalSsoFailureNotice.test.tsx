@@ -96,7 +96,7 @@ describe('ClientPortalSsoFailureNotice', () => {
     render(<ClientPortalSsoFailureNotice />);
 
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain('Access Denied');
+    expect(alert.textContent).toContain('Access denied');
     expect(alert.textContent).toContain('You do not have permission to access the client portal.');
   });
 

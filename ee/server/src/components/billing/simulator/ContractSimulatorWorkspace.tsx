@@ -616,7 +616,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
     return (
       <FeatureUpgradeNotice
         featureName={t("contractSimulator.featureName", {
-          defaultValue: "Contract Simulator",
+          defaultValue: "Contract simulator",
         })}
         requiredTier={FEATURE_MINIMUM_TIER[TIER_FEATURES.CONTRACT_SIMULATOR]}
       />
@@ -642,7 +642,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
       <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] py-12 text-center">
         <p className="text-lg font-medium text-[rgb(var(--color-text-900))]">
           {t("contractSimulator.unavailable.title", {
-            defaultValue: "Pro Feature",
+            defaultValue: "Pro feature",
           })}
         </p>
         <p className="mt-2 text-sm text-[rgb(var(--color-text-500))]">
@@ -922,7 +922,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                           <span className="font-medium">
                             {working.lines.find(
                               (line) => line.key === diagnostic.line_key,
-                            )?.contract_line_name ?? "Contract line"}
+                            )?.contract_line_name ??
+                              t("contractSimulator.diagnostics.unnamedLine", { defaultValue: "Contract line" })}
                             {": "}
                           </span>
                           {describeBlocking(diagnostic)}

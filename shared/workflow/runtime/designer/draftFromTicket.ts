@@ -38,6 +38,7 @@ export interface TicketWorkflowBlueprint {
   description: string;
   client: { id: string; name: string; type: string | null };
   contact: { id: string; name: string } | null;
+  contact_group?: { id: string; name: string } | null;
   location_id: string | null;
   board_id: string | null;
   category_id: string | null;
@@ -117,6 +118,7 @@ function buildCreateTicketInput(
     description: blueprint.description,
   };
   if (blueprint.contact) input.contact_id = blueprint.contact.id;
+  if (blueprint.contact_group) input.contact_group_id = blueprint.contact_group.id;
   if (blueprint.location_id) input.location_id = blueprint.location_id;
   if (blueprint.board_id) input.board_id = blueprint.board_id;
   if (blueprint.priority_id) input.priority_id = blueprint.priority_id;

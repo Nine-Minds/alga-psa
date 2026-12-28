@@ -61,7 +61,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
 
     const columns: ColumnDefinition<IService>[] = [
         {
-            title: t('serviceCatalog.serviceName', { defaultValue: 'Service Name' }),
+            title: t('serviceCatalog.serviceName', { defaultValue: 'Service name' }),
             dataIndex: 'service_name',
             render: (value, record) => {
                 if (editingId === record.service_id) {
@@ -80,7 +80,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
             },
         },
         {
-            title: t('serviceCatalog.defaultRate', { defaultValue: 'Default Rate' }),
+            title: t('serviceCatalog.defaultRate', { defaultValue: 'Default rate' }),
             dataIndex: 'default_rate',
             render: (value) => (
                 <span className="text-[rgb(var(--color-text-700))]">
@@ -89,7 +89,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
             ),
         },
         {
-            title: t('serviceCatalog.unitOfMeasure', { defaultValue: 'Unit of Measure' }),
+            title: t('serviceCatalog.unitOfMeasure', { defaultValue: 'Unit of measure' }),
             dataIndex: 'unit_of_measure',
             render: (value) => (
                 <span className="text-[rgb(var(--color-text-700))] capitalize">
@@ -167,7 +167,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
         <div className="space-y-4">
             <div className="flex items-center justify-between mb-6">
                 <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-                    {t('serviceCatalog.title', { defaultValue: 'Service Catalog' })}
+                    {t('serviceCatalog.title', { defaultValue: 'Service catalog' })}
                 </h3>
                 <Button
                     id="add-new-service-button"
@@ -175,7 +175,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
                     size="sm"
                     className="bg-[rgb(var(--color-primary-500))] hover:bg-[rgb(var(--color-primary-600))]"
                 >
-                    {t('serviceCatalog.addNewService', { defaultValue: 'Add New Service' })}
+                    {t('serviceCatalog.addNewService', { defaultValue: 'Add new service' })}
                 </Button>
             </div>
             <div className="rounded-lg border border-[rgb(var(--color-border-200))]">
@@ -200,7 +200,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
                   setServiceToDelete(null);
                 }
               }}
-              title={t('serviceCatalog.deleteTitle', { defaultValue: 'Delete Service' })}
+              title={t('serviceCatalog.deleteTitle', { defaultValue: 'Delete service' })}
               message={t('serviceCatalog.deleteMessage', { defaultValue: 'Are you sure you want to delete this service? This action cannot be undone.' })}
               confirmLabel={t('serviceCatalog.delete', { defaultValue: 'Delete' })}
             />

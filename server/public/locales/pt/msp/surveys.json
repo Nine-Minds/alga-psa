@@ -309,7 +309,7 @@
         "sent": "Convites enviados",
         "responses": "Respostas recebidas",
         "responseRate": "Taxa de resposta",
-        "averageRating": "Avaliação Média",
+        "averageRating": "Avaliação média",
         "outstanding": "Convites excelentes",
         "negative": "Respostas negativas (40% inferior da escala)"
       },
@@ -323,7 +323,7 @@
       "emptyTitle": "Nenhuma resposta capturada para o período selecionado.",
       "emptyDescription": "Volte depois que os clientes enviarem comentários.",
       "tooltip": {
-        "averageRating": "Avaliação Média",
+        "averageRating": "Avaliação média",
         "responses": "Respostas",
         "date": "Data: {{label}}"
       }
@@ -339,7 +339,7 @@
         "rating": "Avaliação",
         "comment": "Comentário",
         "ticket": "Ticket",
-        "subject": "Ticket / Projeto"
+        "subject": "Ticket / projeto"
       },
       "fallbacks": {
         "unknownClient": "Cliente desconhecido",
@@ -348,7 +348,7 @@
       }
     },
     "satisfactionDistribution": {
-      "title": "Distribuição de Satisfação",
+      "title": "Distribuição de satisfação",
       "emptyTitle": "Nenhuma avaliação de pesquisa registrada ainda.",
       "emptyDescription": "A distribuição aparecerá após a coleta do feedback.",
       "axes": {
@@ -399,7 +399,7 @@
         },
         "templates": {
           "all": "Todos os modelos",
-          "default": "Modelo CSAT da Fase 1"
+          "default": "Modelo CSAT da fase 1"
         },
         "timeframes": {
           "30d": "Últimos 30 dias",
@@ -421,11 +421,11 @@
     "chart": {
       "empty": "Selecione os filtros acima para explorar análises avançadas. (Em breve)",
       "tooltip": {
-        "averageRating": "Avaliação Média",
+        "averageRating": "Avaliação média",
         "responseRate": "Taxa de resposta"
       },
       "legend": {
-        "averageRating": "Avaliação Média",
+        "averageRating": "Avaliação média",
         "responseRate": "Taxa de resposta"
       }
     },
@@ -439,7 +439,7 @@
     "title": "Resumo do CSAT",
     "empty": "Ainda não há dados de pesquisa disponíveis para este cliente. As pesquisas enviadas após o fechamento do ticket preencherão esta visualização.",
     "labels": {
-      "averageRating": "Avaliação Média",
+      "averageRating": "Avaliação média",
       "responseRate": "Taxa de resposta",
       "totalResponses": "Total de respostas",
       "lastResponse": "Última resposta",
@@ -477,7 +477,7 @@
       "technician": "Técnico",
       "submitted": "Enviado",
       "comment": "Comentário",
-      "subject": "Ticket / Projeto",
+      "subject": "Ticket / projeto",
       "answers": "Respostas"
     },
     "metrics": {
@@ -490,7 +490,7 @@
     },
     "sections": {
       "trend": "Tendência de resposta",
-      "distribution": "Distribuição de Satisfação",
+      "distribution": "Distribuição de satisfação",
       "topIssues": "Principais problemas",
       "recentResponses": "Respostas recentes"
     },

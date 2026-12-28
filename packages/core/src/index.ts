@@ -63,6 +63,8 @@ export { generateUUID } from './lib/uuid';
 
 // CSV utilities
 export * from './lib/csvParser';
+export * from './lib/csvFile';
+export * from './lib/csvValues';
 
 // Validation utilities
 export * from './lib/validation';

@@ -83,7 +83,7 @@ describe('ReviewContractStep billing profile', () => {
     render(<ReviewContractStep data={wizardData('profile-merged')} />);
 
     await waitFor(() => {
-      expect(screen.getByText('Billing Profile')).toBeTruthy();
+      expect(screen.getByText('Billing profile')).toBeTruthy();
     });
     expect(screen.getByText('Munchkinland Clinic')).toBeTruthy();
   });
@@ -109,6 +109,6 @@ describe('ReviewContractStep billing profile', () => {
     await waitFor(() => {
       expect(mocks.loadProfiles).toHaveBeenCalledWith('client-1');
     });
-    expect(screen.queryByText('Billing Profile')).toBeNull();
+    expect(screen.queryByText('Billing profile')).toBeNull();
   });
 });

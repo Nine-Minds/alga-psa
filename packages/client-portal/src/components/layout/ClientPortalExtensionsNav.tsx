@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Blocks } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { sideMenu } from '@alga-psa/ui/components/sideMenu';
 import {
   listClientPortalMenuItemsForTenant,
   type ClientPortalMenuItem,
@@ -53,13 +54,13 @@ export function ClientPortalExtensionsNav({ sidebarOpen, isFirstSection = false 
         prefetch={false}
         href={href}
         className={[
-          'flex items-center px-2 py-2 mx-2 rounded hover:bg-sidebar-hover',
+          sideMenu.entry(sidebarOpen),
           active ? 'bg-[rgb(var(--color-primary-500)/0.2)]' : '',
         ].join(' ')}
         data-automation-id={`client-sidebar-extension-${item.id}`}
         aria-current={active ? 'page' : undefined}
       >
-        <Blocks className="h-5 w-5 mr-2 flex-shrink-0" />
+        <Blocks className={`h-5 w-5 flex-shrink-0 ${sideMenu.iconGap(sidebarOpen)}`} />
         {sidebarOpen && <span className="truncate">{item.label}</span>}
       </Link>
     );
@@ -88,23 +89,21 @@ export function ClientPortalExtensionsNav({ sidebarOpen, isFirstSection = false 
   };
 
   return (
-    <div className="px-2">
+    <div className={sideMenu.section}>
       {sidebarOpen ? (
         <p
-          className={`text-xs uppercase tracking-wide text-gray-400 px-2 mb-2 ${
-            isFirstSection ? 'mt-0' : 'mt-6'
-          }`}
+          className={sideMenu.sectionLabel(isFirstSection)}
           aria-label={sectionTitle}
         >
           {sectionTitle}
         </p>
       ) : (
         <div
-          className={`h-px bg-gray-700 ${isFirstSection ? 'mt-0 mb-3' : 'my-3'}`}
+          className={sideMenu.sectionDivider(isFirstSection)}
           aria-hidden
         />
       )}
-      <ul className="space-y-1">{items.map(renderItem)}</ul>
+      <ul className={sideMenu.list}>{items.map(renderItem)}</ul>
     </div>
   );
 }

@@ -42,7 +42,7 @@ export function TicketsSection({ limit = 5, onViewAll, filters, targetUserId = '
             size="sm"
             onClick={feed.refresh}
             disabled={loading}
-            aria-label={t('sections.tickets.ariaLabels.refresh', { defaultValue: 'Refresh Tickets' })}
+            aria-label={t('sections.tickets.ariaLabels.refresh', { defaultValue: 'Refresh tickets' })}
           >
             {t('sections.tickets.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
@@ -52,7 +52,7 @@ export function TicketsSection({ limit = 5, onViewAll, filters, targetUserId = '
             size="sm"
             onClick={onViewAll}
           >
-            {t('sections.tickets.actions.viewAll', { defaultValue: 'View All' })}
+            {t('sections.tickets.actions.viewAll', { defaultValue: 'View all' })}
           </Button>
         </div>
       </CardHeader>

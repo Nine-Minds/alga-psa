@@ -6,6 +6,8 @@ import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
+import { Label } from '@alga-psa/ui/components/Label';
+import { SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -94,90 +96,101 @@ export default function OpportunityStepTemplatesSettings() {
   if (plan === null) return <Skeleton className="h-64 w-full" />;
 
   return (
-    <div id="opportunity-step-templates" className="space-y-6">
+    <div
+      id="opportunity-step-templates"
+      className="space-y-field [&>section:first-child>*]:border-t-0 [&>section:first-child>*]:pt-0"
+    >
       {STAGES.map((stage) => {
         const rows = plan[stage];
         return (
           <section key={stage} id={`opportunity-step-templates-${stage}`}>
-            <h4 className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
-              {t(OPPORTUNITY_STAGE_LABELS[stage].key, OPPORTUNITY_STAGE_LABELS[stage].fallback)}
-            </h4>
-            <p className="mb-2 text-xs text-[rgb(var(--color-text-500))]">
-              {t('opportunities.settings.stepTemplatesStageHelp', 'Steps offered when an opportunity plans this stage.')}
-            </p>
-            <div className="space-y-2">
+            <SettingsPart
+              title={t(OPPORTUNITY_STAGE_LABELS[stage].key, OPPORTUNITY_STAGE_LABELS[stage].fallback)}
+              help={t('opportunities.settings.stepTemplatesStageHelp', 'Steps offered when an opportunity plans this stage.')}
+            >
               {rows.length === 0 ? (
-                <p className="text-xs text-[rgb(var(--color-text-400))]">
+                <p className="text-sm text-muted-foreground">
                   {t('opportunities.settings.stepTemplatesEmpty', 'No steps defined for this stage.')}
                 </p>
-              ) : null}
-              {rows.map((row, index) => (
-                <div key={index} className="flex items-start gap-2">
-                  <Input
-                    id={`opportunity-step-template-${stage}-title-${index}`}
-                    label={index === 0 ? t('opportunities.settings.stepTemplateName', 'Step name') : undefined}
-                    value={row.title}
-                    containerClassName="flex-1"
-                    error={showBlankErrors && !row.title.trim()
-                      ? t('opportunities.settings.stepTemplateNameRequired', 'Enter a step name or remove this row.')
-                      : undefined}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      setRows(stage, rows.map((entry, i) => (i === index ? { ...entry, title: e.target.value } : entry)))
-                    }
-                  />
-                  <Input
-                    id={`opportunity-step-template-${stage}-offset-${index}`}
-                    type="number"
-                    label={index === 0 ? t('opportunities.settings.stepTemplateOffset', 'Due in (days)') : undefined}
-                    value={String(row.due_offset_days)}
-                    containerClassName="w-32"
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                      const value = Number(e.target.value);
-                      if (!Number.isFinite(value) || value < 0) return;
-                      setRows(stage, rows.map((entry, i) => (
-                        i === index ? { ...entry, due_offset_days: Math.floor(value) } : entry
-                      )));
-                    }}
-                  />
-                  <Button
-                    id={`opportunity-step-template-${stage}-remove-${index}`}
-                    size="xs"
-                    variant="ghost"
-                    className={index === 0 ? 'mt-6' : 'mt-1'}
-                    aria-label={t('common.delete', 'Delete')}
-                    onClick={() => setRows(stage, rows.filter((_, i) => i !== index))}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
+              ) : (
+                <div className="space-y-label">
+                  {/* The labels stand in a row of their own, so an error under a name moves no control. */}
+                  <div className="flex gap-toolbar">
+                    <Label htmlFor={`opportunity-step-template-${stage}-title-0`} className="min-w-0 flex-1">
+                      {t('opportunities.settings.stepTemplateName', 'Step name')}
+                    </Label>
+                    <Label htmlFor={`opportunity-step-template-${stage}-offset-0`} className="w-32">
+                      {t('opportunities.settings.stepTemplateOffset', 'Due in (days)')}
+                    </Label>
+                    <span className="w-control" aria-hidden="true" />
+                  </div>
+                  {rows.map((row, index) => (
+                    <SettingsRow key={index} className="flex-nowrap items-start">
+                      <Input
+                        id={`opportunity-step-template-${stage}-title-${index}`}
+                        value={row.title}
+                        containerClassName="min-w-0 flex-1"
+                        error={showBlankErrors && !row.title.trim()
+                          ? t('opportunities.settings.stepTemplateNameRequired', 'Enter a step name or remove this row.')
+                          : undefined}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                          setRows(stage, rows.map((entry, i) => (i === index ? { ...entry, title: e.target.value } : entry)))
+                        }
+                      />
+                      <Input
+                        id={`opportunity-step-template-${stage}-offset-${index}`}
+                        type="number"
+                        value={String(row.due_offset_days)}
+                        containerClassName="w-32"
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                          const value = Number(e.target.value);
+                          if (!Number.isFinite(value) || value < 0) return;
+                          setRows(stage, rows.map((entry, i) => (
+                            i === index ? { ...entry, due_offset_days: Math.floor(value) } : entry
+                          )));
+                        }}
+                      />
+                      <Button
+                        id={`opportunity-step-template-${stage}-remove-${index}`}
+                        variant="ghost"
+                        className="w-control shrink-0 p-0"
+                        aria-label={t('common.delete', 'Delete')}
+                        onClick={() => setRows(stage, rows.filter((_, i) => i !== index))}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </SettingsRow>
+                  ))}
                 </div>
-              ))}
-              <Button
-                id={`opportunity-step-template-${stage}-add`}
-                size="xs"
-                variant="ghost"
-                onClick={() => setRows(stage, [...rows, { title: '', due_offset_days: 3 }])}
-              >
-                <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                {t('opportunities.steps.add', 'Add a step')}
-              </Button>
-            </div>
+              )}
+              <SettingsRow>
+                <Button
+                  id={`opportunity-step-template-${stage}-add`}
+                  variant="outline"
+                  onClick={() => setRows(stage, [...rows, { title: '', due_offset_days: 3 }])}
+                >
+                  <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+                  {t('opportunities.steps.add', 'Add a step')}
+                </Button>
+              </SettingsRow>
+            </SettingsPart>
           </section>
         );
       })}
-      <div className="flex items-center justify-end gap-3">
-        {showBlankErrors && blankRowCount > 0 ? (
-          <p id="opportunity-step-template-blank-warning" className="text-xs text-destructive">
-            {t('opportunities.settings.stepTemplatesBlank', 'Name every step, or remove the empty rows, before saving.')}
-          </p>
-        ) : null}
+      <SettingsRow className="items-center border-t border-border pt-field">
         <FormActions
           id="opportunity-step-template"
           mode="edit"
           isSaving={saving}
           onSave={save}
-          size="sm"
+          className="justify-start"
         />
-      </div>
+        {showBlankErrors && blankRowCount > 0 ? (
+          <p id="opportunity-step-template-blank-warning" className="text-sm text-destructive">
+            {t('opportunities.settings.stepTemplatesBlank', 'Name every step, or remove the empty rows, before saving.')}
+          </p>
+        ) : null}
+      </SettingsRow>
     </div>
   );
 }

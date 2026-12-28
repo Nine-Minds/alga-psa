@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     console.error('[generateMetadata] Failed to fetch project title:', error);
   }
   const { t } = await getServerTranslation(undefined, 'metadata');
-  return { title: t('msp.projects.detail.fallbackTitle', { defaultValue: 'Project Details' }) };
+  return { title: t('msp.projects.detail.fallbackTitle', { defaultValue: 'Project details' }) };
 }
 
 export default async function ProjectDetailsPage({

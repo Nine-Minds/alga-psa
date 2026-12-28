@@ -153,7 +153,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
       }
     } catch (err) {
       console.error('Error fetching user details:', err);
-      setError(tProfile('clientSettings.users.failedToLoad', 'Failed to load user details. Please try again.'));
+      setError(tProfile('clientSettings.users.failedToLoad', 'Failed to load user details'));
     } finally {
       setLoading(false);
     }
@@ -184,11 +184,11 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
           onUpdate();
           closeDrawer();
         } else {
-          setError(tProfile('clientSettings.users.failedToUpdate', 'Failed to update user. User not found.'));
+          setError(tProfile('clientSettings.users.failedToUpdate', 'Failed to update user'));
         }
       } catch (err) {
         console.error('Error updating user:', err);
-        setError(tProfile('clientSettings.users.failedToUpdate', 'Failed to update user. Please try again.'));
+        setError(tProfile('clientSettings.users.failedToUpdate', 'Failed to update user'));
       }
     }
   };
@@ -280,7 +280,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
     return (
       <Card className="p-6">
         <CardContent>
-          <div className="text-sm">{tProfile('clientSettings.users.userNotFound', 'No user found')}</div>
+          <div className="text-sm">{tProfile('clientSettings.users.userNotFound', 'User not found')}</div>
         </CardContent>
       </Card>
     );
@@ -400,7 +400,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
             <p className="text-sm text-gray-500 mt-1">
               {tProfile(
                 'clientSettings.users.reportsToHelp',
-                "A manager can see the tickets, devices and projects of the people who report to them, when their visibility group is limited to their own records."
+                "A manager can see the service requests of everyone who reports to them, directly or indirectly, including the answers. This applies even without a contact group. They can also see the tickets, devices and projects of those people, when their contact group is limited to their own records."
               )}
             </p>
           </div>
@@ -474,7 +474,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                   disabled={!selectedRoleId}
                   size="sm"
                 >
-                  {tProfile('clientSettings.users.assignRole', 'Assign Role')}
+                  {tProfile('clientSettings.users.assignRole', 'Assign role')}
                 </Button>
               </div>
             </div>
@@ -495,7 +495,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                 onClick={() => setIsAdminPasswordExpanded(!isAdminPasswordExpanded)}
                 className="w-full flex items-center justify-between text-left hover:bg-gray-50 p-2 rounded-md transition-colors"
               >
-                <span className="text-base font-medium">{tProfile('clientSettings.users.resetPassword', 'Reset User Password')}</span>
+                <span className="text-base font-medium">{tProfile('clientSettings.users.resetPassword', 'Reset user password')}</span>
                 {isAdminPasswordExpanded ? (
                   <ChevronUp className="h-5 w-5 text-gray-500" />
                 ) : (
@@ -533,7 +533,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                     </div>
                   </div>
                   <Button id='reset-password-btn' type="submit" variant="default">
-                    {tProfile('clientSettings.users.resetPassword', 'Reset Password')}
+                    {tProfile('clientSettings.users.resetPassword', 'Reset user password')}
                   </Button>
                 </form>
               </CardContent>

@@ -70,7 +70,7 @@ async function uploadDocumentToEntity(
   // Wait for upload container to appear and be fully rendered
   console.log(`[${testName}] Waiting for upload container to appear...`);
   // The upload container is inside a ReflectionContainer with id ending in '-upload'
-  const uploadContainer = page.locator('[id$="-upload"]').or(page.locator('text=Document Upload').locator('..').locator('..'));
+  const uploadContainer = page.locator('[id$="-upload"]').or(page.locator('text=Document upload').locator('..').locator('..'));
 
   try {
     await uploadContainer.waitFor({ state: 'visible', timeout: 10_000 });
@@ -124,7 +124,7 @@ async function uploadDocumentToEntity(
   console.log(`[${testName}] Waiting for folder selector modal to appear...`);
 
   const folderSelectorDialog = page.locator('[role="dialog"]').filter({
-    has: page.getByText(/Select Destination Folder|Choose where to save/i)
+    has: page.getByText(/Select destination folder|Choose where to save/i)
   });
 
   const dialogVisible = await folderSelectorDialog.isVisible({ timeout: 5000 }).catch(() => false);
@@ -884,7 +884,7 @@ test.describe('Document entity associations', () => {
       console.log('[Client Upload Test] Looking for Browse Files button...');
       const browseFilesButton = page.locator('#select-file-button')
         .or(page.getByRole('button', { name: /browse files/i }))
-        .or(page.locator('button:has-text("Browse Files")'));
+        .or(page.locator('button:has-text("Browse files")'));
 
       const browseButtonVisible = await browseFilesButton.isVisible({ timeout: 5000 }).catch(() => false);
       console.log('[Client Upload Test] Browse Files button visible:', browseButtonVisible);
@@ -1186,7 +1186,7 @@ test.describe('Document entity associations', () => {
 
         // STEP 1: Handle folder selector modal that appears first
         console.log('[Client Test] Waiting for folder selector modal...');
-        const folderSelectorModal = page.locator('[role="dialog"]').filter({ hasText: /Select Folder for New Document/i });
+        const folderSelectorModal = page.locator('[role="dialog"]').filter({ hasText: /Select folder for new document/i });
 
         const folderModalVisible = await folderSelectorModal.isVisible({ timeout: 10_000 }).catch(() => false);
 

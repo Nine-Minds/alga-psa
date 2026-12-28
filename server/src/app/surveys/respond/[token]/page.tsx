@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const { t } = await getServerTranslation();
 
   return {
-    title: t('surveys.response.pageTitle', 'Customer Satisfaction Survey'),
+    title: t('surveys.response.pageTitle', 'Customer satisfaction survey'),
   };
 }
 

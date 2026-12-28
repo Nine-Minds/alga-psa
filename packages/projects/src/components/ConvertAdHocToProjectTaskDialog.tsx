@@ -178,7 +178,7 @@ export default function ConvertAdHocToProjectTaskDialog({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('dialogs.convertAdHocToTask.title', 'Convert to Project Task')}
+      title={t('dialogs.convertAdHocToTask.title', 'Convert to project task')}
       className="max-w-lg"
       footer={
         <div className="flex justify-end gap-2">

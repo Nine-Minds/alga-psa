@@ -75,7 +75,7 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
         <div className="flex justify-between items-center">
           <div className="flex items-center">
             {getUrgencyIcon()}
-            <CardTitle className="ml-2 text-lg">Credits Expiring Soon</CardTitle>
+            <CardTitle className="ml-2 text-lg">{t('credits.expiringTitle', { defaultValue: 'Credits expiring soon' })}</CardTitle>
           </div>
           {onDismiss && (
             <Button 
@@ -85,7 +85,7 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
               onClick={() => onDismiss(notificationId)}
               className="h-8 w-8 p-0"
             >
-              <span className="sr-only">Dismiss</span>
+              <span className="sr-only">{t('actions.dismiss', { defaultValue: 'Dismiss' })}</span>
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
                 <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -100,18 +100,21 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
       <CardContent>
         <div className="space-y-2">
           <div className="flex justify-between text-sm">
-            <span className="font-medium">Total Amount:</span>
+            <span className="font-medium">{t('credits.totalAmount', { defaultValue: 'Total amount:' })}</span>
             <span className="font-bold">{formatCurrency(totalAmount)}</span>
           </div>
           <div className="flex justify-between text-sm">
-            <span className="font-medium">Earliest Expiration:</span>
+            <span className="font-medium">{t('credits.earliestExpiration', { defaultValue: 'Earliest expiration:' })}</span>
             <span>{formatDateOnly(earliestExpiration)}</span>
           </div>
           {expiringCredits.length > 1 && (
             <div className="mt-2 text-xs text-gray-500">
-              {expiringCredits.length} credits will expire between {formatDateOnly(earliestExpiration)} and {
-                formatDateOnly(new Date(Math.max(...expiringCredits.map(c => new Date(c.expirationDate).getTime()))))
-              }
+              {t('credits.expiringBetween', {
+                defaultValue: '{{count}} credits will expire between {{start}} and {{end}}',
+                count: expiringCredits.length,
+                start: formatDateOnly(earliestExpiration),
+                end: formatDateOnly(new Date(Math.max(...expiringCredits.map(c => new Date(c.expirationDate).getTime())))),
+              })}
             </div>
           )}
         </div>
@@ -119,7 +122,7 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
       <CardFooter className="pt-0">
         <Link href={`/msp/billing/credits?client=${clientId}`} passHref>
           <Button id="view-credits-button" variant="soft" className="w-full">
-            View Credits
+            {t('credits.viewCredits', { defaultValue: 'View credits' })}
           </Button>
         </Link>
       </CardFooter>

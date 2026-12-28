@@ -13,7 +13,7 @@ export default async function LicensePurchasePage() {
       <PageHeader
         className="mb-6"
         back={<BackNav id="back-button" backTo="previous" />}
-        title={t('purchasePage.title', { defaultValue: 'Purchase Licenses' })}
+        title={t('purchasePage.title', { defaultValue: 'Purchase licenses' })}
         subtitle={t('purchasePage.description', {
           defaultValue: 'Add more user licenses to your AlgaPSA account',
         })}

@@ -98,8 +98,8 @@ describe('DesignerShell media controls', () => {
 
     render(<DesignerShell />);
 
-    const containButton = screen.getByRole('button', { name: 'Object Fit: Contain' });
-    const coverButton = screen.getByRole('button', { name: 'Object Fit: Cover' });
+    const containButton = screen.getByRole('button', { name: 'Object fit: Contain' });
+    const coverButton = screen.getByRole('button', { name: 'Object fit: Cover' });
 
     expect(containButton.getAttribute('aria-pressed')).toBe('true');
     expect(coverButton.getAttribute('aria-pressed')).toBe('false');
@@ -110,6 +110,6 @@ describe('DesignerShell media controls', () => {
     expect((mediaNode.props as any)?.style?.objectFit).toBe('cover');
     expect((mediaNode.props as any)?.metadata?.fitMode).toBe('cover');
     expect((mediaNode.props as any)?.metadata?.fit).toBe('cover');
-    expect(screen.getByRole('button', { name: 'Object Fit: Cover' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Object fit: Cover' }).getAttribute('aria-pressed')).toBe('true');
   });
 });

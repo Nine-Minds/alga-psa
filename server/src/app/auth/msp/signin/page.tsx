@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('auth.msp.signin.title', { defaultValue: 'MSP Sign In' }),
+    title: t('auth.msp.signin.title', { defaultValue: 'MSP sign in' }),
   };
 }
 

@@ -350,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × cena katalogowa (cykliczne stanowiska)",
       "bundleAllocation": "Podział ceny pakietu — to nie są fakturowane stanowiska",
       "setUpRecurringSeats": "Skonfiguruj cykliczne stanowiska",
-      "reportPeriodCount": "Zgłoś liczbę dla okresu"
+      "reportPeriodCount": "Zgłoś liczbę dla okresu",
+      "hourlyRate": "{{amount}}/godz."
     },
     "stats": {
       "contractLines": "Linie kontraktowe",
@@ -385,7 +386,8 @@
       },
       "errors": {
         "missingConfiguration": "Ta usługa nie ma zapisanej konfiguracji do przekształcenia. Odśwież i spróbuj ponownie.",
-        "failed": "Nie udało się zmienić sposobu pomiaru tej usługi."
+        "failed": "Nie udało się zmienić sposobu pomiaru tej usługi.",
+        "boundaryLoadFailed": "Nie udało się załadować daty wejścia w życie."
       },
       "effectiveFrom": "Zmiana sposobu pomiaru obowiązuje od"
     },
@@ -799,8 +801,9 @@
       "subtitleLabel": "Podtytuł faktury"
     },
     "frequencyMismatch": "Zapisano jako {{frequency}} — rozlicza w każdym okresie {{cycle}}",
+    "inactive": "Nieaktywna",
     "marketplaceBinding": {
-      "openPanel": "Powiązanie Marketplace, reguły cenowe i podgląd wpływu"
+      "openPanel": "Powiązanie marketplace, reguły cenowe i podgląd wpływu"
     }
   },
   "contractLineEdit": {
@@ -951,7 +954,7 @@
     "chooseBillingModel": "Wybierz model rozliczeń *",
     "chooseBillingModelDescription": "Wybierz zachowanie rozliczeń pasujące do tej oferty.",
     "contractLineNameLabel": "Nazwa linii kontraktowej *",
-    "contractLineNamePlaceholder": "np. Managed Support - Gold",
+    "contractLineNamePlaceholder": "np. Managed support - Gold",
     "create": "Utwórz linię kontraktową",
     "creating": "Tworzenie...",
     "defaultUnit": "jednostka",
@@ -1426,7 +1429,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Blok przedpłacony",
       "noMinimum": "Brak minimum",
-      "noRounding": "Brak zaokrąglania"
+      "noRounding": "Brak zaokrąglania",
+      "serviceTypes": {
+        "fixed": "Stała",
+        "hourly": "Godzinowa",
+        "usage": "Zużycie",
+        "bucket": "Pakiet godzin",
+        "perUnit": "Na jednostkę"
+      }
     },
     "editBasicsTitle": "Edytuj podstawy szablonu",
     "editGuidanceTitle": "Edytuj wskazówki szablonu",
@@ -1438,7 +1448,7 @@
       "recommendedBillingFrequencyLabel": "Zalecana częstotliwość rozliczeń *",
       "recommendedBillingFrequencyPlaceholder": "Wybierz rytm rozliczeń",
       "templateNameLabel": "Nazwa szablonu *",
-      "templateNamePlaceholder": "Managed Services Starter, Premium Support Bundle itp."
+      "templateNamePlaceholder": "Managed services starter, Premium support bundle itp."
     },
     "guidance": {
       "noCadenceProvided": "Nie podano zalecanego rytmu.",
@@ -1529,6 +1539,10 @@
     "prepaidBlock": {
       "setup": "Sprzedaj jako blok przedpłacony",
       "blockNeutral": "{{hours}} godz. / {{price}} (w walucie klienta)"
+    },
+    "recommendedServices": {
+      "title": "Zalecane usługi",
+      "unnamed": "Nienazwana usługa"
     }
   },
   "quickStart": {
@@ -1768,7 +1782,7 @@
     "contractName": {
       "hint": "Nadaj tej umowie opisową nazwę.",
       "label": "Nazwa umowy",
-      "placeholder": "np. Standardowe usługi MSP, pakiet wsparcia Premium"
+      "placeholder": "np. Standardowe usługi MSP, pakiet wsparcia premium"
     },
     "currency": {
       "hint": "Waluta dla tej umowy. Domyślnie używana jest preferowana waluta klienta.",
@@ -1870,7 +1884,8 @@
       "hint": "Opłaty z tej umowy są rozliczane w tym profilu, chyba że pozycja go zastąpi."
     },
     "billingTiming": {
-      "label": "Moment rozliczenia"
+      "label": "Moment rozliczenia",
+      "templateHelp": "Każda pozycja zachowuje moment rozliczenia określony w szablonie. Możesz go sprawdzić w krokach „{{templateLines}}” i „{{reviewCreate}}”."
     }
   },
   "wizardFixed": {
@@ -1952,7 +1967,7 @@
       "addHourlyService": "Dodaj usługę godzinową"
     },
     "alternateFrequencyLabel": "Alternatywna częstotliwość rozliczeń (opcjonalnie)",
-    "description": "Skonfiguruj usługi rozliczane na podstawie zarejestrowanego czasu. Idealne dla pracy w modelu T&M (Time & Materials).",
+    "description": "Skonfiguruj usługi rozliczane na podstawie zarejestrowanego czasu. Idealne dla pracy w modelu T&M (time & materials).",
     "emptyState": "Nie dodano jeszcze żadnych usług godzinowych. Kliknij „Dodaj usługę godzinową” powyżej lub „Pomiń”, jeśli nie potrzebujesz rozliczeń w modelu T&M.",
     "explainer": {
       "description": "Te usługi są rozliczane na podstawie rzeczywiście zarejestrowanego czasu. Każdy wpis czasu zostanie pomnożony przez stawkę godzinową w celu obliczenia kwoty faktury.",
@@ -2307,7 +2322,7 @@
       "recommendedBillingFrequency": "Zalecana częstotliwość rozliczeń *"
     },
     "placeholders": {
-      "templateName": "Managed Services Starter, Premium Support Bundle itp.",
+      "templateName": "Managed services starter, Premium support bundle itp.",
       "internalNotes": "Opisz, gdzie stosowany jest ten szablon, wskazówki wdrożeniowe lub wymagania zatwierdzania.",
       "billingFrequency": "Wybierz rytm rozliczeń"
     },
@@ -2636,7 +2651,8 @@
     "diagnostics": {
       "title": "Uwagi do symulacji",
       "scheduleWithoutFixedFee": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Harmonogram cen zastępuje opłatę stałą, a ta linia jej nie ma — jej usługi są rozliczane za jednostkę lub są produktami wycenianymi osobno.",
-      "scheduleWithoutService": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Linia nie ma usługi, na której można rozliczyć opłatę, więc nic nie jest fakturowane w tej stawce."
+      "scheduleWithoutService": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Linia nie ma usługi, na której można rozliczyć opłatę, więc nic nie jest fakturowane w tej stawce.",
+      "unnamedLine": "Linia umowy"
     },
     "emptyScenario": {
       "description": "Ta umowa nie ma pozycji umowy. Najpierw dodaj pozycje umowy, a następnie wróć, aby przeprowadzić symulację.",
@@ -2698,6 +2714,20 @@
         "week_few": "{{count}} tygodnie",
         "week_many": "{{count}} tygodni",
         "week_other": "{{count}} tygodnia"
+      },
+      "chargeTypes": {
+        "fixed": "Opłata stała",
+        "hourly": "Opłata godzinowa",
+        "usage": "Opłata za zużycie",
+        "bucketOverage": "Opłata za nadwyżkę",
+        "product": "Opłata za produkt",
+        "license": "Opłata za licencję",
+        "discount": "Rabat",
+        "adjustment": "Korekta",
+        "bucket": "Pakiet godzin",
+        "prepaidBlock": "Blok przedpłacony",
+        "blockDraw": "Pobranie z bloku",
+        "oneTime": "Jednorazowe"
       }
     },
     "loadFailed": "Nie udało się załadować scenariusza umowy.",
@@ -2856,7 +2886,9 @@
         "amount": "Kwota",
         "rate": "Stawka",
         "billingPeriod": "Okres rozliczeniowy",
-        "timing": "Moment rozliczenia"
+        "timing": "Moment rozliczenia",
+        "minimum": "Wartość minimalna",
+        "maximum": "Wartość maksymalna"
       },
       "types": {
         "bucket": "Pakiet godzin",
@@ -2922,7 +2954,9 @@
       "catchAllExists": "Ta linia ma już pakiet ogólny.",
       "invalidAfterHoursRule": "Wprowadź prawidłową regułę poza godzinami pracy.",
       "scheduleLoadFailed": "Nie można załadować harmonogramów godzin pracy.",
-      "scheduleRequired": "Wybierz harmonogram godzin pracy przed zastosowaniem tej reguły."
+      "scheduleRequired": "Wybierz harmonogram godzin pracy przed zastosowaniem tej reguły.",
+      "loadFailed": "Nie udało się załadować pul pakietów godzin",
+      "generic": "Wystąpił błąd"
     }
   },
   "wizardBucketPools": {
@@ -2969,7 +3003,8 @@
       "invalidTemplateCurrency": "„{{currency}}” nie jest prawidłowym kodem waluty ISO 4217",
       "templateCurrencyHasPriceSet": "Ten szablon ma już cennik w {{currency}}. Usuń go, zanim ustawisz {{currency}} jako walutę bazową.",
       "standingTerms": "Ten szkic zawiera stałe warunki rabatowe. Edytuj karty Pozycje i Rabaty, aby je zachować.",
-      "renewalDraftNotResumable": "Ta wersja robocza odnowienia została skopiowana z odnawianej umowy, więc kreator konfiguracji nie może jej edytować bez odtworzenia linii umowy. Sprawdź ją i aktywuj na stronie umowy."
+      "renewalDraftNotResumable": "Ta wersja robocza odnowienia została skopiowana z odnawianej umowy, więc kreator konfiguracji nie może jej edytować bez odtworzenia linii umowy. Sprawdź ją i aktywuj na stronie umowy.",
+      "templateDraftLineRemoved": "Z tej wersji roboczej usunięto linię umowy. Kreator konfiguracji odtwarza wersję roboczą na podstawie szablonu umowy i ponownie dodałby tę linię. Sprawdź wersję roboczą i aktywuj ją na stronie umowy."
     },
     "pricingSchedule": {
       "endAfterEffective": "Data zakończenia musi być późniejsza niż data wejścia w życie",
@@ -3308,14 +3343,15 @@
     "bundleRateScope": "Stawki pakietowe nie obejmują usług rozliczanych za jednostkę. Te usługi są naliczane oddzielnie według wybranego harmonogramu."
   },
   "marketplaceBinding": {
-    "title": "Powiązanie ilości Marketplace i reguły cenowe",
+    "title": "Powiązanie ilości marketplace i reguły cenowe",
     "subtitle": "Ograniczone wyłącznie do tego przypisania kontraktu klienta ({{currency}}). Źródło ilości i zasada cenowa są konfigurowane niezależnie.",
-    "loading": "Ładowanie powiązania Marketplace i ustawień cenowych...",
+    "loading": "Ładowanie powiązania marketplace i ustawień cenowych...",
     "errors": {
       "subjectRequired": "Wybierz powiązaną pulę lub subskrypcję dla zakupionego/przypisanego źródła ilości.",
       "policyRequired": "Wybierz zasadę cenową wielokrotnego użytku dla nadpisania pozycji kontraktu.",
       "fixedPriceRequired": "Podaj nieujemną stałą cenę jednostkową.",
-      "applyBlocked": "Publikacja ceny kontraktowej została zablokowana przez konflikt weryfikacji."
+      "applyBlocked": "Publikacja ceny kontraktowej została zablokowana przez konflikt weryfikacji.",
+      "loadFailed": "Nie udało się załadować ustawień marketplace dla umowy."
     },
     "toast": {
       "bindingSaved": "Zapisano powiązanie źródła ilości dla tej pozycji kontraktu klienta.",
@@ -3334,7 +3370,16 @@
       "staleHours": "Próg nieaktualności (godziny)",
       "effectiveStart": "Początek obowiązywania",
       "effectiveEnd": "Koniec obowiązywania (opcjonalnie)",
-      "save": "Zapisz powiązanie"
+      "save": "Zapisz powiązanie",
+      "authorityOptions": {
+        "costOnly": "Tylko koszt (stałe przypisanie do pakietu)",
+        "contracted": "Ilość według umowy",
+        "procured": "Zakupiona ilość subskrypcji",
+        "assigned": "Przypisane miejsca w puli"
+      },
+      "subjectRequired": "Wybierz wymaganą pozycję...",
+      "subjectNone": "Brak",
+      "offerAuto": "Automatycznie / przejmij z produktu"
     },
     "pricingSection": {
       "title": "2. Kontrola zasad cenowych (niezależnie od ilości)",
@@ -3345,7 +3390,24 @@
       "costAuthority": "Nadpisanie źródła kosztu",
       "fixedRate": "Uzgodniona stała cena jednostkowa",
       "currency": "Waluta kontraktu",
-      "save": "Zapisz regułę cenową"
+      "save": "Zapisz regułę cenową",
+      "modeOptions": {
+        "inheritNamed": "Przejmij zasadę produktu ({{policy}})",
+        "inherit": "Przejmij zasadę produktu / wartość domyślną katalogu",
+        "contractPolicy": "Nadpisanie zasadą cenową pozycji umowy",
+        "fixedRate": "Nadpisanie uzgodnioną stałą stawką"
+      },
+      "selectPolicy": "Wybierz zasadę...",
+      "policyRate": {
+        "markup": "Narzut {{rate}}",
+        "targetMargin": "Marża docelowa {{rate}}"
+      },
+      "timingOptions": {
+        "policyDefault": "Użyj domyślnego dla zasady",
+        "nextBoundary": "Następna granica okresu usługi",
+        "renewalOnly": "Tylko przy odnowieniu"
+      },
+      "costAuthorityDefault": "Użyj domyślnego dla oferty / zasady"
     },
     "previewSection": {
       "periodStart": "Początek pierwszego kwalifikującego się okresu",
@@ -3353,7 +3415,68 @@
       "runPreview": "Podgląd wpływu na pierwszy kwalifikujący się okres",
       "quantityHeading": "Uzgodnienie ilości",
       "pricingHeading": "Wpływ na cenę jednostkową",
-      "apply": "Aktywuj i zastosuj do kwalifikującego okresu"
+      "apply": "Aktywuj i zastosuj do kwalifikującego okresu",
+      "held": "Wstrzymane",
+      "authority": "Źródło nadrzędne:",
+      "contracted": "Według umowy:",
+      "proposed": "Proponowane:",
+      "holdActive": "Blokada rozliczeń aktywna dla tej pozycji",
+      "lastGoodQuantity": "Ostatnie prawidłowe dane o ilości:",
+      "observedOn": "(zaobserwowano {{date}})",
+      "lastGoodPrice": "Ostatnie prawidłowe dane o cenie:",
+      "noBinding": "Nie skonfigurowano jeszcze aktywnego powiązania źródła ilości; obowiązuje stała ilość według umowy.",
+      "eligiblePeriod": "Kwalifikujący się okres:",
+      "effectiveDate": "Data obowiązywania ceny:",
+      "currentPrice": "Bieżąca jednostkowa cena sprzedaży:",
+      "precedence": "Pierwszeństwo: {{source}}",
+      "wholesaleCost": "Koszt hurtowy: {{cost}} ({{source}})",
+      "alreadyApplied": "Już zastosowano dla tego kwalifikującego się okresu (ponowne zastosowanie niczego nie zmienia).",
+      "previewOnly": "Tylko podgląd — żadne zmiany rozliczeń nie zostaną zapisane, dopóki nie klikniesz „{{action}}”."
+    },
+    "quantityAuthority": {
+      "cost_only": "Tylko koszt",
+      "contracted": "Według umowy",
+      "procured": "Zakupione",
+      "assigned": "Przypisane"
+    },
+    "precedence": {
+      "catalog_default": "Wartość domyślna katalogu",
+      "contract_item_fixed": "Stała stawka pozycji umowy",
+      "contract_item_override": "Odrębna zasada pozycji umowy",
+      "product_policy": "Zasada produktu"
+    },
+    "outcomes": {
+      "in_sync": "Zgodne",
+      "expected_unused_capacity": "Oczekiwana niewykorzystana pojemność",
+      "actionable_variance": "Odchylenie wymagające działania"
+    },
+    "previewStatus": {
+      "ready": "Gotowe",
+      "already_applied": "Już zastosowano",
+      "noop_fixed": "Bez zmian (stała stawka)",
+      "noop_no_policy": "Bez zmian (brak zasady)",
+      "noop_inherited_product_policy": "Bez zmian (zasada produktu)",
+      "blocked": "Zablokowane"
+    },
+    "costSources": {
+      "provider_api": "API dostawcy",
+      "csv_import": "Import CSV",
+      "statement": "Zestawienie",
+      "manual": "Ręcznie"
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Brak kosztu",
+      "unit_mismatch": "Niezgodność jednostki",
+      "currency_mismatch": "Niezgodność waluty",
+      "invalid_margin": "Nieprawidłowa marża",
+      "ambiguous_authority": "Niejednoznaczne źródło nadrzędne",
+      "competing_price_book": "Konkurujący cennik",
+      "pending_manual_revision": "Oczekująca ręczna zmiana",
+      "concurrent_policy_edit": "Równoczesna edycja zasady",
+      "billed_period_protected": "Rozliczony okres jest chroniony",
+      "shared_template_conflict": "Konflikt współdzielonego szablonu",
+      "unauthorized_auto_apply": "Nieautoryzowana automatyczna aktualizacja cen",
+      "ineligible_target": "Cel nie kwalifikuje się"
     }
   }
 }

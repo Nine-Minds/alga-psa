@@ -12,6 +12,7 @@ import {
   CLIENTS_LIST_PAGE_SIZE_SETTING,
   DEFAULT_CLIENTS_GRID_PAGE_SIZE,
   DEFAULT_CLIENTS_LIST_PAGE_SIZE,
+  toClientsGridPageSize,
 } from '../lib/clientListPreferences';
 import { getCurrentUserAsync } from '../lib/usersHelpers';
 
@@ -40,7 +41,8 @@ export async function loadClientsPage(requestedView?: string) {
     const value: unknown = preferences[key];
     return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null;
   };
-  const gridPageSize = pageSizePreference(CLIENTS_GRID_PAGE_SIZE_SETTING);
+  const storedGridPageSize = pageSizePreference(CLIENTS_GRID_PAGE_SIZE_SETTING);
+  const gridPageSize = storedGridPageSize === null ? null : toClientsGridPageSize(storedGridPageSize);
   const listPageSize = pageSizePreference(CLIENTS_LIST_PAGE_SIZE_SETTING);
   const adapter = createClientListViewAdapter({ defaultPageSize: DEFAULT_CLIENTS_LIST_PAGE_SIZE });
   const baseline = {

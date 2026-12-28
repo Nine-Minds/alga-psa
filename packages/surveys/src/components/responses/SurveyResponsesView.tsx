@@ -130,7 +130,7 @@ export default function SurveyResponsesView({ filterOptions, initialPage }: Surv
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-semibold">
-            {t('responses.page.filterTitle', { defaultValue: 'Filter Responses' })}
+            {t('responses.page.filterTitle', { defaultValue: 'Filter responses' })}
           </CardTitle>
         </CardHeader>
         <CardContent>

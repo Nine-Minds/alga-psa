@@ -41,6 +41,7 @@ interface KnowledgeBasePageProps {
 
 export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantEnabled = false }: KnowledgeBasePageProps) {
   const { t } = useTranslation('msp/knowledge-base');
+  const { t: tCommon } = useTranslation('common');
   const tRef = useRef(t);
   tRef.current = t;
   const router = useRouter();
@@ -168,7 +169,9 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
         if (user?.user_id) {
           setUserId(user.user_id);
           const nameParts = [user.first_name, user.last_name].filter(Boolean);
-          setUserName(nameParts.join(' ').trim() || user.email || 'User');
+          setUserName(nameParts.join(' ').trim() || user.email || tCommon('documents.fallbackUserName', {
+            defaultValue: 'User',
+          }));
           setTenantId(user.tenant ?? '');
         } else {
           setUserLoadError(t('page.feedback.userLoadError', { defaultValue: 'Failed to load user. Article editing is unavailable.' }));
@@ -192,7 +195,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   const handleCreateNew = useCallback(async () => {
     try {
       const result = await createArticle({
-        title: t('page.newArticleTitle', { defaultValue: 'New Article' }),
+        title: t('page.newArticleTitle', { defaultValue: 'New article' }),
         articleType: 'how_to',
         audience: 'internal',
       });
@@ -243,7 +246,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
       {/* Header */}
       <PageHeader
         className="mb-6"
-        title={t('page.title', { defaultValue: 'Knowledge Base' })}
+        title={t('page.title', { defaultValue: 'Knowledge base' })}
         subtitle={t('page.subtitle', { defaultValue: 'Create and manage knowledge base articles' })}
         actions={activeTab === 'articles' && (
           <>
@@ -258,7 +261,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
             </Button>
             <Button id="kb-new-article" onClick={handleCreateNew} disabled={!userId}>
               <Plus className="w-4 h-4 mr-2" />
-              {t('page.actions.newArticle', { defaultValue: 'New Article' })}
+              {t('page.actions.newArticle', { defaultValue: 'New article' })}
             </Button>
           </>
         )}
@@ -279,7 +282,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
           </TabsTrigger>
           <TabsTrigger value="review">
             <Clock className="w-4 h-4 mr-2" />
-            {t('page.tabs.reviewDashboard', { defaultValue: 'Review Dashboard' })}
+            {t('page.tabs.reviewDashboard', { defaultValue: 'Review dashboard' })}
           </TabsTrigger>
         </TabsList>
       </Tabs>

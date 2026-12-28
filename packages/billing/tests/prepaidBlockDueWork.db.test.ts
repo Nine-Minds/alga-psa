@@ -8,7 +8,7 @@ import { fetchPrepaidBlockIssuanceDueWorkRows } from '../src/lib/prepaidBlockDue
 import { detectStalePendingPrepaidBlockWarnings } from '../src/actions/recurringApprovalBlockers';
 import { syncRecurringServicePeriodsForContractLine } from '../src/actions/recurringServicePeriodSync';
 import { BillingEngine } from '../src/lib/billing/billingEngine';
-import { calculateBillingForSelectionInputs } from '../src/actions/invoiceGeneration';
+import { calculateBillingForSelectionInputs } from '../src/lib/billing/calculateBillingForSelectionInputs';
 
 // Guarded DB tests for Prepaid Block issuance sync and due-work listing (plan
 // section 5 and 9). Run with HOUR_BLOCK_DB_TESTS=1 (see

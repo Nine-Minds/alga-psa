@@ -7,12 +7,15 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // OSS stub implementation for Billing features
 export const BillingDashboard: React.FC = () => {
+  const { t } = useTranslation('msp/billing');
   return (
     <div className="flex items-center justify-center h-64">
       <div className="text-center">
-        <h2 className="text-xl font-semibold mb-2">Pro Feature</h2>
+        <h2 className="text-xl font-semibold mb-2">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
         <p className="text-gray-600">
-          Advanced billing features require Pro. Please upgrade to access this feature.
+          {t('proFeature.billingFeatures', {
+            defaultValue: 'Advanced billing features require Pro. Please upgrade to access this feature.',
+          })}
         </p>
       </div>
     </div>
@@ -20,12 +23,15 @@ export const BillingDashboard: React.FC = () => {
 };
 
 export const InvoiceTemplates = () => {
+  const { t } = useTranslation('msp/billing');
   return (
     <div className="flex items-center justify-center h-64">
       <div className="text-center">
-        <h2 className="text-xl font-semibold mb-2">Pro Feature</h2>
+        <h2 className="text-xl font-semibold mb-2">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
         <p className="text-gray-600">
-          Custom invoice templates require Pro. Please upgrade to access this feature.
+          {t('proFeature.invoiceTemplates', {
+            defaultValue: 'Custom invoice templates require Pro. Please upgrade to access this feature.',
+          })}
         </p>
       </div>
     </div>
@@ -33,12 +39,15 @@ export const InvoiceTemplates = () => {
 };
 
 export const PaymentProcessing = () => {
+  const { t } = useTranslation('msp/billing');
   return (
     <div className="flex items-center justify-center h-64">
       <div className="text-center">
-        <h2 className="text-xl font-semibold mb-2">Pro Feature</h2>
+        <h2 className="text-xl font-semibold mb-2">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
         <p className="text-gray-600">
-          Advanced payment processing requires Pro. Please upgrade to access this feature.
+          {t('proFeature.paymentProcessing', {
+            defaultValue: 'Advanced payment processing requires Pro. Please upgrade to access this feature.',
+          })}
         </p>
       </div>
     </div>
@@ -46,12 +55,15 @@ export const PaymentProcessing = () => {
 };
 
 export const BillingReports = () => {
+  const { t } = useTranslation('msp/billing');
   return (
     <div className="flex items-center justify-center h-64">
       <div className="text-center">
-        <h2 className="text-xl font-semibold mb-2">Pro Feature</h2>
+        <h2 className="text-xl font-semibold mb-2">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
         <p className="text-gray-600">
-          Advanced billing reports require Pro. Please upgrade to access this feature.
+          {t('proFeature.billingReports', {
+            defaultValue: 'Advanced billing reports require Pro. Please upgrade to access this feature.',
+          })}
         </p>
       </div>
     </div>
@@ -59,22 +71,28 @@ export const BillingReports = () => {
 };
 
 export const PaymentSettings = () => {
+  const { t } = useTranslation('msp/billing');
   return (
     <div className="text-center py-8 text-muted-foreground">
-      <p className="text-lg font-medium">Pro Feature</p>
+      <p className="text-lg font-medium">{t('proFeature.title', { defaultValue: 'Pro feature' })}</p>
       <p className="mt-2 text-sm">
-        Payment provider integration (Stripe) is available in AlgaPSA Pro.
+        {t('proFeature.paymentProviders', {
+          defaultValue: 'Payment provider integration (Stripe) is available in AlgaPSA Pro.',
+        })}
       </p>
     </div>
   );
 };
 
 export const StripeConnectionSettings: React.FC = () => {
+  const { t } = useTranslation('msp/billing');
   return (
     <div className="text-center py-8 text-muted-foreground">
-      <p className="text-lg font-medium">Pro Feature</p>
+      <p className="text-lg font-medium">{t('proFeature.title', { defaultValue: 'Pro feature' })}</p>
       <p className="mt-2 text-sm">
-        Stripe payment integration is available in AlgaPSA Pro.
+        {t('proFeature.stripe', {
+          defaultValue: 'Stripe payment integration is available in AlgaPSA Pro.',
+        })}
       </p>
     </div>
   );
@@ -84,7 +102,7 @@ export const ContractSimulator = () => {
   const { t } = useTranslation('msp/contracts');
   return (
     <FeatureUpgradeNotice
-      featureName={t('contractSimulator.featureName', { defaultValue: 'Contract Simulator' })}
+      featureName={t('contractSimulator.featureName', { defaultValue: 'Contract simulator' })}
       requiredTier={FEATURE_MINIMUM_TIER[TIER_FEATURES.CONTRACT_SIMULATOR]}
     />
   );
@@ -94,18 +112,21 @@ export const ContractDraftSimulator = () => {
   const { t } = useTranslation('msp/contracts');
   return (
     <FeatureUpgradeNotice
-      featureName={t('contractSimulator.featureName', { defaultValue: 'Contract Simulator' })}
+      featureName={t('contractSimulator.featureName', { defaultValue: 'Contract simulator' })}
       requiredTier={FEATURE_MINIMUM_TIER[TIER_FEATURES.CONTRACT_SIMULATOR]}
     />
   );
 };
 
 export const PaymentSettingsConfig = () => {
+  const { t } = useTranslation('msp/billing');
   return (
     <div className="text-center py-8 text-muted-foreground">
-      <p className="text-lg font-medium">Pro Feature</p>
+      <p className="text-lg font-medium">{t('proFeature.title', { defaultValue: 'Pro feature' })}</p>
       <p className="mt-2 text-sm">
-        Payment settings configuration is available in AlgaPSA Pro.
+        {t('proFeature.paymentSettings', {
+          defaultValue: 'Payment settings configuration is available in AlgaPSA Pro.',
+        })}
       </p>
     </div>
   );

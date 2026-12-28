@@ -314,7 +314,7 @@ export default function QuickInvoiceTicketDialog({
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm text-[rgb(var(--color-text-900))]">
                             {item.serviceName ||
-                              t('quickInvoice.unknownService', { defaultValue: 'Billable time' })}
+                              t('quickInvoice.unknownService', { defaultValue: 'Billable item' })}
                           </div>
                           <div className="text-xs text-[rgb(var(--color-text-500))]">
                             {item.entryDate
@@ -377,7 +377,7 @@ export default function QuickInvoiceTicketDialog({
                           <div className="truncate text-sm text-[rgb(var(--color-text-900))]">
                             {item.description ||
                               item.serviceName ||
-                              t('quickInvoice.unknownService', { defaultValue: 'Product' })}
+                              t('quickInvoice.unknownService', { defaultValue: 'Billable item' })}
                           </div>
                           <div className="text-xs text-[rgb(var(--color-text-500))]">
                             {item.quantity} × {formatCurrency(item.rate / 100, currencyCode)}

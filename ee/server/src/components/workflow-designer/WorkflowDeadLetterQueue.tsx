@@ -135,7 +135,7 @@ const WorkflowDeadLetterQueue: React.FC<WorkflowDeadLetterQueueProps> = ({ isAct
                   <TableHead>{t('deadLetter.table.columns.version', { defaultValue: 'Version' })}</TableHead>
                   <TableHead>{t('deadLetter.table.columns.status', { defaultValue: 'Status' })}</TableHead>
                   <TableHead>{t('deadLetter.table.columns.retries', { defaultValue: 'Retries' })}</TableHead>
-                  <TableHead>{t('deadLetter.table.columns.failedSteps', { defaultValue: 'Failed Steps' })}</TableHead>
+                  <TableHead>{t('deadLetter.table.columns.failedSteps', { defaultValue: 'Failed steps' })}</TableHead>
                   <TableHead>{t('deadLetter.table.columns.updated', { defaultValue: 'Updated' })}</TableHead>
                 </TableRow>
               </TableHeader>

@@ -53,12 +53,12 @@ describe('BackNav', () => {
 
   it('names the destination without showing it, and draws exactly one arrow', () => {
     const { container } = render(<BackNav href="/msp/billing?tab=quotes" backTo="quoteTemplates" />);
-    const button = screen.getByRole('button', { name: 'Back to Quote templates' });
+    const button = screen.getByRole('button', { name: 'Back to quote templates' });
     expect(button.id).toBe('back-navigation-button');
     expect(button.hasAttribute('data-back-nav')).toBe(true);
     expect(container.querySelectorAll('svg')).toHaveLength(1);
     expect(button.textContent).toBe('');
-    expect(button.className).toMatch(/\bh-8\b.*\bw-8\b/); // 32 px each way
+    expect(button.className).toMatch(/\bh-control\b.*\bw-control\b/); // square, the height of a control
     expect(button.className).toContain('bg-[rgb(var(--color-primary-500)/0.18)]'); // the soft variant
   });
 
@@ -67,13 +67,13 @@ describe('BackNav', () => {
     render(<BackNav href="/msp/tickets" backTo="tickets" />);
     expect(screen.queryByRole('tooltip')).toBeNull();
 
-    await user.hover(screen.getByRole('button', { name: 'Back to Tickets' }));
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Back to Tickets');
+    await user.hover(screen.getByRole('button', { name: 'Back to tickets' }));
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Back to tickets');
     cleanup();
 
     render(<BackNav href="/msp/tickets" backTo="tickets" />);
     await user.tab();
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Back to Tickets');
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Back to tickets');
   });
 
   it('pushes the href through the unsaved-changes guard', () => {

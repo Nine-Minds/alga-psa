@@ -19,7 +19,6 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { AppointmentsCalendar } from './AppointmentsCalendar';
-import { format } from 'date-fns';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
@@ -191,7 +190,7 @@ export default function AppointmentsPage() {
               month: 'short', day: 'numeric', year: 'numeric',
               hour: '2-digit', minute: '2-digit',
             })
-          : 'N/A';
+          : t('notAvailable', { defaultValue: 'N/A' });
 
         return (
           <div className="text-sm">
@@ -493,7 +492,7 @@ export default function AppointmentsPage() {
                               weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
                               hour: '2-digit', minute: '2-digit',
                             })
-                          : 'N/A';
+                          : t('notAvailable', { defaultValue: 'N/A' });
                       })()}
                     </div>
                     <div className="text-sm text-gray-600 mt-1">
@@ -507,7 +506,7 @@ export default function AppointmentsPage() {
                     <ExternalLink className="h-5 w-5 text-gray-500 mt-0.5" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-gray-700">
-                        {t('details.teamsMeeting', 'Teams Meeting')}
+                        {t('details.teamsMeeting', 'Teams meeting')}
                       </div>
                       <Button
                         id="join-teams-meeting-client-portal-list"
@@ -516,7 +515,7 @@ export default function AppointmentsPage() {
                         className="mt-2"
                       >
                         <ExternalLink className="h-4 w-4 mr-2" />
-                        {t('details.joinTeamsMeeting', 'Join Teams Meeting')}
+                        {t('details.joinTeamsMeeting', 'Join Teams meeting')}
                       </Button>
                       {renderOnlineMeetingArtifacts(
                         selectedAppointment,
@@ -573,7 +572,7 @@ export default function AppointmentsPage() {
                       if (!isNaN(date.getTime())) {
                         return (
                           <div className="text-xs text-gray-500">
-                            {t('details.created')}: {format(date, 'MMM d, yyyy h:mm a')}
+                            {t('details.created')}: {formatDate(date, { dateStyle: 'medium', timeStyle: 'short' })}
                           </div>
                         );
                       }
@@ -586,7 +585,7 @@ export default function AppointmentsPage() {
                       if (!isNaN(date.getTime())) {
                         return (
                           <div className="text-xs text-gray-500 mt-1">
-                            {t('details.approved')}: {format(date, 'MMM d, yyyy h:mm a')}
+                            {t('details.approved')}: {formatDate(date, { dateStyle: 'medium', timeStyle: 'short' })}
                           </div>
                         );
                       }

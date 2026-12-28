@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     console.error('[generateMetadata] Failed to fetch contact title:', error);
   }
   const { t } = await getServerTranslation(undefined, 'metadata');
-  return { title: t('msp.contacts.detail.fallbackTitle', { defaultValue: 'Contact Details' }) };
+  return { title: t('msp.contacts.detail.fallbackTitle', { defaultValue: 'Contact details' }) };
 }
 
 interface ContactDetailPageProps {

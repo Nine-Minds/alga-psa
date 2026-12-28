@@ -168,25 +168,23 @@ env:
       key: token
 ```
 
-### Using Vault Agent Sidecar
+### Using the Vault Agent Sidecar
 
-For advanced vault integration, use Vault Agent as a sidecar:
+With the Vault agent injector, the app can use the agent's own token instead of a fixed one:
 
 ```yaml
-spec:
-  containers:
-  - name: vault-agent
-    image: vault:latest
-    # Vault agent configuration for automatic token renewal
-  - name: app
-    # Main application container
-    env:
-    - name: VAULT_TOKEN
-      value: "/vault/secrets/token"
-    volumeMounts:
-    - name: vault-secrets
-      mountPath: /vault/secrets
+vaultAgent:
+  enabled: true
+  role: alga-psa
+  injectToken: true
 ```
+
+The chart then sets `VAULT_TOKEN_FILE=/vault/secrets/token` and leaves `VAULT_TOKEN` out. The app reads
+the file for every Vault request, so a renewed token takes effect without a restart. If the file is
+missing or empty, the request fails with an error that names the file.
+
+The agent's Vault role needs every permission the app uses: application and tenant secrets, and the
+Transit keys. The email service chart has the same `vaultAgent.injectToken` setting.
 
 ## Generated Environment Variables
 
@@ -199,7 +197,8 @@ The Helm templates generate these environment variables in the application pods:
 ### Conditional
 - `SECRET_ENV_PREFIX`: Only if `secrets.envPrefix` is set
 - `VAULT_ADDR`: Only if vault is used and `secrets.vault.addr` is set
-- `VAULT_TOKEN`: Only if vault is used and `secrets.vault.token` is set
+- `VAULT_TOKEN`: Only if vault is used, `secrets.vault.token` is set and `vaultAgent.injectToken` is off
+- `VAULT_TOKEN_FILE`: Only if `vaultAgent.enabled` and `vaultAgent.injectToken` are on
 - `VAULT_APP_SECRET_PATH`: Only if vault is used and path is specified
 - `VAULT_TENANT_SECRET_PATH_TEMPLATE`: Only if vault is used and template is specified
 
