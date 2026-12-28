@@ -832,33 +832,63 @@ describe('remote credit sync enqueue decision — transactional gate', () => {
       vi.spyOn(invoices as any, 'getKnex').mockResolvedValue({ knex: db });
       vi.spyOn(invoices, 'getById').mockResolvedValue({} as any);
       const user = { ...currentUserRef.user, user_id: userId };
-      const context = { tenant: tenantId, user, userId };
-      const run = () => surface === 'action'
-        ? voidInvoice(invoiceId, 'Xero void authorization')
-        : invoices.voidInvoice(invoiceId, context);
+      const principalId = uuidv4();
+      const context = { tenant: tenantId, user, userId, viaPrincipalUserId: principalId };
+      const run = (targetInvoiceId: string) => surface === 'action'
+        ? voidInvoice(targetInvoiceId, 'Void authorization')
+        : invoices.voidInvoice(targetInvoiceId, context);
 
-      permissionMock.mockImplementation(async (_subject, resource, action) =>
-        resource === 'invoice' && action === 'void');
-      if (surface === 'action') {
-        await expect(run()).resolves.toMatchObject({ success: false, error: expect.stringContaining('remote-mutate') });
-      } else {
-        await expect(run()).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining('remote-mutate') });
-      }
-      const operations = () => db('accounting_sync_operations')
-        .where({ tenant: tenantId, operation: 'void_invoice', alga_entity_id: invoiceId });
-      expect(await operations()).toHaveLength(0);
-      expect(await creditsSpent([creditId])).toBe(2000);
-      expect(await db('invoices').where({ tenant: tenantId, invoice_id: invoiceId }).first('status'))
-        .toEqual({ status: 'sent' });
+      const operations = (targetInvoiceId = invoiceId) => db('accounting_sync_operations')
+        .where({ tenant: tenantId, operation: 'void_invoice', alga_entity_id: targetInvoiceId });
+      const expectDenied = async () => {
+        if (surface === 'action') {
+          await expect(run(invoiceId)).resolves.toMatchObject({ success: false, error: expect.stringContaining('remote-mutate') });
+        } else {
+          await expect(run(invoiceId)).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining('remote-mutate') });
+        }
+        expect(await operations()).toHaveLength(0);
+        expect(await creditsSpent([creditId])).toBe(2000);
+        expect(await db('invoices').where({ tenant: tenantId, invoice_id: invoiceId }).first('status'))
+          .toEqual({ status: 'sent' });
+      };
+
+      // For REST, the effective user keeps the grant and the principal lacks it.
+      const deniedActor = surface === 'action' ? currentUserRef.user.user_id : principalId;
+      permissionMock.mockImplementation(async (subject, resource, action) =>
+        resource !== 'accounting_integrations' || action !== 'remote_mutate' || subject.user_id !== deniedActor);
+      await expectDenied();
+
+      // Allow preflight, then revoke the same subject's grant in the real void transaction.
+      const deniedUnderLock = vi.fn();
+      permissionMock.mockImplementation(async (subject, resource, action, trx) => {
+        if (resource === 'accounting_integrations' && action === 'remote_mutate' &&
+            subject.user_id === deniedActor && trx?.isTransaction) {
+          deniedUnderLock();
+          return false;
+        }
+        return true;
+      });
+      await expectDenied();
+      expect(deniedUnderLock).toHaveBeenCalledTimes(1);
 
       permissionMock.mockResolvedValue(true);
-      await run();
+      await run(invoiceId);
       expect(await db('invoices').where({ tenant: tenantId, invoice_id: invoiceId }).first('status'))
         .toEqual({ status: 'cancelled' });
       expect(await creditsSpent([creditId])).toBe(0);
-      await expect.poll(operations, { timeout: 5000 }).toEqual([
+      await expect.poll(() => operations(), { timeout: 5000 }).toEqual([
         expect.objectContaining({ adapter_type: 'xero', target_realm: 'xero-connection' }),
       ]);
+
+      vi.mocked(getStoredXeroConnections).mockResolvedValue({});
+      permissionMock.mockImplementation(async (_subject, resource, action) =>
+        resource === 'invoice' && action === 'void');
+      const local = await seedAppliedCreditInvoice(clientId, 10000, 2000);
+      await run(local.invoiceId);
+      expect(await db('invoices').where({ tenant: tenantId, invoice_id: local.invoiceId }).first('status'))
+        .toEqual({ status: 'cancelled' });
+      expect(await creditsSpent([local.creditId])).toBe(0);
+      expect(await operations(local.invoiceId)).toHaveLength(0);
     } finally {
       vi.mocked(getStoredQboCredentialsMap).mockResolvedValue({ 'realm-1': {} as any });
       vi.mocked(getDefaultQboRealmId).mockResolvedValue('realm-1');

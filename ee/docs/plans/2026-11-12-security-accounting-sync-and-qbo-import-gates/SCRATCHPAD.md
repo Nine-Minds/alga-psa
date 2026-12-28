@@ -79,7 +79,7 @@ The working branch and `origin/main` started at `ecd1fe7b1aa18183c29be6270870e53
 | T007 | `qboItemImportActions.test.ts` denies either missing grant before realm resolution and returns protected preview values to the authorized caller. The item import service and resolver suites cover the actual diff. |
 | T008 | The item import action suite denies each of the four grants independently with no import invocation. The import service suite covers the authorized updates and links. |
 | T009 | The credit concurrency suite exercises browser and REST void against a Xero-only fixture with real invoice, credit and queue rows. It asserts the denial and the subsequent authorized void and enqueue. |
-| T010 | The action and REST void suites cover disconnected and connected decisions, including connection or permission changes under lock. The DB suites supplement those cases with fixture-backed local void and Xero-backed decisions. |
+| T010 | The action and REST void suites cover disconnected and connected decisions, including connection or permission changes under lock. The DB suites supplement those cases with fixture-backed local void and Xero-backed decisions. See the ordering follow-up below for the eight pre-lookup cases and the extended DB parity checks. |
 | T011 | `accountingSyncActions.disconnectScope.test.ts` sends invalid provider and realm values through all three mutating actions and asserts no credential lookup, cycle or queue write. |
 | T012 | The export connection DB suite uses real disconnect records with live credentials, then a tombstoned target, and proves a valid unrelated provider remains available. The action suite also checks a disconnect beginning during target resolution. |
 | T013 | `externalTaxImport.integration.test.ts` rejects missing, tombstoned, unlinked, ambiguous, realm-less and wrong-target mappings before the adapter runs, with invoice, charge and audit snapshots intact. |
@@ -120,13 +120,44 @@ From the repository root:
 - `npm run build --workspace @alga-psa/billing` passed both tsup builds.
 - `NODE_OPTIONS=--max-old-space-size=14336 npm run typecheck --workspace server` passed. The default heap and the 9 GiB attempt ran out of heap. An intermediate 14 GiB run caught QBO's stale mapping variable and the Knex predicate type mismatch. Both were corrected before the clean run.
 - `npm run build:ee` built the AssemblyScript dependencies. Its Next Webpack worker exhausted the 8 GiB heap.
-- `EDITION=ee NEXT_PUBLIC_EDITION=enterprise npm run build:enterprise:turbo --workspace server` reached the workspace's restricted tenant-secrets directory through the migration conversion worker's module graph and stopped with EACCES. The isolated retry moved dependencies inside the checkout and reached compilation. It was stopped at about 21 GiB RSS while the guest was using swap. A complete Next production build remains unverified.
+- `EDITION=ee NEXT_PUBLIC_EDITION=enterprise npm run build:enterprise:turbo --workspace server` reached the workspace's restricted tenant-secrets directory through the migration conversion worker's module graph and stopped with EACCES. The isolated retry moved dependencies inside the checkout and reached compilation. It was stopped at about 21 GiB RSS while the guest was using swap. The later Webpack result is recorded in the follow-up below.
 - `git diff --check` passed. The repository source findings match the board copy byte for byte.
 
 ### Review focus
 
-1. Trace both REST credit callers through the in-transaction authorization callback before checking the post-commit enqueue. Review the separate finalize policy path.
-2. Compare entry and under-lock void decisions on a connected tenant with an ambiguous default and on a disconnected tenant. Confirm the queue uses the selected realm.
+1. Trace the tenant connection gate before invoice lookup in `voidInvoiceActions.ts` and `InvoiceService.ts`, then compare their under-lock checks. Review the eight ordering cases, including the shared denial for missing and finalized invoices. Check the REST acting principal case and the Xero queue's pinned realm in the DB suite.
+2. Trace both REST credit callers through the in-transaction authorization callback before checking the post-commit enqueue. Review the separate finalize policy path.
 3. Inspect tax import's lock order and the independent unlink transaction in the DB test. Review invoices with multiple live mappings, including historical Xero realm aliases, which require reconciliation before tax import proceeds.
 
 Provider HTTP calls were mocked. Verification used direct test execution and an isolated database.
+
+### Void authorization review follow-up
+
+Both void entry points check `invoice:void` and then evaluate remote-mutate against the tenant connection before loading the invoice. The action uses the authenticated user. REST uses the verified effective user and any acting principal. The transaction takes the invoice lock before rechecking authorization and uses that decision for the post-commit enqueue. Disconnected tenants can still void with `invoice:void`.
+
+Eight regression cases cover missing, draft, cancelled, and finalized invoices across the browser action and REST service. Each expects the same generic denial with zero table access, financial writes, or enqueues. The earlier control run used the implementation in `e25fe49256` with the ordering tests in place. All eight failed. The first three states disclosed invoice status or existence, and the finalized case denied only after an invoice read.
+
+Run from `server/`:
+
+```bash
+../node_modules/.bin/vitest run ../packages/billing/src/actions/voidInvoiceActions.test.ts src/test/unit/api/InvoiceService.voidInvoice.test.ts -t 'denies a connected tenant void before reading' --maxWorkers=2
+../node_modules/.bin/vitest run ../packages/billing/src/actions/voidInvoiceActions.test.ts src/test/unit/api/{InvoiceService.voidInvoice,FinancialService.bulkInvoiceOperation}.test.ts ../packages/billing/tests/actions/voidInvoiceInAlgaOnly.test.ts --maxWorkers=2
+../node_modules/.bin/vitest run src/test/infrastructure/billing/credits/creditDrawdownConcurrentApply.test.ts --maxWorkers=1
+```
+
+The focused ordering run passed all eight cases. The broader unit run passed all 57 cases, including the bulk cancel and local-only void paths. Both billing tsup builds passed and server typechecking passed with `NODE_OPTIONS=--max-old-space-size=14336`.
+
+The isolated PostgreSQL run passed all 17 cases. The extended T009/T010 fixtures verify that a Xero-only tenant preserves invoice status and applied credit on entry denial and under-lock revocation through both entry points. The REST fixture keeps the effective user's grant while removing the acting principal's grant. Authorized voids restore credit and enqueue to the mapped Xero realm. With both providers disconnected, `invoice:void` alone restores credit and cancels locally with no queue row. The unit suites also cover a connection appearing after the initial check.
+
+The original implementation commit `e25fe49256d1d23287c3f002c24c2e7bf7da2363` remains the evidence for T001–T008 and T011–T016. The follow-up changes affect the invoice-void portion of T009 and T010.
+
+The production build retry used an isolated source snapshot with workspace dependencies and the existing AssemblyScript outputs. Run these checks from the repository root or from the snapshot for the last command.
+
+```bash
+npm run build --workspace @alga-psa/billing
+NODE_OPTIONS=--max-old-space-size=14336 npm run typecheck --workspace server
+git diff --check
+NEXT_BUILD_CPUS=2 NEXT_TELEMETRY_DISABLED=1 EDITION=ee NEXT_PUBLIC_EDITION=enterprise NODE_OPTIONS=--max-old-space-size=16384 npm run build:enterprise --workspace server
+```
+
+The isolated Enterprise Webpack build exited successfully. It compiled the application, generated all 78 static pages, and collected the build traces. The build ID, billing page bundle, and bulk invoice API bundle were present. Server typechecking ran separately in the primary checkout. Verification used direct commands without starting the application server.

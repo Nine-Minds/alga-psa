@@ -47,6 +47,7 @@ import { hasConnectedAccountingIntegration } from '../services/accountingSync/co
 // ── voidInvoice harness ─────────────────────────────────────────────────────
 
 interface VoidHarnessOptions {
+  invoiceState?: 'missing' | 'draft' | 'cancelled' | 'finalized';
   /** Some of the issued credit was already spent (trips the guard). */
   consumed?: boolean;
   /**
@@ -159,7 +160,12 @@ function makeVoidHarness(options: VoidHarnessOptions = {}) {
       return [];
     });
     builder.first = vi.fn(async () => {
-      if (tableName === 'invoices') return invoiceRow;
+      if (tableName === 'invoices') {
+        if (options.invoiceState === 'missing') return undefined;
+        if (options.invoiceState === 'draft') return { ...invoiceRow, status: 'draft', finalized_at: null };
+        if (options.invoiceState === 'cancelled') return { ...invoiceRow, status: 'cancelled' };
+        return invoiceRow;
+      }
       if (tableName === 'invoice_payments') return { total: 0 };
       if (tableName === 'credit_tracking') {
         const usesWhereIn = filters.some(([method]) => method === 'whereIn');
@@ -357,33 +363,28 @@ describe('voidInvoice (remote-affecting permission predicate)', () => {
   const remoteMutateDenial =
     'Permission denied: voiding invoices while the accounting integration is connected requires the accounting remote-mutate permission.';
 
-  it('refuses an actor without remote_mutate on a connected tenant — identically whether or not the invoice is mapped', async () => {
-    // Connected tenant: the denial must fire for this unmapped invoice exactly
-    // as it would for a mapped one (the predicate reads connection state, never
-    // the per-invoice mapping row), so the denial event leaks nothing.
-    vi.mocked(hasConnectedAccountingIntegration).mockResolvedValue(true);
+  it.each(['missing', 'draft', 'cancelled', 'finalized'] as const)(
+    'denies a connected tenant void before reading any records for a %s invoice',
+    async (invoiceState) => {
+      vi.mocked(hasConnectedAccountingIntegration).mockResolvedValue(true);
+      const { knex, log } = makeVoidHarness({ invoiceState });
+      vi.mocked(createTenantKnex).mockResolvedValue({ knex, tenant: 'tenant-1' } as any);
 
-    const { knex, log } = makeVoidHarness();
-    vi.mocked(createTenantKnex).mockResolvedValue({ knex, tenant: 'tenant-1' } as any);
+      await expect((voidInvoice as any)(
+        { user_id: 'user-1' },
+        { tenant: 'tenant-1' },
+        'inv-cn-1',
+        'connected denial',
+      )).resolves.toEqual({ success: false, error: remoteMutateDenial });
 
-    const result = await (voidInvoice as any)(
-      { user_id: 'user-1' },
-      { tenant: 'tenant-1' },
-      'inv-cn-1',
-      'connected denial'
-    );
-    expect(result).toEqual({ success: false, error: remoteMutateDenial });
-
-    // Refused before any state change — the denial fires at the fast-fail, so
-    // no table write is ever recorded.
-    expect(log).toHaveLength(0);
-    expect(vi.mocked(hasPermission)).toHaveBeenCalledWith(
-      { user_id: 'user-1' },
-      'accounting_integrations',
-      'remote_mutate',
-      knex
-    );
-  });
+      expect(hasPermission).toHaveBeenCalledWith(
+        { user_id: 'user-1' }, 'accounting_integrations', 'remote_mutate', knex,
+      );
+      expect(knex).not.toHaveBeenCalled();
+      expect(log).toHaveLength(0);
+      expect(enqueueInvoiceVoid).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses under lock when a connection appears after the initial check', async () => {
     vi.mocked(hasConnectedAccountingIntegration).mockResolvedValueOnce(false).mockResolvedValueOnce(true);

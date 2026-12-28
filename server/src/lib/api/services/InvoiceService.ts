@@ -1563,6 +1563,13 @@ export class InvoiceService extends BaseService<IInvoice> {
     const reason = options.reason?.trim() || 'Voided via API';
     const { knex } = await this.getKnex();
     const tenant = context.tenant;
+    // Authorize against the tenant connection before loading the invoice.
+    // Recheck under the invoice lock before applying any changes.
+    const actorCanRemoteMutate = await hasApiContextPermission(context, 'accounting_integrations', 'remote_mutate', knex);
+    if (!actorCanRemoteMutate && await hasConnectedAccountingIntegration(knex, tenant)) {
+      throw new ForbiddenError(VOID_REMOTE_MUTATE_DENIAL);
+    }
+
     const now = new Date().toISOString();
 
     const invoice = await tenantDb(knex, tenant).table('invoices')
@@ -1576,15 +1583,6 @@ export class InvoiceService extends BaseService<IInvoice> {
     }
     if (invoice.status === 'cancelled') {
       throw new ConflictError('Invoice is already voided.');
-    }
-
-    // Remote-mutate gate. The denial depends on the tenant's CONNECTION state,
-    // never on whether this invoice is mapped, so a refusal cannot be used to
-    // learn whether a remote entity exists. Fast-fail here; re-checked under
-    // the lock below.
-    const actorCanRemoteMutate = await hasApiContextPermission(context, 'accounting_integrations', 'remote_mutate', knex);
-    if (!actorCanRemoteMutate && await hasConnectedAccountingIntegration(knex, tenant)) {
-      throw new ForbiddenError(VOID_REMOTE_MUTATE_DENIAL);
     }
 
     // Guards shared with the accounting-sync external-void path (recorded
