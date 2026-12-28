@@ -372,8 +372,7 @@
           "placeholder": "Lämna tomt för att använda tjänstens standardvärde"
         },
         "bufferAfter": {
-          "label": "Bufferttid mellan bokningar (minuter)",
-          "placeholder": "15"
+          "label": "Bufferttid mellan bokningar (minuter)"
         },
         "defaultApprover": {
           "label": "Godkännare",

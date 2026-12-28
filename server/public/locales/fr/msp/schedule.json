@@ -372,8 +372,7 @@
           "placeholder": "Laissez vide pour utiliser le service par défaut"
         },
         "bufferAfter": {
-          "label": "Temps tampon entre les rendez-vous (minutes)",
-          "placeholder": "15"
+          "label": "Temps tampon entre les rendez-vous (minutes)"
         },
         "defaultApprover": {
           "label": "Approbateurs",

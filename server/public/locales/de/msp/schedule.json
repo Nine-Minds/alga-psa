@@ -372,8 +372,7 @@
           "placeholder": "Lassen Sie das Feld leer, um den Dienststandard zu verwenden"
         },
         "bufferAfter": {
-          "label": "Pufferzeit zwischen Terminen (Minuten)",
-          "placeholder": "15"
+          "label": "Pufferzeit zwischen Terminen (Minuten)"
         },
         "defaultApprover": {
           "label": "Genehmiger",
