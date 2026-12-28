@@ -131,6 +131,8 @@ type OwnLoader<F extends readonly ListFilter[]> = ListController<F> & { table: L
 const sameRows = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((row, index) => row === b[index]);
 
+const lastPageOf = (total: number, pageSize: number) => Math.max(1, Math.ceil(total / pageSize));
+
 export function useListController<const F extends readonly ListFilter[], Row extends object>(
   options: ListOptions<F> & LoadedRows<F, Row>,
 ): Loaded<F, Row>;
@@ -267,7 +269,9 @@ export function useListController<const F extends readonly ListFilter[], Row ext
   );
 
   const fetches = Boolean(fetch);
-  const [seed] = useState(() => (initial && keyOf(initial.query) === queryKey ? initial : undefined));
+  // A page past the end is loaded again: the answer then leads to the page that is the last.
+  const [seed] = useState(() =>
+    initial && keyOf(initial.query) === queryKey && state.page <= lastPageOf(initial.total, pageSize) ? initial : undefined);
   const [result, setResult] = useState<ListRows<Row>>(seed ?? { rows: [], total: 0 });
   const [loading, setLoading] = useState(fetches && !seed);
   const [refreshCount, setRefreshCount] = useState(0);
@@ -284,7 +288,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
         if (request.signal.aborted) return;
         setResult(page);
         // The last rows of the last page are gone: show the page that is now the last.
-        const lastPage = Math.max(1, Math.ceil(page.total / query.pageSize));
+        const lastPage = lastPageOf(page.total, query.pageSize);
         if (query.page > lastPage) setState((previous) => ({ ...previous, page: lastPage }));
       })
       .catch((error) => { if (!request.signal.aborted) handleError(error); })
@@ -331,9 +335,8 @@ export function useListController<const F extends readonly ListFilter[], Row ext
   };
 
   // Loaded rows can become fewer than the page needs; while none are loaded yet the page only waits.
-  const lastPage = Math.max(1, Math.ceil(matching.current.length / pageSize));
   const table: ListTableProps = {
-    currentPage: rows ? Math.min(state.page, lastPage) : state.page,
+    currentPage: rows ? Math.min(state.page, lastPageOf(matching.current.length, pageSize)) : state.page,
     onPageChange: setPage,
     pageSize,
     onItemsPerPageChange: (size) => {

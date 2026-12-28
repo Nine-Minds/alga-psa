@@ -142,3 +142,10 @@ export function writeListAddress<V extends object>(
   if (pageSize && state.pageSize !== baseline.pageSize) next.set(prefix + PAGE_SIZE, String(state.pageSize));
   return next;
 }
+
+/** The `searchParams` of a server page as an address. */
+export function toListAddress(searchParams: Record<string, string | string[] | undefined>): URLSearchParams {
+  return new URLSearchParams(
+    Object.entries(searchParams).flatMap(([key, value]) => [value ?? []].flat().map((text) => [key, text])),
+  );
+}

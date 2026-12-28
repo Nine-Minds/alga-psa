@@ -1250,7 +1250,7 @@
     "ui-page-heading": 1
   },
   "server/src/app/msp/email-logs/EmailLogsClient.tsx": {
-    "ui-list-spacing": 7
+    "ui-list-spacing": 6
   },
   "server/src/app/msp/extensions/[id]/debug/page.tsx": {
     "ui-page-heading": 1,
@@ -1421,9 +1421,6 @@
   },
   "server/src/components/settings/migrations/TenantImportPanel.tsx": {
     "ui-settings-group": 1
-  },
-  "server/src/components/settings/profile/ApiKeysSetup.tsx": {
-    "ui-list-filter": 2
   },
   "server/src/components/settings/secrets/SecretDialog.tsx": {
     "ui-raw-button": 1

@@ -702,10 +702,8 @@
       "startDate": "Data de início",
       "endDate": "Data de término",
       "status": "Status",
-      "recipient": "Destinatário",
-      "recipientPlaceholder": "Pesquisar e-mail…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket #…",
+      "recipientPlaceholder": "Pesquisar por destinatário…",
+      "ticket": "Número do ticket",
       "statusOptions": {
         "all": "Todos",
         "sent": "Enviado",

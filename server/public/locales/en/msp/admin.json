@@ -702,10 +702,8 @@
       "startDate": "Start date",
       "endDate": "End date",
       "status": "Status",
-      "recipient": "Recipient",
-      "recipientPlaceholder": "Search email…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket #…",
+      "recipientPlaceholder": "Search by recipient…",
+      "ticket": "Ticket number",
       "statusOptions": {
         "all": "All",
         "sent": "Sent",
