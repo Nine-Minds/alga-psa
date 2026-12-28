@@ -210,13 +210,13 @@ export async function recordPolicyChange(params: {
 
 /**
  * Persist a validated policy change atomically: the `tenant_settings` write, the
- * `LOGIN_POLICY_CHANGED` audit row and (on the off -> on transition of Require
- * SSO) the revocation of existing internal password sessions share one
- * transaction, so a failure in any of them leaves nothing behind. The policy
- * cache is invalidated only after the commit. Throws on failure.
+ * `LOGIN_POLICY_CHANGED` audit row and any password session revocations share
+ * one transaction. The policy cache is invalidated only after the commit.
+ * Throws on failure.
  *
- * Revocation covers `login_method='credentials'` sessions of internal users who
- * are not break-glass; SSO, client and break-glass sessions are untouched.
+ * Enabling required SSO revokes non-break-glass internal password sessions.
+ * While SSO remains required, only users removed from the break-glass list
+ * lose their internal password sessions.
  */
 export async function saveTenantAuthPolicy(params: {
   knex: Knex;
@@ -254,16 +254,30 @@ export async function saveTenantAuthPolicy(params: {
       trx,
     });
 
-    if (!before.requireSsoForInternalUsers && after.requireSsoForInternalUsers) {
+    if (!after.requireSsoForInternalUsers) return 0;
+
+    if (!before.requireSsoForInternalUsers) {
       const { UserSession } = await import('@alga-psa/db/models/UserSession');
       return UserSession.revokePasswordSessionsForTenant(
         tenant,
-        after.passwordBreakGlassUserIds,
+        { excludeUserIds: after.passwordBreakGlassUserIds },
         'login_policy_sso_required',
         trx,
       );
     }
-    return 0;
+    // A removed user no longer gets the live eligibility check. Revoke their
+    // tracked password sessions before publishing the new list.
+    const retained = new Set(after.passwordBreakGlassUserIds);
+    const removed = before.passwordBreakGlassUserIds.filter((id) => !retained.has(id));
+    if (removed.length === 0) return 0;
+
+    const { UserSession } = await import('@alga-psa/db/models/UserSession');
+    return UserSession.revokePasswordSessionsForTenant(
+      tenant,
+      { onlyUserIds: removed },
+      'login_policy_sso_required',
+      trx,
+    );
   });
 
   invalidateTenantAuthPolicyCache(tenant);

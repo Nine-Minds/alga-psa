@@ -2518,6 +2518,12 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                 }
             }
 
+            // Check policy first so the durable session lookup below sees any
+            // revocation committed with a newly pruned break-glass list.
+            if (await isTokenRevokedByLoginPolicy(token)) {
+                return null;
+            }
+
             // Check durable revocation and canonical identity state on every
             // authenticated request. Missing, untracked, or mismatched sessions
             // fail closed. A lookup that could not be completed leaves the
@@ -2543,13 +2549,6 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                 delete token.clientId;
                 delete token.contactId;
             }
-            // Tenant login policy: an internal password session issued before SSO became
-            // required is revoked (break-glass users excepted). A policy lookup that
-            // cannot complete leaves the cookie alone, like the session lookup above.
-            if (await isTokenRevokedByLoginPolicy(token)) {
-                return null;
-            }
-
             // Slide the DB session expiry to track the rolling JWT so an active session
             // never lapses (throttled to ~one write per half-lifetime to limit DB load).
             if (token.session_id) {

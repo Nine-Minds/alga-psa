@@ -69,6 +69,21 @@ async function requireLiveSession(session: Session | null): Promise<Session | nu
     return null;
   }
 
+  // Read the policy before the durable session state so the latter sees any
+  // revocation committed with a newly pruned break-glass list.
+  if (
+    await isSessionRevokedByLoginPolicy({
+      tenant,
+      userId,
+      userType,
+      loginMethod: (session as { login_method?: unknown }).login_method,
+      authIssuedAtMs: (session as { auth_issued_at?: unknown }).auth_issued_at,
+    })
+  ) {
+    await logSessionRejection('login_policy_sso_required');
+    return null;
+  }
+
   try {
     const rejectionReason = await UserSession.getRejectionReason(tenant, sessionId, {
       userId,
@@ -81,21 +96,6 @@ async function requireLiveSession(session: Session | null): Promise<Session | nu
   } catch {
     await logSessionRejection('durable_session_lookup_unavailable', sessionId);
     logger.error('[auth] Session revocation check failed closed');
-    return null;
-  }
-
-  // Edge decoding skips the JWT callback, so enforce the same cutoff and
-  // current break-glass eligibility here.
-  if (
-    await isSessionRevokedByLoginPolicy({
-      tenant,
-      userId,
-      userType,
-      loginMethod: (session as { login_method?: unknown }).login_method,
-      authIssuedAtMs: (session as { auth_issued_at?: unknown }).auth_issued_at,
-    })
-  ) {
-    await logSessionRejection('login_policy_sso_required');
     return null;
   }
 
