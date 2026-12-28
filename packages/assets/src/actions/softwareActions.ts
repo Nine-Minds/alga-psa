@@ -803,7 +803,7 @@ export const upsertAssetSoftwareEntry = withAuth(async (
       const lockedAsset = await lockAssetForSoftwareWrite(trx, tenant, assetId);
       await authorizeSoftwareAssetWrite(trx, tenant, user, assetId);
 
-      const adding = input.intent === 'add';
+      const adding: boolean = input.intent === 'add';
       const softwareId = input.software_id !== undefined
         ? await requireSoftwareCatalogId(trx, tenant, input.software_id)
         : await findOrCreateSoftwareCatalogEntry(trx, tenant, {
