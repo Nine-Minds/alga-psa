@@ -1791,7 +1791,8 @@
       "returnLink": "Terug naar AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Bekijk uitgaande e-mailactiviteit en los problemen met meldingsbezorging op."
+      "emailLogs": "Bekijk uitgaande e-mailactiviteit en los problemen met meldingsbezorging op.",
+      "accountManagement": "Beheer uw abonnement, licenties, add-ons en betaalgegevens."
     }
   },
   "feedback": {

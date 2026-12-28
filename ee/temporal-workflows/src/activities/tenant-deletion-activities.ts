@@ -114,6 +114,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'algapay_merchant_mappings',
   'algapay_connections',
   'email_sender_routes',
+  'email_conversation_correspondents',
+  'email_conversation_channels',
   'email_sender_addresses',
   // rma_cases has a NO ACTION FK to asset_custody (rma_cases_custody_fk) plus FKs to clients/assets/
   // stock_units/tickets deleted later, so rma_events (FK to rma_cases) then rma_cases precede asset_custody.
@@ -271,6 +273,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'email_reply_tokens',
   'comments',
   'comment_threads',
+  'conversation_drafts',
+  'conversation_message_publications',
   'conversations',
   'gmail_processed_history',
   'email_processed_attachments',
@@ -334,6 +338,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'ticket_watchers',
   'document_fetch_hosts',
   'client_portal_visibility_group_boards',
+  'client_portal_visibility_group_contacts',
   'client_portal_notice_dismissals',
   'client_portal_notice_targets',
   'client_portal_notices',
@@ -548,6 +553,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'entra_partner_connections',
   'entra_sync_settings',
   'hudu_integrations',
+  'salesbuildr_inbound_records',
   'salesbuildr_integrations',
   'provider_disconnect_records',
   'project_billing_schedule_entries',

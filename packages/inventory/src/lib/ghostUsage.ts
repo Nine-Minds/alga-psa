@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
 import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import type { Knex } from 'knex';
@@ -422,6 +423,7 @@ export async function buildGhostTicketInputs(
     ])
     .where({ 'c.tenant': tenant })
     .whereIn('c.ticket_id', tickets.map((ticket) => ticket.ticket_id))
+    .whereRaw('?', [mainStreamCommentSql(trx, 'c')])
     .whereNotNull('c.markdown_content')
     .andWhereRaw("BTRIM(c.markdown_content) <> ''")
     .orderBy('c.created_at', 'desc');

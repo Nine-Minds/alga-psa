@@ -831,6 +831,65 @@ service request, which AMP has no entity for; that condition is declared.
 
 JSON fields hold package references instead of identities.
 
+### Contract templates and line presets (AMP 2.11)
+
+A tenant-owner export carries these, and a full transfer or a tenant import restores them. The
+co-managed export has none of them. Ordinary partial imports report them as carried, not applied.
+
+| Entity | Native table | AMP fields |
+| --- | --- | --- |
+| `contract_templates` | `contract_templates` | `name`, `description`, `billing_frequency`, `state`, `currency_code`, `guidance` |
+| `contract_template_lines` | `contract_template_lines` | `template_package_record_id`, `category_package_record_id`, `shared_line_package_record_id`, `name`, `description`, `billing_frequency`, `line_kind`, `active`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier`, `minimum_billable_time`, `round_up_to_nearest`, `position`, `custom_rate`, `billing_timing`, `cadence_owner`, `invoice_line_description`, `invoice_line_subtitle` |
+| `contract_template_line_terms` | `contract_template_line_terms` | `template_line_package_record_id`, `billing_frequency`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier`, `minimum_billable_time`, `round_up_to_nearest`, `billing_timing` |
+| `contract_template_line_services` | `contract_template_line_services` | `template_line_package_record_id`, `service_package_record_id`, `quantity`, `custom_rate`, `notes`, `position` |
+| `contract_template_service_configs` | `contract_template_line_service_configuration` | `template_line_package_record_id`, `service_package_record_id`, `configuration_kind`, `custom_rate`, `quantity` |
+| `contract_template_service_fixed_configs` | `contract_template_line_service_fixed_config` | `config_package_record_id`, `base_rate`, `pricing_basis` |
+| `contract_template_service_hourly_configs` | `contract_template_line_service_hourly_config` | `config_package_record_id`, `minimum_billable_time`, `round_up_to_nearest`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier`, `hourly_rate` |
+| `contract_template_service_usage_configs` | `contract_template_line_service_usage_config` | `config_package_record_id`, `unit_of_measure`, `unit_code`, `tiered`, `base_rate`, `minimum_usage` |
+| `contract_template_service_bucket_configs` | `contract_template_line_service_bucket_config` | `config_package_record_id`, `total_minutes`, `period`, `overage_rate`, `rollover` |
+| `contract_template_line_fixed_configs` | `contract_template_line_fixed_config` | `template_line_package_record_id`, `base_rate`, `prorated`, `billing_cycle_alignment` |
+| `contract_template_buckets` | `contract_template_line_buckets` | `template_line_package_record_id`, `calendar_package_record_id`, `name`, `total_minutes`, `overage_rate`, `rollover`, `period`, `after_hours_multiplier`, `covers_all_services` |
+| `contract_template_bucket_services` | `contract_template_line_bucket_services` | `bucket_package_record_id`, `service_package_record_id`, `template_line_package_record_id`, `burn_multiplier` |
+| `contract_template_prepaid_blocks` | `contract_template_line_prepaid_blocks` | `template_line_package_record_id`, `sold_as_service_package_record_id`, `block_minutes`, `price_minor`, `expiry_months`, `replenish_when_empty`, `replenish_at_percent`, `replenish_on_expiry`, `replenish_on_renewal`, `replenishment_tier`, `issue_mode`, `rollover_periods` |
+| `contract_template_service_defaults` | `contract_template_line_defaults` | `template_line_package_record_id`, `service_package_record_id`, `line_kind`, `tax_behavior`, `details` |
+| `contract_template_legacy_services` | `contract_template_services` | `contract_line_package_record_id`, `service_package_record_id`, `quantity`, `notes`, `position` |
+| `contract_template_price_schedules` | `contract_template_pricing_schedules` | `template_package_record_id`, `effective_date`, `ends_on`, `duration_value`, `duration_unit`, `custom_rate_minor`, `notes`, `creator_package_record_id`, `editor_package_record_id` |
+| `contract_template_price_sets` | `contract_template_price_sets` | `template_package_record_id`, `currency_code`, `creator_package_record_id`, `editor_package_record_id` |
+| `contract_template_prices` | `contract_template_prices` | `template_package_record_id`, `currency_code`, `template_line_package_record_id`, `slot_kind`, `service_package_record_id`, `bucket_package_record_id`, `rate_minor` |
+| `contract_template_discount_copies` | `contract_template_discount_copies` | `client_contract_package_record_id`, `discount_key`, `discount_package_record_id` |
+| `contract_line_presets` | `contract_line_presets` | `name`, `billing_frequency`, `category`, `line_kind`, `hourly_rate`, `minimum_billable_time`, `round_up_to_nearest`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier`, `cadence_owner`, `billing_timing` |
+| `contract_line_preset_services` | `contract_line_preset_services` | `preset_package_record_id`, `service_package_record_id`, `quantity`, `custom_rate_minor`, `unit_of_measure`, `unit_code`, `pricing_basis`, `bucket_total_minutes`, `bucket_overage_rate_minor`, `bucket_rollover` |
+| `contract_line_preset_fixed_configs` | `contract_line_preset_fixed_config` | `preset_package_record_id`, `base_rate`, `prorated`, `billing_cycle_alignment` |
+| `contract_line_preset_prepaid_blocks` | `contract_line_preset_prepaid_blocks` | `preset_package_record_id`, `sold_as_service_package_record_id`, `block_minutes`, `price_minor`, `expiry_months`, `replenish_when_empty`, `replenish_at_percent`, `replenish_on_expiry`, `replenish_on_renewal`, `replenishment_tier`, `issue_mode`, `rollover_periods` |
+
+2.11 also adds `client_contracts.template_package_record_id`, the template a contract was made from.
+The link of a contract whose template was deleted is left out.
+
+Rates, multipliers and amounts the template keeps with decimals travel as decimal text, in the unit
+of the native column. Fields that end in `_minor` are in minor units. A template line has the
+currency of its template, and a price in a price set the one it names. A preset names no currency,
+so neither do its amounts: they are in the currency of the contract it is used for.
+
+`contract_template_lines.shared_line_package_record_id` is the contract line that was made together
+with the template line. The product knows that the two belong together only because they have one
+identity, so a consumer gives them one again.
+
+A price set holds the amounts of a template in one more currency. `slot_kind` says which amount a
+`contract_template_prices` row stands for: `line_base_rate`, `line_overtime_rate`, `member_rate`,
+`member_overtime_rate`, `bucket_overage_rate` or `legacy_bucket_overage_rate`, of the line, service or
+bucket the row names. The product finds the amount by a key made of these identities. The key does not
+travel; a consumer makes it again. A price that does not agree with its own key at the source is
+left out and declared. A price of a deleted service or bucket is left out without a statement.
+
+`contract_templates.guidance` holds what the contract wizard shows and proposes, with package
+references instead of identities. A default discount in it can be for a line or a service that was
+deleted. It then names the identity `00000000-0000-0000-0000-000000000000`, which no record has:
+without a value the discount would look like one that was never filled in.
+
+`contract_template_discount_copies` says which discount of a contract was made from which default
+discount, by the `template_discount_key` the guidance gives it. Without it, the product would give the contract
+the same discount a second time.
+
 ### Price book, cadence and work item fields
 
 | Entity | AMP fields |

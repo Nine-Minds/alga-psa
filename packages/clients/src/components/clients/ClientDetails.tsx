@@ -107,6 +107,7 @@ const dynamicFallback = (minHeightClass: string) => () => (
 );
 const TabFallback = dynamicFallback('h-40');
 const ClientContactsList = dynamic(() => import('../contacts/ClientContactsList'), { loading: TabFallback });
+const ClientContactGroupsTab = dynamic(() => import('./contact-groups/ClientContactGroupsTab'), { loading: TabFallback });
 const BillingConfiguration = dynamic(() => import('./BillingConfiguration'), { loading: TabFallback });
 const ClientChecklistsTab = dynamic(() => import('./ClientChecklistsTab'), { loading: TabFallback });
 const InteractionsFeed = dynamic(() => import('../interactions/InteractionsFeed'), { loading: TabFallback });
@@ -1819,6 +1820,15 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             clientId={client.client_id}
             client={client}
           />
+        </div>
+      )
+    },
+    {
+      id: 'contact-groups',
+      label: t('clientDetails.contactGroupsTab', { defaultValue: 'Contact groups' }),
+      content: (
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+          <ClientContactGroupsTab clientId={client.client_id} />
         </div>
       )
     },

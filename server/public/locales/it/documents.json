@@ -180,6 +180,12 @@
       "cpuCoreCount_one": "{{count}} core",
       "cpuCoreCount_other": "{{count}} core",
       "cpuCoreCount_many": "{{count}} core"
+    },
+    "orderImport": {
+      "setupFee": "Configurazione iniziale: {{item}}",
+      "discount": "Sconto",
+      "imported": "L’ordine è stato importato come preventivo {{quote}}.",
+      "importedNumbered": "L’ordine {{order}} è stato importato come preventivo {{quote}}."
     }
   },
   "errors": {

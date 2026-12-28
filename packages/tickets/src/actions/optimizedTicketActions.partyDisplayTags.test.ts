@@ -227,7 +227,7 @@ describe('getTicketPartyDisplayTags authorization', () => {
     await getTicketPartyDisplayTags(TICKET_ID, OWN_CONTACT, OWN_CLIENT);
     expect(trx.ticketBuilder.select).toHaveBeenCalledWith(
       't.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.board_id',
-      't.contact_name_id', 't.billing_profile_id', 't.attributes', 't.assigned_team_id'
+      't.contact_name_id', 't.contact_group_id', 't.billing_profile_id', 't.attributes', 't.assigned_team_id'
     );
   });
 });

@@ -41,6 +41,10 @@ vi.mock('@alga-psa/integrations/actions', () => ({
   updateEntraManagedTenantUserFilter: updateEntraManagedTenantUserFilterMock,
 }));
 
+vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({
+  searchClientsForPicker: vi.fn().mockResolvedValue({ clients: [], total: 0 }),
+}));
+
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
   ConfirmationDialog: ({
     isOpen,

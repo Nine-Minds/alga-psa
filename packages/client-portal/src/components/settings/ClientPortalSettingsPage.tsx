@@ -11,6 +11,8 @@ import { DrawerProvider, DrawerOutlet } from "@alga-psa/ui";
 import { checkClientPortalPermissions } from '../../actions/client-portal-actions/clientUserActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
+import { useSetClientPortalHeader } from '../layout/ClientPortalPageContext';
 import {
   coerceClientPortalSettingsTab,
   resolveClientPortalSettingsSurfaces,
@@ -24,6 +26,8 @@ export default function ClientPortalSettingsPage() {
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab');
   const hydrationReadyRef = useRef(false);
+  // The title stands on the page, so the top bar shows none.
+  useSetClientPortalHeader({ title: '' });
 
   // null until permissions have loaded, so no tab the user may not see is ever flashed.
   const [surfaces, setSurfaces] = useState<ClientPortalSettingsSurfaces | null>(null);
@@ -84,13 +88,19 @@ export default function ClientPortalSettingsPage() {
 
   if (!surfaces) {
     return (
-      <div className="flex items-center justify-center py-8">
-        <LoadingIndicator
-          layout="stacked"
-          text={tCommon('common.loading')}
-          spinnerProps={{ size: 'md' }}
-        />
-      </div>
+      <SettingsPageFrame
+        edge="shell"
+        title={tProfile('clientSettings.title')}
+        subtitle={tProfile('clientSettings.description')}
+      >
+        <div className="flex items-center justify-center py-8">
+          <LoadingIndicator
+            layout="stacked"
+            text={tCommon('common.loading')}
+            spinnerProps={{ size: 'md' }}
+          />
+        </div>
+      </SettingsPageFrame>
     );
   }
 
@@ -115,7 +125,7 @@ export default function ClientPortalSettingsPage() {
       label: tProfile('clientSettings.tabs.userManagement'),
       content: <UserManagementSettings />,
     },
-    'visibility-groups': {
+    'contact-groups': {
       label: tProfile('clientSettings.tabs.visibilityGroups'),
       content: <VisibilityGroupsSettings />,
     },
@@ -125,14 +135,18 @@ export default function ClientPortalSettingsPage() {
 
   return (
     <DrawerProvider>
-    <div className="container mx-auto py-6">
+    <SettingsPageFrame
+      edge="shell"
+      title={tProfile('clientSettings.title')}
+      subtitle={tProfile('clientSettings.description')}
+    >
       <CustomTabs
         tabs={tabs}
         defaultTab={activeTab}
         onTabChange={handleTabChange}
         data-automation-type="client-portal-settings-tabs"
       />
-    </div>
+    </SettingsPageFrame>
     <DrawerOutlet />
     </DrawerProvider>
   );

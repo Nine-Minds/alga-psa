@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
 import typography from '@tailwindcss/typography';
 import containerQueries from '@tailwindcss/container-queries';
-import { UI_HEIGHTS, UI_PADDINGS, UI_SPACING } from '../packages/ui/src/lib/uiSizes';
+import { UI_HEIGHTS, UI_PADDINGS, UI_SPACING, UI_WIDTHS } from '../packages/ui/src/lib/uiSizes';
 
 const config: Config = {
   darkMode: 'class',
@@ -35,7 +35,7 @@ const config: Config = {
       padding: UI_PADDINGS,
       height: UI_HEIGHTS,
       minHeight: UI_HEIGHTS,
-      width: UI_HEIGHTS,
+      width: { ...UI_HEIGHTS, ...UI_WIDTHS },
       minWidth: UI_HEIGHTS,
       fontFamily: {
         sans: [

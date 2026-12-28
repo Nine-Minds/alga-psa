@@ -7,11 +7,10 @@ import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Settings, Users, MessageSquare, Bell, Puzzle, FlaskConical } from 'lucide-react';
 import type { TabContent } from "@alga-psa/ui/components/CustomTabs";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@alga-psa/ui/components/Card";
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
 import GeneralSettings from './general/GeneralSettings';
 import SettingsTabSkeleton from '@alga-psa/ui/components/skeletons/SettingsTabSkeleton';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 import { UnsavedChangesProvider } from "@alga-psa/ui";
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import NotificationsTab from './general/NotificationsTab';
@@ -20,6 +19,7 @@ import { useTier } from '@/context/TierContext';
 import { TIER_FEATURES, FEATURE_MINIMUM_TIER } from '@alga-psa/types';
 import { useProduct } from '@/context/ProductContext';
 import { getAllowedSettingsTabIds } from '@/lib/settingsProductTabs';
+import { getSettingsTab } from './settingsTabsRegistry';
 
 // Heavy settings tabs have moved to their own /msp/settings/<id> route segments so a route
 // only pulls the feature graph it renders (see settingsTabsRegistry.ts). The tabs that remain
@@ -61,6 +61,8 @@ import { useSearchParams } from 'next/navigation';
 
 type SettingsTabContent = TabContent & {
   requiredFeature?: TIER_FEATURES;
+  /** The body renders `SettingsPageFrame` itself, because its header changes with what it shows. */
+  ownFrame?: boolean;
 };
 
 // Wrapper component with UnsavedChangesProvider
@@ -95,19 +97,7 @@ const SettingsPageContent = ({ initialTabParam }: SettingsPageProps): React.JSX.
       id: 'general',
       label: t('tabs.general'),
       icon: Settings,
-      content: (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('general.title')}</CardTitle>
-            <CardDescription>
-              {t('general.description')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <GeneralSettings />
-          </CardContent>
-        </Card>
-      ),
+      content: <GeneralSettings />,
     },
     {
       id: 'experimental-features',
@@ -132,17 +122,9 @@ const SettingsPageContent = ({ initialTabParam }: SettingsPageProps): React.JSX.
       label: t('tabs.teams'),
       icon: Users,
       content: (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('teams.title')}</CardTitle>
-            <CardDescription>{t('teams.description')}</CardDescription>
-          </CardHeader>
-          <CardContent className="overflow-visible">
-            <Suspense fallback={<SettingsTabSkeleton title={t('tabs.teamManagement')} description={t('tabs.loadingTeam')} showTabs={false} />}>
-              <TeamManagement />
-            </Suspense>
-          </CardContent>
-        </Card>
+        <Suspense fallback={<SettingsTabSkeleton title={t('tabs.teamManagement')} description={t('tabs.loadingTeam')} showTabs={false} />}>
+          <TeamManagement />
+        </Suspense>
       ),
     },
     {
@@ -160,6 +142,7 @@ const SettingsPageContent = ({ initialTabParam }: SettingsPageProps): React.JSX.
       label: t('tabs.notifications'),
       icon: Bell,
       content: <NotificationsTab />,
+      ownFrame: true,
     },
   ];
 
@@ -172,6 +155,7 @@ const SettingsPageContent = ({ initialTabParam }: SettingsPageProps): React.JSX.
     icon: Puzzle,
     requiredFeature: TIER_FEATURES.EXTENSIONS,
     content: <ExtensionManagement />,
+    ownFrame: true,
   };
 
   const allTabs = useMemo(() => {
@@ -200,12 +184,13 @@ const SettingsPageContent = ({ initialTabParam }: SettingsPageProps): React.JSX.
   }, [initialTabId]);
 
   const activeTabContent = allTabs.find(tab => tab.id === activeTab);
+  const isLocked = Boolean(activeTabContent?.requiredFeature && !hasFeature(activeTabContent.requiredFeature));
   const activeTabBody = useMemo(() => {
     if (!activeTabContent) {
       return null;
     }
 
-    if (activeTabContent.requiredFeature && !hasFeature(activeTabContent.requiredFeature)) {
+    if (isLocked && activeTabContent.requiredFeature) {
       return (
         <FeatureUpgradeNotice
           // TabContent.label is ReactNode (it can carry inline chrome like a
@@ -217,13 +202,20 @@ const SettingsPageContent = ({ initialTabParam }: SettingsPageProps): React.JSX.
     }
 
     return activeTabContent.content;
-  }, [activeTabContent, hasFeature]);
+  }, [activeTabContent, isLocked]);
 
+  if (activeTabContent?.ownFrame && !isLocked) {
+    return <>{activeTabBody}</>;
+  }
+
+  const meta = getSettingsTab(activeTab);
   return (
-    <div className="h-full overflow-y-auto px-page-edge pt-page-top pb-page-edge">
-      <PageHeader className="mb-page-head" title={t('page.title')} />
+    <SettingsPageFrame
+      title={t(meta?.headingKey ?? meta?.labelKey ?? 'tabs.settingsFallback')}
+      subtitle={meta?.descriptionKey ? t(meta.descriptionKey) : undefined}
+    >
       {activeTabBody}
-    </div>
+    </SettingsPageFrame>
   );
 };
 
