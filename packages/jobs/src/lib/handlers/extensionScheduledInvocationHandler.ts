@@ -1,3 +1,5 @@
+import { readLimitedBody } from '@shared/lib/readLimitedBody';
+import { getRunnerServiceToken } from '@shared/lib/serviceSecret';
 import crypto from 'node:crypto';
 
 import logger from '@alga-psa/core/logger';
@@ -65,20 +67,6 @@ function advisoryLockKey(scheduleId: string): number {
 
 function tenantScopedTable(conn: Knex | Knex.Transaction, table: string, tenantId: string) {
   return tenantDb(conn, tenantId).table(table);
-}
-
-async function readResponseTextWithLimit(
-  resp: { text: () => Promise<string> },
-  maxBytes: number
-): Promise<string> {
-  const raw = await resp.text();
-  if (Number.isFinite(maxBytes) && maxBytes > 0) {
-    const bytes = Buffer.byteLength(raw, 'utf8');
-    if (bytes > maxBytes) {
-      throw new Error(`Runner response too large (${bytes} bytes; max ${maxBytes})`);
-    }
-  }
-  return raw;
 }
 
 export async function extensionScheduledInvocationHandler(
@@ -191,9 +179,14 @@ export async function extensionScheduledInvocationHandler(
         throw new Error('Schedule endpoint does not belong to installed version');
       }
 
+      const runnerToken = getRunnerServiceToken();
+      if (!runnerToken) throw new Error('Runner service credential is unavailable');
       const runnerUrl = process.env.RUNNER_BASE_URL || 'http://localhost:8080';
       const timeoutMs = Number(process.env.EXT_GATEWAY_TIMEOUT_MS || '30000');
       const maxResponseBytes = Number(process.env.EXT_RUNNER_MAX_RESPONSE_BYTES || '262144');
+      if (!Number.isSafeInteger(maxResponseBytes) || maxResponseBytes <= 0) {
+        throw new Error('Invalid extension runner response limit');
+      }
       const requestId = crypto.randomUUID();
 
       const controller = new AbortController();
@@ -209,6 +202,7 @@ export async function extensionScheduledInvocationHandler(
           headers: {
             'content-type': 'application/json',
             'x-request-id': requestId,
+            'x-runner-service-token': runnerToken,
             'x-idempotency-key': requestId,
             'x-alga-tenant': tenantId,
             'x-alga-extension': registryId,
@@ -237,9 +231,10 @@ export async function extensionScheduledInvocationHandler(
             ...(installConfig.secretEnvelope ? { secret_envelope: installConfig.secretEnvelope } : {}),
           }),
           signal: controller.signal,
+          redirect: 'error',
         });
 
-        const raw = await readResponseTextWithLimit(resp as any, maxResponseBytes);
+        const raw = (await readLimitedBody(resp, maxResponseBytes)).toString('utf8');
         if (!raw) {
           status = 'error';
           errorMessage = `Runner returned empty body (http ${resp.status})`;

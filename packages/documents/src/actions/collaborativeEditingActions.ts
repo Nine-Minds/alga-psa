@@ -12,21 +12,22 @@ import { persistCollabSnapshot } from '../lib/collabPersistence';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 
 const SYNC_TIMEOUT_MS = 5000;
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export const getDocumentRoomToken = withAuth(async (user, { tenant }, documentId: string) => {
-  if (!await hasPermission(user, 'document', 'read') || !await hasPermission(user, 'document', 'update')) {
+  if (!UUID.test(documentId) || !await hasPermission(user, 'document', 'read') || !await hasPermission(user, 'document', 'update')) {
     return permissionError('Permission denied: Cannot edit documents', 'documents:errors.permissions.update');
   }
 
   const { knex } = await createTenantKnex();
-  const document = await withTransaction(knex, trx => getAuthorizedDocumentById(trx, tenant, user, documentId));
-  if (!document || isDocumentFieldRedacted(document, 'content')) {
+  const document = await withTransaction(knex, trx => getAuthorizedDocumentById(trx, tenant, user, documentId, 'update'));
+  if (!document || (user.user_type === 'client' && !document.is_client_visible) || isDocumentFieldRedacted(document, 'content')) {
     return permissionError('Permission denied: Cannot edit redacted document content', 'documents:errors.permissions.update');
   }
 
   return {
     token: signDocumentRoomToken({ tenantId: tenant, documentId, userId: user.user_id }),
-    expiresAt: Date.now() + DOCUMENT_ROOM_TOKEN_TTL_SECONDS * 1000,
+    expiresAt: (Math.floor(Date.now() / 1000) + DOCUMENT_ROOM_TOKEN_TTL_SECONDS) * 1000,
   };
 });
 
@@ -53,25 +54,22 @@ const waitForSync = (provider: HocuspocusProvider, timeoutMs = SYNC_TIMEOUT_MS) 
 };
 
 export const syncCollabSnapshot = withAuth(async (user, { tenant }, documentId: string) => {
-  if (!await hasPermission(user, 'document', 'update')) {
+  if (!await hasPermission(user, 'document', 'read') || !await hasPermission(user, 'document', 'update')) {
     return { success: false, message: 'Permission denied: Cannot update documents' };
   }
 
   const { knex } = await createTenantKnex();
   const authorizedDocument = await withTransaction(knex, (trx) =>
-    getAuthorizedDocumentById(trx, tenant, user, documentId)
+    getAuthorizedDocumentById(trx, tenant, user, documentId, 'update')
   );
-  if (!authorizedDocument || isDocumentFieldRedacted(authorizedDocument, 'content')) {
+  if (!authorizedDocument || (user.user_type === 'client' && !authorizedDocument.is_client_visible) ||
+      isDocumentFieldRedacted(authorizedDocument, 'content')) {
     return { success: false, message: 'Permission denied: Cannot update redacted document content' };
   }
 
   const roomName = `document:${tenant}:${documentId}`;
   const credential = signDocumentRoomToken({ tenantId: tenant, documentId, userId: user.user_id });
   const { provider, ydoc, destroy } = createYjsProvider(roomName, {
-    parameters: {
-      tenantId: tenant,
-      userId: user.user_id,
-    },
     token: credential,
   });
 

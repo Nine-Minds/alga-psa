@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const persistCollabSnapshot = vi.fn(async () => ({ success: true }));
 const yXmlFragmentToProsemirrorJSON = vi.fn(() => ({ type: 'doc', content: [] as unknown[] }));
+let userType = 'internal';
 const hasPermission = vi.fn(async () => true);
 const authorizedDocument = vi.fn(async (): Promise<any> => ({ document_id: 'doc-1', content: '' }));
 
@@ -13,7 +14,7 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: (user: unknown, ctx: unknown, ...args: any[]) => unknown) =>
     (...args: any[]) =>
-      fn({ user_id: 'user-1' }, { tenant: 'tenant-abc' }, ...args),
+      fn({ user_id: 'user-1', user_type: userType }, { tenant: 'tenant-abc' }, ...args),
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -25,7 +26,7 @@ vi.mock('@shared/lib/documentAuthorization', () => ({
   isDocumentFieldRedacted: (document: object, field: string) => !Object.prototype.hasOwnProperty.call(document, field),
 }));
 vi.mock('@shared/lib/documentRoomToken', () => ({
-  DOCUMENT_ROOM_TOKEN_TTL_SECONDS: 900,
+  DOCUMENT_ROOM_TOKEN_TTL_SECONDS: 300,
   signDocumentRoomToken: () => 'signed-room-token',
 }));
 
@@ -95,5 +96,25 @@ describe('syncCollabSnapshot', () => {
     expect(result).toMatchObject({ success: false, message: expect.stringContaining('Permission denied') });
     expect(persistCollabSnapshot).not.toHaveBeenCalled();
     expect(connectionDestroy).not.toHaveBeenCalled();
+  });
+});
+
+describe('getDocumentRoomToken', () => {
+  it('requires document update access and explicit client visibility for portal users', async () => {
+    const { getDocumentRoomToken } = await import('./collaborativeEditingActions');
+    const documentId = '00000000-0000-4000-8000-000000000009';
+    hasPermission.mockResolvedValue(true);
+    authorizedDocument.mockResolvedValueOnce(null);
+    expect(await getDocumentRoomToken(documentId)).toHaveProperty('permissionError');
+    userType = 'client';
+    try {
+      authorizedDocument.mockResolvedValueOnce({ document_id: documentId, content: '', is_client_visible: false });
+      expect(await getDocumentRoomToken(documentId)).toHaveProperty('permissionError');
+      authorizedDocument.mockResolvedValueOnce({ document_id: documentId, content: '', is_client_visible: true });
+      expect(await getDocumentRoomToken(documentId)).toMatchObject({ token: 'signed-room-token' });
+      expect(authorizedDocument).toHaveBeenLastCalledWith(expect.anything(), 'tenant-abc', expect.anything(), documentId, 'update');
+    } finally {
+      userType = 'internal';
+    }
   });
 });

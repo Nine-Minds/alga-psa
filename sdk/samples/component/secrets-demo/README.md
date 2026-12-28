@@ -111,16 +111,10 @@ To publish to your AlgaPSA server:
 
 ```bash
 export PATH="/opt/homebrew/bin:$PATH"
-ALGA_ADMIN_HEADER=true npx alga publish \
-  --bundle dist/bundle.tar.zst \
-  --manifest manifest.json \
-  --declared-hash c4a9d892a80e31c34ba6630b56044cc44d46b5171b8f9c04095e527dc0228b2b \
-  --server http://localhost:3000
+alga extension publish dist/bundle.tar.zst --base-url http://localhost:3000 --no-install
 ```
 
-The published bundle will be stored at:
-- `sha256/<hash>/bundle.tar.zst`
-- `sha256/<hash>/manifest.json`
+Set `ALGA_API_KEY` to an API key issued to an internal user with `extension:write`. The registry records the authenticated tenant as the namespace owner. Bundles and manifest copies use the tenant's extension ID and the computed bundle digest in storage.
 
 See [Enterprise Build Workflow](ee/docs/extension-system/enterprise-build-workflow.md) for more details.
 

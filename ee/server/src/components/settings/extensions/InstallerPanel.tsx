@@ -21,12 +21,12 @@ type UploadProxyResponse = {
   filename: string;
   size: number;
   declaredHash?: string;
-  upload: { key: string; strategy: 'staging' };
+  upload: { stagingId: string; strategy: 'staging' };
 };
 
 type FinalizeSuccess = {
   extension: { id: string; name: string; publisher?: string };
-  version: { id: string; version: string };
+  version: { id: string; version: string; signatureStatus: 'verified' | 'unverified' };
   contentHash: string;
   canonicalKey: string;
 };
@@ -59,6 +59,7 @@ export default function InstallerPanel() {
   // Optional manifest override (collapsed by default, user can expand to customize)
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [manifestJson, setManifestJson] = useState('');
+  const [signatureText, setSignatureText] = useState('');
 
   // Legacy: only shown if extraction fails
   const [needsManifest, setNeedsManifest] = useState(false);
@@ -80,7 +81,7 @@ export default function InstallerPanel() {
     try {
       const key = uploadKeyRef.current;
       if (key) {
-        void extAbortUpload({ key, reason: 'user_reset' });
+        void extAbortUpload({ stagingId: key, reason: 'user_reset' });
       }
     } catch {
       // ignore abort errors
@@ -93,6 +94,7 @@ export default function InstallerPanel() {
     setNeedsManifest(false);
     setShowAdvanced(false);
     setManifestJson('');
+    setSignatureText('');
     if (manifestFileInputRef.current) {
       manifestFileInputRef.current.value = '';
     }
@@ -140,7 +142,7 @@ export default function InstallerPanel() {
       fd.set('filename', file.name);
       fd.set('size', String(file.size));
       const payload = (await extUploadProxy(fd)) as UploadProxyResponse;
-      const key = payload?.upload?.key;
+      const key = payload?.upload?.stagingId;
       if (!key || typeof key !== 'string') {
         setError({ error: t('installer.uploadNoKey') });
         setInstalling(false);
@@ -152,10 +154,11 @@ export default function InstallerPanel() {
       try {
         const trimmedManifest = manifestJson.trim();
         const finalizeResponse = await extFinalizeUpload({
-          key,
+          stagingId: key,
           size: file.size,
           // Only pass manifestJson if user provided an override
           ...(trimmedManifest ? { manifestJson: trimmedManifest } : {}),
+          ...(signatureText.trim() ? { signature: { algorithm: 'ed25519', text: signatureText.trim() } } : {}),
           responseMode: 'result' as const,
         });
 
@@ -163,6 +166,7 @@ export default function InstallerPanel() {
           const { code, message, details } = (finalizeResponse as { success: false; error: { message: string; code?: string; details?: unknown } }).error;
           // Show manual manifest input if extraction failed or manifest is invalid
           const manifestIssue = code === 'MANIFEST_NOT_FOUND' || code === 'MANIFEST_EXTRACTION_FAILED' || code === 'INVALID_MANIFEST';
+          if (code === 'INVALID_SIGNATURE') setShowAdvanced(true);
           if (manifestIssue) {
             setNeedsManifest(true);
           }
@@ -207,7 +211,7 @@ export default function InstallerPanel() {
       setError({ error: err?.message ?? t('installer.installUnexpected'), details: err });
       setInstalling(false);
     }
-  }, [file, manifestJson, t]);
+  }, [file, manifestJson, signatureText, t]);
 
   // Secondary finalize step if manifest is required
   const handleFinalizeWithManifest = useCallback(async () => {
@@ -227,9 +231,10 @@ export default function InstallerPanel() {
       JSON.parse(trimmedManifest);
 
       const finalizeResponse = await extFinalizeUpload({
-        key,
+        stagingId: key,
         size: file?.size,
         manifestJson: trimmedManifest,
+        ...(signatureText.trim() ? { signature: { algorithm: 'ed25519', text: signatureText.trim() } } : {}),
         responseMode: 'result' as const,
       });
 
@@ -276,7 +281,7 @@ export default function InstallerPanel() {
     } finally {
       setInstalling(false);
     }
-  }, [manifestJson, file?.size, t]);
+  }, [manifestJson, file?.size, signatureText, t]);
 
   // Build the dynamic action buttons shown in a sticky 2x grid
   const renderActionButtons = () => {
@@ -368,6 +373,14 @@ export default function InstallerPanel() {
                 </button>
                 {showAdvanced && (
                   <div className="mt-3 space-y-2">
+                    <Label htmlFor="installer-signature">{t('installer.signatureLabel', { defaultValue: 'Detached Ed25519 signature (base64)' })}</Label>
+                    <Input
+                      id="installer-signature"
+                      maxLength={128}
+                      value={signatureText}
+                      onChange={event => setSignatureText(event.target.value)}
+                      disabled={installing}
+                    />
                     <div className="flex items-center justify-between">
                       <Label htmlFor="installer-manifest-json" className="text-sm">
                         {t('installer.customManifestLabel')}
@@ -459,7 +472,12 @@ export default function InstallerPanel() {
                 <div className="text-sm mt-1">
                   {t('installer.installedName', { name: success.extension.name, version: success.version.version })}
                 </div>
-              </AlertDescription>
+                <div className="text-sm mt-1">
+                {success.version.signatureStatus === 'verified'
+                  ? t('installer.signatureVerified', { defaultValue: 'Bundle signature verified' })
+                  : t('installer.signatureUnverified', { defaultValue: 'Bundle signature unverified' })}
+              </div>
+            </AlertDescription>
             </Alert>
             <div />
           </div>

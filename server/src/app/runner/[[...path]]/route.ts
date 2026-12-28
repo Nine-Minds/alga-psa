@@ -15,14 +15,17 @@ async function proxyRequest(
   req: NextRequest,
   ctx: { params: RouteParams | Promise<RouteParams> },
 ) {
-  const backend = getRunnerBackend();
   const routeParams = await ctx.params;
   const pathParts = Array.isArray(routeParams?.path) ? routeParams!.path : [];
-  const upstreamPath = pathParts.join('/');
+  if (pathParts[0] !== 'ext-ui' || pathParts.length < 4 ||
+      pathParts.some(part => !part || part === '.' || part === '..' || /[\\/?#%]/.test(part))) {
+    return NextResponse.json({ error: 'invalid_static_path' }, { status: 404 });
+  }
+  const upstreamPath = pathParts.map(encodeURIComponent).join('/');
   const url = new URL(req.url);
 
   try {
-    const upstreamResp = await backend.fetchStaticAsset({
+    const upstreamResp = await getRunnerBackend().fetchStaticAsset({
       path: upstreamPath,
       search: url.search,
       method: req.method,
@@ -30,7 +33,12 @@ async function proxyRequest(
     });
 
     const headers = new Headers(filterHopByHopHeaders(upstreamResp.headers));
-    return new NextResponse(req.method === 'HEAD' ? null : upstreamResp.body, {
+    headers.delete('set-cookie');
+    headers.append('content-security-policy', 'sandbox allow-scripts allow-forms allow-popups');
+    headers.set('x-content-type-options', 'nosniff');
+    headers.set('cache-control', 'private, no-cache');
+    headers.set('access-control-allow-origin', '*');
+    return new NextResponse(req.method === 'HEAD' || upstreamResp.status === 304 ? null : upstreamResp.body, {
       status: upstreamResp.status,
       headers,
     });

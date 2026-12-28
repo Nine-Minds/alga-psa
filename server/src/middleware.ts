@@ -300,6 +300,10 @@ const exactApiKeySkipPaths = [
   // x-api-key). The route re-checks the session itself, and
   // `/api/notifications` has no other route to exempt.
   '/api/notifications/live-token',
+  '/api/ext-bundles/upload-proxy',
+  '/api/ext-bundles/finalize',
+  '/api/ext-bundles/abort',
+  '/api/ext-debug/stream',
   // IMAP maintenance routes authenticate the browser session in-handler and
   // require ticket_settings:update. Header presence is never API-key auth.
   '/api/email/imap/resync',
@@ -323,6 +327,7 @@ export function shouldSkipApiKeyAuth(pathname: string): boolean {
     // Client portal document handlers authenticate the portal session and run
     // the shared tenant/client visibility resolver before serving content.
     /^\/api\/client-portal\/documents\/[^/]+\/(?:file|export)$/.test(pathname) ||
+    /^\/api\/documents\/[^/]+\/live-token$/.test(pathname) ||
     // Co-managed conversation attachment downloads: the handlers authenticate the
     // session, run capabilityRouteGuard and resolveAttachmentAccess (denied, closed or
     // kill-switched readers get 404). Single-segment ids only; no nested paths.

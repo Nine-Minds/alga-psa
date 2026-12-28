@@ -90,6 +90,12 @@ x-environment: &shared-environment
   EXPOSE_SERVER_PORT: ${EXPOSE_SERVER_PORT:-3000}
 
 secrets:
+  collab_persist_api_key:
+    file: ./secrets/collab_persist_api_key
+  hocuspocus_jwt_secret:
+    file: ./secrets/hocuspocus_jwt_secret
+  runner_service_token:
+    file: ./secrets/runner_service_token
   db_password_server:
     file: ./secrets/db_password_server
   db_password_hocuspocus:
@@ -287,6 +293,8 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
     secrets:
+      - collab_persist_api_key
+      - hocuspocus_jwt_secret
       - db_password_hocuspocus
       - redis_password
     depends_on:

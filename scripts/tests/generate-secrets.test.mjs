@@ -236,3 +236,43 @@ test("propagates generator failure: validate-secrets.sh and docker-compose-wrapp
   assert.notEqual(wrapper.status, 0, "docker-compose-wrapper.sh must terminate on generator failure");
   assert.ok(!fs.existsSync(marker), "docker compose must never be invoked after generator failure");
 });
+
+test("repairs known development and empty service credentials, then rotates only service credentials on demand", (t) => {
+  const secretsDir = fixture(t);
+  const nameToInput = {
+    collab_persist_api_key: "alga-collab-persist-dev",
+    hocuspocus_jwt_secret: "",
+    runner_service_token: "local-runner-key",
+  };
+  for (const name of REQUIRED_SECRETS) writeSecret(secretsDir, name, `preserved-${name}\n`);
+  for (const [name, value] of Object.entries(nameToInput)) writeSecret(secretsDir, name, value);
+  const stat = () => Object.keys(nameToInput).map(name => {
+    const file = path.join(secretsDir, name);
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    const value = fs.readFileSync(file, "utf8").trim();
+    assert.match(value, /^[a-f0-9]{64}$/);
+    return value;
+  });
+  assert.equal(run(scriptPath, secretsDir).status, 0);
+  const generated = stat();
+  assert.equal(new Set(generated).size, 3);
+  assert.equal(run(scriptPath, secretsDir).status, 0);
+  assert.deepEqual(stat(), generated);
+  writeSecret(secretsDir, "collab_persist_api_key", "local-collab-persist");
+  const repair = run(scriptPath, secretsDir);
+  assert.equal(repair.status, 0);
+  assert.match(repair.stdout, /recreate server and Hocuspocus together/);
+  const repaired = stat();
+  assert.notEqual(repaired[0], generated[0]);
+  assert.deepEqual(repaired.slice(1), generated.slice(1));
+
+  const rotation = spawnSync("bash", [scriptPath, "--rotate"], {
+    env: { ...process.env, SECRETS_DIR: secretsDir }, encoding: "utf8",
+  });
+  assert.equal(rotation.status, 0);
+  assert.match(rotation.stdout, /recreate server and Hocuspocus together/);
+  stat().forEach((value, index) => assert.notEqual(value, repaired[index]));
+  for (const name of REQUIRED_SECRETS) {
+    assert.equal(fs.readFileSync(path.join(secretsDir, name), "utf8"), `preserved-${name}\n`);
+  }
+});

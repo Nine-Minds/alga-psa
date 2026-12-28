@@ -10,14 +10,15 @@ import { getTenantInstall, resolveVersion } from 'server/src/lib/extensions/gate
  * When EXT_UI_HOST_MODE === "rust" (default), this route must not serve assets in EE.
  * - Option A (default): 404 JSON with no-store to avoid shadowing Rust host/CDN.
  * - Option B (compat): if REDIRECT_COMPAT=true and RUNNER_PUBLIC_BASE set, 308 redirect to Rust host.
- * When EXT_UI_HOST_MODE === "nextjs", preserve legacy behavior (validate contentHash and serve with immutable caching via serveFrom()).
+ * When EXT_UI_HOST_MODE === "nextjs", preserve legacy behavior (validate contentHash and serve with sandbox headers via serveFrom()).
  */
 export async function GET(
   req: NextRequest,
   ctx: { params: Promise<{ extensionId: string; contentHash: string; path?: string[] }> }
 ) {
   const resolvedParams = await ctx.params;
-  const { extensionId, contentHash } = resolvedParams;
+  const { extensionId } = resolvedParams;
+  const contentHash = resolvedParams.contentHash.replace(/^sha256-ui1:/i, 'sha256:');
 
   const mode = (process.env.EXT_UI_HOST_MODE || 'rust').toLowerCase();
   const runnerBase = process.env.RUNNER_PUBLIC_BASE || '';
@@ -31,23 +32,23 @@ export async function GET(
     contentHash,
   };
 
-  if (mode === 'rust') {
+  if (mode !== 'nextjs') {
     // In rust mode, do not serve from Next.js.
     try {
       if (redirectCompat && runnerBase) {
         // Build target URL preserving path and query string
         const incoming = new URL(req.url);
-        const subpath = (resolvedParams.path || []).join('/');
+        const subpath = (resolvedParams.path || []).map(encodeURIComponent).join('/');
         const suffix = `/ext-ui/${encodeURIComponent(extensionId)}/${encodeURIComponent(
-          contentHash
+          contentHash.replace(/^sha256:/i, 'sha256-ui1:')
         )}/${subpath}`;
         // Preserve query string
-        const target = new URL(suffix + (incoming.search || ''), runnerBase);
+        const target = new URL(runnerBase.replace(/\/+$/, '') + suffix + incoming.search, incoming.origin);
 
         console.info(
-          JSON.stringify({ ...logCtx, action: 'redirect_compat_308', target: target.toString() })
+          JSON.stringify({ ...logCtx, action: 'redirect_compat_307', target: target.toString() })
         );
-        return NextResponse.redirect(target, 308);
+        return NextResponse.redirect(target, { status: 307, headers: { 'cache-control': 'no-store' } });
       }
 
       // Default: hard 404 JSON with no-store and explicit content-type
@@ -102,7 +103,7 @@ export async function GET(
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
 
-  // Serve from local cache path with immutable caching behavior handled by serveFrom()
+  // Serve from local cache path with security headers handled by serveFrom()
   const dir = await ensureUiCached(contentHash);
   const subpath = '/' + (resolvedParams.path || []).join('/');
   console.info(JSON.stringify({ ...logCtx, action: 'legacy_serve', subpath }));

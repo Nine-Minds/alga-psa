@@ -265,6 +265,14 @@ start_app() {
     log "Setting NEXTAUTH_SECRET from secret file..."
     export NEXTAUTH_SECRET=$(get_secret "nextauth_secret" "NEXTAUTH_SECRET")
     
+    if [ "${NODE_ENV:-production}" = "production" ]; then
+        local persist_key="$(get_secret collab_persist_api_key COLLAB_PERSIST_API_KEY)"
+        local room_key="$(get_secret hocuspocus_jwt_secret HOCUSPOCUS_JWT_SECRET)"
+        case "$persist_key" in ""|alga-collab-persist-dev|local-*) log "A private COLLAB_PERSIST_API_KEY is required"; exit 1;; esac
+        case "$room_key" in ""|dev-hocuspocus-jwt-secret) log "A private HOCUSPOCUS_JWT_SECRET is required"; exit 1;; esac
+        export COLLAB_PERSIST_API_KEY="$persist_key" HOCUSPOCUS_JWT_SECRET="$room_key"
+    fi
+
     # Debug: Check if .next directory exists
     log "DEBUG: Checking for build artifacts..."
     log "Current directory: $(pwd)"

@@ -319,7 +319,7 @@ export async function putObject(
   const mwName = `put-if-none-match-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   let added = false;
   if (opts?.ifNoneMatch) {
-    client.middlewareStack.addRelativeTo(
+    cmd.middlewareStack.addRelativeTo(
       (next: any) => async (args: any) => {
         const req = args.request as any;
         req.headers = { ...(req.headers ?? {}), "if-none-match": opts.ifNoneMatch! };
@@ -336,7 +336,7 @@ export async function putObject(
   const mwDecodedName = `put-x-amz-decoded-len-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   let addedDecoded = false;
   if (typeof decodedLen === 'number') {
-    client.middlewareStack.addRelativeTo(
+    cmd.middlewareStack.addRelativeTo(
       (next: any) => async (args: any) => {
         const req = args.request as any;
         req.headers = { ...(req.headers ?? {}), 'x-amz-decoded-content-length': String(decodedLen) };
@@ -351,16 +351,16 @@ export async function putObject(
     const out = await client.send(cmd);
     const eTag = normalizeETag(out.ETag ?? undefined);
     if (!eTag) {
-      if (added) client.middlewareStack.remove(mwName);
-      if (addedDecoded) client.middlewareStack.remove(mwDecodedName);
+      if (added) cmd.middlewareStack.remove(mwName);
+      if (addedDecoded) cmd.middlewareStack.remove(mwDecodedName);
       throw new S3ClientError(`putObject(${key}) did not return an ETag`, out.$metadata?.httpStatusCode);
     }
-    if (added) client.middlewareStack.remove(mwName);
-    if (addedDecoded) client.middlewareStack.remove(mwDecodedName);
+    if (added) cmd.middlewareStack.remove(mwName);
+    if (addedDecoded) cmd.middlewareStack.remove(mwDecodedName);
     return { eTag };
   } catch (e) {
-    if (added) client.middlewareStack.remove(mwName);
-    if (addedDecoded) client.middlewareStack.remove(mwDecodedName);
+    if (added) cmd.middlewareStack.remove(mwName);
+    if (addedDecoded) cmd.middlewareStack.remove(mwDecodedName);
     wrapAwsError(e, `putObject(${key}) failed`);
   }
 }

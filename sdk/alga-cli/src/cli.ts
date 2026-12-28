@@ -10,7 +10,7 @@ import {
   sign as signBundle,
 } from '@alga-psa/client-sdk';
 import { spawn } from 'node:child_process';
-import { existsSync, watch, realpathSync } from 'node:fs';
+import { existsSync, watch, realpathSync, readFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
@@ -24,10 +24,10 @@ Usage:
   alga component create <name> [--dir <path>] [--template component-basic]
   alga build [--project <path>] [--skip-install]
   alga pack [--project <path>] [--out <file>] [--force]
-  alga extension publish <dir> [--api-key <key>] [--tenant <tenantId>] [--base-url <url>] [--no-install]
+  alga extension publish <dir> [--api-key <key>] [--tenant <tenantId>] [--base-url <url>] [--signature <base64-file>] [--no-install]
   alga extension install <registryId> --version <version> [--api-key <key>] [--tenant <tenantId>] [--base-url <url>]
   alga extension uninstall <registryId> [--api-key <key>] [--tenant <tenantId>] [--base-url <url>]
-  alga sign <bundlePath> --algorithm cosign|x509|pgp
+  alga sign <bundlePath> --key <ed25519-private-key.pem>
 
 Commands:
   create extension    Scaffold a new extension project
@@ -186,6 +186,7 @@ export async function runCLI(argv: string[]) {
     let apiKeyArg: string | undefined;
     let tenantIdArg: string | undefined;
     let baseUrlArg: string | undefined;
+    let signatureFile: string | undefined;
     let timeoutMs: number | undefined;
     let install = true;
     let force = false;
@@ -212,6 +213,14 @@ export async function runCLI(argv: string[]) {
         case '--timeout':
           timeoutMs = Number(rem[i + 1]);
           i++;
+          break;
+        case '--signature':
+          signatureFile = rem[++i];
+          if (!signatureFile) {
+            console.error('Error: --signature requires a base64 signature file');
+            process.exitCode = 1;
+            return;
+          }
           break;
         case '--no-install':
           install = false;
@@ -250,6 +259,7 @@ export async function runCLI(argv: string[]) {
         install,
         force,
         timeoutMs,
+        signature: signatureFile ? readFileSync(signatureFile, 'utf8').trim() : undefined,
         logger: console,
       });
 
@@ -492,7 +502,8 @@ export async function runCLI(argv: string[]) {
   if (cmd === 'sign') {
     const rem = args.slice(1);
     let bundlePath: string | undefined;
-    let algorithm: 'cosign' | 'x509' | 'pgp' | undefined;
+    let algorithm: string | undefined;
+    let privateKeyPath: string | undefined;
     for (let i = 0; i < rem.length; i++) {
       const v = rem[i];
       if (!v.startsWith('--') && !bundlePath) {
@@ -500,8 +511,9 @@ export async function runCLI(argv: string[]) {
         continue;
       }
       if (v === '--algorithm' || v === '--alg') {
-        algorithm = rem[i + 1] as any;
-        i++;
+        algorithm = rem[++i];
+      } else if (v === '--key') {
+        privateKeyPath = rem[++i];
       }
     }
     if (!bundlePath) {
@@ -509,12 +521,12 @@ export async function runCLI(argv: string[]) {
       process.exitCode = 1;
       return;
     }
-    if (!algorithm || !['cosign', 'x509', 'pgp'].includes(algorithm)) {
-      console.error('Error: --algorithm must be one of cosign|x509|pgp');
+    if (!privateKeyPath || (algorithm && algorithm !== 'ed25519')) {
+      console.error('Error: supply an Ed25519 private key with --key');
       process.exitCode = 1;
       return;
     }
-    const res = await signBundle({ bundlePath, algorithm });
+    const res = await signBundle({ bundlePath, privateKeyPath, algorithm: 'ed25519' });
     console.log(`Signature written → ${res.signaturePath}`);
     return;
   }

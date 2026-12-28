@@ -749,6 +749,60 @@ describe('Collaborative Editing — Integration Tests', () => {
       expect(requests.map(request => request.status)).toEqual([401, 403, 400, 403]);
     });
 
+    it('mints a token for an authorized document and rejects another tenant document', async () => {
+      const { GET } = await import('@/app/api/documents/[documentId]/live-token/route');
+      const documentId = await seedDocument();
+      const otherDocumentId = uuidv4();
+      const own = await tenantTable(tenantId, 'documents').where({ document_id: documentId }).first();
+      await tenantTable(secondTenantId, 'documents').insert({
+        ...own, tenant: secondTenantId, document_id: otherDocumentId, created_by: secondUserId, user_id: secondUserId,
+      });
+      const get = (id: string) => GET(new Request(`http://localhost/api/documents/${id}/live-token`), {
+        params: Promise.resolve({ documentId: id }),
+      });
+      try {
+        const authorized = await get(documentId);
+        expect(authorized.status).toBe(200);
+        const { token } = await authorized.json();
+        expect(validateDocumentRoomToken(`document:${tenantId}:${documentId}`, token))
+          .toMatchObject({ tenantId, documentId, userId });
+        expect((await get(otherDocumentId)).status).toBe(403);
+      } finally {
+        await tenantTable(secondTenantId, 'documents').where({ document_id: otherDocumentId }).del();
+      }
+    });
+
+    it('enforces independent persistence limits without modifying the saved snapshot', async () => {
+      expectedStatuses = [400, 401, 413];
+      const documentId = await seedDocument();
+      const before = await saved(documentId);
+      const credential = signDocumentRoomToken({ tenantId, documentId, userId });
+      const headers = { 'x-api-key': process.env.COLLAB_PERSIST_API_KEY!, 'content-type': 'application/json' };
+      const call = (body: unknown, h = headers) => persistRoute(new NextRequest(apiUrl, {
+        method: 'POST', headers: h, body: JSON.stringify(body),
+      }));
+
+      expect((await call({}, { ...headers, 'x-api-key': 'alga-collab-persist-dev' })).status).toBe(401);
+      const configuredKey = process.env.COLLAB_PERSIST_API_KEY;
+      try {
+        for (const developmentKey of ['alga-collab-persist-dev', 'local-collab-persist']) {
+          vi.stubEnv('COLLAB_PERSIST_API_KEY', developmentKey);
+          expect((await call({}, { ...headers, 'x-api-key': developmentKey })).status).toBe(401);
+        }
+      } finally {
+        vi.stubEnv('COLLAB_PERSIST_API_KEY', configuredKey);
+      }
+      expect((await call({ tenantId: 'malformed', documentId, credential, update: 'YQ==' })).status).toBe(400);
+      expect((await call({ update: 'a'.repeat(12 * 1024 * 1024) })).status).toBe(413);
+      const update = Buffer.alloc(8 * 1024 * 1024 + 1).toString('base64');
+      expect((await call({ tenantId, documentId, credential, update })).status).toBe(413);
+      const doc = new Y.Doc();
+      documents.add(doc);
+      write(doc, '"'.repeat(5 * 1024 * 1024));
+      expect((await call({ tenantId, documentId, credential, update: Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64') })).status).toBe(413);
+      expect(await saved(documentId)).toEqual(before);
+    });
+
     it('denies unauthorized room writers and forged credentials before they join a shared room', async () => {
       expectedStatuses = [200, 403];
       const documentId = await seedDocument();
@@ -844,7 +898,7 @@ describe('Collaborative Editing — Integration Tests', () => {
         }
         const credential = tokenCalls === 1 ? shortLivedCredential(documentId) : {
           token: signDocumentRoomToken({ tenantId, documentId, userId }),
-          expiresAt: Date.now() + 900_000,
+          expiresAt: Date.now() + 300_000,
         };
         if (tokenCalls === 1) {
           firstExpiresAt = credential.expiresAt;
@@ -875,7 +929,7 @@ describe('Collaborative Editing — Integration Tests', () => {
       expect(editor.provider.configuration.preserveConnection).toBe(false);
       expect(tokenCalls).toBeGreaterThanOrEqual(3);
       expect(transientRenewalFailures).toBe(1);
-      expect(editor.provider.configuration.token).not.toBe(firstToken);
+      expect(await editor.provider.getToken()).not.toBe(firstToken);
       expect(() => validateDocumentRoomToken(room, firstToken)).toThrow();
 
       await expect.poll(async () => (await saved(documentId)).content?.[0]?.content?.[0]?.text)

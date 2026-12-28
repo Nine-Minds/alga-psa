@@ -133,3 +133,56 @@ Commands in this table ran against `ecd1fe7b1aa18183c29be6270870e53da6ee5051`. V
 | Existing supervisor build receipt | The pinned Next production build succeeded before this run. The build log reports that Next skipped type validation. No application rebuild was requested. |
 
 The first review priority is the intended source revision. The evidence verifies the Seattle web app recovery and shows where the bound checkout differs from upstream. A revision carrying the complete security implementation is required before recording acceptance. The scheduler also needs a working Temporal service for live runner invocation checks.
+
+## Implementation draft, 2026-12-27
+
+The work order superseded the instruction to recover a missing implementation SHA. The work started on df5261277b5c084e36fe60bd51823564a807356e. The XO fact requiring a prior implementation SHA or scope decision was retired. The attached board plan and tracked source-findings.md were preserved. The nine findings and every plan test are mapped in [REVIEW.md](REVIEW.md).
+
+### Implementation decisions
+
+- PR #5065 supplied the authenticated API-key pattern and fixture approach. This draft uses the upstream owner-column name and keeps a global, case-insensitive publisher/name namespace. It serializes namespace creation and wildcard allocation. A pre-existing registry entry is claimable by its sole installer.
+- Staging records precede the immutable upload and store its size, digest and ETag. Finalization reads in bounded streams, validates the exact digest, and uses a detached Ed25519 signature verified with Node crypto. The UI and API report verified or unverified explicitly. Transaction failures roll back metadata. Object compensation runs under the namespace lock when a second database check is necessary.
+- A runner authenticates before execution or warmup. The app's internal registry endpoint re-resolves the enabled install and verifies optional user membership. It supplies the grants, configuration, secret envelope and limits. Public GET routes serve health, host redirects and validated static assets.
+- The replay store keeps at most 1,024 process-local entries. Successful responses up to 64 KiB expire after five minutes. An in-flight reservation prevents double execution on the same runner. A conflict never returns another request's cached response.
+- Extension documents use opaque origins and transfer API responses on MessagePort. Configured dedicated hosts cannot share the application's registrable domain. Path hosting and the legacy Next handler carry the sandbox policy on direct navigation. Versioned asset URLs and ETags force a new response for the updated policy.
+- Document-room issue and persistence use the existing instance mutation authorizer, including explicit client visibility for portal writers. Document credentials use HS256 and have a 300-second lifetime ceiling. Writer authorization is checked again at admission, on message handling and before persistence. The editor refreshes an expiring credential before reconnecting and reports denied or exhausted refreshes as disconnected.
+
+### Verification commands
+
+| Check | Result |
+| --- | --- |
+| Server full npm -w server run typecheck with NODE_OPTIONS=--max-old-space-size=16384 | Passed on retry. The first larger-heap run surfaced the maintenance scope type mismatch, which was corrected. |
+| EE tsc --noEmit -p ee/server/tsconfig.json with NODE_OPTIONS=--max-old-space-size=10240 | Passed. |
+| Documents typecheck and Alga Client SDK, iframe SDK and CLI builds | Passed. |
+| EE migrated database fixtures for publisher actions/routes and scheduled runner invocation | 16 passed with separate CE+EE disposable schema. Fixture storage compensates writes, and the API keys resolve through the real migrated authorization data. |
+| EE extractor, rate-limit, upload-limit and installer Vitest fixtures | 23 passed. |
+| Server colocated debug stream | The debug stream passed all 14 rewritten cases. |
+| Server gateway, iframe/proxy, Hocuspocus and editor tests | Targeted suites passed. The gateway and scheduler verify credential forwarding. SDK/runner-backend selection passed 10 cases, and the latest document-room group passed 42 cases. Counts overlap with the affected unit groups. |
+| Helm template with a disposable release name | Rendered successfully with three distinct 64-character values and deployment references. |
+| alga-workspace-stack config --quiet, npm run guard:hocuspocus-compose-build, shell and Hocuspocus syntax checks | Passed. Compose emitted existing unset-variable and obsolete version warnings. |
+| node --test scripts/tests/generate-secrets.test.mjs | 11 passed. Four separate production Hocuspocus subprocess checks also refused missing and known development persistence/JWT credentials before listening. |
+| Isolated Next EE build | First attempt failed during module tracing because the route directory moved from [id] to the existing [documentId] segment while the build ran. The retry uses the corrected segment. |
+| Locked runner tests | The repository's default Rust 1.88 cannot compile Wasmtime 45. Rust 1.101 built the locked graph. 41 library tests, 41 binary tests, eight static tests, two secret-material tests and the isolated HTTP execution test passed. The HTTP fixture ran a genuine WASM component, seeded a replay key, asserted routing/auth ordering and verified that the second tenant received its own response. The first Docker attempt timed out at runner health with the old fixture configuration. |
+
+## Recovery verification, 2026-12-28 UTC
+
+- Recovered the working draft on `df5261277b5c084e36fe60bd51823564a807356e`. The [review guide](REVIEW.md) maps all 31 feature IDs and 29 test IDs from plan revision 1. The tracked source findings and test definitions match the board copy byte for byte.
+- The original isolated webpack retry used `[documentId]` and its log stopped in compilation. Its output directory has no `BUILD_ID` or route manifest. It supplied no terminal build result.
+- The recovery full EE webpack build reached the 12 GiB Node heap limit and exited 1 during compilation. It produced no build ID. The route-scoped EE build below completed with a smaller heap from the final staged source.
+- The alternative Turbopack build hit a permission error while traversing the workspace's protected tenant secret directory. A retry from the staged source snapshot was terminated after its memory usage reached about 19 GB while webpack was also compiling.
+- The Seattle source receipt matched the server and worker images to `df5261277b5c084e36fe60bd51823564a807356e`. The active production Next bundle remained at `ecd1fe7b1aa18183c29be6270870e53da6ee5051`. The registered web service and direct database-backed Tailscale probe passed. The worker waited on an exited `temporal-dev` and failed its separate health probe. The app mode, containers and live credentials were left alone.
+- A disposable Citus 12.1 coordinator ran the staging migration against the previous registry tables. It accepted an existing owner assignment, labeled the existing bundle unverified, distributed staging by tenant, enforced the compound primary key, and ran a transaction that locked staging and updated registry metadata. The down migration removed staging and preserved the owner assignment.
+- The rotation script now replaces `local-*` development service files. Collaboration persistence rejects the historical default and `local-*` values even when the caller presents the configured value. Five production Hocuspocus subprocesses rejected missing or development credentials before listening. Eleven rotation tests passed using temporary credential files, and Helm generated three distinct 64-character values with the expected deployment references.
+- The runner authority receives the portal actor's claimed client ID and validates it against the contact linked to the active tenant user. The Rust HTTP fixture checks that a client mismatch is denied before a previously populated replay entry can be returned.
+
+| Rechecked against the recovered implementation | Result |
+| --- | --- |
+| Server typecheck with 16 GiB heap and EE typecheck with 10 GiB heap | Both passed after the recovery changes. |
+| Route-scoped Next EE production webpack build | Exited 0 with a build ID and emitted artifacts for all nine selected routes. The manifest includes `/api/documents/[documentId]/live-token`. The staged source snapshot matched all changed implementation files byte for byte. |
+| Migrated EE publication and runner authority, plus scheduled invocation | Six publication and authority cases passed with the EE extension migration overlay. Eleven scheduler cases passed independently with its self-migrating fixture. The combined run reapplied a pre-existing non-idempotent registry migration for the scheduler suite. |
+| Collab migration fixture, room validation, mint route and token connection | 67 passed (25 database and isolated Hocuspocus cases, 42 unit cases). |
+| Colocated debug and iframe bridge | 19 passed, including 14 SSE and poll cases. |
+| Gateway, opaque iframe, proxy and editor/action units | 33 passed. |
+| SDK publisher, iframe SDK and runner backends | 10 tests passed. The client SDK also compiled. |
+| Rust 1.101 locked runner library, binary, HTTP authority, static, secret material and Wasmtime host suites | 100 passed. The HTTP fixture exercises genuine WASM execution. The deployed runner image remains unverified. |
+| Compose parse, Hocuspocus build guard and shell/JavaScript syntax validation | Passed. The Seattle wrapper reported its existing Compose warnings. |

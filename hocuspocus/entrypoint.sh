@@ -76,7 +76,6 @@ wait_for_postgres() {
     log "Using database port: $db_port"
     log "Using database user: $db_user"
     log "Using database name: $db_name"
-    log "Using database password: ${db_password:0:3}..." # Only show first 3 chars for security
 
     until psql -h "$db_host" -p "$db_port" -U "$db_user" -d "$db_name" -c '\q' 2>&1; do
         log "PostgreSQL is unavailable - sleeping"
@@ -111,6 +110,13 @@ main() {
     local redis_password=$(get_secret "redis_password" "REDIS_PASSWORD")
     export REDIS_PASSWORD="$redis_password"
     
+    export COLLAB_PERSIST_API_KEY="$(get_secret "collab_persist_api_key" "COLLAB_PERSIST_API_KEY")"
+    export HOCUSPOCUS_JWT_SECRET="$(get_secret "hocuspocus_jwt_secret" "HOCUSPOCUS_JWT_SECRET")"
+    if [ "${NODE_ENV:-production}" = "production" ]; then
+        case "$COLLAB_PERSIST_API_KEY" in ""|alga-collab-persist-dev|local-*) log "A private COLLAB_PERSIST_API_KEY is required"; exit 1;; esac
+        case "$HOCUSPOCUS_JWT_SECRET" in ""|dev-hocuspocus-jwt-secret) log "A private HOCUSPOCUS_JWT_SECRET is required"; exit 1;; esac
+    fi
+
     log "Starting services check..."
     wait_for_postgres
     wait_for_redis

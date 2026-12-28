@@ -351,6 +351,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   },
   extension_quota_usage: { scope: 'tenant', tenantColumn: 'tenant_id' },
   extension_registry: { scope: 'global' },
+  extension_bundle_staging: { scope: 'tenant' },
   extension_settings: { scope: 'tenant', tenantColumn: 'tenant_id' },
   extension_storage: { scope: 'tenant', tenantColumn: 'tenant_id' },
   extension_version: { scope: 'global' },

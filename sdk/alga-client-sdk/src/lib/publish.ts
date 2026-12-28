@@ -12,6 +12,8 @@ export interface PublishExtensionOptions {
   tenantId: string;
   /** Base URL of AlgaPSA server (default: http://localhost:3000) */
   baseUrl?: string;
+  /** The detached Ed25519 signature, encoded as base64. */
+  signature?: string;
   /** Whether to install after publishing (default: true) */
   install?: boolean;
   /** Force overwrite of existing bundle file when packing */
@@ -57,6 +59,7 @@ async function readErrorPayload(res: Response): Promise<{ message?: string; code
       code:
         (typeof parsed?.error?.code === 'string' && parsed.error.code) ||
         (typeof parsed?.code === 'string' && parsed.code) ||
+        (typeof parsed?.code === 'string' && parsed.code) ||
         undefined,
       raw: text,
     };
@@ -81,6 +84,7 @@ export async function publishExtension(options: PublishExtensionOptions): Promis
     tenantId,
     baseUrl,
     install = true,
+    signature,
     force = false,
     fetchImpl,
     timeoutMs,
@@ -104,27 +108,14 @@ export async function publishExtension(options: PublishExtensionOptions): Promis
     // Determine if projectPath is a bundle or a project directory
     const resolved = resolve(projectPath);
     let bundlePath: string;
-    let manifestPath: string;
-
     if (resolved.endsWith('.tar.zst') || resolved.endsWith('.zst')) {
-      // It's a bundle file
       bundlePath = resolved;
-      // Try to find manifest.json in same directory
-      const dir = resolve(bundlePath, '..');
-      manifestPath = resolve(dir, 'manifest.json');
       logger.info(`Using existing bundle: ${bundlePath}`);
     } else {
-      // It's a project directory - pack it
       logger.info(`Packing extension from: ${resolved}`);
       bundlePath = await packProject({ projectPath: resolved, force, logger });
-      manifestPath = resolve(resolved, 'manifest.json');
       logger.info(`✓ Bundle created: ${bundlePath}`);
     }
-
-    // Read manifest
-    const manifestContent = readFileSync(manifestPath, 'utf8');
-    const manifest = JSON.parse(manifestContent);
-    logger.info(`Extension: ${manifest.publisher || 'local-dev'}/${manifest.name} v${manifest.version}`);
 
     // Read bundle and compute hash
     const bundleData = readFileSync(bundlePath);
@@ -142,9 +133,7 @@ export async function publishExtension(options: PublishExtensionOptions): Promis
       method: 'POST',
       headers: {
         'Content-Type': 'application/octet-stream',
-        'x-alga-admin': 'true', // For local dev
         'x-api-key': apiKey,
-        'x-tenant-id': tenantId,
       },
       body: bundleData,
       signal: controller?.signal,
@@ -156,8 +145,9 @@ export async function publishExtension(options: PublishExtensionOptions): Promis
     }
 
     const uploadResult = await uploadRes.json() as any;
-    const stagingKey = uploadResult.upload?.key;
-    logger.info(`✓ Uploaded to staging: ${stagingKey}`);
+    const stagingId = uploadResult.upload?.stagingId;
+    if (typeof stagingId !== 'string' || !stagingId) throw new Error('Upload did not return a staging ID');
+    logger.info('✓ Uploaded to staging');
 
     // Step 2: Finalize bundle
     logger.info('Finalizing bundle...');
@@ -166,15 +156,13 @@ export async function publishExtension(options: PublishExtensionOptions): Promis
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-alga-admin': 'true', // For local dev
         'x-api-key': apiKey,
-        'x-tenant-id': tenantId,
       },
       body: JSON.stringify({
-        key: stagingKey,
+        stagingId,
         declaredHash: bundleHash,
         size: bundleSize,
-        manifestJson: manifestContent,
+        ...(signature ? { signature: { algorithm: 'ed25519', text: signature } } : {}),
       }),
       signal: controller?.signal,
     });
@@ -189,6 +177,7 @@ export async function publishExtension(options: PublishExtensionOptions): Promis
     const finalizeResult = await finalizeRes.json() as any;
     const registryId = finalizeResult.extension?.id;
     const versionId = finalizeResult.version?.id;
+    const publishedVersion = finalizeResult.version?.version;
     const contentHash = finalizeResult.contentHash;
 
     logger.info(`✓ Extension registered:`);
@@ -210,7 +199,7 @@ export async function publishExtension(options: PublishExtensionOptions): Promis
         },
         body: JSON.stringify({
           registryId,
-          version: manifest.version,
+          version: publishedVersion,
         }),
         signal: controller?.signal,
       });

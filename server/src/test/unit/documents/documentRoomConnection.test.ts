@@ -49,7 +49,7 @@ describe('document room credential renewal lifecycle', () => {
       try {
         await connection.ready;
         assert.equal(connected, true);
-        assert.equal(provider.configuration.token, 'consumer-credential');
+        assert.equal(await provider.configuration.token(), 'consumer-credential');
         assert.equal(provider.configuration.preserveConnection, false);
         assert.equal(provider.listenerCount('authenticationFailed'), 1);
       } finally {
@@ -57,6 +57,22 @@ describe('document room credential renewal lifecycle', () => {
       }
       assert.equal(provider.listenerCount('authenticationFailed'), 0);
     `], { cwd: __dirname, timeout: 10_000, stdio: 'pipe' });
+  });
+
+  it('provides a cached protocol token on reconnect and refreshes before expiry', async () => {
+    vi.useFakeTimers();
+    const provider = createProvider();
+    const issue = vi.fn(async () => ({ ...credential(), token: crypto.randomUUID() }));
+    const connection = startDocumentRoomConnection(provider, issue, vi.fn());
+    await connection.ready;
+    const getToken = provider.configuration.token as () => Promise<string>;
+    const first = await getToken();
+    expect(await getToken()).toBe(first);
+    expect(issue).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(48_000);
+    expect(await getToken()).not.toBe(first);
+    expect(issue).toHaveBeenCalledTimes(2);
+    connection.stop();
   });
 
   it('bounds transient renewal retries and reports an actionable exhausted state', async () => {
@@ -138,7 +154,7 @@ describe('document room credential renewal lifecycle', () => {
     resolveCredential(credential());
     await connection.ready;
 
-    expect(provider.setConfiguration).toHaveBeenCalledTimes(1);
+    expect(provider.setConfiguration).toHaveBeenCalledTimes(2);
     expect(provider.setConfiguration).toHaveBeenCalledWith({ preserveConnection: false });
     expect(provider.connect).not.toHaveBeenCalled();
   });
@@ -148,8 +164,7 @@ describe('document room credential renewal lifecycle', () => {
     const provider = createProvider();
     provider.connect = vi.fn(() => new Promise<void>(resolve => { resolveConnect = resolve; }));
     const connection = startDocumentRoomConnection(provider, async () => credential(), vi.fn());
-    await Promise.resolve();
-    await Promise.resolve();
+    await vi.waitFor(() => expect(provider.connect).toHaveBeenCalledOnce());
 
     connection.stop();
     resolveConnect();

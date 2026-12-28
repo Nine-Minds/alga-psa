@@ -10,7 +10,7 @@ export function parseDocumentRoom(roomName) {
     return null;
   }
   const [, tenantId, documentId] = parts;
-  if (!tenantId || !documentId) {
+  if (!UUID.test(tenantId) || !UUID.test(documentId)) {
     return null;
   }
   return { tenantId, documentId };
@@ -34,20 +34,7 @@ export function parseTicketRoom(roomName) {
   return { tenantId, ticketId };
 }
 
-export function getTenantFromRequest(request) {
-  if (!request?.url) {
-    return null;
-  }
-  try {
-    const url = new URL(request.url, 'http://localhost');
-    return url.searchParams.get('tenantId');
-  } catch (error) {
-    console.error('[Hocuspocus] Failed to parse request URL for tenant validation:', error);
-    return null;
-  }
-}
-
-export function validateDocumentRoomToken(roomName, token) {
+export function validateDocumentRoomToken(roomName, token, now = Date.now(), expectedWriterId) {
   const parsedRoom = parseDocumentRoom(roomName);
   if (!parsedRoom) throw new Error('Invalid document room');
   if (!token) throw new Error('Document validation failed: missing token');
@@ -56,12 +43,17 @@ export function validateDocumentRoomToken(roomName, token) {
   try {
     claims = jwt.verify(token, getHocuspocusJwtSecret(), {
       algorithms: ['HS256'], audience: 'document-room', issuer: 'alga-psa',
+      clockTimestamp: Math.floor(now / 1000),
     });
   } catch (error) {
     throw new Error(`Document validation failed: ${error instanceof Error ? error.message : 'invalid token'}`);
   }
   if (claims?.scope !== 'document-room' || claims.tenantId !== parsedRoom.tenantId ||
-      claims.documentId !== parsedRoom.documentId || typeof claims.userId !== 'string' || !claims.userId) {
+      claims.documentId !== parsedRoom.documentId || typeof claims.userId !== 'string' || !UUID.test(claims.userId) ||
+      (expectedWriterId !== undefined && claims.userId !== expectedWriterId) ||
+      typeof claims.jti !== 'string' || !UUID.test(claims.jti) ||
+      claims.aud !== 'document-room' || !Number.isSafeInteger(claims.iat) || !Number.isSafeInteger(claims.exp) ||
+      claims.exp <= claims.iat || claims.exp - claims.iat > 300 || claims.iat > Math.floor(now / 1000) + 5) {
     throw new Error('Document validation failed: room or token scope mismatch');
   }
   return {
@@ -72,109 +64,102 @@ export function validateDocumentRoomToken(roomName, token) {
   };
 }
 
-/**
- * The single room gate. Synchronous for every room type except the legacy
- * `notifications:` room, whose session check is asynchronous; callers await it.
- */
+const roomValidators = new Map([
+  ['document', validateDocumentAdmission],
+  ['ticket', validateTicketAdmission],
+  ['tenant', validateTicketChangesAdmission],
+  ['notification-signals', validateNotificationSignalRoom],
+  // LEVERAGE: friction legacy-notification-room-window — remove this entry alongside the rollout flag.
+  ['notifications', validateLegacyNotificationRoom],
+]);
+
+/** Pending document admission grants no access before protocol authentication. */
 export function validateDocumentRoomAccess(roomName, request, options) {
-  // LEVERAGE: friction legacy-notification-room-window — the only reason the old
-  // Yjs relay survives; delete this branch, the flag and the relay together when
-  // the rollout window closes.
-  if (roomName?.startsWith('notifications:')) {
-    return validateLegacyNotificationRoom(roomName, request, options);
-  }
-  if (roomName?.startsWith('notification-signals:')) {
-    return validateNotificationSignalRoom(roomName, request, options);
-  }
-  if (roomName?.startsWith('tenant:') && roomName.endsWith(':ticket-changes')) {
-    const parts = roomName.split(':');
-    if (parts.length !== 3 || !UUID.test(parts[1])) throw new Error('Invalid ticket change room');
-    // Hocuspocus sends provider tokens in an authentication protocol message;
-    // they are not part of the WebSocket upgrade URL.
-    const token = options?.token;
-    if (!token) throw new Error('Ticket change validation failed: missing token');
-    let claims;
-    try {
-      claims = jwt.verify(token, getHocuspocusJwtSecret(), { algorithms: ['HS256'], audience: TICKET_CHANGES, ignoreExpiration: true });
-    } catch (error) { throw new Error(`Ticket change validation failed: ${error instanceof Error ? error.message : 'invalid token'}`); }
-    const now = Math.floor((options?.now ?? Date.now()) / 1000);
-    if (claims?.scope !== TICKET_CHANGES || claims.tenantId !== parts[1] || typeof claims.userId !== 'string' || !UUID.test(claims.userId) ||
-      typeof claims.sessionId !== 'string' || !UUID.test(claims.sessionId) || !Number.isSafeInteger(claims.exp) ||
-      !Number.isSafeInteger(claims.iat) || claims.exp <= claims.iat || claims.exp - claims.iat > MAX_SIGNAL_TTL_SECONDS ||
-      claims.iat > now + SIGNAL_CLOCK_TOLERANCE_SECONDS || claims.exp < now - SIGNAL_CLOCK_TOLERANCE_SECONDS) {
-      throw new Error('Ticket change validation failed: room or token scope mismatch');
-    }
-    return { status: 'ok', tenantId: parts[1], userId: claims.userId, sessionId: claims.sessionId, expiresAt: claims.exp * 1000 };
-  }
+  const prefix = typeof roomName === 'string' ? roomName.split(':', 1)[0] : undefined;
+  const validate = roomValidators.get(prefix);
+  if (!validate) throw new Error('Unrecognized room');
+  return validate(roomName, request, options);
+}
 
+function validateTicketChangesAdmission(roomName, _request, options) {
+  const parts = roomName.split(':');
+  if (parts.length !== 3 || parts[2] !== TICKET_CHANGES || !UUID.test(parts[1])) throw new Error('Invalid ticket change room');
+  // Hocuspocus sends provider tokens in an authentication protocol message;
+  // they are not part of the WebSocket upgrade URL.
+  const token = options?.token;
+  if (!token) throw new Error('Ticket change validation failed: missing token');
+  let claims;
+  try {
+    claims = jwt.verify(token, getHocuspocusJwtSecret(), { algorithms: ['HS256'], audience: TICKET_CHANGES, ignoreExpiration: true });
+  } catch (error) { throw new Error(`Ticket change validation failed: ${error instanceof Error ? error.message : 'invalid token'}`); }
+  const now = Math.floor((options?.now ?? Date.now()) / 1000);
+  if (claims?.scope !== TICKET_CHANGES || claims.tenantId !== parts[1] || typeof claims.userId !== 'string' || !UUID.test(claims.userId) ||
+    typeof claims.sessionId !== 'string' || !UUID.test(claims.sessionId) || !Number.isSafeInteger(claims.exp) ||
+    !Number.isSafeInteger(claims.iat) || claims.exp <= claims.iat || claims.exp - claims.iat > MAX_SIGNAL_TTL_SECONDS ||
+    claims.iat > now + SIGNAL_CLOCK_TOLERANCE_SECONDS || claims.exp < now - SIGNAL_CLOCK_TOLERANCE_SECONDS) {
+    throw new Error('Ticket change validation failed: room or token scope mismatch');
+  }
+  return { status: 'ok', tenantId: parts[1], userId: claims.userId, sessionId: claims.sessionId, expiresAt: claims.exp * 1000 };
+}
+
+function validateTicketAdmission(roomName, request) {
   const parsedTicketRoom = parseTicketRoom(roomName);
-  if (parsedTicketRoom) {
-    if (!request?.url) {
-      throw new Error('Ticket validation failed: missing request URL');
-    }
+  if (!parsedTicketRoom) throw new Error('Invalid ticket room');
 
-    let token = null;
-    try {
-      const url = new URL(request.url, 'http://localhost');
-      token = url.searchParams.get('token');
-    } catch (error) {
-      console.error('[Hocuspocus] Failed to parse request URL for ticket validation:', error);
-      throw new Error('Ticket validation failed: invalid request URL');
-    }
-
-    if (!token) {
-      throw new Error('Ticket validation failed: missing token');
-    }
-
-    let claims;
-    try {
-      claims = jwt.verify(token, getHocuspocusJwtSecret());
-    } catch (error) {
-      throw new Error(`Ticket validation failed: ${error instanceof Error ? error.message : 'invalid token'}`);
-    }
-
-    if (claims?.tenantId !== parsedTicketRoom.tenantId) {
-      throw new Error('Ticket validation failed: room tenant mismatch');
-    }
-
-    if (claims?.ticketId !== parsedTicketRoom.ticketId) {
-      throw new Error('Ticket validation failed: room ticket mismatch');
-    }
-
-    if (typeof claims.userId !== 'string' || !claims.userId) {
-      throw new Error('Ticket validation failed: missing user');
-    }
-
-    return {
-      status: 'ok',
-      tenantId: parsedTicketRoom.tenantId,
-      ticketId: parsedTicketRoom.ticketId,
-      userId: claims.userId,
-    };
+  if (!request?.url) {
+    throw new Error('Ticket validation failed: missing request URL');
   }
 
+  let token = null;
+  try {
+    const url = new URL(request.url, 'http://localhost');
+    token = url.searchParams.get('token');
+  } catch (error) {
+    console.error('[Hocuspocus] Failed to parse request URL for ticket validation:', error);
+    throw new Error('Ticket validation failed: invalid request URL');
+  }
+
+  if (!token) {
+    throw new Error('Ticket validation failed: missing token');
+  }
+
+  let claims;
+  try {
+    claims = jwt.verify(token, getHocuspocusJwtSecret());
+  } catch (error) {
+    throw new Error(`Ticket validation failed: ${error instanceof Error ? error.message : 'invalid token'}`);
+  }
+
+  if (claims?.tenantId !== parsedTicketRoom.tenantId) {
+    throw new Error('Ticket validation failed: room tenant mismatch');
+  }
+
+  if (claims?.ticketId !== parsedTicketRoom.ticketId) {
+    throw new Error('Ticket validation failed: room ticket mismatch');
+  }
+
+  if (typeof claims.userId !== 'string' || !claims.userId) {
+    throw new Error('Ticket validation failed: missing user');
+  }
+
+  return {
+    status: 'ok',
+    tenantId: parsedTicketRoom.tenantId,
+    ticketId: parsedTicketRoom.ticketId,
+    userId: claims.userId,
+  };
+}
+
+function validateDocumentAdmission(roomName, _request, options) {
   const parsedRoom = parseDocumentRoom(roomName);
-  if (!parsedRoom) {
-    return { status: 'bypass', reason: 'non-document' };
-  }
-
-  const tenantFromRequest = getTenantFromRequest(request);
-  if (!tenantFromRequest) {
-    throw new Error('Tenant validation failed: missing tenantId');
-  }
-
-  if (tenantFromRequest !== parsedRoom.tenantId) {
-    throw new Error('Tenant validation failed: room tenant mismatch');
-  }
-
-  const token = options?.credential || getRequestToken(request);
-  // Hocuspocus invokes onConnect on the initial socket message before its
-  // required authentication message. This only validates URL tenancy; the
-  // subsequent onAuthenticate hook must validate the signed room credential.
+  if (!parsedRoom) throw new Error('Invalid document room');
+  // The protocol token arrives after onConnect. Pending sockets do not get
+  // document access until the authentication hook approves the writer.
+  const token = options?.credential;
   if (!token && options?.allowPendingAuthentication) {
     return { status: 'pending-authentication', tenantId: parsedRoom.tenantId };
   }
-  const claims = validateDocumentRoomToken(roomName, token);
+  const claims = validateDocumentRoomToken(roomName, token, options?.now);
   return {
     ...claims,
     credential: token,
@@ -188,10 +173,6 @@ const TICKET_CHANGES = 'ticket-changes';
 export const MAX_SIGNAL_TTL_SECONDS = 300;
 /** Leeway for the two comparisons that cross a clock boundary (iat, exp). */
 export const SIGNAL_CLOCK_TOLERANCE_SECONDS = 60;
-
-// LEVERAGE: pattern hocuspocus-room-validation — ticket and signal validators now
-// repeat "parse room -> take ?token= -> verify -> compare claims to room segments";
-// one table-driven validator is the shape.
 
 function parseNotificationRoom(roomName, prefix) {
   const parts = typeof roomName === 'string' ? roomName.split(':') : [];

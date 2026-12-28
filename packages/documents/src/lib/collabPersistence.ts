@@ -7,10 +7,13 @@ import { isDocumentFieldRedacted } from '@shared/lib/documentAuthorization';
 import { getAuthorizedDocumentById } from '../actions/documentActions';
 import { CacheFactory } from '../cache/CacheFactory';
 
+const MAX_DOCUMENT_BYTES = 8 * 1024 * 1024;
+
 export interface PersistCollabResult {
   success: boolean;
   message?: string;
   permissionDenied?: boolean;
+  tooLarge?: boolean;
 }
 
 type RoomAuthorization = { allowed: true; user: IUser } | { allowed: false; message: string };
@@ -47,8 +50,8 @@ async function authorizeWriterInTransaction(
     return { allowed: false, message: 'Permission denied: Cannot update documents' };
   }
 
-  const authorizedDocument = await getAuthorizedDocumentById(trx, tenant, user, documentId);
-  if (!authorizedDocument) {
+  const authorizedDocument = await getAuthorizedDocumentById(trx, tenant, user, documentId, 'update');
+  if (!authorizedDocument || (user.user_type === 'client' && !authorizedDocument.is_client_visible)) {
     return { allowed: false, message: 'Permission denied: Cannot update documents' };
   }
   if (isDocumentFieldRedacted(authorizedDocument, 'content')) {
@@ -87,13 +90,17 @@ export async function persistCollabSnapshot(
         return { success: false, permissionDenied: true, message: authorization.message };
       }
 
+      const serialized = JSON.stringify(json);
+      if (Buffer.byteLength(serialized) > MAX_DOCUMENT_BYTES) {
+        return { success: false, tooLarge: true, message: 'Document too large' };
+      }
       const scoped = tenantDb(trx, tenant);
       const existing = await scoped.table('document_block_content').where({ document_id: documentId }).first();
       if (!existing) return { success: false, message: 'Document content not found.' };
 
       const [updated] = await scoped.table('document_block_content')
         .where({ document_id: documentId })
-        .update({ block_data: JSON.stringify(json), updated_at: trx.fn.now() })
+        .update({ block_data: serialized, updated_at: trx.fn.now() })
         .returning(['content_id']);
       await scoped.table('documents').where({ document_id: documentId }).update({
         updated_at: trx.fn.now(), edited_by: authorization.user.user_id,

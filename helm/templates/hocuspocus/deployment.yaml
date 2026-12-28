@@ -165,6 +165,8 @@ spec:
                 name: "{{include "sebastian.fullname" .}}-secrets"
                 key: AI_DOCUMENT_API_KEY
           # ----------- Collaborative Doc Persistence ----------------
+          - name: NODE_ENV
+            value: production
           - name: COLLAB_PERSIST_API_URL
             value: "https://{{ .Values.host }}/api/internal/collab/persist"
           - name: TICKET_LIST_CHANGE_AUTHORIZATION_URL

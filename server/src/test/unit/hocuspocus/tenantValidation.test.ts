@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import {
   parseTicketRoom,
   validateDocumentRoomAccess,
+  validateDocumentRoomToken,
 } from '../../../../../hocuspocus/tenantValidation.js';
 
 describe('ticket room validation', () => {
@@ -114,35 +116,40 @@ describe('ticket room validation', () => {
     ).rejects.toThrow('Legacy notification rooms');
   });
 
-  it('T017: document room validation still uses tenantId from the request query', () => {
-    const token = jwt.sign({
-      scope: 'document-room', tenantId: 'tenant-1', documentId: 'doc-1', userId: 'user-1',
-    }, 'tenant-validation-secret', { algorithm: 'HS256', audience: 'document-room', issuer: 'alga-psa', expiresIn: '2m' });
-    expect(
-      validateDocumentRoomAccess(
-        'document:tenant-1:doc-1',
-        new Request(`http://localhost/hocuspocus?tenantId=tenant-1&token=${token}`)
-      )
-    ).toMatchObject({ status: 'ok', tenantId: 'tenant-1', documentId: 'doc-1', userId: 'user-1', credential: token });
+  it('accepts only a room-bound protocol token and disregards the tenant query', () => {
+    const tenantId = randomUUID(), documentId = randomUUID(), userId = randomUUID();
+    const room = `document:${tenantId}:${documentId}`;
+    const token = jwt.sign({ scope: 'document-room', tenantId, documentId, userId }, 'tenant-validation-secret', {
+      algorithm: 'HS256', audience: 'document-room', issuer: 'alga-psa', expiresIn: 300, jwtid: randomUUID(),
+    });
+    const request = new Request(`http://localhost/hocuspocus?tenantId=${randomUUID()}&token=${token}`);
+    expect(() => validateDocumentRoomAccess(room, request)).toThrow('missing token');
+    expect(validateDocumentRoomAccess(room, request, { credential: token }))
+      .toMatchObject({ status: 'ok', tenantId, documentId, userId, credential: token });
+    expect(() => validateDocumentRoomToken(room, token, Date.now(), randomUUID())).toThrow('scope mismatch');
+    expect(() => validateDocumentRoomAccess('unknown:room', request)).toThrow('Unrecognized room');
   });
 
-  it('refuses tokenless, forged, expired, and document-mismatched document room credentials', () => {
-    const sign = (claims: Record<string, unknown>, secret = 'tenant-validation-secret') => jwt.sign({
-      scope: 'document-room', tenantId: 'tenant-1', documentId: 'doc-1', userId: 'user-1', ...claims,
-    }, secret, { algorithm: 'HS256', audience: 'document-room', issuer: 'alga-psa', expiresIn: '2m' });
-    const room = 'document:tenant-1:doc-1';
-    expect(() => validateDocumentRoomAccess(room, new Request('http://localhost/hocuspocus?tenantId=tenant-1')))
-      .toThrow('missing token');
-    expect(() => validateDocumentRoomAccess(room, new Request(`http://localhost/hocuspocus?tenantId=tenant-1&token=${sign({}, 'wrong')}`)))
+  it.each([
+    ['wrong secret', {}, {}, 'wrong-secret'],
+    ['wrong algorithm', {}, { algorithm: 'HS512' }],
+    ['wrong audience', {}, { audience: 'ticket-room' }],
+    ['wrong scope', { scope: 'other-room' }, {}],
+    ['wrong tenant', { tenantId: randomUUID() }, {}],
+    ['wrong document', { documentId: randomUUID() }, {}],
+    ['no user', { userId: undefined }, {}],
+    ['empty user', { userId: '' }, {}],
+    ['malformed user', { userId: 'user-id' }, {}],
+    ['expired', {}, { expiresIn: -1 }],
+    ['overlong', {}, { expiresIn: 301 }],
+  ] as const)('rejects a document credential with %s', (_, data, opts, secret) => {
+    const tenantId = randomUUID(), documentId = randomUUID(), userId = randomUUID();
+    const token = jwt.sign({ scope: 'document-room', tenantId, documentId, userId, ...data },
+      secret ?? 'tenant-validation-secret', {
+        algorithm: 'HS256', audience: 'document-room', issuer: 'alga-psa', expiresIn: 300, jwtid: randomUUID(), ...opts,
+      });
+    expect(() => validateDocumentRoomAccess(`document:${tenantId}:${documentId}`, undefined, { credential: token }))
       .toThrow('Document validation failed');
-    const expired = jwt.sign({ scope: 'document-room', tenantId: 'tenant-1', documentId: 'doc-1', userId: 'user-1' },
-      'tenant-validation-secret', { algorithm: 'HS256', audience: 'document-room', issuer: 'alga-psa', expiresIn: -1 });
-    expect(() => validateDocumentRoomAccess(room, new Request(`http://localhost/hocuspocus?tenantId=tenant-1&token=${expired}`)))
-      .toThrow('expired');
-    expect(() => validateDocumentRoomAccess(room, new Request(`http://localhost/hocuspocus?tenantId=tenant-1&token=${sign({ documentId: 'other-doc' })}`)))
-      .toThrow('scope mismatch');
-    expect(() => validateDocumentRoomAccess('document:tenant-2:doc-1', new Request(`http://localhost/hocuspocus?tenantId=tenant-2&token=${sign({ tenantId: 'tenant-1' })}`)))
-      .toThrow('scope mismatch');
   });
 
   it('T021: handshake validation rejects a ticket room when the token targets another tenant', () => {

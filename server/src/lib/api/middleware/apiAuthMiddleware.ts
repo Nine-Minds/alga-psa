@@ -26,6 +26,7 @@ import { enforceApiRateLimit } from '../rateLimit/enforce';
 
 export interface AuthenticateApiKeyRequestOptions {
   allowBearerToken?: boolean;
+  deriveTenantFromKey?: boolean;
 }
 
 function extractApiKeyFromRequest(
@@ -59,7 +60,7 @@ export async function authenticateApiKeyRequest(
     throw new UnauthorizedError('API key required');
   }
 
-  let tenantId = req.headers.get('x-tenant-id');
+  let tenantId = options.deriveTenantFromKey ? null : req.headers.get('x-tenant-id');
   let keyRecord;
 
   if (tenantId) {
@@ -96,11 +97,12 @@ export async function authenticateApiKeyRequest(
  * Enhanced authentication middleware that properly handles API key auth
  */
 export async function withApiKeyAuth(
-  handler: (req: ApiRequest) => Promise<NextResponse>
+  handler: (req: ApiRequest) => Promise<NextResponse>,
+  options?: AuthenticateApiKeyRequestOptions,
 ) {
   return async (req: NextRequest): Promise<NextResponse> => {
     try {
-      const apiRequest = await authenticateApiKeyRequest(req);
+      const apiRequest = await authenticateApiKeyRequest(req, options);
 
       const productCode = await getTenantProduct(apiRequest.context!.tenant);
       const pathname = new URL(req.url).pathname;

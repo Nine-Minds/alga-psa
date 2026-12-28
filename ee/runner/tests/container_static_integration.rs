@@ -16,8 +16,10 @@ use tokio::time::sleep;
 use tower_http::services::ServeDir;
 use zstd::stream::encode_all as zstd_encode_all;
 
-const TENANT_ID: &str = "tenant-a";
-const EXTENSION_ID: &str = "demo-ext";
+const TENANT_ID: &str = "00000000-0000-4000-8000-000000000021";
+const EXTENSION_ID: &str = "00000000-0000-4000-8000-000000000022";
+const INSTALL_ID: &str = "00000000-0000-4000-8000-000000000023";
+const VERSION_ID: &str = "00000000-0000-4000-8000-000000000024";
 const DYNAMIC_COMPONENT_WASM: &[u8] = include_bytes!("fixtures/dynamic_component/component.wasm");
 
 fn verbose_enabled() -> bool {
@@ -95,12 +97,14 @@ async fn runner_container_serves_static_bundle() -> anyhow::Result<()> {
     let container_name = format!("alga-runner-container-{}", unique_suffix());
     let mut container_guard = None;
 
+    let runner_token = format!("fixture-{}", rand::random::<u128>());
     let run_output = docker_run(
         &image_tag,
         &container_name,
         host_port,
         bundle_port,
         &bundle_hash,
+        &runner_token,
     )
     .await?;
     container_guard = Some(ContainerGuard::new(&container_name));
@@ -163,12 +167,14 @@ async fn runner_container_executes_dynamic_component() -> anyhow::Result<()> {
     let container_name = format!("alga-runner-container-{}", unique_suffix());
     let mut container_guard = None;
 
+    let runner_token = format!("fixture-{}", rand::random::<u128>());
     let run_output = docker_run(
         &image_tag,
         &container_name,
         host_port,
         bundle_port,
         &wasm_hash,
+        &runner_token,
     )
     .await?;
     container_guard = Some(ContainerGuard::new(&container_name));
@@ -182,7 +188,7 @@ async fn runner_container_executes_dynamic_component() -> anyhow::Result<()> {
     log("dynamic component health ready");
 
     log("verifying dynamic component execution");
-    if let Err(err) = verify_dynamic_execution(host_port, &wasm_hash).await {
+    if let Err(err) = verify_dynamic_execution(host_port, &wasm_hash, &runner_token).await {
         log_always(&format!(
             "dynamic component execution failed: {err:?}; dumping container logs"
         ));
@@ -264,10 +270,12 @@ async fn docker_run(
     host_port: u16,
     bundle_port: u16,
     bundle_hash: &str,
+    runner_token: &str,
 ) -> anyhow::Result<String> {
     let bundle_base = format!("http://host.docker.internal:{bundle_port}/");
     let mut cmd = Command::new("docker");
-    cmd.arg("run")
+    cmd.env("RUNNER_SERVICE_TOKEN", runner_token)
+        .arg("run")
         .arg("-d")
         .arg("--rm")
         .arg("--name")
@@ -281,9 +289,9 @@ async fn docker_run(
         .arg("-e")
         .arg("ALGA_AUTH_KEY=test-key")
         .arg("-e")
-        .arg("EXT_STATIC_STRICT_VALIDATION=false")
+        .arg("RUNNER_SERVICE_TOKEN")
         .arg("-e")
-        .arg("REGISTRY_BASE_URL=http://localhost:9001")
+        .arg(format!("REGISTRY_BASE_URL={bundle_base}"))
         .arg("-e")
         .arg(format!(
             "RUST_LOG={}",
@@ -395,7 +403,11 @@ async fn verify_static_response(
     Ok(())
 }
 
-async fn verify_dynamic_execution(port: u16, wasm_hash: &str) -> anyhow::Result<()> {
+async fn verify_dynamic_execution(
+    port: u16,
+    wasm_hash: &str,
+    runner_token: &str,
+) -> anyhow::Result<()> {
     // Give the runner ample time to compile the wasm component on the first request.
     let client = Client::builder().timeout(Duration::from_secs(20)).build()?;
     let url = format!("http://127.0.0.1:{}/v1/execute", port);
@@ -409,6 +421,8 @@ async fn verify_dynamic_execution(port: u16, wasm_hash: &str) -> anyhow::Result<
             "request_id": "container-dynamic",
             "tenant_id": TENANT_ID,
             "extension_id": EXTENSION_ID,
+            "install_id": INSTALL_ID,
+            "version_id": VERSION_ID,
             "content_hash": format!("sha256:{}", wasm_hash),
             "config": {}
         },
@@ -437,6 +451,7 @@ async fn verify_dynamic_execution(port: u16, wasm_hash: &str) -> anyhow::Result<
     let resp = client
         .post(url)
         .header("x-request-id", "container-dynamic-test")
+        .header("x-runner-service-token", runner_token)
         .header("x-alga-tenant", TENANT_ID)
         .header("x-alga-extension", EXTENSION_ID)
         .json(&request_json)
@@ -653,8 +668,27 @@ async fn start_bundle_server(root: PathBuf) -> anyhow::Result<(JoinHandle<()>, u
         "start_bundle_server binding with root {}",
         root.display()
     ));
-    let service = ServeDir::new(root);
-    let app = Router::new().nest_service("/", service);
+    let service = ServeDir::new(&root);
+    let bundle_hash = std::fs::read_dir(root.join(format!(
+        "tenants/{TENANT_ID}/extensions/{EXTENSION_ID}/sha256"
+    )))?;
+    let bundle_hash = bundle_hash
+        .filter_map(Result::ok)
+        .next()
+        .expect("fixture bundle")
+        .file_name();
+    let content_hash = format!("sha256:{}", bundle_hash.to_string_lossy());
+    let app = Router::new()
+        .route("/api/installs/validate", axum::routing::get(|| async { axum::Json(json!({ "ok": true, "valid": true })) }))
+        .route("/api/internal/ext-runner/install-config", axum::routing::post(move || {
+            let content_hash = content_hash.clone();
+            async move { axum::Json(json!({
+                "tenantId": TENANT_ID, "registryId": EXTENSION_ID, "installId": INSTALL_ID, "versionId": VERSION_ID,
+                "contentHash": content_hash, "providers": ["cap:context.read", "cap:log.emit"],
+                "config": {}, "limits": {"timeout_ms":30000, "memory_mb":256}
+            })) }
+        }))
+        .fallback_service(service);
     // Bind to 0.0.0.0 so that the dockerized runner can reach the bundle server
     // via host.docker.internal. Binding to 127.0.0.1 would confine the listener
     // to loopback only, causing connection refusals from the container.

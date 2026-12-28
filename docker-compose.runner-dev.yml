@@ -10,12 +10,24 @@ services:
     container_name: ${APP_NAME:-alga}_extension_runner
     env_file:
       - .env.runner
+    environment:
+      ALGA_AUTH_KEY_FILE: /run/secrets/alga_auth_key
+      RUNNER_SERVICE_TOKEN_FILE: /run/secrets/runner_service_token
+    secrets:
+      - alga_auth_key
+      - runner_service_token
     ports:
       - "${RUNNER_DOCKER_PORT:-8085}:8080"
     volumes:
       - ./tmp-ext:/app/tmp-ext:rw
     networks:
       - runner-dev
+
+secrets:
+  alga_auth_key:
+    file: ./secrets/alga_auth_key
+  runner_service_token:
+    file: ./secrets/runner_service_token
 
 networks:
   runner-dev:

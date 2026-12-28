@@ -1,3 +1,4 @@
+import { getHocuspocusJwtSecret } from './hocuspocusJwtSecret.js'
 import { Server } from '@hocuspocus/server'
 import { Redis } from '@hocuspocus/extension-redis'
 import { Logger } from '@hocuspocus/extension-logger'
@@ -21,11 +22,18 @@ function getEnvOrFail(key, fallbackValue = null) {
     return value || fallbackValue;
 }
 
+const persistApiKey = getEnvOrFail('COLLAB_PERSIST_API_KEY')?.trim()
+if (process.env.NODE_ENV === 'production' && (!persistApiKey || persistApiKey === 'alga-collab-persist-dev' || persistApiKey.startsWith('local-'))) {
+    throw new Error('A private COLLAB_PERSIST_API_KEY is required')
+}
+getHocuspocusJwtSecret()
+const redisPassword = getEnvOrFail('REDIS_PASSWORD') || undefined
+
 const persistenceApiUrl = process.env.COLLAB_PERSIST_API_URL || 'http://localhost:3000/api/internal/collab/persist'
 const persistenceExtension = new CollabPersistenceExtension({
     apiUrl: persistenceApiUrl,
     authorizationUrl: process.env.COLLAB_AUTHORIZE_API_URL || persistenceApiUrl.replace(/\/persist(?:\?.*)?$/, '/authorize'),
-    apiKey: process.env.COLLAB_PERSIST_API_KEY || '',
+    apiKey: persistApiKey || '',
 })
 
 const server = Server.configure({
@@ -42,7 +50,7 @@ const server = Server.configure({
             port: process.env.REDIS_PORT || 6379,
             options: {
                 username: process.env.REDIS_USERNAME || 'default',
-                password: getEnvOrFail('REDIS_PASSWORD', 'sebastian123')
+                password: redisPassword
             },
         }),
         persistenceExtension,
@@ -50,19 +58,19 @@ const server = Server.configure({
             redisHost: process.env.REDIS_HOST || 'localhost',
             redisPort: process.env.REDIS_PORT || 6379,
             redisUsername: process.env.REDIS_USERNAME || 'default',
-            redisPassword: getEnvOrFail('REDIS_PASSWORD', 'sebastian123'),
+            redisPassword: redisPassword,
             redisPrefix: process.env.REDIS_PREFIX || 'alga-psa:'
         }),
         new TicketUpdatesExtension({
             redisHost: process.env.REDIS_HOST || 'localhost',
             redisPort: process.env.REDIS_PORT || 6379,
             redisUsername: process.env.REDIS_USERNAME || 'default',
-            redisPassword: getEnvOrFail('REDIS_PASSWORD', 'sebastian123'),
+            redisPassword: redisPassword,
             redisPrefix: process.env.REDIS_PREFIX || 'alga-psa:',
             listChangeAuthorizationUrl: process.env.TICKET_LIST_CHANGE_AUTHORIZATION_URL ||
                 process.env.COLLAB_PERSIST_API_URL?.replace('/collab/persist', '/tickets/live-change') ||
                 'http://server:3000/api/internal/tickets/live-change',
-            listChangeApiKey: process.env.COLLAB_PERSIST_API_KEY || '',
+            listChangeApiKey: persistApiKey || '',
         }),
         new AiParticipantExtension({
             aiApiUrl: process.env.AI_DOCUMENT_API_URL || 'http://localhost:3000/api/v1/ai/document-assist',
@@ -85,7 +93,7 @@ const server = Server.configure({
     async onAuthenticate(data) {
         const { documentName, token } = data;
         if (parseDocumentRoom(documentName)) {
-            const admission = validateDocumentRoomToken(documentName, token)
+            const admission = validateDocumentRoomToken(documentName, token, Date.now(), data.context?.userId)
             if (!await persistenceExtension.authorizeWriter(documentName, token)) {
                 throw new Error('Document edit authorization denied')
             }

@@ -9,19 +9,11 @@ import type { Knex } from 'knex';
 import { createTenantKnex } from '@/lib/db';
 import { requireExtensionApiAccess } from '../_auth';
 
-function isAdmin(req: Request) {
-  const v = req.headers.get('x-alga-admin');
-  return typeof v === 'string' && v.toLowerCase() === 'true';
-}
-
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: Request) {
-  const auth = await requireExtensionApiAccess('read');
+export async function GET() {
+  const auth = await requireExtensionApiAccess('write');
   if (auth) return auth;
-  if (!isAdmin(req)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
 
   let db: Knex | null = null;
   try {

@@ -1,3 +1,4 @@
+import { getRunnerServiceToken } from '@shared/lib/serviceSecret';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -145,6 +146,7 @@ function ensureRunnerAuth(req: NextRequest): void {
   if (!isValidRunnerToken(
     req.headers.get('x-runner-auth'),
     process.env.RUNNER_STORAGE_API_TOKEN,
+    getRunnerServiceToken(),
     process.env.RUNNER_SERVICE_TOKEN,
   )) {
     throw new SchedulerApiError('UNAUTHORIZED', 'Invalid runner token');

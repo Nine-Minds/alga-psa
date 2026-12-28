@@ -2,7 +2,7 @@
 
 - Slug: `security-extension-platform-and-collab-boundaries`
 - Date: `2026-11-12`
-- Status: Draft
+- Status: Implementation draft. See [review and rollout](REVIEW.md) and [verification history](SCRATCHPAD.md).
 - Standards: `docs/AI_coding_standards.md`. Use existing shared helpers (session principal resolution, `hasPermission`, `assertRunnerAuth`, the Hocuspocus live-token pattern) rather than new near-duplicates.
 
 ## Summary
@@ -133,6 +133,7 @@ No new screens. Existing installer panel behavior is unchanged for authorized us
 
 - Single PR where feasible; if split, order: (1) bounded extractor + publisher gate + SDK/doc updates, (2) runner callers then runner enforcement, (3) debug stream, (4) iframe, (5) collab tokens + secrets. Each step is independently safe.
 - Migration: staging table only (if adopted). No data backfill.
+- Follow the [credential rotation and deployment sequence](REVIEW.md#rollout-and-rotation) before enabling the new runner and collaboration gates.
 
 ## Open Questions
 

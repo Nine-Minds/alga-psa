@@ -39,7 +39,7 @@ npm install -g @alga-psa/cli
 | `alga extension publish <dir>` | Build, pack, and publish to an Alga instance |
 | `alga extension install <id>` | Install an extension from the registry |
 | `alga extension uninstall <id>` | Uninstall an extension |
-| `alga sign <bundle>` | Sign a bundle with cosign, x509, or pgp |
+| `alga sign <bundle>` | Sign the bundle digest with an Ed25519 private key |
 
 ### SDK Packages
 

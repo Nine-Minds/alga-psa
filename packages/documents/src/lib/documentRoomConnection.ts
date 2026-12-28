@@ -61,6 +61,31 @@ export function startDocumentRoomConnection(
   provider.setConfiguration({ preserveConnection: false });
 
   let stopped = false;
+  let refreshAt = 0;
+  let cachedCredential: DocumentRoomCredential | undefined;
+  let pendingCredential: Promise<DocumentRoomCredential> | undefined;
+  const refreshCredential = () => {
+    pendingCredential ??= issueCredential().then(credential => {
+      cachedCredential = credential;
+      refreshAt = credential.expiresAt - Math.min(RENEWAL_LEAD_MS, Math.max(0, credential.expiresAt - Date.now()) / 5);
+      return credential;
+    }).finally(() => { pendingCredential = undefined; });
+    return pendingCredential;
+  };
+  provider.setConfiguration({
+    token: async () => {
+      try {
+        if (stopped) throw new Error('Document room connection stopped');
+        const credential = cachedCredential && refreshAt > Date.now()
+          ? cachedCredential : await refreshCredential();
+        return credential.token;
+      } catch (error) {
+        provider.disconnect();
+        finishWithFailure(error);
+        throw error;
+      }
+    },
+  });
   let renewalTimer: ReturnType<typeof setTimeout> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let resolveRetryWait: (() => void) | undefined;
@@ -111,10 +136,9 @@ export function startDocumentRoomConnection(
   const runConnection = async (retryIndex: number, initial: boolean): Promise<void> => {
     if (stopped) return;
     try {
-      const credential = await issueCredential();
+      const credential = await refreshCredential();
       if (stopped) return;
 
-      provider.setConfiguration({ token: credential.token });
       if (!initial) {
         await waitForSocketClose(provider, cancel => { cancelSocketWait = cancel; });
         cancelSocketWait = undefined;

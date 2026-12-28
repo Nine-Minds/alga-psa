@@ -1,122 +1,43 @@
-# Enterprise Build Workflow: pack → sign → publish
+# Publish an extension bundle
 
-This guide outlines the enterprise pipeline to build, package, sign, and publish extension bundles to S3-compatible storage (e.g., MinIO), and references related docs and APIs. Use the `alga` Client SDK CLI for packing, signing, and publishing.
+Use an active internal Alga PSA user with `extension:write`. The installer uses the signed-in user. The CLI uses that user's API key from `ALGA_API_KEY`. Publishing derives the tenant from the user associated with the session or key.
 
-References
-- Development Guide: [ee/docs/extension-system/development_guide.md](ee/docs/extension-system/development_guide.md:1)
-- Runner S3 Integration: [ee/docs/extension-system/runner-s3-integration.md](ee/docs/extension-system/runner-s3-integration.md:1)
-- Upload Proxy API (streaming, 200 MiB cap): [ee/server/src/app/api/ext-bundles/upload-proxy/route.ts](ee/server/src/app/api/ext-bundles/upload-proxy/route.ts:1)
-- Finalize API: [ee/server/src/app/api/ext-bundles/finalize/route.ts](ee/server/src/app/api/ext-bundles/finalize/route.ts:1)
+## Pack and publish
 
-## Objectives and Pipeline
+From a built extension project, run `alga pack --project .`. The bundle contains its `manifest.json`. Publish the resulting file with the CLI:
 
-The enterprise pipeline is responsible for taking a compiled extension, producing an integrity-verifiable bundle, optionally signing it, and publishing it to the canonical, immutable S3 location based on its content hash.
+```sh
+alga extension publish ./bundle.tar.zst --base-url "$ALGA_API_BASE_URL" --no-install
+```
 
-Stages:
-1) Build: Produce compiled assets (e.g., entry.wasm, UI assets, manifest.json) in a dist directory.
-2) Pack: Create bundle.tar.zst from the dist directory and compute sha256.
-3) Sign (optional): Produce a SIGNATURE file tied to the bundle with the chosen algorithm.
-4) Publish: Stream the bundle via upload‑proxy, then finalize with manifest/signature.
+To install immediately, omit `--no-install` and pass the tenant associated with the API key using `--tenant "$ALGA_TENANT_ID"`. The publisher receives a conflict when the same extension version already exists. Publish a new version or use a wildcard version such as `1.2.*`.
 
-Output:
-- S3 canonical objects are written to:
-  - sha256/<hash>/bundle.tar.zst
-  - sha256/<hash>/manifest.json
+The HTTP upload returns `upload.stagingId`. Finalize and abort accept a JSON object containing that ID. The same principal must complete or abort the upload within one hour. Upload again if the ID expires. Changing API keys is fine when the keys resolve to the same user.
 
-## Example Commands
+## Configure detached signing
 
-Install the CLI (local dev):
-- In the monorepo: `npm run build:sdk && npm -w sdk/alga-client-sdk link`
-- Then run: `alga --help`
+Set `SIGNING_TRUST_BUNDLE` on the app server to one or more concatenated PEM Ed25519 public keys in the SubjectPublicKeyInfo format. Keep the corresponding private key with the publisher. The CLI signs the raw 32-byte SHA-256 digest of the finished compressed bundle.
 
-Assumptions:
-- Your extension build outputs to ./my-extension/dist and includes manifest.json at that path.
-- You have Node 18+ available.
+```sh
+alga sign ./bundle.tar.zst --key ./ed25519-private-key.pem
+alga extension publish ./bundle.tar.zst --base-url "$ALGA_API_BASE_URL" \
+  --signature ./bundle.tar.zst.SIGNATURE --no-install
+```
 
-- Pack
-  alga pack ./my-extension/dist ./out/bundle.tar.zst
+Signing is required when trust anchors are configured. Repacking changes the digest and requires a new signature. The API reports `version.signatureStatus` as `unverified` when trust anchors are absent. The detached signature file is separate from the bundle.
 
-- Sign (optional; placeholder)
-  alga sign ./out/bundle.tar.zst --algorithm cosign
+## Configure storage and limits
 
-- Publish
-  alga publish --bundle ./out/bundle.tar.zst --manifest ./my-extension/dist/manifest.json --declared-hash <sha256>
+Configure the server's S3-compatible endpoint, region, credentials, and bundle bucket. For MinIO, enable path-style addressing where required. The server stores staged uploads at `tenants/<tenant>/_staging/<id>/bundle.tar.zst`. Published content lives at `tenants/<tenant>/extensions/<extension>/sha256/<hash>/bundle.tar.zst`, with a manifest copy alongside it.
 
-Notes:
-- The pack step writes a sidecar SHA file (bundle.sha256 or <basename>.sha256). You can use this value as the --declared-hash in publish to enforce integrity at the server.
-- The sign step currently writes a placeholder SIGNATURE file next to the bundle. If provided to publish (via --signature and --signature-algorithm), it will be forwarded to finalize. Replace with real signing logic in your environment.
+| Setting | Default |
+| --- | --- |
+| `EXT_BUNDLES_MAX_COMPRESSED_BYTES` | 209715200 |
+| `EXT_BUNDLES_MAX_EXPANDED_BYTES` | 536870912 |
+| `EXT_BUNDLES_MAX_TAR_ENTRIES` | 10000 |
+| `EXT_BUNDLES_MAX_MANIFEST_BYTES` | 262144 |
+| `EXT_BUNDLES_MAX_EXPANSION_RATIO` | 100 |
+| `EXT_BUNDLES_RATELIMIT_WINDOW_MS` | 60000 |
+| `EXT_BUNDLES_RATELIMIT_MAX` | 30 per publisher |
 
-## Environment Requirements and Local MinIO
-
-Server/Storage configuration (server process):
-- STORAGE_S3_ENDPOINT: e.g., http://localhost:9000 (MinIO)
-- STORAGE_S3_BUCKET: e.g., alga-bundles
-- STORAGE_S3_REGION: e.g., us-east-1
-- STORAGE_S3_ACCESS_KEY, STORAGE_S3_SECRET_KEY: MinIO credentials
-- STORAGE_S3_FORCE_PATH_STYLE: true (required for MinIO)
-- STORAGE_S3_BUNDLE_BUCKET: optional separate bucket for bundles (required by server code in this setup)
-- EXT_BUNDLES_ALLOW_INSECURE: true (for local/manual validation), or send header x-alga-admin: true
-- RUNNER_* not required for publishing (see Runner doc for serving/execution config)
-
-MinIO local setup:
-- Run MinIO locally and create the configured bucket.
-- Ensure path-style access and credentials align with the server config.
-- Validate access using the E2E walkthrough: [ee/docs/extension-system/e2e-minio-walkthrough.md](ee/docs/extension-system/e2e-minio-walkthrough.md:1)
-
-CLI (via alga-client-sdk):
-- Pack: `alga pack <inputDir> <outputBundlePath>`
-- Sign: `alga sign <bundlePath> --algorithm cosign|x509|pgp`
-- Publish: `alga publish --bundle <bundle> --manifest <manifest.json> [...options]`
-
-Auth for local/manual runs:
-- Set ALGA_ADMIN_HEADER=true in the environment to automatically inject x-alga-admin: true on API calls from publish.ts.
-
-## CI Example Outline
-
-This is an outline; adapt to your CI system (GitHub Actions, GitLab CI, Jenkins, etc.).
-
-Environment variables/secrets (CI):
-- SERVER_BASE: Base URL of the server (e.g., https://ee.example.com or http://localhost:3000 in local CI)
-- ALGA_ADMIN_HEADER=true (for non-production/internal pipelines only)
-- STORAGE_* vars should be set on the server side; CI does not require them unless testing end-to-end with a local server+MinIO instance.
-
-Pipeline steps:
-- Step 1: Build extension
-  - Run your package build (e.g., npm ci && npm run build) producing ./my-extension/dist with manifest.json.
-- Step 2: Pack
-  - alga pack ./my-extension/dist ./out/bundle.tar.zst
-  - Extract the sha256 from ./out/bundle.sha256 for later steps (or capture console output).
-- Step 3: Sign (optional)
-  - alga sign ./out/bundle.tar.zst --algorithm cosign
-  - Store SIGNATURE as an artifact if you need auditability.
--- Step 4: Publish
-  - alga publish \
-      --bundle ./out/bundle.tar.zst \
-      --manifest ./my-extension/dist/manifest.json \
-      --declared-hash <sha256> \
-      --server "$SERVER_BASE" \
-      --signature ./out/bundle.tar.zst.SIGNATURE \
-      --signature-algorithm cosign
-  - Parse the output JSON { extension, version, contentHash } for downstream steps or notifications.
-- Step 5: Validate (optional)
-  - Optionally perform a GET on server endpoints or MinIO to confirm the objects exist at sha256/<contentHash>/...
-  - For end-to-end UI checks, consider a smoke test that loads the extension UI in a test environment.
-
-## Notes and Best Practices
-
-- Immutability:
-  - Ensure published bundles are content-addressed via sha256; treat canonical paths as immutable.
-- Caching:
-  - Downstream Runner and browser clients should leverage immutable URLs and ETag/If-None-Match semantics for efficient serving. See: [ee/docs/extension-system/runner-s3-integration.md](ee/docs/extension-system/runner-s3-integration.md:1)
-- Manifests:
-  - Keep manifest.json minimal but sufficient: extension, version, entry.wasm path, and UI asset mapping. Validate JSON strictly in CI.
-- Error handling:
-  - The publish script prints detailed errors for initiate/PUT/finalize failures. Monitor CI logs and surface them in notifications.
-
-## Related Docs
-
-- Development Guide: [ee/docs/extension-system/development_guide.md](ee/docs/extension-system/development_guide.md:1)
-- E2E Walkthrough (MinIO): [ee/docs/extension-system/e2e-minio-walkthrough.md](ee/docs/extension-system/e2e-minio-walkthrough.md:1)
-- Runner S3 Integration: [ee/docs/extension-system/runner-s3-integration.md](ee/docs/extension-system/runner-s3-integration.md:1)
-- Upload Proxy API: [ee/server/src/app/api/ext-bundles/upload-proxy/route.ts](ee/server/src/app/api/ext-bundles/upload-proxy/route.ts:1)
-- Finalize API: [ee/server/src/app/api/ext-bundles/finalize/route.ts](ee/server/src/app/api/ext-bundles/finalize/route.ts:1)
+Set each limit to a positive integer. The Settings file upload also observes the server action body limit. Put the manifest near the beginning of the archive for faster validation. The publishing decoder uses Node's native Zstandard support and requires Node 22.15 or later.

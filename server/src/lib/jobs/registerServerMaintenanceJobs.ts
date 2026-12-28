@@ -108,6 +108,13 @@ export function registerServerMaintenanceJobs(): void {
     },
   });
   // Sweeps every tenant in one statement; returns immediately outside Enterprise.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupExtensionStaging, {
+    scope: 'tenant',
+    includeSuspended: true,
+    tenants: async (db) => (await import('@enterprise/lib/extensions/bundles/maintenance')).tenantsWithExpiredExtensionStaging(db),
+    run: async (tenantId) => (await import('@enterprise/lib/extensions/bundles/maintenance')).cleanupExtensionStaging(tenantId),
+    concurrency: 3,
+  });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupAiSessionKeys, {
     scope: 'system',
     run: () => cleanupAiSessionKeysHandler(),

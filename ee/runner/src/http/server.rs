@@ -1,16 +1,18 @@
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::{
-    extract::{FromRef, State},
-    http::{HeaderMap, HeaderValue, StatusCode},
+    extract::{DefaultBodyLimit, FromRef, MatchedPath, Query, Request, State},
+    http::{HeaderMap, Method, StatusCode},
+    middleware::{self, Next},
     routing::{get, post},
     Json, Router,
 };
+use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
-use tokio::sync::Mutex;
-use tower_http::{set_header::SetResponseHeaderLayer, trace::TraceLayer};
+use subtle::ConstantTimeEq;
+use tower_http::trace::TraceLayer;
 use url::{form_urlencoded, Url};
 
 use crate::cache::fs as cache_fs;
@@ -20,13 +22,89 @@ use crate::models::{ExecuteRequest, ExecuteResponse};
 use crate::providers;
 use crate::registry::client::HttpRegistryClient;
 
-// Idempotency cache
-type IdemMap = Arc<Mutex<HashMap<String, crate::models::ExecuteResponse>>>;
+use super::idempotency::{Claim, Store};
 
-// Core state for execute API
+const STATIC_UI_ROUTE: &str = "/ext-ui/:extensionId/:contentHash/*path";
+const PUBLIC_ROUTES: &[&str] = &["/healthz", "/", STATIC_UI_ROUTE];
+
 #[derive(Clone)]
 struct CoreState {
-    idempotency: IdemMap,
+    idempotency: Store,
+    registry_http: reqwest::Client,
+    authority_url: Url,
+    service_token: String,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ExecutionAuthority {
+    tenant_id: String,
+    registry_id: String,
+    install_id: String,
+    version_id: String,
+    content_hash: String,
+    providers: Vec<String>,
+    config: HashMap<String, String>,
+    limits: crate::models::Limits,
+    secret_envelope: Option<crate::models::SecretEnvelope>,
+}
+
+fn configured_service_token() -> anyhow::Result<String> {
+    let token = crate::secrets::load_runner_service_token().unwrap_or_default();
+    let token = token.trim();
+    if token.is_empty() || ["local-runner-key", "changeme", "change-me", "secret"].contains(&token)
+    {
+        anyhow::bail!("A private RUNNER_SERVICE_TOKEN is required");
+    }
+    Ok(token.into())
+}
+
+async fn authenticate_runner(
+    State(expected): State<Arc<[u8; 32]>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let public = request.method() == Method::GET
+        && request
+            .extensions()
+            .get::<MatchedPath>()
+            .is_some_and(|m| PUBLIC_ROUTES.contains(&m.as_str()));
+    if !public {
+        let supplied = request
+            .headers()
+            .get("x-runner-service-token")
+            .map(|header| header.as_bytes());
+        if !supplied.is_some_and(|token| {
+            bool::from(Sha256::digest(token).as_slice().ct_eq(expected.as_slice()))
+        }) {
+            return StatusCode::UNAUTHORIZED.into_response();
+        }
+    }
+    next.run(request).await
+}
+
+pub(super) fn uuid_shape(value: &str) -> bool {
+    value.len() == 36
+        && value.bytes().enumerate().all(|(index, byte)| {
+            if matches!(index, 8 | 13 | 18 | 23) {
+                byte == b'-'
+            } else {
+                byte.is_ascii_hexdigit()
+            }
+        })
+}
+
+fn execute_error(status: StatusCode, code: &str) -> Response {
+    (
+        status,
+        Json(ExecuteResponse {
+            status: status.as_u16(),
+            headers: Default::default(),
+            body_b64: None,
+            error: Some(code.into()),
+        }),
+    )
+        .into_response()
 }
 
 // Root state containing both core and ext-ui states.
@@ -60,10 +138,8 @@ pub async fn run() -> anyhow::Result<()> {
 
     // Initialize core state
     tracing::info!("Initializing core execution state...");
-    let core = CoreState {
-        idempotency: Arc::new(Mutex::new(HashMap::new())),
-    };
-    tracing::info!("✓ Core state initialized (idempotency cache ready)");
+    let service_token = configured_service_token()?;
+    let auth_digest = Arc::new(Sha256::digest(service_token.as_bytes()).into());
 
     // Load ALGA_AUTH_KEY from env or Vault at startup
     tracing::info!("Loading ALGA_AUTH_KEY from environment...");
@@ -85,7 +161,16 @@ pub async fn run() -> anyhow::Result<()> {
     tracing::info!("Validating REGISTRY_BASE_URL configuration...");
     let reg_base = std::env::var("REGISTRY_BASE_URL")
         .map_err(|_| anyhow::anyhow!("REGISTRY_BASE_URL not set"))?;
-    Url::parse(&reg_base).map_err(|e| anyhow::anyhow!("Invalid REGISTRY_BASE_URL: {}", e))?;
+    let authority_url = Url::parse(&reg_base)?.join("/api/internal/ext-runner/install-config")?;
+    let core = CoreState {
+        idempotency: Store::default(),
+        registry_http: reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(5))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()?,
+        authority_url,
+        service_token,
+    };
     tracing::info!("✓ Registry base URL validated: {}", reg_base);
 
     // Initialize registry client
@@ -124,17 +209,15 @@ pub async fn run() -> anyhow::Result<()> {
         .route("/v1/execute", post(execute))
         .route("/healthz", get(healthz))
         .route("/", get(root_dispatch))
-        .route(
-            "/ext-ui/:extensionId/:contentHash/*path",
-            get(crate::http::ext_ui::handle_get),
-        )
+        .route(STATIC_UI_ROUTE, get(crate::http::ext_ui::handle_get))
         .route("/warmup", post(crate::http::ext_ui::warmup))
         .with_state(state)
-        .layer(TraceLayer::new_for_http())
-        .layer(SetResponseHeaderLayer::overriding(
-            axum::http::header::CACHE_CONTROL,
-            HeaderValue::from_static("public, max-age=31536000, immutable"),
-        ));
+        .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
+        .layer(middleware::from_fn_with_state(
+            auth_digest,
+            authenticate_runner,
+        ))
+        .layer(TraceLayer::new_for_http());
     tracing::info!("✓ HTTP routes configured:");
     tracing::info!("  - POST /v1/execute (extension execution)");
     tracing::info!("  - GET  /healthz (health check)");
@@ -162,8 +245,8 @@ pub async fn run() -> anyhow::Result<()> {
 async fn execute(
     State(state): State<CoreState>,
     headers: HeaderMap,
-    Json(req): Json<ExecuteRequest>,
-) -> Json<ExecuteResponse> {
+    Json(mut req): Json<ExecuteRequest>,
+) -> Response {
     let started = Instant::now();
     let req_id = headers
         .get("x-request-id")
@@ -183,31 +266,86 @@ async fn execute(
         .get("x-alga-extension")
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
-    tracing::info!(request_id=%req_id, idempotency=%idem, tenant=%tenant, extension=%ext, "execute start");
-    tracing::info!(
-        request_id = %req_id,
-        install_id_present = %req.context.install_id.as_ref().map(|s| !s.is_empty()).unwrap_or(false),
-        install_id_len = ?req.context.install_id.as_ref().map(|s| s.len()),
-        "execute context install_id"
-    );
-
-    if tenant.is_empty() || ext.is_empty() {
-        tracing::error!(request_id=%req_id, "Missing tenant or extension headers for execute request");
-        let resp = ExecuteResponse {
-            status: 400,
-            headers: Default::default(),
-            body_b64: None,
-            error: Some("missing_routing_headers".to_string()),
-        };
-        return Json(resp);
+    let install_id = req.context.install_id.as_deref().unwrap_or("");
+    if !uuid_shape(tenant)
+        || !uuid_shape(ext)
+        || !uuid_shape(install_id)
+        || req.context.tenant_id != tenant
+        || req.context.extension_id != ext
+    {
+        return execute_error(StatusCode::BAD_REQUEST, "routing_context_mismatch");
     }
-
-    if !idem.is_empty() {
-        let map = state.idempotency.lock().await;
-        if let Some(prev) = map.get(&idem) {
-            return Json(prev.clone());
+    for (key, value) in [
+        ("x-ext-install-id", install_id),
+        ("x-ext-registry-id", ext),
+        (
+            "x-ext-version-id",
+            req.context.version_id.as_deref().unwrap_or(""),
+        ),
+    ] {
+        if headers
+            .get(key)
+            .is_some_and(|present| present.as_bytes() != value.as_bytes())
+        {
+            return execute_error(StatusCode::BAD_REQUEST, "routing_context_mismatch");
         }
     }
+    if idem.len() > 256 {
+        return execute_error(StatusCode::BAD_REQUEST, "invalid_idempotency_key");
+    }
+    let authority_response = state.registry_http.post(state.authority_url.clone())
+        .header("x-runner-service-token", &state.service_token)
+        .json(&serde_json::json!({
+            "tenantId": tenant, "extensionId": ext, "installId": install_id,
+            "actor": req.user.as_ref().map(|u| serde_json::json!({
+                "id": u.user_id, "type": u.user_type, "clientId": u.client_id,
+            })),
+        }))
+        .send().await;
+    let authority: ExecutionAuthority = match authority_response {
+        Ok(response) if response.status().is_success() => match response.json().await {
+            Ok(value) => value,
+            Err(_) => return execute_error(StatusCode::BAD_GATEWAY, "invalid_install_authority"),
+        },
+        Ok(response) if response.status() == StatusCode::NOT_FOUND => {
+            return execute_error(StatusCode::NOT_FOUND, "install_not_found");
+        }
+        _ => return execute_error(StatusCode::BAD_GATEWAY, "install_authority_unavailable"),
+    };
+    let normalized = |hash: &str| {
+        hash.strip_prefix("sha256:")
+            .unwrap_or(hash)
+            .to_ascii_lowercase()
+    };
+    if authority.tenant_id != tenant
+        || authority.registry_id != ext
+        || authority.install_id != install_id
+        || req.context.version_id.as_deref() != Some(authority.version_id.as_str())
+        || normalized(&req.context.content_hash) != normalized(&authority.content_hash)
+    {
+        return execute_error(StatusCode::BAD_REQUEST, "install_context_mismatch");
+    }
+
+    // Grants, configuration, and secret envelope are loaded independently of the guest request.
+    // The authenticated app is responsible for establishing the invoking user's identity.
+    req.context.content_hash = authority.content_hash;
+    req.context.config = authority.config;
+    req.providers = authority.providers;
+    req.secret_envelope = authority.secret_envelope;
+    req.limits = authority.limits;
+
+    let reservation = if idem.trim().is_empty() {
+        None
+    } else {
+        match state.idempotency.claim(&idem, &req) {
+            Claim::Execute(reservation) => Some(reservation),
+            Claim::Replay(response) => return Json(response).into_response(),
+            Claim::Conflict => return execute_error(StatusCode::CONFLICT, "idempotency_conflict"),
+            Claim::Full => {
+                return execute_error(StatusCode::SERVICE_UNAVAILABLE, "idempotency_capacity")
+            }
+        }
+    };
 
     // Fetch wasm by content hash (scaffold)
     let content_hash = req.context.content_hash.clone();
@@ -229,7 +367,7 @@ async fn execute(
                 body_b64: None,
                 error: Some(format!("engine_init_failed: {}", e)),
             };
-            return Json(resp);
+            return Json(resp).into_response();
         }
     };
 
@@ -253,7 +391,7 @@ async fn execute(
                 body_b64: None,
                 error: Some(format!("bundle_fetch_failed: {}", e)),
             };
-            return Json(resp);
+            return Json(resp).into_response();
         }
     };
 
@@ -276,7 +414,7 @@ async fn execute(
             body_b64: None,
             error: Some(format!("unknown_capabilities: {}", joined)),
         };
-        return Json(resp);
+        return Json(resp).into_response();
     }
 
     tracing::info!(
@@ -322,7 +460,7 @@ async fn execute(
                     body_b64: None,
                     error: Some("secret_decrypt_failed".to_string()),
                 };
-                return Json(resp);
+                return Json(resp).into_response();
             }
         },
         None => None,
@@ -384,7 +522,7 @@ async fn execute(
                 body_b64: None,
                 error: Some(format!("execute_failed: {}", e)),
             };
-            return Json(resp);
+            return Json(resp).into_response();
         }
     };
 
@@ -398,12 +536,11 @@ async fn execute(
         error: exec_resp.error,
     };
 
-    if !idem.is_empty() {
-        let mut map = state.idempotency.lock().await;
-        map.insert(idem, resp.clone());
+    if let Some(reservation) = reservation {
+        reservation.cache(&resp);
     }
 
-    Json(resp)
+    Json(resp).into_response()
 }
 
 #[derive(serde::Deserialize)]
@@ -413,7 +550,11 @@ struct LookupResp {
     content_hash: String,
 }
 
-async fn root_dispatch(State(rstate): State<RootState>, headers: HeaderMap) -> Response {
+async fn root_dispatch(
+    State(rstate): State<RootState>,
+    headers: HeaderMap,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
     let host = headers
         .get(axum::http::header::HOST)
         .and_then(|v| v.to_str().ok())
@@ -464,7 +605,11 @@ async fn root_dispatch(State(rstate): State<RootState>, headers: HeaderMap) -> R
 
     tracing::info!(host=%host, lookup_url=%url.to_string(), "Registry lookup URL constructed");
 
-    let http = match reqwest::Client::builder().build() {
+    let http = match reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(2))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+    {
         Ok(c) => {
             tracing::info!(host=%host, "HTTP client initialized for registry communication");
             c
@@ -479,9 +624,6 @@ async fn root_dispatch(State(rstate): State<RootState>, headers: HeaderMap) -> R
     let mut rb = http.get(url.clone());
     match rstate.api_key.as_ref() {
         Some(key) if !key.is_empty() => {
-            let prefix: String = key.chars().take(4).collect();
-            let len = key.len();
-            tracing::info!(host=%host, key_len=len, key_prefix=%prefix, "ALGA_AUTH_KEY present - attaching to registry request");
             rb = rb.header("x-api-key", key);
         }
         _ => {
@@ -523,7 +665,7 @@ async fn root_dispatch(State(rstate): State<RootState>, headers: HeaderMap) -> R
             return StatusCode::BAD_GATEWAY.into_response();
         }
     };
-    tracing::info!(host=%host, body_len=%text.len(), body_sample=%text.chars().take(200).collect::<String>(), "Registry response body content");
+
     let body: LookupResp = match serde_json::from_str::<LookupResp>(&text) {
         Ok(b) => {
             tracing::info!(host=%host, tenant_id=%b.tenant_id, extension_id=%b.extension_id, content_hash=%b.content_hash, "Registry response parsed successfully");
@@ -536,15 +678,29 @@ async fn root_dispatch(State(rstate): State<RootState>, headers: HeaderMap) -> R
         }
     };
 
-    // Include tenant + extension identifiers as query parameters so iframe clients can resolve context without
-    // performing additional lookups or parsing path segments.
+    if !uuid_shape(&body.tenant_id) || !uuid_shape(&body.extension_id) {
+        return StatusCode::BAD_GATEWAY.into_response();
+    }
+    let hash = match crate::http::ext_ui::normalize_hash(&body.content_hash) {
+        Ok(hash) => hash,
+        Err(_) => return StatusCode::BAD_GATEWAY.into_response(),
+    };
+
+    // Keep the extension and parent origin for the iframe SDK. Static delivery resolves the tenant by host.
     let mut query = form_urlencoded::Serializer::new(String::new());
-    query.append_pair("tenant", &body.tenant_id);
     query.append_pair("extensionId", &body.extension_id);
+    if let Some(parent_origin) = params.get("parentOrigin") {
+        if Url::parse(parent_origin).is_ok_and(|url| {
+            matches!(url.scheme(), "http" | "https")
+                && url.origin().ascii_serialization() == *parent_origin
+        }) {
+            query.append_pair("parentOrigin", parent_origin);
+        }
+    }
     let target = format!(
-        "/ext-ui/{}/{}/index.html?{}",
+        "/ext-ui/{}/sha256-ui1:{}/index.html?{}",
         body.extension_id,
-        body.content_hash,
+        hash,
         query.finish()
     );
     tracing::info!("═══════════════════════════════════════════════════════");
@@ -557,7 +713,20 @@ async fn root_dispatch(State(rstate): State<RootState>, headers: HeaderMap) -> R
     tracing::info!("═══════════════════════════════════════════════════════");
     tracing::info!(host=%host, target=%target, "Redirecting to extension UI");
 
-    Redirect::temporary(&target).into_response()
+    let mut response = Redirect::temporary(&target).into_response();
+    response.headers_mut().insert(
+        axum::http::header::CACHE_CONTROL,
+        axum::http::HeaderValue::from_static("no-store"),
+    );
+    response.headers_mut().insert(
+        axum::http::header::CONTENT_SECURITY_POLICY,
+        axum::http::HeaderValue::from_static("sandbox"),
+    );
+    response.headers_mut().insert(
+        axum::http::header::X_CONTENT_TYPE_OPTIONS,
+        axum::http::HeaderValue::from_static("nosniff"),
+    );
+    response
 }
 
 // Enhanced healthz: verify cache root writability and attempt lightweight HEAD to bundle store.

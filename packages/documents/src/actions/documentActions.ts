@@ -275,9 +275,10 @@ export async function getAuthorizedDocumentById(
   trx: Knex.Transaction,
   tenant: string,
   user: IUser,
-  documentId: string
+  documentId: string,
+  action: 'read' | 'update' = 'read',
 ): Promise<IDocument | null> {
-  return loadAuthorizedDocumentById(trx, tenant, user, documentId, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant));
+  return loadAuthorizedDocumentById(trx, tenant, user, documentId, action, () => resolveMeetingDocumentBrowserActor(user, tenant));
 }
 
 function isActionPermissionErrorResult(value: unknown): value is ActionPermissionError {

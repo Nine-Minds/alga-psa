@@ -3,9 +3,8 @@ set -euo pipefail
 
 # Script to validate secret files before Docker Compose operations.
 # Bootstraps any missing required secret first (see generate-secrets.sh: fresh
-# dirs get the full set; existing dirs preserve values, auto-add only
-# credential_encryption_key, and fail loudly on other missing established
-# secrets), then validates every required file. Generator failure terminates
+# dirs get the full set; existing dirs preserve established keys and provision
+# missing collaboration or runner service credentials), then validates every required file. Generator failure terminates
 # this script before any validation runs (no partial/passed validation on a
 # failed bootstrap).
 
@@ -32,6 +31,9 @@ REQUIRED_SECRETS=(
     "token_secret_key"
     "nextauth_secret"
     "credential_encryption_key"
+    "collab_persist_api_key"
+    "hocuspocus_jwt_secret"
+    "runner_service_token"
 )
 
 for secret in "${REQUIRED_SECRETS[@]}"; do

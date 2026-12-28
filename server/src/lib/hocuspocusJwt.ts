@@ -1,11 +1,12 @@
+import { readServiceSecret } from '@shared/lib/serviceSecret';
 const DEV_HOCUSPOCUS_JWT_SECRET = 'dev-hocuspocus-jwt-secret';
 
 let hasWarnedAboutDevSecret = false;
 
 export async function getHocuspocusJwtSecret(): Promise<string> {
-  const configuredSecret = process.env.HOCUSPOCUS_JWT_SECRET || '';
+  const configuredSecret = readServiceSecret('HOCUSPOCUS_JWT_SECRET');
 
-  if (configuredSecret) {
+  if (configuredSecret && (process.env.NODE_ENV !== 'production' || configuredSecret !== DEV_HOCUSPOCUS_JWT_SECRET)) {
     return configuredSecret;
   }
 

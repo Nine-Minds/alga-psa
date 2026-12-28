@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -36,7 +36,10 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
     await db?.destroy().catch(() => undefined);
   }, HOOK_TIMEOUT);
 
+  afterEach(() => vi.unstubAllEnvs());
+
   beforeEach(async () => {
+    vi.stubEnv('RUNNER_SERVICE_TOKEN', crypto.randomUUID());
     installConfigByInstallId.mockReset();
     process.env.RUNNER_BASE_URL = 'http://runner.test';
     process.env.EXT_GATEWAY_TIMEOUT_MS = '250';
@@ -49,10 +52,7 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
 
     // Per-test fetch mock
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (globalThis as any).fetch = vi.fn(async () => ({
-      status: 200,
-      text: async () => JSON.stringify({ status: 200 }),
-    }));
+    (globalThis as any).fetch = vi.fn(async () => new Response(JSON.stringify({ status: 200 }), { status: 200 }));
   });
 
   it('builds /v1/execute payload and records success', async () => {
@@ -81,6 +81,7 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const call = fetchMock.mock.calls[0];
+    expect(call[1].headers).toMatchObject({ 'x-runner-service-token': process.env.RUNNER_SERVICE_TOKEN });
     expect(call[0]).toBe('http://runner.test/v1/execute');
     expect(call[1]?.method).toBe('POST');
     expect(call[1]?.headers?.['x-alga-tenant']).toBe(tenantId);
@@ -132,10 +133,7 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
       secretEnvelope: null,
     });
 
-    (globalThis.fetch as any).mockResolvedValueOnce({
-      status: 200,
-      text: async () => 'not-json',
-    });
+    (globalThis.fetch as any).mockResolvedValueOnce(new Response('not-json', { status: 200 }));
 
     const { extensionScheduledInvocationHandler } = await import(
       '@alga-psa/jobs/handlers/extensionScheduledInvocationHandler'
@@ -172,10 +170,7 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
       secretEnvelope: null,
     });
 
-    (globalThis.fetch as any).mockResolvedValueOnce({
-      status: 200,
-      text: async () => '',
-    });
+    (globalThis.fetch as any).mockResolvedValueOnce(new Response('', { status: 200 }));
 
     const { extensionScheduledInvocationHandler } = await import(
       '@alga-psa/jobs/handlers/extensionScheduledInvocationHandler'
@@ -207,10 +202,7 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
       secretEnvelope: null,
     });
 
-    (globalThis.fetch as any).mockResolvedValueOnce({
-      status: 500,
-      text: async () => JSON.stringify({ status: 500 }),
-    });
+    (globalThis.fetch as any).mockResolvedValueOnce(new Response(JSON.stringify({ status: 500 }), { status: 500 }));
 
     const { extensionScheduledInvocationHandler } = await import(
       '@alga-psa/jobs/handlers/extensionScheduledInvocationHandler'
@@ -314,10 +306,7 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
       secretEnvelope: null,
     });
 
-    (globalThis.fetch as any).mockResolvedValueOnce({
-      status: 200,
-      text: async () => JSON.stringify({ status: 200, padding: 'x'.repeat(10_000) }),
-    });
+    (globalThis.fetch as any).mockResolvedValueOnce(new Response(JSON.stringify({ status: 200, padding: 'x'.repeat(10_000) }), { status: 200 }));
 
     const { extensionScheduledInvocationHandler } = await import(
       '@alga-psa/jobs/handlers/extensionScheduledInvocationHandler'
@@ -435,7 +424,7 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
         await new Promise<void>((r) => {
           releaseFetch = r;
         });
-        return { status: 200, text: async () => JSON.stringify({ status: 200 }) };
+        return new Response(JSON.stringify({ status: 200 }), { status: 200 });
       });
     });
 

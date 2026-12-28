@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { bootstrapIframe } from '@ee/lib/extensions/ui/iframeBridge';
+import { isIsolatedExtensionHost } from './lib/extensions/assets/isolatedHost';
 import { isDomainUnderRoot } from '@alga-psa/shared/extensions/domain';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -103,41 +104,39 @@ export default function ExtensionIframe({ domain, domainRoot, extensionId, conte
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
+      if (!isDomainUnderRoot(domain, domainRoot) || !isIsolatedExtensionHost(domain, window.location.hostname)) {
+        setSrc(undefined);
+        setHasError(true);
+        setIsLoading(false);
+        return;
+      }
+      setHasError(false);
+      setIsLoading(true);
       const parentOrigin = window.location.origin;
       // Add content hash to bust redirect cache - browser may cache 302 redirects
       // Hash changes when bundle is updated, so cached redirects are invalidated
       const cacheBuster = contentHash ? `&_h=${encodeURIComponent(contentHash)}` : '';
-      setSrc(`https://${domain}?parentOrigin=${encodeURIComponent(parentOrigin)}${cacheBuster}`);
+      setSrc(`https://${domain}?parentOrigin=${encodeURIComponent(parentOrigin)}${cacheBuster}&_ui=1`);
     }
-  }, [domain, contentHash]);
+  }, [domain, domainRoot, contentHash]);
 
   useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe || !src) return;
-
-    if (!isDomainUnderRoot(domain, domainRoot)) {
-      console.warn('ExtensionIframe: refusing to bootstrap non-allowed domain', { domain });
-      return;
-    }
-
-    let allowedOrigin: string | undefined = undefined;
-    try {
-      allowedOrigin = `https://${domain}`;
-    } catch {}
 
     // Send theme to the iframe
     const sendTheme = () => {
       const theme = extractThemeVariables();
       iframe.contentWindow?.postMessage(
         { alga: true, version: '1', type: 'theme', payload: theme },
-        allowedOrigin || '*'
+        '*'
       );
     };
 
     // Listen for the 'ready' message from the extension to hide loading state
     const handleMessage = (ev: MessageEvent) => {
       // Validate origin matches the expected extension domain
-      if (ev.origin !== allowedOrigin) return;
+      if (!iframe.contentWindow || ev.source !== iframe.contentWindow || ev.origin !== 'null') return;
 
       const data = ev.data as any;
       // Check for Alga envelope format with ready message
@@ -150,7 +149,7 @@ export default function ExtensionIframe({ domain, domainRoot, extensionId, conte
 
     window.addEventListener('message', handleMessage);
 
-    const cleanupBridge = bootstrapIframe({ iframe, allowedOrigin, extensionId });
+    const cleanupBridge = bootstrapIframe({ iframe, extensionId });
 
     // Re-send theme when the host theme changes (e.g. dark mode toggle)
     const observer = new MutationObserver((mutations) => {
@@ -169,12 +168,6 @@ export default function ExtensionIframe({ domain, domainRoot, extensionId, conte
       cleanupBridge();
     };
   }, [src, domain, domainRoot, extensionId]);
-
-  useEffect(() => {
-    // Reset state whenever the domain changes so we show the loading state again.
-    setIsLoading(true);
-    setHasError(false);
-  }, [src]);
 
   useEffect(() => {
     if (!isLoading) return;
@@ -214,7 +207,7 @@ export default function ExtensionIframe({ domain, domainRoot, extensionId, conte
         className={`absolute inset-0 h-full w-full border-0 transition-opacity duration-300 ${
           isLoading ? 'opacity-0' : 'opacity-100'
         }`}
-        sandbox="allow-scripts allow-forms allow-popups allow-same-origin"
+        sandbox="allow-scripts allow-forms allow-popups"
         onError={() => {
           setHasError(true);
           setIsLoading(false);

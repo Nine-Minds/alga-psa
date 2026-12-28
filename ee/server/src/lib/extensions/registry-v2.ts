@@ -570,8 +570,7 @@ export async function createExtensionIfMissing(input: CreateExtensionIfMissingIn
   return repo.extensions.create({ name, publisher });
 }
 
-export async function createExtensionVersion(input: CreateExtensionVersionInput): Promise<ExtensionVersionRecord> {
-  const repo = requireRepo();
+export async function createExtensionVersion(input: CreateExtensionVersionInput, repo = requireRepo()): Promise<ExtensionVersionRecord> {
   const extensionId = (input.extensionId || '').trim();
   if (!extensionId) throw new Error("Missing required 'extensionId'");
 
@@ -670,12 +669,13 @@ export interface UpsertVersionFromManifestInput {
 }
 
 export async function upsertVersionFromManifest(
-  input: UpsertVersionFromManifestInput
+  input: UpsertVersionFromManifestInput,
+  publication?: { extension: ExtensionRecord; repo: RegistryV2Repository },
 ): Promise<{ extension: ExtensionRecord; version: ExtensionVersionRecord; resolvedVersion?: string }> {
   const { manifest, contentHash, parsed, signature } = input;
 
   // Ensure extension registry record exists
-  const extension = await createExtensionIfMissing({
+  const extension = publication?.extension ?? await createExtensionIfMissing({
     name: manifest.name,
     publisher: manifest.publisher,
   });
@@ -683,7 +683,7 @@ export async function upsertVersionFromManifest(
   // Resolve wildcard version if present (e.g., "1.2.*" -> "1.2.5")
   let resolvedVersion = manifest.version;
   if (isWildcardVersion(manifest.version)) {
-    const existingVersions = await listVersionStringsForExtension(extension.id);
+    const existingVersions = await (publication?.repo ?? requireRepo()).versions.listVersionStringsForExtension(extension.id);
     resolvedVersion = resolveWildcardVersion(manifest.version, existingVersions);
     console.info('[registry-v2] Resolved wildcard version', {
       original: manifest.version,
@@ -705,7 +705,7 @@ export async function upsertVersionFromManifest(
   } as CreateExtensionVersionInput['signature'];
 
   // Create version; enforce strict immutability on (extensionId, version).
-  const repo = requireRepo();
+  const repo = publication?.repo ?? requireRepo();
   const existing = await repo.versions.findByExtensionAndVersion(extension.id, resolvedVersion);
   if (existing) {
     try {
@@ -727,7 +727,7 @@ export async function upsertVersionFromManifest(
     endpoints: normalizeEndpoints(parsed.endpoints as Array<{ method: string; path: string; handler: string }>),
     capabilities: normalizeCapabilities(parsed.capabilities),
     signature: sig,
-  });
+  }, repo);
 
   return { extension, version: versionRecord, resolvedVersion: isWildcardVersion(manifest.version) ? resolvedVersion : undefined };
 }

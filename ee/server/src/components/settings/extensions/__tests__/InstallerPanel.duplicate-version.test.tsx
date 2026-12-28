@@ -9,7 +9,7 @@ import InstallerPanel from '../InstallerPanel';
 const mockExtUploadProxy = vi.fn(async () => ({
   filename: 'bundle.tar.zst',
   size: 12,
-  upload: { key: 'sha256/staging/test', strategy: 'staging' as const },
+  upload: { stagingId: '00000000-0000-4000-8000-000000000001', strategy: 'staging' as const },
 }));
 
 const mockExtGetUploadLimit = vi.fn(async () => ({ maxBytes: 26 * 1024 * 1024 }));

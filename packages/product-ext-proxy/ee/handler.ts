@@ -1,3 +1,4 @@
+import { BodyLimitError, readLimitedBody } from '@shared/lib/readLimitedBody';
 import { NextRequest, NextResponse } from 'next/server';
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
@@ -219,7 +220,15 @@ async function handle(
     const pathParts = Array.isArray(routeParams.path) ? routeParams.path : [];
     const pathname = pathnameFromParts(pathParts);
     const url = new URL(req.url);
-    const initialBodyBuf = rawMethod === 'GET' ? undefined : Buffer.from(await req.arrayBuffer());
+    let initialBodyBuf: Buffer | undefined;
+    if (rawMethod !== 'GET') {
+      try {
+        initialBodyBuf = await readLimitedBody(req, 10 * 1024 * 1024);
+      } catch (error) {
+        if (!(error instanceof BodyLimitError)) throw error;
+        return json(413, { error: 'payload_too_large' });
+      }
+    }
     const {
       method,
       query,

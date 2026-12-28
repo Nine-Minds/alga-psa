@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/db/index', () => ({ createTenantKnex: vi.fn(async () => ({ tenant: 't1', knex: {} })) }));
+vi.mock('../../lib/extensions/bundles/publisherAuth', () => ({
+  withPublisher: (fn: Function) => (...args: unknown[]) => fn({}, ...args),
+  BundleHttpError: Error,
+}));
 vi.mock('../../lib/storage/s3-client', () => ({ getS3Client: () => ({ send: vi.fn() }), getBundleBucket: () => 'b' }));
 vi.mock('../../lib/storage/bundles/s3-bundle-store', () => ({ createS3BundleStore: () => ({ putObject: vi.fn() }) }));
 

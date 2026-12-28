@@ -12,7 +12,7 @@ This sample provides a minimal UI-only extension that displays “Hello World”
 
 Prereqs:
 - MinIO/S3 env configured (STORAGE_*), and app running.
-- Local RBAC bypass for dev: set EXT_BUNDLES_ALLOW_INSECURE=true or use admin header if needed.
+- Use an internal publisher account or API key with `extension:write`.
 - Ensure the enterprise flow is configured per the E2E walkthrough: [e2e-minio-walkthrough.md](ee/docs/extension-system/e2e-minio-walkthrough.md:1)
 
 Steps:
@@ -20,7 +20,7 @@ Steps:
    - alga pack ee/extensions/samples/hello-world ./out/hello-world-bundle.tar.zst
    - This computes sha256 and writes a sidecar bundle.sha256 next to the bundle.
 2) (Optional) Sign placeholder:
-   - alga sign ./out/hello-world-bundle.tar.zst --algorithm cosign
+   - alga sign ./out/hello-world-bundle.tar.zst --key ./signing-key.pem
 3) Open the Install page:
    - Path: /msp/settings/extensions/install
    - Component for reference: [page.tsx](ee/server/src/app/msp/settings/extensions/install/page.tsx:1)
@@ -44,9 +44,9 @@ Steps:
 1) Pack:
    - alga pack ee/extensions/samples/hello-world ./out/hello-world-bundle.tar.zst
 2) (Optional) Sign:
-   - alga sign ./out/hello-world-bundle.tar.zst --algorithm cosign
+   - alga sign ./out/hello-world-bundle.tar.zst --key ./signing-key.pem
 3) Publish (requires local admin header env):
-   - ALGA_ADMIN_HEADER=true alga publish --bundle ./out/hello-world-bundle.tar.zst --manifest ee/extensions/samples/hello-world/manifest.json
+   - alga extension publish ./out/hello-world-bundle.tar.zst --no-install
 4) Verify output and check the Extensions list.
 
 ## Notes

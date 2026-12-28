@@ -177,6 +177,13 @@ where
     app.clone().oneshot(req).await.unwrap()
 }
 
+fn check_sandbox(headers: &axum::http::HeaderMap) {
+    let csp = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+    assert!(csp.contains("sandbox allow-scripts"));
+    assert!(!csp.contains("allow-same-origin"));
+    assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+}
+
 #[tokio::test]
 #[serial]
 async fn cold_fetch_then_304() {
@@ -199,6 +206,8 @@ async fn cold_fetch_then_304() {
         .body(Body::from(
             serde_json::to_vec(&WarmupReq {
                 content_hash: format!("sha256:{}", hex),
+                tenant_id: None,
+                extension_id: None,
             })
             .unwrap(),
         ))
@@ -211,8 +220,11 @@ async fn cold_fetch_then_304() {
     // GET index.html
     let get1 = Request::builder()
         .method(Method::GET)
-        .uri(format!("/ext-ui/demo-ext/sha256:{}/index.html", hex))
-        .header("x-tenant-id", "tenant-a")
+        .uri(format!(
+            "/ext-ui/00000000-0000-4000-8000-000000000012/sha256:{}/index.html",
+            hex
+        ))
+        .header("x-tenant-id", "00000000-0000-4000-8000-000000000011")
         .body(Body::empty())
         .unwrap();
 
@@ -240,18 +252,51 @@ async fn cold_fetch_then_304() {
         .to_str()
         .unwrap()
         .to_string();
-    assert!(cache_control.contains("immutable"));
+    assert!(cache_control.contains("no-cache"));
+    assert!(etag.starts_with("\"ui1-"));
+    check_sandbox(resp1.headers());
 
     // Second request with If-None-Match should 304
     let get2 = Request::builder()
         .method(Method::GET)
-        .uri(format!("/ext-ui/demo-ext/sha256:{}/index.html", hex))
-        .header("x-tenant-id", "tenant-a")
+        .uri(format!(
+            "/ext-ui/00000000-0000-4000-8000-000000000012/sha256:{}/index.html",
+            hex
+        ))
+        .header("x-tenant-id", "00000000-0000-4000-8000-000000000011")
         .header(header::IF_NONE_MATCH, etag)
         .body(Body::empty())
         .unwrap();
     let resp2 = app.clone().oneshot(get2).await.unwrap();
     assert_eq!(resp2.status(), StatusCode::NOT_MODIFIED);
+    check_sandbox(resp2.headers());
+
+    let js_path =
+        format!("/ext-ui/00000000-0000-4000-8000-000000000012/sha256-ui1:{hex}/assets/app.js");
+    let asset = |etag: Option<&axum::http::HeaderValue>| {
+        let mut request = Request::builder()
+            .uri(&js_path)
+            .header("x-tenant-id", "00000000-0000-4000-8000-000000000011");
+        if let Some(etag) = etag {
+            request = request.header(header::IF_NONE_MATCH, etag);
+        }
+        request.body(Body::empty()).unwrap()
+    };
+    std::env::set_var(
+        "EXT_UI_CONTENT_SECURITY_POLICY",
+        "default-src 'self', sandbox allow-same-origin allow-scripts",
+    );
+    let js = app.clone().oneshot(asset(None)).await.unwrap();
+    assert_eq!(js.status(), StatusCode::OK);
+    check_sandbox(js.headers());
+    let revalidated = app
+        .clone()
+        .oneshot(asset(js.headers().get(header::ETAG)))
+        .await
+        .unwrap();
+    std::env::remove_var("EXT_UI_CONTENT_SECURITY_POLICY");
+    assert_eq!(revalidated.status(), StatusCode::NOT_MODIFIED);
+    check_sandbox(revalidated.headers());
 }
 
 #[tokio::test]
@@ -271,8 +316,11 @@ async fn csp_and_nosniff_headers() {
     // HTML document carries the CSP header
     let get_html = Request::builder()
         .method(Method::GET)
-        .uri(format!("/ext-ui/demo-ext/sha256:{}/index.html", hex))
-        .header("x-tenant-id", "tenant-a")
+        .uri(format!(
+            "/ext-ui/00000000-0000-4000-8000-000000000012/sha256:{}/index.html",
+            hex
+        ))
+        .header("x-tenant-id", "00000000-0000-4000-8000-000000000011")
         .body(Body::empty())
         .unwrap();
     let resp = app.clone().oneshot(get_html).await.unwrap();
@@ -302,8 +350,11 @@ async fn csp_and_nosniff_headers() {
     // 304 revalidation of the document carries the CSP too
     let get_304 = Request::builder()
         .method(Method::GET)
-        .uri(format!("/ext-ui/demo-ext/sha256:{}/index.html", hex))
-        .header("x-tenant-id", "tenant-a")
+        .uri(format!(
+            "/ext-ui/00000000-0000-4000-8000-000000000012/sha256:{}/index.html",
+            hex
+        ))
+        .header("x-tenant-id", "00000000-0000-4000-8000-000000000011")
         .header(header::IF_NONE_MATCH, etag)
         .body(Body::empty())
         .unwrap();
@@ -317,8 +368,11 @@ async fn csp_and_nosniff_headers() {
     // SPA fallback serves index.html, so it must carry the CSP as well
     let get_spa = Request::builder()
         .method(Method::GET)
-        .uri(format!("/ext-ui/demo-ext/sha256:{}/some/client/route", hex))
-        .header("x-tenant-id", "tenant-a")
+        .uri(format!(
+            "/ext-ui/00000000-0000-4000-8000-000000000012/sha256:{}/some/client/route",
+            hex
+        ))
+        .header("x-tenant-id", "00000000-0000-4000-8000-000000000011")
         .body(Body::empty())
         .unwrap();
     let resp = app.clone().oneshot(get_spa).await.unwrap();
@@ -328,19 +382,19 @@ async fn csp_and_nosniff_headers() {
         .get(header::CONTENT_SECURITY_POLICY)
         .is_some());
 
-    // Non-HTML assets get nosniff but no CSP
+    // Non-HTML assets carry the same sandbox policy.
     let get_js = Request::builder()
         .method(Method::GET)
-        .uri(format!("/ext-ui/demo-ext/sha256:{}/assets/app.js", hex))
-        .header("x-tenant-id", "tenant-a")
+        .uri(format!(
+            "/ext-ui/00000000-0000-4000-8000-000000000012/sha256:{}/assets/app.js",
+            hex
+        ))
+        .header("x-tenant-id", "00000000-0000-4000-8000-000000000011")
         .body(Body::empty())
         .unwrap();
     let resp = app.clone().oneshot(get_js).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
-    assert!(resp
-        .headers()
-        .get(header::CONTENT_SECURITY_POLICY)
-        .is_none());
+    check_sandbox(resp.headers());
     assert_eq!(
         resp.headers().get(header::X_CONTENT_TYPE_OPTIONS).unwrap(),
         "nosniff"
@@ -350,8 +404,11 @@ async fn csp_and_nosniff_headers() {
     std::env::set_var("EXT_UI_FRAME_ANCESTORS", "https://app.example.com");
     let get_html2 = Request::builder()
         .method(Method::GET)
-        .uri(format!("/ext-ui/demo-ext/sha256:{}/index.html", hex))
-        .header("x-tenant-id", "tenant-a")
+        .uri(format!(
+            "/ext-ui/00000000-0000-4000-8000-000000000012/sha256:{}/index.html",
+            hex
+        ))
+        .header("x-tenant-id", "00000000-0000-4000-8000-000000000011")
         .body(Body::empty())
         .unwrap();
     let resp = app.clone().oneshot(get_html2).await.unwrap();
@@ -362,7 +419,8 @@ async fn csp_and_nosniff_headers() {
         .to_str()
         .unwrap()
         .to_string();
-    assert!(csp.ends_with("frame-ancestors https://app.example.com"));
+    assert!(csp.contains("frame-ancestors https://app.example.com"));
+    check_sandbox(resp.headers());
     std::env::remove_var("EXT_UI_FRAME_ANCESTORS");
 
     // Full override replaces the policy
@@ -372,8 +430,11 @@ async fn csp_and_nosniff_headers() {
     );
     let get_html3 = Request::builder()
         .method(Method::GET)
-        .uri(format!("/ext-ui/demo-ext/sha256:{}/index.html", hex))
-        .header("x-tenant-id", "tenant-a")
+        .uri(format!(
+            "/ext-ui/00000000-0000-4000-8000-000000000012/sha256:{}/index.html",
+            hex
+        ))
+        .header("x-tenant-id", "00000000-0000-4000-8000-000000000011")
         .body(Body::empty())
         .unwrap();
     let resp = app.clone().oneshot(get_html3).await.unwrap();
@@ -384,7 +445,8 @@ async fn csp_and_nosniff_headers() {
         .to_str()
         .unwrap()
         .to_string();
-    assert_eq!(csp, "default-src 'self'; connect-src 'self' https:");
+    assert!(csp.starts_with("default-src 'self'; connect-src 'self' https:"));
+    check_sandbox(resp.headers());
     std::env::remove_var("EXT_UI_CONTENT_SECURITY_POLICY");
 }
 
@@ -404,8 +466,11 @@ async fn strict_validation_denied_is_404() {
 
     let get = Request::builder()
         .method(Method::GET)
-        .uri(format!("/ext-ui/demo-ext/sha256:{}/index.html", hex))
-        .header("x-tenant-id", "tenant-a")
+        .uri(format!(
+            "/ext-ui/00000000-0000-4000-8000-000000000012/sha256:{}/index.html",
+            hex
+        ))
+        .header("x-tenant-id", "00000000-0000-4000-8000-000000000011")
         .body(Body::empty())
         .unwrap();
 
@@ -427,8 +492,11 @@ async fn traversal_is_rejected() {
 
     let get = Request::builder()
         .method(Method::GET)
-        .uri(format!("/ext-ui/demo-ext/sha256:{}/../secret.txt", hex))
-        .header("x-tenant-id", "tenant-a")
+        .uri(format!(
+            "/ext-ui/00000000-0000-4000-8000-000000000012/sha256:{}/../secret.txt",
+            hex
+        ))
+        .header("x-tenant-id", "00000000-0000-4000-8000-000000000011")
         .body(Body::empty())
         .unwrap();
 
@@ -491,6 +559,8 @@ async fn oversize_asset_returns_413() {
         .body(Body::from(
             serde_json::to_vec(&WarmupReq {
                 content_hash: format!("sha256:{}", hex),
+                tenant_id: None,
+                extension_id: None,
             })
             .unwrap(),
         ))
@@ -501,8 +571,11 @@ async fn oversize_asset_returns_413() {
     // Request the oversize asset (cold GET performs ensure_bundle_cached)
     let get = Request::builder()
         .method(Method::GET)
-        .uri(format!("/ext-ui/demo-ext/sha256:{}/assets/big.png", hex))
-        .header("x-tenant-id", "tenant-a")
+        .uri(format!(
+            "/ext-ui/00000000-0000-4000-8000-000000000012/sha256:{}/assets/big.png",
+            hex
+        ))
+        .header("x-tenant-id", "00000000-0000-4000-8000-000000000011")
         .body(Body::empty())
         .unwrap();
     let resp = app.clone().oneshot(get).await.unwrap();
@@ -532,8 +605,11 @@ async fn archive_hash_mismatch_returns_502() {
     // Direct GET should trigger download+verify and fail with 502
     let req = Request::builder()
         .method(Method::GET)
-        .uri(format!("/ext-ui/demo-ext/sha256:{}/index.html", good_hex))
-        .header("x-tenant-id", "tenant-a")
+        .uri(format!(
+            "/ext-ui/00000000-0000-4000-8000-000000000012/sha256:{}/index.html",
+            good_hex
+        ))
+        .header("x-tenant-id", "00000000-0000-4000-8000-000000000011")
         .body(Body::empty())
         .unwrap();
 
@@ -571,8 +647,11 @@ async fn partial_extract_cleanup_on_failure() {
     // Trigger GET (no warmup) to cause extraction attempt
     let req = Request::builder()
         .method(Method::GET)
-        .uri(format!("/ext-ui/demo-ext/sha256:{}/index.html", hex))
-        .header("x-tenant-id", "tenant-a")
+        .uri(format!(
+            "/ext-ui/00000000-0000-4000-8000-000000000012/sha256:{}/index.html",
+            hex
+        ))
+        .header("x-tenant-id", "00000000-0000-4000-8000-000000000011")
         .body(Body::empty())
         .unwrap();
 

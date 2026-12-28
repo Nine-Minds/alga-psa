@@ -27,7 +27,7 @@ function withSha256Prefix(h: string): string {
   return h.startsWith('sha256:') ? h : `sha256:${h}`;
 }
 
-export function registerRegistryV2KnexRepo(knex: Knex) {
+export function createRegistryV2KnexRepo(knex: Knex) {
   const registryDb = tenantDb(knex, EXTENSION_REGISTRY_GLOBAL_TENANT);
 
   const extensions = {
@@ -168,6 +168,7 @@ export function registerRegistryV2KnexRepo(knex: Knex) {
           version_id: v.id,
           content_hash: withSha256Prefix(contentHashHex),
           signature: null,
+          signature_status: input.signature?.verified ? "verified" : "unverified",
           precompiled: null,
           storage_url: null,
           size_bytes: null,
@@ -238,7 +239,11 @@ export function registerRegistryV2KnexRepo(knex: Knex) {
     });
   };
 
-  setRegistryV2Repository({ extensions, versions, attachBundle } as any);
+  return { extensions, versions, attachBundle };
+}
+
+export function registerRegistryV2KnexRepo(knex: Knex) {
+  setRegistryV2Repository(createRegistryV2KnexRepo(knex));
 }
 
 let registered = false;

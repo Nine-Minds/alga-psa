@@ -1,3 +1,5 @@
+import { readLimitedBody } from '@shared/lib/readLimitedBody';
+import { getRunnerServiceToken } from '@shared/lib/serviceSecret';
 import { filterResponseHeaders, Method } from '../shared/gateway-utils';
 
 export type RunnerBackendKind = 'knative' | 'docker';
@@ -102,6 +104,7 @@ class HttpRunnerBackend implements RunnerBackend {
   }
 
   async execute(payload: RunnerExecutePayload, options: RunnerExecuteOptions): Promise<RunnerExecuteResult> {
+    if (!this.serviceToken) throw new RunnerConfigError('Runner service credential is unavailable');
     const endpoint = `${this.baseUrl}/v1/execute`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), options.timeoutMs);
@@ -111,10 +114,6 @@ class HttpRunnerBackend implements RunnerBackend {
       'x-request-id': options.requestId,
     };
 
-    if (this.serviceToken) {
-      headers['x-runner-service-token'] = this.serviceToken;
-    }
-
     if (options.headers) {
       for (const [key, value] of Object.entries(options.headers)) {
         if (value !== undefined && value !== null) {
@@ -123,59 +122,50 @@ class HttpRunnerBackend implements RunnerBackend {
       }
     }
 
-    let response: Response;
+    headers['x-runner-service-token'] = this.serviceToken;
+
     try {
       console.log('[runner-backend] Fetching:', endpoint);
-      response = await fetch(endpoint, {
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers,
+        redirect: 'error',
         body: JSON.stringify(payload),
         signal: controller.signal,
         cache: 'no-store',  // Bypass Next.js fetch caching
       } as RequestInit);
       console.log('[runner-backend] Fetch succeeded:', response.status);
-    } catch (error: any) {
-      console.error('[runner-backend] Fetch error:', {
-        name: error?.name,
-        message: error?.message,
-        code: error?.code,
-        cause: error?.cause,
-        causeName: error?.cause?.name,
-        causeMessage: error?.cause?.message,
-        causeCode: error?.cause?.code,
-        causeErrno: error?.cause?.errno,
-        causeHostname: error?.cause?.hostname,
-        stack: error?.stack,
+      if (!response.ok) {
+        // Never embed the upstream response body in the error: the message is
+        // surfaced in gateway logs and must stay free of runner payload text.
+        throw new RunnerRequestError(
+          `Runner responded with non-success status ${response.status}`,
+          this.kind,
+          response.status,
+        );
+      }
+
+      const payloadJson: any = await readLimitedBody(response, 16 * 1024 * 1024)
+        .then(body => JSON.parse(body.toString('utf8'))).catch(() => {
+        throw new RunnerRequestError('Runner returned invalid JSON', this.kind);
       });
+
+      const status = typeof payloadJson?.status === 'number' ? payloadJson.status : 200;
+      const headersOut = filterResponseHeaders(payloadJson?.headers as Record<string, string | string[] | undefined> | undefined);
+      const body = typeof payloadJson?.body_b64 === 'string'
+        ? Buffer.from(payloadJson.body_b64, 'base64')
+        : undefined;
+
+      return { status, headers: headersOut, body };
+    } catch (error) {
       throw wrapFetchError(error, this.kind);
     } finally {
       clearTimeout(timeout);
     }
-
-    if (!response.ok) {
-      // Never embed the upstream response body in the error: the message is
-      // surfaced in gateway logs and must stay free of runner payload text.
-      throw new RunnerRequestError(
-        `Runner responded with non-success status ${response.status}`,
-        this.kind,
-        response.status,
-      );
-    }
-
-    const payloadJson: any = await response.json().catch(() => {
-      throw new RunnerRequestError('Runner returned invalid JSON', this.kind);
-    });
-
-    const status = typeof payloadJson?.status === 'number' ? payloadJson.status : 200;
-    const headersOut = filterResponseHeaders(payloadJson?.headers as Record<string, string | string[] | undefined> | undefined);
-    const body = typeof payloadJson?.body_b64 === 'string'
-      ? Buffer.from(payloadJson.body_b64, 'base64')
-      : undefined;
-
-    return { status, headers: headersOut, body };
   }
 
   async fetchStaticAsset(options: RunnerFetchAssetOptions): Promise<Response> {
+    if (!this.serviceToken) throw new RunnerConfigError('Runner service credential is unavailable');
     const url = buildUrlWithSearch(`${this.baseUrl}/${options.path}`.replace(/\/+$/, ''), options.search);
     const headers = new Headers();
     for (const [key, value] of options.headers.entries()) {
@@ -185,11 +175,14 @@ class HttpRunnerBackend implements RunnerBackend {
       }
     }
 
+    headers.set('x-runner-service-token', this.serviceToken);
+
     let response: Response;
     try {
       response = await fetch(url, {
         method: options.method,
         headers,
+        redirect: 'error',
       });
     } catch (error) {
       throw wrapFetchError(error, this.kind);
@@ -248,7 +241,7 @@ function resolvePublicBase(): string | null {
 }
 
 function resolveServiceToken(): string | null {
-  return process.env.RUNNER_SERVICE_TOKEN || null;
+  return getRunnerServiceToken() || null;
 }
 
 function buildBackend(): RunnerBackend {

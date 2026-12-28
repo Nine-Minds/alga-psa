@@ -30,23 +30,22 @@ export function bootstrapIframe(opts: IframeBootstrapOptions): () => void {
 
   // Ensure sandbox attribute: default to allow-scripts only if author hasn't provided one.
   if (!iframe.hasAttribute('sandbox')) {
-    iframe.setAttribute('sandbox', 'allow-scripts, allow-same-origin');
+    iframe.setAttribute('sandbox', 'allow-scripts');
   }
 
   // Derive origin from src if not provided
   const iframeSrc = iframe.getAttribute('src') || '';
   const srcUrl = safeParseUrl(iframeSrc, window.location.origin);
-  const acceptedOrigin = allowedOrigin || (srcUrl ? srcUrl.origin : undefined);
+  const opaque = !iframe.getAttribute('sandbox')?.split(/\s+/).includes('allow-same-origin');
+  const acceptedOrigin = opaque ? 'null' : allowedOrigin ?? srcUrl?.origin;
+  if (!acceptedOrigin || (!opaque && (acceptedOrigin === 'null' || acceptedOrigin === window.location.origin))) {
+    throw new Error('Extension iframe requires an isolated origin');
+  }
 
   const onMessage = (ev: MessageEvent) => {
-    // Validate source window
-    if (iframe.contentWindow && ev.source !== iframe.contentWindow) return;
-    // Validate origin if known
-    if (acceptedOrigin && ev.origin !== acceptedOrigin) return;
-
-    const data: any = ev.data;
-    if (!data || typeof data !== 'object') return;
-    console.log('iframeBridge: received message', { type: data.type, origin: ev.origin });
+    if (!iframe.contentWindow || ev.source !== iframe.contentWindow || ev.origin !== acceptedOrigin) return;
+    const data = ev.data;
+    if (!data || data.alga !== true || data.version !== '1') return;
 
     // Expect shape: { type: 'resize', payload: { height } }
     if (data.type === 'resize') {
@@ -59,12 +58,18 @@ export function bootstrapIframe(opts: IframeBootstrapOptions): () => void {
 
     // Expect shape: { type: 'apiproxy', payload: { route, body? }, request_id }
     if (data.type === 'apiproxy') {
-      console.log('iframeBridge: handling apiproxy', {
-        requestId: data.request_id,
-        route: data.payload?.route,
-        method: data.payload?.method,
-      });
-      handleApiProxy(iframe, extensionId, data, acceptedOrigin);
+      // The transferred port stays with the sending document even if the frame navigates.
+      const port = ev.ports[0];
+      if (opaque && !port) return;
+      const send = (message: unknown) => {
+        if (port) {
+          port.postMessage(message);
+          port.close();
+        } else {
+          iframe.contentWindow?.postMessage(message, acceptedOrigin);
+        }
+      };
+      void handleApiProxy(extensionId, data, send);
     }
   };
 
@@ -94,81 +99,37 @@ function resolveProxyMethod(method: unknown): ProxyMethod {
 }
 
 async function handleApiProxy(
-  iframe: HTMLIFrameElement,
   extensionId: string | undefined,
-  data: any,
-  targetOrigin?: string,
+  data: { request_id: string; payload?: { route?: string; body?: string; method?: string } },
+  send: (message: unknown) => void,
 ) {
   const { request_id, payload } = data;
-  if (!request_id || !extensionId) return; // Cannot handle without ID
-
-  const route = payload?.route || '';
-  const bodyB64 = payload?.body;
-  const method = resolveProxyMethod(payload?.method);
-
-  const responseMsg = {
-    alga: true,
-    version: '1',
-    type: 'apiproxy_response',
-    request_id,
-    payload: {} as any,
-  };
+  if (typeof request_id !== 'string' || !request_id || !extensionId) return;
 
   try {
-    // Clean route
-    const cleanRoute = route.startsWith('/') ? route : `/${route}`;
-    const url = `/api/ext-proxy/${extensionId}${cleanRoute}`;
-
-    // Prepare body bytes if present
-    let bodyBytes: Uint8Array | undefined;
-    if (bodyB64) {
-      const binString = atob(bodyB64);
-      bodyBytes = new Uint8Array(binString.length);
-      for (let i = 0; i < binString.length; i++) {
-        bodyBytes[i] = binString.charCodeAt(i);
-      }
-    }
-
-    const hasBody = method !== 'GET' && !!bodyBytes;
-    const res = await fetch(url, {
+    const method = resolveProxyMethod(payload?.method);
+    const route = payload?.route ?? '';
+    if (typeof route !== 'string' || /[\\#]|%2f|%5c|%25/i.test(route.split('?')[0])) throw new Error('Invalid proxy route');
+    const prefix = `/api/ext-proxy/${encodeURIComponent(extensionId)}/`;
+    const url = new URL(prefix + route.replace(/^\/+/, ''), window.location.origin);
+    if (!url.pathname.startsWith(prefix)) throw new Error('Invalid proxy route');
+    const body = payload?.body ? Uint8Array.from(atob(payload.body), char => char.charCodeAt(0)) : undefined;
+    const response = await fetch(url, {
       method,
-      headers: hasBody
-        ? {
-            'content-type': 'application/octet-stream',
-          }
-        : undefined,
-      body: hasBody ? new Blob([bodyBytes as any]) : undefined,
+      headers: body && method !== 'GET' ? { 'content-type': 'application/octet-stream' } : undefined,
+      body: body && method !== 'GET' ? new Blob([body]) : undefined,
+      redirect: 'error',
     });
-    console.log('iframeBridge: fetch completed', { status: res.status, ok: res.ok, url, method });
-
-    if (!res.ok) {
-      // Try to read error text
-      const errText = await res.text().catch(() => res.statusText);
-      console.warn('iframeBridge: proxy error', { status: res.status, errText });
-      responseMsg.payload = { error: `Proxy error ${res.status}: ${errText}` };
-    } else {
-      // Read success body as blob -> base64
-      const blob = await res.blob();
+    if (!response.ok) throw new Error(`Proxy error ${response.status}`);
+    const blob = await response.blob();
+    const encoded = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64data = (reader.result as string).split(',')[1];
-        responseMsg.payload = { body: base64data };
-        console.log('iframeBridge: posting apiproxy_response (reader)', { requestId: request_id, targetOrigin: '*' });
-        iframe.contentWindow?.postMessage(responseMsg, '*');
-      };
-      reader.onerror = () => {
-        responseMsg.payload = { error: 'Failed to read response blob' };
-        iframe.contentWindow?.postMessage(responseMsg, '*');
-      };
+      reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+      reader.onerror = () => reject(new Error('Failed to read proxy response'));
       reader.readAsDataURL(blob);
-      return; // Deferred send in callback
-    }
-  } catch (err: any) {
-    console.error('iframeBridge: proxy fetch failed', err);
-    responseMsg.payload = { error: String(err?.message || err) };
+    });
+    send({ alga: true, version: '1', type: 'apiproxy_response', request_id, payload: { body: encoded } });
+  } catch {
+    send({ alga: true, version: '1', type: 'apiproxy_response', request_id, payload: { error: 'Extension API request failed' } });
   }
-
-  // Send (if not deferred by FileReader)
-  console.log('iframeBridge: posting apiproxy_response', { requestId: request_id, targetOrigin: '*' });
-  iframe.contentWindow?.postMessage(responseMsg, '*');
 }

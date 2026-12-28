@@ -47,7 +47,6 @@ services:
       DB_HOST_ADMIN: ${DB_HOST_ADMIN:-postgres}
       DB_PORT_ADMIN: ${DB_PORT_ADMIN:-5432}
       REQUIRE_HOCUSPOCUS: ${REQUIRE_HOCUSPOCUS:-false}
-      COLLAB_PERSIST_API_KEY: ${COLLAB_PERSIST_API_KEY:-alga-collab-persist-dev}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_IS_FORMAT_JSON: ${LOG_IS_FORMAT_JSON:-false}
       LOG_IS_FULL_DETAILS: ${LOG_IS_FULL_DETAILS:-false}
@@ -77,6 +76,8 @@ services:
         read_only: true
     entrypoint: ["/bin/sh", "-c", "export DATABASE_URL=postgresql://app_user:$$(cat /run/secrets/db_password_server)@${PGBOUNCER_HOST:-pgbouncer}:${PGBOUNCER_PORT:-6432}/server && /app/entrypoint.sh"]
     secrets:
+      - collab_persist_api_key
+      - hocuspocus_jwt_secret
       - postgres_password
       - db_password_server
       - db_password_hocuspocus
@@ -391,8 +392,9 @@ services:
       AI_DOCUMENT_API_KEY: ${AI_DOCUMENT_API_KEY:-}
       COLLAB_PERSIST_API_URL: ${COLLAB_PERSIST_API_URL:-http://host.docker.internal:3000/api/internal/collab/persist}
       TICKET_LIST_CHANGE_AUTHORIZATION_URL: ${TICKET_LIST_CHANGE_AUTHORIZATION_URL:-http://host.docker.internal:3000/api/internal/tickets/live-change}
-      COLLAB_PERSIST_API_KEY: ${COLLAB_PERSIST_API_KEY:-alga-collab-persist-dev}
     secrets:
+      - collab_persist_api_key
+      - hocuspocus_jwt_secret
       - postgres_password
       - db_password_hocuspocus
       - redis_password

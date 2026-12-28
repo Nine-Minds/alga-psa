@@ -35,7 +35,6 @@ import { EditorToolbar } from './EditorToolbar';
 import { handleMarkdownPaste } from './markdownPaste';
 import styles from './CollaborativeEditor.module.css';
 import { getBlockContent, updateBlockContent } from '../actions/documentBlockContentActions';
-import { getDocumentRoomToken } from '../actions/collaborativeEditingActions';
 import { DocumentRoomCredentialDeniedError, startDocumentRoomConnection } from '../lib/documentRoomConnection';
 import { EditorImage } from '../lib/editorImageExtension';
 import {
@@ -157,13 +156,9 @@ export function CollaborativeEditor({
   const { provider, ydoc } = useMemo(
     () =>
       createYjsProvider(roomName, {
-        parameters: {
-          tenantId,
-          userId,
-        },
         connect: false,
       }),
-    [roomName, tenantId, userId]
+    [roomName]
   );
   const userColor = useMemo(() => getUserColor(userId), [userId]);
 
@@ -394,13 +389,16 @@ export function CollaborativeEditor({
   useEffect(() => {
     let active = true;
     const issueToken = async () => {
-      const result = await getDocumentRoomToken(documentId);
-      if (isDocumentActionError(result)) {
-        const message = getErrorMessage(result);
-        if ('permissionError' in result) throw new DocumentRoomCredentialDeniedError(message);
-        throw new Error(message);
+      const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/live-token`, { cache: 'no-store' });
+      if (response.status === 401 || response.status === 403) {
+        throw new DocumentRoomCredentialDeniedError(t('editor.connection.restoreFailed'));
       }
-      return { token: result.token, expiresAt: result.expiresAt };
+      if (!response.ok) throw new Error('Document room credential unavailable');
+      const { token, expiresAt } = await response.json();
+      if (typeof token !== 'string' || !token || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+        throw new Error('Invalid document room credential');
+      }
+      return { token: token as string, expiresAt: expiresAt as number };
     };
     const reportRenewalFailure = (error: unknown) => {
       if (!active) return;
