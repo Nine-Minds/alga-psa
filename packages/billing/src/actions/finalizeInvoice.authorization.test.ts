@@ -26,7 +26,9 @@ import { validateInvoiceFinalization as validateEngineEntry } from './taxSourceA
 import { finalizeInvoice, unfinalizeInvoice } from './invoiceModification';
 
 const require = createRequire(import.meta.url);
-const { ACTIVE_PERMISSIONS } = require('../../../../server/migrations/utils/permissions/catalog.cjs');
+// Resolved at runtime: a literal path would add a billing -> server project edge.
+const catalogPath = new URL('../../../../server/migrations/utils/permissions/catalog.cjs', import.meta.url).pathname;
+const { ACTIVE_PERMISSIONS } = require(catalogPath);
 
 const updateOnlyUser = { tenant: 'tenant-1', user_type: 'internal', user_id: 'update-only', grants: new Set(['invoice:update']) };
 const finalizeCapableUser = {

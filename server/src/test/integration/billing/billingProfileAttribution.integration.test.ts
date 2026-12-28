@@ -294,11 +294,19 @@ describe('billing profiles S2 — charge attribution and snapshots (T004, T010, 
     expect(refused).toMatchObject({ invoicesCreated: 0, failures: [{ code: 'BILLING_PROFILE_MISMATCH' }] });
     expect(await table('time_entries').where({ entry_id: entryId }).first()).toMatchObject({ invoiced: false });
 
-    // Even a stale browser that still submits the wrong bridge must be safe.
-    const result = await generateGroupedInvoicesAsRecurringBillingRun({ groupedTargets: [{
-      groupKey: 'default-work', selectorInputs: [member.selectorInput], billingCycleId: wrongCycleId,
+    // A stale browser that still submits the wrong bridge is refused and bills nothing.
+    const target = {
+      groupKey: 'default-work', selectorInputs: [member.selectorInput],
       ...(explicitProfile ? { billingProfileId: preview.previews[0].billingProfileId } : {}),
-    }] });
+    };
+    const stale = await generateGroupedInvoicesAsRecurringBillingRun({
+      groupedTargets: [{ ...target, billingCycleId: wrongCycleId }],
+    });
+    expect(stale).toMatchObject({ invoicesCreated: 0, failedCount: 1 });
+    expect(await table('invoices').where({ client_id: clientId }).first()).toBeUndefined();
+    expect(await table('time_entries').where({ entry_id: entryId }).first()).toMatchObject({ invoiced: false });
+
+    const result = await generateGroupedInvoicesAsRecurringBillingRun({ groupedTargets: [target] });
     expect(result).toMatchObject({ invoicesCreated: 1, failedCount: 0 });
     const invoice = await table('invoices').where({ client_id: clientId }).first();
     expect(invoice).toMatchObject({ billing_profile_id: defaultProfileId, billing_cycle_id: cycleId, status: 'draft' });

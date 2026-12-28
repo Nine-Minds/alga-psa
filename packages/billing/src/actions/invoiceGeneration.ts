@@ -3183,8 +3183,10 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
         isDefaultProfile: intendedScope.isDefaultProfile,
       })
     : null;
+  // Callers use null for "no cycle known", so only a concrete ID is a claim to
+  // check. The persisted cycle is always the one derived above.
   const assertedCycleId = params.bridgeMetadata?.billingCycleId;
-  if (assertedCycleId !== undefined && assertedCycleId !== billing_cycle_id) {
+  if (assertedCycleId != null && assertedCycleId !== billing_cycle_id) {
     throw withRecurringWindowErrorContext(
       new Error(BILLING_CYCLE_MISMATCH_MESSAGE),
       normalizedSelectorInput,

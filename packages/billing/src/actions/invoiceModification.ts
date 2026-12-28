@@ -1842,14 +1842,9 @@ export const unfinalizeInvoice = withAuth(async (
       expectedError = actionError('Cancelled invoices cannot be unfinalized.');
       return;
     }
-    const payments = await tenantScopedTable(trx, tenant, 'invoice_payments')
-      .where({ invoice_id: invoiceId })
-      .sum('amount as total')
-      .first();
-    if (Number(payments?.total ?? 0) > 0) {
-      expectedError = actionError('Unwind payments before unfinalizing the invoice.');
-      return;
-    }
+
+    // Recorded payments do not block reopening: finalize derives the status
+    // from them again (alga-2026-0003329).
 
     // Single canonical AlgaPay delegation guard: blocks on active attempt reservation or
     // paid/collection_pending remote state; for actively delegated invoices, queues pending

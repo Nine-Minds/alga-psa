@@ -2122,10 +2122,6 @@ export class InvoiceService extends BaseService<IInvoice> {
         throw new NotFoundError('Invoice not found');
       }
 
-      if (invoice.status === 'cancelled') {
-        throw new ConflictError('Cannot record refund for cancelled invoice');
-      }
-
       // Validate refund amount
       if (data.refund_amount <= 0) {
         throw new BadRequestError('Refund amount must be positive');

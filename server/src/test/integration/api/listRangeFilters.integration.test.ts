@@ -24,6 +24,12 @@ import { TimeSheetService } from '@/lib/api/services/TimeSheetService';
 // This suite proves each BaseService-backed list either filters against a real
 // column or rejects the key loudly (never silently returns unfiltered rows).
 
+// Filters are under test here; the invoice list's permission gate has its own suites.
+vi.mock('@/lib/auth/rbac', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/auth/rbac')>(),
+  hasPermission: vi.fn(async () => true),
+}));
+
 let db: Knex;
 const tenantsToCleanup = new Set<string>();
 

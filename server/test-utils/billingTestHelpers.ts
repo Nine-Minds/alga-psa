@@ -1284,12 +1284,18 @@ export async function generateInvoiceForCycle(
     };
   }
 
+  // Contract-cadence windows do not bridge to the client calendar, so naming a
+  // cycle for them would be rejected as a mismatch.
+  const bridgesClientCalendar = selectorInputs.some(
+    (selector) => selector.executionWindow?.kind === 'client_cadence_window',
+  );
+
   // This helper explicitly requests a cycle's invoice, including after a client
   // merge. Calendar bridge metadata alone must not select the invoice profile.
   return generateInvoiceForSelectionInputs(selectorInputs, {
     ...options,
     billingProfileId: options.billingProfileId ?? cycle.billing_profile_id ?? undefined,
-  }, { billingCycleId });
+  }, bridgesClientCalendar ? { billingCycleId } : undefined);
 }
 
 // generateManualInvoice returns a {success, invoice} | {success:false, error}

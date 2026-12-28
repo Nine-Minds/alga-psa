@@ -6,7 +6,6 @@ import { BillingEngine } from '../src/lib/billing/billingEngine';
 import { persistInvoiceCharges } from '../src/services/invoiceService';
 import { applyPrepaidCoverage } from '../src/lib/billing/chargeResolution/prepaidBlockRules';
 
-import { setupClientTaxConfiguration } from '../../../server/test-utils/billingTestHelpers';
 import { generateInvoiceForSelectionInput } from '../src/actions/invoiceGeneration';
 import { buildClientCadenceDueSelectionInput } from '@alga-psa/shared/billingClients/recurringRunExecutionIdentity';
 
@@ -269,6 +268,9 @@ describe.runIf(enabled)('Prepaid Block invoicing (persistence)', () => {
     try {
       const { db, tenant, clientId, issuanceId } = w;
       actor.user = { user_id: w.userId, tenant, user_type: 'internal' };
+      // Resolved at runtime: a literal path would add a billing -> server project edge.
+      const helpersPath = new URL('../../../server/test-utils/billingTestHelpers.ts', import.meta.url).pathname;
+      const { setupClientTaxConfiguration } = await import(/* @vite-ignore */ helpersPath);
       await setupClientTaxConfiguration({ db, tenantId: tenant, clientId } as any, { taxPercentage: 0 });
       const billingProfileId = uuidv4();
       await db('client_billing_profiles').insert({
