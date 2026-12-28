@@ -2588,7 +2588,10 @@ export const setOccurrenceTicketAssignee = withAuth(async (user, { tenant }, occ
     try {
         await withTransaction(knex, async (trx) => {
             const occurrence = await lockMaintenanceOccurrence(trx, tenant, occurrence_id);
-            if (!occurrence.ticket_id) throw new Error('Occurrence has no linked ticket to assign');
+            if (!occurrence.ticket_id) {
+                await createAuthorizedAssetUpdateContextForUser(trx, tenant, user, occurrence.asset_id);
+                throw new Error('Occurrence has no linked ticket to assign');
+            }
             await authorizeAssetLinkedRecord(trx, tenant, user, {
                 assetId: occurrence.asset_id, assetAction: 'update', entityType: 'ticket',
                 entityId: occurrence.ticket_id, entityAction: 'update',

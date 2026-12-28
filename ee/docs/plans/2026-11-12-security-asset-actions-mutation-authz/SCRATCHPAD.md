@@ -176,3 +176,13 @@ env NEXT_DIST_DIR=.next-asset-authz-ci NEXT_TELEMETRY_DISABLED=1 EDITION=ee NEXT
 ```
 
 Nx completed all 74 tasks, including 19 cache hits.
+
+### Recovery verification
+
+The recovery starts from `5d160781b2`. The saved CI-style build log stops during webpack compilation. The saved focused T012 log stops before Vitest reported results.
+
+- `packages/assets/src/actions/assetActions.ts:2591` checks asset update authority before reporting that an occurrence has no linked ticket. T012 seeds a hidden asset with one linked and one unlinked occurrence. The linked ticket is in the caller's scope, and both cases return the same asset denial. A visible unlinked occurrence retains its existing error. The test also checks ticket update policy, assignee eligibility, unassignment, and single publication and activity on a repeated assignment.
+- `packages/assets/src/actions/assetDocumentActions.ts:31` and `:55` require coarse and record-level document update authority for attaching an existing document. This matches the document-side association operation. T014 checks coarse denial and bundle denial without an inserted link, then verifies that an authorized caller can link the document. Removal keeps the existing asset and document delete requirements.
+- The table above maps all 26 features to passing T001–T016 cases. The six `verifyFirst` entries are F008 (T006–T007), F013 (T014), F014 and F026 (T015), F024 (T012), and F025 (T008 and T015). Baseline references in the table are from `ecd1fe7b1a`.
+
+Focused T012 passed using the documented planned regression command with `TEST_DB_NAME=asset_mutation_recovery_test` and `-t T012`. The final run used the existing-suite command with the same disposable database, all three combined-run filters and the authorization source contract filter. It exited 0 with 175 tests across 15 files. The migrated database cases exercised real authorization decisions and imported REST handlers. The workspace's existing server processes were left alone.

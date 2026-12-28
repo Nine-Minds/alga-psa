@@ -87,6 +87,7 @@ One helper that, given asset id, entity type (`ticket` | `project`), entity id a
 ### Notes and documents
 
 - Note mutations use the action-aware document primitive (F007); `deleteAssetNote` audited for coarse + record + document authority in one transaction (F008, verifyFirst: main appears to check asset delete + document permissions already; decide update vs delete mapping for unlink).
+- Attaching an existing document requires asset update and document update decisions, with read visibility for both records.
 - `removeDocumentFromAsset`: entity_type asset only, asset resolved, delete decision, action-aware document check (F013, verifyFirst).
 
 ### Links, assignment and summary

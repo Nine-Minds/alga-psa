@@ -102,7 +102,7 @@
   },
   {
     "id": "T012",
-    "description": "DB integration: setOccurrenceTicketAssignee is denied without ticket:update or when the ticket bundle excludes the linked ticket, rejects inactive, client-type or other-tenant assignee ids, and on success goes through the canonical ticket assignment path (activity and TICKET_ASSIGNED event emitted); createOccurrenceTicket refuses a ticket the caller cannot access.",
+    "description": "DB integration: setOccurrenceTicketAssignee returns the same asset denial for hidden linked and unlinked occurrences, and preserves the unlinked error for an authorized caller. It denies missing ticket:update and ticket bundle exclusions, rejects inactive, client-type and foreign-tenant assignees, and writes canonical assignment activity and TICKET_ASSIGNED once. createOccurrenceTicket refuses a ticket the caller cannot access.",
     "implemented": true,
     "featureIds": [
       "F016",
@@ -120,7 +120,7 @@
   },
   {
     "id": "T014",
-    "description": "DB integration: removeDocumentFromAsset given a ticket/client/project document association id is rejected and the association remains; given an asset association whose asset delete decision is denied (or whose document delete policy is denied) is rejected; permitted case deletes exactly that row.",
+    "description": "DB integration: removeDocumentFromAsset rejects ticket, client and project associations and denies asset associations when asset or document delete policy denies. The permitted case deletes exactly that row. Attaching an existing document requires coarse and record-level document update authority.",
     "implemented": true,
     "featureIds": [
       "F013",

@@ -48,7 +48,7 @@ import {
   setOccurrenceTicketAssignee, updateAsset, updateAssetRecord,
 } from '@alga-psa/assets/actions/assetActions';
 import { assignAssetContact } from '@alga-psa/assets/actions/assetAssignmentActions';
-import { removeDocumentFromAsset } from '@alga-psa/assets/actions/assetDocumentActions';
+import { associateDocumentWithAsset, removeDocumentFromAsset } from '@alga-psa/assets/actions/assetDocumentActions';
 import { deleteAssetNote, saveAssetNote } from '@alga-psa/assets/actions/assetNoteActions';
 import {
   activateAssetTagUniqueness, completeScannedAssetReservation, createMinimalAssetForLabelIntake,
@@ -452,11 +452,21 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     const hiddenOccurrence = await seedOccurrence(assetId, { ticket: hiddenTicket });
     const { occurrenceId } = await seedOccurrence(assetId, { ticket });
     const unlinked = await seedOccurrence(assetId);
+    const otherAsset = await seedAsset(clientB);
+    const hiddenUnlinked = await seedOccurrence(otherAsset);
+    const hiddenLinked = await seedOccurrence(otherAsset, { ticket });
     const assignee = await createUser(state.db, tenant);
     expect(await setOccurrenceTicketAssignee(occurrenceId, assignee)).toHaveProperty('actionError');
     expect(await createOccurrenceTicket(unlinked.occurrenceId, ticket)).toHaveProperty('actionError');
     await grant(['ticket:update']);
-    await narrow({ resource: 'ticket', action: 'update' });
+    await narrow({ resource: 'asset', action: 'read' }, { resource: 'ticket', action: 'update' });
+    const hiddenLinkedResult = await setOccurrenceTicketAssignee(hiddenLinked.occurrenceId, assignee);
+    expect(hiddenLinkedResult).toHaveProperty(
+      'actionError', 'Asset not found. It may have been deleted. Please refresh and try again.',
+    );
+    expect(await setOccurrenceTicketAssignee(hiddenUnlinked.occurrenceId, assignee)).toEqual(hiddenLinkedResult);
+    await expect(setOccurrenceTicketAssignee(unlinked.occurrenceId, assignee))
+      .rejects.toThrow('Occurrence has no linked ticket to assign');
     expect(await setOccurrenceTicketAssignee(hiddenOccurrence.occurrenceId, assignee)).toHaveProperty('actionError');
     expect(await createOccurrenceTicket(unlinked.occurrenceId, hiddenTicket)).toHaveProperty('actionError');
     expect(await table('asset_maintenance_occurrences').where({ occurrence_id: unlinked.occurrenceId }).first('ticket_id')).toEqual({ ticket_id: null });
@@ -504,7 +514,7 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     expect(await ingestion({ ...native, displayName: 'Native refresh' })).toMatchObject({ action: 'updated', assetId: original.assetId });
   });
 
-  it('T014 verifies asset ownership and document delete policy before removing an association', async () => {
+  it('T014 checks asset association ownership and document update and delete policy', async () => {
     await grant(['asset:read', 'asset:update', 'asset:delete', 'document:read', 'document:create', 'document:delete']);
     const assetId = await seedAsset(clientB);
     const doc = await saveAssetNote(assetId, []) as { document_id: string };
@@ -518,8 +528,13 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     ].map(link => ({ tenant, association_id: uid(), ...link, ...otherDoc }));
     await table('document_associations').insert(unrelated);
     const before = await snapshot('document_associations');
+    const destination = await seedAsset(clientB);
+    const attachment = { entity_id: destination, document_id: doc.document_id };
     for (const link of unrelated) expect(await removeDocumentFromAsset(link.association_id)).toHaveProperty('permissionError');
-    await narrow({ resource: 'document', action: 'delete' });
+    expect(await associateDocumentWithAsset(attachment)).toHaveProperty('permissionError');
+    await grant(['document:update']);
+    await narrow({ resource: 'document', action: 'delete' }, { resource: 'document', action: 'update' });
+    expect(await associateDocumentWithAsset(attachment)).toHaveProperty('permissionError');
     expect(await removeDocumentFromAsset(row.association_id)).toHaveProperty('permissionError');
     await allowUnrestricted();
     await narrow({ resource: 'asset', action: 'delete' });
@@ -529,6 +544,8 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     expect(await removeDocumentFromAsset(row.association_id)).toBeUndefined();
     expect(await table('document_associations').where(doc)).toHaveLength(0);
     expect(await table('document_associations').where(otherDoc)).toHaveLength(3);
+    expect(await associateDocumentWithAsset(attachment))
+      .toMatchObject({ ...attachment, entity_type: 'asset' });
   });
 
   it('T015 selects asset:delete for single, bulk, association, and both schedule deletion branches', async () => {

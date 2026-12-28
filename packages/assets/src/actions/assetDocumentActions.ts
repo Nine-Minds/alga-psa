@@ -27,7 +27,8 @@ export const associateDocumentWithAsset = withAuth(async (
     // Check permission for asset updating (document associations are considered update operations)
     if (!await hasPermission(user, 'asset', 'read') ||
         !await hasPermission(user, 'asset', 'update') ||
-        !await hasPermission(user, 'document', 'read')) {
+        !await hasPermission(user, 'document', 'read') ||
+        !await hasPermission(user, 'document', 'update')) {
         return permissionError('Permission denied: Cannot associate documents with assets', 'msp/assets:errors.permissions.associateDocuments');
     }
     if (!input || typeof input.entity_id !== 'string' || !input.entity_id.trim() ||
@@ -51,7 +52,7 @@ export const associateDocumentWithAsset = withAuth(async (
                 .where({ document_id: input.document_id })
                 .forUpdate()
                 .first();
-            if (!document || (await authorizeAndRedactDocuments(trx, tenant, user, [document])).length === 0) {
+            if (!document || (await authorizeAndRedactDocumentsForAction(trx, tenant, user, [document], 'update')).length === 0) {
                 return permissionError('Permission denied: Cannot associate documents with assets', 'msp/assets:errors.permissions.associateDocuments');
             }
 
