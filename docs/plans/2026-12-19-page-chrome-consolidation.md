@@ -1016,22 +1016,34 @@ way to keep the filters. The rules are in
 | Card | Scope | Status |
 |---|---|---|
 | 1 | Audit, written rules and the lint rule `ui-list-filter`. | Implemented |
-| 2 | A shared list controller (filters, search delay, page reset, page address), and `DataTable` owns client-side paging. | Not started |
+| 2 | A shared list controller (filters, search delay, page reset, page address), and `DataTable` owns client-side paging. Proven on `ApiKeysSetup`, `EmailLogsClient` and `Clients`. | Implemented |
 | 3 | Settings lists. | Not started |
 | 4 | Entity lists. | Not started |
-| 5 | One description per filter, from which the count, the chips and the clear actions follow. | Not started |
+| 5 | The ticket list: one description per filter, from which the count, the chips and the clear actions follow. Every list on the controller has this from card 2. | Not started |
 
 Cards 3 and 4 lower the `ui-list-filter` ceilings with `npm run lint:ui-chrome:baseline`.
 
-Still to do in the filter cards (operator, 2026-12-27):
+Decided by the operator for every list, 2026-12-28:
 
-- Build the rule that filters stay in the row while they fit on one line and move behind the
-  Filters button when they do not. It goes into the shared toolbar in card 2; cards 3 and 4
-  use it on each list.
-- Decide where a filter's name stands, and use that one form on every list. Today some
-  lists put the name above the control and some inside it. The operator prefers the name
-  inside the control; the decision is made in the filter cards, with the lists in front of
-  her, not in the list pages card of the sizes and spacing series.
+- All filters stand in the row, or all of them behind the Filters button. A row that kept
+  some would have to guess which ones matter most.
+- A filter's name stands inside its control and gives way to the chosen value.
+
+The ticket list stays as it is in card 2. It has about 16 filters, which never fit on one
+line, so the first rule gives what it shows today: search in the row and every filter
+behind the button. Moving it to `useListController` needs these additions first:
+
+- a filter that stands for several values at once, such as a due date with its range, or
+  boards to include and boards to exclude;
+- one chip per chosen value instead of one per filter;
+- options that depend on another filter, such as the statuses of one board;
+- the older address parameters and the `where` conditions that saved links use;
+- a step in the browser's history for a change of filter, and rows that come back with the
+  page instead of a separate request;
+- smart search, which takes the place of the list while it is on;
+- the "Bundled" switch, which is a filter but stands with the view controls.
+
+`QualifiedTicketList` still builds its toolbar from the parts and moves in card 4.
 
 ### Starting totals for list filters
 
@@ -1102,7 +1114,7 @@ press; "–" means none. "Reset" says when a reset shows. "Count" is the number 
 | Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count |
 |---|---|---|---|---|---|---|---|---|
 | `UserManagement` | `/msp/settings/users` | search, status, client (portal users) | search first, actions right; table in `UserList` | client | nowhere | – | none | 0 |
-| `ApiKeysSetup` | `/msp/profile`, API keys | search, status, last used, expires | search first | client | nowhere | 300 | active | 2 |
+| `ApiKeysSetup` | `/msp/profile`, API keys | search, status, last used, expires | shared toolbar (card 2) | client | page address | 500 | active | 0 |
 | `AdminApiKeysSetup` | `/msp/security-settings`, API keys | search, status, last used, expires | search first | client | nowhere | 300 | active | 2 |
 | `AdminSessionManagement` | `/msp/security-settings`, sessions | search, user, login method, user type, two dates | labelled grid in a panel, search first; not a `DataTable` | client | nowhere | – | active | 0 |
 | `UserRoleAssignment` | `/msp/security-settings`, user roles | show inactive (toggle) | card header, right | client | nowhere | – | none | 0 |
@@ -1138,7 +1150,7 @@ are in the settings folders.
 
 | Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count |
 |---|---|---|---|---|---|---|---|---|
-| `Clients` | `/msp/clients` | search, status, lifecycle, type, tags, saved views | search first; table in `ClientsList` | server | saved view id in the URL, filters nowhere; view and page size in preferences | 300 | active | 0 |
+| `Clients` | `/msp/clients` | search, status, lifecycle, type, tags, saved views | shared toolbar (card 2); table in `ClientsList` | server | page address, saved view included; layout and page size in preferences | 500 | active | 0 |
 | `Contacts` | `/msp/contacts` | search, tags, clients, status, saved views | search first | server; client in the unpaged variant | saved view id in the URL, filters nowhere; page size in preferences | 300 | active | 2 |
 | `ClientContactsList` | `/msp/clients/[id]`, contacts | status, location, invitation, search | search last, after a "Show:" label | status and search on the server, the rest client | nowhere | 300 | none | 1 |
 | `ClientSoftwareView` | `/msp/clients/[id]`, software | search | search first, export right | server | nowhere | 300 | none | 1 |
@@ -1199,7 +1211,7 @@ which of them it takes and which need a later card.
 | `TicketActivityTimeline` | `/msp/tickets/[id]`, activity | entry type, event type, source, actor type | own row; reset right | client | nowhere | – | always, disabled when idle | 1 |
 | `CoManagedOverview` | `/msp/co-managed` | search | section title row, right | server | nowhere | – | none | 1 |
 | `CoManagedProjectTaskQueue` | `/msp/co-management/tasks` | assigned to | own row, left | server | nowhere | – | none | 0 |
-| `EmailLogsClient` | `/msp/email-logs` | two dates, status, recipient, ticket | labelled grid in a card | server | nowhere | 300 | none | 2 |
+| `EmailLogsClient` | `/msp/email-logs` | search by recipient, ticket, status, two dates | shared toolbar (card 2) | server | page address | 500 | active | 0 |
 | `ServiceRequestsManagementPage` | `/msp/service-requests` | show archived (toggle) | own row, left | client | nowhere | – | none | 0 |
 | `WorkflowList` | `/msp/workflow-editor` | search, status, trigger | search first | server | URL | 300 | empty state only | 2 |
 | `Schedules` | `/msp/workflow-control?section=schedules` | search, workflow, trigger, status | search first | server | URL | – | none | 1 |

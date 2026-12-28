@@ -66,8 +66,10 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   client paging by default (uncontrolled), exposing the items-per-page selector without requiring
   the parent to hold `pageSize`; keep the controlled props as an opt-in escape hatch for
   server-side paging. Migrate callers, then delete the boilerplate.
-- **Status:** extracting. Card 2 of the list filters series in
-  `docs/plans/2026-12-19-page-chrome-consolidation.md`; callers migrate in cards 3 and 4.
+- **Status:** extracted (2026-12-28). `DataTable` keeps the page and its size unless `currentPage` is
+  given, returns to page 1 when `resetPageKey` or the sort changes, and stays on a page that exists.
+  Every marked site is migrated. `BoardsSettings` and the client tables in `AdminWebhooksSetup` still
+  hold the page, because their table is unmounted while an editor or a log is open.
 
 ---
 
@@ -79,8 +81,8 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Where (2 sites, marked):** `UserList.tsx`, `RecentJobsDataTable.tsx`.
 - **Gate:** friction (weighs heavy — direct evidence the layer is wrong); fixing the root cause
   above removes the need for the remount hack entirely.
-- **Status:** extracting, together with `datatable-client-paging`: card 2 of the list filters series,
-  callers in cards 3 and 4.
+- **Status:** extracted (2026-12-28), together with `datatable-client-paging`. `ClientsList.tsx` had
+  the same key without a marker; it is gone as well.
 
 ---
 
@@ -91,9 +93,7 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   change, and either a client-side `filteredX` `useMemo` or a server fetch state machine.
 - **Where (strong instances, marked):**
   - `packages/tickets/src/components/TicketingDashboard.tsx` (**largest instance** — full server list-query: filter state + 500ms search debounce + reset-page + manual fetch + URL sync; added 2026-06-19 during the ticket-list redesign)
-  - `server/src/components/settings/profile/ApiKeysSetup.tsx` (client filter + debounce + reset)
-  - `server/src/components/settings/security/AdminApiKeysSetup.tsx` (near-identical to ApiKeysSetup — the two files are ~95% duplicate components, a separate candidate)
-  - `server/src/app/msp/email-logs/EmailLogsClient.tsx` (server variant: fetch + debounce + reset + manual sort)
+  - `server/src/components/settings/security/AdminApiKeysSetup.tsx` (near-identical to what ApiKeysSetup was)
 - **Lighter / partial instances (not marked — different/smaller shape):**
   - `SecretsManagement.tsx` (search-only `filteredSecrets`, no debounce, no page reset)
   - `ServiceRequestsManagementPage.tsx` (`showArchived` toggle → `visibleDefinitions`)
@@ -108,8 +108,10 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Axis-2 (how to land):** bounded-now to promote-to-plan — a hook is additive (callers migrate
   incrementally), but coordinating with the `datatable-client-paging` engine revision argues for a
   single plan.
-- **Status:** extracting. Card 2 of the list filters series builds the list controller; callers
-  migrate in cards 3 and 4.
+- **Status:** extracting. `useListController` with `ListFilterToolbar` is the layer (2026-12-28), proven
+  on `ApiKeysSetup`, `EmailLogsClient` and `Clients`. The other lists migrate in cards 3 and 4 of the
+  list filters series; the ticket list is described under "List filters" in
+  `docs/plans/2026-12-19-page-chrome-consolidation.md`.
 
 ---
 
@@ -129,8 +131,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   lookups), clear() }`; the count, the chips, and (eventually) the controls all derive from it.
 - **Axis-2:** in-pass/bounded-now — self-contained to this component, no API ripple. Worth doing if
   a 4th consumer of the per-dimension knowledge appears (e.g. a saved-views feature).
-- **Status:** extracting. Card 5 of the list filters series, after the lists share the controller from
-  `datatable-filter-paging`.
+- **Status:** extracting. For every list on the controller the count, the chips and the clear actions
+  already follow from one description per filter (`packages/ui/src/components/ListFilters.tsx`). The
+  ticket list is what is left: card 5 of the list filters series.
 
 ---
 

@@ -29,7 +29,7 @@ export default createRatchetRule({
   description: "Disallow new hand-made search fields and clear-filters buttons on list screens",
   pattern: "Hand-made list filter control",
   sharedControl:
-    "`ListToolbarSearchInput` and `ListToolbarResetButton` from @alga-psa/ui/components/ListToolbar",
+    "`ListFilterToolbar` from @alga-psa/ui/components with `useListController`",
   guideline: "list-filters",
   visitors(context, add) {
     const { visitorKeys } = context.sourceCode;

@@ -283,7 +283,7 @@ are in `@alga-psa/ui/components/ListToolbar`.
   />
   <ListCard>
     <ListToolbarSurface>
-      <ListToolbarRow>…filters…</ListToolbarRow>
+      <ListFilterToolbar controller={list} />
     </ListToolbarSurface>
     <ListCardBody><DataTable … /></ListCardBody>
   </ListCard>
@@ -305,8 +305,8 @@ are in `@alga-psa/ui/components/ListToolbar`.
   show elsewhere, such as what a number includes. Drop it when it repeats the heading.
 - **Filter row of a table** stands in the card with the table, as in the example. A table without
   filters needs no card.
-- **Filter row of a card list** stands on the page: a `ListToolbarRow` with `className="mb-head"`.
-- **Select all.** A list of cards has `ListToolbarSelectAll` as the first child of the filter row. A
+- **Filter row of a card list** stands on the page: a `ListFilterToolbar` with `className="mb-head"`.
+- **Select all.** A list of cards has `ListToolbarSelectAll` as the `start` of its filter row. A
   table has the checkbox in the header of its checkbox column. Neither gets a row of its own.
 - **Tabs with one frame** (billing): the page renders one heading, the open tab's name. The tab
   puts its buttons in that row with `PageHeaderActions`
@@ -516,7 +516,7 @@ ratchets' own tests.
 | `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", a `common:backTo.*` label, or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
-| `custom-rules/ui-list-filter` | In a file that renders a `DataTable`: a search field, or a button that clears or resets the search or filters | [`ListToolbar`](#list-filters) components | same file |
+| `custom-rules/ui-list-filter` | In a file that renders a `DataTable`: a search field, or a button that clears or resets the search or filters | [`ListFilterToolbar`](#list-filters) with `useListController` | same file |
 | `custom-rules/ui-settings-group` | On settings, profile and account screens: `CardHeader`, `CardTitle`, `CardDescription`, `<h2>`, `<h3>` | `SettingsSection` and `SettingsPart` | same file |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
@@ -538,75 +538,82 @@ rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
 
 ## List filters
 
-Search and filters look and behave the same above every list. The ticket list is the
-model. The parts come from `@alga-psa/ui/components/ListToolbar`.
+Search and filters look and behave the same above every list. A screen describes its
+filters once and gives them to `useListController`; `ListFilterToolbar` draws them and
+`DataTable` shows the rows.
 
 **Search** is the first field, on the left of the toolbar. It applies itself as you type.
 
-**Filters** stay in the row, next to search, as long as they fit on one line. The ones
-that do not fit go behind a Filters button, which shows how many of them are active and
-opens a panel under the row. A narrower window moves more of them there. The row never
-takes a second line of filters. Search is not one of the filters, in this rule or in that
-number.
+**Filters** all stand in the row, next to search, or all behind a Filters button. As long
+as search, every filter and the view controls fit on one line, the filters stand in the
+row. When one of them does not fit, all of them go behind the button: nobody has to guess
+which filters matter most. The button shows how many of them are active and opens a panel
+under the row. The row never takes a second line of filters. Search is not one of the
+filters, in this rule or in that number.
 
-The shared toolbar does not yet move filters behind the button by itself. Until it does,
-decide at 1024 px which filters go behind the button. Where a filter's name stands, above
-its control or inside it, is not settled yet: every list will use one form, and the
-[tracking document](../plans/2026-12-19-page-chrome-consolidation.md#list-filters) says
-which card decides it.
+The toolbar measures itself and decides. Do not choose in a screen which filters go behind
+the button, and do not set a width at which they do.
+
+**A filter's name** stands inside its control, as the placeholder. The chosen value
+replaces it. There is no label above a filter. A list that starts filtered, such as
+"Active clients", shows that value from the start, so write options that say what they
+filter. A control is as wide as its longest text, up to a limit, so choosing a value moves
+nothing. The name stays available on hover and to a screen reader.
 
 **Reset** clears the search and every filter. It shows only while one of them is active,
 and keeps its place while hidden, so the toolbar does not jump.
 
-**Chips.** A list with a filter panel shows one chip above the table for each active
-filter in the panel, each with its own clear, because a closed panel hides what is set. A
-filter in the row shows its own value and gets no chip, and neither does the search text.
-A list without a panel has no chips.
+**Chips.** While the filters are behind the button, one chip under the row stands for each
+active filter, with its own clear, because a closed panel hides what is set. A filter in
+the row shows its own value and gets no chip, and neither does the search text.
 
-**Filters survive opening a record.** Keep them in the page address, not in user
-preferences: coming back shows the same list, and a copied link opens it for someone else.
-If the record has a `BackNav`, pass it the filtered address, as `QualifiedTicketList` does
-with `returnTo`. A list inside a dialog or a drawer starts clean each time and leaves the
-address alone.
+**Paging.** Every change of search, filter, sort or page size leads to page 1. A table
+that has all its rows needs no paging state: leave out `currentPage`, and `DataTable`
+keeps the page itself. Pass `currentPage` only when the server pages.
 
-A list with two filters, shortened from `QualifiedTicketList`:
+**Filters survive opening a record.** The controller keeps them in the page address, with
+the sort and the page, so coming back shows the same list and a copied link opens it for
+someone else. The address holds only what differs from the state the list opens with. For
+a record with a `BackNav`, build links with `recordHref` and open the record with
+`openRecord`; its back control then returns to the same list. A list inside a dialog or a
+drawer starts clean each time and leaves the address alone: `address: false`.
 
 ```tsx
-const { draft, setDraft, flush } = useDebouncedSearchField(
-  filters.searchQuery,
-  searchQuery => apply({ searchQuery }),
-);
+const list = useListController({
+  id: 'api-keys',
+  search: { placeholder: t('apiKeys.search') },
+  filters: [
+    selectFilter({ key: 'status', name: t('apiKeys.status'), options: statusOptions, defaultValue: 'active' }),
+    dateFilter({ key: 'expiresBefore', name: t('apiKeys.expiresBefore') }),
+  ],
+  rows: apiKeys,
+  match: (key, { search, values }) => matches(key, search, values),
+});
 
-<ListToolbarSurface density={LIST_FILTER_DENSITY_PRESETS[0]}>
-  <ListToolbarRow>
-    <ListToolbarSearchInput
-      id="customer-tickets-search"
-      aria-label={t('coManaged.queue.search')}
-      value={draft}
-      onChange={event => setDraft(event.target.value)}
-      onKeyDown={event => { if (event.key === 'Enter') flush(); }}
-    />
-    <CustomSelect id="customer-tickets-workspace" {...workspaceFilter} />
-    <CustomSelect id="customer-tickets-state" {...stateFilter} />
-    <ListToolbarResetButton
-      id="customer-tickets-reset"
-      active={isFiltered}
-      label={t('coManaged.queue.reset')}
-      onClick={reset}
-    />
-  </ListToolbarRow>
-</ListToolbarSurface>
+<ListFilterToolbar controller={list} />
+<DataTable id="api-keys-table" columns={columns} pagination {...list.table} />
 ```
 
-| Component | Use |
+The rows come from one of three places:
+
+- `rows` and `match`: the rows are loaded and the browser filters them (`ApiKeysSetup`).
+- `fetch`: the server filters, sorts and pages. A page that loads the first rows itself
+  reads the same address with `readListAddress` and passes them as `initial`
+  (`EmailLogsClient`).
+- Neither: the screen has its own loader and reads `list.query` (`Clients`, which also has
+  saved views and a page size kept as a preference).
+
+| Part | Use |
 |---|---|
-| `ListToolbarSurface`, `ListToolbarRow` | The band above the table and its first row. |
-| `ListToolbarSearchInput` | The search field. `useDebouncedSearchField` holds its text, applies it after a pause and follows the address when it changes. |
-| `ListToolbarFiltersToggle` | The Filters button. `activeCount` is the number on it. |
-| `ListFilterPanel`, `ListFilterRow` | The panel the button opens, and a row of filters in it. |
-| `ListFilterChips` | The chips, between the row and the panel. |
-| `ListToolbarResetButton` | Reset. Pass `active`; do not render it conditionally. |
-| `ListToolbarEnd` | View controls, on the right of the row. |
+| `useListController` | Search, filters, sort, page and page address of one list. Give `address.prefix` when the page has other tabs or lists. |
+| `selectFilter`, `dateFilter`, `textFilter`, `tagsFilter` | One filter each. For a select, `all` names the option that filters nothing; `defaultValue` is for a list that starts filtered. |
+| `customFilter` | Any other picker. It fills the width it is given and shows the name while nothing is chosen. |
+| `ListFilterToolbar` | The row, the button, the panel and the chips. `start` is for select-all of a card list, `end` for view controls. |
+| `ListToolbarSurface` | The band above a table in a `ListCard`. Not needed in a settings section. |
+
+The ticket list has too many filters to ever fit in a row and arranges the parts of
+`ListToolbar` itself. `QualifiedTicketList` does too, until it moves to the controller. Do
+not copy them for a new list.
 
 The lint rule `ui-list-filter` counts hand-made search fields and clear buttons in files
 that render a `DataTable`. It cannot see a dropdown that filters, or a filter bar in

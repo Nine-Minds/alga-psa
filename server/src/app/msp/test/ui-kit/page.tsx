@@ -32,6 +32,9 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 // DatePicker
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 // SettingsSection
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { dateFilter, selectFilter, textFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { SettingsFact, SettingsFacts, SettingsField, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 // Tabs
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/components/Tabs';
@@ -87,6 +90,30 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <div className="space-y-6">{children}</div>
     </section>
   );
+}
+
+/** The filter row of a list. In a narrow window all filters go behind the Filters button. */
+function ListFilterSample() {
+  const list = useListController({
+    id: 'showcase-list',
+    search: { placeholder: 'Search by recipient' },
+    filters: [
+      textFilter({ key: 'ticket', name: 'Ticket number' }),
+      selectFilter({
+        key: 'status',
+        name: 'Status',
+        options: [
+          { value: 'all', label: 'All' },
+          { value: 'sent', label: 'Sent' },
+          { value: 'failed', label: 'Failed' },
+        ],
+        all: 'all',
+      }),
+      dateFilter({ key: 'from', name: 'Start date' }),
+    ],
+    address: false,
+  });
+  return <ListFilterToolbar controller={list} end={<Button id="showcase-list-columns" variant="outline">Columns</Button>} />;
 }
 
 /** The shared controls in the product's one set of sizes. */
@@ -622,6 +649,10 @@ export default function ComponentShowcasePage() {
               </>
             }
           />
+        </Section>
+
+        <Section title="List filters">
+          <ListFilterSample />
         </Section>
 
         <Section title="Buttons">
