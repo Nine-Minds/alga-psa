@@ -432,9 +432,6 @@ const collapsedExceptFirstSection = (): Set<string> => new Set<string>(EDITOR_SE
 const collapsedForCreate = (): Set<string> =>
   new Set<string>(EDITOR_SECTION_IDS.filter((id) => id !== 'general' && id !== 'statuses'));
 
-// Initial page size for the boards list.
-const BOARDS_PAGE_SIZE = 10;
-
 // Minimal SLA policy shape this component renders. Injected by the host so the
 // tickets package doesn't import the sla feature package directly
 // (see custom-rules/no-feature-to-feature-imports).
@@ -560,8 +557,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
   const [slaPolicies, setSlaPolicies] = useState<BoardSlaPolicyOption[]>([]);
   const [boardStats, setBoardStats] = useState<Record<string, BoardListStats>>({});
   const [listSearch, setListSearch] = useState('');
+  // Held here because the table is unmounted while the board editor is open.
   const [boardsPage, setBoardsPage] = useState(1);
-  const [boardsPageSize, setBoardsPageSize] = useState(BOARDS_PAGE_SIZE);
   const [error, setError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   // Per-section validation errors shown inside the relevant accordion section,
@@ -2052,8 +2049,6 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           pagination={true}
           currentPage={boardsPage}
           onPageChange={setBoardsPage}
-          pageSize={boardsPageSize}
-          onItemsPerPageChange={(size) => { setBoardsPageSize(size); setBoardsPage(1); }}
           onRowClick={boardPermissions.update ? (board) => startEditing(board) : undefined}
           rowClassName={(board) => (board.is_inactive ? 'opacity-60' : '')}
         />

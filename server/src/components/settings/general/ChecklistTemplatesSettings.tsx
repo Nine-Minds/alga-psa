@@ -80,16 +80,6 @@ const ChecklistTemplatesSettings: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
-
   // State for Add/Edit Dialog
   const [showAddEditDialog, setShowAddEditDialog] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<IChecklistTemplate | null>(null);
@@ -720,12 +710,12 @@ const ChecklistTemplatesSettings: React.FC = () => {
               id="checklist-template-client-filter"
               searchClients={searchClientsForPicker}
               selectedClientId={clientFilterId}
-              onSelect={(clientId) => { setClientFilterId(clientId); setCurrentPage(1); }}
+              onSelect={setClientFilterId}
               placeholder={t('ticketing.checklistTemplates.filter.allClients')}
             />
           </SettingsField>
           {clientFilterId && (
-            <Button id="clear-checklist-template-client-filter" variant="ghost" onClick={() => { setClientFilterId(null); setCurrentPage(1); }}>
+            <Button id="clear-checklist-template-client-filter" variant="ghost" onClick={() => setClientFilterId(null)}>
               {t('ticketing.checklistTemplates.filter.clear')}
             </Button>
           )}
@@ -735,10 +725,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
           data={clientFilterId ? templates.filter((template) => template.client_id === clientFilterId) : templates}
           columns={columns}
           pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
+          resetPageKey={clientFilterId ?? ''}
         />
         <SettingsRow>
           <Button

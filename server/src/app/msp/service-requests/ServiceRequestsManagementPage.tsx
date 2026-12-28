@@ -353,15 +353,12 @@ export default function ServiceRequestsManagementPage() {
         }
       />
 
-      {/* LEVERAGE: friction datatable-client-paging — no-op variant: passes dummy currentPage/onPageChange because the paging props feel required even for plain client-side data */}
       <DataTable
         id="service-requests-management-table"
         data={visibleDefinitions}
         columns={columns}
         pagination={true}
-        currentPage={1}
         pageSize={25}
-        onPageChange={() => {}}
       />
       {loading && <div className="pt-head text-sm text-[rgb(var(--color-text-600))]">{t('management.loading')}</div>}
       <DeleteServiceRequestDefinitionDialog

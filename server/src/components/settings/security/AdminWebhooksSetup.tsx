@@ -564,9 +564,8 @@ function InboundWebhooksListView() {
   const [lastDeliveries, setLastDeliveries] = useState<Record<string, InboundWebhookDelivery | null>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
+  // Held here because the table is unmounted while a delivery log is open.
   const [tableCurrentPage, setTableCurrentPage] = useState(1);
-  const [tablePageSize, setTablePageSize] = useState(10);
   const [identityDialogOpen, setIdentityDialogOpen] = useState(false);
   const [identityForm, setIdentityForm] = useState<InboundWebhookIdentityFormState>({
     name: '',
@@ -851,11 +850,6 @@ function InboundWebhooksListView() {
       ),
     },
   ], [handleInboundViewClick, lastDeliveries, locale, neverLabel, t]);
-
-  const handleTablePageSizeChange = useCallback((newPageSize: number) => {
-    setTablePageSize(newPageSize);
-    setTableCurrentPage(1);
-  }, []);
 
   const handleNewInboundWebhook = useCallback(() => {
     setSlugManuallyEdited(false);
@@ -1249,8 +1243,6 @@ function InboundWebhooksListView() {
                 pagination
                 currentPage={tableCurrentPage}
                 onPageChange={setTableCurrentPage}
-                pageSize={tablePageSize}
-                onItemsPerPageChange={handleTablePageSizeChange}
               />
             )}
             <SettingsRow>
@@ -2130,9 +2122,8 @@ function OutboundWebhooksSetup() {
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
   const [isFormDialogOpen, setIsFormDialogOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'deliveries'>('list');
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
+  // Held here because the table is unmounted while a delivery log is open.
   const [tableCurrentPage, setTableCurrentPage] = useState(1);
-  const [tablePageSize, setTablePageSize] = useState(10);
 
   const isMcpView = ownerScope === 'mcp';
   const neverLabel = t('security.webhooks.common.never');
@@ -2624,11 +2615,6 @@ function OutboundWebhooksSetup() {
     ];
   }, [isMcpView, t, webhookColumns]);
 
-  const handleTablePageSizeChange = useCallback((newPageSize: number) => {
-    setTablePageSize(newPageSize);
-    setTableCurrentPage(1);
-  }, []);
-
   const webhookList = webhooks.length === 0 && !loading ? (
     <p className="text-sm text-muted-foreground">
       {t(isMcpView ? 'security.webhooks.mcp.empty' : 'security.webhooks.list.empty')}
@@ -2643,8 +2629,6 @@ function OutboundWebhooksSetup() {
       pagination
       currentPage={tableCurrentPage}
       onPageChange={setTableCurrentPage}
-      pageSize={tablePageSize}
-      onItemsPerPageChange={handleTablePageSizeChange}
       rowClassName={(record) =>
         selectedWebhookId === record.webhookId ? 'bg-primary-50/50' : ''
       }

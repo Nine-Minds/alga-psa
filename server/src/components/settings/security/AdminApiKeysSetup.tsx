@@ -59,11 +59,6 @@ export default function AdminApiKeysSetup() {
   const [savingRateLimitKeyId, setSavingRateLimitKeyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
   // LEVERAGE: pattern datatable-filter-paging — filter state + debounced search + reset-page-to-1 + client filtering re-implemented per table; no list-controller layer
   // Filter state
   const [searchInput, setSearchInput] = useState('');
@@ -78,7 +73,6 @@ export default function AdminApiKeysSetup() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setSearchTerm(searchInput);
-      setCurrentPage(1);
     }, 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
@@ -93,14 +87,7 @@ export default function AdminApiKeysSetup() {
     setStatusFilter('active');
     setLastUsedAfter(undefined);
     setExpiresBeforeDate(undefined);
-    setCurrentPage(1);
   }, []);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
 
   // Filter keys client-side
   const filteredKeys = useMemo(() => {
@@ -505,10 +492,7 @@ export default function AdminApiKeysSetup() {
         <CustomSelect
           id="admin-api-keys-status-filter"
           value={statusFilter}
-          onValueChange={(value) => {
-            setStatusFilter(value as 'all' | 'active' | 'inactive');
-            setCurrentPage(1);
-          }}
+          onValueChange={(value) => setStatusFilter(value as 'all' | 'active' | 'inactive')}
           options={[
             { value: 'all', label: t('security.apiKeys.list.filters.allStatuses') },
             { value: 'active', label: t('security.apiKeys.list.filters.active') },
@@ -518,20 +502,14 @@ export default function AdminApiKeysSetup() {
         <DatePicker
           id="admin-api-keys-last-used-filter"
           value={lastUsedAfter}
-          onChange={(date) => {
-            setLastUsedAfter(date);
-            setCurrentPage(1);
-          }}
+          onChange={setLastUsedAfter}
           clearable
           placeholder={t('security.apiKeys.list.filters.lastUsedAfter')}
         />
         <DatePicker
           id="admin-api-keys-expires-before-filter"
           value={expiresBeforeDate}
-          onChange={(date) => {
-            setExpiresBeforeDate(date);
-            setCurrentPage(1);
-          }}
+          onChange={setExpiresBeforeDate}
           clearable
           placeholder={t('security.apiKeys.list.filters.expiresBefore')}
         />
@@ -551,10 +529,7 @@ export default function AdminApiKeysSetup() {
         data={filteredKeys}
         columns={columns}
         pagination={true}
-        currentPage={currentPage}
-        onPageChange={setCurrentPage}
-        pageSize={pageSize}
-        onItemsPerPageChange={handlePageSizeChange}
+        resetPageKey={[searchTerm, statusFilter, lastUsedAfter?.getTime(), expiresBeforeDate?.getTime()].join('|')}
       />
     </SettingsSection>
   );

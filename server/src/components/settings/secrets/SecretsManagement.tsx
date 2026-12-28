@@ -47,11 +47,6 @@ export default function SecretsManagement() {
   // Search/filter state
   const [searchQuery, setSearchQuery] = useState('');
 
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
   // Filter secrets based on search query
   const filteredSecrets = useMemo(() => {
     if (!searchQuery.trim()) return secrets;
@@ -84,11 +79,6 @@ export default function SecretsManagement() {
   useEffect(() => {
     loadSecrets();
   }, [loadSecrets]);
-
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
 
   const handleCreate = () => {
     if (!storagePosture.writable || permissionDenied) return;
@@ -246,10 +236,7 @@ export default function SecretsManagement() {
           data={filteredSecrets}
           columns={columns}
           pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
+          resetPageKey={searchQuery}
         />
       </div>
 
