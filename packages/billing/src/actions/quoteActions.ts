@@ -382,9 +382,9 @@ function applyQuoteRedactions<T extends object>(value: T, redactedFields: readon
     .project(value as Record<string, unknown>, QUOTE_RECORD_SOURCE) ?? {}) as T;
 }
 
-async function projectActionQuote(conn: Knex, tenant: string, user: BillingAuthUser, quote: IQuote): Promise<IQuote> {
+async function projectActionQuote<T extends IQuote>(conn: Knex, tenant: string, user: BillingAuthUser, quote: T): Promise<T> {
   const { decision } = await authorizeQuoteReadDecision(conn, tenant, user, quote);
-  return decision.allowed ? applyQuoteRedactions(quote, decision.redactedFields) : {} as IQuote;
+  return decision.allowed ? applyQuoteRedactions(quote, decision.redactedFields) : {} as T;
 }
 
 async function projectActionItems(
@@ -808,7 +808,7 @@ export type QuoteSendResult = IQuote & {
 };
 
 const withEmailDelivery = (quote: IQuote, delivery: QuoteEmailDelivery): QuoteSendResult => {
-  if (!quote.quote_id || !delivery.perRecipient) {
+  if (!delivery.perRecipient) {
     return quote;
   }
   return {
@@ -1986,7 +1986,8 @@ export const sendQuote = withAuth(async (
     metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return withEmailDelivery(await projectActionQuote(knex, tenant, user as BillingAuthUser, (await Quote.getById(knex, tenant, quoteId))!), delivery);
+  const result = withEmailDelivery((await Quote.getById(knex, tenant, quoteId))!, delivery);
+  return projectActionQuote(knex, tenant, user as BillingAuthUser, result);
   });
 });
 
@@ -2034,7 +2035,8 @@ export const resendQuote = withAuth(async (
     metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return withEmailDelivery(await projectActionQuote(knex, tenant, user as BillingAuthUser, (await Quote.getById(knex, tenant, quoteId))!), delivery);
+  const result = withEmailDelivery((await Quote.getById(knex, tenant, quoteId))!, delivery);
+  return projectActionQuote(knex, tenant, user as BillingAuthUser, result);
   });
 });
 
@@ -2082,7 +2084,8 @@ export const sendQuoteReminder = withAuth(async (
     metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return withEmailDelivery(await projectActionQuote(knex, tenant, user as BillingAuthUser, (await Quote.getById(knex, tenant, quoteId))!), delivery);
+  const result = withEmailDelivery((await Quote.getById(knex, tenant, quoteId))!, delivery);
+  return projectActionQuote(knex, tenant, user as BillingAuthUser, result);
   });
 });
 

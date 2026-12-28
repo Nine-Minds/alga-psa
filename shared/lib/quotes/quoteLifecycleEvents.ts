@@ -12,6 +12,7 @@ import type {
 } from '@alga-psa/types';
 import { registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { v5 as uuidv5 } from 'uuid';
+import type { Knex } from 'knex';
 import { fixQuoteLineImages, QUOTE_IMAGES_LEFT_OUT_ACTIVITY } from './quoteLineImages';
 
 const QUOTE_EVENT_NAMESPACE = '725f0a11-0ab1-5c65-a8c0-b8a5362fa91c';
@@ -488,6 +489,51 @@ export async function recordQuoteLifecycleTransition(
     activityId: activity.activity_id,
     occurredAt,
     actor,
+  });
+}
+
+function getTodayStartUTC(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+/** Expire an overdue sent quote with its link disposition, activity and lifecycle event. */
+export async function expireQuoteIfNeeded(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  quote: IQuote | null
+): Promise<IQuote | null> {
+  if (quote?.status !== 'sent' || !quote.valid_until) return quote;
+  const today = getTodayStartUTC();
+  if (!(new Date(quote.valid_until) < today)) return quote;
+
+  return withTransaction(knexOrTrx, async (trx) => {
+    const db = tenantDb(trx, tenant);
+    const [expiredQuote] = await db.table<IQuote>('quotes')
+      .where({ quote_id: quote.quote_id, status: 'sent' })
+      .where('valid_until', '<', today.toISOString())
+      .update({
+        status: 'expired',
+        expired_at: trx.fn.now(),
+        updated_at: trx.fn.now()
+      })
+      .returning('*');
+
+    if (!expiredQuote) {
+      return (await db.table<IQuote>('quotes').where({ quote_id: quote.quote_id }).first()) ?? null;
+    }
+
+    const [activity] = await db.table<IQuoteActivity>('quote_activities').insert({
+      tenant,
+      quote_id: quote.quote_id,
+      activity_type: 'expired',
+      description: 'Quote automatically expired on access',
+      performed_by: null,
+      metadata: { previous_status: quote.status },
+    }).returning('*');
+
+    await recordQuoteLifecycleTransition(trx, tenant, quote, expiredQuote, activity, { actor: { actorType: 'SYSTEM' } });
+    return expiredQuote;
   });
 }
 

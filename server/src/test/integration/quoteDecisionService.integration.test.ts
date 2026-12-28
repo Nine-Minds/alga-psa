@@ -50,6 +50,17 @@ vi.mock('@alga-psa/opportunities/lib/quoteLifecycleHooks', async (importOriginal
   };
 });
 
+const sendQuoteEmail = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/email', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/email')>()),
+  TenantEmailService: { getInstance: () => ({ sendEmail: sendQuoteEmail }) },
+}));
+const publishQuoteEvent = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/event-bus/publishers')>()),
+  publishWorkflowEvent: publishQuoteEvent,
+}));
+
 let testDb: Knex;
 let mockCurrentUser: any = null;
 
@@ -204,6 +215,97 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
   });
   afterAll(async () => {
     if (db) await db.destroy();
+  });
+
+  describe.each(['resendQuote', 'sendQuoteReminder'] as const)('%s validity', (operation) => {
+    it.each(['yesterday', 'today', 'tomorrow', 'no expiry'] as const)('checks %s before delivery', async (validity) => {
+      const { [operation]: run } = await import('@alga-psa/billing/actions/quoteActions');
+      const { mint } = await import('../../../../packages/billing/src/services/quoteAccessLinks');
+      const tenant = await createTenantFixture();
+      const client = await addClient(tenant);
+      const { quoteId } = await addQuote(tenant, client);
+      mockCurrentUser = await addUser(tenant, { permissions: [['billing', 'read'], ['billing', 'update']] });
+      sendQuoteEmail.mockReset().mockResolvedValue({ success: true, messageId: 'test-send' });
+      publishQuoteEvent.mockClear();
+      const validUntil = new Date();
+      validUntil.setUTCDate(validUntil.getUTCDate() + (validity === 'yesterday' ? -1 : validity === 'tomorrow' ? 1 : 0));
+      await tt(tenant, 'quotes').where({ quote_id: quoteId }).update({
+        valid_until: validity === 'no expiry' ? null : validUntil.toISOString().slice(0, 10),
+      });
+      const recipient = { contactId: null, email: 'expiry-check@example.test' };
+      const { link } = await mint(db, tenant, {
+        quote: { ...(await quoteRow(tenant, quoteId)), valid_until: null },
+        recipient,
+      });
+      const invoke = () => run(quoteId, { email_addresses: [recipient.email] });
+      const deliveryType = operation === 'resendQuote' ? 'resent' : 'reminder_sent';
+
+      if (validity === 'yesterday') {
+        // Assert the committed state before a second call can trigger any expiry.
+        expect(await invoke()).toMatchObject({ actionError: expect.stringContaining('expired') });
+        expect(await quoteRow(tenant, quoteId)).toMatchObject({ status: 'expired', expired_at: expect.anything() });
+        const links = await tt(tenant, 'quote_access_links').where({ quote_id: quoteId });
+        expect(links).toMatchObject([{ link_id: link.link_id, revoked_at: expect.anything(), revoked_reason: 'cancelled' }]);
+        expect(sendQuoteEmail).not.toHaveBeenCalled();
+        expect(await activities(tenant, quoteId, deliveryType)).toHaveLength(0);
+        expect(await invoke()).toMatchObject({ actionError: expect.stringContaining('expired') });
+        expect(await activities(tenant, quoteId, 'expired')).toMatchObject([{
+          description: 'Quote automatically expired on access',
+          performed_by: null,
+          metadata: { previous_status: 'sent' },
+        }]);
+        expect(publishQuoteEvent.mock.calls.map(([event]) => event.eventType)).toEqual(['QUOTE_EXPIRED']);
+      } else {
+        expect(await invoke()).toMatchObject({ status: 'sent' });
+        expect(await quoteRow(tenant, quoteId)).toMatchObject({ status: 'sent', expired_at: null });
+        expect(sendQuoteEmail).toHaveBeenCalledTimes(1);
+        expect(await activities(tenant, quoteId, deliveryType)).toHaveLength(1);
+        expect(await activities(tenant, quoteId, 'expired')).toHaveLength(0);
+      }
+    });
+  });
+
+  it('projects persisted recipient and lifecycle audit copies on staff detail and version reads', async () => {
+    const { getQuote, listQuoteVersions } = await import('@alga-psa/billing/actions/quoteActions');
+    const tenant = await createTenantFixture();
+    const client = await addClient(tenant);
+    const { quoteId } = await addQuote(tenant, client);
+    mockCurrentUser = await addUser(tenant, { permissions: [['billing', 'read']] });
+    const recipient = 'staff-audit@example.test';
+    await tt(tenant, 'quote_activities').insert([
+      { tenant, quote_id: quoteId, activity_type: 'resent', description: `Quote resent to ${recipient}`,
+        metadata: { recipients: [recipient], email_sent: true, message_id: `message-for-${recipient}` } },
+      { tenant, quote_id: quoteId, activity_type: 'reminder_sent', description: 'Quote reminder attempted',
+        metadata: { failed_recipients: [recipient], deliveries: [{ email: recipient, error: `Refused ${recipient}` }] } },
+      { tenant, quote_id: quoteId, activity_type: 'status_changed', description: 'Quote status changed from draft to approved',
+        metadata: { previous_status: 'draft', next_status: 'approved' } },
+    ]);
+    for (const redactedFields of [[], ['contacts.email'], ['billing.status'], ['client_locations.email', 'values.status']]) {
+      actionBundleRules.set(tenant, () => [{
+        id: 'audit-view', resource: 'billing', action: 'read', templateKey: 'selected_clients',
+        selectedClientIds: [client], redactedFields,
+      }]);
+      const detail = await getQuote(quoteId);
+      const versions = await listQuoteVersions(quoteId);
+      for (const response of [detail, versions]) {
+        const serialized = JSON.stringify(response);
+        expect(serialized).toContain('quote_activities');
+        if (redactedFields.some(field => field.endsWith('.email'))) {
+          expect(serialized).not.toContain(recipient);
+        } else {
+          expect(serialized).toContain(`Refused ${recipient}`);
+          expect(serialized).toContain(`message-for-${recipient}`);
+        }
+        if (redactedFields.some(field => field.endsWith('.status'))) {
+          expect(serialized).not.toMatch(/draft|approved/);
+        } else if (redactedFields.length === 0) {
+          expect(serialized).toContain('Quote status changed from draft to approved');
+        }
+      }
+    }
+    expect(await activities(tenant, quoteId, 'resent')).toMatchObject([{
+      description: `Quote resent to ${recipient}`, metadata: { recipients: [recipient] },
+    }]);
   });
 
   it('portal_user accept with optional selections: accepted_by = user, one portal decision row, hook once', async () => {

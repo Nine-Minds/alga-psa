@@ -1376,9 +1376,11 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                     </div>
                     <div className="text-xs text-muted-foreground">{activity.created_at ? formatDate(activity.created_at) : '—'}</div>
                   </div>
-                  <div className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">
-                    {quoteActivityTypeLabel(activity.activity_type, t)}
-                  </div>
+                  {activity.activity_type && (
+                    <div className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">
+                      {quoteActivityTypeLabel(activity.activity_type, t)}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

@@ -134,6 +134,15 @@ vi.mock('@shared/lib/documentAuthorization', async (importOriginal) => ({
   isDocumentFieldRedacted: vi.fn((_document: unknown, field: string) => state.redactedDocumentFields.includes(field)),
 }));
 vi.mock('@/lib/auth/rbac', () => ({ hasPermission: vi.fn(async () => state.assetReadAllowed) }));
+// Quote controllers resolve permissions and record reads through these boundaries.
+vi.mock('@/lib/api/middleware/apiContextPermission', () => ({
+  hasApiContextPermission: vi.fn(async () => state.assetReadAllowed),
+}));
+vi.mock('@alga-psa/authorization/quoteActionAuthorization', () => ({
+  createQuoteActionAuthorizer: () => async (_action: string, quote: { quote_id?: string }) =>
+    authorizeResource({ record: { id: quote.quote_id } }),
+}));
+
 vi.mock('@/lib/services/apiKeyServiceForApi', () => ({
   ApiKeyServiceForApi: {
     validateApiKeyAnyTenant: vi.fn(async () => ({ tenant: TENANT, user_id: 'user-1', api_key_id: 'key-1' })),

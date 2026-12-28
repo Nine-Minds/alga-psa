@@ -36,6 +36,36 @@ describe('source-aware record projection policy', () => {
     expect(policy.project(author, TICKET_COMMENT_SOURCE)).toEqual(author);
     expect(policy.readable('created_by', TICKET_COMMENT_SOURCE)).toBe(true);
   });
+  it.each(['activities', 'quote_activities'] as const)('projects copied delivery and status details in %s', key => {
+    const recipient = 'recipient@example.test';
+    const record = {
+      quote_id: 'quote-1',
+      [key]: [{
+        activity_id: 'activity-1', activity_type: 'approved',
+        description: `Quote changed from draft to approved and was emailed to ${recipient}`,
+        metadata: {
+          previous_status: 'draft', next_status: 'approved',
+          recipients: [recipient], deliveries: [{ error: `Refused ${recipient}` }],
+          recipient, recipient_email: recipient, email: recipient, error: `Refused ${recipient}`,
+          comment: 'Visible approval comment',
+        },
+      }],
+    };
+    expect(createRecordProjectionPolicy([], QUOTE_RECORD_SOURCE).project(record, QUOTE_RECORD_SOURCE)).toEqual(record);
+
+    for (const [restriction, hidden, retained] of [
+      ['fields.values.clients.billing_email', recipient, 'draft'],
+      ['fields.billing.status', 'approved', recipient],
+    ]) {
+      const serialized = JSON.stringify(
+        createRecordProjectionPolicy([restriction], QUOTE_RECORD_SOURCE).project(record, QUOTE_RECORD_SOURCE),
+      );
+      expect(serialized).not.toContain(hidden);
+      expect(serialized).toContain(retained);
+      expect(serialized).toContain('Visible approval comment');
+    }
+  });
+
   it('uses the same field decision for detached lines, preview lines and predicates', () => {
     const policy = createRecordProjectionPolicy(['values.items.unit_price'], QUOTE_RECORD_SOURCE);
     const line = { quote_item_id: 'line-1', description: 'Visible line', unit_price: 4938, total_price: 4938 };

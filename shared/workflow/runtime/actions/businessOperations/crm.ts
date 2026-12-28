@@ -840,9 +840,7 @@ async function workflowSendResponse(
 ) {
   const { projection, ...statuses } = await projectQuoteTransitionResponse(tx, quote, previousStatus);
   const canRead = (field: string) => projection?.policy.readable(field, QUOTE_RECORD_SOURCE) === true;
-  // Delivery results depend on recipients inferred from the quote's client and contact.
-  const canReadRecipients = ['recipients', 'client_id', 'contact_id', 'clients.billing_email', 'contacts.email']
-    .every(canRead);
+  const canReadRecipients = canRead('recipients');
   const canReadDelivery = canReadRecipients && canRead('email_sent');
   return {
     quote: projection ? toQuoteSummary(projection.record) : null,

@@ -553,6 +553,98 @@ describe('API quote contract gaps (alga-2026-0002902)', () => {
   });
 
   describe('quote security admission and projection', () => {
+    describe.each(['resend', 'remind'] as const)('REST %s validity', (operation) => {
+      it.each(['yesterday', 'today', 'tomorrow', 'no expiry'] as const)('checks %s before effects', async (validity) => {
+        const { mint } = await import('../../../../../packages/billing/src/services/quoteAccessLinks');
+        const publishers = await import('@alga-psa/event-bus/publishers');
+        const publish = vi.spyOn(publishers, 'publishWorkflowEvent').mockResolvedValue(undefined);
+        const { TenantEmailService } = await import('@alga-psa/email');
+        const emailService = vi.spyOn(TenantEmailService, 'getInstance');
+        const fixture = await createFixture();
+        const { payload } = await createQuote(fixture, { title: 'REST expiry check', client_id: fixture.clientId });
+        const id = payload.data.quote_id;
+        const quotes = tenantTable(fixture.tenantId, 'quotes');
+        const validUntil = new Date();
+        validUntil.setUTCDate(validUntil.getUTCDate() + (validity === 'yesterday' ? -1 : validity === 'tomorrow' ? 1 : 0));
+        await quotes.where({ quote_id: id }).update({
+          status: 'sent', valid_until: validity === 'no expiry' ? null : validUntil.toISOString().slice(0, 10),
+        });
+        const { link } = await mint(db, fixture.tenantId, {
+          quote: { ...(await quoteRow(fixture, id)), valid_until: null },
+          recipient: { contactId: null, email: 'rest-expiry@example.test' },
+        });
+        const controller = controllerFor(fixture);
+        const invoke = () => controller[operation]()(
+          buildRequest(`/api/v1/quotes/${id}/${operation}`, 'POST', {}, { id }),
+        );
+        const audit = () => tenantTable(fixture.tenantId, 'quote_activities').where({ quote_id: id });
+
+        const result = await invoke();
+        if (validity === 'yesterday') {
+          expect(result.status).toBe(409);
+          expect(await quoteRow(fixture, id)).toMatchObject({ status: 'expired', expired_at: expect.anything() });
+          expect(await tenantTable(fixture.tenantId, 'quote_access_links').where({ quote_id: id })).toMatchObject([
+            { link_id: link.link_id, revoked_at: expect.anything(), revoked_reason: 'cancelled' },
+          ]);
+          expect(await audit().whereIn('activity_type', ['resent', 'reminder_sent'])).toHaveLength(0);
+          expect((await invoke()).status).toBe(409);
+          expect(await audit().where({ activity_type: 'expired' })).toMatchObject([
+            { performed_by: null, metadata: { previous_status: 'sent' } },
+          ]);
+          expect(publish.mock.calls.map(([event]) => event.eventType)).toEqual(['QUOTE_EXPIRED']);
+          expect(emailService).not.toHaveBeenCalled();
+        } else {
+          expect(result.status).toBe(200);
+          expect(await quoteRow(fixture, id)).toMatchObject({ status: 'sent', expired_at: null });
+          expect(await audit().where({ activity_type: 'expired' })).toHaveLength(0);
+          expect(await audit().where({ activity_type: 'reminder_sent' })).toHaveLength(operation === 'remind' ? 1 : 0);
+        }
+      });
+    });
+
+    it('projects persisted recipient and lifecycle audit copies on REST detail, version and activity reads', async () => {
+      const fixture = await createFixture();
+      const { payload } = await createQuote(fixture, { title: 'REST audit check', client_id: fixture.clientId });
+      const id = payload.data.quote_id;
+      const recipient = 'rest-audit@example.test';
+      await tenantTable(fixture.tenantId, 'quote_activities').insert([
+        { tenant: fixture.tenantId, quote_id: id, activity_type: 'resent', description: `Quote resent to ${recipient}`,
+          metadata: { recipients: [recipient], message_id: `message-for-${recipient}` } },
+        { tenant: fixture.tenantId, quote_id: id, activity_type: 'reminder_sent', description: 'Quote reminder attempted',
+          metadata: { failed_recipients: [recipient], deliveries: [{ email: recipient, error: `Refused ${recipient}` }] } },
+        { tenant: fixture.tenantId, quote_id: id, activity_type: 'status_changed', description: 'Quote status changed from draft to approved',
+          metadata: { previous_status: 'draft', next_status: 'approved' } },
+      ]);
+      const controller = controllerFor(fixture);
+      for (const redactedFields of [[], ['clients.billing_email'], ['quotes.status'], ['billing.contact_id', 'status']]) {
+        quoteRules.forTenant.set(fixture.tenantId, action => [{
+          id: 'audit-view', resource: 'billing', action, templateKey: 'selected_clients',
+          selectedClientIds: [fixture.clientId], redactedFields,
+        }]);
+        const url = `/api/v1/quotes/${id}`;
+        for (const [handler, path] of [
+          [controller.getById(), url],
+          [controller.listVersions(), `${url}/versions`],
+          [controller.listActivities(), `${url}/activities`],
+        ] as const) {
+          const response = await handler(buildRequest(path, 'GET', undefined, { id }));
+          expect(response.status).toBe(200);
+          const serialized = await response.text();
+          if (redactedFields.includes('clients.billing_email') || redactedFields.includes('billing.contact_id')) {
+            expect(serialized).not.toContain(recipient);
+          } else {
+            expect(serialized).toContain(`Refused ${recipient}`);
+            expect(serialized).toContain(`message-for-${recipient}`);
+          }
+          if (redactedFields.some(field => field.endsWith('status'))) {
+            expect(serialized).not.toMatch(/draft|approved/);
+          } else if (redactedFields.length === 0) {
+            expect(serialized).toContain('Quote status changed from draft to approved');
+          }
+        }
+      }
+    });
+
     it('T012 enforces required approval on send and resend and publishes only once', async () => {
       const fixture = await createFixture();
       await tenantTable(fixture.tenantId, 'tenant_settings').insert({

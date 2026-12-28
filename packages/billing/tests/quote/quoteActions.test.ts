@@ -2097,6 +2097,57 @@ describe('quoteActions', () => {
       else process.env.NEXT_PUBLIC_BASE_URL = originalBaseUrl;
     });
 
+    describe.each([
+      ['sendQuote', 'draft'],
+      ['resendQuote', 'sent'],
+      ['sendQuoteReminder', 'sent'],
+    ] as const)('%s delivery response', (action, status) => {
+      const recipients = ['first@example.test', 'second@example.test'];
+
+      it.each(
+        ['success', 'failure', 'mixed'].flatMap(outcome =>
+          [
+            'quotes.client_id', 'values.contact_id', 'clients.billing_contact_id',
+            'clients.billing_email', 'fields.values.contacts.email', 'fields.billing.billing_address',
+            'client_locations.email', 'denied', 'unrestricted',
+          ].map(access => ({ outcome, access }))),
+      )('projects the entire $outcome response when read access is $access', async ({ outcome, access }) => {
+        vi.mocked(Quote.getById)
+          .mockResolvedValue({ ...reviewQuote, client_id: CLIENT_ID } as any)
+          .mockResolvedValueOnce({ ...reviewQuote, client_id: CLIENT_ID, status } as any);
+        quoteBundleRulesMock.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+        if (access !== 'unrestricted') {
+          quoteBundleRulesMock.mockResolvedValue([{
+            id: 'result-read', resource: 'billing', action: 'read', templateKey: 'selected_clients',
+            selectedClientIds: access === 'denied' ? ['another-client'] : [CLIENT_ID],
+            redactedFields: access === 'denied' ? [] : [access],
+          }]);
+        }
+        const sent = outcome === 'success' ? recipients : outcome === 'mixed' ? recipients.slice(0, 1) : [];
+        const errorFor = (email: string) => `Mail provider refused ${email}`;
+        const failed = recipients.filter(email => !sent.includes(email)).map(email => ({ email, error: errorFor(email) }));
+        for (const email of recipients) {
+          sendEmailMock.mockResolvedValueOnce(sent.includes(email)
+            ? { success: true, messageId: 'message-1' }
+            : { success: false, error: errorFor(email) });
+        }
+
+        const actions = await import('../../src/actions/quoteActions');
+        const response = await actions[action](QUOTE_ID, { email_addresses: recipients });
+        expect(sendEmailMock).toHaveBeenCalledTimes(recipients.length);
+        expect(activityMetadata().recipients).toEqual(recipients);
+        const serialized = JSON.stringify(response);
+        if (access === 'unrestricted') {
+          expect(response).toMatchObject({ email_delivery: { sent, failed } });
+          for (const email of recipients) expect(serialized).toContain(email);
+        } else {
+          for (const email of recipients) expect(serialized).not.toContain(email);
+          expect(response).not.toHaveProperty('email_delivery');
+          if (access === 'denied') expect(response).toEqual({});
+        }
+      });
+    });
+
     it('setting on: one email, one distinct link per recipient; duplicates differing in case collapse', async () => {
       contactsByEmail = { 'known@example.com': 'contact-1' };
       const { resendQuote } = await import('../../src/actions/quoteActions');

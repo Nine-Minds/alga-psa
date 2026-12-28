@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import type { IQuote } from '@alga-psa/types';
 import type { QuoteAction } from '@alga-psa/authorization/quoteActionAuthorization';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { assertQuoteLifecycleTransition, type QuoteLifecycleOptions } from './quoteLifecycleEvents';
+import { assertQuoteLifecycleTransition, expireQuoteIfNeeded, type QuoteLifecycleOptions } from './quoteLifecycleEvents';
 
 type Command = 'submit' | 'approve' | 'requestChanges' | 'send' | 'resend' | 'remind' | 'cancel' | 'archive';
 
@@ -79,7 +79,11 @@ export async function runQuoteLifecycleCommand(
 ): Promise<{ quote: IQuote; transitioned: boolean }> {
   const { tenant, quoteId, command } = input;
   const { status, action } = QUOTE_LIFECYCLE_COMMANDS[command];
-  return withTransaction(conn, async (trx) => {
+  const requiresLiveQuote = command === 'resend' || command === 'remind';
+  if (requiresLiveQuote && conn.isTransaction) {
+    throw new Error('Quote delivery commands must own their transaction');
+  }
+  const result = await withTransaction(conn, async (trx) => {
     const { quote, authorization } = await lockQuoteCommand(trx, tenant, quoteId, action, input.authorize);
     try {
       assertQuoteLifecycleTransition(quote, status, input.options);
@@ -87,8 +91,10 @@ export async function runQuoteLifecycleCommand(
       if (!(error instanceof Error)) throw error;
       throw new QuoteLifecycleCommandError(error.message);
     }
-    if (command === 'resend' || command === 'remind') {
+    if (requiresLiveQuote) {
       if (quote.status !== 'sent') throw new QuoteLifecycleCommandError(`Invalid quote status transition from ${quote.status} for ${command}`);
+      const current = await expireQuoteIfNeeded(trx, tenant, quote);
+      if (current?.status === 'expired') return null;
       await input.recordEffects?.(trx, quote, quote, false);
       return { quote, transitioned: false };
     }
@@ -116,4 +122,7 @@ export async function runQuoteLifecycleCommand(
     await input.recordEffects?.(trx, quote, updated, authorization.selfApproved === true);
     return { quote: updated, transitioned: true };
   });
+  // Refuse delivery only after committing the expiry, link revocation and audit.
+  if (!result) throw new QuoteLifecycleCommandError(`Invalid quote status transition from expired for ${command}`);
+  return result;
 }

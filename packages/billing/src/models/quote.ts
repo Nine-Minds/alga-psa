@@ -1,5 +1,5 @@
 import { assertQuoteItemLocation, prepareQuoteHeaderPatch } from '@alga-psa/shared/lib/quotes/quoteContentWrites';
-import { assertQuoteLifecycleTransition, recordQuoteLifecycleTransition, transitionQuoteStatus, type QuoteLifecycleOptions } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
+import { assertQuoteLifecycleTransition, expireQuoteIfNeeded, recordQuoteLifecycleTransition, transitionQuoteStatus, type QuoteLifecycleOptions } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
 import { quoteLineImageOf, resolveQuoteLineImage } from '@alga-psa/shared/lib/quotes/quoteLineImages';
 import type { Knex } from 'knex';
 import { REVISABLE_QUOTE_STATUSES, type IQuote, type IQuoteItem, type IQuoteListItem, type IQuoteWithClient, type PaginatedResult, type QuoteStatus } from '@alga-psa/types';
@@ -29,19 +29,6 @@ export interface QuoteListOptions {
   is_template?: boolean;
 }
 
-function getTodayStartUTC(): Date {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-}
-
-function isExpiredOnAccess(quote: Pick<IQuote, 'status' | 'valid_until'>): boolean {
-  if (quote.status !== 'sent' || !quote.valid_until) {
-    return false;
-  }
-
-  return new Date(quote.valid_until) < getTodayStartUTC();
-}
-
 function quoteTable<Row extends object = Record<string, unknown>>(
   conn: Knex | Knex.Transaction,
   tenant: string,
@@ -51,45 +38,6 @@ function quoteTable<Row extends object = Record<string, unknown>>(
 }
 
 type QuoteWithClientRow = IQuoteWithClient;
-
-// LEVERAGE: pattern quote-expire-on-read — billing and worker duplicate the same transition.
-async function expireQuoteIfNeeded(
-  knexOrTrx: Knex | Knex.Transaction,
-  tenant: string,
-  quote: IQuote | null
-): Promise<IQuote | null> {
-  if (!quote || !isExpiredOnAccess(quote)) {
-    return quote;
-  }
-
-  const candidate = quote;
-  return withTransaction(knexOrTrx, async (trx) => {
-    const [expiredQuote] = await quoteTable<IQuote>(trx, tenant, 'quotes')
-      .where({ quote_id: candidate.quote_id, status: 'sent' }).where('valid_until', '<', getTodayStartUTC().toISOString())
-      .update({
-        status: 'expired',
-        expired_at: trx.fn.now(),
-        updated_at: trx.fn.now()
-      })
-      .returning('*');
-
-    if (!expiredQuote) {
-      return (await quoteTable<IQuote>(trx, tenant, 'quotes').where({ quote_id: candidate.quote_id }).first()) ?? null;
-    }
-
-
-    const activity = await QuoteActivity.create(trx, tenant, {
-      quote_id: candidate.quote_id,
-      activity_type: 'expired',
-      description: 'Quote automatically expired on access',
-      performed_by: null,
-      metadata: { previous_status: candidate.status }
-    });
-
-    await recordQuoteLifecycleTransition(trx, tenant, candidate, expiredQuote as IQuote, activity, { actor: { actorType: 'SYSTEM' } });
-    return expiredQuote;
-  });
-}
 
 async function mapQuoteRecord(
   knexOrTrx: Knex | Knex.Transaction,
