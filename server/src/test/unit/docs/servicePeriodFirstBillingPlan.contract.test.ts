@@ -194,10 +194,6 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
-  // alga-2026-0003838: billing-cycle change preview prices full service periods and
-  // tests the periods it rebuilds.
-  'packages/billing/src/lib/billing/chargeResolution/projectRecurringPeriodValue.ts',
-  'packages/billing/tests/billingFrequencyClientCadence.db.test.ts',
   // alga-2026-0003661: marketplace fixed-text guard renders the contract panel with a
   // pricing preview fixture that carries service-period bounds.
   'server/src/test/unit/components/integrations/marketplaceHardcodedText.test.tsx',
@@ -215,6 +211,10 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/public/locales/sv/msp/invoicing.json',
   'server/public/locales/xx/msp/invoicing.json',
   'server/public/locales/yy/msp/invoicing.json',
+  // alga-2026-0003838: billing-cycle change preview prices full service periods and
+  // tests the periods it rebuilds.
+  'packages/billing/src/lib/billing/chargeResolution/projectRecurringPeriodValue.ts',
+  'packages/billing/tests/billingFrequencyClientCadence.db.test.ts',
   // Hot-path budget clock regression evaluates the calendar month-end close policy
   // against an arrears window carrying service-period bounds.
   'server/src/test/contract/hotPathQueryBudget.db.test.ts',
