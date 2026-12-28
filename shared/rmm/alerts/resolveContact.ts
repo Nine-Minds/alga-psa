@@ -47,6 +47,8 @@ async function findValidContactId(
       contact_name_id: contactId,
       is_inactive: false,
     })
+    // Held until the ticket commits, so the contact cannot move to another client in between.
+    .forKeyShare()
     .first();
 
   const validatedId = (contactRow as { contact_name_id?: unknown } | undefined)?.contact_name_id;
@@ -94,4 +96,21 @@ export async function resolveRmmTicketContactId(
   }
 
   return findValidContactId(trx, tenant, clientId, primaryContactId);
+}
+
+/**
+ * The mapping's default contact when it belongs to another client, so the creator can write on
+ * the ticket that it was left off. Null when the mapping names nobody, or somebody usable or gone.
+ */
+export async function findForeignRmmMappingContactId(
+  trx: Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  mappingDefaultContactId: string | null | undefined,
+): Promise<string | null> {
+  if (!nonEmptyString(mappingDefaultContactId)) return null;
+  const contact = await tenantDb(trx, tenant).table('contacts')
+    .where({ contact_name_id: mappingDefaultContactId })
+    .first('client_id');
+  return contact && contact.client_id !== clientId ? mappingDefaultContactId : null;
 }

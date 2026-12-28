@@ -3468,6 +3468,7 @@
     "events": {
       "created": "{{actor}} ha creato il ticket",
       "boardFieldAdjusted": "{{actor}} ha salvato questo ticket con i valori propri della bacheca",
+      "requesterDropped": "{{actor}} ha escluso un richiedente che appartiene a un altro cliente",
       "createdFromTemplateNamed": "{{actor}} ha creato questo ticket dal modello \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} ha creato questo ticket da un modello",
       "duplicatedFromNumber": "{{actor}} ha creato questo ticket come duplicato di #{{ticketNumber}}",
@@ -3547,6 +3548,7 @@
         "inboundEmail": "Email in entrata",
         "createdFromTemplate": "Creato da modello",
         "boardFieldAdjusted": "Valori della bacheca applicati",
+        "requesterDropped": "Richiedente escluso",
         "duplicatedFrom": "Duplicato da",
         "duplicatedTo": "Duplicato in",
         "bundleReopened": "Gruppo riaperto",

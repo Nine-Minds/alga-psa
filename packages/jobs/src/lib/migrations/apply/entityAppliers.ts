@@ -924,6 +924,9 @@ export class TicketMigrationApplier implements EntityApplier {
       created = await create(baseInput);
     }
 
+    // The funnel leaves off a requester who belongs to another client; the outcome says so.
+    if (created.dropped_contact_id) warnings.push('TICKET_REQUESTER_DROPPED');
+
     // A ticket imported already closed never passed through the close-rule
     // gates; record the bypass on boards that have gates enabled. Only the
     // backdated path actually closes the ticket, so a date that fell back

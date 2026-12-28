@@ -3468,6 +3468,7 @@
     "events": {
       "created": "⟦{{actor}} ƈřḗȧŧḗḓ ŧħḗ ŧīƈķḗŧ⟧",
       "boardFieldAdjusted": "⟦{{actor}} şȧṽḗḓ ŧħīş ŧīƈķḗŧ ẇīŧħ ŧħḗ ƀȯȧřḓ’ş ȯẇƞ ṽȧŀŭḗş⟧",
+      "requesterDropped": "⟦{{actor}} ŀḗƒŧ ȯƒƒ ȧ řḗʠŭḗşŧḗř ẇħȯ ƀḗŀȯƞɠş ŧȯ ȧƞȯŧħḗř ƈŀīḗƞŧ⟧",
       "createdFromTemplateNamed": "⟦{{actor}} ƈřḗȧŧḗḓ ŧħīş ŧīƈķḗŧ ƒřȯḿ ŧḗḿƥŀȧŧḗ \"{{templateName}}\"⟧",
       "createdFromTemplate": "⟦{{actor}} ƈřḗȧŧḗḓ ŧħīş ŧīƈķḗŧ ƒřȯḿ ȧ ŧḗḿƥŀȧŧḗ⟧",
       "duplicatedFromNumber": "⟦{{actor}} ƈřḗȧŧḗḓ ŧħīş ŧīƈķḗŧ ȧş ȧ ḓŭƥŀīƈȧŧḗ ȯƒ #{{ticketNumber}}⟧",
@@ -3547,6 +3548,7 @@
         "inboundEmail": "⟦Īƞƀȯŭƞḓ ḗḿȧīŀ⟧",
         "createdFromTemplate": "⟦Ƈřḗȧŧḗḓ ƒřȯḿ ŧḗḿƥŀȧŧḗ⟧",
         "boardFieldAdjusted": "⟦Ɓȯȧřḓ ṽȧŀŭḗş ȧƥƥŀīḗḓ⟧",
+        "requesterDropped": "⟦Řḗʠŭḗşŧḗř ŀḗƒŧ ȯƒƒ⟧",
         "duplicatedFrom": "⟦Ḓŭƥŀīƈȧŧḗḓ ƒřȯḿ⟧",
         "duplicatedTo": "⟦Ḓŭƥŀīƈȧŧḗḓ ŧȯ⟧",
         "bundleReopened": "⟦Ɓŭƞḓŀḗ řḗȯƥḗƞḗḓ⟧",

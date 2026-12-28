@@ -60,6 +60,8 @@ export const TICKET_ACTIVITY_EVENT = {
    * configured and what was used.
    */
   BOARD_FIELD_ADJUSTED: 'TICKET_BOARD_FIELD_ADJUSTED',
+  /** An unattended write named a requester from another client; the ticket was saved without them. */
+  REQUESTER_DROPPED: 'TICKET_REQUESTER_DROPPED',
   /** One email round to the ticket's contact group, and how many of its members it reached. */
   CONTACT_GROUP_NOTIFIED: 'TICKET_CONTACT_GROUP_NOTIFIED',
 } as const;

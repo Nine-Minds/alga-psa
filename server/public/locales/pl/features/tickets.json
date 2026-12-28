@@ -3490,6 +3490,7 @@
     "events": {
       "created": "{{actor}}: utworzono zgłoszenie",
       "boardFieldAdjusted": "{{actor}} zapisał to zgłoszenie z własnymi wartościami tablicy",
+      "requesterDropped": "{{actor}} pominął zgłaszającego, który należy do innego klienta",
       "createdFromTemplateNamed": "{{actor}}: utworzono to zgłoszenie z szablonu „{{templateName}}”",
       "createdFromTemplate": "{{actor}}: utworzono to zgłoszenie z szablonu",
       "duplicatedFromNumber": "{{actor}}: utworzono to zgłoszenie jako duplikat zgłoszenia #{{ticketNumber}}",
@@ -3569,6 +3570,7 @@
         "inboundEmail": "Przychodząca wiadomość e-mail",
         "createdFromTemplate": "Utworzono z szablonu",
         "boardFieldAdjusted": "Zastosowano wartości tablicy",
+        "requesterDropped": "Pominięto zgłaszającego",
         "duplicatedFrom": "Utworzono jako duplikat",
         "duplicatedTo": "Zduplikowano zgłoszenie",
         "bundleReopened": "Ponownie otwarto pakiet",

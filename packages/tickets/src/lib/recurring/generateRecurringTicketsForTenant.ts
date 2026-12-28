@@ -16,6 +16,7 @@ import {
 } from './assetRule';
 import { insertAssetRuleComment, type AssetRuleCommentTranslate } from './assetRuleComment';
 import { instantiateTicketTemplate } from '../instantiateTicketTemplate';
+import { recordDroppedRequester } from '@alga-psa/shared/lib/tickets/droppedRequesterTrace';
 
 const DEFINITIONS = 'recurring_ticket_definitions';
 const DEFINITION_CLIENTS = 'recurring_ticket_definition_clients';
@@ -449,14 +450,19 @@ async function generateOccurrence(args: {
   const unlinkedRuleAssets = (ruleMatch?.assets ?? []).filter((asset) => !linked.has(asset.asset_id));
 
   const contact = definitionClient.contact_id
-    ? await db.table('contacts').where({ contact_name_id: definitionClient.contact_id }).first('full_name')
+    ? await db.table('contacts').where({ contact_name_id: definitionClient.contact_id }).first('full_name', 'client_id')
+    : null;
+  // Nobody is waiting on a sweep: a contact who now belongs to another client is left off the ticket
+  // instead of failing the occurrence. A deleted contact is still reported by the template checks.
+  const droppedContactId = contact && contact.client_id !== definitionClient.client_id
+    ? definitionClient.contact_id
     : null;
 
   const { ticketId } = await instantiateTicketTemplate(trx, tenant, {
     templateId: definition.ticket_template_id,
     client: {
       client_id: definitionClient.client_id,
-      contact_id: definitionClient.contact_id,
+      contact_id: droppedContactId ? null : definitionClient.contact_id,
       location_id: definitionClient.location_id,
       asset_ids: assetIds,
     },
@@ -472,7 +478,7 @@ async function generateOccurrence(args: {
     },
     actor: { type: 'system' },
     suppression: { suppressContactNotifications: !definition.notify_client_on_create },
-    titleContext: { clientName: client.client_name, contactName: contact?.full_name ?? null, dueDate: candidate.due, locale: options.locale },
+    titleContext: { clientName: client.client_name, contactName: droppedContactId ? null : contact?.full_name ?? null, dueDate: candidate.due, locale: options.locale },
     // The occurrence row is claimed above but only linked to the ticket after it exists, so the ids
     // are handed down for TICKET_CREATED instead of being looked up by ticket id.
     origin: {
@@ -482,6 +488,10 @@ async function generateOccurrence(args: {
     },
     dueDate: candidate.dueAt,
   });
+
+  if (droppedContactId) {
+    await recordDroppedRequester(trx, tenant, { ticketId, contactId: droppedContactId });
+  }
 
   // 4. What the rule found, on the ticket itself: which devices and the reading that selected them.
   if (ruleMatch && ruleMatch.assets.length > 0) {

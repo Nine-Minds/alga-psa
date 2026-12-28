@@ -3468,6 +3468,7 @@
     "events": {
       "created": "{{actor}} criou o ticket",
       "boardFieldAdjusted": "{{actor}} salvou este ticket com os valores próprios do painel",
+      "requesterDropped": "{{actor}} deixou de fora um solicitante que pertence a outro cliente",
       "createdFromTemplateNamed": "{{actor}} criou este ticket a partir do modelo \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} criou este ticket a partir de um modelo",
       "duplicatedFromNumber": "{{actor}} criou este ticket como uma cópia do ticket #{{ticketNumber}}",
@@ -3547,6 +3548,7 @@
         "inboundEmail": "Email recebido",
         "createdFromTemplate": "Criado a partir de modelo",
         "boardFieldAdjusted": "Valores do painel aplicados",
+        "requesterDropped": "Solicitante deixado de fora",
         "duplicatedFrom": "Duplicado de",
         "duplicatedTo": "Duplicado para",
         "bundleReopened": "Pacote reaberto",

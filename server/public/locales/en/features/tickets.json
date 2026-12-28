@@ -3468,6 +3468,7 @@
     "events": {
       "created": "{{actor}} created the ticket",
       "boardFieldAdjusted": "{{actor}} saved this ticket with the board’s own values",
+      "requesterDropped": "{{actor}} left off a requester who belongs to another client",
       "createdFromTemplateNamed": "{{actor}} created this ticket from template \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} created this ticket from a template",
       "duplicatedFromNumber": "{{actor}} created this ticket as a duplicate of #{{ticketNumber}}",
@@ -3547,6 +3548,7 @@
         "inboundEmail": "Inbound email",
         "createdFromTemplate": "Created from template",
         "boardFieldAdjusted": "Board values applied",
+        "requesterDropped": "Requester left off",
         "duplicatedFrom": "Duplicated from",
         "duplicatedTo": "Duplicated to",
         "bundleReopened": "Bundle reopened",

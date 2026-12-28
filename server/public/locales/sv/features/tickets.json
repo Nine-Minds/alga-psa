@@ -3330,6 +3330,7 @@
     "events": {
       "created": "{{actor}} skapade ärendet",
       "boardFieldAdjusted": "{{actor}} sparade det här ärendet med tavlans egna värden",
+      "requesterDropped": "{{actor}} utelämnade en beställare som tillhör en annan kund",
       "createdFromTemplateNamed": "{{actor}} skapade det här ärendet från mallen ”{{templateName}}”",
       "createdFromTemplate": "{{actor}} skapade det här ärendet från en mall",
       "duplicatedFromNumber": "{{actor}} skapade det här ärendet som en kopia av #{{ticketNumber}}",
@@ -3409,6 +3410,7 @@
         "inboundEmail": "Inkommande e-post",
         "createdFromTemplate": "Skapat från mall",
         "boardFieldAdjusted": "Tavlans värden tillämpade",
+        "requesterDropped": "Beställare utelämnad",
         "duplicatedFrom": "Duplicerat från",
         "duplicatedTo": "Duplicerat till",
         "bundleReopened": "Ärendegrupp öppnad igen",

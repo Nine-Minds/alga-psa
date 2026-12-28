@@ -35,6 +35,7 @@ import {
   recordTicketContactGroupChange,
   type TicketContactGroupState,
 } from '../../../../lib/tickets/ticketContactGroup';
+import { prepareTicketContactPatch } from '../../../../models/ticketContactOwnership';
 import { TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
 import {
   uuidSchema,
@@ -2099,6 +2100,8 @@ export function registerClientActions(): void {
         if (Object.prototype.hasOwnProperty.call(input, 'contact_id')) {
           patch.contact_name_id = input.contact_id ?? null;
         }
+        // Changing the client without naming a contact clears the previous client's requester.
+        await prepareTicketContactPatch(tx.trx, tx.tenantId, ticket, patch);
 
         if (Object.prototype.hasOwnProperty.call(input, 'location_id')) {
           patch.location_id = input.location_id ?? null;

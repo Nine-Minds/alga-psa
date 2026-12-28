@@ -58,6 +58,7 @@ export default defineConfig({
     'lib/tickets/boardCreateCore': 'lib/tickets/boardCreateCore.ts',
     'lib/tickets/boardFieldFallbackTrace': 'lib/tickets/boardFieldFallbackTrace.ts',
     'lib/tickets/boardFieldRules': 'lib/tickets/boardFieldRules.ts',
+    'lib/tickets/droppedRequesterTrace': 'lib/tickets/droppedRequesterTrace.ts',
     'lib/tickets/boardPriorityOptions': 'lib/tickets/boardPriorityOptions.ts',
     'lib/tickets/standardCategoryFilterOptions': 'lib/tickets/standardCategoryFilterOptions.ts',
     'lib/tickets/ticketContactGroup': 'lib/tickets/ticketContactGroup.ts',

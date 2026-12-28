@@ -9,14 +9,28 @@ export class TicketContactClientMismatchError extends Error {
   }
 }
 
+/**
+ * What a create or update does with a requester who is not on the ticket's client (or when the
+ * ticket has no client): `refuse` when a person or API caller is waiting for the error, `drop`
+ * when nobody is, so the ticket is kept without that requester and the drop is written on it.
+ */
+export type TicketRequesterPolicy = 'refuse' | 'drop';
+
+/** Locks the contact's ownership until the transaction ends, so it cannot be moved in between. */
+export async function isTicketContactOnClient(
+  trx: Knex.Transaction, tenant: string, clientId: string | null | undefined, contactId: string,
+): Promise<boolean> {
+  if (!clientId) return false;
+  const contact = await tenantDb(trx, tenant).table('contacts')
+    .where({ contact_name_id: contactId, client_id: clientId }).forKeyShare().first('contact_name_id');
+  return Boolean(contact);
+}
+
 export async function assertTicketContactOnClient(
   trx: Knex.Transaction, tenant: string, clientId: string | null | undefined, contactId: string | null | undefined,
 ): Promise<void> {
   if (!contactId) return;
-  if (!clientId) throw new TicketContactClientMismatchError();
-  const contact = await tenantDb(trx, tenant).table('contacts')
-    .where({ contact_name_id: contactId, client_id: clientId }).forKeyShare().first('contact_name_id');
-  if (!contact) throw new TicketContactClientMismatchError();
+  if (!await isTicketContactOnClient(trx, tenant, clientId, contactId)) throw new TicketContactClientMismatchError();
 }
 
 export async function prepareTicketContactPatch(

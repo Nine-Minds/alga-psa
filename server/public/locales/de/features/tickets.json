@@ -3330,6 +3330,7 @@
     "events": {
       "created": "{{actor}} hat das Ticket erstellt",
       "boardFieldAdjusted": "{{actor}} hat dieses Ticket mit den eigenen Werten des Boards gespeichert",
+      "requesterDropped": "{{actor}} hat einen Anfragenden weggelassen, der zu einem anderen Kunden gehört",
       "createdFromTemplateNamed": "{{actor}} hat dieses Ticket aus der Vorlage „{{templateName}}“ erstellt",
       "createdFromTemplate": "{{actor}} hat dieses Ticket aus einer Vorlage erstellt",
       "duplicatedFromNumber": "{{actor}} hat dieses Ticket als Duplikat von #{{ticketNumber}} erstellt",
@@ -3409,6 +3410,7 @@
         "inboundEmail": "Eingehende E-Mail",
         "createdFromTemplate": "Aus Vorlage erstellt",
         "boardFieldAdjusted": "Board-Werte angewendet",
+        "requesterDropped": "Anfragende Person weggelassen",
         "duplicatedFrom": "Duplikat von",
         "duplicatedTo": "Dupliziert als",
         "bundleReopened": "Bündel wieder geöffnet",

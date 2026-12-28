@@ -262,6 +262,24 @@ describe('workflow tickets.create publishes ticket events (integration)', () => 
     expect(published).toHaveLength(0);
   });
 
+  it('creates the ticket without a contact of another client, and records who was left off', async () => {
+    const f = await createFixture();
+    const otherClientId = await createClient(db, f.tenant, 'Other Co');
+    const contactId = uuidv4();
+    await tenantDb(db, f.tenant).table('contacts').insert({
+      tenant: f.tenant, contact_name_id: contactId, client_id: otherClientId,
+      full_name: 'Foreign Person', email: `${contactId}@example.com`,
+    });
+
+    const result = await run(f, { contact_id: contactId });
+
+    const scoped = tenantDb(db, f.tenant);
+    expect(await scoped.table('tickets').where({ ticket_id: result.ticket_id }).first())
+      .toMatchObject({ client_id: f.clientId, contact_name_id: null });
+    expect(await scoped.table('ticket_audit_logs')
+      .where({ ticket_id: result.ticket_id, event_type: 'TICKET_REQUESTER_DROPPED' })).toHaveLength(1);
+  });
+
   it('persists tags to tag_mappings and attributes.tags', async () => {
     const f = await createFixture();
     const result = await run(f, { tags: ['Urgent', 'disk'] });

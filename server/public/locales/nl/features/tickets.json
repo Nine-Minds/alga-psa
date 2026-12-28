@@ -3468,6 +3468,7 @@
     "events": {
       "created": "{{actor}} heeft het ticket aangemaakt",
       "boardFieldAdjusted": "{{actor}} heeft dit ticket opgeslagen met de eigen waarden van het bord",
+      "requesterDropped": "{{actor}} heeft een aanvrager weggelaten die bij een andere klant hoort",
       "createdFromTemplateNamed": "{{actor}} heeft dit ticket aangemaakt op basis van het sjabloon \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} heeft dit ticket aangemaakt op basis van een sjabloon",
       "duplicatedFromNumber": "{{actor}} heeft dit ticket aangemaakt als duplicaat van #{{ticketNumber}}",
@@ -3547,6 +3548,7 @@
         "inboundEmail": "Binnenkomende e-mail",
         "createdFromTemplate": "Aangemaakt op basis van sjabloon",
         "boardFieldAdjusted": "Bordwaarden toegepast",
+        "requesterDropped": "Aanvrager weggelaten",
         "duplicatedFrom": "Gedupliceerd vanuit",
         "duplicatedTo": "Gedupliceerd naar",
         "bundleReopened": "Bundel heropend",

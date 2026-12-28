@@ -3468,6 +3468,7 @@
     "events": {
       "created": "{{actor}} creó el ticket",
       "boardFieldAdjusted": "{{actor}} guardó este ticket con los valores propios del tablero",
+      "requesterDropped": "{{actor}} omitió un solicitante que pertenece a otro cliente",
       "createdFromTemplateNamed": "{{actor}} creó este ticket a partir de la plantilla \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} creó este ticket a partir de una plantilla",
       "duplicatedFromNumber": "{{actor}} creó este ticket como duplicado del #{{ticketNumber}}",
@@ -3547,6 +3548,7 @@
         "inboundEmail": "Correo electrónico entrante",
         "createdFromTemplate": "Creado a partir de una plantilla",
         "boardFieldAdjusted": "Valores del tablero aplicados",
+        "requesterDropped": "Solicitante omitido",
         "duplicatedFrom": "Duplicado de",
         "duplicatedTo": "Duplicado como",
         "bundleReopened": "Agrupación reabierta",
