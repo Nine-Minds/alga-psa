@@ -669,7 +669,7 @@
     "id": "F075",
     "area": "AI",
     "description": "Pro: a whole conversation can be synthesized into a private draft for a destination chosen beforehand",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]
@@ -678,7 +678,7 @@
     "id": "F076",
     "area": "AI",
     "description": "Pro: synthesis uses the full source or says it cannot be completed",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]

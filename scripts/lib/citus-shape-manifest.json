@@ -404,6 +404,7 @@
     "knex_migrations": "local",
     "knex_migrations_lock": "local",
     "layout_blocks": "distributed",
+    "legacy_maintenance_schedule_deletions": "local",
     "license_state": "local",
     "list_views": "distributed",
     "managed_role_reconciliation_findings": "distributed",

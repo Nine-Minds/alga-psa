@@ -18,13 +18,18 @@ export type ConversationAiOutput =
   // Reserve for a prepared draft whose publication destination is the ticket's public stream.
   | { kind: 'ticket_stream' };
 
-export interface ConversationAiRequest {
+export type ConversationAiSelection =
+  | { candidateCommentIds: readonly string[] }
+  | { sourceConversationId: string | null };
+
+export interface ConversationAiCoordinates {
   /** Identity taken from the authenticated server session. */
   actor: ConversationActor;
   ticketId: string;
   output: ConversationAiOutput;
-  candidateCommentIds: readonly string[];
 }
+
+export type ConversationAiRequest = ConversationAiCoordinates & ConversationAiSelection;
 
 interface ConversationRow {
   conversation_id: string;
@@ -55,6 +60,10 @@ interface SourceRow {
 export interface ConversationAiSource {
   commentId: string;
   text: string;
+  threadId?: string;
+  rootCommentId?: string;
+  parentCommentId?: string | null;
+  createdAt?: Date;
 }
 
 export interface ConversationAiSnapshot {
@@ -73,7 +82,10 @@ export interface LoadedConversationAiContext {
   snapshot: ConversationAiSnapshot;
 }
 
-const fingerprint = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const MAX_SOURCE_MESSAGES = 512;
+export const MAX_SYNTHESIS_MESSAGE_BYTES = 10_000;
+
+export const fingerprint = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 function isNamedAudience(audience: ConversationRow['audience']): boolean {
   return CONVERSATION_AUDIENCES.includes(audience);
@@ -92,10 +104,8 @@ function outputReaders(owner: ContentAudienceOwner, audience: ContentAudience, o
   return readers.filter(reader => isContentAudienceVisible(audience, owner, reader));
 }
 
-type ContextDestination = Omit<ConversationAiRequest, 'candidateCommentIds'>;
-
 export async function admitConversationAiDestination(
-  trx: Knex.Transaction, { actor, ticketId, output }: ContextDestination, lockForPublication = false,
+  trx: Knex.Transaction, { actor, ticketId, output }: ConversationAiCoordinates, lockForPublication = false,
 ) {
   const { tenant, userId } = actor;
   if (![tenant, userId, ticketId].every(isConversationUuid) || actor.apiKeyId != null ||
@@ -147,7 +157,7 @@ export async function admitConversationAiDestination(
 
 type Admission = NonNullable<Awaited<ReturnType<typeof admitConversationAiDestination>>>;
 type SourceSelection =
-  | { commentIds: readonly string[]; lockForPublication: boolean }
+  | { commentIds: readonly string[]; lockForPublication: boolean; whole?: boolean }
   | { conversations: ConversationRow[] };
 
 async function eligibleConversations(admission: Admission): Promise<ConversationRow[]> {
@@ -155,7 +165,7 @@ async function eligibleConversations(admission: Admission): Promise<Conversation
     .filter(row => isNamedAudience(row.audience) && admission.visibleToAll(row.audience));
 }
 
-export async function discoverConversationAiSources(trx: Knex.Transaction, destination: ContextDestination) {
+export async function discoverConversationAiSources(trx: Knex.Transaction, destination: ConversationAiCoordinates) {
   const admission = await admitConversationAiDestination(trx, destination);
   if (!admission) return null;
   return (await eligibleConversations(admission)).map(row => ({
@@ -171,6 +181,7 @@ async function readConversationAiSources(
     .where('c.publish_state', 'published').whereNull('c.deleted_at');
   if ('commentIds' in selection) {
     query.whereIn('c.comment_id', selection.commentIds);
+    if (selection.whole) query.whereRaw('octet_length(c.note) <= ?', [MAX_SYNTHESIS_MESSAGE_BYTES]);
     // Prevent edits, deletion and thread audience changes between the completion
     // snapshot and publication. A concurrent update after the snapshot aborts the run.
     if (selection.lockForPublication) query.forShare('c', 't', 'root');
@@ -212,6 +223,7 @@ async function readConversationAiSources(
 
     sources.push({
       commentId, text: row.note, threadId: row.thread_id, createdAt: row.created_at,
+      rootCommentId: row.root_comment_id, parentCommentId: row.parent_comment_id,
       fingerprint: fingerprint([row, conversation]),
     });
   }
@@ -219,10 +231,12 @@ async function readConversationAiSources(
 }
 
 function snapshotContext(
-  outputFingerprint: string, sources: AdmittedSource[], modelSources = sources,
+  outputFingerprint: string, sources: AdmittedSource[], modelSources = sources, whole = false,
 ): LoadedConversationAiContext {
   return {
-    sources: modelSources.map(({ commentId, text }) => ({ commentId, text })),
+    sources: modelSources.map(({ commentId, text, threadId, rootCommentId, parentCommentId, createdAt }) => ({
+      commentId, text, ...(whole && { threadId, rootCommentId, parentCommentId, createdAt }),
+    })),
     snapshot: {
       outputFingerprint,
       sources: sources.map(({ commentId, fingerprint }) => ({ commentId, fingerprint })),
@@ -236,15 +250,34 @@ export async function loadConversationAiContext(
 ): Promise<LoadedConversationAiContext | null> {
   const admission = await admitConversationAiDestination(trx, input, lockForPublication);
   if (!admission) return null;
-  const commentIds = [...new Set(input.candidateCommentIds.filter(isConversationUuid).map(id => id.toLowerCase()))];
-  const sources = commentIds.length
-    ? await readConversationAiSources(admission, input.ticketId, { commentIds, lockForPublication })
+  const whole = 'sourceConversationId' in input;
+  const { db } = admission;
+  const { ticketId } = input;
+  let ids: string[];
+  if (whole) {
+    const { sourceConversationId } = input;
+    if (sourceConversationId !== null && !isConversationUuid(sourceConversationId)) return null;
+    const membership = db.table('comments as c').where('c.ticket_id', ticketId)
+      .where('c.publish_state', 'published').whereNull('c.deleted_at');
+    db.tenantJoin(membership, 'comment_threads as t', 't.thread_id', 'c.thread_id');
+    // Enumerate membership without any audience, root-visibility or body filters.
+    const members: { comment_id: string }[] = await membership.where({
+      't.ticket_id': ticketId, 't.conversation_id': sourceConversationId,
+    }).orderBy(['c.created_at', 'c.comment_id']).limit(MAX_SOURCE_MESSAGES + 1).select('c.comment_id');
+    if (members.length > MAX_SOURCE_MESSAGES) return null;
+    ids = members.map(row => row.comment_id);
+  } else {
+    ids = [...new Set(input.candidateCommentIds.filter(isConversationUuid).map(id => id.toLowerCase()))];
+  }
+  const sources = ids.length
+    ? await readConversationAiSources(admission, ticketId, { commentIds: ids, lockForPublication, whole })
     : [];
-  return snapshotContext(admission.outputFingerprint, sources);
+  if (whole && sources.length !== ids.length) return null;
+  return snapshotContext(admission.outputFingerprint, sources, sources, whole);
 }
 
 export async function loadAskAiContext(
-  trx: Knex.Transaction, destination: ContextDestination, selection: readonly string[] | undefined, budget: number,
+  trx: Knex.Transaction, destination: ConversationAiCoordinates, selection: readonly string[] | undefined, budget: number,
 ): Promise<{ context: LoadedConversationAiContext; omittedThreads: number; omittedMessages: number } | null> {
   const admission = await admitConversationAiDestination(trx, destination);
   if (!admission) return null;
@@ -286,4 +319,29 @@ export async function loadAskAiContext(
 
   // Skipped messages still contribute to the published omission notice.
   return { context: snapshotContext(admission.outputFingerprint, sources, included), omittedThreads, omittedMessages };
+}
+
+/** Fence source edits and membership changes until the prepared draft commits. */
+export async function lockWholeConversationSnapshot(
+  trx: Knex.Transaction, { actor, ticketId, output, sourceConversationId }: ConversationAiCoordinates & {
+    sourceConversationId: string | null;
+  },
+): Promise<void> {
+  const db = tenantDb(trx, actor.tenant);
+  // Both comment and thread inserts take a foreign-key lock on the ticket.
+  await db.table('tickets').where('ticket_id', ticketId).forUpdate().select('ticket_id');
+  await db.table('users').where('user_id', actor.userId).forShare().select('user_id');
+  const conversationIds = [sourceConversationId, output.kind === 'conversation' ? output.conversationId : null]
+    .filter(id => id !== null);
+  await db.table('conversations').where('owner_type', 'ticket').where('owner_id', ticketId)
+    .whereIn('conversation_id', conversationIds).orderBy('conversation_id').forShare().select('conversation_id');
+  // Thread membership is immutable. A conflicting foreign-key lock also
+  // prevents another comment from moving into a source thread during completion.
+  const threads: { thread_id: string }[] = await db.table('comment_threads')
+    .where({ ticket_id: ticketId, conversation_id: sourceConversationId })
+    .orderBy('thread_id').forUpdate().select('thread_id');
+  // Include unpublished/deleted rows, which could become visible through an update.
+  await db.table('comments').where('ticket_id', ticketId)
+    .whereIn('thread_id', threads.map(thread => thread.thread_id))
+    .orderBy('comment_id').forShare().select('comment_id');
 }
