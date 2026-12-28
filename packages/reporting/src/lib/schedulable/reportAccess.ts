@@ -137,6 +137,7 @@ export async function checkScheduledReportAccess(
     tenant,
     user,
     requestCache: input.caches?.authorization,
+    dataResources: entry.dataResources,
   });
   if (report.perClient) {
     const clientId = input.clientId;
@@ -166,13 +167,13 @@ export async function checkScheduledReportAccess(
     return { ok: true };
   }
 
-  // Delivery of tenant-wide documents requires unrestricted client scope for
+  // Delivery of tenant-wide documents requires unrestricted data scope for
   // both owner and recipients. The hub may show a narrowed live view, but that
   // alone does not authorize receiving a different owner’s combined document.
   if (scope.narrowed) {
     return refuse(
       'client_narrowed_user',
-      `${report.reportId} covers the whole workspace, which this user’s client scope does not`,
+      `${report.reportId} covers the whole workspace, which this user’s read scope does not`,
     );
   }
   return { ok: true };

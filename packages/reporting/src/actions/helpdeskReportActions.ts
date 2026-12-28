@@ -238,9 +238,9 @@ export const getTicketWorkloadReport = withAuth(
     try {
       const requestedWindow = resolveReportRange(rangeInput);
       const { knex } = await createTenantKnex();
-      await assertReportAccess(user, tenant, 'ticket-workload', knex);
+      const report = await assertReportAccess(user, tenant, 'ticket-workload', knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.ticket_workload', dataResources: { tickets: ['ticket'] } });
+      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.ticket_workload', dataResources: report.dataResources ?? {} });
       const withStatus = (query: Knex.QueryBuilder) =>
         scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id');
       const withPriority = (query: Knex.QueryBuilder) =>
@@ -335,12 +335,12 @@ export const getTimeUtilizationReport = withAuth(
     try {
       const requestedWindow = resolveReportRange(rangeInput);
       const { knex } = await createTenantKnex();
-      await assertReportAccess(user, tenant, 'time-utilization', knex);
+      const report = await assertReportAccess(user, tenant, 'time-utilization', knex);
       const roster = await resolveRosterScope(user, knex);
       const ownRows = rosterFilter(roster, 'user_id');
       const ownAliasedRows = rosterFilter(roster, 'te.user_id');
       const { reportWindow } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.time_utilization', dataResources: { time_entries: ['time_entry'] } });
+      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.time_utilization', dataResources: report.dataResources ?? {} });
       const withUser = (query: Knex.QueryBuilder) =>
         scopedDb.tenantJoin(query, 'users as u', 'te.user_id', 'u.user_id', { type: 'left' });
       const withService = (query: Knex.QueryBuilder) =>
@@ -426,13 +426,13 @@ export const getTeamPerformanceReport = withAuth(
     try {
       const requestedWindow = resolveReportRange(rangeInput);
       const { knex } = await createTenantKnex();
-      await assertReportAccess(user, tenant, 'team-performance', knex);
+      const report = await assertReportAccess(user, tenant, 'team-performance', knex);
       const roster = await resolveRosterScope(user, knex);
       // Without the roster permission the report is about the caller's own queue, so only tickets
       // assigned to them are counted — including in the summary aggregate.
       const ownAssigned = rosterFilter(roster, 't.assigned_to');
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.team_performance', dataResources: { tickets: ['ticket'] } });
+      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.team_performance', dataResources: report.dataResources ?? {} });
       const withAssignee = (query: Knex.QueryBuilder) =>
         scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
       const withStatus = (query: Knex.QueryBuilder, type: 'inner' | 'left' = 'inner') =>
@@ -559,9 +559,9 @@ export const getEmailChannelHealthReport = withAuth(
     try {
       const requestedWindow = resolveReportRange(rangeInput);
       const { knex } = await createTenantKnex();
-      await assertReportAccess(user, tenant, 'email-channel-health', knex);
+      const report = await assertReportAccess(user, tenant, 'email-channel-health', knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.email_channel_health', dataResources: { email_processed_messages: ['ticket'], email_providers: [] } });
+      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.email_channel_health', dataResources: report.dataResources ?? {} });
       const withTicketFromProcessedMessage = (query: Knex.QueryBuilder) =>
         scopedDb.tenantJoin(query, 'tickets as t', 'epm.ticket_id', 't.ticket_id', { type: 'left' });
       // A left join keeps channels with no traffic, so the window has to ride
@@ -677,12 +677,12 @@ export const getTicketAgingReport = withAuth(
     try {
       const requestedWindow = resolveReportRange(rangeInput);
       const { knex } = await createTenantKnex();
-      await assertReportAccess(user, tenant, 'ticket-aging', knex);
+      const report = await assertReportAccess(user, tenant, 'ticket-aging', knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
       const requestCache = new RequestLocalAuthorizationCache();
       const scopedDb = await clientScopedTenantDb(knex, tenant, user, {
         reportId: 'helpdesk.ticket_aging',
-        dataResources: { tickets: ['ticket'] },
+        dataResources: report.dataResources ?? {},
         requestCache,
       });
       const withStatus = (query: Knex.QueryBuilder) =>
@@ -818,11 +818,11 @@ export const getEmployeeUtilizationReport = withAuth(
     try {
       const requestedWindow = resolveReportRange(rangeInput);
       const { knex } = await createTenantKnex();
-      await assertReportAccess(user, tenant, 'employee-utilization', knex);
+      const report = await assertReportAccess(user, tenant, 'employee-utilization', knex);
       const roster = await resolveRosterScope(user, knex);
       const ownRows = rosterFilter(roster, 'user_id');
       const { reportWindow } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.employee_utilization', dataResources: { time_entries: ['time_entry'], users: [], resources: [], user_work_schedules: [] } });
+      const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.employee_utilization', dataResources: report.dataResources ?? {} });
 
       // work_date is the canonical calendar day of the entry (NOT NULL since the
       // work_date migration), so the window matches the whole-day capacity

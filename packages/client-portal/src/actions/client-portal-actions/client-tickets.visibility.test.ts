@@ -20,7 +20,8 @@ const getConnectionMock = vi.fn();
 const withTransactionMock = vi.fn();
 const createTenantKnexMock = vi.fn();
 const getVisibilityContextMock = vi.fn();
-const applyTicketVisibilityFilterMock = vi.fn((query) => query);
+type ApplyTicketVisibilityFilter = typeof import('@alga-psa/authorization/portal/visibility').applyTicketVisibilityFilter;
+const applyTicketVisibilityFilterMock = vi.fn<ApplyTicketVisibilityFilter>((query) => query);
 const createTicketWithRetryMock = vi.fn();
 const getDefaultStatusIdMock = vi.fn();
 const publishEventMock = vi.fn();
@@ -52,7 +53,7 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 vi.mock('@alga-psa/tickets/lib', () => ({
-  applyTicketVisibilityFilter: (...args: any[]) => applyTicketVisibilityFilterMock(...args),
+  applyTicketVisibilityFilter: (...args: Parameters<ApplyTicketVisibilityFilter>) => applyTicketVisibilityFilterMock(...args),
   getClientContactVisibilityContext: (...args: any[]) => getVisibilityContextMock(...args),
   getTicketOrigin: (ticket: any) => ticket?.ticket_origin ?? 'internal',
   // Mirrors @alga-psa/tickets/lib/ticketStatusFilter parseTicketStatusFilterValue.
@@ -84,7 +85,7 @@ vi.mock('@alga-psa/tickets/lib/clientPortalVisibility.server', () => ({
 }));
 vi.mock('@alga-psa/authorization/portal/visibility', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/authorization/portal/visibility')>()),
-  applyTicketVisibilityFilter: (...args: Parameters<typeof import('@alga-psa/authorization/portal/visibility').applyTicketVisibilityFilter>) =>
+  applyTicketVisibilityFilter: (...args: Parameters<ApplyTicketVisibilityFilter>) =>
     applyTicketVisibilityFilterMock(...args),
 }));
 

@@ -12,6 +12,7 @@ import knexFactory from 'knex';
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@alga-psa/auth', () => ({
+  hasPermission: async () => true,
   withAuth: (fn: any) => (...args: unknown[]) =>
     fn(
       { user_id: 'user-1', user_type: 'internal' },

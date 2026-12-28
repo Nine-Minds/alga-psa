@@ -184,7 +184,7 @@ it('requires billing read for Deferred Revenue through the real hub assertion', 
 });
 
 it('refuses another employee’s owner-rendered hours even when both may read reports', async () => {
-  hasPermissionMock.mockImplementation(async (_user, resource) => resource === 'reports');
+  hasPermissionMock.mockImplementation(async (_user, resource) => resource === 'reports' || resource === 'time_entry');
   getUserWithRolesMock.mockResolvedValue(user({ user_id: 'owner' }));
   expect(await checkScheduledReportAccess(knex, {
     tenant: TENANT, user: user(), dataOwnerId: 'owner',
@@ -194,12 +194,22 @@ it('refuses another employee’s owner-rendered hours even when both may read re
 });
 
 it('allows an employee to receive their own roster report', async () => {
-  hasPermissionMock.mockImplementation(async (_user, resource) => resource === 'reports');
+  hasPermissionMock.mockImplementation(async (_user, resource) => resource === 'reports' || resource === 'time_entry');
   expect(await checkScheduledReportAccess(knex, {
     tenant: TENANT, user: user(), dataOwnerId: 'user-1',
     report: findSchedulableReport('employee-utilization')!,
     entitlement: { productCode: 'psa', tier: 'pro' },
   })).toEqual({ ok: true });
+});
+
+it('refuses delivery when the reader has a ticket restriction and unrestricted client scope', async () => {
+  resolveReportClientScopeMock.mockImplementation(async (_db, input) =>
+    input.dataResources?.tickets?.includes('ticket') ? narrowedTo(['client-a']) : unnarrowed(),
+  );
+  expect(await checkScheduledReportAccess(knex, {
+    tenant: TENANT, user: user(), report: WORKLOAD,
+    entitlement: { productCode: 'psa', tier: 'pro' },
+  })).toMatchObject({ ok: false, reason: 'client_narrowed_user' });
 });
 
 it('allows opening a per-client picker but still requires an authorized client to run', async () => {

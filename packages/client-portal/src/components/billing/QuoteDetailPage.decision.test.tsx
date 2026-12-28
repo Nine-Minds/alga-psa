@@ -52,18 +52,18 @@ describe('portal quote decisions', () => {
 
     if (decision === 'accept') {
       fireEvent.click(screen.getByRole('button', { name: 'Accept quote' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Accept', exact: true }));
+      fireEvent.click(screen.getByRole('button', { name: /^Accept$/ }));
       expect(actions.acceptClientQuote).toHaveBeenCalledExactlyOnceWith('quote-1', [], 'reviewed-content');
     } else {
       fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Please revise' } });
       fireEvent.click(screen.getByRole('button', { name: 'Reject quote' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Reject', exact: true }));
+      fireEvent.click(screen.getByRole('button', { name: /^Reject$/ }));
       expect(actions.rejectClientQuote).toHaveBeenCalledExactlyOnceWith('quote-1', 'Please revise', 'reviewed-content');
     }
 
     await screen.findByRole('heading', { name: 'Updated quote' });
-    expect(screen.getByText(changed.actionError)).toBeInTheDocument();
+    expect(screen.getByText(changed.actionError)).toBeTruthy();
     expect(actions.getClientQuoteById).toHaveBeenCalledTimes(2);
-    expect(screen.queryByText(/Quote (accepted|rejected)/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Quote (accepted|rejected)/)).toBeNull();
   });
 });

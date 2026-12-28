@@ -1,4 +1,5 @@
 import { WARRANTY_AGING_MINIMUM_TIER, type ProductCode, type TenantTier } from '@alga-psa/types';
+import type { ReportDataResources } from '../lib/reports/clientScope/reportClientScope';
 import type { ClientScopeRefusalCode } from '../lib/reports/clientScope/refusal';
 
 /**
@@ -117,6 +118,7 @@ export interface ReportCatalogEntry {
   fixedWindowKey?: string;
   fixedWindowDefault?: string;
   clientScope: ReportClientScopeRule;
+  dataResources?: ReportDataResources;
   employeeScope: ReportEmployeeScope;
 }
 
@@ -169,6 +171,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     rangeMode: 'days',
     // Tickets are client-owned; already narrowed through clientScopedTenantDb.
     clientScope: 'narrowed',
+    dataResources: { tickets: ['ticket'] },
     employeeScope: 'none',
   },
   {
@@ -184,6 +187,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     requiredPermissions: [READ_REPORTS, READ_TICKETS],
     rangeMode: 'days',
     clientScope: 'narrowed',
+    dataResources: { tickets: ['ticket'] },
     employeeScope: 'none',
   },
   {
@@ -200,6 +204,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     rangeMode: 'days',
     // Tickets are narrowed; the mailbox roster itself is configuration and passes through.
     clientScope: 'narrowed',
+    dataResources: { email_processed_messages: ['ticket'], email_providers: [] },
     employeeScope: 'none',
   },
   {
@@ -215,6 +220,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     requiredPermissions: [READ_REPORTS, { resource: 'time_entry', action: 'read' }],
     rangeMode: 'days',
     clientScope: 'narrowed',
+    dataResources: { time_entries: ['time_entry'] },
     // Per-person hours are other people's timesheet data, so they follow the rule that governs seeing
     // someone else's time: `time_sheet:approve`, widened to the whole tenant by `time_sheet:read_all`
     // and otherwise limited to the people the caller manages. Anyone else sees only their own rows.
@@ -233,6 +239,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     requiredPermissions: [READ_REPORTS, READ_TICKETS],
     rangeMode: 'days',
     clientScope: 'narrowed',
+    dataResources: { tickets: ['ticket'] },
     employeeScope: 'roster-or-self',
   },
   {
@@ -248,6 +255,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     requiredPermissions: [READ_REPORTS, { resource: 'time_entry', action: 'read' }],
     rangeMode: 'days',
     clientScope: 'narrowed',
+    dataResources: { time_entries: ['time_entry'], users: [], resources: [], user_work_schedules: [] },
     employeeScope: 'roster-or-self',
   },
   {
@@ -266,6 +274,12 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     fixedWindowKey: 'reportsPage.dateRange.allActiveProjects',
     fixedWindowDefault: 'All active projects, life-to-date',
     clientScope: 'narrowed',
+    dataResources: {
+      projects: ['project'],
+      project_phases: ['project'],
+      project_tasks: ['project'],
+      time_entries: ['project', 'time_entry'],
+    },
     employeeScope: 'none',
   },
   {
@@ -443,6 +457,15 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     requiredPermissions: [READ_REPORTS, READ_BILLING, { resource: 'time_entry', action: 'read' }],
     rangeMode: 'monthly',
     clientScope: 'narrowed',
+    dataResources: {
+      clients: ['billing'],
+      transactions: ['billing'],
+      credit_tracking: ['billing'],
+      bucket_usage: ['billing'],
+      hour_blocks: ['billing'],
+      invoices: ['billing'],
+      time_entries: ['time_entry'],
+    },
     employeeScope: 'none',
   },
   {

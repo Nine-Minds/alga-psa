@@ -385,7 +385,7 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     expect(await getUsageDataMetrics({ clientId: otherClient, ...range })).toHaveProperty('permissionError');
     expect(await getRecentClientInvoices({ clientId })).toMatchObject([{ invoice_number: 'FINAL-A', currency_code: 'EUR' }]);
     expect(await getUsageDataMetrics({ clientId, ...range })).toEqual([]);
-    expect(await getHoursByServiceType({ clientId, ...range })).toHaveProperty('permissionError');
+    expect(await getHoursByServiceType({ clientId, ...range, groupByServiceType: false })).toHaveProperty('permissionError');
     expect(await getRemainingBucketUnits({ clientId, currentDate: date })).toHaveProperty('permissionError');
     expect(await getDashboardMetrics()).toMatchObject({ canReadBilling: true, pendingInvoices: 1 });
     const authorizedActivity = await getRecentActivity();
@@ -397,7 +397,7 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     mockCurrentUser = { ...portal, contact_id: undefined, clientId };
     expect(await getRecentClientInvoices({ clientId })).toHaveProperty('permissionError');
     mockCurrentUser = billingOnly;
-    expect(await getHoursByServiceType({ clientId, ...range })).toHaveProperty('permissionError');
+    expect(await getHoursByServiceType({ clientId, ...range, groupByServiceType: false })).toHaveProperty('permissionError');
     mockCurrentUser = timeOnly;
     expect(await getRemainingBucketUnits({ clientId, currentDate: date })).toHaveProperty('permissionError');
     expect(await getRecentClientInvoices({ clientId })).toHaveProperty('permissionError');
@@ -408,7 +408,7 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
       expect.objectContaining({ invoice_number: 'FINAL-A' }),
       expect.objectContaining({ invoice_number: 'DRAFT-A' }),
     ]));
-    expect(await getHoursByServiceType({ clientId, ...range })).toEqual([]);
+    expect(await getHoursByServiceType({ clientId, ...range, groupByServiceType: false })).toEqual([]);
     expect(await getRemainingBucketUnits({ clientId, currentDate: date })).toEqual([]);
   });
 
@@ -592,9 +592,13 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     });
     expect(await actions.downloadClientQuotePdf(quoteId)).toMatchObject({ success: true, fileId });
     const quoteLocationId = uuidv4();
+    const address = {
+      tenant: tenantId, client_id: clientId, is_active: true,
+      address_line1: '1 Example Way', city: 'Testville', country_code: 'US', country_name: 'United States',
+    };
     await tt(tenantId, 'client_locations').insert([
-      { tenant: tenantId, client_id: clientId, location_id: quoteLocationId, location_name: 'Quoted site', is_active: true, email: 'private@example.test' },
-      { tenant: tenantId, client_id: clientId, location_id: uuidv4(), location_name: 'Unrelated site', is_active: true },
+      { ...address, location_id: quoteLocationId, location_name: 'Quoted site', email: 'private@example.test' },
+      { ...address, location_id: uuidv4(), location_name: 'Unrelated site' },
     ]);
     await tt(tenantId, 'quote_items').where({ quote_item_id: optional }).update({ location_id: quoteLocationId });
     const locations = await actions.getLocationsForClientQuote(quoteId);

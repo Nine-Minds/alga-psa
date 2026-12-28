@@ -53,18 +53,10 @@ export const getDeferredRevenueReport = withAuth(
 
     try {
       const { knex } = await createTenantKnex();
-      await assertReportAccess(user, tenant, 'deferred-revenue', knex);
+      const report = await assertReportAccess(user, tenant, 'deferred-revenue', knex);
       const scopedDb = await clientScopedTenantDb(knex, tenant, user, {
         reportId: 'deferred-revenue',
-        dataResources: {
-          clients: ['billing'],
-          transactions: ['billing'],
-          credit_tracking: ['billing'],
-          bucket_usage: ['billing'],
-          hour_blocks: ['billing'],
-          invoices: ['billing'],
-          time_entries: ['time_entry'],
-        },
+        dataResources: report.dataResources ?? {},
       });
       return await buildDeferredRevenueReport(knex, tenant, validationResult.data.month, scopedDb);
     } catch (error) {

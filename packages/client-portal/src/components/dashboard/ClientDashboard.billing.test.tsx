@@ -37,13 +37,13 @@ describe('portal financial dashboard capability', () => {
     });
 
     render(<ClientDashboard appointmentsEnabled={false} />);
-    expect(await screen.findByText('Ticket updated')).toBeInTheDocument();
-    expect(screen.getByText('dashboard.metrics.openTickets')).toBeInTheDocument();
-    expect(screen.getByText('dashboard.metrics.activeProjects')).toBeInTheDocument();
-    expect(screen.getByText('Your devices')).toBeInTheDocument();
+    expect(await screen.findByText('Ticket updated')).toBeTruthy();
+    expect(screen.getByText('dashboard.metrics.openTickets')).toBeTruthy();
+    expect(screen.getByText('dashboard.metrics.activeProjects')).toBeTruthy();
+    expect(screen.getByText('Your devices')).toBeTruthy();
     expect(Boolean(screen.queryByText('Invoice posted'))).toBe(canReadBilling);
     expect(Boolean(screen.queryByText('Quote sent'))).toBe(canReadBilling);
     expect(Boolean(screen.queryByText('Prepaid hours'))).toBe(canReadBilling);
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
