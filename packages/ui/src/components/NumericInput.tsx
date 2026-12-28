@@ -33,10 +33,11 @@ function normalizeNumberText(raw: string, locale: string): string {
   }).join('');
 }
 
-/** NaN while the text is empty or incomplete ("-", "."). */
+/** NaN while the text is empty or incomplete ("-", "."). A whole number (`maxDecimals` 0) is cut, not rounded. */
 export function parseNumericValue(raw: string, locale: string, maxDecimals?: number): number {
   const parsed = Number.parseFloat(normalizeNumberText(raw, locale));
   if (Number.isNaN(parsed) || maxDecimals === undefined) return parsed;
+  if (maxDecimals === 0) return Math.trunc(parsed) + 0;
   // Rounded by Intl so the number always equals the text formatNumericValue shows.
   return Number(formatNumericValue(parsed, 'en', maxDecimals)) + 0;
 }
@@ -60,20 +61,17 @@ export function stepNumericValue(
   return clampNumber(parseNumericValue(formatNumericValue(next, 'en', maxDecimals), 'en', maxDecimals), min, max);
 }
 
-function sanitizeNumberText(raw: string, previous: string, locale: string, maxDecimals: number, allowNegative: boolean): string {
-  let kept = raw.replace(/\u2212/g, '-').replace(/[^\d.,-]/g, '');
-  kept = (allowNegative && kept.startsWith('-') ? '-' : '') + kept.replace(/-/g, '');
-  if (maxDecimals > 0 || !/[.,]/.test(kept)) return kept;
-  // A typed separator is ignored; a pasted fraction is cut.
-  if (kept.replace(/[.,]/g, '') === previous) return previous;
-  return normalizeNumberText(kept, locale).split('.')[0];
+/** Separators stay in whole-number fields too: dropping one would turn a typed "1.5" into 15. */
+function sanitizeNumberText(raw: string, allowNegative: boolean): string {
+  const kept = raw.replace(/\u2212/g, '-').replace(/[^\d.,-]/g, '');
+  return (allowNegative && kept.startsWith('-') ? '-' : '') + kept.replace(/-/g, '');
 }
 
 type NumericInputProps = Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange' | 'type' | 'min' | 'max' | 'step'> & {
   value?: number | null;
   /** `undefined` while the field is empty or holds only a sign. */
   onChange?: (value: number | undefined) => void;
-  /** Most decimals the field keeps; 0 makes it a whole-number field. */
+  /** Most decimals the field keeps; 0 makes it a whole-number field, where a fraction is cut (1.9 is 1). */
   maxDecimals?: number;
   /** Decimals the field pads to when it is left. */
   minDecimals?: number;
@@ -116,7 +114,7 @@ export function NumericInput({
     onChange,
     parse,
     format,
-    sanitize: (raw, previous) => sanitizeNumberText(raw, previous, locale, maxDecimals, min === undefined || min < 0),
+    sanitize: (raw) => sanitizeNumberText(raw, min === undefined || min < 0),
     min,
     max,
   });

@@ -263,14 +263,17 @@ describe('shared fixed-fee/material edit dialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('rejects empty, zero and too large quantities and takes no fraction', async () => {
+  it('rejects empty, zero and too large quantities and cuts a typed fraction', async () => {
     const onSave = vi.fn();
     render(<TicketChargeEditDialog id="charge-edit" quantity={1} description="" onClose={vi.fn()} onSave={onSave} />);
     for (const value of ['', '0', '2147483648']) {
       fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value } });
       expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
     }
-    fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value: '1.5' } });
+    for (const value of ['1', '1.', '1.5']) {
+      fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value } });
+    }
+    fireEvent.blur(screen.getByLabelText('fixedFeeServices.quantity'));
     expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue('1');
     expect(onSave).not.toHaveBeenCalled();
   });

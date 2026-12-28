@@ -544,7 +544,8 @@ the user types. Neither uses `type="number"`, which cannot hold "1,5" or a half-
 
 **A number field can always be emptied.** While the user types, nothing is put back,
 rounded or rewritten. The text is tidied when the field is left (Enter counts as leaving):
-"01.50" becomes "1.5", a number outside the bounds becomes the nearest bound.
+"01.50" becomes "1.5", a number outside the bounds becomes the nearest bound, and a
+whole-number field cuts a fraction ("1.5" becomes 1, never 15).
 
 **An empty field has one of three outcomes.** Choose one per field. Never save a 0 that
 the user did not type and cannot see.

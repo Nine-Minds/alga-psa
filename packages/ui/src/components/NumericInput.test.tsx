@@ -49,6 +49,10 @@ function Harness({ initial, external, store = (value) => value, onValue, ...prop
 const field = () => screen.getByRole('textbox') as HTMLInputElement;
 const held = () => screen.getByRole('status').textContent;
 const type = (value: string) => fireEvent.change(field(), { target: { value } });
+/** Key by key, so each key meets the text the field kept so far. */
+const typeKeys = (keys: string) => {
+  for (const key of keys) type(field().value + key);
+};
 const leave = () => fireEvent.blur(field());
 
 describe('parseNumericValue', () => {
@@ -189,18 +193,34 @@ describe('NumericInput', () => {
     expect(parseNumericValue(field().value, 'sv')).toBe(-5);
   });
 
-  it('takes whole numbers only when maxDecimals is 0', () => {
-    render(<Harness min={0} maxDecimals={0} />);
-    expect(field().inputMode).toBe('numeric');
-    type('15');
-    type('1.5');
-    expect(field().value).toBe('15');
-    type('');
-    type('1.9');
-    expect(field().value).toBe('1');
-    type('');
-    type('1,500');
-    expect(field().value).toBe('1500');
+  it.each([
+    ['1.5', '1'],
+    ['1,5', '1'],
+    ['0.5', '0'],
+    ['2.25', '2'],
+    ['1.9', '1'],
+    ['12', '12'],
+    ['1,500', '1500'],
+  ])('cuts %s to %s in a whole-number field, typed or pasted', (text, whole) => {
+    for (const enter of [typeKeys, type]) {
+      const { unmount } = render(<Harness min={0} maxDecimals={0} />);
+      expect(field().inputMode).toBe('numeric');
+      enter(text);
+      expect(field().value).toBe(text);
+      expect(held()).toBe(whole);
+      leave();
+      expect(field().value).toBe(whole);
+      expect(held()).toBe(whole);
+      unmount();
+    }
+  });
+
+  it('cuts a negative fraction towards 0', () => {
+    render(<Harness maxDecimals={0} />);
+    typeKeys('-1.9');
+    expect(held()).toBe('-1');
+    type('-0.5');
+    expect(held()).toBe('0');
   });
 
   it('steps with the arrow keys', () => {

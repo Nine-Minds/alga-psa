@@ -15,7 +15,7 @@ interface NumberTextOptions {
   parse: (text: string) => number;
   format: (value: number) => string;
   /** Drops what the field does not accept. */
-  sanitize?: (raw: string, previous: string) => string;
+  sanitize?: (raw: string) => string;
   min?: number;
   max?: number;
 }
@@ -53,7 +53,7 @@ export function useNumberText({ value, onChange, parse, format, sanitize, min, m
   };
 
   const edit = (raw: string) => {
-    const next = sanitize ? sanitize(raw, text) : raw;
+    const next = sanitize ? sanitize(raw) : raw;
     if (next === text) return;
     editing.current = true;
     setText(next);
