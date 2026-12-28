@@ -9,6 +9,10 @@ const h = vi.hoisted(() => ({
   decide: vi.fn(),
   tenant: 'tenant',
   taskName: 'Private task name',
+  taskDescription: {
+    description: 'Private task markdown',
+    description_rich_text: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Private task rich text' }] }]),
+  },
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -51,7 +55,7 @@ vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
   findUserById: h.findUser,
 }));
 vi.mock('../models/projectTask', () => ({ default: {
-  getTasks: async () => [{ task_id: 'task-1', task_name: h.taskName }],
+  getTasks: async () => [{ task_id: 'task-1', task_name: h.taskName, ...h.taskDescription }],
   getAllTaskChecklistItems: async () => ({}),
   getAllTaskTicketLinks: async () => ({}),
   getAllTaskResources: async () => ({}),
@@ -121,8 +125,9 @@ describe('project list/detail authorization and enrichment', () => {
       expect(h.decide).toHaveBeenCalledTimes(1);
       expect(h.enrichedInput[0]).not.toHaveProperty('client_id');
       expect(result).toMatchObject({ project: { project_id: 'p1', project_name: 'Visible' } });
+      expect(result).not.toHaveProperty('project.description');
       const serialized = JSON.stringify(result);
-      for (const hidden of ['description', 'client_id', 'client_name', 'budgeted_hours', h.taskName]) {
+      for (const hidden of ['restored secret', 'client_id', 'client_name', 'budgeted_hours', h.taskName]) {
         expect(serialized).not.toContain(hidden);
       }
     }
@@ -132,6 +137,30 @@ describe('project list/detail authorization and enrichment', () => {
     });
     expect(await getProjectDetails('p1')).toMatchObject({ tasks: [{ task_id: 'task-1', task_name: h.taskName }] });
   });
+
+  it.each(['description', 'fields.project_tasks.description', 'fields.tasks.description_rich_text'])(
+    'omits both task description representations under %s',
+    async (field) => {
+      h.decision.redactedFields = [field];
+      const result = await getProjectDetails('p1');
+      expect(result).toMatchObject({ tasks: [{ task_id: 'task-1', task_name: h.taskName }] });
+      expect(result).not.toHaveProperty('tasks.0.description');
+      expect(result).not.toHaveProperty('tasks.0.description_rich_text');
+      expect(JSON.stringify(result)).not.toContain('Private task rich text');
+      if (field !== 'description') expect(result).toHaveProperty('project.description', 'restored secret');
+    },
+  );
+
+  it.each([
+    { fields: [] },
+    { fields: ['fields.projects.description'] },
+  ])(
+    'retains both task description representations for policy %j',
+    async ({ fields }) => {
+      h.decision.redactedFields = fields;
+      expect(await getProjectDetails('p1')).toMatchObject({ tasks: [h.taskDescription] });
+    },
+  );
 
   it('keeps budget-derived metrics out of the response when the reader cannot see the budget', async () => {
     h.decision.redactedFields = ['projects.budgeted_hours'];

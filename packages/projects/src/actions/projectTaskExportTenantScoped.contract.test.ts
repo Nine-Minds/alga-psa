@@ -139,6 +139,17 @@ describe('project task export duration units', () => {
     expect(values[headers.indexOf('Actual Hours')]).toBe('1.5');
   });
 
+  it('omits exported description text when the rich representation is redacted', async () => {
+    tableRows.current.project_tasks[0].description = 'Private markdown';
+    tableRows.current.project_tasks[0].description_rich_text = 'Private rich description';
+    const exportDescriptions = () => exportProjectTasksToCSV('project-1', ['phase-1'], ['task_name', 'description']);
+
+    expect(await exportDescriptions()).toEqual({ csv: 'Task Name,Description\nGather Requirements,Private rich description', count: 1 });
+
+    redactedFields.current = ['fields.project_tasks.description_rich_text'];
+    expect(await exportDescriptions()).toEqual({ csv: 'Task Name,Description\nGather Requirements,', count: 1 });
+  });
+
   it('masks hidden task names while exporting visible task hours', async () => {
     redactedFields.current = ['project_tasks.task_name'];
     expect(await exportProjectTasksToCSV('project-1', ['phase-1'], ['task_name', 'estimated_hours']))
