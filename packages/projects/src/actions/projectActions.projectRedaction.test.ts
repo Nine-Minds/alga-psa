@@ -138,6 +138,26 @@ describe('project list/detail authorization and enrichment', () => {
     expect(await getProjectDetails('p1')).toMatchObject({ tasks: [{ task_id: 'task-1', task_name: h.taskName }] });
   });
 
+  it.each(['fields.projects.client_id', 'clients.client_name'])(
+    'removes the serialized client association on the next metadata read under %s',
+    async (alias) => {
+      h.decision.redactedFields = [];
+      const visible = JSON.parse(JSON.stringify(await getProjectMetadata('p1')));
+      expect(visible.project).toMatchObject({ project_id: 'p1', client_id: 'c1', client_name: 'restored client' });
+
+      h.decision.redactedFields = [alias];
+      const hidden = JSON.stringify(await getProjectMetadata('p1'));
+      expect(JSON.parse(hidden).project).toMatchObject({ project_id: 'p1', project_name: 'Visible' });
+      for (const identity of ['"c1"', 'restored client', 'client_id', 'client_name']) {
+        expect(hidden).not.toContain(identity);
+      }
+      expect(h.enrichedInput[0]).not.toHaveProperty('client_id');
+
+      h.decision.redactedFields = [];
+      expect(JSON.parse(JSON.stringify(await getProjectMetadata('p1')))).toEqual(visible);
+    },
+  );
+
   it.each(['description', 'fields.project_tasks.description', 'fields.tasks.description_rich_text'])(
     'omits both task description representations under %s',
     async (field) => {
