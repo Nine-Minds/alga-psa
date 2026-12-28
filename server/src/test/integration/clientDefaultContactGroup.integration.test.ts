@@ -32,6 +32,10 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   withAuth: (action: any) => (...args: any[]) => action(ref.user, { tenant: ref.tenant }, ...args),
   ...(await import('../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(ref.allowed)),
 }));
+vi.mock('@alga-psa/auth/withAuth', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  withAuth: (action: any) => (...args: any[]) => action(ref.user, { tenant: ref.tenant }, ...args),
+}));
 vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   ...(await import('../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(ref.allowed)),
@@ -49,6 +53,11 @@ vi.mock('../../../../shared/workflow/runtime/actions/businessOperations/shared',
   ...(await importOriginal<typeof import('../../../../shared/workflow/runtime/actions/businessOperations/shared')>()),
   requirePermission: async () => undefined,
 }));
+// Telephony is an enterprise feature; whether the tenant has it is not under test.
+vi.mock('../../../../packages/integrations/src/lib/telephonyAvailability', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getTelephonyAvailability: vi.fn(async () => ({ enabled: true, reason: 'enabled' })),
+}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
 import { tenantDb } from '@alga-psa/db';
@@ -63,7 +72,16 @@ import { createBoard, updateBoard } from '@alga-psa/tickets/actions/board-action
 import { updateTicketWithCache } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import * as groups from '../../../../packages/clients/src/actions/contactGroupActions';
 import { executeClientMerge } from '@alga-psa/clients/lib/clientMergeEngine';
+import {
+  deleteClientPortalVisibilityGroup, getClientPortalVisibilityGroupDeleteImpact,
+} from '../../../../packages/client-portal/src/actions/client-portal-actions/visibilityGroupActions';
 import { createClientTicket } from '../../../../packages/client-portal/src/actions/client-portal-actions/client-tickets';
+import { instantiateTicketTemplate } from '@alga-psa/tickets/lib/instantiateTicketTemplate';
+import { ticketInboundActions } from '../../../../packages/tickets/src/actions/inboundActions';
+import { createTicketRowImporter } from '../../../../packages/tickets/src/lib/recordsImport/ticketRowImporter';
+import { autoCreateTicketForCall } from '../../../../packages/telephony/src/services/autoTicketFromCall';
+import { createTicketFromTelephonyCall } from '../../../../packages/integrations/src/actions/integrations/telephonyActions';
+import { TicketMigrationApplier } from '../../../../packages/jobs/src/lib/migrations/apply/entityAppliers';
 import { TicketService } from '../../lib/api/services/TicketService';
 import { ClientService } from '../../lib/api/services/ClientService';
 import { ticketOnlyExecutionProvider } from '../../lib/service-requests/providers/builtins/ticketOnlyExecutionProvider';
@@ -155,6 +173,8 @@ describe('client default contact group (migrated database)', () => {
     registerTicketActions();
     const { registerClientActions } = await import('../../../../shared/workflow/runtime/actions/businessOperations/clients');
     registerClientActions();
+    const { registerAssetMaintenanceActions } = await import('../../../../shared/workflow/runtime/actions/businessOperations/assetMaintenance');
+    registerAssetMaintenanceActions();
   }, HOOK_TIMEOUT);
 
   beforeEach(async () => {
@@ -223,6 +243,18 @@ describe('client default contact group (migrated database)', () => {
       expect(await defaultsOf(fx.acme)).toEqual([]);
       expect(await groupOf(idOf(await addTicket(ticketForm())))).toBeNull();
     });
+  });
+
+  it('a client admin is told and asked before deleting it in the portal', async () => {
+    ref.user = portalUser;
+    await table('contacts').where({ contact_name_id: fx.ann }).update({ is_client_admin: true });
+    const lonely = await insertGroup(fx.acme, 'Portal default');
+    await table(GROUPS).where({ client_id: fx.acme }).update({ is_client_default: false });
+    await table(GROUPS).where({ group_id: lonely }).update({ is_client_default: true });
+    expect(await getClientPortalVisibilityGroupDeleteImpact(lonely)).toMatchObject({ isClientDefault: true, members: [], ticketCount: 0 });
+    expect(await deleteClientPortalVisibilityGroup(lonely)).toMatchObject({ ok: false, code: 'CONFIRMATION_REQUIRED', impact: { isClientDefault: true } });
+    expect(await deleteClientPortalVisibilityGroup(lonely, { confirmed: true })).toEqual({ ok: true });
+    expect(await defaultsOf(fx.acme)).toEqual([]);
   });
 
   it('a merge keeps the surviving client’s default and brings none along', async () => {
@@ -357,6 +389,48 @@ describe('client default contact group (migrated database)', () => {
       }
     });
 
+    it('an inbound webhook takes it', async () => {
+      const create = ticketInboundActions.find((action) => action.name === 'createTicket')!;
+      const result = await create.handle(
+        { tenant: ref.tenant, webhookSlug: 'monitoring', deliveryId: uuidv4(), headers: {}, rawBody: {}, idempotencyKey: null } as any, base() as any,
+      );
+      expect(await groupOf(result.entityId as string)).toBe(fx.approvers);
+    });
+
+    it('a ticket from a call takes it, automatic or made by hand', async () => {
+      const call = async () => {
+        const call_record_id = uuidv4();
+        await table('telephony_call_records').insert({
+          tenant: ref.tenant, call_record_id, provider: 'test', provider_call_id: uuidv4(), direction: 'inbound',
+          caller_number_e164: '+15555550100', callee_number_e164: '+15555550199', match_status: 'matched', matched_client_id: fx.acme,
+        });
+        return call_record_id;
+      };
+      const automatic = await autoCreateTicketForCall({
+        tenantId: ref.tenant, callRecordId: await call(), defaults: { boardId: fx.board, statusId: fx.status, priorityId: fx.priority }, knex: db,
+      });
+      const byHand = await createTicketFromTelephonyCall({ callRecordId: await call() });
+      for (const outcome of [automatic, byHand]) {
+        expect(outcome, JSON.stringify(outcome)).toHaveProperty('ticketId');
+        expect(await groupOf((outcome as { ticketId: string }).ticketId)).toBe(fx.approvers);
+      }
+    });
+
+    it('a ticket from a template, as recurring schedules create it, takes it', async () => {
+      const template_id = uuidv4();
+      await table('ticket_templates').insert({
+        tenant: ref.tenant, template_id, name: 'Patching', title: 'Patching', board_id: fx.board, priority_id: fx.priority,
+        tags: JSON.stringify([]), custom_fields: JSON.stringify({}),
+      });
+      const { ticketId } = await inTransaction((trx) => instantiateTicketTemplate(trx, ref.tenant, {
+        templateId: template_id, client: { client_id: fx.acme }, overrides: [],
+        dispatch: { status_id: fx.status, assigned_to: null, assigned_team_id: null, additional_agent_ids: [] },
+        actor: { type: 'system' }, titleContext: { clientName: 'Acme', contactName: null, dueDate: null } as any,
+        origin: { ticket_origin: 'recurring', source: 'recurring_ticket' },
+      }));
+      expect(await groupOf(ticketId)).toBe(fx.approvers);
+    });
+
     it('a renewal reminder is internal and never takes it', async () => {
       const created = await inTransaction((trx) => createRenewalTicket(trx, ref.tenant, {
         row: { client_contract_id: uuidv4(), contract_id: uuidv4(), client_id: fx.acme, client_name: 'Acme', contract_name: 'Gold' },
@@ -372,6 +446,27 @@ describe('client default contact group (migrated database)', () => {
       ));
       expect(await groupOf(idOf(await imported()))).toBeNull();
       expect(await groupOf(idOf(await imported(fx.night)))).toBe(fx.night);
+    });
+
+    it('a CSV row never takes it', async () => {
+      const importer = createTicketRowImporter({ boardId: fx.board, create: { statuses: [], priorities: [], categories: [] } });
+      const { recordId } = await inTransaction((trx) => importer.importRow(
+        { trx, tenant: ref.tenant, user: staff, existing: 'skip' }, { title: 'Row', client_id: fx.acme, priority_id: fx.priority },
+      ));
+      expect(await groupOf(recordId as string)).toBeNull();
+    });
+
+    it('a migrated ticket never takes it, with or without a source date', async () => {
+      const context = {
+        tenant: ref.tenant, actorUserId: staff.user_id, boardSelectionErrors: async () => [],
+        configuration: { tickets: {
+          boardId: fx.board, defaultRequesterClientId: fx.acme, defaultStatusId: fx.status, defaultPriorityId: fx.priority, statusMapping: {}, priorityMapping: {},
+        } },
+      } as any;
+      for (const created_at of [undefined, '2020-01-01T00:00:00.000Z']) {
+        const { targetEntityId } = await inTransaction((trx) => new TicketMigrationApplier().apply(trx, context, { title: 'Migrated', created_at }));
+        expect(await groupOf(targetEntityId)).toBeNull();
+      }
     });
   });
 
@@ -429,6 +524,21 @@ describe('client default contact group (migrated database)', () => {
       expect(await groupOf(idOf(await create({ use_client_default_contact_group: true, contact_group_id: fx.night })))).toBe(fx.night);
       expect(await groupOf(idOf(await create({ use_client_default_contact_group: true, ...onQuietBoard() })))).toBeNull();
       expect(await groupOf(idOf(await create({ use_client_default_contact_group: true, client_id: fx.globex })))).toBeNull();
+    });
+
+    it('assets.create_maintenance_ticket takes the default without being asked', async () => {
+      const [asset_id, schedule_id, occurrence_id] = [uuidv4(), uuidv4(), uuidv4()];
+      const due = new Date().toISOString();
+      await table('assets').insert({
+        tenant: ref.tenant, asset_id, client_id: fx.acme, asset_type: 'workstation', name: 'Server', asset_tag: 'SV-1', status: 'active',
+      });
+      await table('asset_maintenance_schedules').insert({
+        tenant: ref.tenant, schedule_id, asset_id, schedule_name: 'Inspection', maintenance_type: 'inspection', frequency: 'monthly',
+        frequency_interval: 1, schedule_config: {}, next_maintenance: due, created_by: staff.user_id,
+      });
+      await table('asset_maintenance_occurrences').insert({ tenant: ref.tenant, occurrence_id, schedule_id, asset_id, due_date: due });
+      const { board_id, status_id, priority_id } = base();
+      expect(await groupOf(idOf(await run('assets.create_maintenance_ticket', { occurrence_id, board_id, status_id, priority_id })))).toBe(fx.approvers);
     });
 
     it('clients.find returns the default group when asked, and a later step can use it', async () => {

@@ -67,9 +67,9 @@ client portal: nothing there tells them that colleagues would see the ticket.
   carry the read-only `default_contact_group_id`.
 - **Workflows:** `clients.set_default_contact_group` sets it, or clears it with `null`.
 
-Deleting the default group asks for confirmation. A merge keeps the surviving client's default and
-moves the other client's groups without theirs. A client copied by a workflow has no groups, so no
-default.
+Deleting the default group asks for confirmation, for staff and for a client admin in the portal
+settings, and says what stops. A merge keeps the surviving client's default and moves the other
+client's groups without theirs. A client copied by a workflow has no groups, so no default.
 
 ## Workflows
 
@@ -84,7 +84,9 @@ default.
 2. The star and the Details field are two views of one value.
 3. Email tickets take the default.
 4. The board setting is on for existing and new boards.
-5. Workflows opt in, so a workflow that exists today creates the same tickets as before.
+5. `tickets.create` opts in, so an existing workflow that uses it creates the same tickets as before.
+   The email actions and `assets.create_maintenance_ticket` (rows 11 and 15) take the default without
+   being asked, like the inbound email and maintenance tickets they stand for.
 6. The default can be set and cleared from workflows and the REST API.
 7. The `clients.find` default contact is fixed as part of this work.
 
