@@ -4,7 +4,7 @@ import { billingTabDefinitions } from '@alga-psa/billing/components/billing-dash
 import { getServices } from '@alga-psa/billing/actions/serviceActions';
 import { getDocumentsByContractId } from '@alga-psa/documents/actions/documentActions';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
-import type { IDocument } from '@alga-psa/types';
+import type { IDocument, IService } from '@alga-psa/types';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import {
   getErrorMessage,
@@ -64,18 +64,23 @@ const BillingPage = async ({ searchParams }: BillingPageProps) => {
   const periodStart = typeof params.periodStart === 'string' ? params.periodStart : undefined;
   const periodEnd = typeof params.periodEnd === 'string' ? params.periodEnd : undefined;
 
-  // Fetch services (always needed)
-  const servicesResponse = await getServices();
-  if (isActionMessageError(servicesResponse) || isActionPermissionError(servicesResponse)) {
-    return (
-      <div className="p-4 text-sm text-red-600">
-        {getErrorMessage(servicesResponse)}
-      </div>
-    );
+  // Only Invoicing and Usage Tracking consume initialServices; skip the server
+  // round trip on Contracts, Quotes, Invoice Templates, Service Catalog, etc.
+  const needsInitialServices = tab === 'invoicing' || tab === 'usage-tracking';
+  let services: IService[] = [];
+  if (needsInitialServices) {
+    const servicesResponse = await getServices();
+    if (isActionMessageError(servicesResponse) || isActionPermissionError(servicesResponse)) {
+      return (
+        <div className="p-4 text-sm text-red-600">
+          {getErrorMessage(servicesResponse)}
+        </div>
+      );
+    }
+    services = Array.isArray(servicesResponse)
+      ? servicesResponse
+      : (servicesResponse.services || []);
   }
-  const services = Array.isArray(servicesResponse)
-    ? servicesResponse
-    : (servicesResponse.services || []);
 
   // The contract detail view switches subtabs client-side (no server navigation),
   // so the user id has to be available for any contract deep link, not just the

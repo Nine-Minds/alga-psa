@@ -359,7 +359,7 @@ export const previewContractLineRateReset = withAuth(
         if (!bundle) {
           return actionError(
             'Contract line not found or is a template.',
-            'msp/billing:errors.rateReview.previewFailed',
+            'msp/billing:errors.rateReview.lineNotFound',
           );
         }
         if (!(await permitsClient(bundle.clientId))) {
@@ -398,7 +398,7 @@ export const previewContractLineRateReset = withAuth(
       console.error('[rateReviewActions] previewContractLineRateReset failed:', error);
       return actionError(
         'Could not inspect the line rate. Please try again.',
-        'msp/billing:errors.rateReview.previewFailed',
+        'msp/billing:errors.rateReview.linePreviewFailed',
       );
     }
   },

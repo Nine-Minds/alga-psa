@@ -2,7 +2,9 @@
 
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
+import { SettingsPart } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -83,9 +85,7 @@ export function PaymentTermEditor({ catalog, onChange }: {
     }
   };
 
-  return <div className="space-y-3 border-t pt-4">
-    <h3 className="font-semibold">{t('namedTerms.title')}</h3>
-    <p className="text-sm text-muted-foreground">{t('namedTerms.help')}</p>
+  return <SettingsPart title={t('namedTerms.title')} help={t('namedTerms.help')}>
     {activeCustomTerms.map((term, index) => (
       <div key={term.id} className="flex items-center gap-2">
         <span className="flex-1 break-words">{term.name}</span>
@@ -125,7 +125,7 @@ export function PaymentTermEditor({ catalog, onChange }: {
     ))}
     {editing === null
       ? <Button id="new-payment-term" variant="outline" onClick={() => edit()}>{t('namedTerms.add')}</Button>
-      : <div className="space-y-3">
+      : <div className="space-y-field">
         <label className="block">{t('namedTerms.name')}
           <Input id="payment-term-name" value={name} maxLength={120} onChange={e => setName(e.target.value)} />
         </label>
@@ -141,11 +141,17 @@ export function PaymentTermEditor({ catalog, onChange }: {
             value={dateFromString(date)} onChange={value => setDate(dateToString(value))} />
         </div>
         {rule.success && date && <p>{t('namedTerms.calculated')} {dueDateForPaymentTerms(date, rule.data)}</p>}
-        <div className="flex gap-2">
-          <Button id="save-payment-term" disabled={busy} onClick={() => save()}>{t('namedTerms.save')}</Button>
-          <Button id="cancel-payment-term" variant="outline" disabled={busy} onClick={() => { setEditing(null); setError(''); }}>{t('namedTerms.cancel')}</Button>
-        </div>
+        <FormActions
+          id="payment-term"
+          cancelId="cancel-payment-term"
+          saveId="save-payment-term"
+          mode={editing ? 'edit' : 'create'}
+          isSaving={busy}
+          onCancel={() => { setEditing(null); setError(''); }}
+          onSave={() => save()}
+          className="justify-start"
+        />
       </div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
-  </div>;
+  </SettingsPart>;
 }

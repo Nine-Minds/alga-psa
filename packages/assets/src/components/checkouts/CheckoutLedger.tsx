@@ -12,6 +12,7 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { downloadCsv } from '@alga-psa/ui/lib/csv';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
@@ -319,28 +320,24 @@ export function CheckoutLedger() {
 
   return (
     <div id="checkout-ledger-page" className="space-y-4 p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">
-            {t('checkoutLedger.title', { defaultValue: 'Checkouts' })}
-          </h1>
-          <p className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('checkoutLedger.description', {
-              defaultValue: 'Every checkout across assets, licenses and stock: who holds what, when it is due and whether it has been accepted.',
-            })}
-          </p>
-        </div>
-        <Button
-          id="checkout-ledger-export"
-          variant="outline"
-          onClick={handleExport}
-          disabled={isExporting || isLoading || Boolean(error)}
-          label={exportLabel}
-        >
-          <Download className="mr-2 h-4 w-4" />
-          {exportLabel}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('checkoutLedger.title', { defaultValue: 'Checkouts' })}
+        subtitle={t('checkoutLedger.description', {
+          defaultValue: 'Every checkout across assets, licenses and stock: who holds what, when it is due and whether it has been accepted.',
+        })}
+        actions={
+          <Button
+            id="checkout-ledger-export"
+            variant="outline"
+            onClick={handleExport}
+            disabled={isExporting || isLoading || Boolean(error)}
+            label={exportLabel}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            {exportLabel}
+          </Button>
+        }
+      />
 
       <div className="flex flex-wrap items-end gap-3">
         <CustomSelect

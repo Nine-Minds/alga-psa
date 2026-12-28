@@ -2,7 +2,7 @@ import type { ReportDefinition } from '../../core/types';
 
 export const opportunityGeneratorYieldReport: ReportDefinition = {
   id: 'opportunities.generator_yield',
-  name: 'Opportunity Generator Yield',
+  name: 'Opportunity generator yield',
   description: 'Suggestion creation, acceptance, and won opportunity yield by generator and currency',
   category: 'analytics',
   version: '1.0.0',
@@ -12,7 +12,7 @@ export const opportunityGeneratorYieldReport: ReportDefinition = {
   },
   metrics: [{
     id: 'generator_yield',
-    name: 'Generator Yield',
+    name: 'Generator yield',
     type: 'count',
     query: {
       table: 'raw_sql',

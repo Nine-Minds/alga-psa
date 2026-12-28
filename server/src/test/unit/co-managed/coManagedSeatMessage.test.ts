@@ -30,7 +30,7 @@ describe('seat refusal messages', () => {
 
   it('names the trial refusals', () => {
     expect(coManagedSeatMessage('TRIAL_CLAIM_UNAVAILABLE', t)).toMatch(/already in use or was started for another client/);
-    expect(coManagedSeatMessage('SPONSOR_NOT_ELIGIBLE', t, 'trial')).toMatch(/not eligible for a Seat trial/);
+    expect(coManagedSeatMessage('SPONSOR_NOT_ELIGIBLE', t, 'trial')).toMatch(/not eligible for a seat trial/);
     // the seat surface keeps its existing blocker copy
     expect(coManagedSeatMessage('SPONSOR_NOT_ELIGIBLE', t)).toMatch(/no co-managed pool/);
   });

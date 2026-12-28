@@ -106,13 +106,13 @@ test('portal ticket survives assignment, replies, resolution and reopening witho
     await expect(portalPage.getByText(internal, { exact: true })).toHaveCount(0);
 
     const acknowledgment = `Portal confirms recovery ${actors.runId}`;
-    await portalPage.getByRole('button', { name: 'Add Comment', exact: true }).click();
+    await portalPage.getByRole('button', { name: 'Add comment', exact: true }).click();
     await portalPage.locator('[contenteditable="true"]:visible').fill(acknowledgment);
     const [commentRequest] = await Promise.all([
       portalPage.waitForRequest(request => request.method() === 'POST'
         && Boolean(request.headers()['next-action'])
         && Boolean(request.postData()?.includes(acknowledgment))),
-      portalPage.getByRole('button', { name: 'Add Comment', exact: true }).click(),
+      portalPage.getByRole('button', { name: 'Add comment', exact: true }).click(),
     ]);
     // The draft editor also renders the text while the action is in flight;
     // only a settled action and a closed composer prove the comment was saved.

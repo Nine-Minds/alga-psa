@@ -13,6 +13,7 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { AsyncSearchableSelect, type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { PackageOpen } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -485,27 +486,29 @@ export function LoanersManager({
 
   return (
     <div className="p-6 space-y-4" id="loaners-page">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('loaners.title', 'Loaners')}</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
+      <PageHeader
+        title={t('loaners.title', 'Loaners')}
+        subtitle={
+          <>
             {t('loaners.summary.out', '{{n}} out', { n: rows.length })}
             {overdueCount > 0 && (
               <span className="text-red-600">
                 {t('loaners.summary.overdueSuffix', ' · {{n}} overdue', { n: overdueCount })}
               </span>
             )}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button id="loaners-refresh-button" variant="outline" onClick={reload} disabled={loading}>
-            {t('common.refresh', 'Refresh')}
-          </Button>
-          <Button id="loaners-add-button" onClick={openLoan}>
-            {t('loaners.loanOut', 'Loan out')}
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+        actions={
+          <>
+            <Button id="loaners-refresh-button" variant="outline" onClick={reload} disabled={loading}>
+              {t('common.refresh', 'Refresh')}
+            </Button>
+            <Button id="loaners-add-button" onClick={openLoan}>
+              {t('loaners.loanOut', 'Loan out')}
+            </Button>
+          </>
+        }
+      />
 
       <div className="flex items-end gap-2">
         <div>

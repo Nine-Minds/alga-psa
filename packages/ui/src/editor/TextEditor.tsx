@@ -36,6 +36,7 @@ const DEBUG = false;
 // Custom emoji grid that silently hides when no items match, instead of
 // showing "No items found" (prevents flash after emoticon conversion).
 function EmojiGrid(props: GridSuggestionMenuProps<DefaultReactGridSuggestionItem>) {
+  const { t } = useTranslation('common');
   const { items, selectedIndex, onItemClick, columns, loadingState } = props;
 
   if (items.length === 0 && loadingState === 'loaded') {
@@ -43,7 +44,7 @@ function EmojiGrid(props: GridSuggestionMenuProps<DefaultReactGridSuggestionItem
   }
 
   if (loadingState === 'loading-initial' || loadingState === 'loading') {
-    return <div className="bn-grid-suggestion-menu-loader">Loading...</div>;
+    return <div className="bn-grid-suggestion-menu-loader">{t('status.loading', 'Loading...')}</div>;
   }
 
   return (
@@ -305,7 +306,7 @@ export default function TextEditor({
       return result;
     } : undefined,
     placeholders: {
-      default: placeholder || "Start typing...",
+      default: placeholder || t('editor.placeholder', 'Start typing...'),
     },
     domAttributes: {
       editor: {

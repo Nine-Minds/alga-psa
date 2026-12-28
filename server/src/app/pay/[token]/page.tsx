@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
   return {
-    title: t('pay.title', { defaultValue: 'Pay Invoice' }),
+    title: t('pay.title', { defaultValue: 'Pay invoice' }),
     // The URL path is a bearer credential: keep it out of indexes and Referer headers.
     robots: { index: false, follow: false },
     referrer: 'no-referrer',

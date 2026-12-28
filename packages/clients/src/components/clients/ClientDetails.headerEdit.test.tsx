@@ -12,6 +12,12 @@ const replaceMock = vi.fn();
 const checkCurrentUserPermissionMock = vi.fn();
 const entityImageUploadPropsSpy = vi.fn();
 const commandCenterPropsSpy = vi.fn();
+const findTagsByEntityIdMock = vi.fn();
+const getAllUsersBasicAsyncMock = vi.fn();
+const getSlaPoliciesMock = vi.fn();
+const listClientInboundEmailDomainsMock = vi.fn();
+const listInboundTicketDestinationOptionsMock = vi.fn();
+const listClientNameAliasesMock = vi.fn();
 let currentSearchParams = new URLSearchParams();
 
 vi.mock('next/navigation', () => ({
@@ -25,7 +31,7 @@ vi.mock('@alga-psa/auth/actions', () => ({
 }));
 
 vi.mock('@alga-psa/tags/actions', () => ({
-  findTagsByEntityId: vi.fn().mockResolvedValue([]),
+  findTagsByEntityId: (...args: unknown[]) => findTagsByEntityIdMock(...args),
   isTagActionError: () => false,
 }));
 
@@ -34,7 +40,7 @@ vi.mock('@alga-psa/tags/context', () => ({
 }));
 
 vi.mock('../../lib/usersHelpers', () => ({
-  getAllUsersBasicAsync: vi.fn().mockResolvedValue([]),
+  getAllUsersBasicAsync: (...args: unknown[]) => getAllUsersBasicAsyncMock(...args),
   getCurrentUserAsync: vi.fn().mockResolvedValue(null),
 }));
 
@@ -55,7 +61,7 @@ vi.mock('../../context/ClientCrossFeatureContext', () => ({
     renderClientOpportunities: () => null,
     renderClientTickets: () => null,
     renderClientRecurringTickets: () => null,
-    getSlaPolicies: vi.fn().mockResolvedValue([]),
+    getSlaPolicies: (...args: unknown[]) => getSlaPoliciesMock(...args),
     openTicketDetails: null,
     renderClientCoManagedIntegration: null,
   }),
@@ -73,14 +79,14 @@ vi.mock('@alga-psa/clients/actions', () => ({
   deactivateClientContacts: vi.fn(),
   markClientInactiveWithContacts: vi.fn(),
   markClientActiveWithContacts: vi.fn(),
-  listClientInboundEmailDomains: vi.fn().mockResolvedValue([]),
+  listClientInboundEmailDomains: (...args: unknown[]) => listClientInboundEmailDomainsMock(...args),
   addClientInboundEmailDomain: vi.fn(),
   removeClientInboundEmailDomain: vi.fn(),
   setClientInboundEmailDomainAutoCreateContacts: vi.fn(),
-  listClientNameAliases: vi.fn().mockResolvedValue([]),
+  listClientNameAliases: (...args: unknown[]) => listClientNameAliasesMock(...args),
   addClientNameAlias: vi.fn(),
   removeClientNameAlias: vi.fn(),
-  listInboundTicketDestinationOptions: vi.fn().mockResolvedValue([]),
+  listInboundTicketDestinationOptions: (...args: unknown[]) => listInboundTicketDestinationOptionsMock(...args),
   startClientEntraSync: vi.fn(),
 }));
 
@@ -231,17 +237,7 @@ vi.mock('@alga-psa/ui/components/PrintableDetailHeader', () => ({
 
 vi.mock('@alga-psa/ui/components/BackNav', () => ({
   __esModule: true,
-  default: ({
-    children,
-    variant,
-    size,
-  }: {
-    children: React.ReactNode;
-    variant?: string;
-    size?: string;
-  }) => (
-    <a href="/msp/clients" data-variant={variant} data-size={size}>{children}</a>
-  ),
+  default: ({ href, backTo }: { href?: string; backTo: string }) => <a href={href}>{backTo}</a>,
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
@@ -309,6 +305,12 @@ describe('ClientDetails header edit button and client:update gating', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     currentSearchParams = new URLSearchParams();
+    findTagsByEntityIdMock.mockResolvedValue([]);
+    getAllUsersBasicAsyncMock.mockResolvedValue([]);
+    getSlaPoliciesMock.mockResolvedValue([]);
+    listClientInboundEmailDomainsMock.mockResolvedValue([]);
+    listInboundTicketDestinationOptionsMock.mockResolvedValue([]);
+    listClientNameAliasesMock.mockResolvedValue([]);
   });
 
   it('shows Edit details button when client:update is granted and opens details focus view with ?tab=details', async () => {
@@ -380,7 +382,7 @@ describe('ClientDetails header edit button and client:update gating', () => {
     expect(pushMock).toHaveBeenCalledWith('/msp/clients/client-1?tab=details');
   });
 
-  it('renders a two-tier header with compact BackNav, primary Edit details paired with heading, and clean ghost secondary toolbar actions', async () => {
+  it('renders one header row with BackNav before the logo, primary Edit details paired with heading, and clean ghost secondary toolbar actions', async () => {
     checkCurrentUserPermissionMock.mockResolvedValue(true);
 
     const { container } = render(
@@ -391,12 +393,14 @@ describe('ClientDetails header edit button and client:update gating', () => {
       />
     );
 
-    const backLink = screen.getByRole('link', { name: 'Back to Clients' });
-    expect(backLink).toHaveAttribute('data-variant', 'ghost');
-    expect(backLink).toHaveAttribute('data-size', 'sm');
+    const backLink = screen.getByRole('link', { name: 'clients' });
+    expect(backLink).toHaveAttribute('href', '/msp/clients');
     expect(backLink.closest('[data-print-hide]')).not.toBeNull();
 
     const heading = screen.getByRole('heading', { name: 'Acme Corp' });
+    const titleRow = backLink.closest('[data-print-hide]')!.parentElement!;
+    expect(titleRow.firstElementChild).toContainElement(backLink);
+    expect(titleRow).toContainElement(heading);
     const editButton = await screen.findByRole('button', { name: 'Edit details' });
     expect(editButton).toHaveAttribute('data-variant', 'default');
     expect(editButton).toHaveAttribute('data-size', 'sm');
@@ -441,16 +445,15 @@ describe('ClientDetails header edit button and client:update gating', () => {
     expect(toolbar).toContainElement(deleteButton);
   });
 
-  it('pairs Open in new tab with compact BackNav in the top strip in drawer mode', async () => {
+  it('keeps Open in new tab in the top strip and BackNav in the title row in drawer mode', async () => {
     checkCurrentUserPermissionMock.mockResolvedValue(true);
 
     const { container } = render(
       <ClientDetails id="client-details" client={baseClient} isInDrawer />
     );
 
-    const backLink = screen.getByRole('link', { name: 'Back' });
-    expect(backLink).toHaveAttribute('data-variant', 'ghost');
-    expect(backLink).toHaveAttribute('data-size', 'sm');
+    const backLink = screen.getByRole('link', { name: 'previous' });
+    expect(backLink).toHaveAttribute('href', '/msp/clients');
 
     const openInNewTabButton = await screen.findByRole('button', { name: 'Open in new tab' });
     expect(openInNewTabButton).toHaveAttribute('id', 'client-details-open-in-new-tab-button');
@@ -459,7 +462,10 @@ describe('ClientDetails header edit button and client:update gating', () => {
 
     const topStrip = openInNewTabButton.closest('[data-print-hide]');
     expect(topStrip).not.toBeNull();
-    expect(topStrip).toContainElement(backLink);
+    expect(topStrip).not.toContainElement(backLink);
+    expect(backLink.closest('[data-print-hide]')!.parentElement).toContainElement(
+      screen.getByRole('heading', { name: 'Acme Corp' }),
+    );
     expect(topStrip?.className).toContain('mr-8');
 
     const toolbar = container.querySelector('[data-client-header-actions]');
@@ -505,5 +511,36 @@ describe('ClientDetails header edit button and client:update gating', () => {
     // Different client_id always syncs regardless of timestamp.
     rerender(<ClientDetails id="client-details" client={otherClient} />);
     expect(screen.getByRole('heading', { name: 'Beta LLC' })).toBeInTheDocument();
+  });
+
+  it('loads Details-tab lookups in quickView mode even with isInDrawer=false and ?tab=tickets', async () => {
+    checkCurrentUserPermissionMock.mockResolvedValue(true);
+    currentSearchParams = new URLSearchParams('tab=tickets');
+
+    render(<ClientDetails id="client-details" client={baseClient} quickView isInDrawer={false} />);
+
+    await waitFor(() => {
+      expect(getAllUsersBasicAsyncMock).toHaveBeenCalledTimes(1);
+      expect(findTagsByEntityIdMock).toHaveBeenCalledWith('client-1', 'client');
+      expect(getSlaPoliciesMock).toHaveBeenCalledTimes(1);
+      expect(listClientInboundEmailDomainsMock).toHaveBeenCalledWith('client-1');
+      expect(listInboundTicketDestinationOptionsMock).toHaveBeenCalledTimes(1);
+      expect(listClientNameAliasesMock).toHaveBeenCalledWith('client-1');
+    });
+  });
+
+  it('defers Details-tab lookups on full overview until the Details tab is active', async () => {
+    checkCurrentUserPermissionMock.mockResolvedValue(true);
+    currentSearchParams = new URLSearchParams();
+
+    render(<ClientDetails id="client-details" client={baseClient} />);
+
+    await waitFor(() => expect(checkCurrentUserPermissionMock).toHaveBeenCalledWith('client', 'update'));
+    expect(getAllUsersBasicAsyncMock).not.toHaveBeenCalled();
+    expect(findTagsByEntityIdMock).not.toHaveBeenCalled();
+    expect(getSlaPoliciesMock).not.toHaveBeenCalled();
+    expect(listClientInboundEmailDomainsMock).not.toHaveBeenCalled();
+    expect(listInboundTicketDestinationOptionsMock).not.toHaveBeenCalled();
+    expect(listClientNameAliasesMock).not.toHaveBeenCalled();
   });
 });

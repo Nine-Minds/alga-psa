@@ -5,6 +5,7 @@ import { ProjectBillingProfileCard } from './ProjectBillingProfileCard';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Pencil } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -291,14 +292,13 @@ function TermsDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
-      <Button id="billing-terms-cancel" variant="outline" onClick={onClose} disabled={saving}>
-        {t('common:actions.cancel', 'Cancel')}
-      </Button>
-      <Button id="billing-terms-save" onClick={handleSave} disabled={saving}>
-        {saving ? t('billing.entry.saving', 'Saving...') : t('common:actions.save', 'Save')}
-      </Button>
-    </div>
+    <FormActions
+      id="billing-terms"
+      mode="edit"
+      isSaving={saving}
+      onCancel={onClose}
+      onSave={handleSave}
+    />
   );
 
   return (

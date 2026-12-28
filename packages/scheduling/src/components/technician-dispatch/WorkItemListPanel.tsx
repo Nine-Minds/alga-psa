@@ -55,7 +55,7 @@ const WorkItemListPanel: React.FC<WorkItemListPanelProps> = ({
   return (
     <div className="w-1/4 p-2 bg-[rgb(var(--color-border-50))] overflow-y-auto">
       <h2 className="text-xl font-bold mb-4 text-[rgb(var(--color-text-900))]">
-        {t('workItems.title', { defaultValue: 'Work Items' })}
+        {t('workItems.title', { defaultValue: 'Work items' })}
       </h2>
 
       <div className="space-y-3 mb-4">

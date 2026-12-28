@@ -8,6 +8,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { Share2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type {
@@ -177,14 +178,15 @@ export function PostsQueue({
 
   return (
     <div className="p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-          {t('marketing.posts.title', 'Posts')}
-        </h1>
-        <Button id="marketing-posts-new" type="button" size="sm" onClick={() => setCreateOpen(true)}>
-          {t('marketing.posts.new', 'New post')}
-        </Button>
-      </div>
+      <PageHeader
+        className="mb-4"
+        title={t('marketing.posts.title', 'Posts')}
+        actions={
+          <Button id="marketing-posts-new" type="button" size="sm" onClick={() => setCreateOpen(true)}>
+            {t('marketing.posts.new', 'New post')}
+          </Button>
+        }
+      />
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <CustomSelect

@@ -107,9 +107,9 @@ export default function TaskEdit({
         { label: t('projectPrint.tasks.fields.phase', { defaultValue: 'Phase' }), value: phase?.phase_name },
         { label: t('projectPrint.tasks.fields.status', { defaultValue: 'Status' }), value: status?.custom_name || status?.name },
         { label: t('projectPrint.tasks.fields.assignee', { defaultValue: 'Assignee' }), value: assignedToName },
-        { label: t('projectPrint.tasks.fields.dueDate', { defaultValue: 'Due Date' }), value: task.due_date ? formatDate(new Date(task.due_date), { dateStyle: 'medium' }) : undefined },
-        { label: t('projectPrint.tasks.fields.estimatedHours', { defaultValue: 'Estimated Hours' }), value: task.estimated_hours ? `${task.estimated_hours}h` : undefined },
-        { label: t('projectPrint.tasks.fields.wbsCode', { defaultValue: 'WBS Code' }), value: task.wbs_code },
+        { label: t('projectPrint.tasks.fields.dueDate', { defaultValue: 'Due date' }), value: task.due_date ? formatDate(new Date(task.due_date), { dateStyle: 'medium' }) : undefined },
+        { label: t('projectPrint.tasks.fields.estimatedHours', { defaultValue: 'Estimated hours' }), value: task.estimated_hours ? `${task.estimated_hours}h` : undefined },
+        { label: t('projectPrint.tasks.fields.wbsCode', { defaultValue: 'WBS code' }), value: task.wbs_code },
         // Images inside the detail header are preserved by the print stylesheet.
         { label: t('projectPrint.tasks.fields.description', { defaultValue: 'Description' }), value: isTaskRichTextEmpty(descriptionBlocks) ? null : <RichTextViewer content={descriptionBlocks} /> },
       ] satisfies PrintableDetailField[]}

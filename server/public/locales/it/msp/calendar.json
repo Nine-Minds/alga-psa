@@ -160,7 +160,6 @@
         },
         "actions": {
           "cancel": "Annulla",
-          "saving": "Salvataggio...",
           "updateProvider": "Aggiorna provider",
           "createProvider": "Crea provider"
         },

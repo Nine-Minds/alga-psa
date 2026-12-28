@@ -227,7 +227,15 @@ describe('ThreecxIntegrationSettings', () => {
   });
 
   it('T220: the PBX section saves credentials with a write-only secret and shows capability chips', async () => {
-    mocks.getCardState.mockResolvedValue(cardState({ pbx: connectedPbx() }));
+    const connectedState = cardState({ pbx: connectedPbx() });
+    let finishReload!: (state: ThreecxCardState) => void;
+    const reload = new Promise<ThreecxCardState>((resolve) => {
+      finishReload = resolve;
+    });
+    mocks.getCardState
+      .mockResolvedValue(connectedState)
+      .mockResolvedValueOnce(connectedState)
+      .mockReturnValueOnce(reload);
     const { container } = render(<ThreecxIntegrationSettings />);
     await screen.findByText('3CX');
     await waitFor(() => expect(container.querySelector('#threecx-pbx-section')).toBeTruthy());
@@ -239,8 +247,18 @@ describe('ThreecxIntegrationSettings', () => {
     fireEvent.change(container.querySelector('#threecx-pbx-client-secret')!, { target: { value: 'shh' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save credentials' }));
     await waitFor(() => expect(mocks.ok).toHaveBeenCalledWith({ baseUrl: 'https://pbx.example.com', clientId: '900', clientSecret: 'shh' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
+    await waitFor(() => expect(mocks.getCardState).toHaveBeenCalledTimes(2));
+    const testConnection = screen.getByRole<HTMLButtonElement>('button', { name: 'Test connection' });
+    expect(testConnection.disabled).toBe(true);
+    fireEvent.click(testConnection);
+    expect(mocks.ok).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      finishReload(connectedState);
+    });
+    fireEvent.click(await idleButton('Test connection'));
     await waitFor(() => expect(mocks.ok).toHaveBeenCalledTimes(2));
+    expect(mocks.ok).toHaveBeenNthCalledWith(2);
   });
 
   it('T220: capability chips read not granted and the dependent sections show the hint when the PBX is not connected', async () => {

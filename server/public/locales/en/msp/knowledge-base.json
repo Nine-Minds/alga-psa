@@ -1,26 +1,27 @@
 {
   "page": {
-    "title": "Knowledge Base",
+    "title": "Knowledge base",
     "subtitle": "Create and manage knowledge base articles",
     "actions": {
       "import": "Import",
-      "newArticle": "New Article"
+      "newArticle": "New article"
     },
     "tabs": {
       "articles": "Articles",
-      "reviewDashboard": "Review Dashboard"
+      "reviewDashboard": "Review dashboard"
     },
     "feedback": {
       "loadError": "Failed to load articles",
       "createError": "Failed to create article",
-      "userLoadError": "Failed to load user. Article editing is unavailable."
+      "userLoadError": "Failed to load user. Article editing is unavailable.",
+      "categoryLoadError": "Failed to load categories"
     },
-    "newArticleTitle": "New Article"
+    "newArticleTitle": "New article"
   },
   "shared": {
     "statusLabels": {
       "draft": "Draft",
-      "review": "In Review",
+      "review": "In review",
       "published": "Published",
       "archived": "Archived"
     },
@@ -30,7 +31,7 @@
       "public": "Public"
     },
     "typeLabels": {
-      "how_to": "How-To",
+      "how_to": "How-to",
       "faq": "FAQ",
       "troubleshooting": "Troubleshooting",
       "reference": "Reference"
@@ -48,11 +49,11 @@
     }
   },
   "list": {
-    "title": "Knowledge Base Articles",
+    "title": "Knowledge base articles",
     "countSummary": "{{count}} article(s)",
     "itemLabel": "articles",
     "empty": "No articles found",
-    "createFirst": "Create Your First Article",
+    "createFirst": "Create your first article",
     "table": {
       "title": "Title",
       "type": "Type",
@@ -70,7 +71,7 @@
     },
     "actions": {
       "edit": "Edit",
-      "submitForReview": "Submit for Review",
+      "submitForReview": "Submit for review",
       "publish": "Publish",
       "archive": "Archive",
       "delete": "Delete permanently"
@@ -87,13 +88,13 @@
     },
     "dialogs": {
       "archive": {
-        "title": "Archive Article",
+        "title": "Archive article",
         "message": "Are you sure you want to archive \"{{title}}\"? This will remove it from client visibility.",
         "titleMultiple": "Archive {{count}} article(s)",
         "messageMultiple": "Are you sure you want to archive {{count}} article(s)? This will remove them from client visibility."
       },
       "delete": {
-        "title": "Delete Article",
+        "title": "Delete article",
         "message": "Are you sure you want to permanently delete \"{{title}}\"? This will remove the article and its content, and cannot be undone.",
         "titleMultiple": "Delete {{count}} article(s)",
         "messageMultiple": "Are you sure you want to permanently delete {{count}} article(s)? This will remove the articles and their content, and cannot be undone.",
@@ -135,17 +136,14 @@
   },
   "editor": {
     "header": {
-      "untitled": "Untitled Article",
-      "back": "Back"
+      "untitled": "Untitled article"
     },
     "actions": {
-      "submitForReview": "Submit for Review",
+      "submitForReview": "Submit for review",
       "publish": "Publish",
       "archive": "Archive",
       "delete": "Delete permanently",
-      "saveMetadata": "Save Metadata",
-      "saving": "Saving...",
-      "saveContent": "Save"
+      "saveMetadata": "Save metadata"
     },
     "feedback": {
       "permissionDenied": "Permission denied",
@@ -160,20 +158,23 @@
       "submitForReviewSuccess": "Article submitted for review",
       "archiveSuccess": "Article archived",
       "deleteError": "Failed to delete article",
-      "deleteSuccess": "Article deleted permanently"
+      "deleteSuccess": "Article deleted permanently",
+      "snapshotSyncFailed": "Snapshot sync failed",
+      "contentSaveSuccess": "Article content saved",
+      "contentSaveError": "Failed to save article content"
     },
     "dialogs": {
       "delete": {
-        "title": "Delete Article",
+        "title": "Delete article",
         "message": "Are you sure you want to permanently delete \"{{title}}\"? This will remove the article and its content, and cannot be undone."
       },
       "archive": {
         "message": "Are you sure you want to archive \"{{title}}\"? Archived articles are hidden from the client portal and can be deleted permanently later.",
-        "title": "Archive Article"
+        "title": "Archive article"
       }
     },
     "badges": {
-      "reviewOverdue": "Review Overdue"
+      "reviewOverdue": "Review overdue"
     },
     "stats": {
       "title": "Statistics",
@@ -186,11 +187,11 @@
       "title": "Metadata",
       "fields": {
         "title": "Title",
-        "slug": "URL Slug",
-        "articleType": "Article Type",
+        "slug": "URL slug",
+        "articleType": "Article type",
         "audience": "Audience",
         "category": "Category",
-        "reviewCycle": "Review Cycle",
+        "reviewCycle": "Review cycle",
         "nextReview": "Next review",
         "noCategory": "No category",
         "clientScope": "Visible to",
@@ -214,7 +215,7 @@
       "search": "Search",
       "status": "Status",
       "audience": "Audience",
-      "articleType": "Article Type",
+      "articleType": "Article type",
       "category": "Category",
       "tags": "Tags",
       "client": "Restricted to client"
@@ -230,30 +231,30 @@
     },
     "options": {
       "status": {
-        "all": "All Statuses"
+        "all": "All statuses"
       },
       "audience": {
-        "all": "All Audiences"
+        "all": "All audiences"
       },
       "articleType": {
-        "all": "All Types"
+        "all": "All types"
       },
       "category": {
-        "all": "All Categories"
+        "all": "All categories"
       }
     }
   },
   "categoryTree": {
-    "allCategories": "All Categories",
+    "allCategories": "All categories",
     "empty": "No categories defined"
   },
   "publishing": {
     "title": "Publishing",
-    "currentStatus": "Current Status",
+    "currentStatus": "Current status",
     "actions": {
-      "submitForReview": "Submit for Review",
+      "submitForReview": "Submit for review",
       "publish": "Publish",
-      "approveAndPublish": "Approve & Publish",
+      "approveAndPublish": "Approve & publish",
       "archive": "Archive",
       "republish": "Republish",
       "delete": "Delete permanently"
@@ -268,16 +269,16 @@
     },
     "dialogs": {
       "publish": {
-        "title": "Publish Article",
+        "title": "Publish article",
         "message": "Are you sure you want to publish this article?",
         "messageWithAudience": "This will publish the article and make it visible to {{audience}} users. Are you sure?"
       },
       "archive": {
-        "title": "Archive Article",
+        "title": "Archive article",
         "message": "This will archive the article and remove it from client visibility. Are you sure?"
       },
       "delete": {
-        "title": "Delete Article",
+        "title": "Delete article",
         "message": "Are you sure you want to permanently delete this article? This will remove the article and its content, and cannot be undone."
       }
     },
@@ -292,13 +293,13 @@
   },
   "reviewDashboard": {
     "summary": {
-      "awaitingReview": "Awaiting Review",
-      "overdueReviews": "Overdue Reviews"
+      "awaitingReview": "Awaiting review",
+      "overdueReviews": "Overdue reviews"
     },
     "empty": "All caught up! No articles need review.",
     "sections": {
-      "awaitingReview": "Articles Awaiting Review",
-      "overdue": "Overdue for Review"
+      "awaitingReview": "Articles awaiting review",
+      "overdue": "Overdue for review"
     },
     "labels": {
       "submitted": "Submitted",
@@ -309,21 +310,21 @@
     "actions": {
       "view": "View",
       "review": "Review",
-      "reviewNow": "Review Now"
+      "reviewNow": "Review now"
     },
     "feedback": {
       "loadError": "Failed to load review data"
     }
   },
   "importDialog": {
-    "title": "Import Articles",
+    "title": "Import articles",
     "dropzone": {
       "title": "Drop files here or click to browse",
       "formats": "Supports .md and .html files"
     },
     "fields": {
       "audience": "Audience",
-      "articleType": "Article Type"
+      "articleType": "Article type"
     },
     "actions": {
       "import": "Import {{count}} file(s)",
@@ -348,8 +349,8 @@
   },
   "staleness": {
     "badges": {
-      "reviewOverdue": "Review Overdue",
-      "reviewDueSoon": "Review Due Soon",
+      "reviewOverdue": "Review overdue",
+      "reviewDueSoon": "Review due soon",
       "overdueBy": "Overdue by {{count}} days",
       "dueIn": "Due in {{count}} days"
     },

@@ -74,7 +74,7 @@ export function AddStatusColumnControls({
             disabled={disabled}
           >
             <Plus className="mr-1 h-4 w-4" />
-            {t('settings.statuses.add_existing', 'Add Existing')}
+            {t('settings.statuses.add_existing', 'Add existing')}
           </Button>
           <Button
             id={`${idPrefix}-create-new-button`}
@@ -84,7 +84,7 @@ export function AddStatusColumnControls({
             disabled={disabled}
           >
             <Plus className="mr-1 h-4 w-4" />
-            {t('settings.statuses.create_new', 'Create New')}
+            {t('settings.statuses.create_new', 'Create new')}
           </Button>
         </div>
       ) : (
@@ -101,7 +101,7 @@ export function AddStatusColumnControls({
               }))}
               placeholder={t('settings.statuses.choose_status', 'Choose a status')}
               onAddNew={() => setShowQuickAdd(true)}
-              addNewLabel={t('settings.statuses.create_new', 'Create New')}
+              addNewLabel={t('settings.statuses.create_new', 'Create new')}
               id={`${idPrefix}-library-select`}
             />
           ) : (
@@ -110,7 +110,7 @@ export function AddStatusColumnControls({
               <p>
                 {t(
                   'settings.statuses.all_library_statuses_used',
-                  'Every library status is already a column here. Use Create New to add another one.'
+                  'Every library status is already a column here. Use Create new to add another one.'
                 )}
               </p>
             </div>
@@ -122,7 +122,7 @@ export function AddStatusColumnControls({
               onClick={() => void handleAdd()}
               disabled={!selectedStatusId || isBusy}
             >
-              {isBusy ? t('common:actions.saving', 'Saving...') : t('settings.statuses.add_from_library', 'Add Status')}
+              {isBusy ? t('common:actions.saving') : t('settings.statuses.add_from_library', 'Add status')}
             </Button>
             <Button
               id={`${idPrefix}-create-new-inline`}
@@ -132,7 +132,7 @@ export function AddStatusColumnControls({
               disabled={isBusy}
             >
               <Plus className="mr-1 h-4 w-4" />
-              {t('settings.statuses.create_new', 'Create New')}
+              {t('settings.statuses.create_new', 'Create new')}
             </Button>
             <Button
               id={`${idPrefix}-refresh-library`}

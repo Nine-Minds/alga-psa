@@ -92,7 +92,6 @@
       },
       "actions": {
         "create": "Utwórz szablon",
-        "save": "Zapisz zmiany",
         "delete": "Usuń szablon"
       },
       "delete": {
@@ -176,7 +175,6 @@
       },
       "actions": {
         "create": "Utwórz wyzwalacz",
-        "save": "Zapisz zmiany",
         "delete": "Usuń wyzwalacz"
       },
       "noTemplates": "Utwórz szablon ankiety przed dodaniem wyzwalaczy.",
@@ -341,7 +339,7 @@
         "rating": "Ocena",
         "comment": "Komentarz",
         "ticket": "Zgłoszenie",
-        "subject": "Zgłoszenie / Projekt"
+        "subject": "Zgłoszenie / projekt"
       },
       "fallbacks": {
         "unknownClient": "Nieznany klient",
@@ -479,7 +477,7 @@
       "technician": "Technik",
       "submitted": "Przesłano",
       "comment": "Komentarz",
-      "subject": "Zgłoszenie / Projekt",
+      "subject": "Zgłoszenie / projekt",
       "answers": "Odpowiedzi"
     },
     "metrics": {

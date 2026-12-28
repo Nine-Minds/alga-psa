@@ -91,7 +91,7 @@ export default function ReduceLicensesModal({
     if (newQuantity >= currentLicenseCount) {
       setValidationError(
         t('removalModal.validation.useAddFlow', {
-          defaultValue: 'Use the "Add Licenses" flow to increase licenses',
+          defaultValue: 'Use the "Add licenses" flow to increase licenses',
         })
       );
       return;
@@ -221,7 +221,7 @@ export default function ReduceLicensesModal({
         onClick={handleShowConfirmation}
         disabled={!!validationError || loading}
       >
-        {t('removalModal.actions.reviewRemoval', { defaultValue: 'Review Removal' })}
+        {t('removalModal.actions.reviewRemoval', { defaultValue: 'Review removal' })}
       </Button>
     </div>
   ) : (
@@ -236,7 +236,7 @@ export default function ReduceLicensesModal({
       >
         {loading
           ? tCommon('status.processing', { defaultValue: 'Processing...' })
-          : t('removalModal.actions.confirmRemoval', { defaultValue: 'Confirm Removal' })}
+          : t('removalModal.actions.confirmRemoval', { defaultValue: 'Confirm removal' })}
       </Button>
     </div>
   );
@@ -245,7 +245,7 @@ export default function ReduceLicensesModal({
     <Dialog
       isOpen={isOpen}
       onClose={handleClose}
-      title={t('removalModal.title', { defaultValue: 'Remove Licenses' })}
+      title={t('removalModal.title', { defaultValue: 'Remove licenses' })}
       className="max-w-[500px]"
       footer={footer}
     >
@@ -261,13 +261,13 @@ export default function ReduceLicensesModal({
           <div className="grid grid-cols-2 gap-4">
             <div className="rounded-lg border p-3 bg-muted/50">
               <Label className="text-xs text-muted-foreground">
-                {t('removalModal.stats.currentLicenses', { defaultValue: 'Current Licenses' })}
+                {t('removalModal.stats.currentLicenses', { defaultValue: 'Current licenses' })}
               </Label>
               <p className="text-xl font-bold">{currentLicenseCount}</p>
             </div>
             <div className="rounded-lg border p-3 bg-muted/50">
               <Label className="text-xs text-muted-foreground">
-                {t('removalModal.stats.activeUsers', { defaultValue: 'Active Users' })}
+                {t('removalModal.stats.activeUsers', { defaultValue: 'Active users' })}
               </Label>
               <p className="text-xl font-bold text-green-600">{activeUserCount}</p>
             </div>
@@ -276,7 +276,7 @@ export default function ReduceLicensesModal({
           {/* New License Count Input */}
           <div className="space-y-2">
             <Label htmlFor="new-quantity">
-              {t('removalModal.fields.newLicenseCount', { defaultValue: 'New License Count' })}
+              {t('removalModal.fields.newLicenseCount', { defaultValue: 'New license count' })}
             </Label>
             <Input
               id="new-quantity"
@@ -309,7 +309,7 @@ export default function ReduceLicensesModal({
                     onClick={handleGoToUserManagement}
                     className="mt-2"
                   >
-                    {t('removalModal.actions.goToUserManagement', { defaultValue: 'Go to User Management' })}
+                    {t('removalModal.actions.goToUserManagement', { defaultValue: 'Go to User management' })}
                   </Button>
                 )}
               </AlertDescription>
@@ -354,13 +354,13 @@ export default function ReduceLicensesModal({
             <div className="space-y-3 rounded-lg border p-4 bg-muted/50">
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">
-                  {t('removalModal.confirmation.currentMonthlyCost', { defaultValue: 'Current Monthly Cost' })}
+                  {t('removalModal.confirmation.currentMonthlyCost', { defaultValue: 'Current monthly cost' })}
                 </span>
                 <span className="font-semibold">{getPerMonthText(currentMonthlyTotal)}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">
-                  {t('removalModal.confirmation.currentLicenseCount', { defaultValue: 'Current License Count' })}
+                  {t('removalModal.confirmation.currentLicenseCount', { defaultValue: 'Current license count' })}
                 </span>
                 <span className="font-semibold">
                   {t('shared.licenseCount', {
@@ -373,7 +373,7 @@ export default function ReduceLicensesModal({
               <div className="border-t pt-3 mt-3">
                 <div className="flex justify-between items-center">
                   <span className="text-sm text-muted-foreground">
-                    {t('removalModal.confirmation.newMonthlyCost', { defaultValue: 'New Monthly Cost' })}
+                    {t('removalModal.confirmation.newMonthlyCost', { defaultValue: 'New monthly cost' })}
                   </span>
                   <span className="text-lg font-bold" style={{ color: 'rgb(var(--color-secondary-600))' }}>
                     {getPerMonthText(newMonthlyTotal)}
@@ -381,7 +381,7 @@ export default function ReduceLicensesModal({
                 </div>
                 <div className="flex justify-between items-center mt-2">
                   <span className="text-sm text-muted-foreground">
-                    {t('removalModal.confirmation.newLicenseCount', { defaultValue: 'New License Count' })}
+                    {t('removalModal.confirmation.newLicenseCount', { defaultValue: 'New license count' })}
                   </span>
                   <span className="font-semibold">
                     {t('shared.licenseCount', {
@@ -393,7 +393,7 @@ export default function ReduceLicensesModal({
                 </div>
                 <div className="flex justify-between items-center mt-2">
                   <span className="text-sm font-semibold">
-                    {t('removalModal.confirmation.monthlySavings', { defaultValue: 'Monthly Savings' })}
+                    {t('removalModal.confirmation.monthlySavings', { defaultValue: 'Monthly savings' })}
                   </span>
                   <span className="font-bold" style={{ color: 'rgb(var(--color-secondary-600))' }}>
                     {getPerMonthText(monthlySavings)}

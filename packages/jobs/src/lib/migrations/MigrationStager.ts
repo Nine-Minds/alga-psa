@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { AMP_ENTITY_TABLES, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import {
   AmpSqliteReader,
   validateAmpPackage,
@@ -10,6 +10,7 @@ import {
 } from '@alga-psa/migration-sdk';
 import { isExternalPsaSource } from './sourceTypes';
 import { EXCLUSION_REPORT_PREFIX, parsePullOptionsRecord, migrationPhaseFor, migrationTargetPolicies } from './types';
+import { assertWorkspacePackageBinding, workspacePackageDigest } from './workspaceProvenance';
 
 const STAGING_BATCH_SIZE = 500;
 
@@ -85,6 +86,7 @@ export class MigrationStager {
     }
 
     const manifest = validation.manifest;
+    const digest = await workspacePackageDigest(packagePath);
     const reader = new AmpSqliteReader(packagePath);
     try {
       await withTransaction(this.knex, async (trx) => {
@@ -98,6 +100,8 @@ export class MigrationStager {
           throw new Error(`Migration job ${migrationJobId} was not found in this tenant`);
         }
 
+        assertWorkspacePackageBinding(job, this.tenant, digest, manifest);
+
         const excluded = new Set(parsePullOptionsRecord(job.pull_options)?.excludeRecordTypes);
         // A price is a second projection of a ConnectWise product or an
         // expanded MSP Manager service rate. Neither has a separate switch.
@@ -110,34 +114,50 @@ export class MigrationStager {
           excluded.add('catalog_prices');
           excluded.add('vendor_products');
         }
-        const workspace = AMP_WORKSPACE_TABLES.some(entity => entity !== 'services' && (validation.rowCounts[entity] ?? 0) > 0) || (validation.rowCounts.attachments ?? 0) > 0;
+        const workspace = AMP_WORKSPACE_TABLES.some(entity => entity !== 'services' && !AMP_BILLING_TABLES.includes(entity) && (validation.rowCounts[entity] ?? 0) > 0) || (validation.rowCounts.attachments ?? 0) > 0;
         if (workspace && !migrationTargetPolicies(job)) {
           throw new Error('Full workspace AMP import requires a fresh installation target with all safety policies');
         }
 
         await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`amp-stage:${this.tenant}:${migrationJobId}`]);
-        // Staging is idempotent per job: restage replaces prior staging.
-        await db.table('migration_staged_records').where({ migration_job_id: migrationJobId }).delete();
-        await db.table('migration_job_entities').where({ migration_job_id: migrationJobId }).delete();
 
         await db.table('migration_staged_attachments').where({ migration_job_id: migrationJobId }).delete();
         for (const sha256 of reader.attachmentDigests()) {
           const content = readFileSync(reader.attachmentPath(sha256)!);
           await db.table('migration_staged_attachments').insert({ tenant: this.tenant, migration_job_id: migrationJobId, sha256, size: content.length, content });
         }
+        // The manifest commits atomically with staging. The binding above proves
+        // identical bytes on resume. Refresh expired blobs, but keep record IDs
+        // and their cascading attempt history intact.
+        if (migrationTargetPolicies(job)?.transfer && job.manifest) {
+          Object.assign(stagedCounts, migrationTargetPolicies(job)?.transfer?.counts);
+          return;
+        }
+        await db.table('migration_staged_records').where({ migration_job_id: migrationJobId }).delete();
+        await db.table('migration_job_entities').where({ migration_job_id: migrationJobId }).delete();
+
         const attachmentIndex = new Map<string, Record<string, unknown>>();
+        // Attachments owned by something other than a file each need a synthetic
+        // file row written for them below, so they are counted here: the
+        // validator counts entity tables only, and `attachments` is not one.
+        let directAttachments = 0;
         for (const attachment of reader.allRows('attachments')) {
           // Native files are regular ledger entities; their binary payload is a separate, verified index.
           if (attachment.entity_type === 'files') {
             const key = String(attachment.entity_package_record_id);
             if (attachmentIndex.has(key)) throw new Error('A file must own exactly one attachment');
             attachmentIndex.set(key, attachment);
-          }
+          } else directAttachments += 1;
         }
         const presentTables = reader.tableNames();
         for (const entityType of AMP_ENTITY_TABLES) {
           if (excluded.has(entityType)) continue;
-          if (!presentTables.includes(entityType) || (entityType !== 'services' && !validation.rowCounts[entityType] && (AMP_WORKSPACE_TABLES as readonly string[]).includes(entityType))) {
+          // A package whose documents all hang off tickets, comments or projects
+          // carries no native file row at all; its files phase exists for the
+          // synthetic rows alone.
+          const syntheticFiles = entityType === 'files' && directAttachments > 0;
+          if (!syntheticFiles && (!presentTables.includes(entityType) ||
+            (entityType !== 'services' && !validation.rowCounts[entityType] && (AMP_WORKSPACE_TABLES as readonly string[]).includes(entityType)))) {
             continue;
           }
           let staged = 0;
@@ -181,7 +201,7 @@ export class MigrationStager {
               if (batch.length >= STAGING_BATCH_SIZE) await flush();
             }
           }
-          for (const row of reader.readRows(entityType, STAGING_BATCH_SIZE)) {
+          for (const row of presentTables.includes(entityType) ? reader.readRows(entityType, STAGING_BATCH_SIZE) : []) {
             batch.push(row);
             if (batch.length >= STAGING_BATCH_SIZE) {
               await flush();

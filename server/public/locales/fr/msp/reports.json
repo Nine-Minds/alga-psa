@@ -710,7 +710,8 @@
       "closing": "Clôture",
       "currencyHeading": "Devise",
       "noClients": "Aucun client avec des soldes prépayés ce mois-ci.",
-      "tenantTotal": "Total du locataire"
+      "tenantTotal": "Total du locataire",
+      "sectionLabel": "Report en {{currency}}"
     },
     "detail": {
       "credits": "Soldes de crédits",
@@ -750,7 +751,11 @@
       "client": "Client",
       "currency": "Devise"
     },
-    "month": "Mois"
+    "month": "Mois",
+    "printColumns": {
+      "credits": "Crédits : {{column}}",
+      "hours": "Heures : {{column}}"
+    }
   },
   "errors": {
     "report": {

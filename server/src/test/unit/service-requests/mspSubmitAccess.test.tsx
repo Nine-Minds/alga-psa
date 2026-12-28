@@ -51,7 +51,10 @@ vi.mock('@alga-psa/surveys/actions/survey-actions/surveyDashboardActions', () =>
 }));
 vi.mock('@alga-psa/tags/actions', () => ({ findTagsByEntityIds: async () => [], isTagActionError: () => false }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: async () => ({ user_id: 'u1' }) }));
-vi.mock('@alga-psa/auth/actions', () => ({ getContactPortalPermissions: async () => ({}) }));
+vi.mock('@alga-psa/auth/actions', () => ({
+  getContactPortalPermissions: async () => ({}),
+  checkCurrentUserPermission: async () => false,
+}));
 vi.mock('@alga-psa/auth/actions/permissionActions', () => ({ checkCurrentUserPermission: async () => false }));
 vi.mock('@alga-psa/inventory/actions', () => ({ hasInventoryReadAccess: async () => false }));
 vi.mock('@alga-psa/assets/actions/assetAuditActions', () => ({ hasAssetAuditReadAccess: async () => false }));

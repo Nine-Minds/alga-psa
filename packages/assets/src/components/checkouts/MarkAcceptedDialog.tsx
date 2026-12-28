@@ -96,7 +96,7 @@ export function MarkAcceptedDialog({
       </Button>
       <Button id={`${id}-submit`} type="button" disabled={saving || !note.trim()} onClick={() => void handleSubmit()}>
         {saving
-          ? t('assetCheckouts.acceptanceControls.markAcceptedSubmitting', { defaultValue: 'Saving...' })
+          ? t('common:actions.saving')
           : t('assetCheckouts.acceptanceControls.markAcceptedSubmit', { defaultValue: 'Mark accepted' })}
       </Button>
     </div>

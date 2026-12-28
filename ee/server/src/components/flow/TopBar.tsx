@@ -37,6 +37,7 @@ const TopBar: React.FC<TopBarProps> = ({
         className={styles.input}
       />
       <button onClick={onSave} className={styles.button}>
+        {/* i18n-literal: unused screen */}
         Save Workflow
       </button>
     </div>

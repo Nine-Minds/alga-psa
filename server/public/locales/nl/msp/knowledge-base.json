@@ -13,7 +13,8 @@
     "feedback": {
       "loadError": "Kan artikelen niet laden",
       "createError": "Kan artikel niet maken",
-      "userLoadError": "Kan gebruiker niet laden. Artikelbewerking is niet beschikbaar."
+      "userLoadError": "Kan gebruiker niet laden. Artikelbewerking is niet beschikbaar.",
+      "categoryLoadError": "Categorieën laden mislukt"
     },
     "newArticleTitle": "Nieuw artikel"
   },
@@ -48,7 +49,7 @@
     }
   },
   "list": {
-    "title": "Knowledge Base-artikelen",
+    "title": "Knowledge base-artikelen",
     "countSummary": "{{count}} artikel(en)",
     "itemLabel": "artikelen",
     "empty": "Geen artikelen gevonden",
@@ -135,17 +136,14 @@
   },
   "editor": {
     "header": {
-      "untitled": "Naamloos artikel",
-      "back": "Terug"
+      "untitled": "Naamloos artikel"
     },
     "actions": {
       "submitForReview": "Ter beoordeling indienen",
       "publish": "Publiceren",
       "archive": "Archiveren",
       "saveMetadata": "Metagegevens opslaan",
-      "saving": "Opslaan...",
-      "delete": "Permanent verwijderen",
-      "saveContent": "Opslaan"
+      "delete": "Permanent verwijderen"
     },
     "feedback": {
       "permissionDenied": "Toestemming geweigerd",
@@ -160,7 +158,10 @@
       "submitForReviewSuccess": "Artikel ter beoordeling ingediend",
       "archiveSuccess": "Artikel gearchiveerd",
       "deleteError": "Kan artikel niet verwijderen",
-      "deleteSuccess": "Artikel permanent verwijderd"
+      "deleteSuccess": "Artikel permanent verwijderd",
+      "snapshotSyncFailed": "Synchronisatie van momentopname mislukt",
+      "contentSaveSuccess": "Inhoud van artikel opgeslagen",
+      "contentSaveError": "Kan inhoud van artikel niet opslaan"
     },
     "badges": {
       "reviewOverdue": "Beoordeling te laat"

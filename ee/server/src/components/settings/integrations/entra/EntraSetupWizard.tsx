@@ -20,10 +20,12 @@ import { buildCippConnectionView } from './entraConsoleModel';
 import { ConnectionMethodChooser, type EntraConnectionMethod } from './ConnectionMethodChooser';
 import { EntraDirectConsentDialog } from './EntraDirectConsentDialog';
 import { normalizeEntraFieldSyncConfig } from './fieldSyncModel';
+import { EntraDiagnosticsDialog } from './EntraDiagnosticsDialog';
 import { PilotSyncControl } from './PilotSyncControl';
 import { PreConsentDisclosure } from './PreConsentDisclosure';
 import { MicrosoftAppRegistrationPicker } from './MicrosoftAppRegistrationPicker';
 import { WizardProgress } from '@alga-psa/ui/components/onboarding/WizardProgress';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   ENTRA_SETUP_STEP_SHORT_LABEL_KEYS,
   deriveEntraSetupSteps,
@@ -32,11 +34,17 @@ import {
 } from './entraSetupModel';
 
 interface EntraSetupWizardProps {
+  back?: React.ReactNode;
   status: EntraStatusResponse | null;
   statusLoading: boolean;
   cippAvailable: boolean;
   onStatusChanged: () => void | Promise<void>;
 }
+
+const DIAGNOSTICS_DESTINATIONS: ReadonlyMap<string, EntraSetupStepId> = new Map([
+  ['connection', 'connect'],
+  ['clients', 'map'],
+]);
 
 const STEP_TITLE_KEYS: Record<EntraSetupStepId, string> = {
   connect: 'integrations.entra.setup.steps.connect.title',
@@ -64,12 +72,14 @@ const STEP_DESCRIPTION_KEYS: Record<EntraSetupStepId, string> = {
  * three quarters of the screen and teaches nothing either.
  */
 export function EntraSetupWizard({
+  back,
   status,
   statusLoading,
   cippAvailable,
   onStatusChanged,
 }: EntraSetupWizardProps): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
+  const { t: tAdmin } = useTranslation('msp/admin');
   const [directProfile, setDirectProfile] = React.useState<{ id: string; name: string } | null>();
 
   const [method, setMethod] = React.useState<EntraConnectionMethod | null>(null);
@@ -77,6 +87,9 @@ export function EntraSetupWizard({
   const [cippDialogOpen, setCippDialogOpen] = React.useState(false);
   const [connectBusy, setConnectBusy] = React.useState(false);
   const [connectError, setConnectError] = React.useState<string | null>(null);
+
+  const [diagnosticsOpen, setDiagnosticsOpen] = React.useState(false);
+  const openDiagnostics = () => setDiagnosticsOpen(true);
 
   const [disconnectOpen, setDisconnectOpen] = React.useState(false);
   const [disconnectBusy, setDisconnectBusy] = React.useState(false);
@@ -125,6 +138,19 @@ export function EntraSetupWizard({
     ? steps.find((step) => step.id === revisiting && step.state === 'complete')
     : undefined;
   const current = revisited ?? furthest;
+
+  // Status is returned only after the server's Entra read gate succeeds.
+  const canRunDiagnostics = Boolean(status?.connectionType);
+  const diagnosticsDestinations = [...DIAGNOSTICS_DESTINATIONS]
+    .filter(([, stepId]) => steps.some((step) => step.id === stepId && step.state !== 'locked'))
+    .map(([tab]) => tab);
+
+  const navigateFromDiagnostics = (tab: string) => {
+    const destination = DIAGNOSTICS_DESTINATIONS.get(tab);
+    if (!destination || !diagnosticsDestinations.includes(tab)) return;
+    setRevisiting(destination === furthest.id ? null : destination);
+    setDiagnosticsOpen(false);
+  };
 
   // A step that stops being complete (a disconnect, say) must not strand the
   // operator on a card the ladder no longer offers.
@@ -261,6 +287,7 @@ export function EntraSetupWizard({
       return (
         <EntraTenantMappingTable
           refreshKey={mappingRefreshKey}
+          sharedDirectoryWrites={Boolean(status?.capabilities?.sharedDirectoryWrites)}
           onPersistedMappingChange={() => void onStatusChanged()}
         />
       );
@@ -270,6 +297,7 @@ export function EntraSetupWizard({
     // only then offer the rest.
     return (
       <PilotSyncControl
+        onRunDiagnostics={canRunDiagnostics ? openDiagnostics : undefined}
         onPilotStarted={onStatusChanged}
         approvedMappingCount={approvedMappingCount}
         fieldSyncConfig={fieldSyncConfig}
@@ -282,20 +310,14 @@ export function EntraSetupWizard({
   return (
     <div className="space-y-5" id="entra-setup-wizard">
       <div>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold tracking-tight">
-                {t('integrations.entra.setup.title')}
-              </h1>
-              <Badge variant="secondary">{t('integrations.entra.settings.badges.pro')}</Badge>
-            </div>
-            <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-              {t('integrations.entra.setup.description')}
-            </p>
-          </div>
-
-          {isConnected ? (
+        <PageHeader
+          back={back}
+          title={t('integrations.entra.setup.title')}
+          badges={
+            <Badge variant="secondary">{t('integrations.entra.settings.badges.pro')}</Badge>
+          }
+          subtitle={t('integrations.entra.setup.description')}
+          actions={isConnected ? (
             <div className="flex flex-shrink-0 items-center gap-2" id="entra-setup-connection-state">
               <Badge variant="success">
                 {t('integrations.entra.setup.connectedVia', {
@@ -316,7 +338,7 @@ export function EntraSetupWizard({
               </Button>
             </div>
           ) : null}
-        </div>
+        />
 
         {cippView ? (
           <div className="mt-3 max-w-xl" id="entra-setup-cipp-connection">
@@ -367,9 +389,30 @@ export function EntraSetupWizard({
             </div>
             <CardDescription>{t(STEP_DESCRIPTION_KEYS[current.id])}</CardDescription>
           </CardHeader>
-          <CardContent>{renderStepAction(current.id)}</CardContent>
+          <CardContent className="space-y-4">
+            {canRunDiagnostics && (
+              <Button
+                id={`entra-setup-run-diagnostics-${current.id}`}
+                type="button"
+                variant="outline"
+                onClick={openDiagnostics}
+              >
+                {tAdmin('integrations.entra.diagnostics.run')}
+              </Button>
+            )}
+            {renderStepAction(current.id)}
+          </CardContent>
         </Card>
       </div>
+
+      {canRunDiagnostics && (
+        <EntraDiagnosticsDialog
+          isOpen={diagnosticsOpen}
+          onClose={() => setDiagnosticsOpen(false)}
+          onNavigate={navigateFromDiagnostics}
+          navigationDestinations={diagnosticsDestinations}
+        />
+      )}
 
       <EntraDirectConsentDialog
         open={directConsentOpen}

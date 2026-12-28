@@ -95,7 +95,6 @@
         "noKindOptions": "Inga användbara poster av den här typen hittades i den anslutna organisationen.",
         "realmIdLabel": "Realm-ID",
         "saveMapping": "Spara mappning",
-        "saving": "Sparar…",
         "selectPlaceholder": "Välj {{field}}…"
       },
       "manager": {
@@ -174,6 +173,189 @@
           "taxCodes": "Skattekoder",
           "paymentTerms": "Betalningsvillkor",
           "discounts": "Rabatter"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Lägg till kundmappning",
+            "externalColumn": "QuickBooks-kund",
+            "addTitle": "Lägg till kundmappning för QuickBooks",
+            "editTitle": "Redigera kundmappning för QuickBooks",
+            "deleteTitle": "Radera kundmappning"
+          },
+          "itemsServices": {
+            "addButton": "Lägg till artikelmappning",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "Lägg till artikelmappning för QuickBooks",
+            "editTitle": "Redigera artikelmappning för QuickBooks",
+            "deleteTitle": "Radera artikelmappning"
+          },
+          "discounts": {
+            "description": "Välj den QuickBooks-artikel som automatiska avtalsrabatter ska bokföras på. Rabattrader saknar Alga-tjänst och behöver därför en egen artikel.",
+            "addButton": "Lägg till rabattmappning",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "Lägg till rabattmappning för QuickBooks",
+            "editTitle": "Redigera rabattmappning för QuickBooks",
+            "externalField": "Artikelnamn i QuickBooks",
+            "helpText": "Ange det artikelnamn i QuickBooks som rabattrader ska exporteras med.",
+            "deleteTitle": "Radera rabattmappning"
+          },
+          "taxCodes": {
+            "addButton": "Lägg till skattekodsmappning",
+            "externalColumn": "QuickBooks-skattekod",
+            "addTitle": "Lägg till skattekodsmappning för QuickBooks",
+            "editTitle": "Redigera skattekodsmappning för QuickBooks",
+            "deleteTitle": "Radera skattekodsmappning"
+          },
+          "paymentTerms": {
+            "addButton": "Lägg till villkorsmappning",
+            "externalColumn": "QuickBooks-villkor",
+            "addTitle": "Lägg till villkorsmappning för QuickBooks",
+            "editTitle": "Redigera villkorsmappning för QuickBooks",
+            "deleteTitle": "Radera villkorsmappning"
+          }
+        },
+        "alga": {
+          "client": "Alga-kund",
+          "service": "Alga-tjänst",
+          "discount": "Alga-rabatt",
+          "taxRegion": "Alga-skatteregion",
+          "paymentTerm": "Alga-betalningsvillkor",
+          "automaticDiscounts": "Automatiska avtalsrabatter",
+          "product": "[Produkt] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Mappa Alga-kunder till kontaktnamn i Xero. Kontaktnamnet visas i kolumnen ”ContactName” i CSV-exporten.",
+            "addButton": "Lägg till kundmappning",
+            "externalColumn": "Xero-kontakt",
+            "addTitle": "Lägg till kontaktmappning för Xero",
+            "editTitle": "Redigera kontaktmappning för Xero",
+            "externalField": "Kontaktnamn i Xero",
+            "helpText": "Ange kontaktnamnet exakt som det visas i Xero.",
+            "deleteTitle": "Radera kundmappning"
+          },
+          "itemsServices": {
+            "description": "Mappa Alga-tjänster till lagerartikelkoder i Xero. Artikelkoden visas i kolumnen ”InventoryItemCode” i CSV-exporten.",
+            "addButton": "Lägg till artikelmappning",
+            "externalColumn": "Xero-artikel",
+            "addTitle": "Lägg till artikelmappning för Xero",
+            "editTitle": "Redigera artikelmappning för Xero",
+            "externalField": "Artikelkod i Xero",
+            "helpText": "Ange artikelkoden från Xero (finns under ”Products and Services”).",
+            "deleteTitle": "Radera artikelmappning"
+          },
+          "discounts": {
+            "description": "Välj den artikelkod i Xero som automatiska avtalsrabatter ska bokföras på. Rabattrader saknar Alga-tjänst och behöver därför en egen artikel.",
+            "addButton": "Lägg till rabattmappning",
+            "externalColumn": "Xero-artikel",
+            "addTitle": "Lägg till rabattmappning för Xero",
+            "editTitle": "Redigera rabattmappning för Xero",
+            "externalField": "Artikelkod i Xero",
+            "helpText": "Ange den artikelkod från Xero som rabattrader ska exporteras med.",
+            "deleteTitle": "Radera rabattmappning"
+          },
+          "taxCodes": {
+            "description": "Mappa Alga-skatteregioner till skattetyper i Xero. Skattetypen visas i kolumnen ”TaxType” i CSV-exporten. Skattetyper finns under ”Settings” → ”Tax Rates” i Xero.",
+            "addButton": "Lägg till skattekodsmappning",
+            "externalColumn": "Xero-skattetyp",
+            "addTitle": "Lägg till skattetypmappning för Xero",
+            "editTitle": "Redigera skattetypmappning för Xero",
+            "helpText": "Ange koden för skattetypen från Xero (t.ex. OUTPUT2, ZERORATEDINPUT, TAX001). Koderna finns under ”Settings” → ”Tax Rates” i Xero.",
+            "deleteTitle": "Radera skattekodsmappning"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Mappa Alga-tjänster till QuickBooks-artiklar. Artiklarna hämtas direkt från det anslutna QuickBooks-företaget.",
+            "addButton": "Lägg till artikelmappning",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "Lägg till artikelmappning för direktanslutning till QuickBooks",
+            "editTitle": "Redigera artikelmappning för direktanslutning till QuickBooks",
+            "helpText": "Välj den QuickBooks-artikel som ska användas när den här tjänsten exporteras.",
+            "deleteTitle": "Radera artikelmappning"
+          },
+          "taxCodes": {
+            "description": "Mappa Alga-skatteregioner till skattekoder från det anslutna QuickBooks-företaget.",
+            "addButton": "Lägg till skattekodsmappning",
+            "externalColumn": "QuickBooks-skattekod",
+            "addTitle": "Lägg till skattemappning för direktanslutning till QuickBooks",
+            "editTitle": "Redigera skattemappning för direktanslutning till QuickBooks",
+            "helpText": "Välj den QuickBooks-skattekod som ska exporteras för den här Alga-skatteregionen.",
+            "deleteTitle": "Radera skattekodsmappning"
+          },
+          "paymentTerms": {
+            "description": "Mappa Alga-betalningsvillkor till villkor från det anslutna QuickBooks-företaget.",
+            "addButton": "Lägg till mappning av betalningsvillkor",
+            "externalColumn": "QuickBooks-villkor",
+            "addTitle": "Lägg till villkorsmappning för direktanslutning till QuickBooks",
+            "editTitle": "Redigera villkorsmappning för direktanslutning till QuickBooks",
+            "helpText": "Välj det QuickBooks-villkor som motsvarar det här Alga-betalningsvillkoret.",
+            "deleteTitle": "Radera mappning av betalningsvillkor"
+          },
+          "discounts": {
+            "description": "Välj den QuickBooks-artikel som automatiska avtalsrabatter ska bokföras på. Rabattrader saknar Alga-tjänst och behöver därför en egen artikel.",
+            "addButton": "Lägg till rabattmappning",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "Lägg till rabattmappning för direktanslutning till QuickBooks",
+            "editTitle": "Redigera rabattmappning för direktanslutning till QuickBooks",
+            "helpText": "Välj den QuickBooks-artikel som rabattrader ska exporteras som.",
+            "deleteTitle": "Radera rabattmappning"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Mappa varje Alga-tjänst till ett mål i Xero. ”Xero-artikel” skickar artikelkoden (ItemCode) från din katalog ”Products and Services”. ”Xero-intäktskonto” är för organisationer som fakturerar utan artiklar: rader skickas endast med kontokoden (AccountCode). Artikelkoder och kontokoder är olika begrepp i Xero – ett värde som 200 kan finnas i båda katalogerna, så välj måltypen uttryckligen. Spårningskategorier kan anges i JSON-metadata som `tracking`.",
+            "addButton": "Lägg till tjänstemappning",
+            "externalColumn": "Xero-mål",
+            "addTitle": "Lägg till tjänstemappning för direktanslutning till Xero",
+            "editTitle": "Redigera tjänstemappning för direktanslutning till Xero",
+            "externalField": "Xero-artikel eller Xero-konto",
+            "helpText": "Artikelkod och kontokod är olika begrepp i Xero: en artikel kommer från ”Products and Services”, medan ett intäktskonto kommer från kontoplanen. Välj först måltypen och sedan posten. Valfria JSON-metadata kan innehålla {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; artikelmappningar kan även ange {\"accountCode\":\"200\"}.",
+            "deleteTitle": "Radera tjänstemappning",
+            "invalidNotice": "Den här mappningen motsvarar inte längre en användbar post i den anslutna Xero-organisationen. Välj en giltig Xero-artikel eller byt uttryckligen till ett Xero-intäktskonto – mappningen konverteras inte automatiskt."
+          },
+          "discounts": {
+            "description": "Välj var automatiska avtalsrabatter ska bokföras i Xero. Rabattrader saknar Alga-tjänst och behöver därför en egen Xero-artikel eller ett eget intäktskonto.",
+            "addButton": "Lägg till rabattmappning",
+            "externalColumn": "Xero-mål",
+            "addTitle": "Lägg till rabattmappning för direktanslutning till Xero",
+            "editTitle": "Redigera rabattmappning för direktanslutning till Xero",
+            "helpText": "Välj den Xero-artikel eller det intäktskonto som rabattrader ska exporteras som.",
+            "deleteTitle": "Radera rabattmappning",
+            "invalidNotice": "Den här mappningen motsvarar inte längre en användbar post i den anslutna Xero-organisationen. Välj en giltig Xero-artikel eller ett giltigt intäktskonto."
+          },
+          "taxCodes": {
+            "description": "Mappa Alga-skatteregioner till skattetyper från den anslutna Xero-organisation som är vald som standard.",
+            "addButton": "Lägg till skattekodsmappning",
+            "externalColumn": "Xero-skattetyp",
+            "addTitle": "Lägg till skattemappning för direktanslutning till Xero",
+            "editTitle": "Redigera skattemappning för direktanslutning till Xero",
+            "helpText": "Välj den Xero-skattetyp som ska exporteras för den här Alga-skatteregionen.",
+            "deleteTitle": "Radera skattekodsmappning"
+          },
+          "target": {
+            "label": "Mappa till",
+            "item": "Xero-artikel",
+            "account": "Xero-intäktskonto",
+            "itemOption": "Artikel · {{name}}",
+            "accountOption": "Intäktskonto · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Radera mappningen för {{algaName}} ↔ {{externalName}}?",
+          "algaOnly": "Radera mappningen för {{algaName}}?",
+          "externalOnly": "Radera mappningen ↔ {{externalName}}?",
+          "unnamed": "Radera mappningen?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Radera mappningen för {{algaName}} ↔ {{externalName}}? Åtgärden kan inte ångras.",
+          "algaOnly": "Radera mappningen för {{algaName}}? Åtgärden kan inte ångras.",
+          "externalOnly": "Radera mappningen ↔ {{externalName}}? Åtgärden kan inte ångras.",
+          "unnamed": "Radera mappningen? Åtgärden kan inte ångras."
+        },
+        "deleteDiscountMessage": {
+          "named": "Radera rabattmappningen ↔ {{externalName}}? Fakturor med automatiska rabatter kan inte exporteras förrän en ny mappning har lagts till.",
+          "unnamed": "Radera rabattmappningen? Fakturor med automatiska rabatter kan inte exporteras förrän en ny mappning har lagts till."
         }
       },
       "adjustmentMappings": {
@@ -748,7 +930,6 @@
           "saveFailed": "Det gick inte att spara schemat.",
           "saved": "Schemat har sparats.",
           "savedPending": "Inställningen har sparats. Själva schemat uppdateras vid bakgrundsprocessens nästa avstämning.",
-          "saving": "Sparar…",
           "title": "Automatisk synkronisering"
         },
         "sideRail": {
@@ -782,14 +963,16 @@
         "empty": "Bekräfta först en mappning mellan klientorganisation och kund. Det finns inget att pilotköra ännu.",
         "errors": {
           "loadMappings": "Det gick inte att läsa in de mappade kunderna.",
-          "preflightFailed": "Det gick inte att slutföra förhandsgranskningen.",
+          "preflightFailed": "Det gick inte att slutföra förhandsgranskningen. Kör diagnostik för att kontrollera din Entra-anslutning.",
           "syncFailed": "Det gick inte att starta synkroniseringen."
         },
         "gateNote": "Synkronisera en kund först. Resten blir tillgängliga när körningen är klar.",
         "pendingCreate": "Godkända nya kunder ({{count}}) skapas vid den här manuella synkroniseringen. Schemalagda synkroniseringar kan inte skapa dem.",
         "previewPrompt": "Förhandsgranska ändringarna för kunden innan något skrivs.",
         "remainingStarted": "Synkronisering har startats för återstående kunder ({{count}}).",
-        "started": "Synkronisering har startats för {{client}}."
+        "started": "Synkronisering har startats för {{client}}.",
+        "unnamedClient": "Kopplad kund",
+        "sharedDirectoryContext": "Delad katalog · {{count}} kunder"
       },
       "preflight": {
         "buckets": {
@@ -822,7 +1005,134 @@
         "showNames": "Visa namn",
         "summary": "Kontrollerade identiteter: {{count}} ({{time}}). Inget ändrades.",
         "summaryNoTime": "Kontrollerade identiteter: {{count}}. Inget ändrades.",
-        "title": "Vad den här synkroniseringen skulle göra"
+        "title": "Vad den här synkroniseringen skulle göra",
+        "unnamedPerson": "Kataloganvändare",
+        "unnamedClient": "Kopplad kund",
+        "sharedDirectoryBadge": "Delad katalog · {{count}} kunder",
+        "clientIdentityCount": "{{count}} identiteter",
+        "showDetails": "Visa detaljer",
+        "hideDetails": "Dölj detaljer",
+        "incompleteSnapshotNotice": "Kataloginläsningen var ofullständig. Berörda tilldelningsbeslut sköts upp och inga kontakter markeras som inaktiva på grund av saknade uppgifter.",
+        "reasons": {
+          "noMatchingRule": "Matchar inga kundregler",
+          "guestUser": "Gästkonto",
+          "unlicensed": "Ingen Microsoft-licens",
+          "excludedGroup": "I exkluderad grupp",
+          "notInIncludeGroup": "Inte i obligatorisk grupp",
+          "excludedPattern": "Matchar exkluderingsmönster",
+          "accountDisabled": "Inaktiverad i Entra",
+          "accountDeleted": "Borttagen i Entra"
+        },
+        "criteria": {
+          "allEligibleUsers": "Alla behöriga användare",
+          "group": "Grupp: {{value}}",
+          "unnamedGroupOne": "Konfigurerad kataloggrupp",
+          "unnamedGroupMany": "{{count}} konfigurerade kataloggrupper",
+          "emailDomain": "E-postdomän: {{value}}",
+          "upnSuffix": "UPN-suffix: {{value}}",
+          "department": "Avdelning: {{value}}",
+          "companyName": "Företag: {{value}}"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "Åtkomst till källportal återkallas",
+          "sourcePortalInviteRevokedOne": "1 väntande portalinbjudan återkallas",
+          "sourcePortalInviteRevokedMany": "{{count}} väntande portalinbjudningar återkallas",
+          "destPortalEnable": "Åtkomst till målportal aktiveras",
+          "destPortalEnableWithRole": "Åtkomst till målportal aktiveras ({{role}})",
+          "destPortalDeny": "Åtkomst till målportal nekas",
+          "destPortalDenyMissingGroup": "Åtkomst till målportal nekas (inte i {{group}})",
+          "destPortalWorkflow": "Målportal hanteras via arbetsflöde",
+          "destPortalDisabled": "Etablering av målportal är inaktiverad",
+          "destPortalUnknown": "Åtkomst till målportal utvärderas vid synkronisering",
+          "withdrawCoManagedInvitation": "Väntande samförvaltad inbjudan dras tillbaka",
+          "revokeCoManagedSeat": "Aktiv samförvaltad plats återkallas",
+          "legacySeatReviewOne": "1 okopplad äldre samförvaltad plats markerad för manuell granskning (lämnas orörd)",
+          "legacySeatReviewMany": "{{count}} okopplade äldre samförvaltade platser markerade för manuell granskning (lämnas orörda)"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "Nya och återvändande",
+            "description": "Nya kontakter skapas, befintliga kopplas eller inaktiva återaktiveras hos den här kunden.",
+            "createdCount": "{{count}} nya",
+            "linkedCount": "{{count}} kopplade",
+            "returnedCount": "{{count}} återvändande",
+            "actionCreate": "Ny kontakt",
+            "actionLink": "Koppla befintlig",
+            "actionReturn": "Återvändande kontakt"
+          },
+          "updates": {
+            "label": "Uppdateringar",
+            "description": "Redan kopplade till den här kunden med synkroniserade fält som uppdateras."
+          },
+          "transfers": {
+            "label": "Överföringar",
+            "description": "Kataloganvändare som byter kund. Båda sidor av flytten samt konsekvenser för portal, inbjudningar och samförvaltade platser visas nedan.",
+            "incomingCount": "{{count}} inkommande",
+            "outgoingCount": "{{count}} utgående"
+          },
+          "exclusions": {
+            "label": "Exkluderingar",
+            "description": "Tidigare kopplade kontakter som inte längre matchar kunden eller exkluderas av katalogfilter.",
+            "deactivatedCount": "{{count}} inaktiverade",
+            "retainedCount": "{{count}} behållna aktiva"
+          },
+          "departures": {
+            "label": "Avslut",
+            "description": "Kopplade kontakter vars Microsoft-konton är inaktiverade eller borttagna."
+          },
+          "unchanged": {
+            "label": "Oförändrade",
+            "description": "Redan kopplade till kunden utan synkroniserade ändringar."
+          },
+          "ambiguous": {
+            "label": "Kräver beslut",
+            "description": "Identiteter som hålls kvar för granskning på grund av flera matchande kontakter eller överlappande kundregler."
+          },
+          "ownershipConflictBadge": "Ägarskapskonflikt",
+          "localAmbiguousBadge": "Flera matchande kontakter",
+          "priorOwnerHeld": "Nuvarande ägarskap för {{client}} behålls oförändrat."
+        },
+        "transfers": {
+          "sourceDeactivate": "Källa ({{client}}): kontakten markeras som inaktiv.",
+          "sourceRetain": "Källa ({{client}}): kontakten förblir aktiv enligt kundens policy.",
+          "destCreate": "Mål ({{client}}): ny kontakt skapas.",
+          "destLink": "Mål ({{client}}): befintlig kontakt kopplas.",
+          "destAmbiguous": "Mål ({{client}}): flera matchande kontakter hittades; överföringen hålls kvar för beslut.",
+          "destBlocked": "Mål ({{client}}): överföringen är blockerad."
+        },
+        "exclusions": {
+          "deactivatedBadge": "Inaktiverad enligt policy",
+          "retainedBadge": "Behållen aktiv för granskning"
+        },
+        "departures": {
+          "disabledBadge": "Inaktiverad i Entra",
+          "deletedBadge": "Borttagen i Entra"
+        },
+        "directorySections": {
+          "conflictsTitle": "Ägarskapskonflikter ({{count}})",
+          "conflictsDescription": "Dessa användare matchar regler för mer än en kund. Inga ägarskapsändringar eller nya behörigheter tilldelas förrän reglerna har förtydligats.",
+          "unassignedTitle": "Otilldelade användare ({{count}})",
+          "deferredTitle": "Uppskjutna på grund av ofullständiga katalogdata ({{count}})",
+          "deferredDescription": "Nödvändiga kataloguppgifter saknades vid inläsningen. Berörda användare skjuts upp utan antagna avslut."
+        },
+        "accessConsequences": {
+          "title": "Konsekvenser för samförvaltade platser och inbjudningar",
+          "withdrawInvitations": "Väntande samförvaltade inbjudningar att dra tillbaka: {{count}}",
+          "revokeSeats": "Aktiva samförvaltade platser att återkalla: {{count}}",
+          "legacyReviews": "Okopplade äldre samförvaltade platser för manuell granskning (lämnas orörda): {{count}}",
+          "stateInvited": "Väntande inbjudan",
+          "stateActive": "Aktiv plats"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Gruppmedlemskap inte tillgängligt",
+          "incomplete_directory_read": "Ofullständig kataloginläsning",
+          "incomplete_delta": "Ofullständig deltasynkronisering",
+          "incomplete_user_facts": "Ofullständiga användaruppgifter",
+          "unavailable_attribute": "Användarattribut inte tillgängligt",
+          "unknown_eligibility_group": "Behörighetsgrupp inte tillgänglig",
+          "fresh_read_required": "Ny kataloginläsning krävs",
+          "fallback": "Ofullständiga katalogdata"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -852,9 +1162,97 @@
         "success": {
           "dismissed": "{{identity}} har avfärdats och återkommer inte vid nästa synkronisering.",
           "resolvedExisting": "Köposten {{queueItemId}} har kopplats till den befintliga kontakten {{contactNameId}}.",
-          "resolvedNew": "Köposten {{queueItemId}} har hanterats genom att kontakten {{contactNameId}} skapades."
+          "resolvedNew": "Köposten {{queueItemId}} har hanterats genom att kontakten {{contactNameId}} skapades.",
+          "resolvedExistingNamed": "Kopplade {{identity}} till {{contact}}.",
+          "resolvedNewNamed": "Skapade en ny kontakt för {{identity}}."
         },
-        "title": "Kö för tvetydiga matchningar"
+        "title": "Kö för tvetydiga matchningar",
+        "unnamedPerson": "Kataloganvändare",
+        "unnamedClient": "Kopplad kund",
+        "selectedContactFallback": "vald kontakt",
+        "scopedToNamedClient": "Befintliga kontaktalternativ är begränsade till {{client}}.",
+        "filters": {
+          "all": "Alla ({{count}})",
+          "conflicts": "Ägarskapskonflikter ({{count}})",
+          "access": "Olöst åtkomst ({{count}})",
+          "incomplete": "Ofullständiga avstämningar ({{count}})",
+          "matches": "Kontaktmatchningar ({{count}})"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "Ägarskapskonflikter ({{count}})",
+            "description": "Dessa kataloganvändare matchade mer än en kundregel. Befintligt ägarskap behålls oförändrat tills regler eller gruppmedlemskap uppdateras."
+          },
+          "unresolvedAccess": {
+            "title": "Olösta åtkomstposter ({{count}})"
+          },
+          "incomplete": {
+            "title": "Ofullständiga avstämningar ({{count}})",
+            "description": "Åtgärder för portal och samförvaltade platser som väntar på slutförande eller kräver åtgärd."
+          },
+          "ambiguousMatches": {
+            "title": "Tvetydiga kontaktmatchningar ({{count}})"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "Ägarskapskonflikt",
+          "priorOwnerHeld": "Befintligt ägarskap för {{client}} behålls oförändrat.",
+          "competingClients": "Konkurrerande kunder och matchade regler",
+          "correction": "Justera de överlappande partitionsreglerna eller uppdatera användarens gruppmedlemskap eller attribut och kör förhandsgranskning och synkronisering igen. Posten försvinner automatiskt när ägarskapet är unikt."
+        },
+        "legacySeats": {
+          "badge": "Äldre samförvaltad plats",
+          "stateActive": "Aktiv plats",
+          "stateInvited": "Väntande inbjudan",
+          "untouchedReason": "Lämnas orörd eftersom den äldre platsen saknar verifierad kontaktkoppling. Entra-synkroniseringen återkallar aldrig platser enbart via e-postadress.",
+          "correction": "Granska användaren i inställningarna för samförvaltad IT och koppla platsen till en kontakt eller återkalla åtkomsten manuellt."
+        },
+        "portalConflicts": {
+          "badge": "Portalidentitetskonflikt",
+          "sources": {
+            "entraSync": "Entra-synkronisering",
+            "microsoftSignIn": "Microsoft-inloggning"
+          },
+          "reasons": {
+            "emailConflict": "E-postadressen används redan av ett annat konto.",
+            "oauthLinkConflict": "Microsoft-inloggningsidentiteten är redan kopplad till ett annat konto.",
+            "contactConflict": "Flera portalkonton är kopplade till den här kontakten.",
+            "roleConflict": "Den konfigurerade standardrollen för kundportalen kunde inte hittas.",
+            "signInConflict": "Microsoft-inloggningsuppgifterna stämmer inte med den kopplade kundkontakten."
+          },
+          "correction": "Granska det befintliga användarkontot och kundportalens inställningar för att lösa konflikten, synkronisera sedan igen eller låt användaren logga in på nytt."
+        },
+        "retainedExclusion": {
+          "badge": "Exkluderad kontakt behållen aktiv",
+          "explanation": "Den här kontakten matchar inte längre kundens Entra-synkronisering, men förblev aktiv enligt exkluderingspolicyn.",
+          "correction": "Inaktivera kontakten manuellt vid behov, uppdatera kundens regler eller avfärda meddelandet."
+        },
+        "triggers": {
+          "transfer": "Överföring",
+          "departure": "Avslut",
+          "exclusion": "Exkludering",
+          "overlap": "Ägarskapskonflikt",
+          "join": "Tillträde",
+          "return": "Återkomst",
+          "sameOwner": "Uppdatering"
+        },
+        "incomplete": {
+          "manualReviewBadge": "Manuell granskning krävs",
+          "statusInProgress": "Pågår",
+          "statusRetrying": "Försöker igen",
+          "statusPending": "Väntar",
+          "phaseBlock": "Blockera gammal åtkomst",
+          "phaseEnable": "Aktivera ny åtkomst",
+          "attempts": "Försök {{count}} av {{max}}",
+          "waitingOnBlockPhase": "Väntar på att återkallandet av källåtkomsten slutförs innan målåtkomsten aktiveras.",
+          "nextActionManual": "Automatiska återförsök är förbrukade. Granska felet, åtgärda grundorsaken och kör synkroniseringen igen.",
+          "nextActionAutomatic": "Avstämningen försöks igen automatiskt vid nästa synkronisering.",
+          "effects": {
+            "portalAccess": "Avstämning av åtkomst till kundportal",
+            "coManagedSeat": "Avstämning av samförvaltad plats",
+            "pendingLinkPromotion": "Väntande aktivering av kontaktkoppling"
+          }
+        }
       },
       "settings": {
         "actions": {
@@ -873,7 +1271,6 @@
           "runInitialSync": "Kör första synkroniseringen",
           "runInitialSyncRunning": "Startar första synkroniseringen…",
           "saveFieldSync": "Spara inställningar för fältsynkronisering",
-          "savingFieldSync": "Sparar…",
           "syncAll": "Synkronisera alla klientorganisationer nu",
           "syncAllStarting": "Startar…"
         },
@@ -1001,7 +1398,6 @@
           "save": "Spara regler",
           "saveFailed": "Det gick inte att spara fältreglerna.",
           "saved": "Fältreglerna har sparats.",
-          "saving": "Sparar…",
           "title": "Fältregler"
         },
         "guidedStep": {
@@ -1214,7 +1610,6 @@
         "title": "Konfigurera Microsoft Entra"
       },
       "summary": {
-        "backToIntegrations": "Tillbaka till integrationer",
         "description": "Identifiera de klientorganisationer du hanterar, mappa dem till kunder och håll kontakterna synkroniserade.",
         "open": "Öppna",
         "title": "Microsoft Entra"
@@ -1237,7 +1632,7 @@
             "link": "länkning",
             "match": "matchning"
           },
-          "stats": "skapade {{created}}, länkade {{linked}}, uppdaterade {{updated}}, tvetydiga {{ambiguous}}, inaktiverade {{inactivated}}",
+          "stats": "skapade {{created}}, länkade {{linked}}, uppdaterade {{updated}}, tvetydiga {{ambiguous}}, inaktiverade {{inactivated}}, överhoppade {{skipped}}",
           "summaryFailed": "Kontakter som misslyckades: {{count}}",
           "summarySkipped": "Överhoppade etableringsresultat: {{count}}",
           "tenantHeader": "Klientorganisation {{tenant}} · {{status}}",
@@ -1257,11 +1652,24 @@
           "tenants": "Klientorganisationer: {{processed}}/{{total}} · Lyckade: {{success}} · Misslyckade: {{failed}}",
           "timing": "Startad {{started}} · Slutförd {{completed}}"
         },
-        "title": "Senaste synkroniseringskörningar"
+        "title": "Senaste synkroniseringskörningar",
+        "runTypes": {
+          "initial": "Första synkroniseringen",
+          "allTenants": "Alla klientorganisationer",
+          "singleTenant": "En klientorganisation",
+          "preflight": "Förkontroll"
+        },
+        "statuses": {
+          "queued": "I kö",
+          "running": "Pågår",
+          "completed": "Slutförd",
+          "partial": "Delvis slutförd",
+          "failed": "Misslyckades",
+          "skipped": "Överhoppad"
+        }
       },
       "tenantMapping": {
         "actions": {
-          "cancel": "Avbryt",
           "confirmSelected": "Bekräfta valda mappningar",
           "confirming": "Bekräftar…",
           "import": "Importera som ny kund",
@@ -1314,7 +1722,8 @@
           "modeDisabled": "Inaktiverad",
           "modeInherit": "Ärv MSP-organisationens standardinställning",
           "modeWorkflowManaged": "Hanteras av arbetsflöde",
-          "noGroupSelected": "Ingen grupp vald"
+          "noGroupSelected": "Ingen grupp vald",
+          "selectedGroupUnresolved": "Sparad säkerhetsgrupp"
         },
         "reasons": {
           "exactDomain": "Exakt domän",
@@ -1328,7 +1737,8 @@
           "skipped": "Överhoppad",
           "unmatched": "Utan matchning"
         },
-        "title": "Förhandsgranskning av klientorganisationsmappningar"
+        "title": "Förhandsgranskning av klientorganisationsmappningar",
+        "unnamedDirectory": "Namnlös katalog"
       },
       "userImportFilter": {
         "title": "Importfilter",
@@ -1352,7 +1762,6 @@
         "invalidPattern": "Ogiltigt reguljärt uttryck.",
         "addPattern": "Lägg till mönster",
         "remove": "Ta bort",
-        "saving": "Sparar…",
         "saveFailed": "Det gick inte att spara importfiltret.",
         "broadGroupWarning": "Det här filtret inkluderar eller utesluter en bred grupp, till exempel All Users. Kontrollera effekten innan du sparar.",
         "deactivateExcludedContacts": "Inaktivera länkade kontakter som utesluts av det här filtret",
@@ -1375,7 +1784,133 @@
         "description": "Integrationen med Microsoft Entra är tillgänglig i AlgaPSA Pro.",
         "notice": "Identitetsintegrationen med Microsoft Entra är en Pro-funktion."
       },
-      "loading": "Läser in integrationen med Microsoft Entra…"
+      "loading": "Läser in integrationen med Microsoft Entra…",
+      "sharedDirectory": {
+        "editorTitle": "Hantera kunder för {{directory}}",
+        "clientCountBadge": "{{count}} kunder",
+        "clientRowHeading": "Kund {{number}}",
+        "multiClientRuleHint": "När mer än en kund delar denna katalog måste varje kundrad ange minst en positiv väljare (säkerhets- eller Microsoft 365-grupp, e-postdomän eller UPN-suffix). Företagsnamn och avdelningar begränsar valfritt dessa träffar.",
+        "previewStaleNotice": "Reglerna ändrades sedan senaste förhandsgranskningen. Kör förhandsgranskningen igen för uppdaterade resultat.",
+        "unnamedDirectory": "Namnlös katalog",
+        "unnamedContact": "Namnlös kontakt",
+        "unnamedGroup": "Namnlös grupp",
+        "inactiveLabel": "inaktiv",
+        "pendingBadge": "Väntande avstämning",
+        "moreContacts": "+{{count}} fler kontakter",
+        "badges": {
+          "saved": "Sparad",
+          "draft": "Utkast",
+          "selectorRequired": "Positiv väljare krävs"
+        },
+        "actions": {
+          "manageClients": "Hantera kunder",
+          "manageClientsCount": "Hantera kunder ({{count}})",
+          "addClient": "Lägg till kund",
+          "add": "Lägg till",
+          "removeDraft": "Ta bort",
+          "unmapClient": "Koppla från",
+          "removeValue": "Ta bort {{value}}",
+          "previewChanges": "Förhandsgranska ändringar",
+          "previewing": "Förhandsgranskar...",
+          "saveDirectoryMappings": "Spara katalogmappningar",
+          "reloadLatest": "Ladda om senaste",
+          "remap": "Mappa om"
+        },
+        "sections": {
+          "positiveSelectors": "Positiva väljare (matcha någon)",
+          "narrowingSelectors": "Valfri begränsning (måste också matcha)",
+          "portalPolicy": "Policy för kundportal"
+        },
+        "fields": {
+          "groupsLabel": "Säkerhets- och Microsoft 365-grupper",
+          "groupsPlaceholder": "Lägg till kataloggrupp...",
+          "emailDomainsLabel": "E-postdomäner",
+          "emailDomainsHint": "Matchar domändelen i e-post- eller proxyadresser (hel domän, t.ex. contoso.com).",
+          "upnSuffixesLabel": "UPN-suffix",
+          "upnSuffixesHint": "Matchar domändelen i userPrincipalName (hålls åtskild från e-postdomäner).",
+          "companyNamesLabel": "Företagsnamn (valfri begränsning)",
+          "departmentsLabel": "Avdelningar (valfri begränsning)",
+          "companyNamesPlaceholder": "t.ex. Contoso",
+          "departmentsPlaceholder": "t.ex. Ekonomi"
+        },
+        "groupKinds": {
+          "security": "Säkerhet",
+          "microsoft365": "Microsoft 365-grupp",
+          "securityMicrosoft365": "Säkerhet och Microsoft 365"
+        },
+        "exclusionPolicy": {
+          "label": "Exkluderade kontakter",
+          "inherit": "Ärv katalogstandard",
+          "deactivate": "Inaktivera exkluderade kontakter",
+          "keepActive": "Behåll exkluderade kontakter aktiva"
+        },
+        "portal": {
+          "membershipModeLabel": "Omfattning för gruppmedlemskap",
+          "membershipTransitive": "Transitivt (inkludera kapslade grupper)",
+          "membershipDirect": "Endast direkta medlemmar",
+          "workflowTargetLabel": "Arbetsflödesmål",
+          "workflowTargetPlaceholder": "Arbetsflödes-id eller målnyckel"
+        },
+        "ruleSummary": {
+          "groupOne": "1 grupp",
+          "groupMany": "{{count}} grupper",
+          "emailDomains": "E-post: {{values}}",
+          "upnSuffixes": "UPN-suffix: {{values}}",
+          "companyNames": "Företag: {{values}}",
+          "departments": "Avdelning: {{values}}"
+        },
+        "feedback": {
+          "saved": "Kundmappningar för delad katalog sparade.",
+          "unmapped": "Kundmappning frånkopplad.",
+          "remapped": "Mappade om {{client}}."
+        },
+        "errors": {
+          "atLeastOneClient": "Lägg till minst en kund innan du fortsätter.",
+          "missingClient": "Välj en kund för varje rad innan du fortsätter.",
+          "duplicateClient": "{{client}} är redan mappad i en annan rad i denna katalog.",
+          "missingPositiveSelector": "{{client}} kräver minst en säkerhets-/Microsoft 365-grupp, e-postdomän eller ett UPN-suffix.",
+          "pendingReconciliation": "En eller flera länkade kontakter slutför fortfarande avstämningen. Vänta tills avstämningen är klar och försök igen."
+        },
+        "reconciliation": {
+          "transferTitle": "Överför länkar till målkund",
+          "transferDescription": "Flytta Entra-länkar och utvärdera kontakter och kundportalåtkomst under målkunden på nytt.",
+          "deactivateTitle": "Inaktivera länkar och kontakter",
+          "deactivateDescription": "Inaktivera berörda Entra-länkar och kontakter och återkalla kundportalsessioner och samhanterade licenser.",
+          "retainTitle": "Behåll kontakter och frigör länkar",
+          "retainDescription": "Behåll befintliga kontakter aktiva som ohanterade poster och frigör deras Entra-länkar."
+        },
+        "unmap": {
+          "title": "Koppla från {{client}}",
+          "inspecting": "Kontrollerar länkade kontakter...",
+          "inspectFailed": "Kunde inte kontrollera berörda kontakter för denna mappning.",
+          "noAffectedLinks": "Inga aktiva Entra-länkade kontakter hör till denna kundmappning.",
+          "affectedCount": "{{count}} Entra-länkade kontakter påverkas.",
+          "chooseStrategy": "Välj hur länkade kontakter ska hanteras",
+          "siblingNotice": "Övriga kundmappningar i denna katalog och deras partitionsregler förblir orörda och inget utträde ur källkatalogen antas.",
+          "confirm": "Koppla från kund",
+          "confirming": "Kopplar från..."
+        },
+        "remap": {
+          "title": "Mappa om {{client}}",
+          "inspecting": "Kontrollerar länkade kontakter...",
+          "inspectFailed": "Kunde inte kontrollera berörda kontakter för denna mappning.",
+          "targetClientLabel": "Målkund",
+          "noAffectedLinks": "Inga aktiva Entra-länkade kontakter behöver avstämning för denna ommappning.",
+          "affectedCount": "{{count}} Entra-länkade kontakter påverkas.",
+          "chooseStrategy": "Välj hur länkade kontakter ska stämmas av",
+          "siblingNotice": "Övriga kundmappningar i denna katalog och deras partitionsregler förblir orörda.",
+          "confirm": "Mappa om kund",
+          "confirming": "Mappar om...",
+          "failed": "Kunde inte mappa om kundmappningen.",
+          "ambiguousTitle": "Överföring blockerad av {{count}} tvetydiga målkontakter",
+          "ambiguousHint": "Åtgärda dubbla målkontakter eller välj inaktivera eller behåll i stället.",
+          "ambiguousCandidates": "Matchande målkontakter: {{candidates}}",
+          "errors": {
+            "sameClient": "Välj en annan målkund.",
+            "alreadyMappedSibling": "Denna kund är redan mappad till denna katalog."
+          }
+        }
+      }
     },
     "google": {
       "settings": {
@@ -1383,9 +1918,7 @@
           "disconnectProviders": "Koppla från Google-anslutningar",
           "refresh": "Uppdatera",
           "resetProviders": "Koppla från Google-anslutningar",
-          "resetting": "Återställer…",
-          "save": "Spara",
-          "saving": "Sparar…"
+          "resetting": "Återställer…"
         },
         "afterSaveNotice": "Auktorisera Gmail och Google Kalender igen från respektive integrationssida efter att du sparat. Befintliga Google-anslutningar för e-post och kalender migreras inte. Personalinloggningen använder den sparade Google OAuth-klienten och klienthemligheten.",
         "consoleLink": "Google Cloud Console",
@@ -1500,7 +2033,6 @@
           "import": "Importera",
           "importing": "Importerar…",
           "save": "Spara mappningar",
-          "saving": "Sparar…",
           "discard": "Kasta ändringar"
         },
         "counters": {
@@ -1601,7 +2133,6 @@
           "refresh": "Hämta företag",
           "refreshing": "Hämtar…",
           "save": "Spara mappningar",
-          "saving": "Sparar…",
           "discard": "Kasta ändringar"
         },
         "counters": {
@@ -1677,8 +2208,7 @@
         },
         "excludeOption": "Importera inte",
         "buttons": {
-          "save": "Spara layoutmappning",
-          "saving": "Sparar…"
+          "save": "Spara layoutmappning"
         },
         "success": {
           "saved": "Mappningen av tillgångslayouter har sparats."
@@ -1813,7 +2343,6 @@
           "suggest": "Föreslå utifrån layouten",
           "suggesting": "Föreslår...",
           "save": "Spara kontaktsynkroniseringen",
-          "saving": "Sparar...",
           "run": "Synkronisera kontakter nu",
           "running": "Synkroniserar...",
           "clear": "Koppla bort",
@@ -1871,7 +2400,6 @@
         },
         "buttons": {
           "save": "Spara synkroniseringen av kunskapsbasen",
-          "saving": "Sparar...",
           "run": "Synkronisera kunskapsbasen nu",
           "running": "Synkroniserar...",
           "clear": "Koppla bort",
@@ -2032,7 +2560,6 @@
           "boundProfileLabel": "Microsoft-app",
           "createFirst": "Skapa en app först",
           "needsAttention": "Kräver konfiguration",
-          "saving": "Sparar…",
           "selectProfile": "Välj en app",
           "unbound": "Inte kopplad",
           "noCapablePlaceholder": "Ingen aktiverad app"
@@ -2100,8 +2627,6 @@
           "displayName": "Visningsnamn",
           "displayNamePlaceholder": "Acmes produktionsapp",
           "editTitle": "Redigera Microsoft-appregistrering",
-          "saveChanges": "Spara ändringar",
-          "saving": "Sparar…",
           "setDefault": "Ange som standardapp för Microsoft",
           "setDefaultHelp": "Vissa konfigurationsflöden behöver fortfarande en standardapp. Tjänstevalen ovan avgör vilken app varje tjänst använder.",
           "storedSecretHint": "Lagrad hemlighet: {{secret}}. Lämna fältet tomt för att behålla den oförändrad.",
@@ -2256,7 +2781,6 @@
           "reconnect": "Återanslut QuickBooks",
           "refresh": "Uppdatera",
           "saveCredentials": "Spara QuickBooks-autentiseringsuppgifter",
-          "saving": "Sparar…",
           "retryDisconnect": "Försök koppla från igen",
           "forceFinalizeDisconnect": "Tvinga slutförande"
         },
@@ -2421,7 +2945,6 @@
         "depositAccount": "Insättningskonto",
         "makeDefault": "Ange som standard",
         "noDefault": "Ingen standard",
-        "saving": "Sparar…",
         "undepositedFunds": "Undeposited Funds (standard)",
         "catalogLoadError": "Det gick inte att läsa in konfigurationsalternativ för QuickBooks-synkronisering.",
         "healthCardTitleProvider": "Synkroniseringsaktivitet för {{provider}}",
@@ -2510,7 +3033,8 @@
           "unmappedTax": "Skattekod inte mappad",
           "skuConflict": "SKU-konflikt",
           "nameCollision": "Namnet är redan mappat",
-          "categorySkipped": "Kategori (importeras inte)"
+          "categorySkipped": "Kategori (importeras inte)",
+          "sharedItemMapping": "Delas av flera tjänster"
         },
         "result": {
           "summary": "Importen är klar: {{created}} skapade, {{updated}} uppdaterade, {{linked}} länkade, {{skipped}} överhoppade.",
@@ -2519,6 +3043,24 @@
         "errors": {
           "previewFailed": "Det gick inte att läsa in importförhandsgranskningen.",
           "executeFailed": "Importen misslyckades."
+        },
+        "fields": {
+          "serviceName": "Namn",
+          "defaultRate": "Taxa",
+          "sku": "SKU",
+          "description": "Beskrivning",
+          "cost": "Kostnad",
+          "isActive": "Aktiv"
+        },
+        "values": {
+          "yes": "Ja",
+          "no": "Nej"
+        },
+        "itemTypes": {
+          "service": "Tjänst",
+          "inventory": "Lagerartikel",
+          "nonInventory": "Ej lagerartikel",
+          "category": "Kategori"
         }
       },
       "taxCodes": {
@@ -2528,6 +3070,75 @@
         "pseudo": {
           "nonTaxable": "NON – ej skattepliktig",
           "taxable": "TAX – skattepliktig (”Automated Sales Tax” väljer skattesatsen)"
+        }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Granska dina Alga-kunder och länka dem till motsvarande kunder i QuickBooks. Exakta träffar kan godkännas samlat, ungefärliga träffar måste bekräftas en och en och övriga kan länkas manuellt eller skapas i QuickBooks vid behov."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Det gick inte att läsa in historiska träffar.",
+            "backfillFailed": "Efterhämtningen misslyckades.",
+            "linkFailed": "Det gick inte att länka fakturorna."
+          },
+          "description": "Matcha historiska QuickBooks-fakturor med Alga-fakturor efter dokumentnummer och totalbelopp. Matchade fakturor länkas – de exporteras inte – så att bokföringen förblir ren. Det är normalt att inte få några träffar om fakturanumren i Alga skiljer sig från dem i QuickBooks.",
+          "windowStart": "Historikperiodens början (valfritt)",
+          "load": "Läs in träffar",
+          "reload": "Läs in igen",
+          "confidentTitle": "Säkra träffar ({{count}})",
+          "linked_one": "{{count}} faktura länkad",
+          "linked_other": "{{count}} fakturor länkade",
+          "linking": "Länkar…",
+          "linkAll": "Länka alla {{count}}",
+          "noConfident": "Inga säkra träffar hittades. Det är normalt om fakturanumren skiljer sig mellan Alga och QuickBooks.",
+          "columns": {
+            "algaNumber": "Alga-nr",
+            "qboNumber": "QBO-dok.nr",
+            "total": "Totalt",
+            "reason": "Orsak"
+          },
+          "backfillLabel": "Efterhämta betalningsstatus för länkade fakturor (rekommenderas)",
+          "backfilling": "Efterhämtar betalningsstatus…",
+          "backfillComplete_one": "Efterhämtningen av betalningar är klar: {{applied}} tillämpade, {{alreadyPaid}} redan betalda, {{count}} fel.",
+          "backfillComplete_other": "Efterhämtningen av betalningar är klar: {{applied}} tillämpade, {{alreadyPaid}} redan betalda, {{count}} fel.",
+          "reviewTitle": "Behöver granskas ({{count}}) – inte länkade automatiskt",
+          "reviewDescription": "Dessa kandidater har tvetydiga träffar. Granska dem manuellt i QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Flera QuickBooks-fakturor använder detta nummer",
+            "totalMismatch": "Totalbeloppen stämmer inte överens",
+            "customerMismatch": "Kunderna stämmer inte överens",
+            "other": "Behöver kontrolleras manuellt"
+          }
+        },
+        "goLive": {
+          "completeFailed": "Det gick inte att slutföra guiden.",
+          "description": "Ange ett brytdatum för driftstarten. Endast fakturor som slutförs på eller efter detta datum exporteras automatiskt till QuickBooks. Tidigare fakturor exporteras bara manuellt.",
+          "startDate": "Startdatum för automatisk synkronisering",
+          "startDateHelp": "Endast fakturor som slutförs på eller efter detta datum exporteras automatiskt.",
+          "enableAutoSync": "Aktivera automatisk synkronisering",
+          "enableAutoSyncHelp": "När detta är aktiverat synkroniseras fakturor, betalningar och krediteringar med QuickBooks var 15:e minut från och med nu. Låt det vara avstängt om du vill granska inställningarna först – du kan aktivera det när som helst i QuickBooks-inställningarna.",
+          "complete": "Slutför konfigurationen"
+        },
+        "done": {
+          "title": "Konfigurationen är klar",
+          "description": "QuickBooks-integrationen är konfigurerad. Kundmappningar, länkar till historiska fakturor och brytdatumet för driftstarten är inställda.",
+          "rerun": "Kör guiden igen"
+        },
+        "steps": {
+          "customers": "Kunder",
+          "history": "Historik",
+          "items": "Produkter och tjänster",
+          "goLive": "Driftstart"
+        },
+        "title": "Avstämningsguide för QuickBooks",
+        "description": "Mappa kunder, länka historiska fakturor och ange brytdatum för driftstarten.",
+        "entry": {
+          "title": "Kör avstämningsguiden",
+          "description": "Mappa kunder, länka historiska fakturor och ange brytdatum för driftstarten före den första synkroniseringen.",
+          "run": "Kör konfigurationsguiden",
+          "completed": "Avstämningsguiden slutfördes {{date}}",
+          "rerun": "Kör avstämningsguiden igen"
         }
       }
     },
@@ -2549,8 +3160,7 @@
           "moveUp": "Flytta upp",
           "savePolling": "Spara avfrågningsinställningar",
           "saveRule": "Spara regel",
-          "saveWindow": "Spara tidsfönster",
-          "saving": "Sparar…"
+          "saveWindow": "Spara tidsfönster"
         },
         "days": {
           "sun": "Sön",
@@ -2773,7 +3383,6 @@
           "clientSecretPlaceholder": "Ange din NinjaOne-klienthemlighet",
           "clientSecretUpdatePlaceholder": "Ange en ny hemlighet för att uppdatera",
           "secretMaskedLabel": "Hemlighet",
-          "saving": "Sparar…",
           "save": "Spara autentiseringsuppgifter"
         },
         "region": {
@@ -2868,7 +3477,6 @@
         "configure": "Konfigurera integration",
         "selected": "{{title}} har valts",
         "title": "RMM-integrationer",
-        "backToList": "Alla RMM-integrationer",
         "loadingProvider": "Läser in integrationsinställningar för {{title}}…",
         "status": {
           "connected": "Ansluten",
@@ -2885,8 +3493,6 @@
           "ingestSoftware": "Läs in programvara",
           "ingesting": "Läser in…",
           "refresh": "Uppdatera",
-          "save": "Spara",
-          "saving": "Sparar…",
           "syncAlerts": "Synkronisera larm",
           "syncClients": "Synkronisera kunder",
           "syncDevices": "Synkronisera enheter",
@@ -3131,8 +3737,6 @@
         "actions": {
           "disconnect": "Koppla från",
           "refresh": "Uppdatera",
-          "saving": "Sparar...",
-          "save": "Spara",
           "testing": "Testar...",
           "testConnection": "Testa anslutning",
           "disconnecting": "Kopplar från...",
@@ -3599,8 +4203,7 @@
           "ingestEscalationsHelp": "Eskaleringar använder samma inställningar för tavla, kategori, prioritetsmappning och automatisk stängning som incidenter. En eskalering som omfattar flera organisationer skapar ett ärende per organisation.",
           "closedStatus": "Status för stängt ärende",
           "selectStatus": "Välj status",
-          "save": "Spara ärendefördelning",
-          "saving": "Sparar…"
+          "save": "Spara ärendefördelning"
         },
         "messages": {
           "connected": "Ansluten till Huntress-kontot ”{{account}}”. Slutför konfigurationen av ärendefördelning nedan för att börja skapa ärenden.",
@@ -3666,8 +4269,7 @@
         "lastAnySyncNever": "Ingen enhetssynkronisering av någon typ har körts ännu.",
         "lastSyncError": "Den senaste synkroniseringen misslyckades: {{error}}",
         "actions": {
-          "save": "Spara synkroniseringsschema",
-          "saving": "Sparar…"
+          "save": "Spara synkroniseringsschema"
         },
         "success": {
           "saved": "Enhetssynkroniseringsschemat har sparats. Schemaläggaren tillämpar det inom några minuter."
@@ -3968,7 +4570,6 @@
           "resetChallenge": "Återställ verifieringsuppgift",
           "revoke": "Återkalla",
           "saveDomains": "Spara domäner",
-          "saving": "Sparar…",
           "verify": "Verifiera"
         },
         "addDomainLabel": "Lägg till inloggningsdomän",
@@ -4056,9 +4657,7 @@
             "description": "Tillåt snabbåtgärder för svar som är synliga för kunden.",
             "label": "Svara kontakten"
           },
-          "saveChanges": "Spara ändringar",
           "saveDraft": "Spara utkast",
-          "saving": "Sparar…",
           "teamsActive": "Teams är aktivt",
           "changeStatus": {
             "label": "Ändra status",
@@ -4699,7 +5298,6 @@
           "reconnect": "Återanslut Xero",
           "refresh": "Uppdatera",
           "saveCredentials": "Spara Xero-autentiseringsuppgifter",
-          "saving": "Sparar…",
           "retryDisconnect": "Försök koppla från igen",
           "forceFinalizeDisconnect": "Tvinga slutförande",
           "replaceCredentials": "Ersätt autentiseringsuppgifter"
@@ -5170,6 +5768,360 @@
           "nonInventory": "Icke-lagerförd artikel",
           "inventory": "Lagerförd artikel"
         }
+      }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "Salesbuildr-integrationen finns i Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA skickar kunder, kontakter, produkter med priser och lagernivåer till ditt Salesbuildr-konto. Det kan också importera beställningar från Salesbuildr och hålla affärsmöjligheter lika på båda sidor.",
+      "loading": "Läser in Salesbuildr-inställningar...",
+      "connection": {
+        "active": "Ansluten",
+        "inactive": "Inte ansluten",
+        "host": "Salesbuildr-adress",
+        "hostHelp": "Din Salesbuildr-adress, till exempel https://yourcompany.salesbuildr.com, eller https://yourcompany.eu1-salesbuildr.com för EU-konton. Du kan också klistra in API-adressen som slutar med /public-api.",
+        "apiKey": "API-nyckel",
+        "apiKeyStored": "En nyckel är sparad. Ange en ny för att ersätta den.",
+        "apiKeyHelp": "Skapa en nyckel för det offentliga API:et i Salesbuildr. Den sparas som en hemlighet och visas aldrig igen.",
+        "saved": "Anslutningen har sparats. Testa den för att slå på integrationen.",
+        "savedMoved": "Anslutningen har sparats. Importen av beställningar och synkroniseringen av affärsmöjligheter åt båda hållen är avstängda för det här kontot tills du slår på dem. Testa anslutningen först.",
+        "test": "Testa anslutningen",
+        "tested": "Ansluten. AlgaPSA letar nu efter matchande poster.",
+        "disconnect": "Koppla från",
+        "disconnected": "Salesbuildr är frånkopplat.",
+        "disconnectTitle": "Vill du koppla från Salesbuildr?",
+        "disconnectMessage": "API-nyckeln och webhookens hemlighet tas bort och synkroniseringen upphör. Posterna i Salesbuildr ändras inte, och länkarna behålls om du ansluter samma konto igen."
+      },
+      "phases": {
+        "client": "Företag",
+        "contact": "Kontakter",
+        "service": "Produkter",
+        "stock": "Lager",
+        "incoming": "Läsning från Salesbuildr",
+        "opportunity": "Affärsmöjligheter",
+        "report": "Återrapporterade beställningar"
+      },
+      "status": {
+        "title": "Synkroniseringsstatus",
+        "running": "En synkronisering pågår eller börjar strax.",
+        "lastRun": "Senaste körning {{time}}: {{result}}",
+        "never": "Ingen synkronisering har körts ännu.",
+        "syncNow": "Synkronisera nu",
+        "queued": "Synkroniseringen börjar strax.",
+        "partialHelp": "Den senaste körningen avbröts i förtid, oftast på grund av Salesbuildrs gräns för antal anrop. Nästa körning fortsätter där den slutade.",
+        "states": {
+          "idle": "inte startad",
+          "running": "pågår",
+          "completed": "slutförd",
+          "partial": "delvis slutförd",
+          "failed": "misslyckad"
+        },
+        "outcomes": {
+          "ok": "Slutfört",
+          "partial": "Delvis slutfört",
+          "failed": "Misslyckades",
+          "skipped": "Inte körd"
+        },
+        "columns": {
+          "type": "Typ",
+          "result": "Resultat",
+          "checked": "Kontrollerade",
+          "sent": "Skickade",
+          "attention": "Behöver åtgärdas",
+          "finished": "Klar",
+          "conflicts": "Konflikter"
+        },
+        "opportunitiesToReview": "Affärsmöjligheter att granska: {{opportunities}}. Du kan bestämma i mappningen nedan.",
+        "opportunitiesStuck": "Affärsmöjligheter från Salesbuildr som AlgaPSA inte kunde spara efter flera försök: {{opportunities}}."
+      },
+      "setup": {
+        "help": "Granska matchningarna nedan först. Inget skapas eller ändras i Salesbuildr förrän du slutför konfigurationen.",
+        "finish": "Slutför konfigurationen",
+        "finished": "Konfigurationen är slutförd. Den första fullständiga synkroniseringen börjar strax.",
+        "finishTitle": "Slutföra konfigurationen och börja synkronisera?",
+        "finishMessage": "AlgaPSA skapar nya poster i Salesbuildr ({{create}}) och uppdaterar dem du har länkat. Matchningar som väntar på granskning ({{review}}) skickas inte förrän du har bestämt dig."
+      },
+      "settings": {
+        "title": "Synkroniseringsinställningar",
+        "description": "Vad AlgaPSA och Salesbuildr utbyter och hur ofta.",
+        "interval": "Synkronisera var",
+        "intervalOption": "{{minutes}}:e minut",
+        "defaultCategory": "Standardkategori i Salesbuildr",
+        "defaultCategoryHelp": "Salesbuildr kräver en kategori för varje ny produkt. Läs in listan för att välja en, och om du vill en annan för varje AlgaPSA-kategori.",
+        "noCategory": "Ingen standardkategori",
+        "useDefault": "Använd standardkategorin",
+        "loadCategories": "Läs in kategorier",
+        "includeServices": "Skicka även tjänster",
+        "includeServicesHelp": "Tjänster skickas som produkter. Tjänster med fast pris markeras som månatliga.",
+        "stock": "Skicka lagernivåer",
+        "stockHelp": "För produkter med lagerhållning. Reserverat och spärrat lager räknas inte, och inte heller lager som förvaras åt en kund.",
+        "mode": "Så skickas lagret",
+        "modeTotal": "En summa för de valda platserna",
+        "modePerLocation": "Separat för varje plats",
+        "locationIdsHelp": "Salesbuildr listar inte sina platser, så fråga Salesbuildr efter ID för var och en. Platser utan ID skickas inte.",
+        "locationIdPlaceholder": "Plats-ID i Salesbuildr",
+        "save": "Spara inställningar",
+        "saved": "Inställningarna har sparats.",
+        "owner": {
+          "current": "Nya poster skapas i namnet {{name}}, som aktiverade detta.",
+          "you": "Nya poster skapas i ditt namn.",
+          "unusable": "{{name}} kan inte längre skapa dessa poster, så inget importeras. Spara inställningarna så skapas de i ditt namn.",
+          "missing": "Användaren som aktiverade detta finns inte längre, så inget importeras. Spara inställningarna så skapas nya poster i ditt namn."
+        },
+        "intake": {
+          "enabled": "Importera beställningar från Salesbuildr",
+          "enabledHelp": "När en kund beställer en offert i Salesbuildr lägger AlgaPSA till den som en accepterad offert och skapar det du väljer nedan. Beställningar som gjordes innan du aktiverade detta importeras inte.",
+          "products": "Engångsprodukter",
+          "productsSalesOrder": "Lägg till i ett utkast till försäljningsorder",
+          "productsTicket": "Lägg till som material i ett nytt ärende för varje beställning",
+          "keepOnQuote": "Behåll bara i offerten",
+          "board": "Tavla för beställningsärenden",
+          "boardPlaceholder": "Välj en tavla",
+          "recurring": "Återkommande rader",
+          "recurringContract": "Lägg till i ett avtalsutkast",
+          "win": "Markera den länkade affärsmöjligheten som vunnen",
+          "winHelp": "En beställning hittar sin affärsmöjlighet bara genom synkroniseringen åt båda hållen, och den är avstängd.",
+          "createProducts": "Skapa produkter som saknas i AlgaPSA",
+          "createProductsHelp": "När detta är av väntar en beställning med en okänd produkt tills du länkar produkten.",
+          "serviceType": "Tjänstetyp för nya produkter",
+          "serviceTypePlaceholder": "Välj en tjänstetyp"
+        },
+        "opportunities": {
+          "enabled": "Synkronisera affärsmöjligheter åt båda hållen",
+          "enabledHelp": "Stadium, utfall och belopp hålls lika på båda sidor. Namn, företag, kontakt och förväntat avslutsdatum kommer alltid från AlgaPSA.",
+          "conflictHint": "När båda sidor ändrar samma sak skrivs ingenting. Affärsmöjligheten flaggas nedan och väntar på att du väljer vilken sida som ska gälla.",
+          "create": "Skapa affärsmöjligheter i AlgaPSA som börjar i Salesbuildr",
+          "stages": "Salesbuildr-stadium för varje AlgaPSA-stadium",
+          "loadStages": "Läs in stadier",
+          "stagesHelp": "Salesbuildr har ingen lista över stadier, så de hämtas från dina affärsmöjligheter där. Välj stadierna innan du aktiverar detta, så blir det färre affärsmöjligheter att granska.",
+          "noStages": "Inga stadier hittades. Skapa en affärsmöjlighet i Salesbuildr i varje stadium du använder och läs in dem igen.",
+          "stageNotSynced": "Stadiet synkroniseras inte"
+        }
+      },
+      "records": {
+        "title": "Postmappning",
+        "description": "Hur AlgaPSA-poster är länkade till Salesbuildr. Ändringar gäller från nästa synkronisering.",
+        "counts": "Länkade: {{linked}} · Väntar på att skickas: {{pending}} · Att granska: {{review}} · Problem: {{failed}} · Undantagna: {{excluded}}",
+        "search": "Sök på namn",
+        "empty": "Inga matchande poster.",
+        "companyNumberNote": "Salesbuildr kräver ett företagsnummer och visar inte det nuvarande. När du länkar ett företag ersätts dess nummer med ett från AlgaPSA.",
+        "confirmAll": "Bekräfta alla entydiga matchningar",
+        "confirmedCount": "Bekräftade matchningar: {{confirmed}}.",
+        "saved": "Sparat. Det gäller från nästa synkronisering.",
+        "filters": {
+          "all": "Alla poster",
+          "review": "Att granska",
+          "pending": "Väntar på att skickas",
+          "linked": "Länkade",
+          "attention": "Behöver åtgärdas",
+          "excluded": "Undantagna"
+        },
+        "columns": {
+          "name": "AlgaPSA-post",
+          "match": "Salesbuildr-post",
+          "status": "Status",
+          "actions": "Åtgärder"
+        },
+        "statuses": {
+          "proposed": "Granska matchning",
+          "create": "Skapas",
+          "confirmed": "Länkas",
+          "excluded": "Undantagen",
+          "synced": "Synkroniserad",
+          "error": "Har problem",
+          "inactive": "Inaktiv i Salesbuildr",
+          "conflict": "Konflikt"
+        },
+        "actions": {
+          "confirm": "Bekräfta",
+          "create": "Skapa i Salesbuildr",
+          "separate": "Håll isär",
+          "exclude": "Undanta",
+          "include": "Ta med igen",
+          "change": "Välj en annan",
+          "retry": "Försök igen",
+          "review": "Granska"
+        },
+        "issues": {
+          "no_price": "Inget pris gäller i dag i din standardvaluta, så produkten erbjuds inte.",
+          "no_price_yet": "En beställning lade till den här produkten, och den har inget pris i din standardvaluta än. Inget skickas till Salesbuildr förrän du anger ett.",
+          "no_category": "Välj en standardkategori i Salesbuildr innan produkten kan skapas.",
+          "stage_unmapped": "Stadiet synkroniseras inte eftersom det saknar motsvarighet i inställningarna.",
+          "currency_mismatch": "Beloppen synkroniseras inte eftersom valutorna skiljer sig åt.",
+          "both_quote_driven": "Beloppen synkroniseras inte eftersom en offert styr dem på båda sidor.",
+          "remote_deleted": "Affärsmöjligheten togs bort i Salesbuildr."
+        },
+        "stockIssues": {
+          "no_cost": "Lagret skickas inte: produkten har ingen kostnad i din standardvaluta.",
+          "rejected": "Salesbuildr nekade lageruppdateringen. Ett nytt försök görs vid nästa synkronisering."
+        },
+        "dialog": {
+          "title": "Länka {{name}}",
+          "help": "Sök i Salesbuildr och välj posten som den här ska länkas till.",
+          "search": "Sök i Salesbuildr",
+          "noResults": "Inget hittades.",
+          "select": "Länka"
+        },
+        "applying": "Ditt val verkställs"
+      },
+      "errors": {
+        "not_configured": "Salesbuildr är inte konfigurerat ännu.",
+        "invalid_host": "Ange en adress som https://yourcompany.salesbuildr.com eller https://yourcompany.eu1-salesbuildr.com.",
+        "invalid_settings": "Inställningarna är inte giltiga. Kontrollera lagerplatserna, tavlan för beställningsärenden och tjänstetypen för nya produkter.",
+        "missing_api_key": "Ange API-nyckeln för Salesbuildr. En annan adress behöver en egen nyckel.",
+        "unauthorized": "Salesbuildr nekade API-nyckeln.",
+        "forbidden": "Du har inte behörighet att göra detta, eller så saknar API-nyckeln åtkomst.",
+        "not_found": "Posten finns inte längre i Salesbuildr.",
+        "rate_limited": "Salesbuildr begränsar antalet anrop. Försök igen om några minuter.",
+        "rejected": "Salesbuildr nekade posten.",
+        "unavailable": "Det gick inte att nå Salesbuildr.",
+        "address_refused": "Salesbuildr-adressen leder inte till en offentlig internetadress.",
+        "bad_response": "Salesbuildr skickade ett svar som AlgaPSA inte kunde läsa.",
+        "conflict": "Den här Salesbuildr-posten är redan länkad till en annan post.",
+        "already_running": "En synkronisering pågår fortfarande. Försök igen när den är klar.",
+        "configuration_changed": "Anslutningen ändrades under testet. Testa den igen.",
+        "inactive": "Testa anslutningen först.",
+        "tier": "Salesbuildr kräver Pro-planen.",
+        "cancelled": "Begäran avbröts.",
+        "internal": "Något gick fel. Försök igen."
+      },
+      "webhook": {
+        "title": "Webhook",
+        "description": "Salesbuildr kan meddela AlgaPSA direkt om beställningar och affärsmöjligheter. Utan webhooken kommer de med nästa schemalagda synkronisering.",
+        "enable": "Konfigurera webhook",
+        "refused": "En leverans med fel hemlighet nekades ({{time}}). Kontrollera rubrikens värde i Salesbuildr.",
+        "received": "Senaste leverans {{time}}: {{event}}",
+        "waiting": "Väntar på den första leveransen från Salesbuildr.",
+        "help": "Lägg till en webhook i Salesbuildr med den här adressen och de här händelserna, och sedan en egen rubrik med namnet och hemligheten nedan.",
+        "url": "Webhookens adress",
+        "events": "Händelser",
+        "header": "Rubrikens namn",
+        "secret": "Rubrikens värde (hemlighet)",
+        "copy": "Kopiera",
+        "copied": "Kopierat",
+        "copyField": "Kopiera: {{field}}",
+        "showSecret": "Visa hemlighet",
+        "replaceSecret": "Byt ut hemlighet",
+        "replaceTitle": "Byta ut webhookens hemlighet?",
+        "replaceMessage": "Leveranser nekas tills du anger den nya hemligheten i Salesbuildr. Den schemalagda synkroniseringen hittar fortfarande beställningar."
+      },
+      "orders": {
+        "title": "Beställningar från Salesbuildr",
+        "description": "Vad varje beställd offert blev.",
+        "counts": "Importerade: {{imported}} · Väntar: {{waiting}} · Behöver åtgärdas: {{attention}}",
+        "lastImported": "Senast importerad: {{order}} ({{time}})",
+        "attentionOnly": "Bara beställningar som behöver åtgärdas",
+        "empty": "Inga beställningar än.",
+        "notWaiting": "Beställningen importeras redan eller har importerats. Läs in sidan igen för att se dess status.",
+        "retry": "Försök igen",
+        "ignore": "Ignorera",
+        "importAnyway": "Importera ändå",
+        "triedAgain": "Ett nytt försök görs vid nästa synkronisering.",
+        "columns": {
+          "order": "Beställning",
+          "received": "Mottagen",
+          "status": "Status",
+          "actions": "Åtgärder"
+        },
+        "statuses": {
+          "pending_fetch": "Väntar på läsning",
+          "pending_apply": "Väntar på import",
+          "imported": "Importerad",
+          "attention": "Behöver åtgärdas",
+          "failed": "Misslyckades",
+          "ignored": "Ignorerad"
+        },
+        "result": {
+          "quote": "Offert {{number}}",
+          "contract": "Avtal",
+          "salesOrder": "Försäljningsorder {{number}}",
+          "ticket": "Ärende {{number}}",
+          "opportunity": "Affärsmöjlighet",
+          "openLines": "Rader som bara finns i offerten: {{lines}}."
+        },
+        "steps": {
+          "contract": "Avtalet skapades inte.",
+          "products": "Produkterna lades inte till.",
+          "opportunity": "Affärsmöjligheten markerades inte som vunnen."
+        },
+        "stepCodes": {
+          "quote_changed": "Offerten har ändrats eller tagits bort i AlgaPSA.",
+          "frequency_not_allowed": "En återkommande rad har en annan faktureringsfrekvens än kunden.",
+          "already_invoiced": "Offerten finns redan på en faktura.",
+          "already_on_sales_order": "Produkterna finns redan på en försäljningsorder.",
+          "lines_refused": "De behöver ett serienummer, är slut i lager eller kan inte användas som material. Lägg till dem i ärendet själv.",
+          "opportunity_missing": "Den har tagits bort i AlgaPSA.",
+          "opportunity_closed": "Den var redan stängd i AlgaPSA.",
+          "close_gate_refused": "En kontroll av vunna affärsmöjligheter avvisade det.",
+          "failed": "Något gick fel.",
+          "not_attempted": "Ett tidigare steg misslyckades."
+        },
+        "codes": {
+          "unknown_company": "Företaget är inte länkat till en kund. Länka det i mappningen nedan och försök igen.",
+          "unknown_product": "En produkt är inte länkad. Länka den i mappningen nedan eller tillåt nya produkter och försök igen.",
+          "fractional_quantity": "Ett antal är inte ett heltal.",
+          "invalid_price": "Ett pris saknas eller kan inte läsas.",
+          "unknown_term": "Importen av beställningar stöder inte den här faktureringsperioden.",
+          "recurring_free_text": "En återkommande rad saknar produkt. Ge den en produkt i Salesbuildr och försök igen.",
+          "no_lines": "Offerten har inga rader.",
+          "no_acting_user": "Användaren som aktiverade importen av beställningar kan inte längre skapa poster. Spara inställningarna för att ta över och försök igen.",
+          "ambiguous_product": "En produkt passar mer än en produkt i AlgaPSA. Länka den i mappningen nedan och försök igen.",
+          "unsupported_currency": "AlgaPSA stöder inte offertens valuta.",
+          "currency_conflict": "Affärsmöjligheten har redan en accepterad offert i en annan valuta.",
+          "settings_outdated": "Ärendetavlan eller tjänstetypen som valts i inställningarna kan inte längre användas. Välj en annan och försök igen.",
+          "quote_deleted": "Offerten som importerades för den här beställningen har tagits bort i AlgaPSA.",
+          "forbidden": "Användaren som aktiverade importen av beställningar saknar en behörighet som den här beställningen kräver. Beroende på inställningarna kan det vara behörighet att skapa offerter, ärenden eller produkter, eller att ändra affärsmöjligheter. En administratör som har behörigheterna kan spara inställningarna för att ta över och sedan försöka igen.",
+          "refused": "AlgaPSA kunde inte ta emot offerten.",
+          "fetch_failed": "Offerten kunde inte läsas från Salesbuildr.",
+          "internal": "Något gick fel.",
+          "total_mismatch": "Summorna i Salesbuildr och AlgaPSA skiljer sig åt. Kontrollera offerten.",
+          "contact_not_linked": "Kontakten är inte länkad och saknas därför i offerten.",
+          "opportunity_not_linked": "Affärsmöjligheten är inte länkad och saknas därför i offerten. Affärsmöjligheter länkas genom synkroniseringen åt båda hållen.",
+          "content_changed": "Offerten ändrades i Salesbuildr efter importen."
+        }
+      },
+      "conflict": {
+        "title": "Granska {{name}}",
+        "loading": "Läser in båda sidor...",
+        "asOf": "Salesbuildr-värden från {{time}}",
+        "gone": "Den här affärsmöjligheten behöver inte längre något beslut.",
+        "saved": "Sparat. Ditt val verkställs.",
+        "apply": "Verkställ",
+        "applyHelp": "Ditt val verkställs av en synkronisering som startar direkt. I AlgaPSA registreras ändringen i ditt namn.",
+        "amounts": "{{monthly}} per månad, {{onetime}} engångsbelopp",
+        "noStage": "Inget stadium",
+        "nothingToDecide": "Inget att bestämma här.",
+        "lossReasonPlaceholder": "Välj en orsak",
+        "items": {
+          "progress": "Stadium och utfall",
+          "value": "Belopp"
+        },
+        "keep": {
+          "alga": "Behåll AlgaPSA",
+          "salesbuildr": "Behåll Salesbuildr",
+          "leave": "Lämna båda som de är"
+        },
+        "again": {
+          "alga": "Skicka AlgaPSA-värdet igen",
+          "salesbuildr": "Använd Salesbuildr-värdet igen"
+        },
+        "codes": {
+          "alga_closed": "AlgaPSA kan inte öppna en stängd affärsmöjlighet igen.",
+          "remote_closed": "AlgaPSA kan inte öppna en affärsmöjlighet igen i Salesbuildr. Öppna den där.",
+          "remote_refused": "Salesbuildr godtog inte AlgaPSA-värdet.",
+          "close_gate": "AlgaPSA kunde inte markera affärsmöjligheten som vunnen.",
+          "changed_again": "Affärsmöjligheten har ändrats sedan den visades eller avgjordes. Kontrollera värdena och välj igen."
+        }
+      },
+      "closeRefusals": {
+        "open_commitments_one": "Hantera eller avböj först {{count}} öppet åtagande för affärsmöjligheten.",
+        "open_commitments_other": "Hantera eller avböj först {{count}} öppna åtaganden för affärsmöjligheten."
+      },
+      "adopted": {
+        "title": "Affärsmöjlighet från Salesbuildr",
+        "nextAction": "Granska affärsmöjligheten från Salesbuildr"
       }
     }
   },

@@ -710,7 +710,8 @@
       "closing": "Saldo końcowe",
       "currencyHeading": "Waluta",
       "noClients": "Brak klientów z saldami przedpłat w tym miesiącu.",
-      "tenantTotal": "Suma dla tenanta"
+      "tenantTotal": "Suma dla tenanta",
+      "sectionLabel": "Zestawienie zmian w {{currency}}"
     },
     "detail": {
       "credits": "Salda kredytów",
@@ -750,7 +751,11 @@
       "client": "Klient",
       "currency": "Waluta"
     },
-    "month": "Miesiąc"
+    "month": "Miesiąc",
+    "printColumns": {
+      "credits": "Kredyty: {{column}}",
+      "hours": "Godziny: {{column}}"
+    }
   },
   "errors": {
     "report": {

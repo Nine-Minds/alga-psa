@@ -24,6 +24,7 @@ import {
   migrationEntityLabel,
   migrationDiagnosticMessage,
   migrationDisplayErrorMessage,
+  migrationUploadErrorCopy,
   type MigrationDisplayError,
 } from './migrationUi';
 
@@ -113,7 +114,11 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
     setIsExecuting(true);
     setActionError(null);
     try {
-      await executeMigrationJob(details.migrationJobId);
+      const started = await executeMigrationJob(details.migrationJobId);
+      if ('error' in started) {
+        setActionError(migrationUploadErrorCopy(started.error));
+        return;
+      }
       await onStateChanged();
     } catch (error) {
       setActionError({ error, key: 'importExport.migration.preflight.errors.startMigration', defaultValue: 'Failed to start the migration.' });
@@ -287,6 +292,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.toCreate', { defaultValue: 'To create' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.matched', { defaultValue: 'Matched' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.toSkip', { defaultValue: 'To skip' })}</TableHead>
+                    <TableHead className="text-right">{t('importExport.migration.preflight.columns.carried', { defaultValue: 'Carried, not created' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.conflicts', { defaultValue: 'Conflicts' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.blocked', { defaultValue: 'Blocked' })}</TableHead>
                   </TableRow>
@@ -294,7 +300,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
                 <TableBody>
                   {report.plan.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="py-6 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={8} className="py-6 text-center text-sm text-muted-foreground">
                         {t('importExport.migration.preflight.noStagedRecords', { defaultValue: 'The package staged no records.' })}
                       </TableCell>
                     </TableRow>
@@ -311,6 +317,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
                           <TableCell className="text-right">{entityPlan.toCreate}</TableCell>
                           <TableCell className="text-right">{matchedCount}</TableCell>
                           <TableCell className="text-right">{entityPlan.toSkipIdentityMapped}</TableCell>
+                          <TableCell className="text-right">{entityPlan.carriedNotApplied ?? 0}</TableCell>
                           <TableCell
                             className={`text-right ${conflictCount > 0 ? 'font-medium text-destructive' : ''}`}
                           >

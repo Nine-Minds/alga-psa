@@ -54,6 +54,8 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: CONTRACT_CADENCE_REPLENISHMENT_JOB_NAME, cron: '0 4 * * *' },
 
   { jobName: 'recover-file-uploads', cron: '*/5 * * * *' },
+  // Tenant data exports expire 7 days after they complete; the sweep deletes the bytes.
+  { jobName: 'tenant-export-retention', cron: '45 2 * * *' },
   // Resumable document uploads past their expiry: marks them expired and aborts the provider write session.
   { jobName: 'expire-document-upload-sessions', cron: '*/15 * * * *' },
   // Co-managed upload/transfer cleanup. Capability-gated in the fan-out (inert for tenants
@@ -64,6 +66,7 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'create-client-contract-line-cycles', cron: '0 0 * * *' },
   { jobName: 'project-date-readiness', cron: '15 0 * * *' },
   { jobName: 'create-next-time-periods', cron: '30 0 * * *' },
+  { jobName: 'cleanup-expired-webhook-subscriptions', cron: '45 2 * * *' },
   { jobName: 'hudu-auto-sync', cron: '0 2 * * *' },
   { jobName: 'opportunity-generators', cron: '0 6 * * *' },
   { jobName: 'opportunity-discipline', cron: '0 7 * * *' },
@@ -106,3 +109,5 @@ export const LEGACY_PER_TENANT_SCHEDULE_PREFIXES: ReadonlyArray<string> = [
   'recover-comment-publications:',
   'date-trigger-scan:',
 ];
+
+export const LEGACY_MAINTENANCE_TRACKER_RETIREMENT_REASON = 'legacy-temporal-maintenance-schedule-retired';

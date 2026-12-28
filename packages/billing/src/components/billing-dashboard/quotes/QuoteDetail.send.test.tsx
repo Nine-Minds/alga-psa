@@ -8,6 +8,7 @@ const sharedDialogProps = vi.hoisted(() => ({ current: null as Record<string, un
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -161,7 +162,7 @@ describe('QuoteDetail send dialog', () => {
   it('opens the shared dialog with the loaded quote client and forwards its payload to sendQuote', async () => {
     render(<QuoteDetail quoteId="quote-1" onBack={vi.fn()} onEdit={vi.fn()} />);
 
-    fireEvent.click(await screen.findByText('Send to Client'));
+    fireEvent.click(await screen.findByText('Send to client'));
 
     await waitFor(() => expect(sharedDialogProps.current).not.toBeNull());
     expect(sharedDialogProps.current).toMatchObject({

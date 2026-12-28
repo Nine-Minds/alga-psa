@@ -312,7 +312,7 @@ const HuduCompanyMappingManager: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Building2 className="h-5 w-5" />
-            {t('integrations.hudu.mapping.title', { defaultValue: 'Company Mappings' })}
+            {t('integrations.hudu.mapping.title', { defaultValue: 'Company mappings' })}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -331,7 +331,7 @@ const HuduCompanyMappingManager: React.FC = () => {
           <div>
             <CardTitle className="flex items-center gap-2">
               <Building2 className="h-5 w-5" />
-              {t('integrations.hudu.mapping.title', { defaultValue: 'Company Mappings' })}
+              {t('integrations.hudu.mapping.title', { defaultValue: 'Company mappings' })}
             </CardTitle>
             <CardDescription>
               {t('integrations.hudu.mapping.description', {
@@ -354,7 +354,7 @@ const HuduCompanyMappingManager: React.FC = () => {
             ) : (
               <>
                 <RefreshCw className="mr-2 h-4 w-4" />
-                {t('integrations.hudu.mapping.buttons.refresh', { defaultValue: 'Refresh Companies' })}
+                {t('integrations.hudu.mapping.buttons.refresh', { defaultValue: 'Refresh companies' })}
               </>
             )}
           </Button>
@@ -400,7 +400,7 @@ const HuduCompanyMappingManager: React.FC = () => {
             </p>
             <p className="text-xs text-muted-foreground">
               {t('integrations.hudu.mapping.empty.hint', {
-                defaultValue: 'Click "Refresh Companies" to fetch companies from Hudu.',
+                defaultValue: 'Click "Refresh companies" to fetch companies from Hudu.',
               })}
             </p>
           </div>
@@ -410,10 +410,10 @@ const HuduCompanyMappingManager: React.FC = () => {
               <thead>
                 <tr className="border-b bg-muted/50">
                   <th className="px-4 py-3 text-left text-sm font-medium">
-                    {t('integrations.hudu.mapping.table.huduCompany', { defaultValue: 'Hudu Company' })}
+                    {t('integrations.hudu.mapping.table.huduCompany', { defaultValue: 'Hudu company' })}
                   </th>
                   <th className="px-4 py-3 text-left text-sm font-medium">
-                    {t('integrations.hudu.mapping.table.algaClient', { defaultValue: 'AlgaPSA Client' })}
+                    {t('integrations.hudu.mapping.table.algaClient', { defaultValue: 'AlgaPSA client' })}
                   </th>
                   <th className="px-4 py-3 text-center text-sm font-medium w-28">
                     {t('integrations.hudu.mapping.table.status', { defaultValue: 'Status' })}
@@ -565,7 +565,7 @@ const HuduCompanyMappingManager: React.FC = () => {
               {isSaving ? (
                 <>
                   <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                  {t('integrations.hudu.mapping.buttons.saving', { defaultValue: 'Saving...' })}
+                  {t('common:actions.saving')}
                 </>
               ) : (
                 <>

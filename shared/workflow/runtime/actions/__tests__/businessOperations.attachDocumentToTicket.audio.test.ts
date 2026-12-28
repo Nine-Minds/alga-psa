@@ -16,6 +16,10 @@ const insertedAssociations: any[] = [];
 function makeBuilder(table: string) {
   const builder: any = {
     where: vi.fn().mockReturnThis(),
+    whereIn: vi.fn().mockReturnThis(),
+    whereNotNull: vi.fn().mockReturnThis(),
+    // The export-artifact check lists rows; this file is an ordinary upload.
+    select: vi.fn(async () => []),
     first: vi.fn(async () => {
       if (table === 'tickets') return { ticket_id: '22222222-2222-4222-8222-222222222222' };
       if (table === 'external_files') return { ...fileRow };
@@ -34,6 +38,7 @@ function makeBuilder(table: string) {
 
 const fakeKnex: any = {
   table: (name: string) => makeBuilder(name),
+  schema: { hasColumn: async () => true },
 };
 
 vi.mock('@alga-psa/db', () => ({

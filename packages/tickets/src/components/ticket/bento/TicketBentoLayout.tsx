@@ -53,12 +53,14 @@ import { BentoTile, BentoTileAddButton, BentoTileEmpty, BentoTileEmptyScope, Ben
 import { BentoBoard, type BentoBoardTile } from '@alga-psa/ui/components/bento/BentoBoard';
 import { BentoHero } from './BentoHero';
 import { BentoTimelineTile } from './BentoTimelineTile';
+import { TicketConversationNavigator } from '../TicketConversationNavigator';
 import { SlaClocksTile } from './SlaClocksTile';
 import { ScheduledWorkTile, AppointmentRequestsTile, CallsEmailsTile, BillingSummary } from './dataTiles';
 import { TimeLoggedSummary } from './TimeLoggedSummary';
 import { useTeamAvatarUrl } from './useTeamAvatarUrl';
 import { resolveTicketCallPhoneWithSource } from './ticketCallPhone';
 import { formatTicketLocationDisplay } from '../../../lib/formatTicketLocation';
+import { TicketContactGroupField } from '../TicketContactGroupField';
 import type { TicketSlaFields } from './slaClocks';
 import type { TicketLiveConflictState } from '../ticketLiveFields';
 import type { TicketNotificationSuppressionValue } from '../TicketNotificationSuppressionControl';
@@ -225,6 +227,8 @@ export interface TicketBentoLayoutProps {
   onChangeClient?: (clientId: string) => void;
   /** Saves the ticket's location. Enables the inline location picker on the tile. */
   onChangeLocation?: (locationId: string | null) => void;
+  /** Saves the ticket's contact group. The field renders itself away while the client has none. */
+  onChangeContactGroup?: (contactGroupId: string | null) => void;
   /**
    * Saves the ticket's billing profile. The picker renders itself away while
    * the client holds a single profile (decision D6), so wiring this is safe on
@@ -311,7 +315,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   // Screen-declared frozen fields only: live-collaboration conflicts reach BentoHero (liveFrozenFields), never these gates.
   const frozenFieldSet = React.useMemo(() => new Set(resolveTicketFrozenFields(dataSource.screen)), [dataSource.screen]);
   const { getUserAvatarUrlsBatchAction, getTeamAvatarUrlsBatchAction } = dataSource.avatars;
-  const { getClientBillingProfiles, searchClientsForPicker } = dataSource.people;
+  const { getClientBillingProfiles, listTicketContactGroupOptions, searchClientsForPicker } = dataSource.people;
   const loadClientBillingProfiles = (clientId: string) => getClientBillingProfiles(clientId);
   const ticketId = ticket.ticket_id ?? '';
   // Guards against re-entrant add/remove churn on rapid multi-select changes.
@@ -331,7 +335,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
     [props.locations],
   );
   const ticketLocation = React.useMemo(() => {
-    const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed Location');
+    const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed location');
     if (selectedLocation) {
       return formatTicketLocationDisplay(selectedLocation, unnamedLocationLabel);
     }
@@ -345,7 +349,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   const [locationPickerOpen, setLocationPickerOpen] = React.useState(false);
   const [selectedLocationId, setSelectedLocationId] = React.useState<string | null>(null);
   const locationOptions = React.useMemo(() => {
-    const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed Location');
+    const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed location');
     const defaultSuffix = t('properties.defaultSuffix', '(Default)');
     return [
       { value: NO_LOCATION_VALUE, label: t('properties.noSpecificLocation', 'No specific location') },
@@ -494,8 +498,8 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
       </>) : null}
 
       {showBilling ? (
-        <div className="mt-3 pt-3 border-t border-[rgb(var(--color-border-100))]">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-1.5">
+        <div className={showTime ? 'mt-line pt-line border-t border-[rgb(var(--color-border-100))]' : ''}>
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-fact">
             {t('bento.tiles.billing', 'Billing')}
           </h4>
           <Suspense fallback={<div id={`${id}-billing-loading`} className="animate-pulse bg-[rgb(var(--color-border-100))] h-8 rounded-md" />}>
@@ -528,7 +532,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
       title={t('bento.tiles.team', 'Team')}
       icon={<Users className="h-4 w-4" />}
     >
-      <div className="space-y-2 mb-3">
+      <div className="space-y-2">
         {ticket.assigned_team_id && props.team ? (
           <div className="flex items-center gap-2 text-sm" {...withDataAutomationId({ id: `${id}-team-assigned` })}>
             <TeamAvatar
@@ -683,13 +687,13 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                     setContactEditOpen(false);
                   }}
                 >
-                  {t('bento.tiles.save', 'Save')}
+                  {t('common:actions.save')}
                 </Button>
               </div>
             </div>
           </div>
         ) : props.contactInfo || props.client ? (
-          <div className="space-y-1.5 text-sm">
+          <div className="space-y-fact text-sm">
             {props.contactInfo ? (
               <div className="flex items-center gap-2 min-w-0 font-medium">
                 <EntityChip
@@ -751,11 +755,23 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 />
               </div>
             ) : null}
+            {props.onChangeContactGroup ? (
+              <TicketContactGroupField
+                id={`${id}-contact-group`}
+                clientId={ticket.client_id}
+                boardId={ticket.board_id}
+                value={ticket.contact_group_id}
+                valueName={ticket.contact_group_name}
+                onChange={props.onChangeContactGroup}
+                loadOptions={listTicketContactGroupOptions}
+                disabled={screenReadOnly || frozenFieldSet.has('contact_group_id')}
+              />
+            ) : null}
             {props.client ? (
-              <div className="pt-1 border-t border-[rgb(var(--color-border-100))]">
+              <div className="!mt-line pt-line border-t border-[rgb(var(--color-border-100))]">
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-[rgb(var(--color-text-400))]">{t('bento.tiles.client', 'Client')}</span>{' '}
-                  <span className="min-w-0 font-medium">
+                  <span className="flex min-w-0 font-medium">
                     <EntityChip
                       kind="client"
                       id={props.client.client_id}
@@ -822,7 +838,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                           setClientPickerOpen(false);
                         }}
                       >
-                        {t('bento.tiles.save', 'Save')}
+                        {t('common:actions.save')}
                       </Button>
                     </div>
                   </div>
@@ -833,7 +849,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 layout has always shown, and both decide where the work is done
                 and who is charged for it, so the grid layout shows them too. */}
             {props.client ? (
-              <div className="pt-1 border-t border-[rgb(var(--color-border-100))] space-y-1.5">
+              <div className="!mt-line pt-line border-t border-[rgb(var(--color-border-100))] space-y-fact">
                 <div className="flex items-start gap-2">
                   <span className="text-xs text-[rgb(var(--color-text-400))] shrink-0">
                     {t('properties.location', 'Location')}
@@ -893,7 +909,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                           setLocationPickerOpen(false);
                         }}
                       >
-                        {t('bento.tiles.save', 'Save')}
+                        {t('common:actions.save')}
                       </Button>
                     </div>
                   </div>
@@ -1094,7 +1110,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
     // match the compact bento tiles.
     <ContentCardVariantProvider variant="bento">
     <div id={id} className="min-w-0">
-      <div className="mb-4">
+      <div className="mb-block">
         <BentoHero
           id={`${id}-hero`}
           titleRef={props.titleRef}
@@ -1176,6 +1192,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               />
             }
           >
+          <TicketConversationNavigator id={`${id}-conversation-navigator`} ticketId={ticketId} readOnly={screenReadOnly}>
           <BentoTimelineTile
             id={`${id}-timeline-tile`}
             ticketId={ticketId}
@@ -1216,6 +1233,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             allowEmailRecipients
             clientId={ticket.client_id ?? null}
           />
+          </TicketConversationNavigator>
           </Suspense>
         }
       />

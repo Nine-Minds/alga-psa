@@ -1,0 +1,40 @@
+/* One width for the short controls of a setting group: dropdowns, pickers, dates, numbers.
+   It is set here and nowhere else, so a screen gives such a control no width of its own.
+   Unlayered, and so stronger than a width class on the control. */
+
+/* A dropdown is wider than the one width only when its chosen text is, so no language is cut.
+   Aligned to the top: on the text baseline a picture in it adds a gap below, which lifts it in a row. */
+[data-settings-group]
+  :is(button[role='combobox'], button[aria-haspopup='listbox'], button[data-automation-type='user-picker']) {
+  width: fit-content;
+  min-width: min(100%, var(--ui-short-control-width));
+  max-width: 100%;
+  vertical-align: top;
+}
+/* A short text field keeps the width of its class, but a narrow group shrinks it. */
+[data-settings-group] .w-short-control {
+  max-width: 100%;
+}
+[data-settings-group] [data-settings-row] > :has(.w-short-control) {
+  min-width: 0;
+}
+[data-settings-group] :is(input[type='number'], .dtf-fields) {
+  max-width: var(--ui-short-control-width);
+}
+
+/* In a row of a group a dropdown is as wide as its text, so its neighbours stay on the line.
+   The minimum keeps short values, such as High and Low, at one width. */
+[data-settings-group] [data-settings-row]
+  > :has(button[role='combobox'], button[aria-haspopup='listbox'], button[data-automation-type='user-picker']) {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 8rem;
+  max-width: 100%;
+}
+
+/* A second subject has a line above it. Directly at the top of a group there is nothing to divide;
+   first inside a wrapper is not first in the group, so only a direct child counts. */
+[data-settings-group] > [data-settings-part]:first-child {
+  border-top-width: 0;
+  padding-top: 0;
+}

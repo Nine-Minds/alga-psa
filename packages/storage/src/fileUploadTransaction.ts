@@ -46,10 +46,13 @@ export function deferFileUploadEvents(fileId: string, publish: () => Promise<voi
 export async function withFileUploadTransaction<T>(
   knex: Knex,
   tenant: string,
-  run: (trx: Knex.Transaction) => Promise<{ value: T; fileIds: string[] }>
+  run: (trx: Knex.Transaction) => Promise<{ value: T; fileIds: string[] }>,
+  // The apply worker pins one session. Register object ownership durably on
+  // the application pool while the protected mutation holds that session.
+  registry: Knex = knex,
 ): Promise<T> {
   const sessionId = randomUUID();
-  const scope: UploadScope = { knex, tenant, sessionId, effects: [] };
+  const scope: UploadScope = { knex: registry, tenant, sessionId, effects: [] };
   let retainedFiles = new Set<string>();
   const sessions = () => tenantDb(knex, tenant).table('file_upload_sessions').where({ session_id: sessionId });
   await tenantDb(knex, tenant)

@@ -90,6 +90,13 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'marketplace_external_identities',
   'marketplace_sources',
   'marketplace_connections',
+  'algapay_adjustment_effects',
+  'algapay_adjustment_attempts',
+  'algapay_adjustment_component_allocations',
+  'algapay_refund_credit_origins',
+  'algapay_adjustment_legs',
+  'algapay_adjustment_components',
+  'algapay_adjustments',
   'algapay_reconciliation_discrepancies',
   'algapay_disputes',
   'algapay_payouts',
@@ -107,6 +114,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'algapay_merchant_mappings',
   'algapay_connections',
   'email_sender_routes',
+  'email_conversation_correspondents',
+  'email_conversation_channels',
   'email_sender_addresses',
   // rma_cases has a NO ACTION FK to asset_custody (rma_cases_custody_fk) plus FKs to clients/assets/
   // stock_units/tickets deleted later, so rma_events (FK to rma_cases) then rma_cases precede asset_custody.
@@ -264,6 +273,12 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'email_reply_tokens',
   'comments',
   'comment_threads',
+  'conversation_ai_runs',
+  'conversation_drafts',
+  'conversation_message_publications',
+  'conversation_message_events',
+  'conversation_participants',
+  'conversations',
   'gmail_processed_history',
   'email_processed_attachments',
   'email_processed_messages',
@@ -326,6 +341,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'ticket_watchers',
   'document_fetch_hosts',
   'client_portal_visibility_group_boards',
+  'client_portal_visibility_group_contacts',
   'client_portal_notice_dismissals',
   'client_portal_notice_targets',
   'client_portal_notices',
@@ -340,6 +356,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'migration_staged_attachments',
   'migration_jobs',
   'migration_source_connections',
+  'tenant_export_downloads',
+  'tenant_export_jobs',
   'job_details',
   'jobs',
   'audit_logs',
@@ -526,6 +544,9 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'client_name_aliases',
   'tenant_companies',
   'entra_contact_reconciliation_queue',
+  'entra_legacy_co_managed_seat_reviews',
+  'entra_transition_pending_effects',
+  'entra_contact_link_transitions',
   'entra_contact_links',
   'entra_managed_tenant_user_filters',
   'entra_client_tenant_mappings',
@@ -535,6 +556,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'entra_partner_connections',
   'entra_sync_settings',
   'hudu_integrations',
+  'salesbuildr_inbound_records',
+  'salesbuildr_integrations',
   'provider_disconnect_records',
   'project_billing_schedule_entries',
   'project_billing_cap_usage',
@@ -700,6 +723,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'user_invitations',
   'client_portal_user_billing_profiles',
   'billing_profile_contacts',
+  'client_invoice_copy_recipients',
   'client_billing_profiles',
   'client_merges',
   'client_tax_id_migration_conflicts',
@@ -1705,6 +1729,17 @@ async function breakCircularDependencies(
 ): Promise<void> {
   log.info('Breaking circular dependencies for tenant', { tenantId });
   const tenantScopedDb = tenantDb(knex, tenantId);
+
+  // Credit documents refer to a leg through its origin. The adjustment in
+  // turn refers to its source invoice. Clear only the provenance edge during
+  // whole-tenant deletion so origins can be deleted before their legs.
+  for (const table of ['invoices', 'transactions', 'credit_tracking']) {
+    if (await knex.schema.hasColumn(table, 'refund_origin_leg_id')) {
+      await tenantScopedDb.table(table)
+        .whereNotNull('refund_origin_leg_id')
+        .update({ refund_origin_leg_id: null });
+    }
+  }
 
   // Step 1: NULL out account_manager_id in clients to break clients → users dependency
   try {

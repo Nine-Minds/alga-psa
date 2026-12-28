@@ -12,6 +12,7 @@ const isEE = process.env.EDITION !== 'ce' && process.env.NEXT_PUBLIC_EDITION !==
 const nextConfig = {
   // Transpile shared product packages used by EE server
   transpilePackages: [
+    ...(isEE ? ['@alga-psa/ee-email-conversations'] : []),
     '@product/extensions',
     '@product/extensions-pages',
     '@alga-psa/event-schemas',

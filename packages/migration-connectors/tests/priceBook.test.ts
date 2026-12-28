@@ -93,26 +93,26 @@ describe('price book conversion', () => {
     const { result, products, services, prices } = await convert(
       [
         'Item ref,Type,SKU,Name,Price',
-        ',,P-1,Widget,10.00', // row 1: product (has a SKU)
-        ',,,Onboarding,200.00', // row 2: service
-        'abc-123,,,,15.00', // row 3: ref only -> price only
-        ',,,,9.99', // row 4: nothing identifies it
-        ',service,S-9,Hosting,5.00', // row 5: explicit service with sku
-        ',,P-2,Gadget,', // row 6: item only
+        ',,P-1,Widget,10.00', // row 2: product (has a SKU)
+        ',,,Onboarding,200.00', // row 3: service
+        'abc-123,,,,15.00', // row 4: ref only -> price only
+        ',,,,9.99', // row 5: nothing identifies it
+        ',service,S-9,Hosting,5.00', // row 6: explicit service with sku
+        ',,P-2,Gadget,', // row 7: item only
       ].join('\n') + '\n',
       'USD'
     );
     expect(result.valid).toBe(true);
-    expect(products.map((r) => r.source_record_id).sort()).toEqual(['row-1', 'row-6']);
-    expect(services.map((r) => r.source_record_id).sort()).toEqual(['row-2', 'row-5']);
-    expect(prices.map((r) => r.source_record_id).sort()).toEqual(['row-1-DEFAULT', 'row-2-DEFAULT', 'row-3-DEFAULT', 'row-4-DEFAULT', 'row-5-DEFAULT', 'row-6-NO_PRICE']);
+    expect(products.map((r) => r.source_record_id).sort()).toEqual(['row-2', 'row-7']);
+    expect(services.map((r) => r.source_record_id).sort()).toEqual(['row-3', 'row-6']);
+    expect(prices.map((r) => r.source_record_id).sort()).toEqual(['row-2-DEFAULT', 'row-3-DEFAULT', 'row-4-DEFAULT', 'row-5-DEFAULT', 'row-6-DEFAULT', 'row-7-NO_PRICE']);
     const byId = Object.fromEntries(prices.map((r) => [r.source_record_id as string, r]));
-    expect(byId['row-1-DEFAULT']).toMatchObject({ product_package_record_id: 'products-row-1', item_kind: 'product', rate_minor: 1000, currency: 'USD' });
-    expect(byId['row-2-DEFAULT']).toMatchObject({ service_package_record_id: 'services-row-2', item_kind: 'service', rate_minor: 20000 });
+    expect(byId['row-2-DEFAULT']).toMatchObject({ product_package_record_id: 'products-row-2', item_kind: 'product', rate_minor: 1000, currency: 'USD' });
+    expect(byId['row-3-DEFAULT']).toMatchObject({ service_package_record_id: 'services-row-3', item_kind: 'service', rate_minor: 20000 });
     // A ref row carries only the ref: no item record is created for it.
-    expect(byId['row-3-DEFAULT']).toMatchObject({ item_ref: 'abc-123', product_package_record_id: null, service_package_record_id: null, rate_minor: 1500 });
-    expect(byId['row-4-DEFAULT']).toMatchObject({ item_ref: null, sku: null, name: null, rate_minor: 999 });
-    expect(ext(byId['row-4-DEFAULT'])).toBeNull();
+    expect(byId['row-4-DEFAULT']).toMatchObject({ item_ref: 'abc-123', product_package_record_id: null, service_package_record_id: null, rate_minor: 1500 });
+    expect(byId['row-5-DEFAULT']).toMatchObject({ item_ref: null, sku: null, name: null, rate_minor: 999 });
+    expect(ext(byId['row-5-DEFAULT'])).toBeNull();
     // Items carry no price.
     expect(products[0].price_minor ?? null).toBeNull();
   });
@@ -121,8 +121,8 @@ describe('price book conversion', () => {
     const { result, prices } = await convert('SKU,Name,Price USD,Price CAD\nA1,Widget,10.00,13.50\n');
     expect(result.valid).toBe(true);
     expect(prices.map((r) => [r.source_record_id, r.currency, r.rate_minor]).sort()).toEqual([
-      ['row-1-CAD', 'CAD', 1350],
-      ['row-1-USD', 'USD', 1000],
+      ['row-2-CAD', 'CAD', 1350],
+      ['row-2-USD', 'USD', 1000],
     ]);
   });
 
@@ -133,8 +133,8 @@ describe('price book conversion', () => {
       { SKU: 'sku', Name: 'name', Offer: 'price:CAD', 'Street Price': 'price:CAD' },
     );
     expect(prices.map((row) => [row.source_record_id, row.currency, row.rate_minor]).sort()).toEqual([
-      ['row-1-CAD-1', 'CAD', 1000],
-      ['row-1-CAD-2', 'CAD', 1200],
+      ['row-2-CAD-1', 'CAD', 1000],
+      ['row-2-CAD-2', 'CAD', 1200],
     ]);
     expect(result.diagnostics.find((diagnostic) => diagnostic.code === 'CSV_CONFLICTING_PRICE_COLUMNS')?.message)
       .toContain('10.00 / 12.00');
@@ -143,10 +143,10 @@ describe('price book conversion', () => {
   it('keeps competing recognized price columns through inferred mapping and reports both amounts', async () => {
     const csv = 'SKU,Name,Price,Unit Price\nA1,Widget,10.00,12.00\nB2,Gadget,8.00,\n';
     const { result, prices } = await convert(csv, 'USD');
-    const rowOne = prices.filter((row) => String(row.source_record_id).startsWith('row-1-'));
+    const rowOne = prices.filter((row) => String(row.source_record_id).startsWith('row-2-'));
     expect(rowOne.map((row) => ext(row).__price_text).sort()).toEqual(['10.00', '12.00']);
     expect(rowOne.every((row) => ext(row).__price_error === 'price_columns_conflict')).toBe(true);
-    expect(prices.find((row) => row.source_record_id === 'row-2-DEFAULT')?.rate_minor).toBe(800);
+    expect(prices.find((row) => row.source_record_id === 'row-3-DEFAULT')?.rate_minor).toBe(800);
     expect(result.diagnostics.some((diagnostic) => diagnostic.code === 'CSV_CONFLICTING_PRICE_COLUMNS')).toBe(true);
   });
 
@@ -167,7 +167,7 @@ describe('price book conversion', () => {
     const byId = Object.fromEntries(prices.map((r) => [r.sku as string, r]));
     expect(byId.A1).toMatchObject({ currency: 'JPY', rate_minor: 1500 });
     expect(ext(byId.A1)).toBeNull();
-    expect(byId.A2).toMatchObject({ currency: 'EUR', rate_minor: 1000, source_record_id: 'row-2-EUR' });
+    expect(byId.A2).toMatchObject({ currency: 'EUR', rate_minor: 1000, source_record_id: 'row-3-EUR' });
   });
 
   it('JPY has no decimals: a fractional yen price is an unreadable price, not a rounded one', async () => {
@@ -196,7 +196,7 @@ describe('price book conversion', () => {
     expect(result.valid).toBe(true);
     expect(products).toHaveLength(1);
     expect(prices).toHaveLength(1);
-    expect(prices[0]).toMatchObject({ source_record_id: 'row-1-NO_PRICE', rate_minor: null, currency: null });
+    expect(prices[0]).toMatchObject({ source_record_id: 'row-2-NO_PRICE', rate_minor: null, currency: null });
     expect(ext(prices[0])).toEqual({ __price_error: 'price_missing' });
     expect(result.diagnostics.some((diagnostic) => diagnostic.code === 'CSV_INVALID_PRICE')).toBe(false);
   });

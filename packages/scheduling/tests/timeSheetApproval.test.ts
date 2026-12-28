@@ -151,20 +151,20 @@ describe('TimeSheetApproval', () => {
     container = view.container;
 
     // Rows appear after work items load and React commits the resulting state.
-    await waitFor(() => expect(view.getByTitle('Show Details')).toBeInTheDocument());
+    await waitFor(() => expect(view.getByTitle('Show details')).toBeInTheDocument());
   }
 
   it('T001: renders a dedicated entry-level change suggestion input', async () => {
     await renderApprovalDrawer();
 
     const toggleButton = await waitFor(() => {
-      const button = container.querySelector('button[title="Show Details"]');
+      const button = container.querySelector('button[title="Show details"]');
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     });
     fireEvent.click(toggleButton);
 
-    expect(container.textContent).toContain('Entry Change Suggestion');
+    expect(container.textContent).toContain('Entry change suggestion');
     expect(container.querySelector('textarea')?.getAttribute('placeholder')).toContain('Tell the employee exactly what to fix');
   });
 
@@ -173,17 +173,17 @@ describe('TimeSheetApproval', () => {
 
     expect(fetchWorkItemsForTimeSheet).toHaveBeenCalledWith('sheet-1');
 
-    const toggleButton = container.querySelector('button[title="Show Details"]');
+    const toggleButton = container.querySelector('button[title="Show details"]');
     if (!toggleButton) {
-      throw new Error('Show Details button not found');
+      throw new Error('Show details button not found');
     }
     fireEvent.click(toggleButton);
 
     const requestChangesButton = Array.from(container.querySelectorAll('button')).find(
-      node => node.textContent?.includes('Request Changes'),
+      node => node.textContent?.includes('Request changes'),
     );
     if (!requestChangesButton) {
-      throw new Error('Request Changes button not found');
+      throw new Error('Request changes button not found');
     }
     fireEvent.click(requestChangesButton);
 
@@ -199,7 +199,7 @@ describe('TimeSheetApproval', () => {
     await renderApprovalDrawer();
 
     const toggleButton = await waitFor(() => {
-      const button = container.querySelector('button[title="Show Details"]');
+      const button = container.querySelector('button[title="Show details"]');
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     }, { timeout: 5_000 });
@@ -215,7 +215,7 @@ describe('TimeSheetApproval', () => {
 
     let requestChangesButton = await waitFor(() => {
       const button = Array.from(container.querySelectorAll('button')).find(
-        node => node.textContent?.includes('Request Changes'),
+        node => node.textContent?.includes('Request changes'),
       );
       expect(button).toBeDefined();
       return button as HTMLButtonElement;
@@ -235,7 +235,7 @@ describe('TimeSheetApproval', () => {
     await renderApprovalDrawer();
 
     const freshToggleButton = await waitFor(() => {
-      const button = container.querySelector('button[title="Show Details"]');
+      const button = container.querySelector('button[title="Show details"]');
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     }, { timeout: 5_000 });
@@ -243,7 +243,7 @@ describe('TimeSheetApproval', () => {
 
     requestChangesButton = await waitFor(() => {
       const button = Array.from(container.querySelectorAll('button')).find(
-        node => node.textContent?.includes('Request Changes'),
+        node => node.textContent?.includes('Request changes'),
       );
       expect(button).toBeDefined();
       return button as HTMLButtonElement;
@@ -299,9 +299,9 @@ describe('TimeSheetApproval', () => {
 
     expect(container.querySelector('[data-feedback-state="unresolved"]')).not.toBeNull();
 
-    const toggleButton = container.querySelector('button[title="Show Details"]');
+    const toggleButton = container.querySelector('button[title="Show details"]');
     if (!toggleButton) {
-      throw new Error('Show Details button not found');
+      throw new Error('Show details button not found');
     }
     fireEvent.click(toggleButton);
 
@@ -314,7 +314,7 @@ describe('TimeSheetApproval', () => {
     await renderApprovalDrawer();
 
     const toggleButton = await waitFor(() => {
-      const button = container.querySelector('button[title="Show Details"]');
+      const button = container.querySelector('button[title="Show details"]');
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     });
@@ -328,10 +328,10 @@ describe('TimeSheetApproval', () => {
     fireEvent.change(suggestionInput, { target: { value: 'Please correct the service classification.' } });
 
     const requestChangesButton = Array.from(container.querySelectorAll('button')).find(
-      node => node.textContent?.includes('Request Changes'),
+      node => node.textContent?.includes('Request changes'),
     );
     if (!requestChangesButton) {
-      throw new Error('Request Changes button not found');
+      throw new Error('Request changes button not found');
     }
     fireEvent.click(requestChangesButton);
 

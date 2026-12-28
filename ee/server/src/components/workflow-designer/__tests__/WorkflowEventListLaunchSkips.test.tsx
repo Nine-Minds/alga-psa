@@ -38,11 +38,13 @@ vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null })
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/ui/components/SearchInput', () => ({ SearchInput: () => null }));
 
+// `t` keeps one identity, as in the app: the list reloads whenever it changes.
+const { t } = vi.hoisted(() => ({
+  t: (key: string, options?: Record<string, unknown>) =>
+    String(options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(options?.[name] ?? '')),
+}));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({
-    t: (key: string, options?: Record<string, unknown>) =>
-      String(options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(options?.[name] ?? '')),
-  }),
+  useTranslation: () => ({ t }),
   useFormatters: () => ({ formatDate: (value: unknown) => String(value) }),
 }));
 

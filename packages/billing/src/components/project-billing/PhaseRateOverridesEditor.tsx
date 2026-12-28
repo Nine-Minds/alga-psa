@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -239,14 +240,15 @@ export default function PhaseRateOverridesEditor({
               />
             </div>
           </div>
-          <div className="mt-3 flex justify-end gap-2">
-            <Button id="billing-override-cancel" variant="outline" size="sm" onClick={resetForm} disabled={saving}>
-              {t('common:actions.cancel', 'Cancel')}
-            </Button>
-            <Button id="billing-override-save" size="sm" onClick={handleAdd} disabled={saving}>
-              {saving ? t('billing.overrides.saving', 'Saving...') : t('common:actions.save', 'Save')}
-            </Button>
-          </div>
+          <FormActions
+            id="billing-override"
+            mode="create"
+            isSaving={saving}
+            onCancel={resetForm}
+            onSave={handleAdd}
+            size="sm"
+            className="mt-3"
+          />
         </div>
       )}
     </Card>

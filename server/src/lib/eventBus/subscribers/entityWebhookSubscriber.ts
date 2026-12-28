@@ -22,6 +22,7 @@ import {
 } from '../../webhooks/eventRegistry';
 import { applyPayloadAllowlist } from '../../webhooks/payloadFields';
 import { matchesEventFilter } from '../../webhooks/eventFilter';
+import { buildIdsOnlyPayload } from '../../webhooks/idsOnlyPayload';
 import { WEBHOOK_TAGGED_TYPE_BY_ENTITY, fetchTagTextsForEntity } from '../../webhooks/entityTags';
 import { webhookModel } from '../../webhooks/webhookModel';
 import { WebhookDeliveryQueue } from '../../webhooks/WebhookDeliveryQueue';
@@ -177,7 +178,9 @@ export function createEntityWebhookSubscriber(
             eventType: publicEventType,
             occurredAt: busEvent.timestamp,
             tenantId,
-            payload: applyPayloadAllowlist(entity, payloadForProjection, allowlist),
+            payload: subscriber.payloadMode === 'ids_only'
+              ? buildIdsOnlyPayload(publicEventType, data)
+              : applyPayloadAllowlist(entity, payloadForProjection, allowlist),
             attempt: 1,
             deliverAt: Date.now(),
           });

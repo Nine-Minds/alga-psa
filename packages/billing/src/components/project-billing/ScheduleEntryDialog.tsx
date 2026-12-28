@@ -120,7 +120,7 @@ export default function ScheduleEntryDialog({
     } else {
       const value = Number(percentageText);
       if (!Number.isFinite(value) || value <= 0 || value > 100) {
-        toast.error(t('billing.entry.errorPercentage', 'Enter a percentage greater than zero and no more than 100'));
+        toast.error(t('billing.entry.errorPercentage', 'Enter a percentage between 0 and 100'));
         return;
       }
       percentage = value;
@@ -179,9 +179,9 @@ export default function ScheduleEntryDialog({
       </Button>
       <Button id="billing-entry-save" onClick={handleSave} disabled={saving}>
         {saving
-          ? t('billing.entry.saving', 'Saving...')
+          ? t('common:actions.saving')
           : isEdit
-            ? t('common:actions.save', 'Save')
+            ? t('common:actions.saveChanges')
             : t('billing.entry.add', 'Add entry')}
       </Button>
     </div>
@@ -339,7 +339,7 @@ export default function ScheduleEntryDialog({
             <p className="mt-1 pl-6 text-xs text-[rgb(var(--color-text-500))]">
               {t(
                 'billing.entry.requiresPaymentBeforeWorkHint',
-                'Shows technicians a warning until the linked invoice is paid. Work is not blocked.',
+                'Show a warning to technicians until the linked invoice is paid. This warning does not block work.',
               )}
             </p>
           </div>

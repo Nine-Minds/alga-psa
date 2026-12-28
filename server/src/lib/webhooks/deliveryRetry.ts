@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { WebhookDeliveryQueue, type WebhookDeliveryPayload } from './WebhookDeliveryQueue';
 import { WEBHOOK_EVENT_NAMES } from './eventRegistry';
+import { assertWebhookOperationAllowed } from './ownerGuard';
 import { webhookModel, type WebhookDeliveryRecord } from './webhookModel';
 
 /** Derived from the single event registry; do not list events here. */
@@ -43,6 +44,21 @@ export async function enqueueDeliveryRetry(
   delivery: WebhookDeliveryRecord,
   tenantId: string,
 ): Promise<EnqueueDeliveryRetryResult> {
+  await assertWebhookRetryAllowed(delivery.webhookId, tenantId);
+  return enqueueParsedDelivery(delivery, tenantId);
+}
+
+async function assertWebhookRetryAllowed(webhookId: string, tenantId: string): Promise<void> {
+  const webhook = await webhookModel.getById(webhookId, tenantId);
+  if (webhook) {
+    assertWebhookOperationAllowed(webhook, 'retry');
+  }
+}
+
+async function enqueueParsedDelivery(
+  delivery: WebhookDeliveryRecord,
+  tenantId: string,
+): Promise<EnqueueDeliveryRetryResult> {
   const parsedEnvelope = deliveryEnvelopeSchema.safeParse(delivery.requestBody);
   if (!parsedEnvelope.success) {
     return { queued: false, reason: 'invalid_payload' };
@@ -80,6 +96,8 @@ export async function retryFailedDeliveriesForWebhook(
   webhookId: string,
   options: RetryFailedDeliveriesOptions = {},
 ): Promise<RetryFailedDeliveriesResult> {
+  await assertWebhookRetryAllowed(webhookId, tenantId);
+
   const limit = clampRetryFailedLimit(options.limit);
   const candidates = await webhookModel.listRetryableDeliveries(tenantId, webhookId, {
     since: options.since,
@@ -96,7 +114,7 @@ export async function retryFailedDeliveriesForWebhook(
       continue;
     }
 
-    const result = await enqueueDeliveryRetry(delivery, tenantId);
+    const result = await enqueueParsedDelivery(delivery, tenantId);
     if (result.queued) {
       seenEventIds.add(delivery.eventId);
       queued += 1;

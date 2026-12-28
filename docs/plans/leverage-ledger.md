@@ -225,7 +225,11 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Axis-2 (how to land):** **staged-migration.** Revise `BackNav` (owns the arrow, takes `href` or
   `onBack` plus a `backTo` key), then migrate package by package, billing first. The baselines stop
   new sites meanwhile.
-- **Status:** extracting. Card 2 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 2. `BackNav` owns the arrow and the label. 13 controls in 11 files
+  remain, each listed with its reason in `docs/plans/2026-12-19-page-chrome-consolidation.md`
+  ("Back controls left, and why"). `BackButton.tsx` still serves the two legal pages. Card 3 made
+  it an arrow-only button at the start of the title row, with the label as tooltip and accessible
+  name; no caller changed its props.
 
 ---
 
@@ -240,7 +244,11 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Gate:** pattern. Frequency is saturated and the shape is stable.
 - **Axis-2 (how to land):** **staged-migration.** Add `PageHeader`, make `ListPageHeading` a caller,
   then migrate list pages followed by detail pages.
-- **Status:** extracting. Card 3 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 3 of `docs/plans/2026-12-19-page-chrome-consolidation.md`:
+  `packages/ui/src/components/PageHeader.tsx`. 77 `<h1>` in 67 files remain, each with its reason in
+  that plan. About 50 MSP screens whose title is an `<h2>` are still open. The `back` slot is the
+  first item of the title row. Record headers that keep their own title take a `back` prop
+  (`ContractHeader`, `OpportunityDetailView`) and place it the same way.
 
 ---
 
@@ -257,7 +265,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Gate:** pattern. Frequency is saturated, and every copy is translated again in each locale.
 - **Axis-2 (how to land):** **staged-migration.** Add `FormActions`, then move forms over and delete
   their label keys across the 10 locales.
-- **Status:** extracting. Card 4 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 4 of `docs/plans/2026-12-19-page-chrome-consolidation.md`. 107 rows use
+  `FormActions`. Outside `common.json` 1 "Save" is left (a column title), no "Save changes" or
+  "Saving…", and 181 "Cancel".
 
 ---
 
@@ -273,4 +283,54 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Gate:** friction. There is one site, but it frames every MSP screen and a customer reported it.
 - **Axis-2 (how to land):** **staged-migration**, as the last step of the page-chrome series: resolve
   group links, then render the trail through `Breadcrumbs`.
-- **Status:** extracting. Card 5 of `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 5 of `docs/plans/2026-12-19-page-chrome-consolidation.md`. The trail helper
+  links each group to its first page in the user's product and edition, and `Header.tsx` renders the
+  trail through `Breadcrumbs`. The open record is the last crumb. `PageHeader` hands its text title to
+  the top bar, and other record pages call `useRecordCrumb`
+  (`packages/ui/src/components/RecordCrumb.tsx`, which replaced the header's own page-leaf store). A
+  crumb is plain text when a later crumb has the same target (operator review, 2026-12-22).
+
+---
+
+## ui-size-steps — friction
+
+- **What:** Shared controls had fixed heights and paddings (`h-10`, `h-[38px]`, `p-6`), so buttons
+  and fields differed by 2 to 4 px and screens overrode them one by one. Gaps between things were picked
+  per screen.
+- **Root cause (wrong layer):** there was no shared name for a size or a gap. A screen could only
+  write a number, and changing the density meant editing every screen.
+- **Where:** `packages/ui/src/lib/uiSizes.ts` (names), `server/src/app/globals.css` (values),
+  `packages/ui/src/components/SettingsSection.tsx` (settings layout).
+- **Gate:** friction. Frequency is saturated and the rules are settled
+  (`docs/ui/design_guidelines.md#sizes-and-spacing`).
+- **Decisions:**
+  - Variables carry the `--ui-` prefix so they can't collide with the theme's `--color-*` or with
+    names a third-party stylesheet uses.
+  - One list of names feeds the Tailwind config and tailwind-merge. Without it, `cn` keeps both
+    `h-control` and a caller's `h-8`.
+  - Tailwind emits named values after numbered ones. In components that join classes as text the
+    shared size therefore wins over a caller's number. Those joins stay as they are: moving them to
+    `cn` would revive about 100 overrides that have no effect today.
+  - Card and tile padding is one shorthand (`p-card`, `p-tile`), so a caller's `pt-0` still wins.
+  - One set of values. A second, roomier set for pages not reworked yet was built and removed: it
+    needed a list of pages, a prop on `Dialog` and an attribute on every shell part, and it kept
+    two looks alive.
+- **Axis-2 (how to land):** **staged-migration.** Shared controls and shells first, for every page
+  at once, then each page's own gaps.
+- **Status:** landed in card 1 of the UI tightening series with five screens. 25 settings screens
+  and tabs followed, with `SettingsRow` as the one row for controls that stand beside each other, and
+  the `ui-settings-group` ratchet stops new hand-made groups. What is left is under "Visible
+  mismatches left" in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+
+---
+
+## settings-tabs-twice — pattern
+
+- **What:** The settings tabs are listed twice: `settingsNavigationSections` in
+  `server/src/config/menuConfig.ts` for the side menu, and `SETTINGS_TABS` in
+  `server/src/components/settings/settingsTabsRegistry.ts` for the page.
+- **Where:** those two files, each with an inline marker.
+- **Gate:** pattern with two sites. The lists have drifted before: a tab of the Enterprise
+  edition was on the page and not in the menu.
+- **Axis-2 (how to land):** one list with the edition, tier and product of each tab, read by both.
+- **Status:** open. The registry now also holds each tab's page title and subtitle.

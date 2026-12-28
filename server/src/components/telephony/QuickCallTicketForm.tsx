@@ -14,6 +14,7 @@ import React from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -494,10 +495,15 @@ export function QuickCallTicketForm({
         </div>
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-2">
-        <Button id="quick-call-save" disabled={saving || !title.trim()} onClick={() => void save(false)}>
-          {t('telephony.quickCall.save', { defaultValue: 'Save' })}
-        </Button>
+      <FormActions
+        id="quick-call"
+        mode="create"
+        isSaving={saving}
+        saveDisabled={!title.trim()}
+        onCancel={() => void cancel()}
+        onSave={() => void save(false)}
+        className="mt-6"
+      >
         <Button
           id="quick-call-save-and-close"
           variant="outline"
@@ -506,10 +512,7 @@ export function QuickCallTicketForm({
         >
           {t('telephony.quickCall.saveAndClose', { defaultValue: 'Save and close' })}
         </Button>
-        <Button id="quick-call-cancel" variant="ghost" disabled={saving} onClick={() => void cancel()}>
-          {t('common:actions.cancel', { defaultValue: 'Cancel' })}
-        </Button>
-      </div>
+      </FormActions>
     </Card>
   );
 }

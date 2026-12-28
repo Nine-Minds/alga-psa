@@ -304,6 +304,7 @@ function buildTrx(params: {
   const commentRow: Record<string, any> = { comment_id: 'comment-1', ticket_id: 'ticket-1', note: '', publish_state: 'published' };
   const commentRowQuery: any = {
     whereNull: () => commentRowQuery,
+    whereRaw: () => commentRowQuery,
     forUpdate: () => commentRowQuery,
     first: async () => commentRow,
     update: async (row: Record<string, unknown>) => {

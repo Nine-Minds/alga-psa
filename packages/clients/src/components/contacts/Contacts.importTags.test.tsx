@@ -16,7 +16,6 @@ const hoisted = vi.hoisted(() => ({
   getAllContacts: vi.fn(),
   getAllClients: vi.fn(),
   getCurrentUserAsync: vi.fn(),
-  importedContacts: [] as any[],
   // Tag mappings as the server currently has them, by contact id.
   serverTags: {} as Record<string, any[]>,
   findTagsByEntityIds: vi.fn(),
@@ -61,7 +60,7 @@ vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => undefined }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
-  return { useTranslation: () => ({ t }) };
+  return { useTranslation: () => ({ t }), useFormatters: () => ({ formatDate: String }) };
 });
 
 vi.mock('@alga-psa/ui', () => ({
@@ -77,17 +76,6 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 }));
 vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => <span>{children}</span> }));
 vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => <>{children}</> }));
-vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
-  DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
-  DropdownMenuItem: ({ children, onSelect }: any) => <button type="button" onClick={onSelect}>{children}</button>,
-  DropdownMenuSeparator: () => null,
-}));
-vi.mock('@radix-ui/react-dropdown-menu', () => ({
-  Root: ({ children }: any) => <div>{children}</div>,
-  Trigger: ({ children }: any) => <>{children}</>,
-  Content: ({ children }: any) => <div>{children}</div>,
-  Item: ({ children }: any) => <div>{children}</div>,
-}));
 vi.mock('@alga-psa/ui/components/PrintButton', () => ({
   usePrintAction: () => ({ triggerPrint: vi.fn(), isPreparing: false }),
 }));
@@ -151,10 +139,10 @@ vi.mock('./bento/ContactQuickView', () => ({ default: () => null }));
 vi.mock('../clients/ClientQuickView', () => ({ default: () => null }));
 vi.mock('./EntraContactBadge', () => ({ EntraContactBadge: () => null }));
 vi.mock('./ContactsSkeleton', () => ({ default: () => <div data-testid="contacts-skeleton" /> }));
-// The import dialog's contract with the list is `onImportComplete(contacts)`.
+// The import runs in the background; the dialog only says that it ended.
 vi.mock('./ContactsImportDialog', () => ({
   default: ({ onImportComplete }: any) => (
-    <button type="button" onClick={() => onImportComplete(hoisted.importedContacts)}>
+    <button type="button" onClick={() => onImportComplete()}>
       finish-import
     </button>
   ),
@@ -188,7 +176,7 @@ describe('Contacts — CSV import refreshes row tags', () => {
   const grace = contact('grace', 'Grace Hopper');
 
   beforeEach(() => {
-    hoisted.getAllContacts.mockResolvedValue([ada, grace]);
+    hoisted.getAllContacts.mockImplementation(async () => [ada, grace]);
     hoisted.getAllClients.mockResolvedValue([]);
     hoisted.getCurrentUserAsync.mockResolvedValue({ user_id: 'user-1' });
     hoisted.serverTags = { ada: [tag('tag-a', 'A', 'ada')], grace: [tag('tag-g', 'G', 'grace')] };
@@ -203,9 +191,9 @@ describe('Contacts — CSV import refreshes row tags', () => {
     expect(chipsFor('grace')).toEqual(['G']);
   }
 
-  async function finishImport(updated: IContact) {
-    hoisted.importedContacts = [updated];
-    fireEvent.click(screen.getByRole('button', { name: 'Upload CSV' }));
+  async function finishImport() {
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Print, import and export' }), { key: 'Enter' });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Upload CSV' }));
     fireEvent.click(await screen.findByText('finish-import'));
   }
 
@@ -213,7 +201,7 @@ describe('Contacts — CSV import refreshes row tags', () => {
     await renderWithTagA();
 
     // A blank cell writes nothing, so the server still holds tag A.
-    await finishImport(contact('ada', 'Ada Lovelace'));
+    await finishImport();
 
     await waitFor(() => expect(chipsFor('ada')).toEqual(['A']));
     expect(chipsFor('grace')).toEqual(['G']);
@@ -224,7 +212,7 @@ describe('Contacts — CSV import refreshes row tags', () => {
     await renderWithTagA();
 
     hoisted.serverTags = { ...hoisted.serverTags, ada: [tag('tag-b', 'B', 'ada')] };
-    await finishImport(contact('ada', 'Ada Lovelace'));
+    await finishImport();
 
     await waitFor(() => expect(chipsFor('ada')).toEqual(['B']));
     expect(chipsFor('grace')).toEqual(['G']);

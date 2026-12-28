@@ -586,6 +586,13 @@ export const CLIENT_REFERENCE_COLUMNS_WITHOUT_FK: Array<{ table: string; column:
  */
 export const CLIENT_KEYED_TABLES_LEFT_BEHIND: Array<{ table: string; reason: string }> = [
   {
+    table: 'algapay_adjustments',
+    reason:
+      'S1 installs the adjustment ledger without a production writer. Accepted intent binds the '
+      + 'original invoice, billing profile and client. The slice that enables writes must also '
+      + 'define how client merge handles that immutable relationship.',
+  },
+  {
     table: 'co_managed_seat_trials',
     reason:
       'Live arrangements block the merge. The retained trial claim keeps the original client identity '
@@ -691,6 +698,8 @@ export const CLIENT_KEYED_TABLES_HANDLED_EXPLICITLY: ReadonlyArray<{
 }> = [
   { table: 'clients' },
   { table: 'client_billing_profiles' },
+  // The absorbed client's copy recipients stay with the billing profiles that came from it.
+  { table: 'client_invoice_copy_recipients' },
   { table: 'client_contracts' },
   { table: 'client_portal_visibility_groups' },
   { table: 'checkouts' },

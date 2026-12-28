@@ -17,7 +17,7 @@ describe('ClientLocations contact chip', () => {
 
   it('only reads and renders the contacts when the caller asks for them', () => {
     expect(source).toContain('showContacts = true');
-    expect(source).toContain('if (showContacts) {\n        const fetchedContacts = await getClientLocationContacts(clientId);');
+    expect(source).toContain('if (showContacts) {\n        const bundle = await getClientLocationsWithContacts(clientId);');
     expect((source.match(/contacts=\{showContacts \? contactsByLocation/g) ?? []).length).toBe(2);
     // Nothing renders the chip or the MSP link outside that gate.
     expect(source).toContain('href={`/msp/contacts/${contact.contact_name_id}`}');

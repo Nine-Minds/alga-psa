@@ -13,6 +13,8 @@ export default defineConfig({
     'lib/quotes/quoteLineImages': 'lib/quotes/quoteLineImages.ts',
     'lib/ticketQuery/ticketQuerySchema': 'lib/ticketQuery/ticketQuerySchema.ts',
     'lib/ticketQuery/ticketSlaSql': 'lib/ticketQuery/ticketSlaSql.ts',
+    'lib/commentAudience': 'lib/commentAudience.ts',
+    'lib/mentionUserIds': 'lib/mentionUserIds.ts',
     'lib/ticketCommentAttachments': 'lib/ticketCommentAttachments.ts',
     'lib/ticketCommentAttachmentToken': 'lib/ticketCommentAttachmentToken.ts',
     'lib/net/outboundTarget': 'lib/net/outboundTarget.ts',
@@ -58,6 +60,7 @@ export default defineConfig({
     'lib/tickets/boardFieldRules': 'lib/tickets/boardFieldRules.ts',
     'lib/tickets/boardPriorityOptions': 'lib/tickets/boardPriorityOptions.ts',
     'lib/tickets/standardCategoryFilterOptions': 'lib/tickets/standardCategoryFilterOptions.ts',
+    'lib/tickets/ticketContactGroup': 'lib/tickets/ticketContactGroup.ts',
     'services/entra/entraCallbackUrl': 'services/entra/entraCallbackUrl.ts',
     'workflow/index': 'workflow/index.ts',
     'workflow/runtime/index': 'workflow/runtime/index.ts',
@@ -125,6 +128,8 @@ export default defineConfig({
     'models/ticketModel': 'models/ticketModel.ts',
     'models/userModel': 'models/userModel.ts',
     'utils/recurrenceUtils': 'utils/recurrenceUtils.ts',
+    'utils/scheduleReadCursor': 'utils/scheduleReadCursor.ts',
+    'utils/scheduleHolidayRead': 'utils/scheduleHolidayRead.ts',
     'extensions/domain': 'extensions/domain.ts',
     'extensions/installs': 'extensions/installs.ts',
     'extensions/types': 'extensions/types.ts',
@@ -141,6 +146,7 @@ export default defineConfig({
     'billingClients/quoteConversionDiscounts': 'billingClients/quoteConversionDiscounts.ts',
     'billingClients/quoteToContractLines': 'billingClients/quoteToContractLines.ts',
     'billingClients/serviceTaxTreatment': 'billingClients/serviceTaxTreatment.ts',
+    'billingClients/invoiceDisplayStatus': 'billingClients/invoiceDisplayStatus.ts',
     'billingClients/billingSettingsDefaults': 'billingClients/billingSettingsDefaults.ts',
     'billingClients/index': 'billingClients/index.ts',
     // packages/jobs runs vitest from its own root, so this resolves through the
@@ -160,6 +166,8 @@ export default defineConfig({
     'lib/quoteTerms': 'lib/quoteTerms.ts',
     'lib/ticketStatusClock': 'lib/ticketStatusClock.ts',
     'lib/projects/projectCompletion': 'lib/projects/projectCompletion.ts',
+    'lib/projects/projectTaskChanges': 'lib/projects/projectTaskChanges.ts',
+    'lib/projects/projectTaskWriteCore': 'lib/projects/projectTaskWriteCore.ts',
     'lib/ticketActivity/index': 'lib/ticketActivity/index.ts',
     'lib/ticketActivity/types': 'lib/ticketActivity/types.ts',
     'lib/ticketActivity/writeTicketActivity': 'lib/ticketActivity/writeTicketActivity.ts',
@@ -218,6 +226,9 @@ export default defineConfig({
   ],
   noExternal: [
     /^@shared\//,
+    // The bounded recurrence iterator uses rrule's ESM internals, whose
+    // extensionless imports need bundling before native Node can load them.
+    /^rrule(?:\/|$)/,
     // Pure and sandbox-safe; bundled so the worker image needs no extra package dist.
     /^@alga-psa\/predicates/,
     ...SOURCE_ONLY_ALGA_IMPORTS,

@@ -241,7 +241,7 @@ describe('Saved invoice tax for mixed-taxability fixed bundles (preview == saved
 
   async function bundleRows(invoiceId: string) {
     const parent = await context.db('invoice_charges')
-      .where({ tenant: context.tenantId, invoice_id: invoiceId })
+      .where({ tenant: context.tenantId, invoice_id: invoiceId, is_manual: false })
       .whereNull('service_id')
       .first();
     const details = await context.db('invoice_charge_details as d')
@@ -345,8 +345,9 @@ describe('Saved invoice tax for mixed-taxability fixed bundles (preview == saved
     const invoice = await generateSaved(billingCycleId);
     expect(await savedInvoiceTax(invoice.invoice_id)).toBe(1350);
 
+    const manualItemId = uuidv4();
     await context.db('invoice_charges').insert({
-      item_id: uuidv4(),
+      item_id: manualItemId,
       invoice_id: invoice.invoice_id,
       description: 'Manual taxable line',
       quantity: 1,
@@ -367,7 +368,11 @@ describe('Saved invoice tax for mixed-taxability fixed bundles (preview == saved
     await recalc(invoice.invoice_id);
 
     const { parent } = await bundleRows(invoice.invoice_id);
+    const manualLine = await context.db('invoice_charges')
+      .where({ tenant: context.tenantId, invoice_id: invoice.invoice_id, item_id: manualItemId })
+      .first('tax_amount');
     expect(Number(parent.tax_amount)).toBe(1350);
+    expect(Number(manualLine.tax_amount)).toBe(600);
     expect(await savedInvoiceTax(invoice.invoice_id)).toBe(1350 + 600);
   });
 

@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
@@ -24,7 +25,6 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import {
-  ArrowLeft,
   Copy,
   Eye,
   EyeOff,
@@ -390,7 +390,7 @@ export function CredentialsScreen({
             <Link
               id="credentials-screen-audit-log"
               href="/msp/credentials/audit"
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[rgb(var(--color-border-200))] px-3 text-sm font-medium text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
+              className="inline-flex h-control items-center gap-1.5 rounded-md border border-[rgb(var(--color-border-200))] px-3 text-sm font-medium text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
             >
               <History className="h-4 w-4" />
               {t('credentials.audit.pageTitle')}
@@ -435,7 +435,7 @@ export function CredentialsScreen({
           )}
           <select
             id="credentials-screen-source-filter"
-            className="h-9 rounded-md border border-[rgb(var(--color-border-200))] px-2 text-sm"
+            className="h-control rounded-md border border-[rgb(var(--color-border-200))] px-2 text-sm"
             value={sourceFilter}
             onChange={(event) => setSourceFilter(event.target.value)}
           >
@@ -660,17 +660,11 @@ export function CredentialsScreen({
       {entityScoped && !readOnly && entityView !== 'list' && (
         <div id="credentials-screen-subview" className="space-y-3">
           <div className="flex items-center gap-2">
-            <Button
+            <BackNav
               id="credentials-screen-back"
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 p-0"
-              aria-label={t('credentials.screen.back')}
-              title={t('credentials.screen.back')}
-              onClick={() => entityView === 'create' ? inlineFormRequestClose.current?.() : setEntityView('list')}
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
+              onBack={() => entityView === 'create' ? inlineFormRequestClose.current?.() : setEntityView('list')}
+              backTo="credentials"
+            />
             <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
               {entityView === 'attach' ? t('credentials.link.title') : t('credentials.form.title')}
             </h3>

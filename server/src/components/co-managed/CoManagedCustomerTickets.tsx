@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { listCoManagedCustomerTicketsAction } from '@/lib/actions/coManagedWorkActions';
@@ -62,11 +63,10 @@ export default function CoManagedCustomerTickets() {
   ];
 
   return <div id="co-managed-customer-tickets" className="min-w-0 space-y-4">
-    <header>
-      <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.customerTickets.heading', { defaultValue: 'Customer Tickets' })}</h1>
-      <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-        {t('coManaged.customerTickets.description', { defaultValue: 'Tickets your co-managed customers have shared with you.' })}</p>
-    </header>
+    <PageHeader
+      title={t('coManaged.customerTickets.heading', { defaultValue: 'Customer tickets' })}
+      subtitle={t('coManaged.customerTickets.description', { defaultValue: 'Tickets your co-managed customers have shared with you.' })}
+    />
     {error && <Alert variant="destructive"><AlertDescription id="co-managed-customer-tickets-error">
       {t('coManaged.customerTickets.loadError', { defaultValue: 'Could not load customer tickets.' })}</AlertDescription></Alert>}
     {!result && !error && <p role="status">{t('coManaged.loading')}</p>}

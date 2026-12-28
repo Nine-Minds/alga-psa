@@ -13,7 +13,8 @@
     "feedback": {
       "loadError": "Échec du chargement des articles",
       "createError": "Échec de la création de l'article",
-      "userLoadError": "Échec du chargement de l'utilisateur. La modification de l'article n'est pas disponible."
+      "userLoadError": "Échec du chargement de l'utilisateur. La modification de l'article n'est pas disponible.",
+      "categoryLoadError": "Échec du chargement des catégories"
     },
     "newArticleTitle": "Nouvel article"
   },
@@ -135,17 +136,14 @@
   },
   "editor": {
     "header": {
-      "untitled": "Article sans titre",
-      "back": "Dos"
+      "untitled": "Article sans titre"
     },
     "actions": {
       "submitForReview": "Soumettre pour examen",
       "publish": "Publier",
       "archive": "Archiver",
       "saveMetadata": "Enregistrer les métadonnées",
-      "saving": "Économie...",
-      "delete": "Supprimer définitivement",
-      "saveContent": "Enregistrer"
+      "delete": "Supprimer définitivement"
     },
     "feedback": {
       "permissionDenied": "Autorisation refusée",
@@ -160,7 +158,10 @@
       "submitForReviewSuccess": "Article soumis pour examen",
       "archiveSuccess": "Article archivé",
       "deleteError": "Échec de la suppression de l'article",
-      "deleteSuccess": "Article supprimé définitivement"
+      "deleteSuccess": "Article supprimé définitivement",
+      "snapshotSyncFailed": "Échec de la synchronisation de l’instantané",
+      "contentSaveSuccess": "Contenu de l'article enregistré",
+      "contentSaveError": "Échec de l'enregistrement du contenu de l'article"
     },
     "badges": {
       "reviewOverdue": "Examen en retard"

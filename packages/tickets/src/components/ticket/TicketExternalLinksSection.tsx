@@ -328,7 +328,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         return;
       }
       if (!form.externalId.trim()) {
-        setDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required.'));
+        setDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required'));
         return;
       }
     }
@@ -449,7 +449,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
       >
         {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
         {editingLink
-          ? t('externalLinks.actions.save', 'Save')
+          ? t('common:actions.saveChanges')
           : t('externalLinks.actions.add', 'Add link')}
       </Button>
     </div>

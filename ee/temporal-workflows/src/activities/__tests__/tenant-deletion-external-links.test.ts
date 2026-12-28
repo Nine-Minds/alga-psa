@@ -59,6 +59,7 @@ describe('tenant deletion with external links and IMAP OAuth states', () => {
       unscoped: (table: string) => query(table),
     }));
     harness.getAdminConnection.mockResolvedValue({
+      schema: { hasColumn: async () => false },
       raw: async (_sql: string, [table]: string[]) => ({
         rows: rows.has(table) ? [{ column_name: 'tenant' }] : [],
       }),

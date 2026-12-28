@@ -13,6 +13,7 @@ import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { toast } from 'react-hot-toast';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -220,28 +221,26 @@ export function WriteOffsReport({
   return (
     <div className={hosted ? 'space-y-4' : 'p-6 space-y-4'} id="write-offs-page">
       {hosted ? null : (
-      <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('writeOffs.title', 'Write-offs & adjustments')}</h1>
-          <p className="text-sm text-gray-500">
-            {t('writeOffs.subtitle', 'Every stock write-down, retirement, and count correction — with the name that signed it. Ledger-backed; nothing here can be edited after the fact.')}
-          </p>
-        </div>
-        <div className="flex items-end gap-2">
-          <div>
-            <Label className="block mb-1" htmlFor="write-offs-from">{t('common.from', 'From')}</Label>
-            <DatePicker id="write-offs-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
+      <PageHeader
+        title={t('writeOffs.title', 'Write-offs & adjustments')}
+        subtitle={t('writeOffs.subtitle', 'Every stock write-down, retirement, and count correction — with the name that signed it. Ledger-backed; nothing here can be edited after the fact.')}
+        actions={
+          <div className="flex flex-wrap items-end gap-2">
+            <div>
+              <Label className="block mb-1" htmlFor="write-offs-from">{t('common.from', 'From')}</Label>
+              <DatePicker id="write-offs-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
+            </div>
+            <div>
+              <Label className="block mb-1" htmlFor="write-offs-to">{t('common.to', 'To')}</Label>
+              <DatePicker id="write-offs-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
+            </div>
+            <PrintButton id="write-offs-print" variant="outline" disabled={!data || loading} />
+            <Button id="write-offs-run" onClick={run} disabled={loading}>
+              {loading ? t('common.running', 'Running…') : t('common.run', 'Run')}
+            </Button>
           </div>
-          <div>
-            <Label className="block mb-1" htmlFor="write-offs-to">{t('common.to', 'To')}</Label>
-            <DatePicker id="write-offs-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
-          </div>
-          <Button id="write-offs-run" onClick={run} disabled={loading}>
-            {loading ? t('common.running', 'Running…') : t('common.run', 'Run')}
-          </Button>
-          <PrintButton id="write-offs-print" variant="outline" disabled={!data || loading} />
-        </div>
-      </div>
+        }
+      />
       )}
 
       {data && (
