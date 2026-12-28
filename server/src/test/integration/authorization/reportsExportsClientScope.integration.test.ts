@@ -293,6 +293,13 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     await expect(countOf(undeclared, ids.unrestricted)).rejects.toMatchObject({
       refusal: { code: 'undeclared_table', table: 'contract_lines' },
     });
+    const unregisteredTable = 'unregistered_report_table';
+    await expect(countOf({
+      ...reportOf('test.unregistered', [metric('missing', { table: unregisteredTable, aggregation: 'count' })]),
+      dataResources: { [unregisteredTable]: ['ticket'] },
+    }, ids.unrestricted)).rejects.toMatchObject({
+      refusal: { code: 'undeclared_table', table: unregisteredTable },
+    });
     expect(await countOf(raw, ids.unrestricted)).toHaveProperty('raw');
   }, HOOK_TIMEOUT);
 
@@ -469,7 +476,7 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     }
   });
 
-  it('T022 limits deferred revenue to permitted billing clients', async () => {
+  it('T022 scopes deferred revenue billing and prepaid time independently', async () => {
     for (const [clientId, amount] of [[clients.a, 500], [clients.b, 1300]] as const) {
       const transactionId = uuidv4();
       await db('transactions').insert({
@@ -481,15 +488,44 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
         created_at: '2026-01-05T10:00:00Z', currency_code: 'USD',
       });
     }
+    const serviceTypeId = uuidv4();
+    const serviceId = uuidv4();
+    const blockId = uuidv4();
+    await db('service_types').insert({ tenant, id: serviceTypeId, name: 'Prepaid service type' });
+    await db('service_catalog').insert({
+      tenant, service_id: serviceId, service_name: 'Prepaid service', custom_service_type_id: serviceTypeId,
+      billing_method: 'hourly', default_rate: 6000,
+    });
+    await db('hour_blocks').insert({
+      tenant, block_id: blockId, client_id: clients.b, service_id: serviceId, status: 'active', total_minutes: 120,
+      remaining_minutes: 60, hourly_rate: 6000, purchase_amount: 12000,
+      purchased_at: '2026-01-01T10:00:00Z', currency_code: 'USD',
+    });
+    await db('hour_block_time_allocations').insert({
+      tenant, block_id: blockId, time_entry_id: entry.ticketB, minutes: 60, created_at: '2026-02-01T10:00:00Z',
+    });
+
+    asUser(ids.unrestricted);
+    ref.deny.add('time_entry');
+    expect(await getDeferredRevenueReport({ month: '2026-01' })).toHaveProperty('permissionError');
+
     asUser(resourceReaders.billing);
     const restricted = await getDeferredRevenueReport({ month: '2026-01' });
     expect(restricted).toMatchObject({
       sections: [{ totals: { credits: { closing: 500 } }, clients: [{ clientId: clients.a }] }],
     });
+    asUser(resourceReaders.time_entry);
+    expect(await getDeferredRevenueReport({ month: '2026-01' })).toMatchObject({
+      sections: [{ totals: { credits: { closing: 1800 }, hours: { applied: 0 } } }],
+    });
+
     asUser(ids.unrestricted);
     const unrestricted = await getDeferredRevenueReport({ month: '2026-01' });
     expect(unrestricted).toMatchObject({
-      sections: [{ totals: { credits: { closing: 1800 } }, clients: expect.arrayContaining([expect.objectContaining({ clientId: clients.b })]) }],
+      sections: [{
+        totals: { credits: { closing: 1800 }, hours: { applied: -6000 } },
+        clients: expect.arrayContaining([expect.objectContaining({ clientId: clients.b })]),
+      }],
     });
   });
 

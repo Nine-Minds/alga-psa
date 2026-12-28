@@ -89,6 +89,20 @@ export function projectClientQuoteDetail(quote: IQuote): ClientQuoteDetail {
   };
 }
 
+export async function loadPortalQuoteLocations(
+  connection: Knex | Knex.Transaction,
+  tenant: string,
+  quote: IQuote,
+): Promise<ClientQuoteLocation[]> {
+  const locationIds = (quote.quote_items ?? []).flatMap((item) => item.location_id ? [item.location_id] : []);
+  if (!quote.client_id || !locationIds.length) return [];
+
+  return tenantDb(connection, tenant).table('client_locations')
+    .where({ client_id: quote.client_id, is_active: true })
+    .whereIn('location_id', locationIds)
+    .select<ClientQuoteLocation[]>('location_id', ...PUBLIC_QUOTE_LOCATION_FIELDS, 'region_code');
+}
+
 export async function buildPortalQuoteDetail(
   connection: Knex | Knex.Transaction,
   tenant: string,
@@ -105,13 +119,7 @@ export async function buildPortalQuoteDetail(
       return tax ? { ...item, tax_amount_if_included: tax.taxAmount, tax_rate_if_included: tax.taxPercentage } : item;
     }),
   });
-  const locationIds = quote_items.flatMap((item) => item.location_id ? [item.location_id] : []);
-  const locations = quote.client_id && locationIds.length
-    ? await tenantDb(connection, tenant).table('client_locations')
-        .where({ client_id: quote.client_id, is_active: true })
-        .whereIn('location_id', locationIds)
-        .select<ClientQuoteLocation[]>('location_id', ...PUBLIC_QUOTE_LOCATION_FIELDS, 'region_code')
-    : [];
+  const locations = await loadPortalQuoteLocations(connection, tenant, quote);
   const imageFiles = await resolveQuoteLineImageFiles(connection, tenant, sourceItems);
 
   const contentFingerprint = fingerprintPublicQuoteView({

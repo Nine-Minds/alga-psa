@@ -868,7 +868,9 @@ describe('client quote billing actions', () => {
       });
     });
 
-    it('getLocationsForClientQuote selects named address columns only', async () => {
+    it('getLocationsForClientQuote selects named address columns for referenced locations only', async () => {
+      quoteStore['quote-1'].quote_items[0].location_id = 'quote-location';
+      const whereIn = vi.fn().mockReturnThis();
       const selected: string[] = [];
       const trx = buildTrx();
       const withLocations = (table: string) => {
@@ -879,7 +881,7 @@ describe('client quote billing actions', () => {
           return chain;
         };
         chain.where = () => chain;
-        chain.orderBy = () => chain;
+        chain.whereIn = whereIn;
         chain.then = (resolve: (rows: unknown[]) => unknown) => resolve([]);
         return chain;
       };
@@ -889,6 +891,7 @@ describe('client quote billing actions', () => {
 
       await getLocationsForClientQuote('quote-1');
 
+      expect(whereIn).toHaveBeenCalledWith('location_id', ['quote-location']);
       expect(selected.sort()).toEqual([
         'address_line1', 'address_line2', 'address_line3', 'city', 'country_code', 'country_name',
         'location_id', 'location_name', 'postal_code', 'region_code', 'state_province',

@@ -7,6 +7,8 @@ export {
   projectClientQuoteDetail,
   buildPortalQuoteDetail,
   loadPortalQuoteImages,
+  loadPortalQuoteLocations,
+  type ClientQuoteLocation,
   type ClientQuoteDetail,
   type ClientQuoteItem,
   type ClientQuoteListItem,

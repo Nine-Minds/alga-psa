@@ -1,8 +1,6 @@
-import { parseTableExpression } from '@alga-psa/db';
 // Core ReportEngine for executing report definitions
 
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { withTransaction } from '@alga-psa/db';
+import { createTenantKnex, getTenantTableScope, parseTableExpression, tenantDb, withTransaction } from '@alga-psa/db';
 import { LOCALE_CONFIG } from '@alga-psa/core/i18n/config';
 import {
   ReportDefinition, 
@@ -164,7 +162,9 @@ export class ReportEngine {
       const tableNames = query.table === 'raw_sql'
         ? [...(query.fields?.join(' ').matchAll(/\{\{tenant_table:(\w+)/g) ?? [])].map((match) => match[1])
         : [query.table, ...(query.joins ?? []).map((join) => join.table)].map((table) => parseTableExpression(table).tableName);
-      const missing = tableNames.find((table) => !Object.hasOwn(definition.dataResources ?? {}, table));
+      const missing = tableNames.find((table) =>
+        !Object.hasOwn(definition.dataResources ?? {}, table) || !getTenantTableScope(table),
+      );
       if (!definition.dataResources || missing) {
         throw new ReportClientScopeRefusedError({
           code: 'undeclared_table',

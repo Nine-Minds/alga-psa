@@ -291,10 +291,18 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     });
     expect(await actions.getPaymentMethods()).toMatchObject([{ id: allowed.method, billingProfileId: allowed.profile }]);
     expect(await actions.getPaymentMethods(sibling.profile)).toEqual([]);
-    await expect(actions.disableClientPortalAutopay(sibling.profile)).rejects.toThrow('Billing profile not found');
+    await expect(actions.disableClientPortalAutopay(sibling.profile)).rejects.toThrow('You do not have access to that billing profile.');
+    await expect(actions.removePaymentMethod(sibling.method)).rejects.toThrow('You do not have access to that billing profile.');
+    await expect(actions.setDefaultPaymentMethod(sibling.method)).rejects.toThrow('You do not have access to that billing profile.');
+    expect(paymentBridge.disableBillingProfileAutopay).not.toHaveBeenCalled();
+    expect(paymentBridge.removeSavedPaymentMethod).not.toHaveBeenCalled();
+    expect(await tt(tenantId, 'payment_methods').where({ payment_method_id: sibling.method }).first())
+      .toMatchObject({ is_deleted: false, is_default: false });
     expect(await actions.getClientPortalAutopayProfile(allowed.profile)).toEqual({ enabled: true });
     expect(paymentBridge.getAutopayProfileOverview).toHaveBeenCalledExactlyOnceWith(tenantId, allowed.profile);
     expect(await actions.setDefaultPaymentMethod(allowed.method)).toEqual({ success: true });
+    expect(await tt(tenantId, 'payment_methods').where({ payment_method_id: allowed.method }).first())
+      .toMatchObject({ is_default: true });
     expect(await actions.removePaymentMethod(allowed.method)).toEqual({ success: true });
     expect(await tt(tenantId, 'payment_methods').where({ payment_method_id: allowed.method }).first())
       .toMatchObject({ is_deleted: true });
@@ -583,7 +591,15 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
       tenant: tenantId, document_id: documentId, entity_id: quoteId, entity_type: 'quote',
     });
     expect(await actions.downloadClientQuotePdf(quoteId)).toMatchObject({ success: true, fileId });
-    expect(await actions.getLocationsForClientQuote(quoteId)).toEqual([]);
+    const quoteLocationId = uuidv4();
+    await tt(tenantId, 'client_locations').insert([
+      { tenant: tenantId, client_id: clientId, location_id: quoteLocationId, location_name: 'Quoted site', is_active: true, email: 'private@example.test' },
+      { tenant: tenantId, client_id: clientId, location_id: uuidv4(), location_name: 'Unrelated site', is_active: true },
+    ]);
+    await tt(tenantId, 'quote_items').where({ quote_item_id: optional }).update({ location_id: quoteLocationId });
+    const locations = await actions.getLocationsForClientQuote(quoteId);
+    expect(locations).toMatchObject([{ location_id: quoteLocationId, location_name: 'Quoted site' }]);
+    expect(JSON.stringify(locations)).not.toContain('private@example.test');
     await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({
       viewed_at: db.fn.now(), internal_notes: 'Internal commercial guidance',
     });
@@ -595,6 +611,7 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     expect(detail).toMatchObject({
       quote_id: quoteId,
       contentFingerprint: expect.any(String),
+      locations,
       quote_items: expect.arrayContaining([expect.objectContaining({ quote_item_id: optional, tax_rate_if_included: expect.any(Number) })]),
     });
     expect(JSON.stringify({ list, detail })).not.toMatch(/internal_notes|Internal commercial guidance|cost_currency|created_by|quote_activities|"cost"/);

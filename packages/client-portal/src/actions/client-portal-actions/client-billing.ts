@@ -60,6 +60,8 @@ import { selectJobArtifactFileId } from './jobArtifact';
 import {
   buildPortalQuoteDetail,
   loadPortalQuoteImages,
+  loadPortalQuoteLocations,
+  type ClientQuoteLocation,
   projectClientQuoteDetail,
   projectClientQuoteListItem,
   type ClientQuoteDetail,
@@ -1408,19 +1410,7 @@ export const downloadClientQuotePdf = withAuth(async (
  * quote/invoice detail pages. Returns only the locations referenced by the
  * given quote, scoped to the authenticated client user's own client_id.
  */
-export interface ClientPortalLocationSummary {
-  location_id: string;
-  location_name?: string | null;
-  address_line1?: string | null;
-  address_line2?: string | null;
-  address_line3?: string | null;
-  city?: string | null;
-  state_province?: string | null;
-  postal_code?: string | null;
-  country_code?: string | null;
-  country_name?: string | null;
-  region_code?: string | null;
-}
+export type ClientPortalLocationSummary = ClientQuoteLocation;
 
 export const getLocationsForClientQuote = withAuth(async (
   user,
@@ -1435,25 +1425,7 @@ export const getLocationsForClientQuote = withAuth(async (
     if (isClientBillingActionError(quote)) {
       return quote;
     }
-    if (!quote.client_id) return [];
-
-    return tenantDb(trx, tenant).table('client_locations')
-      .select<ClientPortalLocationSummary[]>(
-        'location_id',
-        'location_name',
-        'address_line1',
-        'address_line2',
-        'address_line3',
-        'city',
-        'state_province',
-        'postal_code',
-        'country_code',
-        'country_name',
-        'region_code',
-      )
-      .where({ client_id: quote.client_id, is_active: true })
-      .orderBy('is_default', 'desc')
-      .orderBy('location_name', 'asc');
+    return loadPortalQuoteLocations(trx, tenant, quote);
   });
 });
 

@@ -16,7 +16,7 @@ import {
 } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
-import { findPermittedBillingProfile, getPermittedBillingProfileIds } from './client-portal-actions/clientBillingProfileAccess';
+import { assertPermittedBillingProfile, getPermittedBillingProfileIds } from './client-portal-actions/clientBillingProfileAccess';
 import { resolvePortalBillingAccess } from '@alga-psa/billing/lib/clientPortalAccess';
 import { completeSavedPaymentMethodSetup, disableBillingProfileAutopay, enrollBillingProfileAutopay, getAutopayProfileOverview, getInvoiceAutopayContextsForTenant, inspectSavedPaymentMethodSetup, removeSavedPaymentMethod as removeSavedMethod, startSavedPaymentMethodSetup } from '@alga-psa/billing/services/autopayBridge';
 import { headers } from 'next/headers';
@@ -383,12 +383,11 @@ async function findPortalPaymentMethod(
   const method = await tenantDb(knex, tenant).table('payment_methods')
     .where({ payment_method_id: paymentMethodId, client_id: clientId, is_deleted: false })
     .modify((query) => {
-      if (billingProfileId !== undefined) query.where('billing_profile_id', billingProfileId);
+      if (billingProfileId) query.where('billing_profile_id', billingProfileId);
     })
     .first<{ billing_profile_id: string }>('billing_profile_id');
-  if (!method || !await findPermittedBillingProfile(knex, tenant, user, clientId, method.billing_profile_id)) {
-    throw new Error('Payment method not found.');
-  }
+  if (!method) throw new Error('Payment method not found.');
+  await assertPermittedBillingProfile(knex, tenant, user, clientId, method.billing_profile_id, 'Payment method not found.');
   return method;
 }
 
@@ -408,7 +407,7 @@ export const getPaymentMethods = withAuth(async (
     const profiles = await tenantDb(trx, tenant).table('client_billing_profiles')
       .where({ client_id: clientId })
       .modify((query) => {
-        if (billingProfileId !== undefined) query.where('billing_profile_id', billingProfileId);
+        if (billingProfileId) query.where('billing_profile_id', billingProfileId);
         if (permitted) query.whereIn('billing_profile_id', [...permitted]);
       })
       .select('billing_profile_id', 'name');
@@ -451,9 +450,7 @@ export const startClientPortalCardSetup = withAuth(async (user, { tenant }, bill
   const access = await resolvePaymentClient(knex, user, tenant);
   if (!('clientId' in access)) return access;
   const { clientId } = access;
-  if (!await findPermittedBillingProfile(knex, tenant, user, clientId, billingProfileId, true)) {
-    throw new Error('Billing profile is unavailable.');
-  }
+  await assertPermittedBillingProfile(knex, tenant, user, clientId, billingProfileId, 'Billing profile is unavailable.', true);
   const setup = await startSavedPaymentMethodSetup(tenant, clientId, billingProfileId, '/client-portal/billing');
   if (!setup?.url) throw new Error('Hosted card setup is unavailable.');
   return { url: setup.url };
@@ -466,9 +463,7 @@ export const completeClientPortalCardSetup = withAuth(async (user, { tenant }, s
   const { clientId } = access;
   const setup = await inspectSavedPaymentMethodSetup(tenant, sessionId);
   if (!setup || setup.clientId !== clientId || setup.tenantId !== tenant) throw new Error('Card setup does not belong to this client.');
-  if (!await findPermittedBillingProfile(knex, tenant, user, clientId, setup.billingProfileId)) {
-    throw new Error('Billing profile not found.');
-  }
+  await assertPermittedBillingProfile(knex, tenant, user, clientId, setup.billingProfileId, 'Billing profile not found.');
   const completed = await completeSavedPaymentMethodSetup(tenant, sessionId);
   if (!completed) throw new Error('Hosted card setup is unavailable.');
   return { success: true };
@@ -479,9 +474,7 @@ export const getClientPortalAutopayProfile = withAuth(async (user, { tenant }, b
   const access = await resolvePaymentClient(knex, user, tenant);
   if (!('clientId' in access)) return access;
   const { clientId } = access;
-  if (!await findPermittedBillingProfile(knex, tenant, user, clientId, billingProfileId)) {
-    throw new Error('Billing profile not found.');
-  }
+  await assertPermittedBillingProfile(knex, tenant, user, clientId, billingProfileId, 'Billing profile not found.');
   return await getAutopayProfileOverview(tenant, billingProfileId);
 });
 
@@ -490,9 +483,7 @@ export const enrollClientPortalAutopay = withAuth(async (user, { tenant }, billi
   const access = await resolvePaymentClient(knex, user, tenant);
   if (!('clientId' in access)) return access;
   const { clientId } = access;
-  if (!await findPermittedBillingProfile(knex, tenant, user, clientId, billingProfileId)) {
-    throw new Error('Billing profile not found.');
-  }
+  await assertPermittedBillingProfile(knex, tenant, user, clientId, billingProfileId, 'Billing profile not found.');
   await findPortalPaymentMethod(knex, tenant, user, clientId, paymentMethodId, billingProfileId);
   // Exclusive ownership (F012): prevent direct Stripe autopay when AlgaPay autopay is active on this profile.
   const activeAlgaPay = await algapayTables(knex, tenant)
@@ -515,9 +506,7 @@ export const disableClientPortalAutopay = withAuth(async (user, { tenant }, bill
   const access = await resolvePaymentClient(knex, user, tenant);
   if (!('clientId' in access)) return access;
   const { clientId } = access;
-  if (!await findPermittedBillingProfile(knex, tenant, user, clientId, billingProfileId)) {
-    throw new Error('Billing profile not found.');
-  }
+  await assertPermittedBillingProfile(knex, tenant, user, clientId, billingProfileId, 'Billing profile not found.');
   return await disableBillingProfileAutopay(tenant, billingProfileId, 'client_portal_request', user.user_id);
 });
 
