@@ -523,7 +523,6 @@
         "selectTypePlaceholder": "Selecteer type"
       }
     },
-    "heading": "Voorinstellingen voor contractregels",
     "loading": "Voorinstellingen voor contractregels laden",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Contractregelvoorinstelling is succesvol verwijderd"

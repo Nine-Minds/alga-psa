@@ -995,7 +995,9 @@ export function MicrosoftIntegrationSettings({
                     ? t('integrations.microsoft.settings.binding.noCapablePlaceholder', { defaultValue: 'No enabled app' })
                     : t('integrations.microsoft.settings.binding.createFirst', { defaultValue: 'Create an app first' })
               }
-              disabled={savingBindingConsumer === consumer.consumerType || capableProfiles.length === 0}
+              // A reload changes the height above these pickers. An open list locks page scroll,
+              // so its trigger could be pushed out of view with no way to scroll back.
+              disabled={loading || savingBindingConsumer === consumer.consumerType || capableProfiles.length === 0}
             />
             {warning && (
               <Alert variant="warning">

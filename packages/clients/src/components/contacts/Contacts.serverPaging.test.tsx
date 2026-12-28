@@ -58,6 +58,10 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => <span>{children}</span> }));
 vi.mock('@alga-psa/ui/components/ShareActionsMenu', () => ({ ShareActionsMenu: () => null }));
 vi.mock('@radix-ui/react-dropdown-menu', () => ({
+  Group: ({ children }: any) => <>{children}</>,
+  Portal: ({ children }: any) => <>{children}</>,
+  Sub: ({ children }: any) => <>{children}</>,
+  RadioGroup: ({ children }: any) => <>{children}</>,
   Root: ({ children }: any) => <div>{children}</div>,
   Trigger: ({ children }: any) => <>{children}</>,
   Content: ({ children }: any) => <div>{children}</div>,

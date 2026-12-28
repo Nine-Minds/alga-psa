@@ -430,8 +430,8 @@ export const AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY = '__billing_frequency_tex
 /** Business-bearing rows protected by the canonical content digest. */
 export const AMP_CONTENT_TABLES = [...AMP_ENTITY_TABLES, 'attachments', 'exclusions', 'custom_field_values', 'external_identifiers'] as const;
 
-/** Polymorphic association targets are canonical records, never other association edges. */
-export const AMP_LINK_TARGETS: readonly AmpEntityType[] = AMP_ENTITY_TABLES.filter(entity => !['asset_links', 'document_links', 'tag_links', 'tag_references'].includes(entity));
+/** Polymorphic association targets are canonical records, never other association edges or an entry of the audit log. */
+export const AMP_LINK_TARGETS: readonly AmpEntityType[] = AMP_ENTITY_TABLES.filter(entity => !['asset_links', 'document_links', 'tag_links', 'tag_references', 'audit_entries'].includes(entity));
 /** The kinds of record a tag can be on. */
 export const AMP_TAG_TARGETS: readonly AmpEntityType[] = ['organizations', 'contacts', 'tickets', 'projects', 'work_items', 'workflow_forms', 'documents', 'knowledge_articles'];
 export const AMP_POLYMORPHIC_REFERENCES: Partial<Record<AmpEntityType, {

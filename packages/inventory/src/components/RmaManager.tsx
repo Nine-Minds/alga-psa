@@ -9,7 +9,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -562,18 +562,23 @@ export function RmaManager({
   ];
 
   return (
-    <div className="p-6 space-y-4" id="rma-page">
-      <PageHeader
+    <ListPage edge="shell" id="rma-page">
+      <ListPageHeading
         title={t('rma.title', 'RMA')}
         actions={
-          <>
-            <Button id="rma-new-warranty-claim-button" variant="outline" onClick={() => { setClaimAssetId(null); setClaimOpen(true); }}>
-              {t('rma.warranty.claim.title', 'New warranty claim')}
-            </Button>
-            <Button id="rma-add-button" onClick={openCreate}>
-              {t('rma.openRma', 'Open RMA')}
-            </Button>
-          </>
+          <ListPageActions
+            id="rma"
+            secondary={[{
+              id: 'rma-new-warranty-claim-button',
+              label: t('rma.warranty.claim.title', 'New warranty claim'),
+              onSelect: () => { setClaimAssetId(null); setClaimOpen(true); },
+            }]}
+            primary={
+              <Button id="rma-add-button" onClick={openCreate}>
+                {t('rma.openRma', 'Open RMA')}
+              </Button>
+            }
+          />
         }
       />
 
@@ -590,7 +595,7 @@ export function RmaManager({
       />
 
       {statusFilter && (
-        <div className="flex items-center gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
+        <div className="mb-block flex items-center gap-toolbar rounded-md border border-amber-200 bg-amber-50 p-tile">
           <span className="text-sm text-amber-900">
             {t('rma.filters.statusActive', 'Showing {{status}} RMA cases.', { status: statusLabel(statusFilter) })}
           </span>
@@ -602,7 +607,7 @@ export function RmaManager({
 
       <DataTable id="rma-cases-table" data={visibleCases} columns={caseColumns} />
 
-      <div className="space-y-2">
+      <div className="space-y-head pt-block">
         <h2 className="text-lg font-semibold">{t('rma.deadUnitsOwed', 'Dead units owed')}</h2>
         <DataTable id="rma-dead-owed-table" data={deadOwed} columns={deadColumns} />
       </div>
@@ -804,6 +809,6 @@ export function RmaManager({
           </div>
         )}
       </Dialog>
-    </div>
+    </ListPage>
   );
 }
