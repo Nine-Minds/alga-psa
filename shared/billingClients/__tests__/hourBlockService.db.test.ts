@@ -1391,6 +1391,7 @@ describe.runIf(enabled)('hourBlockService prepaid block contract lines', () => {
       const blkA = await block(w, { line: w.lineA });
       const blkB = await block(w, { line: w.lineB, serviceId: w.svcB });
       const adhoc = await block(w, { line: null, serviceId: w.svcFree });
+      await w.db('hour_block_service_scopes').insert({ tenant: w.tenant, block_id: adhoc, service_id: w.svcFree });
       const onA = await entry(w, w.svcA, 60, w.lineA, '2026-08-10', 0);
       const unattributedA = await entry(w, w.svcA, 30, null, '2026-08-10', 1);
       const onB = await entry(w, w.svcB, 40, w.lineB, '2026-08-10', 2);
