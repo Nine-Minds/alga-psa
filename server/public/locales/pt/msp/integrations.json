@@ -974,7 +974,7 @@
         "empty": "Primeiro, confirme a associação entre tenant e cliente. Ainda não há nada para testar no piloto.",
         "errors": {
           "loadMappings": "Não foi possível carregar os clientes associados.",
-          "preflightFailed": "Não foi possível concluir a prévia.",
+          "preflightFailed": "Não foi possível concluir a prévia. Execute o diagnóstico para verificar sua conexão com o Entra.",
           "syncFailed": "Não foi possível iniciar a sincronização."
         },
         "gateNote": "Sincronize primeiro um cliente. Os demais ficarão disponíveis quando a execução terminar.",

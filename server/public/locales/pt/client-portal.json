@@ -1391,6 +1391,9 @@
     "account": {
       "userNotLinkedToContact": "Seu usuário do portal não está vinculado a nenhum contato. Entre em contato com o suporte se isso continuar.",
       "userNotLinkedToClient": "Seu usuário do portal não está vinculado a nenhuma conta de cliente. Entre em contato com o suporte se isso continuar.",
+      "billingProfileAccessDenied": "Você não tem acesso a esse perfil de faturamento.",
+      "autopayProfileLoadFailed": "Não foi possível carregar as configurações de pagamento automático de um perfil de faturamento. Tente novamente.",
+      "savedPaymentMethodsLoadFailed": "Não foi possível carregar os métodos de pagamento salvos. Tente novamente.",
       "contactNotLinkedToClient": "Seu contato não está vinculado a nenhuma conta de cliente. Entre em contato com o suporte se isso continuar.",
       "clientNotFound": "Conta de cliente não encontrada. Ela pode ter sido excluída ou você pode não ter mais acesso.",
       "serviceNotFound": "Serviço não encontrado ou não está mais ativo. Atualize a página e tente novamente.",

@@ -1,3 +1,4 @@
+import { isEntraOperatorError } from '@ee/lib/integrations/entra/entraOperatorError';
 import { badRequest, conflict, dynamic, ok, parseJsonBody, runtime } from '../../_responses';
 import { requireEntraAccess } from '../../_guards';
 import {
@@ -134,15 +135,17 @@ export async function POST(request: Request): Promise<Response> {
       return badRequest(error.message);
     }
 
-    const rawMessage = error instanceof Error ? error.message : '';
-    if (rawMessage === 'No confirmed mapping matches the requested preflight scope.') {
-      return badRequest(rawMessage);
+    if (isEntraOperatorError(error) && error.code === 'mapping-missing') {
+      return badRequest(error.message);
     }
 
     return new Response(
       JSON.stringify({
         success: false,
-        error: entraRouteErrorMessage(error, 'Entra preflight failed.'),
+        error: entraRouteErrorMessage(error, 'Entra preflight failed.', {
+          tenantId: accessGate.tenantId,
+          route: '/api/integrations/entra/sync/preflight',
+        }),
       }),
       {
         status: 502,

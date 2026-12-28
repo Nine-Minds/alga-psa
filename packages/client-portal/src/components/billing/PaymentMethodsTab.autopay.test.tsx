@@ -28,6 +28,18 @@ import PaymentMethodsTab from './PaymentMethodsTab';
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('PaymentMethodsTab auto-pay card selection', () => {
+  it('handles an unavailable Stripe overview without showing a billing error', async () => {
+    actions.getPortalBillingProfiles.mockResolvedValue([{ billingProfileId: 'profile-1', name: 'Main', isDefault: true }]);
+    actions.getPaymentMethods.mockResolvedValue([]);
+    actions.getClientPortalAutopayProfile.mockResolvedValue({ enabled: false, status: 'unavailable' });
+
+    render(<PaymentMethodsTab />);
+
+    expect(await screen.findByText('Payment method and auto-pay settings are unavailable for this billing profile.')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add payment method' })).not.toBeInTheDocument();
+  });
+
   it('preselects the only chargeable replacement card and enrolls with it after consent', async () => {
     actions.getPortalBillingProfiles.mockResolvedValue([{ billingProfileId: 'profile-1', name: 'Main', isDefault: true }]);
     actions.getPaymentMethods.mockResolvedValue([]);

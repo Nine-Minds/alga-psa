@@ -287,7 +287,6 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
         actions={(
           <ShareActionsMenu
             id={`${idPrefix}-share`}
-            tooltip={t('coManaged.customerTickets.share', 'Share')}
             disabled={!result || exporting}
             actions={[{
               id: `${idPrefix}-export`,

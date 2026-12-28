@@ -974,7 +974,7 @@
         "empty": "Bestätigen Sie zuerst eine Mandanten-Client-Zuordnung; es gibt noch nichts zu pilotieren.",
         "errors": {
           "loadMappings": "Die zugeordneten Clients konnten nicht geladen werden.",
-          "preflightFailed": "Die Vorschau konnte nicht abgeschlossen werden.",
+          "preflightFailed": "Die Vorschau konnte nicht abgeschlossen werden. Führen Sie die Diagnose aus, um Ihre Entra-Verbindung zu prüfen.",
           "syncFailed": "Die Synchronisierung konnte nicht gestartet werden."
         },
         "gateNote": "Synchronisieren Sie zuerst einen Client. Die übrigen werden freigegeben, sobald dessen Lauf beendet ist.",

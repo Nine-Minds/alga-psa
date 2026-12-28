@@ -980,7 +980,7 @@
         "empty": "Najpierw potwierdź przypisanie organizacji do klienta; nie ma jeszcze czego pilotować.",
         "errors": {
           "loadMappings": "Nie udało się wczytać przypisanych klientów.",
-          "preflightFailed": "Nie udało się ukończyć podglądu.",
+          "preflightFailed": "Nie udało się ukończyć podglądu. Uruchom diagnostykę, aby sprawdzić połączenie z Entra.",
           "syncFailed": "Nie udało się uruchomić synchronizacji."
         },
         "gateNote": "Najpierw zsynchronizuj jednego klienta. Reszta odblokuje się po zakończeniu jego przebiegu.",

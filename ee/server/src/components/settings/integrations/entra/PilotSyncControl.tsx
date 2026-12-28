@@ -19,6 +19,7 @@ import { FieldSyncRules } from './FieldSyncRules';
 import { wasEntraSyncAccepted } from './syncStart';
 
 interface PilotSyncControlProps {
+  onRunDiagnostics?: () => void;
   /** Called after a pilot sync starts, so the surrounding surface can refresh. */
   onPilotStarted?: () => void | Promise<void>;
   /** Includes resolved mappings and approved create-new decisions. */
@@ -49,6 +50,7 @@ function mappingLabel(mapping: EntraConfirmedMapping, unnamedFallback: string): 
  * without select-value collisions while keeping single-client behavior intact.
  */
 export function PilotSyncControl({
+  onRunDiagnostics,
   onPilotStarted,
   approvedMappingCount = 0,
   fieldSyncConfig,
@@ -56,6 +58,7 @@ export function PilotSyncControl({
   onFieldSyncSaved,
 }: PilotSyncControlProps): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
+  const { t: tAdmin } = useTranslation('msp/admin');
   const [mappings, setMappings] = React.useState<EntraConfirmedMapping[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [selectedMappingKey, setSelectedMappingKey] = React.useState<string>('');
@@ -64,6 +67,7 @@ export function PilotSyncControl({
   const [pilotBusy, setPilotBusy] = React.useState(false);
   const [remainingBusy, setRemainingBusy] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
+  const [preflightError, setPreflightError] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   const unnamedClientFallback = t('integrations.entra.pilot.unnamedClient');
@@ -115,6 +119,7 @@ export function PilotSyncControl({
   const handlePreflight = React.useCallback(async () => {
     if (!selected) return;
     setPreflightBusy(true);
+    setPreflightError(null);
     setError(null);
     setMessage(null);
     try {
@@ -125,10 +130,20 @@ export function PilotSyncControl({
         ...(fieldSyncConfig ? { fieldSyncConfig } : {}),
       });
       if ('error' in result) {
-        setError(result.error || t('integrations.entra.pilot.errors.preflightFailed'));
+        setPreflight(null);
+        // The route sends a nonempty generic fallback. Localize it here and
+        // keep the specific operator guidance returned for known failures.
+        setPreflightError(
+          result.error && result.error !== 'Entra preflight failed.'
+            ? result.error
+            : t('integrations.entra.pilot.errors.preflightFailed')
+        );
         return;
       }
       setPreflight(result.data || null);
+    } catch {
+      setPreflight(null);
+      setPreflightError(t('integrations.entra.pilot.errors.preflightFailed'));
     } finally {
       setPreflightBusy(false);
     }
@@ -247,6 +262,7 @@ export function PilotSyncControl({
             onValueChange={(value) => {
               setSelectedMappingKey(value);
               setPreflight(null);
+              setPreflightError(null);
             }}
             options={mappings.map((mapping) => ({
               value: mappingSelectionKey(mapping),
@@ -287,6 +303,23 @@ export function PilotSyncControl({
           </div>
         ) : null}
       </div>
+
+      {preflightError && (
+        <div className="flex flex-wrap items-center gap-2" role="alert" id="entra-pilot-preflight-error">
+          <p className="text-sm text-destructive">{preflightError}</p>
+          {onRunDiagnostics && (
+            <Button
+              id="entra-pilot-preflight-run-diagnostics"
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={onRunDiagnostics}
+            >
+              {tAdmin('integrations.entra.diagnostics.run')}
+            </Button>
+          )}
+        </div>
+      )}
 
       {preflight ? (
         <ContactPreflightReport

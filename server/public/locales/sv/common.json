@@ -142,6 +142,7 @@
     "printOptions": "Utskriftsalternativ",
     "resetPrintOptions": "Återställ utskriftsalternativ",
     "share": "Dela",
+    "moreActions": "Fler åtgärder",
     "done": "Klart",
     "continue": "Fortsätt",
     "printSelected": "Skriv ut markerade ({{count}})",

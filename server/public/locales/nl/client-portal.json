@@ -1391,6 +1391,9 @@
     "account": {
       "userNotLinkedToContact": "Uw portaalgebruiker is niet gekoppeld aan een contactpersoon. Neem contact op met de support als dit blijft gebeuren.",
       "userNotLinkedToClient": "Uw portaalgebruiker is niet gekoppeld aan een klantaccount. Neem contact op met de support als dit blijft gebeuren.",
+      "billingProfileAccessDenied": "U hebt geen toegang tot dit factureringsprofiel.",
+      "autopayProfileLoadFailed": "De instellingen voor automatisch betalen van een factureringsprofiel konden niet worden geladen. Probeer het opnieuw.",
+      "savedPaymentMethodsLoadFailed": "Opgeslagen betaalmethoden konden niet worden geladen. Probeer het opnieuw.",
       "contactNotLinkedToClient": "Uw contactpersoon is niet gekoppeld aan een klantaccount. Neem contact op met de support als dit blijft gebeuren.",
       "clientNotFound": "Klantaccount niet gevonden. Het is mogelijk verwijderd of u hebt er geen toegang meer toe.",
       "serviceNotFound": "Service niet gevonden of niet langer actief. Vernieuw de pagina en probeer het opnieuw.",
