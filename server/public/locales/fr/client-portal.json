@@ -1406,6 +1406,9 @@
     "account": {
       "userNotLinkedToContact": "Votre utilisateur du portail n’est lié à aucun contact. Contactez le support si le problème persiste.",
       "userNotLinkedToClient": "Votre utilisateur du portail n’est lié à aucun compte client. Contactez le support si le problème persiste.",
+      "billingProfileAccessDenied": "Vous n’avez pas accès à ce profil de facturation.",
+      "autopayProfileLoadFailed": "Impossible de charger les paramètres de paiement automatique pour un profil de facturation. Réessayez.",
+      "savedPaymentMethodsLoadFailed": "Impossible de charger les modes de paiement enregistrés. Réessayez.",
       "contactNotLinkedToClient": "Votre contact n’est lié à aucun compte client. Contactez le support si le problème persiste.",
       "clientNotFound": "Compte client introuvable. Il a peut-être été supprimé ou vous n’y avez plus accès.",
       "serviceNotFound": "Service introuvable ou plus actif. Veuillez actualiser la page et réessayer.",

@@ -1550,6 +1550,9 @@
     "loadErrorDescription": "Notizen konnten nicht geladen werden. Versuchen Sie es erneut."
   },
   "clientAutopay": {
+    "readDenied": "Sie sind nicht berechtigt, die Einstellungen für automatische Zahlungen einzusehen.",
+    "loadError": "Die Einstellungen für automatische Zahlungen konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+    "updateError": "Die Einstellungen für automatische Zahlungen konnten nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
     "setupLinkTitle": "Link zur Karteneinrichtung",
     "setupLinkFallback": "Kopieren Sie diesen Link, um ihn mit Ihrem Kunden zu teilen.",
     "unknownUser": "Unbekannter Benutzer",
@@ -2159,6 +2162,7 @@
     "emptyWarning": "Wählen Sie mindestens ein Segment aus oder deaktivieren Sie die Einschränkung, um alle anzuzeigen."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Die gespeicherte Karte konnte nicht geladen werden.",
     "saved": "Einstellungen des Abrechnungsprofils gespeichert",
     "inherited": "Geerbt: {{value}}",
     "notSet": "Nicht gesetzt",

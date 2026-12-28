@@ -8,7 +8,15 @@ import { PaymentService } from './PaymentService';
 import { createStripePaymentProvider } from './StripePaymentProvider';
 import { StripeAutopayPreparationError } from './stripeAutopayParams';
 import { classifyAutopayFailure, isAutopayEnrollmentValid, resolveConsentTextVersion, retryAt, shouldParkPaymentMethod, shouldScheduleAutopay } from './autopayPolicy';
-import { PAYMENT_LINK_EXPIRATION_MAX_HOURS, type PaymentWebhookEvent } from '@alga-psa/types';
+import {
+  PAYMENT_LINK_EXPIRATION_MAX_HOURS,
+  type AutopayOverview,
+  type AutopayOverviewResult,
+  type IBillingProfileAutopay,
+  type PaymentSettings,
+  type PaymentWebhookEvent,
+} from '@alga-psa/types';
+import { isMissingPaymentRelation } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { buildPaymentFailedPayload } from 'server/src/lib/api/services/paymentWorkflowEvents';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import logger from '@alga-psa/core/logger';
@@ -21,6 +29,19 @@ import { computeVerifiedAlgaPayBalance, getAlgaPayDelegationPromptSuppression, h
 import { buildDurablePaymentUrl, buildPortalInvoiceUrl } from '@alga-psa/billing/lib/payments/invoicePaymentUrls';
 
 type Authorization = { userId: string | null; source: 'client_portal' | 'msp'; ip?: string | null; userAgent?: string | null; consentTextVersion: string };
+
+type OverviewMethodRow = AutopayOverview['methods'][number] & { external_payment_method_id: string | null };
+
+const missingOverviewDependency = Symbol('missingOverviewDependency');
+
+async function readOverviewDependency<T>(relation: string, query: PromiseLike<T>): Promise<T | typeof missingOverviewDependency> {
+  try {
+    return await query;
+  } catch (error) {
+    if (isMissingPaymentRelation(error, relation)) return missingOverviewDependency;
+    throw error;
+  }
+}
 
 export class AutopayService {
 
@@ -69,27 +90,56 @@ export class AutopayService {
     await signalProfileAutopayChanged(this.knex, this.tenantId, billingProfileId);
   }
 
-  async getProfileOverview(billingProfileId: string): Promise<Record<string, unknown> | null> {
+  async getProfileOverview(billingProfileId: string): Promise<AutopayOverviewResult | null> {
     const profile = await this.table('client_billing_profiles').where({ billing_profile_id: billingProfileId }).first('client_id');
     if (!profile) return null;
-    const [config, enrollment, methods, attempts] = await Promise.all([
+
+    const unavailable = { enabled: false, status: 'unavailable' } as const;
+    const config = await readOverviewDependency<{ settings?: Partial<PaymentSettings> } | undefined>(
+      'payment_provider_configs',
       this.table('payment_provider_configs').where({ provider_type: 'stripe', is_enabled: true }).first('settings'),
-      this.table('billing_profile_autopay').where({ billing_profile_id: billingProfileId }).first(),
-      this.table('payment_methods').where({ billing_profile_id: billingProfileId, provider_type: 'stripe', is_deleted: false }).select('payment_method_id', 'brand', 'last4', 'exp_month', 'exp_year', 'status', 'external_payment_method_id'),
-      this.table('invoice_autopay_attempts').where({ billing_profile_id: billingProfileId }).orderBy('created_at', 'desc').limit(5),
+    );
+    if (config === missingOverviewDependency || config?.settings?.autopayEnabled !== true) return unavailable;
+
+    const [enrollment, methods, attempts] = await Promise.all([
+      readOverviewDependency<IBillingProfileAutopay | undefined>(
+        'billing_profile_autopay',
+        this.table('billing_profile_autopay').where({ billing_profile_id: billingProfileId }).first(),
+      ),
+      readOverviewDependency<OverviewMethodRow[]>(
+        'payment_methods',
+        this.table('payment_methods')
+          .where({ billing_profile_id: billingProfileId, provider_type: 'stripe', is_deleted: false })
+          .select('payment_method_id', 'brand', 'last4', 'exp_month', 'exp_year', 'status', 'external_payment_method_id'),
+      ),
+      readOverviewDependency<AutopayOverview['attempts']>(
+        'invoice_autopay_attempts',
+        this.table('invoice_autopay_attempts').where({ billing_profile_id: billingProfileId }).orderBy('created_at', 'desc').limit(5),
+      ),
     ]);
+    if (enrollment === missingOverviewDependency || methods === missingOverviewDependency || attempts === missingOverviewDependency) {
+      return unavailable;
+    }
+
     let authorizedBy: string | null = null;
     if (enrollment?.authorized_by_user_id) {
       const author = await this.table('users').where({ user_id: enrollment.authorized_by_user_id }).first('first_name', 'last_name', 'email');
       // Null when the user has no name or record: the screen shows its own translated "unknown user".
       authorizedBy = [author?.first_name, author?.last_name].filter(Boolean).join(' ').trim() || author?.email || null;
     }
-    const safeMethods = methods.map(({ external_payment_method_id: _externalId, ...method }: any) => method);
-    const chargeableMethodIds = new Set(methods.filter((method: any) => method.status === 'active' && !!method.external_payment_method_id).map((method: any) => method.payment_method_id));
-    return { enabled: (config?.settings as any)?.autopayEnabled === true, consentText: (config?.settings as any)?.autopayConsentText ?? '',
-      consentTextVersion: (config?.settings as any)?.autopayConsentTextVersion ?? '1', enrollment: enrollment ? { ...enrollment, authorized_by_display_name: authorizedBy } : null,
+    const safeMethods = methods.map(({ external_payment_method_id: _externalId, ...method }) => method);
+    const chargeableMethodIds = new Set(methods
+      .filter((method) => method.status === 'active' && !!method.external_payment_method_id)
+      .map((method) => method.payment_method_id));
+    return {
+      enabled: true,
+      consentText: config.settings.autopayConsentText ?? '',
+      consentTextVersion: config.settings.autopayConsentTextVersion ?? '1',
+      enrollment: enrollment ? { ...enrollment, authorized_by_display_name: authorizedBy } : null,
       methods: safeMethods,
-      chargeableMethods: safeMethods.filter((method: any) => chargeableMethodIds.has(method.payment_method_id)), attempts };
+      chargeableMethods: safeMethods.filter((method) => chargeableMethodIds.has(method.payment_method_id)),
+      attempts,
+    };
   }
 
   async getInvoiceAutopayContexts(invoiceIds: string[]): Promise<Record<string, { scheduledFor: string; brand: string | null; last4: string; status: string }>> {
@@ -108,7 +158,11 @@ export class AutopayService {
           this.where('aa.status', 'scheduled').whereRaw('aa.scheduled_for >= now()');
         });
       })
-      .select('aa.invoice_id', 'aa.scheduled_for', 'aa.status', 'pm.brand', 'pm.last4').orderBy('aa.scheduled_for', 'asc');
+      .select('aa.invoice_id', 'aa.scheduled_for', 'aa.status', 'pm.brand', 'pm.last4').orderBy('aa.scheduled_for', 'asc')
+      .catch((error: unknown) => {
+        if (isMissingPaymentRelation(error, 'invoice_autopay_attempts', 'billing_profile_autopay', 'payment_methods')) return [];
+        throw error;
+      });
     const result: Record<string, { scheduledFor: string; brand: string | null; last4: string; status: string }> = {};
     for (const row of rows) result[row.invoice_id] ??= { scheduledFor: row.status === 'processing' ? new Date().toISOString() : row.scheduled_for, brand: row.brand, last4: row.last4, status: row.status };
     return result;
