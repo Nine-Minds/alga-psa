@@ -33,26 +33,42 @@ export interface DeliveryAuthConfig {
   auth_config: Record<string, unknown> | null;
 }
 
-export function looksLikeWebhookSignature(value: string | string[] | null | undefined): boolean {
-  return (Array.isArray(value) ? value : [value])
-    .some((item) => typeof item === 'string' && /(?:^|[\s,])(?:sha256=)?[a-f0-9]{64}(?:$|[\s,])/i.test(item));
+type DeliveryHeaders = Headers | Record<string, string | string[] | undefined>;
+
+function signatureHeaderNames(webhook?: DeliveryAuthConfig | null): Set<string> {
+  const names = new Set(['x-alga-signature']);
+  if (webhook?.auth_type === 'hmac_sha256') {
+    const config = webhook.auth_config;
+    names.add(String(config?.signature_header ?? config?.signatureHeader ?? 'X-Alga-Signature').toLowerCase());
+  }
+  return names;
+}
+
+export function scrubDeliveryIdempotencyKey(
+  key: string | null | undefined,
+  headers: DeliveryHeaders,
+  webhook?: DeliveryAuthConfig | null,
+): string | null {
+  if (!key) return null;
+  const entries = headers instanceof Headers ? headers.entries() : Object.entries(headers);
+  const names = signatureHeaderNames(webhook);
+  for (const [name, value] of entries) {
+    if (names.has(name.toLowerCase()) && [value].flat().some(signature => signature?.trim() === key)) {
+      return null;
+    }
+  }
+  return key;
 }
 
 export function scrubDeliveryCredentials(
   requestPath: string,
-  requestHeaders: Headers | Record<string, string | string[] | undefined>,
+  requestHeaders: DeliveryHeaders,
   webhook?: DeliveryAuthConfig | null,
   pathProvenance: DeliveryPathProvenance = 'ingress',
 ): { requestPath: string; requestHeaders: PersistableHeaders } {
   const headers = filterInboundWebhookHeaders(requestHeaders);
   const config = webhook?.auth_config;
-  delete headers['x-alga-signature'];
-  if (webhook?.auth_type === 'hmac_sha256') {
-    delete headers[String(config?.signature_header ?? config?.signatureHeader ?? 'X-Alga-Signature').toLowerCase()];
-  }
-  for (const [name, value] of Object.entries(headers)) {
-    if (looksLikeWebhookSignature(value)) delete headers[name];
-  }
+  for (const name of signatureHeaderNames(webhook)) delete headers[name];
 
   const queryStart = requestPath.indexOf('?');
   if (queryStart !== -1) {
@@ -87,10 +103,9 @@ export function scrubDeliveryResponse<T extends {
   return {
     ...delivery,
     ...scrubDeliveryCredentials(delivery.requestPath, delivery.requestHeaders, webhook, pathProvenance),
-    ...(pathProvenance !== 'ingress' && looksLikeWebhookSignature(delivery.idempotencyKey) ? { idempotencyKey: null } : {}),
-    ...(looksLikeWebhookSignature(delivery.userAgent) ||
-        (webhook?.auth_type === 'hmac_sha256' &&
-          String(webhook?.auth_config?.signature_header ?? webhook?.auth_config?.signatureHeader ?? '')
-            .toLowerCase() === 'user-agent') ? { userAgent: null } : {}),
+    ...(delivery.idempotencyKey === undefined ? {} : {
+      idempotencyKey: scrubDeliveryIdempotencyKey(delivery.idempotencyKey, delivery.requestHeaders, webhook),
+    }),
+    ...(signatureHeaderNames(webhook).has('user-agent') ? { userAgent: null } : {}),
   };
 }

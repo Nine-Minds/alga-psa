@@ -11,7 +11,7 @@ import { isTenantSuspended } from '@alga-psa/db';
 import { getConnection } from '@/lib/db/db';
 import { runWithTenant } from '@/lib/db';
 
-import { scrubDeliveryCredentials } from './headerFilter';
+import { scrubDeliveryCredentials, scrubDeliveryIdempotencyKey } from './headerFilter';
 import { verifyInboundWebhookAuth } from './authVerifier';
 import { lookupInboundWebhookBySlug } from './configLookup';
 import { createInboundDelivery, updateInboundDeliveryOutcome } from './deliveryPersistence';
@@ -198,9 +198,10 @@ export async function processInboundWebhookRequest(input: ProcessInboundWebhookR
       try {
         idempotencyKey = await extractInboundWebhookIdempotencyKey({
           source: mapIdempotencySource(webhook.idempotency_source),
-          headers: new Headers(Object.entries(safeHeaders).map(([name, value]): [string, string] => [name, String(value)])),
+          headers: safeHeaders,
           body,
         });
+        idempotencyKey = scrubDeliveryIdempotencyKey(idempotencyKey, request.headers, webhook);
       } catch (error) {
         if (error instanceof EvaluationBusyError) return busyResponse(error);
         if (error instanceof EvaluationBudgetExceededError) {

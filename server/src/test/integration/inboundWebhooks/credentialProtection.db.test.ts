@@ -53,7 +53,7 @@ vi.mock('server/src/lib/api/middleware/runWithApiKeyOrSession', () => ({
 }));
 
 import { processInboundWebhookRequest } from '@/lib/inboundWebhooks/requestProcessor';
-import { getInboundDelivery, listInboundDeliveries, replayInboundDelivery, rotateExposedInboundWebhookSecret } from '@/lib/actions/inboundWebhookActions';
+import { getInboundDelivery, listInboundDeliveries, replayInboundDelivery, rotateExposedInboundWebhookSecret, upsertInboundWebhook } from '@/lib/actions/inboundWebhookActions';
 import { GET as getDeliveryRoute } from '@/app/api/v1/inbound-webhooks/[id]/deliveries/[deliveryId]/route';
 import { GET as listDeliveriesRoute } from '@/app/api/v1/inbound-webhooks/[id]/deliveries/route';
 
@@ -81,7 +81,7 @@ afterEach(async () => { await fixture.trx?.rollback(); });
 const rows = (tenant: string) => fixture.trx!('inbound_webhook_deliveries').where({ tenant });
 const body = JSON.stringify({ event: 'fixture' });
 
-async function seedWebhook(tenant: string, type: 'path_token' | 'hmac_sha256') {
+async function seedWebhook(tenant: string, type: 'path_token' | 'hmac_sha256' | 'bearer') {
   const id = randomUUID();
   const secret = randomBytes(24).toString('hex');
   const secretName = `fixture-${id}`;
@@ -89,9 +89,11 @@ async function seedWebhook(tenant: string, type: 'path_token' | 'hmac_sha256') {
   await fixture.trx!('inbound_webhooks').insert({
     tenant, inbound_webhook_id: id, slug: type, name: 'Fixture',
     auth_type: type, handler_type: 'direct_action',
-    auth_config: type === 'path_token'
-      ? { token_vault_path: secretName, query_param: 'access' }
-      : { secret_vault_path: secretName, signature_header: 'x-custom-auth' },
+    auth_config: {
+      path_token: { token_vault_path: secretName, query_param: 'access' },
+      bearer: { token_vault_path: secretName },
+      hmac_sha256: { secret_vault_path: secretName, signature_header: 'x-custom-auth' },
+    }[type],
   });
   return { id, secret };
 }
@@ -186,12 +188,14 @@ it('T008/T030 reruns tenant-scoped cleanup and rotation safely and invalidates b
   const a = await seedWebhook(tenantA, 'path_token');
   const b = await seedWebhook(tenantB, 'path_token');
   const first = await seedLegacy(tenantA, a.id, a.secret);
+  await rows(tenantA).where({ delivery_id: first }).update({ idempotency_key: 'old-signature' });
   await seedLegacy(tenantB, b.id, b.secret);
   const bBefore = await rows(tenantB);
   await scrubMigration.scrubTenant(fixture.trx!, tenantA);
   const aAfter = await rows(tenantA).where({ delivery_id: first }).first();
   expect(aAfter.request_path).not.toContain(a.secret);
   expect(aAfter.request_headers).toEqual({ 'content-type': 'application/json' });
+  expect(aAfter.idempotency_key).toBeNull();
   expect(aAfter.request_body).toEqual(JSON.parse(body));
   expect(await rows(tenantB)).toEqual(bBefore);
   await scrubMigration.scrubTenant(fixture.trx!, tenantA);
@@ -234,4 +238,100 @@ it('T030 rotates HMAC only when exposure is confirmed', async () => {
   expect((await send('hmac_sha256', '', signature(webhook.secret))).status).toBe(401);
   expect((await send('hmac_sha256', '', signature((rotated as { secret: string }).secret))).status).toBe(200);
   expect(await rotateExposedInboundWebhookSecret(webhook.id)).toEqual({ secret: null });
+});
+
+
+it.each(['bearer', 'hmac_sha256'] as const)('%s preserves hexadecimal deduplication and correlation keys', async type => {
+  const webhook = await seedWebhook(tenantA, type);
+  const signature = createHmac('sha256', webhook.secret).update(body).digest('hex');
+  const idempotencyKey = randomBytes(32).toString('hex');
+  const correlationKey = randomBytes(32).toString('hex');
+  const publicHeaders = { 'x-idempotency-key': idempotencyKey, 'x-correlation-id': correlationKey };
+  const authHeaders = type === 'bearer'
+    ? { authorization: 'Bearer ' + webhook.secret }
+    : { 'x-custom-auth': signature };
+  const headers = { ...publicHeaders, ...authHeaders, 'x-alga-signature': signature } as Record<string, string>;
+  await fixture.trx!('inbound_webhooks').where({ tenant: tenantA, inbound_webhook_id: webhook.id })
+    .update({ idempotency_source: { type: 'header', value: 'X-Idempotency-Key' } });
+
+  const first = await send(type, '', headers);
+  expect(first.status).toBe(200);
+  const { delivery_id: deliveryId } = await first.json();
+  expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({
+    idempotencyKey, headers: expect.objectContaining(publicHeaders),
+  }));
+  expect(await getInboundDelivery(deliveryId)).toMatchObject({
+    idempotencyKey, requestHeaders: expect.objectContaining(publicHeaders),
+  });
+
+  // Model history written before the scrubber first ran.
+  await rows(tenantA).where({ delivery_id: deliveryId }).update({
+    request_headers: headers, request_credentials_scrubbed: false,
+  });
+  const legacy = await getInboundDelivery(deliveryId);
+  expect(legacy).toMatchObject({ idempotencyKey, requestHeaders: publicHeaders });
+  expect(JSON.stringify(legacy)).not.toContain(signature);
+  await scrubMigration.scrubTenant(fixture.trx!, tenantA);
+  expect(await rows(tenantA).where({ delivery_id: deliveryId }).first()).toMatchObject({
+    idempotency_key: idempotencyKey, request_headers: publicHeaders,
+  });
+
+  const duplicate = await send(type, '', headers);
+  expect(duplicate.status).toBe(200);
+  expect(await duplicate.json()).toMatchObject({ delivery_id: deliveryId, duplicate: true });
+  expect(fixture.dispatch).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(await rows(tenantA))).not.toContain(signature);
+});
+
+it.each(['path_token', 'hmac_sha256'] as const)('%s settings edits preserve pending remediation and its replacement', async type => {
+  const webhook = await seedWebhook(tenantA, type);
+  const flag = type === 'path_token' ? 'credential_rotation_required' : 'hmac_exposure_confirmed';
+  const reference = type === 'path_token' ? 'token_vault_path' : 'secret_vault_path';
+  const dbWebhook = () => fixture.trx!('inbound_webhooks').where({ tenant: tenantA, inbound_webhook_id: webhook.id });
+  const storedAuth = async () => (await dbWebhook().first('auth_config')).auth_config;
+  const original = await storedAuth();
+  if (type === 'path_token') {
+    await seedLegacy(tenantA, webhook.id, webhook.secret);
+    await scrubMigration.scrubTenant(fixture.trx!, tenantA);
+  } else {
+    await dbWebhook().update({ auth_config: { ...original, [flag]: true } });
+  }
+  fixture.role = 'update';
+  const staleSettings = {
+    inbound_webhook_id: webhook.id,
+    slug: 'fixture-' + type.replaceAll('_', '-'),
+    name: 'Edited before rotation',
+    auth_type: type,
+    auth_config: { type, ...original },
+    handler_type: 'direct_action',
+    handler_config: { type: 'direct_action', action: 'createTicket' },
+  };
+  expect(await upsertInboundWebhook(staleSettings)).toMatchObject({
+    webhook: { name: 'Edited before rotation' }, secret: null,
+  });
+  expect(await storedAuth()).toMatchObject({ [flag]: true, [reference]: original[reference] });
+  const credentialField = type === 'path_token' ? 'token' : 'secret';
+  expect(await upsertInboundWebhook({
+    ...staleSettings,
+    auth_config: { ...staleSettings.auth_config, [credentialField]: webhook.secret },
+  })).toHaveProperty('webhook');
+  expect(await storedAuth()).toMatchObject({ [flag]: true, [reference]: original[reference] });
+
+  const rotated = await rotateExposedInboundWebhookSecret(webhook.id);
+  expect(rotated).toHaveProperty('secret', expect.any(String));
+  const replacement = (rotated as { secret: string }).secret;
+  const current = await storedAuth();
+  expect(current[reference]).not.toBe(original[reference]);
+  expect(await upsertInboundWebhook({ ...staleSettings, name: 'Edited after rotation' })).toMatchObject({
+    webhook: { name: 'Edited after rotation' }, secret: null,
+  });
+  expect((await storedAuth())[reference]).toBe(current[reference]);
+  expect(await storedAuth()).not.toHaveProperty(flag);
+  expect(await rotateExposedInboundWebhookSecret(webhook.id)).toEqual({ secret: null });
+
+  const sendWithSecret = (secret: string) => type === 'path_token'
+    ? send(staleSettings.slug, '?access=' + secret)
+    : send(staleSettings.slug, '', { 'x-custom-auth': createHmac('sha256', secret).update(body).digest('hex') });
+  expect((await sendWithSecret(webhook.secret)).status).toBe(401);
+  expect((await sendWithSecret(replacement)).status).toBe(200);
 });

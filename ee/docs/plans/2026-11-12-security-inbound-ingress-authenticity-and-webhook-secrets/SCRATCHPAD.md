@@ -208,3 +208,11 @@ NODE_OPTIONS=--max-old-space-size=8192 npm -w email-service run build
 - `npm run build:ee` reached the 14 GiB V8 heap limit in the webpack worker and exited with SIGABRT before writing a `BUILD_ID`. This was a compiler resource failure. The EE workspace typecheck passed separately.
 - `EDITION=ee USE_PREBUILT=true npm -w server run build:enterprise:turbo` passed on the same source. Next compiled, generated all 79 static pages, wrote a fresh `BUILD_ID`, finished writing its cache, and exited zero.
 - Build processes used two page-generation workers and ran serially. Private network and mount namespaces disconnected the build from the workspace stack and replaced its secrets mount with an empty directory for the build process.
+
+### Delivery credential review follow-up
+
+The scrubber now uses the default and configured HMAC header names. A hexadecimal header value alone does not establish that it is a signature. Delivery ingestion, history reads, and the migration preserve hexadecimal idempotency and correlation values. The tests verify duplicate suppression through the real request processor and PostgreSQL storage for bearer and HMAC webhooks. A copied idempotency value is removed when the stored header identifies it as a signature.
+
+Settings updates and rotations serialize on the tenant-scoped webhook row. An edit uses the current credential reference from the database. A same-credential edit preserves the pending remediation flag, including when it explicitly resubmits the same value. Tests cover path-token and HMAC edits before remediation, stale settings submitted after rotation, and both the old and replacement credentials.
+
+The inbound-webhook unit suite passed 236 tests in 39 files. The final PostgreSQL credential suite passed eight tests. The Citus 12.1 backfill preserved unrelated hexadecimal keys, scrubbed known credentials, and passed tenant-isolation and idempotence checks. The application remained stopped for all checks.

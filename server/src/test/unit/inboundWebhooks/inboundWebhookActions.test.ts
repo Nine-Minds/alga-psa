@@ -262,6 +262,7 @@ function makeDuplicateSlugKnex(collisionRow: Record<string, unknown>) {
     return builder;
   });
 
+  knex.transaction = vi.fn(async (callback: (trx: typeof knex) => unknown) => callback(knex));
   knex.fn = {
     now: vi.fn(() => new Date('2026-05-11T00:00:00.000Z')),
   };
@@ -322,6 +323,7 @@ function makeCreateKnex(existingRows: InboundWebhookRowFixture[]) {
     return knex.mock.calls.length === 1 ? collisionBuilder : insertBuilder;
   });
 
+  knex.transaction = vi.fn(async (callback: (trx: typeof knex) => unknown) => callback(knex));
   knex.fn = {
     now: vi.fn(() => now),
   };
@@ -463,6 +465,7 @@ function makeRotateKnex(row: InboundWebhookRowFixture) {
 
   const getBuilder: any = {
     where: vi.fn(() => getBuilder),
+    forUpdate: vi.fn(() => getBuilder),
     first: vi.fn(async () => row),
   };
 
@@ -489,6 +492,7 @@ function makeRotateKnex(row: InboundWebhookRowFixture) {
     return knex.mock.calls.length === 1 ? getBuilder : updateBuilder;
   });
 
+  knex.transaction = vi.fn(async (callback: (trx: typeof knex) => unknown) => callback(knex));
   knex.fn = {
     now: vi.fn(() => now),
   };

@@ -5,12 +5,6 @@ const SENSITIVE = new Set([
   'authorization', 'cookie', 'set-cookie', 'proxy-authorization', 'x-api-key', 'x-alga-signature',
 ]);
 
-function isSignature(value) {
-  return (Array.isArray(value) ? value : [value]).some(
-    item => typeof item === 'string' && /(?:^|[\s,])(?:sha256=)?[a-f0-9]{64}(?:$|[\s,])/i.test(item)
-  );
-}
-
 async function scrubTenant(knex, tenant) {
   const db = tenantDb(knex, tenant);
   let cursor;
@@ -35,13 +29,17 @@ async function scrubTenant(knex, tenant) {
           ? String(config.signature_header ?? config.signatureHeader ?? '').toLowerCase()
           : '';
         const headers = Object.entries(row.request_headers ?? {});
-        const filtered = headers.filter(([name, value]) => {
+        const filtered = headers.filter(([name]) => {
           const key = name.toLowerCase();
-          return !SENSITIVE.has(key) && key !== customSignature && !isSignature(value);
+          return !SENSITIVE.has(key) && key !== customSignature;
         });
         const requestPath = row.request_path.split('?')[0];
-        const clearIdempotency = isSignature(row.idempotency_key);
-        const clearUserAgent = Boolean(row.user_agent) && (customSignature === 'user-agent' || isSignature(row.user_agent));
+        const clearIdempotency = row.idempotency_key !== null && headers.some(([name, value]) => {
+          const key = name.toLowerCase();
+          return (key === 'x-alga-signature' || key === customSignature) &&
+            [value].flat().some(signature => typeof signature === 'string' && signature.trim() === row.idempotency_key);
+        });
+        const clearUserAgent = customSignature === 'user-agent';
         if (webhook?.auth_type === 'path_token' && requestPath !== row.request_path) {
           const target = () => scoped.table('inbound_webhooks').where({
             inbound_webhook_id: row.inbound_webhook_id, auth_type: 'path_token',
