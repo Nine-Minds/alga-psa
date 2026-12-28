@@ -289,6 +289,73 @@ describe.runIf(enabled)('client-cadence lines bill per client billing period', (
     }
   });
 
+  it.each(['line', 'assignment'])('prices outstanding periods after the %s ends', async (endedBy) => {
+    const trx = await db.transaction();
+    try {
+      const { clientId, clientContractId, contractId, quarterlyLineId, annualLineId, monthlyLineId } = fixture;
+      const now = new Date();
+      const dateInMonth = (offset: number, day: number) =>
+        new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, day)).toISOString().slice(0, 10);
+      const coverageStart = dateInMonth(-1, 1);
+      const endDate = dateInMonth(-1, 15);
+      const coverageEnd = endedBy === 'line' ? endDate : dateInMonth(-1, 16);
+
+      await trx('contract_lines').where({ tenant, contract_line_id: annualLineId }).update({ cadence_owner: 'contract' });
+      await trx('contract_lines').where({ tenant, contract_line_id: monthlyLineId }).update({ custom_rate: 0 });
+      await trx('contract_lines').where({ tenant, contract_line_id: quarterlyLineId }).update({
+        start_date: coverageStart,
+        end_date: endedBy === 'line' ? endDate : null,
+        custom_rate: 0,
+        billing_timing: 'advance',
+        enable_proration: true,
+      });
+      if (endedBy === 'assignment') {
+        await trx('client_contracts').where({ tenant, client_contract_id: clientContractId }).update({ end_date: endDate });
+      }
+      // The historical rate applies only during the affected coverage. A later
+      // rate in the same quarter must not leak into its full-period comparison.
+      await trx('contract_pricing_schedules').insert([
+        { tenant, contract_id: contractId, contract_line_id: quarterlyLineId, effective_date: coverageStart, end_date: coverageEnd, custom_rate: 150000 },
+        { tenant, contract_id: contractId, contract_line_id: quarterlyLineId, effective_date: dateInMonth(0, 1), custom_rate: 240000 },
+      ]);
+
+      const params = { tenant, clientId, billingCycle: 'quarterly' as const, anchor: normalizeAnchorSettingsForCycle('quarterly', {}) };
+      await runWithTenantCtxBase(tenant, () => regenerateClientCadenceServicePeriodsForScheduleChange(trx, {
+        ...params,
+        billingCycle: 'monthly',
+        anchor: normalizeAnchorSettingsForCycle('monthly', {}),
+      }));
+      const readPeriods = () => trx('recurring_service_periods').where({ tenant }).orderBy('record_id');
+      const savedPeriods = await readPeriods();
+      expect(savedPeriods.some(period => period.obligation_id === quarterlyLineId && period.invoice_id === null)).toBe(true);
+
+      const engine = BillingEngine.forTransaction(trx, tenant);
+      const preview = await runWithTenantCtxBase(tenant, () =>
+        previewClientCadenceScheduleChange(trx, params, input => engine.projectClientCadenceLineValues(input)),
+      );
+
+      expect(preview.affectedScheduleKeys.some(key => key.includes(quarterlyLineId))).toBe(true);
+      expect(preview.unbilledPeriodsToRegenerate).toBeGreaterThan(0);
+      expect(preview.requiresAcknowledgement).toBe(true);
+      const consequentialLines = preview.lineValues.filter(line => line.requiresAcknowledgement);
+      expect(consequentialLines).toHaveLength(1);
+      expect(consequentialLines[0]).toMatchObject({
+        lineId: quarterlyLineId,
+        current: { frequency: 'monthly', periodCents: 150000, monthlyCents: 150000 },
+        proposed: { frequency: 'quarterly', periodCents: 150000, monthlyCents: 50000 },
+      });
+      const partial = consequentialLines[0].transitions.find(period => period.end.slice(0, 10) === coverageEnd);
+      expect(partial?.periodCents).toBeGreaterThan(0);
+      expect(partial?.periodCents).toBeLessThan(150000);
+      if (endedBy === 'assignment') {
+        expect(preview.lineValues.some(line => line.lineId === annualLineId)).toBe(false);
+      }
+      expect(await readPeriods()).toEqual(savedPeriods);
+    } finally {
+      await trx.rollback();
+    }
+  });
+
   it('values a quarterly line on a monthly client at what it actually bills each month', async () => {
     const values = await getContractMonthlyFixedValuesByContract(db, tenant, [fixture.contractId]);
     const contractValue = values.get(fixture.contractId)!;

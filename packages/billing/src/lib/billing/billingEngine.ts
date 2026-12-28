@@ -3897,7 +3897,9 @@ export class BillingEngine {
   async projectClientCadenceLineValues(input: ClientCadenceValueProjectionInput): Promise<ClientCadenceLineValue[]> {
     const { clientId, tenant } = input.proposed;
     const asOf = toISOTimestamp(toPlainDate(new Date().toISOString()));
-    const lines = await this.getClientContractLinesForBillingPeriod(clientId, { startDate: asOf });
+    const lines = await this.getClientContractLinesForBillingPeriod(
+      clientId, { startDate: asOf }, [...input.affectedPeriods.keys()],
+    );
     const transitionsByLine = new Map<string, IRecurringServicePeriodRecord[]>();
     for (const record of input.transitionRecords) {
       const id = record.sourceObligation.obligationId;
@@ -3909,9 +3911,29 @@ export class BillingEngine {
     const result: ClientCadenceLineValue[] = [];
     for (const line of lines) {
       if (!line.contract_id) continue;
+      const coverageStart = line.coverage_start_date ?? line.start_date;
+      const coverageEnd = line.coverage_end_date;
+      let historicalCoverage: { start: ISO8601String; end: ISO8601String } | undefined;
+      if (coverageEnd && coverageEnd <= asOf.slice(0, 10)) {
+        // A line can be assigned more than once. Only use affected periods
+        // whose activity overlaps this assignment's effective coverage.
+        for (const period of input.affectedPeriods.get(line.contract_line_id) ?? []) {
+          const start = period.start.slice(0, 10);
+          const end = period.end.slice(0, 10);
+          const overlapStart = start > coverageStart ? start : coverageStart;
+          const overlapEnd = end < coverageEnd ? end : coverageEnd;
+          if (overlapStart < overlapEnd && (!historicalCoverage || overlapEnd > historicalCoverage.end)) {
+            historicalCoverage = { start: overlapStart, end: overlapEnd };
+          }
+        }
+        if (!historicalCoverage) continue;
+      }
       const projected = await projectLinePeriodValues({
         line: { ...line, contract_id: line.contract_id },
-        asOf,
+        asOf: historicalCoverage
+          ? toISODate(toPlainDate(historicalCoverage.end).subtract({ days: 1 }))
+          : asOf,
+        historicalCoverage,
         current: input.current,
         proposed: input.proposed,
         cadenceBlock: await this.loadCadencePrepaidBlockSupply(clientId, line),
@@ -3929,7 +3951,11 @@ export class BillingEngine {
           }) ?? [];
           return period ? { start: period.start, end: period.end } : null;
         },
-        transitionRecords: transitionsByLine.get(line.contract_line_id) ?? [],
+        transitionRecords: (transitionsByLine.get(line.contract_line_id) ?? []).filter(record => {
+          const start = (record.activityWindow?.start ?? record.servicePeriod.start).slice(0, 10);
+          const end = (record.activityWindow?.end ?? record.servicePeriod.end).slice(0, 10);
+          return end > coverageStart && (!coverageEnd || start < coverageEnd);
+        }),
         transitionTiming: (record) =>
           this.buildRecurringTimingSelectionsFromPersistedRecords([record])[line.contract_line_id][
             streamForChargeFamily(record.sourceObligation.chargeFamily)
@@ -3956,7 +3982,8 @@ export class BillingEngine {
   private async getClientContractLinesForBillingPeriod(
     clientId: string,
     billingPeriod: { startDate: ISO8601String; endDate?: ISO8601String },
-  ): Promise<IClientContractLine[]> {
+    affectedObligationIds: string[] = [],
+  ): Promise<Array<IClientContractLine & { coverage_start_date?: ISO8601String; coverage_end_date?: ISO8601String }>> {
     await this.initKnex();
     if (!this.tenant) {
       throw new Error("tenant context not found");
@@ -4004,14 +4031,27 @@ export class BillingEngine {
     // includes default contracts to bill ad-hoc time.
     const previewUpcomingLines = billingPeriod.endDate === undefined;
     whereLiveRecurringContractLine(clientContractLinesQuery, { excludeSystemManagedDefault: previewUpcomingLines }, { cc: "cc", ct: "c", cl: "cl" });
+    const assignmentOverlapsStart = (builder: Knex.QueryBuilder) =>
+      builder.where("cc.end_date", ">=", billingPeriod.startDate).orWhereNull("cc.end_date");
     if (billingPeriod.endDate) {
       // A contract starting exactly at the window end is outside the window.
-      clientContractLinesQuery.where("cc.start_date", "<", billingPeriod.endDate);
+      clientContractLinesQuery
+        .where("cc.start_date", "<", billingPeriod.endDate)
+        .where(assignmentOverlapsStart);
     } else {
       clientContractLinesQuery
         .whereNotNull("cl.billing_timing")
         .where((builder) => {
-          builder.whereNull("cl.end_date").orWhere("cl.end_date", ">", billingPeriod.startDate);
+          builder.where((upcoming) => {
+            upcoming.where(assignmentOverlapsStart).where((line) => {
+              line.whereNull("cl.end_date").orWhere("cl.end_date", ">", billingPeriod.startDate);
+            });
+          });
+          if (affectedObligationIds.length > 0) {
+            builder.orWhere((affected) => {
+              affected.where("cl.cadence_owner", "client").whereIn("cl.contract_line_id", affectedObligationIds);
+            });
+          }
         })
         .orderBy(["c.contract_name", "cl.contract_line_name", "cc.client_contract_id"]);
     }
@@ -4020,11 +4060,6 @@ export class BillingEngine {
       .where({
         "cc.client_id": clientId,
         "cc.tenant": this.tenant,
-      })
-      .where(function (this: any) {
-        this.where("cc.end_date", ">=", billingPeriod.startDate).orWhereNull(
-          "cc.end_date",
-        );
       })
       .select(
         // Map to IClientContractLine interface

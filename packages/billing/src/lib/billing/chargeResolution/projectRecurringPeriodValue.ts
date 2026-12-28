@@ -84,6 +84,7 @@ type Period = { start: ISO8601String; end: ISO8601String };
 
 type LineProjectionInput = {
   line: IClientContractLine & { contract_id: string; coverage_start_date?: ISO8601String };
+  historicalCoverage?: Period;
   asOf: ISO8601String;
   current: Schedule;
   proposed: Schedule;
@@ -124,6 +125,15 @@ export async function projectLinePeriodValues(input: LineProjectionInput): Promi
       period = { start: periodStartDate, end: periodEndDate };
     } else if (frequency) {
       period = input.contractPeriod(frequency, sampleDate);
+    }
+    if (period && input.historicalCoverage) {
+      const { start: coverageStart, end: coverageEnd } = input.historicalCoverage;
+      // Resolve the rate within actual coverage. Keep a full-period rate here;
+      // the separately priced transition still uses its real coverage ratio.
+      period = {
+        start: period.start.slice(0, 10) < coverageStart ? coverageStart : period.start,
+        end: period.end.slice(0, 10) > coverageEnd ? coverageEnd : period.end,
+      };
     }
     const resolved = period && line.currency_code
       ? await resolveRecurringPeriodCents(() => {

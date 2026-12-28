@@ -655,6 +655,7 @@ export type ClientCadenceChangePreview = {
 export type ClientCadenceValueProjectionInput = {
   current: Pick<Awaited<ReturnType<typeof getClientBillingCycleAnchor>>, 'billingCycle' | 'anchor'>;
   proposed: ClientCadenceScheduleChangeParams;
+  affectedPeriods: ReadonlyMap<string, ReadonlyArray<{ start: ISO8601String; end: ISO8601String }>>;
   transitionRecords: IRecurringServicePeriodRecord[];
 };
 
@@ -667,7 +668,7 @@ export async function previewClientCadenceScheduleChange(
   const { billedBoundaryEnd, obligationPlans } = await computeClientCadenceRegeneration(trx, params);
 
   let unbilledPeriodsToRegenerate = 0;
-  const affectedLineIds = new Set<string>();
+  const affectedPeriods = new Map<string, Array<{ start: ISO8601String; end: ISO8601String }>>();
   let regenerationStart: ISO8601String | null = null;
   const affectedScheduleKeys = new Set<string>();
   const transitionRecords: IRecurringServicePeriodRecord[] = [];
@@ -692,7 +693,14 @@ export async function previewClientCadenceScheduleChange(
     const changed = inserts + obligationPlan.plan.supersededRecords.length;
 
     if (changed > 0) {
-      affectedLineIds.add(obligationPlan.obligationId);
+      const periods = affectedPeriods.get(obligationPlan.obligationId) ?? [];
+      for (const record of [...insertedRecords, ...obligationPlan.plan.supersededRecords]) {
+        periods.push({
+          start: record.activityWindow?.start ?? record.servicePeriod.start,
+          end: record.activityWindow?.end ?? record.servicePeriod.end,
+        });
+      }
+      affectedPeriods.set(obligationPlan.obligationId, periods);
       affectedScheduleKeys.add(obligationPlan.scheduleKey);
     }
     unbilledPeriodsToRegenerate += inserts;
@@ -706,12 +714,12 @@ export async function previewClientCadenceScheduleChange(
   }
 
   const current = await getClientBillingCycleAnchor(trx, params.tenant, params.clientId);
-  const lineValues = await projectValues({ current, proposed: params, transitionRecords });
+  const lineValues = await projectValues({ current, proposed: params, affectedPeriods, transitionRecords });
 
   return {
     billingCycle: params.billingCycle,
     unbilledPeriodsToRegenerate,
-    linesAffected: affectedLineIds.size,
+    linesAffected: affectedPeriods.size,
     regenerationStart,
     billedPeriodsInRange: billedBoundaryEnd != null,
     affectedScheduleKeys: [...affectedScheduleKeys],

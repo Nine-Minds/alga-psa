@@ -509,7 +509,7 @@ describe('client-cadence frequency: the authoring screens', () => {
 
   it('injects billing period values into the shared dry run', () => {
     const preview = read('../../../shared/billingClients/clientCadenceScheduleRegeneration.ts');
-    expect(preview).toContain('await projectValues({ current, proposed: params, transitionRecords })');
+    expect(preview).toContain('await projectValues({ current, proposed: params, affectedPeriods, transitionRecords })');
     const action = read('../src/actions/billingScheduleActions.ts');
     expect(action).toContain('projectClientCadenceLineValues(projection)');
     const rule = read('../../../shared/billingClients/clientCadenceLineFrequency.ts');
