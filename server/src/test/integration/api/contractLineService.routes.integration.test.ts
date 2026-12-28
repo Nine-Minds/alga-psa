@@ -4,7 +4,11 @@ import { NextRequest } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
 
 import { BaseService, tenantDb } from '@alga-psa/db';
+import { sanitizeUserForResponse } from '@alga-psa/types';
+import type { ApiContext } from '@/lib/api/middleware/apiMiddleware';
+import { setRequestContext } from '@/lib/api/utils/requestContext';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { createUser } from '../../../../test-utils/testDataFactory';
 
 // Route handlers must run without a live app server: bypass API-key auth and
 // inject the authenticated context the handlers read via requireRequestContext.
@@ -17,6 +21,12 @@ vi.mock('@/lib/api/middleware/withApiKeyRouteAuth', () => ({
 // `withTransaction` on a real transaction.
 let db: Knex;
 let tenantId: string;
+let apiContext: ApiContext;
+
+vi.mock('@/lib/db/db', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/db/db')>(),
+  getConnection: async () => db,
+}));
 
 vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<typeof import('@alga-psa/db')>('@alga-psa/db');
@@ -64,20 +74,40 @@ async function cleanupTenant(id: string): Promise<void> {
   await tenantTable(id, 'contracts').del();
   await tenantTable(id, 'contract_template_lines').del();
   await tenantTable(id, 'contract_templates').del();
+  await tenantTable(id, 'user_roles').del();
+  await tenantTable(id, 'role_permissions').del();
+  await tenantTable(id, 'roles').del();
+  await tenantTable(id, 'permissions').del();
+  await tenantTable(id, 'users').del();
   await tenantRows().where({ tenant: id }).del();
 }
 
-function contextFor(id: string) {
-  return { tenant: id, userId: uuidv4() };
+async function createBillingApiContext(tenant: string): Promise<ApiContext> {
+  const userId = await createUser(db, tenant, { user_type: 'internal' });
+  const roleId = uuidv4();
+  await tenantTable(tenant, 'roles').insert({ tenant, role_id: roleId, role_name: 'Route billing', msp: true, client: false });
+  await tenantTable(tenant, 'user_roles').insert({ tenant, user_id: userId, role_id: roleId });
+
+  const permissions = ['read', 'create', 'update'].map((action) => ({
+    tenant, permission_id: uuidv4(), resource: 'billing', action, msp: true, client: false,
+  }));
+  await tenantTable(tenant, 'permissions').insert(permissions);
+  await tenantTable(tenant, 'role_permissions').insert(permissions.map(({ permission_id }) => ({
+    tenant, role_id: roleId, permission_id,
+  })));
+
+  const user = await tenantTable(tenant, 'users').where({ user_id: userId }).first();
+  if (!user) throw new Error('Billing route fixture user was not created');
+  return { tenant, userId, user: sanitizeUserForResponse(user) };
 }
 
-function makeRequest(url: string, method: string, body?: unknown, context?: { tenant: string; userId: string }) {
+function makeRequest(url: string, method: string, body?: unknown) {
   const request = new NextRequest(url, {
     method,
     headers: { 'content-type': 'application/json' },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
-  (request as any).context = context ?? contextFor(tenantId);
+  setRequestContext(request, apiContext);
   return request;
 }
 
@@ -179,6 +209,7 @@ describe('contract line route endpoints (no app server)', () => {
       client_name: `Route Tenant ${tenantId.slice(0, 8)}`,
       email: `tenant-${tenantId.slice(0, 8)}@example.com`,
     });
+    apiContext = await createBillingApiContext(tenantId);
   });
 
   afterEach(async () => {
