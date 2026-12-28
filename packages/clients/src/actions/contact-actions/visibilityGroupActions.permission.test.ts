@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => ({
-  ...(await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>()),
-  authorizeRecordMutation: async (trx: any, { recordId }: { recordId: string }) =>
-    trx('contacts').where({ contact_name_id: recordId }).first(),
-}));
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => {
+  const actual = await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>();
+  return {
+    ...actual,
+    // Stands in for the scoped lock: an out-of-scope contact is not found.
+    authorizeRecordMutation: async (trx: any, { recordId }: { recordId: string }) => {
+      if (!await scopePermitsMock('contact', recordId)) throw new actual.RecordMutationNotFoundError('contact');
+      return trx('contacts').where({ contact_name_id: recordId }).first();
+    },
+  };
+});
 
 const hasPermissionAsyncMock = vi.fn();
 const createTenantKnexMock = vi.fn(async () => ({ knex: {} as any }));

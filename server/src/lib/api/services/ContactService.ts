@@ -437,7 +437,9 @@ export class ContactService extends BaseService<IContact> {
         applyLocations: locations === undefined ? undefined : () =>
           replaceContactLocations(trx, tenant, id, locations, { createdBy: context.userId ?? null }),
       });
-      const [after] = await attachLinks(trx, tenant, [updated]);
+      // The command already read the locations of the written contact; only groups are missing.
+      const groups = await listGroupsForContacts(trx, tenant, [updated]);
+      const after = { ...updated, contact_groups: groups.get(updated.contact_name_id) ?? [] };
       if (data.tags) await this.handleTags(id, data.tags, context, trx);
 
       return after;

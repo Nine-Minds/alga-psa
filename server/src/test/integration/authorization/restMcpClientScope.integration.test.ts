@@ -17,6 +17,7 @@ import type { Knex } from 'knex';
 import { parseCSV } from '@alga-psa/core/csvParser';
 import { createTenant } from '../../../../test-utils/testDataFactory';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures';
 import { createTestApiKey } from '../../e2e/utils/apiTestHelpers';
 import {
   createAuthorizationBundle,
@@ -1042,6 +1043,17 @@ describe('T019: REST and MCP return only in-scope records', () => {
         expect((await call(routes['tickets:put'], control, path, 'PUT', {
           contact_name_id: ids.B.contacts[0],
         }, { id })).status).toBe(400);
+        const fromAsset = (await import('../../../app/api/v1/tickets/from-asset/route')).POST as Handler;
+        const [asset] = await insertTestAssets(trx, {
+          tenant, client_id: ids.A.client, asset_type: 'workstation', asset_tag: `CASE-${randomUUID()}`,
+          name: 'Laptop', status: 'active',
+        });
+        const refused = await call(fromAsset, control, '/api/v1/tickets/from-asset', 'POST', {
+          title: 'From asset', client_id: ids.A.client, asset_id: asset.asset_id, contact_name_id: ids.B.contacts[0],
+          board_id: ids.board, status_id: ids.status, priority_id: ids.priority,
+        });
+        expect(refused.status, JSON.stringify(refused.json)).toBe(400);
+
         const upperCaseClientId = ids.A.client.toUpperCase();
         expect(upperCaseClientId).not.toBe(ids.A.client);
         expect((await call(routes['tickets:put'], control, path, 'PUT', { client_id: upperCaseClientId }, { id })).status).toBe(200);

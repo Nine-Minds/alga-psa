@@ -399,5 +399,38 @@
     "suggestedFix": "Call authorizeRecordCreate for the candidate contact (clientId from the payload) inside the create transaction, passing subjectFromServiceContext(context) on REST; deny as not found/forbidden using the existing create-denial shape.",
     "verifyFirst": true,
     "extra": true
+  },
+  {
+    "id": "F028",
+    "description": "Contact group writes use the shared record authorizer: group create/update/delete need update on the owning client; membership writes and setContactGroupsForContact need update on the client and then the contact, in the write transaction and in that lock order. Portal administrators keep their own-client path.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Shared mechanism"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/actions/contactGroupActions.ts ; packages/clients/src/actions/contact-actions/contactActions.tsx (setContactGroupsForContact)"
+  },
+  {
+    "id": "F029",
+    "description": "Every ticket create and update path keeps the requester on the ticket's client. A waiting person or API caller gets the validation error; an unattended path keeps the ticket, leaves the contact off and records TICKET_REQUESTER_DROPPED (imports follow their own convention).",
+    "implemented": true,
+    "prdRefs": [
+      "Rollout / migration"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "shared/models/ticketModel.ts ; shared/models/ticketContactOwnership.ts ; shared/lib/tickets/droppedRequesterTrace.ts ; SCRATCHPAD requester audit"
+  },
+  {
+    "id": "F030",
+    "description": "Caller-supplied client, contact, profile and contract IDs are lower-cased before string comparison on contact create, billing-profile contact writes, client merge (both callers and the engine) and in authorizeRecordMutation.",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Shared mechanism"
+    ],
+    "category": "authz",
+    "severity": "medium",
+    "location": "shared/models/contactCreateCommand.ts ; shared/billingClients/billingProfileContactScope.ts ; packages/clients/src/lib/clientMergeEngine.ts ; packages/authorization/src/recordMutationAuthorization.ts"
   }
 ]

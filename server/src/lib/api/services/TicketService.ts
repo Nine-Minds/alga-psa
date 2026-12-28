@@ -323,6 +323,11 @@ export function throwTicketModelCreateApiError(error: unknown): never {
     throw error;
   }
 
+  // Every create path through the funnel answers a foreign requester as a field error.
+  if (error instanceof TicketContactClientMismatchError) {
+    throw new ValidationError(error.message, [{ path: ['contact_name_id'], message: error.message }]);
+  }
+
   // R6: the create funnel refuses a priority or category that does not fit the board, naming the
   // field it refused, so the API answers 400 against that field.
   if (isBoardFieldRuleError(error) || isTicketContactGroupError(error)) {

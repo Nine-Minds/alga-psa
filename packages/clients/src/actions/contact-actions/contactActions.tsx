@@ -1326,6 +1326,9 @@ type VisibilityGroupRow = Omit<VisibilityGroupListItem, 'board_count'>;
 type VisibilityGroupActionError = ActionMessageError | ActionPermissionError;
 
 function visibilityGroupActionErrorFrom(error: unknown): VisibilityGroupActionError | null {
+  if (error instanceof RecordMutationNotFoundError) {
+    return actionError('Contact not found', 'msp/contacts:errors.contact.notFound');
+  }
   const localized = localizedContactActionError(error);
   if (localized) return localized;
   if (error instanceof Error) {

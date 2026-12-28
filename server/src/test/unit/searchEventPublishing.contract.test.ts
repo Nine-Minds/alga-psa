@@ -61,13 +61,15 @@ describe('search index source event publishing contracts', () => {
     expect(events).toContain('ctx: ctxFor(tenant, occurredAt, options.actorUserId)');
     expect(events).toContain('tenantId: tenant,');
 
-    expect(source).toContain("eventType: 'CONTACT_UPDATED'");
-    expect(source).toContain('payload: updatedPayload');
-    expect(source).toContain('idempotencyKey: `contact_updated:${id}:${occurredAt}`');
-
-    expect(source).toContain("eventType: 'CONTACT_DELETED'");
-    expect(source).toContain('contactId: id');
-    expect(source).toContain('idempotencyKey: `contact_deleted:${id}:${occurredAt}`');
+    // Updates and deletes go through the authorized contact commands, which queue the events after commit.
+    expect(source).toContain('await updateContactAs(trx, {');
+    expect(source).toContain('deleteContactAs(trx, {');
+    expect(events).toContain("eventType: 'CONTACT_UPDATED'");
+    expect(events).toContain('idempotencyKey: `contact_updated:${contactId}:${occurredAt}`');
+    const commands = readRepoFile('shared/models/contactMutationCommands.ts');
+    expect(commands).toContain('queueContactUpdated(trx, tenant, before, after, command.updatedFieldKeys');
+    expect(commands).toContain("eventType: 'CONTACT_DELETED'");
+    expect(commands).toContain('idempotencyKey: `contact_deleted:${contactId}:${occurredAt}`');
   });
 
   it('T059 user CRUD and role changes emit USER_* events', () => {

@@ -280,5 +280,30 @@
       "F025",
       "F012"
     ]
+  },
+  {
+    "id": "T031",
+    "description": "DB integration: a user who may read clients a and b but update only a calls every contact group write (setContactGroupsForContact, group create/update/delete, add/remove member). Writes on b and hidden c are not-found and the group rows are unchanged; writes on a succeed.",
+    "implemented": true,
+    "featureIds": [
+      "F028",
+      "F014"
+    ]
+  },
+  {
+    "id": "T032",
+    "description": "DB integration: a requester from another client on inbound email, recurring generation, the tickets.create workflow action, RMM and Huntress direct inserts, and an unattended update leaves the ticket committed with no foreign requester and one TICKET_REQUESTER_DROPPED entry; waiting callers (funnel, MSP update, from-asset REST) are refused; the CSV import clears a clientless contact with a warning.",
+    "implemented": true,
+    "featureIds": [
+      "F029"
+    ]
+  },
+  {
+    "id": "T033",
+    "description": "REST integration: upper-case and lower-case forms of the same IDs give the same result for contact create, billing-profile contact writes and client merge preview and execution with source contacts, for an unscoped and a scoped key.",
+    "implemented": true,
+    "featureIds": [
+      "F030"
+    ]
   }
 ]
