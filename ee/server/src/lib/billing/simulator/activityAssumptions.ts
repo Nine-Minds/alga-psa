@@ -245,7 +245,7 @@ export function aggregateActivityAssumptions(input: {
       ? replayIndexer.indexFor(line, date)
       : periodIndexForDate(periods, date);
   const values = new Map<string, { perPeriod: number[]; unitsPerQuantity: number }>();
-  const shapes = new Map<string, { entries: number; classifiedMinutes: number; afterHoursMinutes: number }>();
+  const shapes = new Map<string, { entries: number; activePeriods: Set<number>; classifiedMinutes: number; afterHoursMinutes: number }>();
   const add = (key: string, periodIndex: number, value: number, unitsPerQuantity = 1) => {
     if (periodIndex < 0 || !Number.isFinite(value)) return;
     const totals = values.get(key) ?? { perPeriod: Array<number>(periods.length).fill(0), unitsPerQuantity };
@@ -274,8 +274,9 @@ export function aggregateActivityAssumptions(input: {
         service.configuration.configuration_type === "Bucket")
     )) continue;
 
-    const shape = shapes.get(key) ?? { entries: 0, classifiedMinutes: 0, afterHoursMinutes: 0 };
+    const shape = shapes.get(key) ?? { entries: 0, activePeriods: new Set<number>(), classifiedMinutes: 0, afterHoursMinutes: 0 };
     shape.entries += 1;
+    shape.activePeriods.add(index);
     shapes.set(key, shape);
     const pool = scenarioPoolForService(line, row.service_id);
     const schedule = hasAfterHoursRule(pool) && input.schedules?.get(pool.business_hours_schedule_id);
@@ -324,7 +325,11 @@ export function aggregateActivityAssumptions(input: {
             ),
           };
     if (shape) {
-      assumptions[key].entries_per_period = Math.max(1, Math.round(shape.entries / periods.length));
+      // Replay keeps each period's own hours, so a period without work (always the
+      // first arrears invoice) must not dilute the entry count of the others.
+      // The flat average spreads hours and entries over the same periods.
+      const periodCount = mode === "replay" ? shape.activePeriods.size : periods.length;
+      assumptions[key].entries_per_period = Math.max(1, Math.round(shape.entries / periodCount));
       if (shape.classifiedMinutes > 0) {
         assumptions[key].after_hours_percent = 100 * (shape.afterHoursMinutes / shape.classifiedMinutes);
       }

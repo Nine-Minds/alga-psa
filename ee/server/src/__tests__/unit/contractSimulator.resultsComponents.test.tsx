@@ -24,6 +24,8 @@ vi.mock("@alga-psa/ui/lib/i18n/client", () => ({
     },
   }),
   useFormatters: () => ({
+    formatNumber: (value: number, options?: Intl.NumberFormatOptions) =>
+      new Intl.NumberFormat("en-US", options).format(value),
     formatCurrency: (value: number, currency: string) =>
       new Intl.NumberFormat("en-US", { style: "currency", currency }).format(
         value,
@@ -127,6 +129,50 @@ const periods: SimulatedPeriod[] = [
 ];
 
 describe("contract simulator result components", () => {
+  it("drops rejected shape text when the scenario is replaced, even if the stored value is unchanged", () => {
+    const scenario = {
+      client_binding: { kind: "client", client_id: "client-1", client_name: "Client" },
+      lines: [{
+        key: "line-1",
+        contract_line_name: "Project work",
+        contract_line_type: "Hourly",
+        billing_timing: "arrears",
+        services: [{ service_id: "service-1", service_name: "On-site work", configuration: { configuration_type: "Hourly" } }],
+      }],
+      assumptions: { "line-1:service-1": { flat: 5 / 3 } },
+    } as unknown as ContractScenario;
+    const panel = (scenarioEpoch: number) => (
+      <AssumptionsPanel
+        scenario={scenario}
+        scenarioEpoch={scenarioEpoch}
+        periodCount={1}
+        periodLabels={["Aug"]}
+        onFlatChange={vi.fn()}
+        onShapeChange={vi.fn()}
+        onOverrideChange={vi.fn()}
+        onUseRecentAverages={vi.fn()}
+        onReplay={vi.fn()}
+        isPrefilling={false}
+        prefillError={null}
+        prefillFeedback={{
+          kind: "recent_average",
+          periodLabels: ["2026-09-01 – 2026-11-30"],
+          actualInvoiceCount: 0,
+          requiresProjectionUpdate: true,
+          changed: { "line-1:service-1": { before: { flat: 0 }, after: { flat: 5 / 3 } } },
+        }}
+      />
+    );
+    const { rerender } = render(panel(0));
+    const entries = screen.getByRole("spinbutton", { name: /Entries per period/ });
+    fireEvent.change(entries, { target: { value: "2.5" } });
+    expect(entries).toHaveAttribute("aria-invalid", "true");
+    rerender(panel(1));
+    expect(entries).not.toHaveAttribute("aria-invalid");
+    expect(entries).toHaveValue(null);
+    expect(screen.getByText(/Loaded value: 0 → 1\.67 hrs/)).toBeInTheDocument();
+  });
+
   it("T017 renders timeline deltas and markers and selects a period", () => {
     const onSelect = vi.fn();
     render(

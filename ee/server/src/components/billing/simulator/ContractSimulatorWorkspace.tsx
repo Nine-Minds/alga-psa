@@ -122,6 +122,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
   const [horizonCount, setHorizonCount] = useState(6);
   const [compareEnabled, setCompareEnabled] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
+  const [scenarioEpoch, setScenarioEpoch] = useState(0);
   const [scenarioSessionFeedback, setScenarioSessionFeedback] = useState<{ error: boolean; message: string } | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [result, setResult] = useState<ContractSimulationResult | null>(null);
@@ -187,6 +188,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
           }
           if (replacesApplied) {
             scenarioRevisionRef.current += 1;
+            setScenarioEpoch((epoch) => epoch + 1);
             const hasProjection = lastProjectedScenarioRef.current !== null;
             lastProjectedScenarioRef.current = null;
             setExplanationLine(null);
@@ -389,6 +391,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
           Object.assign(draft, saved);
         }
       });
+      setScenarioEpoch((epoch) => epoch + 1);
       setHorizonCount(saved.horizon.period_count);
       setPrefillFeedback(null);
       setPrefillPeriodLabels([]);
@@ -408,6 +411,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
   const handleResetAll = useCallback(() => {
     if (!pristine) return;
     scenarioRevisionRef.current += 1;
+    setScenarioEpoch((epoch) => epoch + 1);
     setWorking(structuredClone(pristine));
     setPrefillFeedback(null);
     setPrefillPeriodLabels([]);
@@ -499,6 +503,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
           if (prefill.horizon) draft.horizon = prefill.horizon;
         });
       }
+      setScenarioEpoch((epoch) => epoch + 1);
       if (prefill.horizon) setHorizonCount(prefill.horizon.period_count);
       setPrefillPeriodLabels(prefill.horizon ? prefill.period_labels : []);
       setActualReplayInvoices(prefill.actual_invoices ?? []);
@@ -783,6 +788,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
             isPrefilling={isPrefilling}
             prefillError={prefillError}
             prefillFeedback={prefillFeedback}
+            scenarioEpoch={scenarioEpoch}
           />
           {!readOnlyScenario && (
             <ScenarioPanel

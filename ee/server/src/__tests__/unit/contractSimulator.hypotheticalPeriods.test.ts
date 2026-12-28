@@ -721,6 +721,22 @@ describe('historical activity assumptions', () => {
     });
   });
 
+  it('replays the entry count of the periods with work, not diluted by the empty first arrears invoice', () => {
+    const entry = { contract_line_id: 'hourly-origin', service_id: 'shared-service', billable_duration: 50 };
+    const input = {
+      scenario,
+      periods,
+      timeRows: [
+        { ...entry, entry_date: periods[0].start },
+        { ...entry, entry_date: periods[0].start },
+      ],
+      usageRows: [],
+    };
+    const key = 'hourly-line:shared-service';
+    expect(aggregateActivityAssumptions({ ...input, mode: 'replay' })[key].entries_per_period).toBe(2);
+    expect(aggregateActivityAssumptions({ ...input, mode: 'average' })[key].entries_per_period).toBe(1);
+  });
+
   it('omits shape when zero-minute history or a usage service cannot establish it', () => {
     const assumptions = aggregateActivityAssumptions({
       scenario,

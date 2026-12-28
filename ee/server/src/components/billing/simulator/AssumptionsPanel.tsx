@@ -7,7 +7,7 @@ import { Button } from "@alga-psa/ui/components/Button";
 import { DatePicker } from "@alga-psa/ui/components/DatePicker";
 import { dateFromString, dateToString } from "@alga-psa/ui/lib/dateInput";
 import { cn } from "@alga-psa/ui/lib/utils";
-import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
+import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import type { ContractScenario, ScenarioAssumption } from "@alga-psa/types";
 import { resolveEffectiveBillingTiming } from "@alga-psa/shared/billingClients/contractLineTimingRule";
 
@@ -45,6 +45,8 @@ interface AssumptionsPanelProps {
   isPrefilling: boolean;
   prefillError: string | null;
   prefillFeedback: AssumptionPrefillFeedback | null;
+  /** Changes when the scenario is replaced, so rejected text in a shape field doesn't outlive it. */
+  scenarioEpoch?: number;
 }
 
 export interface AssumptionPrefillFeedback {
@@ -61,17 +63,18 @@ export interface AssumptionPrefillFeedback {
   >;
 }
 
-function ActivityShapeInput({ id, row, field, label, value, onChange }: {
+function ActivityShapeInput({ id, row, field, label, value, scenarioEpoch, onChange }: {
   id: string;
   row: AssumptionRow;
   field: ActivityShapeField;
   label: string;
   value: number | undefined;
+  scenarioEpoch: number | undefined;
   onChange: NonNullable<AssumptionsPanelProps["onShapeChange"]>;
 }) {
   const { t } = useTranslation("msp/contracts");
   const [invalidText, setInvalidText] = useState<string | null>(null);
-  useEffect(() => setInvalidText(null), [value]);
+  useEffect(() => setInvalidText(null), [value, scenarioEpoch]);
   const isCount = field === "entries_per_period";
   const error = invalidText !== null
     ? isCount
@@ -131,8 +134,10 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
   isPrefilling,
   prefillError,
   prefillFeedback,
+  scenarioEpoch,
 }) => {
   const { t } = useTranslation("msp/contracts");
+  const { formatNumber } = useFormatters();
   const [openRows, setOpenRows] = useState<Set<string>>(new Set());
   const [replayStart, setReplayStart] = useState("");
   const [replayEnd, setReplayEnd] = useState("");
@@ -381,6 +386,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                       field="entries_per_period"
                       label={t("contractSimulator.assumptions.entriesPerPeriod", { defaultValue: "Entries per period" })}
                       value={assumption?.entries_per_period}
+                      scenarioEpoch={scenarioEpoch}
                       onChange={onShapeChange}
                     />
                     {row.hasAfterHours && (
@@ -390,6 +396,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                         field="after_hours_percent"
                         label={t("contractSimulator.assumptions.afterHoursPercent", { defaultValue: "After-hours %" })}
                         value={assumption?.after_hours_percent}
+                        scenarioEpoch={scenarioEpoch}
                         onChange={onShapeChange}
                       />
                     )}
@@ -401,8 +408,8 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                       ? t("contractSimulator.assumptions.prefillChange", {
                           defaultValue:
                             "Loaded value: {{before}} → {{after}} {{unit}} per service period",
-                          before: prefillChange.before.flat,
-                          after: prefillChange.after.flat,
+                          before: formatNumber(prefillChange.before.flat, { maximumFractionDigits: 2 }),
+                          after: formatNumber(prefillChange.after.flat, { maximumFractionDigits: 2 }),
                           unit: row.unit,
                         })
                       : t("contractSimulator.assumptions.historyLoaded", { defaultValue: "Historical activity loaded" })}
