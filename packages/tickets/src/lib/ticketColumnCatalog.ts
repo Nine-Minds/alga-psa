@@ -95,6 +95,26 @@ const TICKET_COLUMN_KEEP = new Map<string, number | undefined>(
   (TICKET_COLUMNS as readonly TicketColumnSpec[]).map((c) => [c.key, c.keep]),
 );
 
+/** The catalog when boards began to store a column order. Don't extend it for new columns. */
+const FIRST_STORED_ORDER_KEYS: ReadonlySet<string> = new Set([
+  'ticket_number', 'title', 'status', 'priority', 'board', 'category', 'client', 'assigned_to',
+  'due_date', 'created', 'created_by', 'tags',
+]);
+
+/**
+ * Whether a person moved a column in the View menu. Saving a view stores the complete order, moved
+ * or not, and `resolveTicketColumnOrder` puts columns the catalog gained later behind `tags`. The
+ * menu can't drag `tags`, so a later column behind it was put there by us, not by a person.
+ */
+function isTicketColumnOrderArranged(columnOrder?: readonly string[] | null): boolean {
+  const order = resolveTicketColumnOrder(columnOrder);
+  const tagsIndex = order.indexOf('tags');
+  const placed = order.filter((key, index) => index < tagsIndex || FIRST_STORED_ORDER_KEYS.has(key));
+  const movable = TOGGLEABLE_TICKET_COLUMNS.map((c): string => c.key);
+  const inCatalogOrder = movable.filter((key) => (placed as string[]).includes(key));
+  return placed.filter((key) => movable.includes(key)).some((key, index) => key !== inCatalogOrder[index]);
+}
+
 /**
  * `keep` marks for the interactive list. The title is never hidden. The other columns follow the
  * catalog's keep order, unless a person arranged them: then their order decides, and unnumbered
@@ -105,8 +125,7 @@ export function ticketColumnKeep(
   columnOrder?: readonly string[] | null,
 ): 'always' | number | undefined {
   if (key === 'title') return 'always';
-  const isArranged = resolveTicketColumnOrder(columnOrder).some((k, index) => k !== TICKET_COLUMN_KEYS[index]);
-  return isArranged ? undefined : TICKET_COLUMN_KEEP.get(key);
+  return isTicketColumnOrderArranged(columnOrder) ? undefined : TICKET_COLUMN_KEEP.get(key);
 }
 
 /**
