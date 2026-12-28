@@ -50,6 +50,17 @@ const columns = async () => (await db.raw(`
 const summary = async () => (await db.raw(`
   SELECT tenant, is_current, count(*)::int FROM asset_software GROUP BY 1, 2 ORDER BY 1, 2
 `)).rows;
+const report = (phase, values) => console.log(JSON.stringify({ phase, ...values }));
+const totals = rows => rows.reduce((total, row) => {
+  total[row.is_current ? 'current' : 'inactive'] += row.count;
+  return total;
+}, { current: 0, inactive: 0 });
+// EXCEPT ALL in both directions keeps multiplicity: a changed row counts once on each side.
+const difference = async (saved, live) => {
+  const count = async (left, right) => (await db.raw(
+    `SELECT count(*)::int AS count FROM (${left} EXCEPT ALL ${right}) delta`)).rows[0].count;
+  return { missing: await count(saved, live), addedOrChanged: await count(live, saved) };
+};
 
 // Observe the same SQL and transaction boundaries used by the production
 // command. Knex resolves the transaction promise after COMMIT or ROLLBACK.
@@ -165,12 +176,15 @@ async function run() {
     await db.raw('CREATE VIEW software_fixture_dependent AS SELECT tenant, version FROM v_asset_software_details');
     await db.raw(`CREATE TABLE software_fixture_before AS SELECT ${originalColumns} FROM asset_software`);
     const originalRows = `SELECT ${originalColumns} FROM asset_software`;
-    const assertOriginalRows = async () => {
-      const copy = 'SELECT * FROM software_fixture_before';
-      for (const [left, right] of [[originalRows, copy], [copy, originalRows]]) {
-        const { rows } = await db.raw(`SELECT count(*)::int AS changed FROM (${left} EXCEPT ALL ${right}) delta`);
-        assert.equal(rows[0].changed, 0);
+    const assertOriginalRows = async phase => {
+      const delta = await difference('SELECT * FROM software_fixture_before', originalRows);
+      if (phase) {
+        report(`original columns compared ${phase}`, {
+          rowsBeforeExpansion: beforeCount, rowsCompared: await installed(),
+          rowsMissing: delta.missing, rowsAddedOrChanged: delta.addedOrChanged,
+        });
       }
+      assert.deepEqual(delta, { missing: 0, addedOrChanged: 0 });
     };
     const beforeCount = await installed();
     const beforeCatalog = await db('software_catalog').count('* as total').first();
@@ -209,7 +223,9 @@ async function run() {
     await migrate([original, distribute, candidate]);
     console.log(`Expansion (${fresh ? 'fresh' : 'upgrade'}): ${beforeCount} rows, ${Math.round(performance.now() - start)} ms including migration runner, backfill, DDL and commit`);
     assert.ok((await constraints()).some(row => row.definition === 'PRIMARY KEY (tenant, asset_id, software_id)'));
+    const expandedCount = await installed();
     if (!fresh) {
+      await assertOriginalRows('after expansion');
       const { tenant, asset_id, software_id } = await db('asset_software').first();
       const values = { tenant, asset_id, software_id };
       const fixture = await db('asset_software').where(values).first();
@@ -248,13 +264,10 @@ async function run() {
     }
     await db.raw(`CREATE TABLE software_fixture_expanded AS
       SELECT tenant, asset_id, software_id, install_id, install_key FROM asset_software`);
+    const identityDifference = () => difference('SELECT * FROM software_fixture_expanded',
+      'SELECT tenant, asset_id, software_id, install_id, install_key FROM asset_software');
     const assertExpandedIdentities = async () => {
-      const identities = 'SELECT tenant, asset_id, software_id, install_id, install_key FROM asset_software';
-      const saved = 'SELECT * FROM software_fixture_expanded';
-      for (const [left, right] of [[identities, saved], [saved, identities]]) {
-        const { rows } = await db.raw(`SELECT count(*)::int AS changed FROM (${left} EXCEPT ALL ${right}) delta`);
-        assert.equal(rows[0].changed, 0);
-      }
+      assert.deepEqual(await identityDifference(), { missing: 0, addedOrChanged: 0 });
     };
 
     if (!fresh && !earlyDeployment) {
@@ -272,6 +285,16 @@ async function run() {
 
     if (!earlyDeployment) await measureActivation('initial activation');
     await measureActivation('repeat activation');
+    const identityDelta = await identityDifference();
+    // The early deployment snapshot follows its guard activation, so it cannot
+    // speak for activation as a whole. That path compares full rows above.
+    if (!earlyDeployment) {
+      report('installation identities across activation', {
+        rowsCompared: await installed(), identitiesMissing: identityDelta.missing,
+        identitiesAddedOrChanged: identityDelta.addedOrChanged,
+        installationIdsUnchanged: identityDelta.missing === 0 && identityDelta.addedOrChanged === 0,
+      });
+    }
     await assertExpandedIdentities();
     const afterConstraints = await constraints();
     assert.deepEqual(afterConstraints.filter(row => row.definition.startsWith('FOREIGN KEY')),
@@ -280,12 +303,20 @@ async function run() {
     assert.ok(afterConstraints.some(row => row.definition === 'UNIQUE (tenant, asset_id, software_id, install_key)'));
     assert.deepEqual(await indexes(), beforeIndexes);
     assert.deepEqual(await columns(), [...beforeColumns, 'install_id', 'architecture', 'last_installed_at']);
-    assert.deepEqual(await summary(), beforeSummary);
+    const afterSummary = await summary();
+    const afterCount = await installed();
+    report('row totals', {
+      rows: { beforeExpansion: beforeCount, afterExpansion: expandedCount, afterActivation: afterCount },
+      before: totals(beforeSummary), after: totals(afterSummary),
+      tenantStatusGroups: { before: beforeSummary.length, after: afterSummary.length },
+    });
+    assert.equal(expandedCount, beforeCount);
+    assert.deepEqual(afterSummary, beforeSummary);
     assert.deepEqual(await db('software_catalog').count('* as total').first(), beforeCatalog);
     assert.equal(await installed(), beforeCount);
     assert.equal((await db('asset_software').where({ install_key: 'legacy' }).whereNotNull('install_id')
       .count('* as total').first()).total, String(beforeCount));
-    await assertOriginalRows();
+    await assertOriginalRows('after activation');
     assert.equal((await db.raw("SELECT has_table_privilege('software_fixture_reader', 'v_asset_software_details', 'SELECT') AS allowed")).rows[0].allowed, true);
     await db.raw('SELECT * FROM software_fixture_dependent LIMIT 1');
 
