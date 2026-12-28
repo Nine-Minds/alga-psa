@@ -1090,6 +1090,7 @@
       "paymentNotFound": "Na tej fakturze nie znaleziono rozliczonej płatności AlgaPay o tym numerze referencyjnym.",
       "currencyMismatch": "Waluta płatności nie zgadza się z walutą faktury i wymaga ręcznej weryfikacji.",
       "openDisputeBlocksRefund": "Nie można zwrócić płatności, gdy trwa otwarty spór.",
+      "refundRefreshRequired": "Odśwież fakturę i ponownie wybierz rozliczoną płatność. Jeśli zwrot nadal jest niedostępny, sprawdź historię AlgaPay przed ponowną próbą.",
       "refundExceedsRemaining": "Kwota zwrotu przekracza pozostałe saldo możliwe do zwrotu dla tej płatności."
     },
     "adjustments": {

@@ -1090,6 +1090,7 @@
       "paymentNotFound": "Geen vereffende AlgaPay-betaling met daardie verwysing is op hierdie faktuur gevind nie.",
       "currencyMismatch": "Die betaling se geldeenheid stem nie met die faktuur se geldeenheid ooreen nie en moet handmatig nagegaan word.",
       "openDisputeBlocksRefund": "’n Betaling kan nie terugbetaal word terwyl ’n dispuut oop is nie.",
+      "refundRefreshRequired": "Verfris die faktuur en kies die vereffende betaling weer. As die terugbetaling steeds nie beskikbaar is nie, gaan die AlgaPay-geskiedenis na voordat jy weer probeer.",
       "refundExceedsRemaining": "Die terugbetalingsbedrag oorskry hierdie betaling se oorblywende terugbetaalbare saldo."
     },
     "adjustments": {
