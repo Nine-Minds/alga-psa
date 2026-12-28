@@ -112,4 +112,20 @@ The build uses the repository's `npm run build` entry point, which builds the Co
 
 Typechecking passed in the authorization, billing, clients, projects, shared and tickets workspaces with `npm run typecheck -w <workspace>`. The final server check passed with `NODE_OPTIONS=--max-old-space-size=15000 npm run typecheck -w server -- --incremental --tsBuildInfoFile .next-draft-billing/server-recovery.tsbuildinfo`. Its log is `/tmp/alga-recovery-server-types-verified.log`.
 
-The user-scoped source reconciliation timer and Compose watcher are stopped. The runtime-only `$XDG_RUNTIME_DIR/systemd/user/alga-workspace-source.service.d/99-draft-offline.conf` override blocks explicit source reconciliation requests while the app is offline. It guards the review workspace against automatic server starts following source changes or card repair requests.
+## Shared live and template line IDs
+
+Membership reads and writes resolve the live parent first and fall back to the template if the ID has no live parent. The membership writer resolves the parent under the tenant billing lock and locks the selected row before reading its membership. The template services manager passes an explicit template selection for reads, additions and removals. The regression in `contractLineServiceMembershipAuthz.integration.test.ts` seeds distinct memberships under a shared line ID and checks the list, individual membership, configuration, edit and removal paths. It verifies that edits and removals in each parent preserve the other parent.
+
+The review rerun passed 76 PostgreSQL integration tests, 64 unit and component tests and nine authorization coverage tests. The template-service integration suite uses a persisted MSP fixture with billing grants. The checks passed with `npm run typecheck -w @alga-psa/billing`, including tooling tests, and `npm run typecheck -w server -- --incremental --tsBuildInfoFile .next-draft-billing/server-recovery.tsbuildinfo`.
+
+## Restoring the Seattle workspace after offline review
+
+The application server, the system `alga-workspace-stack.service` Compose watcher and the user `alga-workspace-source.timer` are stopped. PostgreSQL and the other previously running dependencies remain available. The temporary manual-start override has been removed.
+
+When authorized to bring the application online, start the stack service and then resume the source timer. The first command runs the workspace bootstrap and starts the application as part of restoring the watcher.
+
+```sh
+sudo systemctl start alga-workspace-stack.service
+systemctl --user start alga-workspace-source.timer
+curl -fsS "http://$(tailscale ip -4):3000/api/readyz"
+```

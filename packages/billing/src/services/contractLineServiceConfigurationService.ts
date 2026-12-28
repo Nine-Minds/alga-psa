@@ -27,6 +27,7 @@ import {
   IUserWithRoles
 } from '@alga-psa/types';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
+import { resolveMembershipTarget, type MembershipTargetMode } from '../lib/billing/contractLineMembershipTarget';
 import ContractLineServiceConfiguration from '../models/contractLineServiceConfiguration';
 import ContractLineServiceFixedConfig, { resolveFixedMemberRateWrite } from '../models/contractLineServiceFixedConfig';
 import ContractLineServiceHourlyConfig from '../models/contractLineServiceHourlyConfig';
@@ -947,11 +948,13 @@ export class ContractLineServiceConfigurationService {
   /**
    * Get configuration for a specific service within a plan
    */
-  async getConfigurationForService(contractLineId: string, serviceId: string, mode: 'auto' | 'live' = 'auto'): Promise<IContractLineServiceConfiguration | null> {
+  async getConfigurationForService(contractLineId: string, serviceId: string, mode: MembershipTargetMode = 'auto'): Promise<IContractLineServiceConfiguration | null> {
     await this.initKnex();
 
     // LEVERAGE: pattern template-vs-live-branch — template lines live in separate tables keyed by template_line_id
-    if (mode === 'auto' && await this.findTemplateLine(this.knex, contractLineId)) {
+    const target = await resolveMembershipTarget(this.knex, this.tenant, contractLineId, mode);
+    if (!target) return null;
+    if (target.kind === 'template') {
       const row = await this.templateTable(this.knex, 'contract_template_line_service_configuration')
         .where({ template_line_id: contractLineId, service_id: serviceId })
         .orderByRaw(`CASE WHEN configuration_type = 'Bucket' THEN 1 ELSE 0 END`)
@@ -1296,12 +1299,13 @@ export class ContractLineServiceConfigurationService {
     serviceId: string,
     hourlyConfigData: Partial<Omit<IContractLineServiceHourlyConfig, 'config_id' | 'tenant' | 'created_at' | 'updated_at'>>,
     actor?: IUserWithRoles,
+    mode: 'auto' | 'live' = 'auto',
   ): Promise<string> {
     await this.initKnex();
 
     return await this.knex.transaction(async (trx) => {
       // LEVERAGE: pattern template-vs-live-branch — see getConfigurationForService
-      if (await this.findTemplateLine(trx, contractLineId)) {
+      if (mode === 'auto' && await this.findTemplateLine(trx, contractLineId)) {
         const configId = await this.ensureTemplateBaseConfig(trx, contractLineId, serviceId, 'Hourly');
         await this.upsertTemplateTypeConfig(trx, configId, 'Hourly', hourlyConfigData);
         return configId;

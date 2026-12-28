@@ -1755,6 +1755,7 @@ const ContractTemplateDetail: React.FC = () => {
 
       {showServicesEditor && contract && (
         <TemplateServicesManager
+          isTemplate={Boolean(contract.is_template)}
           contractId={contract.contract_id}
           currencyCode={templateCurrency}
           contractLines={templateLines}
@@ -2153,6 +2154,7 @@ const ContractTemplateDetail: React.FC = () => {
 };
 
 type TemplateServicesManagerProps = {
+  isTemplate: boolean;
   contractId: string;
   currencyCode: string;
   contractLines: TemplateContractLine[];
@@ -2160,6 +2162,7 @@ type TemplateServicesManagerProps = {
 };
 
 const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
+  isTemplate,
   contractId,
   currencyCode,
   contractLines,
@@ -2343,6 +2346,7 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
                   contractLineId={line.contract_line_id}
                   currencyCode={currencyCode}
                   onServicesChanged={onServicesChanged}
+                  showTemplateMembership={isTemplate}
                   disableEditing
                 />
               </div>

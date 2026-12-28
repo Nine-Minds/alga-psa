@@ -864,14 +864,81 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     }
   }, 60_000);
 
-  it('selects the live line when a template shares its ID', async () => {
+  it('reads, edits and removes the live membership independently of a template with the same ID', async () => {
+    const actions = await import('@alga-psa/billing/actions/contractLineServiceActions');
+    const { getContractLineById } = await import('@alga-psa/billing/actions/contractLineAction');
+    const { getConfigurationForService } = await import('@alga-psa/billing/actions/contractLineServiceConfigurationActions');
     const lineId = await insertLiveLine();
-    const { serviceId } = await insertService('Shared identity');
     await insertTemplateLine(lineId);
-    await asFullUser(() => addServiceToContractLine(lineId, serviceId, 2, 1000));
-    expect(await liveMembership(lineId, serviceId)).toBeTruthy();
-    expect(await t('contract_template_line_services').where({ template_line_id: lineId, service_id: serviceId }).first())
-      .toBeUndefined();
+    const { serviceId: liveService } = await insertService('Live membership');
+    const { serviceId: templateService } = await insertService('Template membership');
+
+    const previousUser = authRef.user;
+    authRef.user = asUser([...BOTH, 'billing:delete']);
+    try {
+      await runWithTenant(tenantId, async () => {
+        expect(typeof await actions.addServiceToContractLine(lineId, liveService, 2, 1000)).toBe('string');
+        expect(typeof await actions.addServiceToContractLine(
+          lineId, templateService, 3, 4000, undefined, undefined, undefined, 'template',
+        )).toBe('string');
+
+        const templateMemberships = () => t('contract_template_line_services').where({ template_line_id: lineId });
+        const templateBefore = await templateMemberships();
+        const templateConfigBefore = await templateConfig(lineId, templateService);
+        expect(templateBefore).toHaveLength(1);
+        expect(templateConfigBefore).toBeDefined();
+
+        expect(await getContractLineById(lineId)).toMatchObject({
+          contract_line_name: (await t('contract_lines').where({ contract_line_id: lineId }).first())?.contract_line_name,
+        });
+        expect(await getContractLineById(lineId, 'template')).toMatchObject({
+          contract_line_name: (await t('contract_template_lines').where({ template_line_id: lineId }).first())?.template_line_name,
+        });
+        expect(await actions.getContractLineServices(lineId)).toEqual([
+          expect.objectContaining({ service_id: liveService }),
+        ]);
+        expect(await actions.getContractLineService(lineId, liveService))
+          .toMatchObject({ service_id: liveService });
+        expect(await actions.getContractLineService(lineId, templateService)).toBeNull();
+        expect(await getConfigurationForService(lineId, liveService))
+          .toMatchObject({ service_id: liveService });
+        expect(await getConfigurationForService(lineId, templateService)).toBeNull();
+        expect(await actions.getContractLineServicesWithConfigurations(lineId)).toEqual([
+          expect.objectContaining({ configuration: expect.objectContaining({ service_id: liveService }) }),
+        ]);
+        expect(await actions.getTemplateLineServicesWithConfigurations(lineId)).toEqual([
+          expect.objectContaining({ configuration: expect.objectContaining({ service_id: templateService }) }),
+        ]);
+
+        expect(await actions.updateContractLineService(lineId, liveService, { quantity: 5, customRate: 2500 })).toBe(true);
+        const changed = await liveConfig(lineId, liveService);
+        expect(Number(changed?.quantity)).toBe(5);
+        expect(Number(changed?.custom_rate)).toBe(2500);
+        expect(await templateMemberships()).toEqual(templateBefore);
+        expect(await templateConfig(lineId, templateService)).toEqual(templateConfigBefore);
+
+        expect(await actions.removeServiceFromContractLine(lineId, liveService)).toBe(true);
+        expect(await actions.getContractLineServices(lineId)).toEqual([]);
+        expect(await actions.getContractLineServicesWithConfigurations(lineId)).toEqual([]);
+        expect(await liveConfig(lineId, liveService)).toBeUndefined();
+        expect(await liveMembership(lineId, liveService)).toBeUndefined();
+        expect(await templateMemberships()).toEqual(templateBefore);
+        expect(await templateConfig(lineId, templateService)).toEqual(templateConfigBefore);
+
+        expect(await actions.updateContractLineService(
+          lineId, templateService, { quantity: 4 }, undefined, 'template',
+        )).toBe(true);
+        expect(Number((await templateConfig(lineId, templateService))?.quantity)).toBe(4);
+        expect(await actions.getContractLineService(lineId, templateService, 'template'))
+          .toMatchObject({ service_id: templateService });
+        expect(await actions.removeServiceFromContractLine(lineId, templateService, 'template')).toBe(true);
+        expect(await templateMemberships()).toEqual([]);
+        expect(await templateConfig(lineId, templateService)).toBeUndefined();
+        expect(await actions.getContractLineServices(lineId)).toEqual([]);
+      });
+    } finally {
+      authRef.user = previousUser;
+    }
   }, 60_000);
 
   async function whileParentLocked<T>(

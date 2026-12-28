@@ -52,6 +52,7 @@ const BILLING_METHOD_OPTIONS: Array<{ value: 'fixed' | 'hourly' | 'usage'; label
 interface GenericPlanServicesListProps {
   contractLineId: string;
   onServicesChanged?: () => void; // Optional callback when services are added/removed
+  showTemplateMembership?: boolean;
   disableEditing?: boolean; // New prop to disable edit actions
   /** Currency to price in. Contract templates pass their own currency; when omitted it is read from the owning contract. */
   currencyCode?: string;
@@ -70,7 +71,9 @@ interface EnhancedPlanService extends IContractLineService {
   default_rate?: number | null;
 }
 
-const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contractLineId, onServicesChanged, disableEditing = false, currencyCode }) => {
+const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contractLineId, onServicesChanged, showTemplateMembership = false, disableEditing = false, currencyCode }) => {
+  const mode = showTemplateMembership ? 'template' : 'auto';
+  const canConfigure = !disableEditing && !showTemplateMembership;
   const { t } = useTranslation('msp/contract-lines');
   const { money } = useCurrencyFormat();
   const [planServices, setPlanServices] = useState<EnhancedPlanService[]>([]);
@@ -104,9 +107,9 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     try {
       // Fetch plan details, services, and configurations
       const [planDetails, servicesResponse, servicesWithConfigurations] = await Promise.all([
-        getContractLineById(contractLineId), // Fetch the plan details
+        getContractLineById(contractLineId, mode), // Fetch the plan details
         getServices(1, 999, { item_kind: 'any' }),
-        getContractLineServicesWithConfigurations(contractLineId),
+        getContractLineServicesWithConfigurations(contractLineId, mode),
       ]);
       
       // Extract the services array from the paginated response
@@ -179,7 +182,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     } finally {
       setIsLoading(false);
     }
-  }, [contractLineId, currencyCode, t]);
+  }, [contractLineId, currencyCode, mode, t]);
 
   useEffect(() => {
     fetchData();
@@ -219,12 +222,10 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
             rate = Math.round(parseFloat(customRates[serviceId]) * 100); // Convert to cents
           }
 
-          const result = await addServiceToContractLine(
-            contractLineId,
-            serviceId,
-            1, // Default quantity
-            rate
-          );
+          const serviceToAttach = [contractLineId, serviceId, 1, rate] as const;
+          const result = showTemplateMembership
+            ? await addServiceToContractLine(...serviceToAttach, undefined, undefined, undefined, 'template')
+            : await addServiceToContractLine(...serviceToAttach);
           if (isReturnedActionError(result)) {
             setError(getErrorMessage(result));
             return;
@@ -247,7 +248,9 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     if (!contractLineId) return;
 
     try {
-      const result = await removeServiceFromContractLine(contractLineId, serviceId);
+      const result = await removeServiceFromContractLine(
+        contractLineId, serviceId, ...(showTemplateMembership ? ['template'] as const : []),
+      );
       if (isReturnedActionError(result)) {
         setError(getErrorMessage(result));
         return;
@@ -409,7 +412,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {!disableEditing && ( // Conditionally render Configure item
+            {canConfigure && ( // Conditionally render Configure item
               <DropdownMenuItem
                 id={`edit-generic-plan-service-${value}`}
                 onClick={() => handleEditService(record)}
@@ -491,7 +494,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
               columns={planServiceColumns}
               pagination={false}
               // Conditionally disable row click
-              onRowClick={!disableEditing ? (row) => handleEditService(row) : undefined}
+              onRowClick={canConfigure ? (row) => handleEditService(row) : undefined}
             />
             {planServices.length === 0 && (
               <p className="text-sm text-muted-foreground mt-2">

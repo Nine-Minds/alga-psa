@@ -2,6 +2,7 @@
 // tenant id, so they must never be reachable as action endpoints. The actions in
 // ../../actions/contractLineServiceActions.ts own auth and wrap these.
 import { assertContractLineClientScope } from './contractLineClientScope';
+import { resolveMembershipTarget, type MembershipTarget, type MembershipTargetMode } from './contractLineMembershipTarget';
 import { lockTenantBilling } from './billingMutationLock';
 import { tenantDb } from '@alga-psa/db';
 import { assertMspResourcePermission, MspPermissionError } from '@alga-psa/authorization/rbac';
@@ -36,16 +37,6 @@ export function tenantScopedTable(
   table: string,
 ): Knex.QueryBuilder {
   return tenantDb(conn, tenant).table(table);
-}
-
-export async function findTemplateLine(
-  trx: Knex.Transaction,
-  tenant: string,
-  contractLineId: string
-) {
-  return tenantScopedTable(trx, tenant, 'contract_template_lines')
-    .where({ template_line_id: contractLineId })
-    .first();
 }
 
 async function addServiceToTemplateLine(
@@ -389,10 +380,6 @@ export interface MembershipWriteState {
   configurationExists: boolean;
 }
 
-type MembershipTarget =
-  | { kind: 'live' }
-  | { kind: 'template'; line: { template_line_id: string } };
-
 // Every live writer takes the tenant billing lock first, matching other billing
 // writers that can attach or replace a line. Both line types then use the same
 // parent row lock before inspecting their membership and configuration rows.
@@ -400,17 +387,11 @@ export async function lockMembershipTarget(
   trx: Knex.Transaction,
   tenant: string,
   contractLineId: string,
-  mode: 'auto' | 'live' = 'auto',
+  mode: MembershipTargetMode = 'auto',
 ): Promise<MembershipTarget> {
   await lockTenantBilling(trx, tenant);
-  const live = await tenantScopedTable(trx, tenant, 'contract_lines')
-    .where({ contract_line_id: contractLineId }).forUpdate().first('contract_line_id');
-  if (live) return { kind: 'live' };
-  if (mode === 'auto') {
-    const line = await tenantScopedTable(trx, tenant, 'contract_template_lines')
-      .where({ template_line_id: contractLineId }).forUpdate().first();
-    if (line) return { kind: 'template', line };
-  }
+  const target = await resolveMembershipTarget(trx, tenant, contractLineId, mode, true);
+  if (target) return target;
   throw new Error(`Contract line ${contractLineId} not found`);
 }
 
@@ -420,10 +401,10 @@ export async function authorizeMembershipWrite(
   user: IUser,
   contractLineId: string,
   serviceId: string,
-  mode: 'auto' | 'live' = 'auto',
+  mode: MembershipTargetMode = 'auto',
 ): Promise<MembershipWriteState> {
   const target = await lockMembershipTarget(trx, tenant, contractLineId, mode);
-  await assertContractLineClientScope(trx, tenant, user as IUserWithRoles, contractLineId);
+  if (target.kind === 'live') await assertContractLineClientScope(trx, tenant, user as IUserWithRoles, contractLineId);
   return authorizeLockedMembershipWrite(trx, tenant, user, contractLineId, serviceId, target);
 }
 
@@ -500,9 +481,10 @@ export async function addServiceToContractLineInTransaction(
     IContractLineServiceBucketConfig
   >,
   rateTiers?: IContractLineServiceRateTier[],
+  mode: MembershipTargetMode = 'auto',
 ): Promise<string> {
-  const target = await lockMembershipTarget(trx, tenant, contractLineId, 'auto');
-  await assertContractLineClientScope(trx, tenant, user, contractLineId);
+  const target = await lockMembershipTarget(trx, tenant, contractLineId, mode);
+  if (target.kind === 'live') await assertContractLineClientScope(trx, tenant, user, contractLineId);
   return addToLockedLine(target, trx, tenant, user, contractLineId, serviceId, quantity, customRate, configType, typeConfig, rateTiers);
 }
 
@@ -545,10 +527,11 @@ export async function removeServiceFromContractLineInTransaction(
   user: IUserWithRoles,
   contractLineId: string,
   serviceId: string,
+  mode: MembershipTargetMode = 'auto',
 ): Promise<void> {
-  const target = await lockMembershipTarget(trx, tenant, contractLineId);
+  const target = await lockMembershipTarget(trx, tenant, contractLineId, mode);
   await assertMspResourcePermission(user, tenant, 'billing', 'delete', 'Permission denied: billing delete required', trx, false);
-  await assertContractLineClientScope(trx, tenant, user, contractLineId);
+  if (target.kind === 'live') await assertContractLineClientScope(trx, tenant, user, contractLineId);
   if (target.kind === 'template') {
     await removeServiceFromTemplateLine(trx, tenant, contractLineId, serviceId);
     return;
@@ -568,11 +551,11 @@ export async function applyContractLineServiceMembershipChangesInTransaction(
   user: IUserWithRoles,
   contractLineId: string,
   changes: ContractLineServiceMembershipChanges,
-  mode: 'auto' | 'live' = 'auto',
+  mode: MembershipTargetMode = 'auto',
 ): Promise<void> {
   if (!changes.removals.length && !changes.additions.length) return;
   const target = await lockMembershipTarget(trx, tenant, contractLineId, mode);
-  await assertContractLineClientScope(trx, tenant, user, contractLineId);
+  if (target.kind === 'live') await assertContractLineClientScope(trx, tenant, user, contractLineId);
   if (changes.removals.length) {
     await assertMspResourcePermission(user, tenant, 'billing', 'delete', 'Permission denied: billing delete required', trx, false);
   }
