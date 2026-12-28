@@ -31,6 +31,7 @@ vi.mock('@alga-psa/db', () => ({
           else Object.assign(filters, filter);
           return builder;
         },
+        forUpdate() { return builder; },
         whereIn() { return builder; },
         select() { return builder; },
         orderBy() { return builder; },

@@ -637,6 +637,14 @@ async function resolveProjectIdForPhase(
     return row?.project_id ?? null;
 }
 
+async function resolveTaskOwner(trx: Knex.Transaction, tenant: string, taskId: string) {
+    const task = await getTenantTask(trx, tenant, taskId);
+    if (!task) throw new Error('Task not found');
+    const projectId = await resolveProjectIdForPhase(trx, tenant, task.phase_id);
+    if (!projectId) throw new Error('Project not found for task');
+    return { taskId: task.task_id, phaseId: task.phase_id, projectId };
+}
+
 /** Call after authorizing every owning project, before taking task locks. */
 async function lockTaskPhases(
     trx: Knex.Transaction,
@@ -866,21 +874,14 @@ export const updateTaskStatus = withAuth(async (
             await assertTaskWritePermission(trx, tenant, user);
 
         try {
-            // Get the current task to preserve its phase_id
-            const task = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where('task_id', taskId)
-                .first() as IProjectTask | undefined;
-            if (!task) {
-                throw new Error('Task not found');
-            }
-            const sourceProjectId = await resolveProjectIdForPhase(trx, tenant, task.phase_id);
-            if (!sourceProjectId) {
-                throw new Error('Project not found for task');
-            }
+            const owner = await resolveTaskOwner(trx, tenant, taskId);
             const { redactedFields: redactions } = await assertProjectActionAllowed(
-                trx, tenant, user as IUserWithRoles, sourceProjectId, 'update',
+                trx, tenant, user as IUserWithRoles, owner.projectId, 'update',
             );
             assertProjectChildFieldsWritable(redactions, 'project_tasks', ['project_status_mapping_id', 'order_key']);
+
+            await lockTaskPhases(trx, tenant, [owner]);
+            const task = await lockTaskInPhase(trx, tenant, owner.taskId, owner.phaseId);
 
             // Validate the target status exists in the same project
             const targetStatus = await tenantScopedTable(trx, 'project_status_mappings', tenant)
@@ -890,7 +891,7 @@ export const updateTaskStatus = withAuth(async (
             if (!targetStatus) {
                 throw new Error('Target status not found');
             }
-            if (targetStatus.project_id !== sourceProjectId) {
+            if (targetStatus.project_id !== owner.projectId) {
                 throw new Error('Target status not associated with task project');
             }
             // Get order keys for positioning
@@ -1691,20 +1692,14 @@ export const assignTeamToProjectTask = withAuth(async (
         await withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'update', trx);
 
-            const task = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where({ task_id: taskId })
-                .first();
-            if (!task) {
-                throw new Error('Task not found');
-            }
-            const projectId = await resolveProjectIdForTask(trx, tenant, taskId);
-            if (!projectId) {
-                throw new Error('Project not found for task');
-            }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+            const owner = await resolveTaskOwner(trx, tenant, taskId);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, owner.projectId, [
                 { resource: 'project_tasks', fields: ['assigned_team_id', 'assigned_to', 'updated_at'] },
                 { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
             ]);
+
+            await lockTaskPhases(trx, tenant, [owner]);
+            await lockTaskInPhase(trx, tenant, owner.taskId, owner.phaseId);
 
             const team = await tenantScopedTable(trx, 'teams', tenant)
                 .where({ team_id: teamId })
@@ -1793,20 +1788,14 @@ export const removeTeamFromProjectTask = withAuth(async (
         await withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'update', trx);
 
-            const task = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where({ task_id: taskId })
-                .first();
-            if (!task) {
-                throw new Error('Task not found');
-            }
-            const projectId = await resolveProjectIdForTask(trx, tenant, taskId);
-            if (!projectId) {
-                throw new Error('Project not found for task');
-            }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+            const owner = await resolveTaskOwner(trx, tenant, taskId);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, owner.projectId, [
                 { resource: 'project_tasks', fields: ['assigned_team_id', 'assigned_to', 'updated_at'] },
                 { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
             ]);
+
+            await lockTaskPhases(trx, tenant, [owner]);
+            const task = await lockTaskInPhase(trx, tenant, owner.taskId, owner.phaseId);
 
             // Resolve the team's lead so we know whether removing the team should
             // also vacate the primary agent slot it filled.
@@ -2484,22 +2473,13 @@ export const reorderTask = withAuth(async (
         await withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'update', trx);
 
-            // Get the task being moved
-            const task = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where({ task_id: taskId })
-                .select('phase_id', 'project_status_mapping_id')
-                .first();
-
-            if (!task) {
-                throw new Error('Task not found');
-            }
-            const projectId = await resolveProjectIdForPhase(trx, tenant, task.phase_id);
-            if (!projectId) {
-                throw new Error('Project not found for task');
-            }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+            const owner = await resolveTaskOwner(trx, tenant, taskId);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, owner.projectId, [
                 { resource: 'project_tasks', fields: ['order_key', 'updated_at'] },
             ]);
+
+            await lockTaskPhases(trx, tenant, [owner]);
+            const task = await lockTaskInPhase(trx, tenant, owner.taskId, owner.phaseId);
 
             const loadNeighborKey = async (neighborId?: string | null) => {
                 if (!neighborId) return null;
@@ -2544,17 +2524,20 @@ export const reorderTasksInStatus = withAuth(async (
         const {knex: db} = await createTenantKnex();
         await withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'update', trx);
-            if (tasks.length > 0) {
-                const projectIds = await Promise.all(
-                    tasks.map(async (task) => resolveProjectIdForTask(trx, tenant, task.taskId))
-                );
-                const uniqueProjectIds = Array.from(new Set(projectIds.filter((value): value is string => Boolean(value))));
-                await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, uniqueProjectIds, [
+            if (tasks.length === 0) return;
+            const owners = await Promise.all(tasks.map(task => resolveTaskOwner(trx, tenant, task.taskId)));
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, owners.map(owner => owner.projectId), [
                 { resource: 'project_tasks', fields: ['wbs_code', 'updated_at'] },
-                ]);
-            }
+            ]);
 
-            await reorderProjectTasksByWbs(trx, tenant, tasks);
+            await lockTaskPhases(trx, tenant, owners);
+            for (const owner of [...owners].sort((a, b) => a.taskId.localeCompare(b.taskId))) {
+                await lockTaskInPhase(trx, tenant, owner.taskId, owner.phaseId);
+            }
+            await reorderProjectTasksByWbs(trx, tenant, tasks.map((task, index) => ({
+                ...task,
+                taskId: owners[index].taskId,
+            })));
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);

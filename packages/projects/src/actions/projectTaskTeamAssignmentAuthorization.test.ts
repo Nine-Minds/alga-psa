@@ -17,6 +17,7 @@ vi.mock('@alga-psa/db', () => ({
     const table = name.replace(/ as .*/, '');
     const alias = name.includes(' as ') ? name.split(' as ')[1] : table;
     const builder: any = {
+      forUpdate() { return builder; },
       where() { return builder; }, whereIn() { return builder; }, whereNotIn() { return builder; }, andWhere() { return builder; },
       select() {
         if (table === 'team_members') return Promise.resolve([]);

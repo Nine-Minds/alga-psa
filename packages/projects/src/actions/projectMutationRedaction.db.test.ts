@@ -60,7 +60,10 @@ vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () 
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(async () => undefined) }));
 
 import { createProject as createProjectAction, deletePhase, deleteProject, getProjectsWithPhases, getProjectTreeData, updateProject, updateProjectStructure, updatePhase } from './projectActions';
-import { addChecklistItemToTask, addTaskDependency, addTaskToPhase, getTaskChecklistItems, updateTaskWithChecklist } from './projectTaskActions';
+import {
+  addChecklistItemToTask, addTaskDependency, addTaskToPhase, assignTeamToProjectTask, getTaskChecklistItems,
+  removeTeamFromProjectTask, reorderTask, reorderTasksInStatus, updateTaskStatus, updateTaskWithChecklist,
+} from './projectTaskActions';
 import ProjectModel from '../models/project';
 import { createTemplateFromProject } from './projectTemplateActions';
 import { reorderProjectStatuses } from './projectTaskStatusActions';
@@ -1207,6 +1210,105 @@ describe('project authorization acceptance against persisted records', () => {
       if (!writer.isCompleted()) await writer.rollback();
     }
   }, 15000);
+
+  describe.each(['reorder', 'batch reorder', 'assign team', 'remove team', 'status change'] as const)('waiting %s', operation => {
+    const scenarios = ['moves out of scope', 'stays in scope'];
+    if (operation === 'batch reorder') scenarios.push('partially moves out of scope');
+    it.each(scenarios)('checks ownership when the task selection %s', async scenario => {
+      const f = await fixture(` ${operation} ${scenario}`);
+      const lead = await createInternalUser();
+      const member = await createInternalUser();
+      const teamId = randomUUID();
+      const mappingId = randomUUID();
+      const taskIds = operation === 'batch reorder' ? [f.taskId, await createTask(f.phaseId, 'Second task')] : [f.taskId];
+      testState.user = { user_id: f.userId, user_type: 'internal', roles: [] };
+      await assignProjectRule(f.userId, [], [f.clientId]);
+      await trx()('teams').insert({ tenant, team_id: teamId, team_name: `Team ${teamId}`, manager_id: lead });
+      await trx()('team_members').insert({ tenant, team_id: teamId, user_id: member, role: 'member' });
+      if (operation === 'status change') {
+        await trx()('project_status_mappings').insert({
+          tenant, project_id: f.projectId, project_status_mapping_id: mappingId,
+          custom_name: 'In progress', display_order: 1, is_standard: false,
+        });
+      }
+      if (operation === 'remove team') {
+        await trx()('project_tasks').where({ tenant, task_id: f.taskId })
+          .update({ assigned_team_id: teamId, assigned_to: lead });
+      }
+      if (operation === 'assign team' || operation === 'remove team') {
+        await trx()('task_resources').insert({
+          tenant, task_id: f.taskId, assigned_to: member, additional_user_id: lead,
+          role: operation === 'remove team' ? 'team_member' : null,
+        });
+      }
+      await commitFixtureForContention();
+
+      const readTasks = () => knex('project_tasks').where({ tenant }).whereIn('task_id', taskIds).orderBy('task_id');
+      const readResources = () => knex('task_resources').where({ tenant, task_id: f.taskId }).orderBy('assignment_id');
+      const initialTasks = await readTasks();
+      const initialResources = await readResources();
+      const holder = await knex.transaction();
+      const writer = await knex.transaction();
+      let edit: Promise<unknown> | undefined;
+      try {
+        await holder.raw("SET LOCAL statement_timeout = '5s'");
+        await writer.raw("SET LOCAL statement_timeout = '5s'");
+        await holder('projects').where({ tenant }).whereIn('project_id', [f.projectId, f.foreignProjectId])
+          .orderBy('project_id').forUpdate().select('project_id');
+        testState.trx = writer;
+        const writes = {
+          reorder: () => reorderTask(f.taskId),
+          'batch reorder': () => reorderTasksInStatus(taskIds.map((taskId, index) => ({ taskId, newWbsCode: `9.${index + 1}` }))),
+          'assign team': () => assignTeamToProjectTask(f.taskId, teamId),
+          'remove team': () => removeTeamFromProjectTask(f.taskId, { mode: 'remove_all' }),
+          'status change': () => updateTaskStatus(f.taskId, mappingId),
+        };
+        const pending = await waitForProjectLock<unknown>(holder, writer, () => (edit = writes[operation]()));
+        const movingIds = scenario === 'moves out of scope' ? taskIds
+          : scenario === 'partially moves out of scope' ? [f.taskId] : [];
+        if (movingIds.length) {
+          await holder('project_tasks').where({ tenant }).whereIn('task_id', movingIds).update({ phase_id: f.foreignPhaseId });
+        } else if (operation === 'remove team') {
+          // The current primary agent changed while removal waited. The team's
+          // former lead must not determine whether that new assignment is cleared.
+          await holder('project_tasks').where({ tenant, task_id: f.taskId }).update({ assigned_to: member });
+        }
+        await holder.commit();
+
+        const outcome = await pending.result;
+        if ('error' in outcome) throw outcome.error;
+        await writer.commit();
+        const tasksAfter = await readTasks();
+        const resourcesAfter = await readResources();
+        if (movingIds.length) {
+          expect(tasksAfter).toEqual(initialTasks.map(task =>
+            movingIds.includes(task.task_id) ? { ...task, phase_id: f.foreignPhaseId } : task,
+          ));
+          expect(resourcesAfter).toEqual(initialResources);
+          expect(outcome.value).toEqual({ actionError: 'Task not found' });
+        } else if (operation === 'status change') {
+          expect(outcome.value).toMatchObject({ project_status_mapping_id: mappingId });
+          expect(tasksAfter[0]).toMatchObject({ project_status_mapping_id: mappingId });
+        } else {
+          expect(outcome.value).toBeUndefined();
+          if (operation === 'reorder') expect(tasksAfter[0].order_key).not.toBe(initialTasks[0].order_key);
+          if (operation === 'batch reorder') expect(tasksAfter.map(task => task.wbs_code).sort()).toEqual(['9.1', '9.2']);
+          if (operation === 'assign team') {
+            expect(tasksAfter[0]).toMatchObject({ assigned_to: lead, assigned_team_id: teamId });
+            expect(resourcesAfter).toEqual([expect.objectContaining({ additional_user_id: member, role: 'team_member' })]);
+          }
+          if (operation === 'remove team') {
+            expect(tasksAfter[0]).toMatchObject({ assigned_to: member, assigned_team_id: null });
+            expect(resourcesAfter).toEqual([]);
+          }
+        }
+      } finally {
+        if (!holder.isCompleted()) await holder.rollback();
+        await edit?.catch(() => undefined);
+        if (!writer.isCompleted()) await writer.rollback();
+      }
+    }, 15000);
+  });
 
   const childWrites = [
     ['phase create', 'project_phases', 'phase_name', 'description', 201],

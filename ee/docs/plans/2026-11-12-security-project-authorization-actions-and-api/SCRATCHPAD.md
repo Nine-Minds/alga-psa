@@ -449,3 +449,11 @@ NODE_OPTIONS=--max-old-space-size=23000 npm -w server run typecheck
 - The app was running at entry and was stopped before regression execution. External reconciliation restarted it at 10:45:35 UTC and it was stopped again at 10:48:13 UTC. Draft Implementation performed no app startup, supervisor mode switch, managed rebuild or live browser verification.
 - The final core PostgreSQL rerun passed 124 tests. Builds and typechecks passed for authorization, auth, projects and reference-data. The full server typecheck passed with the 23,000 MB V8 heap.
 - Both disposable repair databases were dropped and verified absent. The tracked plan's source findings match the starting revision byte for byte. The prior review fixtures were inspected read-only and retained.
+
+### Task ownership recheck after review
+
+At `81a31851cf`, all four waiting writers changed persisted rows after the original project lock was released and the task had moved outside the caller's update scope. The baseline PostgreSQL cases exercised single reorder, batch reorder, team assignment and team removal. The four contemporaneous in-scope controls and 84 existing mutation cases passed.
+
+These writers and task status edits now resolve the owner, authorize the locked project, and lock and recheck the phase and task before any dependent write. Batch reorder validates every task before renumbering any of them. Team removal computes whether to clear the primary agent from the locked task. The PostgreSQL controls include a concurrent primary-agent change on an in-scope task, a partially moved batch, and a status change. The suite observes each writer waiting on an independent PostgreSQL connection and verifies task and resource rows after commit.
+
+The mutation, search-redaction and deletion suites passed 135 PostgreSQL tests in each of two final runs. The five REST authorization and projection files passed 352 tests. The projects action, model and library suites passed 822 tests. The projects package build and typecheck and the full server typecheck passed. The disposable PostgreSQL database was dropped and the app remained stopped for this follow-up.
