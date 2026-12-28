@@ -2,7 +2,7 @@
 
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { assertMspPermission, hasMspPermission } from '../../lib/authHelpers';
+import { assertMspPermission, hasMspPermission, hasMspPermissions } from '../../lib/authHelpers';
 import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
@@ -86,6 +86,16 @@ function scopedTable(trx: Knex | Knex.Transaction, tenant: string, table: string
 // Tenants name urgencies freely; ITIL urgency (1=High … 5=Low) is the stable signal.
 const URGENT_TICKET_CONDITION =
   "(LOWER(COALESCE(u.urgency_name, '')) IN ('critical', 'high', 'urgent') OR COALESCE(t.itil_urgency, 5) <= 2)";
+
+async function assertContactReadable(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  contactId: string,
+): Promise<void> {
+  const scope = await createClientScopeContext(trx, tenant, user);
+  if (!await scope.permits('contact', contactId)) throw new Error('Contact not found');
+}
 
 function asCount(value: unknown): number {
   if (typeof value === 'number') return value;
@@ -186,8 +196,7 @@ export const getContactTicketsSummary = withAuth(async (
   await assertMspPermission(user, 'ticket', 'read', 'Permission denied: Cannot read tickets');
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx) => {
-    const scope = await createClientScopeContext(trx, tenant, user);
-    if (!await scope.permits('contact', contactId)) throw new Error('Contact not found');
+    await assertContactReadable(trx, tenant, user as IUserWithRoles, contactId);
     return fetchTicketSummary(trx, tenant, contactId, user as IUserWithRoles);
   });
 });
@@ -201,9 +210,8 @@ export const getContactStats = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx) => {
-    const scope = await createClientScopeContext(trx, tenant, user);
-    if (!await scope.permits('contact', contactId)
-        || !await tenantDb(trx, tenant).table('contacts').where({ contact_name_id: contactId }).first('contact_name_id')) {
+    await assertContactReadable(trx, tenant, user as IUserWithRoles, contactId);
+    if (!await tenantDb(trx, tenant).table('contacts').where({ contact_name_id: contactId }).first('contact_name_id')) {
       throw new Error('Contact not found');
     }
     const canReadTickets = await hasMspPermission(user, 'ticket', 'read', trx);
@@ -259,6 +267,7 @@ export const getContactPortalSummary = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx) => {
+    await assertContactReadable(trx, tenant, user as IUserWithRoles, contactId);
     const [portalUser, latestInvitation, contactRow, additionalAddresses] = await Promise.all([
       scopedTable(trx, tenant, 'users')
         .where({ contact_id: contactId, user_type: 'client' })
@@ -328,20 +337,26 @@ export const getContactRelatedWork = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx) => {
+    await assertContactReadable(trx, tenant, user as IUserWithRoles, contactId);
+    // Quotes are read under billing:read, as in the quote actions.
+    const [canReadProjects, canReadQuotes] = await hasMspPermissions(user, [
+      { resource: 'project', action: 'read' },
+      { resource: 'billing', action: 'read' },
+    ], trx);
     const [projects, quotes] = await Promise.all([
-      scopedTable(trx, tenant, 'projects as p')
+      canReadProjects ? scopedTable(trx, tenant, 'projects as p')
         .leftJoin('statuses as s', function joinStatus() {
           this.on('s.status_id', '=', 'p.status').andOn('s.tenant', '=', 'p.tenant');
         })
         .where('p.contact_name_id', contactId)
         .select('p.project_id', 'p.project_name', 'p.project_number', 's.name as status_name')
         .orderBy('p.updated_at', 'desc')
-        .limit(3),
-      scopedTable(trx, tenant, 'quotes')
+        .limit(3) : [],
+      canReadQuotes ? scopedTable(trx, tenant, 'quotes')
         .where({ contact_id: contactId })
         .select('quote_id', 'quote_number', 'title', 'total_amount', 'status', 'currency_code')
         .orderBy('updated_at', 'desc')
-        .limit(3),
+        .limit(3) : [],
     ]);
 
     return {

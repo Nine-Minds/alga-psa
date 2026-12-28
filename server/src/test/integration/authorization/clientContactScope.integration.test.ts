@@ -19,7 +19,7 @@ import {
   upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
 
-const ref = vi.hoisted(() => ({ ticketRead: true, knex: null as Knex | null, tenant: '', user: null as any }));
+const ref = vi.hoisted(() => ({ ticketRead: true, deniedReads: [] as string[], knex: null as Knex | null, tenant: '', user: null as any }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
@@ -34,7 +34,8 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
     return runWithTenant(ref.tenant, () => action(ref.user, { tenant: ref.tenant }, ...args));
   },
   // The coarse grant, also for actions that answer several permissions from one roles load.
-  ...(await import('../../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(async (_user, resource, action) => ref.ticketRead || resource !== 'ticket' || action !== 'read')),
+  ...(await import('../../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(async (_user, resource, action) =>
+    action !== 'read' || (!ref.deniedReads.includes(resource) && (ref.ticketRead || resource !== 'ticket')))),
 }));
 
 vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
@@ -80,7 +81,7 @@ import { createClient, updateClient, deleteClient, deactivateClientContacts,
 import { deleteContact, updateContact, updateContactsForClient }
   from '../../../../../packages/clients/src/actions/contact-actions/contactActions';
 import { getClientPulse } from '../../../../../packages/clients/src/actions/clientPulseActions';
-import { getContactStats } from '../../../../../packages/clients/src/actions/contact-actions/contactBentoActions';
+import { getContactPortalSummary, getContactRelatedWork, getContactStats } from '../../../../../packages/clients/src/actions/contact-actions/contactBentoActions';
 import { createClientLocation, updateClientLocation, deleteClientLocation, setDefaultClientLocation }
   from '../../../../../packages/clients/src/actions/clientLocationActions';
 import { mergeClientIntoParent } from '../../../../../packages/clients/src/actions/clientMergeActions';
@@ -774,6 +775,33 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
         db.off('query', capture);
         ref.ticketRead = true;
         await db('tickets').where({ tenant, ticket_id: ticketId }).del();
+      }
+    });
+
+    it('T009 conceals the portal and related-work summaries of a hidden contact', async () => {
+      asUser(restrictedId);
+      const queries: string[] = [];
+      const capture = (query: { sql: string }) => queries.push(query.sql);
+      db.on('query', capture);
+      try {
+        await expect(getContactPortalSummary(contacts.c1)).rejects.toThrow('Contact not found');
+        await expect(getContactRelatedWork(contacts.c1)).rejects.toThrow('Contact not found');
+        expect(queries.join('\n')).not.toMatch(/from "(portal_invitations|projects( as "p")?|quotes)"/);
+        expect(await getContactPortalSummary(contacts.a1)).toMatchObject({ hasAccount: false, invitationState: 'none' });
+
+        for (const [denied, table] of [['project', /from "projects"/], ['billing', /from "quotes"/]] as const) {
+          ref.deniedReads = [];
+          queries.length = 0;
+          await getContactRelatedWork(contacts.a1);
+          expect(queries.join('\n')).toMatch(table);
+          ref.deniedReads = [denied];
+          queries.length = 0;
+          expect(await getContactRelatedWork(contacts.a1)).toEqual({ projects: [], quotes: [] });
+          expect(queries.join('\n')).not.toMatch(table);
+        }
+      } finally {
+        db.off('query', capture);
+        ref.deniedReads = [];
       }
     });
 
