@@ -264,3 +264,21 @@ describe('Stripe Checkout closure evidence', () => {
     expect(list).not.toHaveBeenCalled();
   });
 });
+
+describe('Stripe Checkout expiration response', () => {
+  const unexpired = () => {
+    const expire = vi.fn().mockResolvedValue({ id: 'cs_checkout', status: 'complete', payment_intent: null });
+    const provider = new StripePaymentProvider('tenant_1');
+    Object.assign(provider, { stripe: { checkout: { sessions: { expire } } } });
+    return provider;
+  };
+
+  it('is ignored for an ordinary link', async () => {
+    await expect(unexpired().expirePaymentLink('cs_checkout')).resolves.toBeUndefined();
+  });
+
+  it('is refused when payment verification is required', async () => {
+    await expect(unexpired().expirePaymentLink('cs_checkout', { requirePaymentVerification: true }))
+      .rejects.toThrow('did not confirm expiration');
+  });
+});

@@ -1172,7 +1172,7 @@ describeDb(
           knex: db,
         });
         expect(ownerAlgaPay).toEqual({ owner: 'algapay', reason: 'delegated', initialCreditResolved: true });
-        expect(ownerPermitsDirectAutopay(ownerAlgaPay.owner)).toBe(false);
+        expect(ownerPermitsDirectAutopay(ownerAlgaPay)).toBe(false);
 
         // 4. MSP revoke stops future attempts cleanly
         const revoked = await revokeMspBillingProfileAlgaPayConsentAction({

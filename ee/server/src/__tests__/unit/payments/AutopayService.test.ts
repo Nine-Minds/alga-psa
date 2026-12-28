@@ -30,13 +30,15 @@ vi.mock('@alga-psa/db', () => ({
     billingProfileAuthorizations: () => knex.table('algapay_billing_profile_authorizations'),
   }),
 }));
-vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
+vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@alga-psa/billing/services/invoiceCollectionOwner')),
   resolveInvoiceCollectionOwner: vi.fn(async () => ({ owner: 'direct', reason: 'direct-assumed' })),
-  ownerPermitsDirectAutopay: (owner: string) => owner === 'direct',
 }));
 vi.mock('../../../lib/payments/PaymentService', () => ({ PaymentService: { create: vi.fn(async () => ({ recordAutoPaySuccess, expireActiveLinksForInvoice, getOrCreatePaymentLink, getPaymentSettings })) } }));
 vi.mock('../../../lib/payments/StripePaymentProvider', () => ({
   createStripePaymentProvider: vi.fn(() => ({
+    // Ordinary debits charge directly; recovered ones prepare before claiming.
+    chargeSavedPaymentMethod: (input: unknown) => stripeCharge(input),
     prepareSavedPaymentMethodCharge: async (input: unknown) => () => stripeCharge(input),
     retrieveAttemptPaymentIntent,
   })),
@@ -204,7 +206,7 @@ describe('AutopayService single-attempt executor', () => {
     vi.mocked(getConnection).mockResolvedValue(knex);
     const service = await AutopayService.create('tenant-1');
     await expect(service.executeAttempt('attempt-1')).resolves.toMatchObject({ status: 'processing' });
-    expect(retrieveAttemptPaymentIntent).toHaveBeenCalledWith('attempt-1');
+    expect(retrieveAttemptPaymentIntent).toHaveBeenCalledWith('attempt-1', null, { firstMatch: true });
     expect(stripeCharge).not.toHaveBeenCalled();
   });
 

@@ -31,8 +31,11 @@ export async function executeAutopayAttempt(input: { tenantId: string; invoiceId
 }
 
 export async function reconcileAutopayAttempt(input: { tenantId: string; invoiceId: string; attemptId: string; noIntentFound?: boolean }) {
-  await refuseChargeWhileHeld(input.tenantId);
-  return (await AutopayService.create(input.tenantId)).reconcileAttempt(input.attemptId, input.noIntentFound === true);
+  const service = await AutopayService.create(input.tenantId);
+  // Only a recovered submission can be replayed from reconciliation. Reading
+  // Stripe for an ordinary attempt is allowed while an import holds the tenant.
+  if (await service.hasRecoveredSubmission(input.attemptId)) await refuseChargeWhileHeld(input.tenantId);
+  return service.reconcileAttempt(input.attemptId, input.noIntentFound === true);
 }
 
 export async function evaluateEnrollmentForInvoice(input: { tenantId: string; invoiceId: string; attemptId: string }) {
@@ -54,19 +57,37 @@ export async function cancelAutopayAttempt(input: { tenantId: string; invoiceId:
 
 export async function listAutopayReconcileWork() {
   const knex = await getConnection();
-  const tenants = await knex('tenants').whereExists(function (this: any) {
+  const enabledTenants: Array<{ tenant: string }> = await knex('tenants').whereExists(function (this: any) {
     this.select(knex.raw('1')).from('payment_provider_configs as ppc')
       .whereRaw('ppc.tenant = tenants.tenant')
       .where({ 'ppc.provider_type': 'stripe', 'ppc.is_enabled': true })
       .whereRaw("ppc.settings->>'autopayEnabled' = 'true'");
-  }).orWhereExists(function (this: any) {
+  }).select('tenant');
+  // A protected debit still needs reconciliation after autopay is disabled.
+  // Such a tenant contributes only those attempts.
+  const protectedTenants: Array<{ tenant: string }> = await knex('tenants').whereExists(function (this: any) {
     this.select(knex.raw('1')).from('invoice_autopay_attempts as aa')
       .whereRaw('aa.tenant = tenants.tenant')
-      .where({ 'aa.status': 'processing' });
+      .where({ 'aa.status': 'processing' })
+      .where(function (this: any) {
+        this.whereNotNull('aa.submission_pending').orWhereExists(function (this: any) {
+          this.select(knex.raw('1')).from('algapay_invoice_delegations as d')
+            .whereRaw('d.tenant = aa.tenant')
+            .whereRaw('d.invoice_id = aa.invoice_id')
+            .whereRaw(`(d.coordination_state->>'initial_credit_resolved' = 'true'
+              OR d.coordination_state->>'initial_credit_released_to_direct' = 'true'
+              OR EXISTS (SELECT 1 FROM algapay_command_outbox c WHERE c.tenant = d.tenant
+                AND c.delegation_id = d.delegation_id AND c.status = 'held_for_credit'))`);
+        });
+      });
   }).select('tenant');
-  const results = await Promise.all(tenants.map(async ({ tenant }: { tenant: string }) =>
+  const enabled = new Set(enabledTenants.map(({ tenant }) => tenant));
+  const tenants = [...new Set([...enabled, ...protectedTenants.map(({ tenant }) => tenant)])];
+  const results = await Promise.all(tenants.map(async (tenant) =>
     await isHeldForTenantImport(knex, tenant) ? []
-      : (await AutopayService.create(tenant)).listAutopayReconcileWork().then((items: any[]) => items.map((item) => ({ ...item, tenantId: tenant })))
+      : (await AutopayService.create(tenant)).listAutopayReconcileWork().then((items: any[]) => items
+        .filter((item) => enabled.has(tenant) || item.resumeProtectedAttempt)
+        .map((item) => ({ ...item, tenantId: tenant })))
   ));
   const candidates = results.flat();
   const client = await getTemporalClient();
@@ -87,13 +108,13 @@ export async function listAutopayReconcileWork() {
 
 export async function startInvoiceAutopayWorkflow(input: { tenantId: string; invoiceId: string; resumeProtectedAttempt?: true }): Promise<void> {
   if (!input.resumeProtectedAttempt) {
-    const { owner } = await resolveInvoiceCollectionOwner({
+    const ownership = await resolveInvoiceCollectionOwner({
       tenantId: input.tenantId,
       invoiceId: input.invoiceId,
       purpose: 'autopay',
       knex: await getConnection(),
     });
-    if (!ownerPermitsDirectAutopay(owner)) return;
+    if (!ownerPermitsDirectAutopay(ownership)) return;
   }
   const client = await getTemporalClient();
   try {

@@ -134,9 +134,21 @@ vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', async (i
         await directPayment.prepareCharge();
         return () => directPayment.charge(input);
       },
+      chargeSavedPaymentMethod: async (input: ChargeSavedPaymentMethodRequest, verifyAmount?: () => Promise<number | null>) => {
+        await directPayment.prepareCharge();
+        const amount = verifyAmount ? await verifyAmount() : input.amount;
+        return amount === null ? null : directPayment.charge({ ...input, amount });
+      },
       retrieveAttemptPaymentIntent: directPayment.retrieveIntent,
     }),
   };
+});
+
+// The real workflow tests point the activities at a time-skipping Temporal server.
+const temporalTest = vi.hoisted(() => ({ client: undefined as unknown }));
+vi.mock('../../../../ee/server/src/lib/temporal/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../ee/server/src/lib/temporal/client')>();
+  return { ...actual, getTemporalClient: async () => temporalTest.client ?? actual.getTemporalClient() };
 });
 
 vi.mock('../../../../ee/server/src/lib/temporal/invoiceAutopay', async (importOriginal) => ({
@@ -1486,6 +1498,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     it('keeps ordinary flag-off legacy Stripe status reads free of recovery state', async () => {
       const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
       vi.stubEnv('EDITION', 'enterprise');
+      vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
       const tenant = await createTenant(db, 'Ordinary legacy Stripe status');
       const { invoiceId } = await seedCreditInvoice(tenant);
@@ -1506,10 +1519,11 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     });
 
     it.each(['pending', 'awaiting_checkout_outcome'])(
-      'retires an ordinary flag-off Stripe session after verified closure (prior state %s)',
+      'retires an ordinary flag-off Stripe session after closure (prior state %s)',
       async (expireState) => {
         const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
         vi.stubEnv('EDITION', 'enterprise');
+        vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
         featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
         const tenant = await createTenant(db, 'Ordinary Stripe expiration retry');
         const { invoiceId } = await seedCreditInvoice(tenant);
@@ -1534,6 +1548,15 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           .mockResolvedValue(payment);
         const service = await PaymentService.create(tenant);
 
+        if (expireState === 'pending') {
+          // As on main, a failed expiry of an ordinary link follows the plain session status.
+          await service.expireActiveLinksForInvoice(invoiceId);
+          await service.expireActiveLinksForInvoice(invoiceId);
+          expect(await link()).toMatchObject({ status: 'expired' });
+          expect(directPayment.linkStatus.mock.calls).toEqual([[externalLinkId]]);
+          expect(directPayment.expireLink).toHaveBeenCalledTimes(1);
+          return;
+        }
         for (let attempt = 0; attempt < 2; attempt++) {
           await service.expireActiveLinksForInvoice(invoiceId);
           expect(await link()).toMatchObject({ status: 'expire_pending', metadata: { expire_state: expireState } });
@@ -1542,7 +1565,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         await service.expireActiveLinksForInvoice(invoiceId);
         expect(await link()).toMatchObject({ status: 'expired' });
         expect(directPayment.linkStatus.mock.calls).toEqual(Array.from({ length: 3 }, () => [externalLinkId]));
-        expect(directPayment.expireLink).toHaveBeenCalledTimes(expireState === 'pending' ? 3 : 0);
+        expect(directPayment.expireLink).not.toHaveBeenCalled();
       },
     );
 
@@ -2002,6 +2025,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       status, legacy, failPromotion,
     }) => {
       vi.stubEnv('EDITION', 'enterprise');
+      vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
       const tenant = await createTenant(db, 'Conflicting scheduled evidence');
       const { remoteConnectionId } = await connectTenant(tenant);
       const { invoiceId } = await seedCreditInvoice(tenant);
@@ -2085,6 +2109,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       { status: 'processing', inFlight: true },
     ] as const)('T022 retains $status evidence for a completed Checkout (live read $inFlight)', async ({ status, inFlight }) => {
       vi.stubEnv('EDITION', 'enterprise');
+      vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
       const tenant = await createTenant(db, 'Confirmed Checkout evidence');
       const { remoteConnectionId } = await connectTenant(tenant);
       const { invoiceId } = await seedCreditInvoice(tenant);
@@ -2197,6 +2222,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       interruption, scenario,
     }) => {
       vi.stubEnv('EDITION', 'enterprise');
+      vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
       const tenant = await createTenant(db, 'Interrupted paid Checkout read');
       const { remoteConnectionId } = await connectTenant(tenant);
       const { invoiceId } = await seedCreditInvoice(tenant);
@@ -2367,6 +2393,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
 
     it.each([0, 15_000, 50_000])('T022 reserves and journals the completed creation follow-up before a failed link write (posting %s)', async (posted) => {
       vi.stubEnv('EDITION', 'enterprise');
+      vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
       const tenant = await createTenant(db, 'Interrupted creation follow-up');
       const { remoteConnectionId } = await connectTenant(tenant);
       const { invoiceId } = await seedCreditInvoice(tenant);
@@ -4393,6 +4420,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
       const { autopay, paymentMethodId } = await seedDirectEnrollment(tenant, clientId, profileId!);
       vi.stubEnv('EDITION', 'enterprise');
+      vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
       const { externalLinkId, link } = await seedCheckout(tenant, invoiceId, 'checkout_creating');
       const { link_id: linkId } = await link();
       const intent = 'pi_t022_page_one';
@@ -4834,6 +4862,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       const held = path !== 'lost response';
       const fixture = held ? await seedHeldDirectInvoice() : await recoveredCheckoutFixture();
       vi.stubEnv('EDITION', 'enterprise');
+      vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
       const { tenant, invoiceId, autopay, remoteConnectionId } = fixture;
       const service = await PaymentService.create(tenant);
       const engine = makeEngine();
@@ -5129,6 +5158,310 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       await postCheckout(tenant, invoiceId, older.externalLinkId, 'pi_legacy_partial', 15_000);
       expect(await older.link()).toMatchObject({ status: 'completed' });
       expect(await sibling.link()).toMatchObject({ status: enabled ? 'active' : 'completed' });
+    });
+
+    describe('flag-off ordinary invoices keep their collection behaviour', () => {
+      // Runtime paths keep the worker out of the server project's build graph.
+      const workerFile = (file: string) => fileURLToPath(new URL(
+        `../../../../ee/temporal-workflows/src/${file}`, import.meta.url));
+      const loadActivities = () => import(workerFile('activities/autopay-activities.ts'));
+
+      // Each case unsets the edition itself when that is what it exercises.
+      beforeEach(() => {
+        vi.stubEnv('EDITION', 'enterprise');
+        vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
+      });
+
+      async function withWorker(run: (
+        activities: any, client: import('@temporalio/client').Client,
+      ) => Promise<void>) {
+        const { TestWorkflowEnvironment } = await import('@temporalio/testing');
+        const { Worker } = await import('@temporalio/worker');
+        const env = await TestWorkflowEnvironment.createTimeSkipping();
+        temporalTest.client = env.client;
+        try {
+          const activities = await loadActivities();
+          const worker = await Worker.create({
+            connection: env.nativeConnection, taskQueue: 'tenant-workflows',
+            workflowsPath: workerFile('workflows/invoice-autopay-workflow.ts'), activities,
+          });
+          await worker.runUntil(() => run(activities, env.client));
+        } finally {
+          temporalTest.client = undefined;
+          await env.teardown();
+        }
+      }
+
+      async function seedOrdinaryInvoice() {
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+        const tenant = await createTenant(db, 'Ordinary flag-off collection');
+        const clientId = await createClient(db, tenant, 'Ordinary client');
+        const profileId = await seedBillingProfile(tenant, clientId);
+        const enrollment = await seedDirectEnrollment(tenant, clientId, profileId);
+        const { invoiceId } = await seedDraftInvoice(tenant, { clientId, billingProfileId: profileId, totalAmount: 50_000 });
+        await finalizeInvoiceWithKnex(invoiceId, db, tenant, null, {
+          skipAutoApply: true, finalizedAt: new Date().toISOString(),
+        });
+        const attempts = () => db('invoice_autopay_attempts').where({ tenant, invoice_id: invoiceId });
+        const payments = () => db('invoice_payments').where({ tenant, invoice_id: invoiceId });
+        return { tenant, clientId, profileId, invoiceId, attempts, payments, ...enrollment };
+      }
+
+      async function seedAttempt(status: 'scheduled' | 'processing' | 'succeeded' = 'scheduled') {
+        const fixture = await seedOrdinaryInvoice();
+        const prepared = await fixture.autopay.prepareInvoiceAutopay(fixture.invoiceId);
+        if (!('attemptId' in prepared)) throw new Error(prepared.reason);
+        const { attemptId } = prepared;
+        const attempt = () => fixture.attempts().where({ attempt_id: attemptId });
+        if (status !== 'scheduled') await attempt().update({ status, updated_at: db.fn.now() });
+        return { ...fixture, attemptId, attempt };
+      }
+
+      const unsetEdition = () => {
+        vi.stubEnv('EDITION', undefined);
+        vi.stubEnv('NEXT_PUBLIC_EDITION', undefined);
+        expect([process.env.EDITION, process.env.NEXT_PUBLIC_EDITION]).toEqual([undefined, undefined]);
+      };
+
+      const chargeSucceeds = () => directPayment.charge.mockImplementation(async (input) => ({
+        status: 'succeeded', paymentIntentId: `pi_${input.attemptId}`,
+      }));
+
+      it('lists, starts, prepares and charges once through the real workflow with no edition set', async () => {
+        const { tenant, invoiceId, attempts, payments } = await seedOrdinaryInvoice();
+        chargeSucceeds();
+        unsetEdition();
+        expect(await resolveInvoiceCollectionOwner({ tenantId: tenant, invoiceId, purpose: 'autopay', knex: db }))
+          .toEqual({ owner: 'none', reason: 'direct-assumed' });
+        await withWorker(async (activities, client) => {
+          const work = (await activities.listAutopayReconcileWork()).filter((item: any) => item.tenantId === tenant);
+          expect(work).toEqual([{ tenantId: tenant, invoiceId, hasOpenAttempt: false }]);
+          await activities.startInvoiceAutopayWorkflow(work[0]);
+          await client.workflow.getHandle(`invoice-autopay:${tenant}:${invoiceId}`).result();
+        });
+        expect(directPayment.charge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 50_000 }));
+        expect(await attempts()).toEqual([expect.objectContaining({ status: 'succeeded' })]);
+        expect((await payments()).map((row) => Number(row.amount))).toEqual([50_000]);
+      });
+
+      it.each(['a failed ownership lookup', 'an active credit hold'])('blocks autopay with no edition set on %s', async (block) => {
+        const held = block === 'an active credit hold';
+        const fixture = held ? await seedHeldDirectInvoice() : await seedOrdinaryInvoice();
+        const { tenant, invoiceId } = fixture;
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+        chargeSucceeds();
+        unsetEdition();
+        const start = vi.fn();
+        ownershipFault.enabled = !held;
+        temporalTest.client = { workflow: { start, getHandle: () => ({
+          describe: async () => { throw Object.assign(new Error('missing'), { name: 'WorkflowNotFoundError' }); },
+        }) } };
+        try {
+          const activities = await loadActivities();
+          expect((await activities.listAutopayReconcileWork()).filter((item: any) => item.tenantId === tenant)).toEqual([]);
+          await activities.startInvoiceAutopayWorkflow({ tenantId: tenant, invoiceId });
+          const prepare = activities.prepareInvoiceAutopay({ tenantId: tenant, invoiceId });
+          if (held) await expect(prepare).resolves.toEqual({ status: 'skip', reason: 'not_direct_owner' });
+          else await expect(prepare).rejects.toThrow(/collection ownership/);
+          expect(start).not.toHaveBeenCalled();
+          expect(directPayment.charge).not.toHaveBeenCalled();
+          expect(await db('invoice_autopay_attempts').where({ tenant })).toEqual([]);
+        } finally {
+          ownershipFault.enabled = false;
+          temporalTest.client = undefined;
+        }
+      });
+
+      /** The real Stripe lookup over a search that returns every match in order. */
+      async function searchReturns(matches: Array<Record<string, unknown>>) {
+        const { StripePaymentProvider } = await vi.importActual<
+          typeof import('../../../../ee/server/src/lib/payments/StripePaymentProvider')
+        >('../../../../ee/server/src/lib/payments/StripePaymentProvider');
+        const stripe = { paymentIntents: { search: async ({ limit }: { limit: number }) => ({
+          data: matches.slice(0, limit), has_more: matches.length > limit,
+        }) } };
+        directPayment.retrieveIntent.mockImplementation((...args: unknown[]) =>
+          StripePaymentProvider.prototype.retrieveAttemptPaymentIntent.apply(
+            { getStripe: async () => stripe } as any, args as any));
+      }
+      const twoMatches = () => searchReturns([
+        { id: 'pi_first', status: 'succeeded', amount: 50_000, amount_received: 50_000 },
+        { id: 'pi_second', status: 'canceled', amount: 50_000, amount_received: 0 },
+      ]);
+
+      it.each(['a lost charge response', 'a debit past the 72-hour check'])(
+        'settles on the first of several matching intents after %s', async (scenario) => {
+          const aged = scenario === 'a debit past the 72-hour check';
+          const { tenant, invoiceId, attempt, attempts, payments, attemptId } = await seedAttempt();
+          if (aged) {
+            await attempt().update({ status: 'processing', updated_at: db.raw("now() - interval '73 hours'") });
+          }
+          directPayment.charge.mockRejectedValue(new Error('Stripe response lost'));
+          await twoMatches();
+          vi.mocked(publishWorkflowEvent).mockClear();
+          await withWorker(async (activities, client) => {
+            await activities.startInvoiceAutopayWorkflow({ tenantId: tenant, invoiceId });
+            await client.workflow.getHandle(`invoice-autopay:${tenant}:${invoiceId}`).result();
+          });
+          expect(publishWorkflowEvent).not.toHaveBeenCalledWith(expect.objectContaining({ eventType: 'PAYMENT_FAILED' }));
+          expect(directPayment.charge).toHaveBeenCalledTimes(aged ? 0 : 1);
+          expect(await attempts()).toEqual([expect.objectContaining({
+            attempt_id: attemptId, status: 'succeeded', payment_intent_id: 'pi_first',
+          })]);
+          expect((await payments()).map((row) => Number(row.amount))).toEqual([50_000]);
+        }, 120_000);
+
+      it('keeps a recovered attempt with several matching intents held', async () => {
+        const { tenant, invoiceId, attempt, payments, attemptId } = await seedAttempt('processing');
+        await attempt().update({ submission_pending: false });
+        await twoMatches();
+        const activities = await loadActivities();
+        await expect(activities.reconcileAutopayAttempt({ tenantId: tenant, invoiceId, attemptId, noIntentFound: true }))
+          .resolves.toMatchObject({ status: 'unresolved' });
+        expect(await attempt().first()).toMatchObject({ status: 'processing' });
+        expect(await payments()).toEqual([]);
+      });
+
+      it('charges despite an unreconciled refund record', async () => {
+        const { tenant, invoiceId, autopay, attemptId } = await seedAttempt();
+        await db('payment_webhook_events').insert({
+          tenant, invoice_id: invoiceId, provider_type: 'stripe', external_event_id: 'evt_unreconciled_refund',
+          event_type: 'charge.refunded', processed: false,
+          event_data: { id: 'evt_unreconciled_refund', type: 'charge.refunded',
+            data: { object: { object: 'charge', payment_intent: 'pi_unrelated', metadata: { invoice_id: invoiceId } } } },
+          processing_error: 'stripe_refund_reconciliation_required',
+        });
+        chargeSucceeds();
+        await expect(autopay.executeAttempt(attemptId)).resolves.toEqual({ status: 'succeeded' });
+      });
+
+      it('leaves an attempt processing when charge setup fails', async () => {
+        const { autopay, attemptId, attempt } = await seedAttempt();
+        directPayment.prepareCharge.mockRejectedValue(new Error('Stripe key unavailable'));
+        await expect(autopay.executeAttempt(attemptId)).resolves.toMatchObject({ status: 'processing' });
+        expect(await attempt().first()).toMatchObject({ status: 'processing' });
+      });
+
+      it('reports a decline as failed when the attempt was closed during the charge', async () => {
+        const { autopay, attemptId, attempt } = await seedAttempt();
+        directPayment.charge.mockImplementation(async () => {
+          await attempt().update({ status: 'cancelled' });
+          return { status: 'failed', paymentIntentId: 'pi_declined', failureCode: 'card_declined' };
+        });
+        await expect(autopay.executeAttempt(attemptId)).resolves.toEqual({ status: 'failed', retryAt: null, hard: false });
+      });
+
+      it('submits the claimed debit even if the attempt closes while links are retired', async () => {
+        const { autopay, attemptId, attempt, payments } = await seedAttempt();
+        chargeSucceeds();
+        const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+        const retire = vi.spyOn(PaymentService.prototype, 'expireActiveLinksForInvoice').mockImplementation(async () => {
+          await attempt().update({ status: 'cancelled' });
+          return { retired: 0, pending: 0 };
+        });
+        try {
+          await autopay.executeAttempt(attemptId);
+        } finally {
+          retire.mockRestore();
+        }
+        expect(directPayment.charge).toHaveBeenCalledOnce();
+        expect(await payments()).toHaveLength(1);
+      });
+
+      it('requests payment of a remaining balance after a succeeded attempt', async () => {
+        const { autopay, invoiceId, attemptId } = await seedAttempt('succeeded');
+        vi.mocked(publishWorkflowEvent).mockClear();
+        await autopay.finishAutopayWithFallback(invoiceId, attemptId, 'payment_failed');
+        expect(publishWorkflowEvent).toHaveBeenCalledWith(expect.objectContaining({ eventType: 'PAYMENT_FAILED' }));
+      });
+
+      it('lists only recovered debits once autopay is disabled', async () => {
+        const ordinary = await seedAttempt('processing');
+        const recovered = await seedAttempt('processing');
+        await recovered.attempt().update({ submission_pending: false });
+        await db('payment_provider_configs').whereIn('tenant', [ordinary.tenant, recovered.tenant])
+          .update({ settings: { autopayEnabled: false } });
+        temporalTest.client = { workflow: { getHandle: () => ({
+          describe: async () => { throw Object.assign(new Error('missing'), { name: 'WorkflowNotFoundError' }); },
+        }) } };
+        try {
+          const work = await (await loadActivities()).listAutopayReconcileWork();
+          expect(work.filter((item: any) => item.tenantId === ordinary.tenant)).toEqual([]);
+          expect(work.filter((item: any) => item.tenantId === recovered.tenant))
+            .toEqual([expect.objectContaining({ invoiceId: recovered.invoiceId, resumeProtectedAttempt: true })]);
+        } finally {
+          temporalTest.client = undefined;
+        }
+      });
+
+      it('reconciles an ordinary attempt, not a recovered one, while an import holds the tenant', async () => {
+        const ordinary = await seedAttempt('processing');
+        const recovered = await seedAttempt('processing');
+        await recovered.attempt().update({ submission_pending: false });
+        await db('tenants').whereIn('tenant', [ordinary.tenant, recovered.tenant])
+          .update({ suspended_at: db.fn.now(), suspended_reason: 'amp_tenant_import' });
+        directPayment.retrieveIntent.mockResolvedValue({
+          id: 'pi_held', status: 'succeeded', amount: 50_000, amount_received: 50_000,
+        });
+        const activities = await loadActivities();
+        const reconcile = ({ tenant, invoiceId, attemptId }: typeof ordinary) =>
+          activities.reconcileAutopayAttempt({ tenantId: tenant, invoiceId, attemptId });
+        await expect(reconcile(ordinary)).resolves.toEqual({ status: 'succeeded' });
+        await expect(reconcile(recovered)).rejects.toThrow('TENANT_IMPORT_ACTIVE');
+      });
+
+      async function retire(tenant: string, invoiceId: string) {
+        const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+        const service = await PaymentService.create(tenant);
+        await service.expireActiveLinksForInvoice(invoiceId, 'invoice_not_payable', 'paid');
+      }
+
+      it.each([
+        { kind: 'ordinary', metadata: {}, status: 'expired' },
+        { kind: 'guarded', metadata: { collection_guarded: true }, status: 'expire_pending' },
+        { kind: 'legacy credit expiration', metadata: { legacy_credit_expiration: true }, status: 'expire_pending' },
+      ])('with no provider configured retires a $kind link as $status', async ({ metadata, status }) => {
+        const { tenant, invoiceId } = await seedOrdinaryInvoice();
+        await db('payment_provider_configs').where({ tenant }).delete();
+        const { externalLinkId, link } = await seedCheckout(tenant, invoiceId);
+        await db('invoice_payment_links').where({ tenant, external_link_id: externalLinkId })
+          .update({ metadata: JSON.stringify(metadata) });
+        await retire(tenant, invoiceId);
+        expect(await link()).toMatchObject({ status });
+      });
+
+      it('with no provider configured keeps a credit-protected link pending after rollback', async () => {
+        const { tenant, invoiceId } = await seedHeldDirectInvoice();
+        featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+        await db('payment_provider_configs').where({ tenant }).delete();
+        const { link } = await seedCheckout(tenant, invoiceId);
+        await retire(tenant, invoiceId);
+        expect(await link()).toMatchObject({ status: 'expire_pending' });
+      });
+
+      it('closes an ordinary link on the provider status after an expiration error', async () => {
+        const { tenant, invoiceId } = await seedOrdinaryInvoice();
+        const { externalLinkId, link } = await seedCheckout(tenant, invoiceId);
+        directPayment.expireLink.mockRejectedValue(new Error('Session is not open'));
+        directPayment.linkStatus.mockResolvedValue({
+          paymentId: externalLinkId, status: 'cancelled', amount: 45_000, currency: 'USD', createdAt: new Date(),
+          checkout: { sessionId: externalLinkId, status: 'open', paymentStatus: 'unpaid' },
+        });
+        await retire(tenant, invoiceId);
+        expect(await link()).toMatchObject({ status: 'expired' });
+      });
+
+      it('reports the provider status of a completed ordinary Checkout', async () => {
+        const { tenant, invoiceId } = await seedOrdinaryInvoice();
+        const { externalLinkId } = await seedCheckout(tenant, invoiceId);
+        directPayment.linkStatus.mockResolvedValue({
+          paymentId: 'pi_cancelled', status: 'cancelled', amount: 45_000, currency: 'USD', createdAt: new Date(),
+          checkout: { sessionId: externalLinkId, status: 'complete', paymentStatus: 'unpaid', intentStatus: 'canceled' },
+        });
+        const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+        await expect((await PaymentService.create(tenant)).getInvoicePaymentStatus(invoiceId))
+          .resolves.toMatchObject({ status: 'cancelled' });
+      });
     });
 
     async function seedOrdinaryProcessingAttempt() {
@@ -7600,7 +7933,10 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       if (scenario.endsWith('rollback')) featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
       // One case deliberately keeps the CE worker bridge unavailable while
       // the shared DB can still see durable Stripe evidence.
-      if (credit) vi.stubEnv('EDITION', 'enterprise');
+      if (credit) {
+        vi.stubEnv('EDITION', 'enterprise');
+        vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
+      }
 
       for (let retry = 0; retry < 2; retry++) {
         await syncDue();
@@ -7635,6 +7971,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
 
       if (creating) {
         vi.stubEnv('EDITION', 'enterprise');
+        vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
         await links().update({ expires_at: new Date(0) });
         directPayment.reserveLink.mockResolvedValueOnce({
           id: externalLinkId, status: 'expired', payment_status: 'unpaid',
@@ -7724,6 +8061,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       'T022 recovers a held invoice through scheduled sync alone from $status Checkout ($outcome)',
       async ({ status, outcome }) => {
         vi.stubEnv('EDITION', 'enterprise');
+        vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
         const tenant = await createTenant(db, `T022 scheduled ${status}`);
         const { connectionId, remoteConnectionId } = await connectTenant(tenant);
         const { invoiceId, creditId } = await seedCreditInvoice(tenant, {});
@@ -7989,6 +8327,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       'T022 ignores stale scheduled Stripe evidence after a concurrent change (%s)',
       async (race) => {
         vi.stubEnv('EDITION', 'enterprise');
+        vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
         const tenant = await createTenant(db, `T022 ${race}`);
         const { connectionId, remoteConnectionId } = await connectTenant(tenant);
         const { invoiceId, creditId } = await seedCreditInvoice(tenant, {});
@@ -8120,6 +8459,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       'T022 publishes the gross amount with auto-apply disabled after cancelled Checkout (replaced %s)',
       async (replaced) => {
         vi.stubEnv('EDITION', 'enterprise');
+        vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
         const tenant = await createTenant(db, 'T022 cancelled Checkout without automatic credit');
         const { connectionId, remoteConnectionId } = await connectTenant(tenant);
         const { invoiceId, creditId } = await seedCreditInvoice(tenant, {});
@@ -8303,7 +8643,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       },
     );
 
-    it.each(['scheduled', 'processing'])('T022 executes ordinary %s direct autopay with the worker edition and the flag off', async (status) => {
+    it.each(['scheduled', 'processing'])('T022 executes ordinary %s direct autopay with no edition and the flag off', async (status) => {
       const tenant = await createTenant(db, 'T022 ordinary worker autopay');
       const clientId = await createClient(db, tenant, 'T022 ordinary client');
       const profileId = await seedBillingProfile(tenant, clientId);
@@ -8316,11 +8656,11 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
       expect(await db('algapay_billing_profile_authorizations').where({ tenant })).toHaveLength(0);
 
-      vi.stubEnv('EDITION', 'enterprise');
+      vi.stubEnv('EDITION', undefined);
       vi.stubEnv('NEXT_PUBLIC_EDITION', undefined);
       try {
         expect(await resolveInvoiceCollectionOwner({ tenantId: tenant, invoiceId, purpose: 'autopay', knex: db }))
-          .toEqual({ owner: 'direct', reason: 'direct-assumed' });
+          .toEqual({ owner: 'none', reason: 'direct-assumed' });
         expect(await autopay.listAutopayReconcileWork()).toEqual([{ invoiceId, hasOpenAttempt: false }]);
         const prepared = await autopay.prepareInvoiceAutopay(invoiceId);
         if (!('attemptId' in prepared)) throw new Error(prepared.reason);

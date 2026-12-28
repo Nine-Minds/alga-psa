@@ -67,7 +67,8 @@ vi.mock('@alga-psa/email', () => ({ getSystemEmailService: vi.fn() }));
 vi.mock('@alga-psa/billing/services/invoiceBillingRecipientService', () => ({ resolveInvoiceBillingRecipient: vi.fn() }));
 vi.mock('@alga-psa/billing/lib/payments/invoicePaymentUrls', () => ({ buildDurablePaymentUrl: vi.fn(), buildPortalInvoiceUrl: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn() }));
-vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
+vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@alga-psa/billing/services/invoiceCollectionOwner')),
   resolveInvoiceCollectionOwner: vi.fn(async ({
     invoiceId, directAutopay, allowDirectCheckoutRecovery,
   }: { invoiceId: string; directAutopay?: { attemptId?: string }; allowDirectCheckoutRecovery?: boolean }) => {
@@ -78,7 +79,6 @@ vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
       verifiedBalanceDue: directAutopay ? mocks.verifiedBalanceDue : undefined,
     };
   }),
-  ownerPermitsDirectAutopay: (o: string) => o === 'direct',
 }));
 
 vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', () => ({

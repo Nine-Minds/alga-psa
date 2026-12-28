@@ -15,9 +15,9 @@ vi.mock('@alga-psa/jobs/lib/migrations/tenantHold', async (importOriginal) => ({
   isHeldForTenantImport: heldMock,
 }));
 vi.mock('@ee/lib/payments/AutopayService', () => ({ AutopayService: { create: createServiceMock } }));
-vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
+vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/billing/services/invoiceCollectionOwner')>()),
   resolveInvoiceCollectionOwner: resolveOwnerMock,
-  ownerPermitsDirectAutopay: (owner: string) => owner === 'direct',
 }));
 
 import { executeAutopayAttempt, finishAutopayWithFallback, listAutopayReconcileWork, prepareInvoiceAutopay, startInvoiceAutopayWorkflow } from '../autopay-activities';

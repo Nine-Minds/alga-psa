@@ -103,3 +103,12 @@ describe('static: no direct EE imports outside the bridge', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('edition detection', () => {
+  it('does not treat EDITION=enterprise alone as an EE build', async () => {
+    vi.stubEnv('EDITION', 'enterprise');
+    vi.stubEnv('NEXT_PUBLIC_EDITION', '');
+    const { isEnterpriseBuild } = await import('../src/services/enterprisePaymentsBridge');
+    expect(isEnterpriseBuild()).toBe(false);
+  });
+});

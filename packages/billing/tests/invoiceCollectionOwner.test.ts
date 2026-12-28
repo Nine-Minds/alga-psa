@@ -168,16 +168,24 @@ describe('resolveInvoiceCollectionOwner', () => {
       expect(d.hasOutstandingDirect).not.toHaveBeenCalled();
     });
 
-    it('is none in CE and algapay when delegated', async () => {
-      expect((await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ isEnterpriseBuild: () => false }) })).owner).toBe('none');
+    it('is none without an edition, still permitted as direct-assumed, and algapay when delegated', async () => {
+      const ce = await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ isEnterpriseBuild: () => false }) });
+      expect(ce).toEqual({ owner: 'none', reason: 'direct-assumed' });
+      expect(ownerPermitsDirectAutopay(ce)).toBe(true);
       const r = await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ getDelegationCollectionState: async () => 'legacy' }) });
       expect(r.owner).toBe('algapay');
-      expect(ownerPermitsDirectAutopay(r.owner)).toBe(false);
+      expect(ownerPermitsDirectAutopay(r)).toBe(false);
     });
   });
 
-  it('ownerPermitsDirectAutopay requires affirmative direct ownership', () => {
-    expect(['direct', 'none', 'offline', 'algapay'].map((o) => ownerPermitsDirectAutopay(o as any))).toEqual([true, false, false, false]);
+  it('ownerPermitsDirectAutopay accepts direct or direct-assumed and blocks every other none', () => {
+    expect(ownerPermitsDirectAutopay({ owner: 'direct', reason: 'pinned-direct' })).toBe(true);
+    expect(ownerPermitsDirectAutopay({ owner: 'none', reason: 'direct-assumed' })).toBe(true);
+    for (const reason of ['provider-error', 'credit-held', 'collection-pending', 'algapay-collection-conflict', 'not-eligible', 'no-provider'] as const) {
+      expect(ownerPermitsDirectAutopay({ owner: 'none', reason })).toBe(false);
+    }
+    expect(ownerPermitsDirectAutopay({ owner: 'offline', reason: 'offline-method' })).toBe(false);
+    expect(ownerPermitsDirectAutopay({ owner: 'algapay', reason: 'delegated' })).toBe(false);
   });
 });
 

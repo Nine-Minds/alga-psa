@@ -454,6 +454,10 @@ export async function resolveInvoiceCollectionOwner(
   }
 }
 
-export function ownerPermitsDirectAutopay(owner: InvoiceCollectionOwner): boolean {
-  return owner === 'direct';
+export function ownerPermitsDirectAutopay(
+  { owner, reason }: Pick<InvoiceCollectionOwnerResolution, 'owner' | 'reason'>,
+): boolean {
+  // `none` also reports failed lookups, holds and conflicts. Only an ordinary
+  // invoice on a process without an edition (`direct-assumed`) stays direct.
+  return owner === 'direct' || reason === 'direct-assumed';
 }

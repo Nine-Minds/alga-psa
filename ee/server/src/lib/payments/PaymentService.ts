@@ -262,8 +262,8 @@ export class PaymentService {
     const enforceCollection = options?.verifyCollection || await this.shouldReconcileCheckout(invoiceId);
     if (!enforceCollection) {
       // Rolling back admission cannot release an existing provider claim.
-      await this.finalizePendingExpirations(invoiceId);
       if (await hasUnresolvedDirectCollection(this.knex, this.tenantId, invoiceId, { includeReplaced: false })) return null;
+      await this.finalizePendingExpirations(invoiceId);
     }
 
     // Get invoice data
@@ -3516,13 +3516,21 @@ export class PaymentService {
     const link = await this.checkoutLinkRow(candidate).where({ status: 'expire_pending' }).first();
     if (!link) return;
 
+    const recovery = link.credit_recovery_checkout?.session_id === link.external_link_id
+      ? link.credit_recovery_checkout : undefined;
+    // Decide protection before anything that only a protected link may refuse.
+    const creditProtected = await this.isProtectedStripeCheckout(link);
+    const awaitingOutcome = link.metadata?.expire_state === 'awaiting_checkout_outcome';
+    const guarded = forceVerification || link.metadata?.collection_guarded === true ||
+      link.metadata?.legacy_credit_expiration === true || await isAlgaPayFlagEnabled({ tenantId: this.tenantId });
+    if (!creditProtected && !awaitingOutcome && !guarded) {
+      await this.confirmOrdinaryExpiration(link);
+      return;
+    }
     if (!this.provider?.expirePaymentLink || this.provider.providerType !== link.provider_type) {
       throw new Error('Checkout provider is unavailable for expiration');
     }
-    const recovery = link.credit_recovery_checkout?.session_id === link.external_link_id
-      ? link.credit_recovery_checkout : undefined;
-    const creditProtected = await this.isProtectedStripeCheckout(link);
-    if (link.metadata?.expire_state === 'awaiting_checkout_outcome') {
+    if (awaitingOutcome) {
       const observation = creditProtected ? await this.observeStripeCheckout(link) : undefined;
       const reconciled = observation
         ? await this.reconcileCheckoutExpiration(link, observation.payment, observation.corroboratedReads)
@@ -3531,12 +3539,11 @@ export class PaymentService {
       return;
     }
     // Guarded sessions without credit recovery evidence need a verified closure.
-    if (!creditProtected && (forceVerification || link.metadata?.collection_guarded === true ||
-        link.metadata?.legacy_credit_expiration === true || await isAlgaPayFlagEnabled({ tenantId: this.tenantId }))) {
+    if (!creditProtected) {
       await this.confirmGuardedExpiration(link);
       return;
     }
-    const storedIntent = creditProtected ? link.metadata?.payment_intent : undefined;
+    const storedIntent = link.metadata?.payment_intent;
     if (storedIntent != null && typeof storedIntent !== 'string') {
       throw new Error('Checkout has an invalid stored payment intent');
     }
@@ -3545,34 +3552,28 @@ export class PaymentService {
     }
     let expectedPaymentIntentId = typeof storedIntent === 'string'
       ? storedIntent : recovery?.payment_intent ?? undefined;
-    const corroboratedReads = creditProtected
-      ? await this.fenceAbandonedCheckoutReads(link, link.external_link_id, expectedPaymentIntentId)
-      : undefined;
-    if (creditProtected) {
-      const receipt = await this.readCheckoutReceiptIntent(link, link.external_link_id, expectedPaymentIntentId);
-      if (receipt.conflict) {
-        const { payment, corroboratedReads } = await this.observeStripeCheckout(link, { obligation: recovery });
-        if (await this.reconcileCheckoutExpiration(link, payment, corroboratedReads)) return;
-        throw new Error('Conflicting Stripe Checkout receipts');
-      }
-      expectedPaymentIntentId = receipt.intent;
-      if (expectedPaymentIntentId && await this.reconcileCheckoutExpiration(link, null)) return;
+    const corroboratedReads = await this.fenceAbandonedCheckoutReads(link, link.external_link_id, expectedPaymentIntentId);
+    const receipt = await this.readCheckoutReceiptIntent(link, link.external_link_id, expectedPaymentIntentId);
+    if (receipt.conflict) {
+      const { payment, corroboratedReads } = await this.observeStripeCheckout(link, { obligation: recovery });
+      if (await this.reconcileCheckoutExpiration(link, payment, corroboratedReads)) return;
+      throw new Error('Conflicting Stripe Checkout receipts');
     }
+    expectedPaymentIntentId = receipt.intent;
+    if (expectedPaymentIntentId && await this.reconcileCheckoutExpiration(link, null)) return;
 
     const expirePaymentLink = this.provider.expirePaymentLink.bind(this.provider);
     const expire = async (): Promise<CheckoutExpirationOutcome> => {
       try {
-        const expiration: PaymentLinkExpirationResult | void = await expirePaymentLink(link.external_link_id, creditProtected
-          ? { requirePaymentVerification: true, expectedPaymentIntentId }
-          : undefined);
+        const expiration: PaymentLinkExpirationResult | void = await expirePaymentLink(link.external_link_id,
+          { requirePaymentVerification: true, expectedPaymentIntentId });
         return { expiration } as const;
       } catch (error) {
         return { error } as const;
       }
     };
 
-    const outcome = creditProtected
-      ? await this.recordCheckoutObservation<CheckoutExpirationOutcome | null>(link, async (trx, startProviderRead) => {
+    const outcome = await this.recordCheckoutObservation<CheckoutExpirationOutcome | null>(link, async (trx, startProviderRead) => {
         const current = await this.checkoutLinkSnapshot(link).transacting(trx).first('link_id');
         if (!current || !await startProviderRead()) return { result: null };
         const result = await expire();
@@ -3594,42 +3595,29 @@ export class PaymentService {
       }, {
         obligation: recovery, knownIntent: expectedPaymentIntentId,
         snapshot: { ...link, credit_recovery_checkout: recovery ?? null },
-      })
-      : await expire();
+      });
     if (!outcome) throw new Error('Checkout expiration was superseded before reaching the provider');
     if ('error' in outcome) {
       const { error } = outcome;
       const laterObservation = error instanceof StripeCheckoutExpirationUnconfirmedError
         ? await this.observeStripeCheckout(link, { obligation: recovery }) : undefined;
-      const payment = creditProtected
-        ? (laterObservation ? laterObservation.payment : outcome.payment ?? null)
-        : await this.providerSessionStatus(link.external_link_id);
-      if (creditProtected) {
-        const checkout = this.verifiedStripeCheckout(link, payment);
-        if (checkout && (!expectedPaymentIntentId || checkout.paymentId === expectedPaymentIntentId) &&
-            (checkout.checkout.status === 'expired' || checkout.checkout.status === 'complete')) {
-          const intent = checkout.checkout.intentStatus ? checkout.paymentId : expectedPaymentIntentId;
-          const reconciled = intent
-            ? await this.holdAndReconcileCheckoutExpiration(link, intent, true, checkout)
-            : await this.reconcileCheckoutExpiration(link, checkout, laterObservation?.corroboratedReads ?? corroboratedReads);
-          if (reconciled) return;
-        }
-        const session = payment?.checkout;
-        if (expectedPaymentIntentId && payment && session?.sessionId === link.external_link_id &&
-            payment.paymentId === session.sessionId && this.matchesCheckoutMetadata(link, session.metadata) &&
-            this.isUnpaidClosedCheckout(link, { ...payment, checkout: session }, null)) {
-          // Omission cannot prove cancellation of the known intent. The exact
-          // ledger posting can complete it through the guarded reconciliation.
-          if (await this.reconcileCheckoutExpiration(link, null)) return;
-        }
-      } else if (link.provider_type === 'stripe' && payment?.checkout) {
-        if (await this.reconcileOrdinaryCheckoutExpiration(link, payment)) return;
-      } else if (payment?.status === 'succeeded' && payment.paymentId) {
-        await this.finalizeCompleted(link, payment.paymentId);
-        return;
-      } else if (payment?.status === 'cancelled' || payment?.status === 'refunded') {
-        await this.finalizeExpired(link);
-        return;
+      const payment = laterObservation ? laterObservation.payment : outcome.payment ?? null;
+      const checkout = this.verifiedStripeCheckout(link, payment);
+      if (checkout && (!expectedPaymentIntentId || checkout.paymentId === expectedPaymentIntentId) &&
+          (checkout.checkout.status === 'expired' || checkout.checkout.status === 'complete')) {
+        const intent = checkout.checkout.intentStatus ? checkout.paymentId : expectedPaymentIntentId;
+        const reconciled = intent
+          ? await this.holdAndReconcileCheckoutExpiration(link, intent, true, checkout)
+          : await this.reconcileCheckoutExpiration(link, checkout, laterObservation?.corroboratedReads ?? corroboratedReads);
+        if (reconciled) return;
+      }
+      const session = payment?.checkout;
+      if (expectedPaymentIntentId && payment && session?.sessionId === link.external_link_id &&
+          payment.paymentId === session.sessionId && this.matchesCheckoutMetadata(link, session.metadata) &&
+          this.isUnpaidClosedCheckout(link, { ...payment, checkout: session }, null)) {
+        // Omission cannot prove cancellation of the known intent. The exact
+        // ledger posting can complete it through the guarded reconciliation.
+        if (await this.reconcileCheckoutExpiration(link, null)) return;
       }
       logger.error('[PaymentService] Failed to expire provider payment link', {
         tenantId: this.tenantId,
@@ -3647,22 +3635,47 @@ export class PaymentService {
         throw new Error('Checkout expiration refers to a different payment intent');
       }
       // The receipt already holds the response even if this link update fails.
-      if (!await this.holdAndReconcileCheckoutExpiration(link, expectedPaymentIntentId ?? intent, creditProtected)) {
+      if (!await this.holdAndReconcileCheckoutExpiration(link, expectedPaymentIntentId ?? intent, true)) {
         throw new Error('Checkout payment outcome is still uncertain');
       }
       return;
     }
-    if (creditProtected) {
-      const row = this.guardCheckoutReceiptIntent(
-        this.checkoutLinkSnapshot(link), link, link.external_link_id, undefined, { corroboratedReads },
-      );
-      if (expectedPaymentIntentId || !await row.update({ status: 'expired' })) {
-        throw new Error('Checkout payment outcome is still uncertain');
-      }
-    } else {
-      await this.finalizeExpired(link);
+    const row = this.guardCheckoutReceiptIntent(
+      this.checkoutLinkSnapshot(link), link, link.external_link_id, undefined, { corroboratedReads },
+    );
+    if (expectedPaymentIntentId || !await row.update({ status: 'expired' })) {
+      throw new Error('Checkout payment outcome is still uncertain');
     }
   }
+
+  /**
+   * Links with no guard or credit recovery evidence. A clean expiration, or no
+   * provider to ask, retires the row. After an error the provider's plain
+   * session status decides.
+   */
+  private async confirmOrdinaryExpiration(link: IInvoicePaymentLink): Promise<void> {
+    try {
+      await this.provider?.expirePaymentLink?.(link.external_link_id);
+    } catch (error) {
+      const session = await this.providerSessionStatus(link.external_link_id);
+      if (session?.status === 'succeeded') {
+        await this.finalizeSettledCheckout(link.invoice_id, link.external_link_id, session.paymentId);
+        return;
+      }
+      if (session?.status !== 'cancelled' && session?.status !== 'refunded') {
+        logger.error('[PaymentService] Failed to expire provider payment link', {
+          tenantId: this.tenantId,
+          invoiceId: link.invoice_id,
+          linkId: link.link_id,
+          externalLinkId: link.external_link_id,
+          error,
+        });
+        throw error;
+      }
+    }
+    await this.finalizeExpired(link);
+  }
+
 
   private async confirmGuardedExpiration(link: IInvoicePaymentLink): Promise<void> {
     let expirationError: unknown;
@@ -4048,10 +4061,10 @@ export class PaymentService {
 
     // Checkout evidence includes a payable URL. Only the verified link paths may return it.
     const { checkout, ...status } = details;
-    // Completed sessions retain the existing public mapping. Protected open
-    // sessions still need a definitive Checkout outcome before collection.
-    if (status.status === 'cancelled' &&
-        (checkout?.status === 'complete' || (protectedCheckout && checkout?.status === 'open'))) {
+    // Protected sessions still need a definitive Checkout outcome before
+    // collection. Ordinary sessions keep the provider's status.
+    if (status.status === 'cancelled' && protectedCheckout &&
+        (checkout?.status === 'complete' || checkout?.status === 'open')) {
       status.status = 'pending';
     }
     return status;

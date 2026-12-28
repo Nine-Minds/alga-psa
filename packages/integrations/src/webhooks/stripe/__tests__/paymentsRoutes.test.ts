@@ -126,7 +126,7 @@ describe('Stripe payments webhook routes', () => {
     const request = req(body({ tenant_id: A }, 'checkout.session.async_payment_failed'), SECRETS[A]);
     const response = route === 'legacy' ? await legacyPOST(request) : await tenantPOST(request, tenantCtx(A));
     expect(response.status).toBe(503);
-    expect(await response.json()).toMatchObject({ received: true, processed: false });
+    expect(await response.json()).toEqual({ received: true, processed: false });
   });
 
   it.each([
@@ -139,7 +139,7 @@ describe('Stripe payments webhook routes', () => {
     const request = req(body({ tenant_id: A }, type), SECRETS[A]);
     const response = route === 'legacy' ? await legacyPOST(request) : await tenantPOST(request, tenantCtx(A));
     expect(response.status).toBe(503);
-    expect(await response.json()).toMatchObject({ received: true, processed: false });
+    expect(await response.json()).toEqual({ received: true, processed: false });
   });
 
   it('payload tagged B signed with A secret: 200 ignored, nothing dispatched (both routes)', async () => {

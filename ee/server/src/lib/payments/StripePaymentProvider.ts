@@ -301,14 +301,21 @@ export class StripePaymentProvider implements PaymentProvider {
     return (await this.getStripe()).setupIntents.retrieve(setupIntentId);
   }
 
-  async retrieveAttemptPaymentIntent(attemptId: string, intentId?: string | null): Promise<Stripe.PaymentIntent | null | undefined> {
+  /**
+   * `undefined` means several intents carry this attempt, which protected
+   * attempts must keep held. `firstMatch` is for ordinary attempts, which act
+   * on the first result Stripe returns.
+   */
+  async retrieveAttemptPaymentIntent(
+    attemptId: string, intentId?: string | null, options?: { firstMatch: true },
+  ): Promise<Stripe.PaymentIntent | null | undefined> {
     const stripe = await this.getStripe();
     if (intentId) {
       const intent = await stripe.paymentIntents.retrieve(intentId);
       return intent.metadata?.autopay_attempt_id === attemptId ? intent : null;
     }
-    const result = await stripe.paymentIntents.search({ query: `metadata['autopay_attempt_id']:'${attemptId}'`, limit: 2 });
-    if (result.has_more || result.data.length > 1) return undefined;
+    const result = await stripe.paymentIntents.search({ query: `metadata['autopay_attempt_id']:'${attemptId}'`, limit: options?.firstMatch ? 1 : 2 });
+    if (!options?.firstMatch && (result.has_more || result.data.length > 1)) return undefined;
     return result.data[0] ?? null;
   }
 
@@ -957,7 +964,10 @@ export class StripePaymentProvider implements PaymentProvider {
       if (options?.requirePaymentVerification && session.id === externalLinkId && intent) {
         throw new StripeCheckoutExpirationUnconfirmedError(intent, session.payment_status);
       }
-      throw new Error('Stripe did not confirm expiration of the requested Checkout session');
+      if (options?.requirePaymentVerification) {
+        throw new Error('Stripe did not confirm expiration of the requested Checkout session');
+      }
+      return;
     }
     // A protected collection must establish the outcome of any associated payment.
     if (options?.requirePaymentVerification &&
