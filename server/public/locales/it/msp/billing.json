@@ -1090,6 +1090,7 @@
       "paymentNotFound": "In questa fattura non è stato trovato alcun pagamento AlgaPay regolato con quel riferimento.",
       "currencyMismatch": "La valuta del pagamento non corrisponde a quella della fattura e richiede una verifica manuale.",
       "openDisputeBlocksRefund": "Impossibile rimborsare un pagamento mentre è aperta una contestazione.",
+      "refundRefreshRequired": "Aggiorna la fattura e seleziona di nuovo il pagamento regolato. Se il rimborso non è ancora disponibile, controlla la cronologia di AlgaPay prima di riprovare.",
       "refundExceedsRemaining": "L’importo del rimborso supera il saldo rimborsabile residuo di questo pagamento."
     },
     "adjustments": {
@@ -1099,7 +1100,20 @@
       "disabled": "Le rettifiche AlgaPay sono disattivate per questo account.",
       "noCapacity": "Questo pagamento non ha un importo idoneo per l’opzione selezionata.",
       "mappingRequired": "Verifica l’articolo di rettifica e le associazioni di ricavi e imposte prima di richiedere un’anteprima.",
-      "capacityExceeded": "Riduci la rettifica all’importo residuo idoneo."
+      "capacityExceeded": "Riduci la rettifica all’importo residuo idoneo.",
+      "pendingAch": "Attendi che il pagamento ACH sia regolato prima di esaminare le opzioni di rettifica.",
+      "achServiceConfirmation": "AlgaPay deve confermare il supporto per i rimborsi dei pagamenti ACH.",
+      "unsupportedCashMethod": "Verifica il metodo di pagamento originale. Il rimborso dei fondi richiede un pagamento con carta già regolato.",
+      "refundConnectionUnavailable": "Ripristina la connessione esercente AlgaPay prima di richiedere un rimborso.",
+      "refundsDisabled": "Abilita i rimborsi per la connessione esercente AlgaPay prima di richiederne uno.",
+      "missingRefundGrant": "Autorizza di nuovo la connessione AlgaPay con il permesso di eseguire rimborsi prima di richiederne uno.",
+      "refundWriterUnavailable": "Riconcilia la connessione AlgaPay e la delega della fattura con l’istanza di scrittura attiva prima di richiedere un rimborso.",
+      "invalidRefundPayload": "Controlla il riferimento del pagamento originale e i dettagli del rimborso prima di riprovare.",
+      "openDispute": "Risolvi la contestazione aperta in AlgaPay prima di effettuare una rettifica.",
+      "invalidSubmission": "Controlla i dati della rettifica e inserisci un motivo valido.",
+      "staleQuote": "L’anteprima della rettifica è cambiata. Aggiornala e verifica i nuovi importi.",
+      "submissionConflict": "Questa chiave di invio è già stata usata per un’altra rettifica.",
+      "submissionFailed": "Non è stato possibile riservare la rettifica. Riprova con la stessa chiave di invio."
     },
     "alerts": {
       "openReviewQueue": "Apri coda di revisione",

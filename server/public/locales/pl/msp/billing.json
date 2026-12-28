@@ -1090,6 +1090,7 @@
       "paymentNotFound": "Na tej fakturze nie znaleziono rozliczonej płatności AlgaPay o tym numerze referencyjnym.",
       "currencyMismatch": "Waluta płatności nie zgadza się z walutą faktury i wymaga ręcznej weryfikacji.",
       "openDisputeBlocksRefund": "Nie można zwrócić płatności, gdy trwa otwarty spór.",
+      "refundRefreshRequired": "Odśwież fakturę i ponownie wybierz rozliczoną płatność. Jeśli zwrot nadal jest niedostępny, sprawdź historię AlgaPay przed ponowną próbą.",
       "refundExceedsRemaining": "Kwota zwrotu przekracza pozostałe saldo możliwe do zwrotu dla tej płatności."
     },
     "adjustments": {
@@ -1099,7 +1100,20 @@
       "disabled": "Korekty AlgaPay są wyłączone dla tego konta.",
       "noCapacity": "W tej płatności nie ma kwoty dostępnej dla wybranej opcji.",
       "mappingRequired": "Sprawdź pozycję korekty oraz przypisania przychodów i podatków przed wyświetleniem podglądu.",
-      "capacityExceeded": "Zmniejsz korektę do pozostałej dopuszczalnej kwoty."
+      "capacityExceeded": "Zmniejsz korektę do pozostałej dopuszczalnej kwoty.",
+      "pendingAch": "Poczekaj na rozliczenie płatności ACH, zanim sprawdzisz opcje korekty.",
+      "achServiceConfirmation": "AlgaPay musi potwierdzić obsługę zwrotów płatności ACH.",
+      "unsupportedCashMethod": "Sprawdź pierwotną metodę płatności. Zwrot środków wymaga rozliczonej płatności kartą.",
+      "refundConnectionUnavailable": "Przywróć połączenie sprzedawcy z AlgaPay przed zleceniem zwrotu.",
+      "refundsDisabled": "Włącz zwroty w połączeniu sprzedawcy z AlgaPay przed zleceniem zwrotu.",
+      "missingRefundGrant": "Ponownie autoryzuj połączenie AlgaPay z uprawnieniem do zwrotów przed zleceniem zwrotu.",
+      "refundWriterUnavailable": "Uzgodnij połączenie AlgaPay i delegację faktury z aktywną instancją zapisującą przed zleceniem zwrotu.",
+      "invalidRefundPayload": "Sprawdź identyfikator pierwotnej płatności i dane zwrotu przed ponowną próbą.",
+      "openDispute": "Rozwiąż otwarty spór w AlgaPay przed wprowadzeniem korekty.",
+      "invalidSubmission": "Sprawdź dane korekty i podaj prawidłowy powód.",
+      "staleQuote": "Podgląd korekty uległ zmianie. Odśwież go i sprawdź nowe kwoty.",
+      "submissionConflict": "Tego klucza zgłoszenia użyto już w innej korekcie.",
+      "submissionFailed": "Nie udało się zarezerwować korekty. Spróbuj ponownie z tym samym kluczem zgłoszenia."
     },
     "alerts": {
       "openReviewQueue": "Otwórz kolejkę weryfikacji",
