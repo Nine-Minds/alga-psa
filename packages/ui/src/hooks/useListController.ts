@@ -110,6 +110,7 @@ export interface ListController<F extends readonly ListFilter[]> extends ListToo
   query: ListQuery<F>;
   /** Instead of `table`, where neither the server nor the address keeps the sort. */
   paging: ListPagingProps;
+  /** Like `setPage`, the same function on every render: a loader may depend on it. */
   setFilter: <K extends keyof ListFilterValues<F>>(key: K, value: ListFilterValues<F>[K]) => void;
   setPage: (page: number) => void;
   /**
@@ -186,12 +187,15 @@ export function useListController<const F extends readonly ListFilter[], Row ext
 
   // Set while a record opens: the list is still mounted then, and a late write would replace its address.
   const leaving = useRef(false);
-  const change = (update: (previous: State) => Partial<State>) => {
+  const change = useCallback((update: (previous: State) => Partial<State>) => {
     leaving.current = false;
     setState((previous) => ({ ...previous, ...update(previous), page: 1 }));
-  };
-  const setValue = (key: keyof Values, value: Values[keyof Values]) =>
-    change((previous) => ({ values: { ...previous.values, [key]: value } }));
+  }, []);
+  const setValue = useCallback((key: keyof Values, value: Values[keyof Values]) =>
+    change((previous) => ({ values: { ...previous.values, [key]: value } })), [change]);
+
+  const setPage = useCallback((page: number) =>
+    setState((previous) => (previous.page === page ? previous : { ...previous, page })), []);
 
   const { draft, setDraft, flush } = useDebouncedSearchField(state.search, (value) =>
     setState((previous) => ({ ...previous, search: value, page: 1 })), rows ? 0 : undefined);
@@ -338,8 +342,6 @@ export function useListController<const F extends readonly ListFilter[], Row ext
       resetCount,
     };
   });
-
-  const setPage = (page: number) => setState((previous) => (previous.page === page ? previous : { ...previous, page }));
 
   // Loaded rows can become fewer than the page needs; while none are loaded yet the page only waits.
   const paging: ListPagingProps = {

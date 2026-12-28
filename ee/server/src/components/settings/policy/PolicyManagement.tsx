@@ -9,7 +9,9 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import ViewSwitcher, { type ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -241,8 +243,13 @@ export default function PolicyManagement() {
   const summarizeRule = useMemo(() => makeSummarizeRule(t), [t]);
   const hasBundleLibrary = useTierFeature(TIER_FEATURES.ADVANCED_AUTHORIZATION_BUNDLES);
   const [entries, setEntries] = useState<AuthorizationBundleLibraryEntry[]>([]);
-  const [search, setSearch] = useState('');
-  const [includeArchived, setIncludeArchived] = useState(false);
+  const list = useListController({
+    id: 'authorization-bundles',
+    search: { placeholder: t('policyManagement.library.searchPlaceholder') },
+    filters: [toggleFilter({ key: 'showArchived', name: t('policyManagement.library.showArchived') })],
+    address: { prefix: 'policies.' },
+  });
+  const { search, values: { showArchived: includeArchived } } = list.query;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyBundleId, setBusyBundleId] = useState<string | null>(null);
@@ -283,20 +290,9 @@ export default function PolicyManagement() {
   const [newBundleName, setNewBundleName] = useState('');
   const [newBundleDescription, setNewBundleDescription] = useState('');
   const [creatingBundle, setCreatingBundle] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const [allUsers, setAllUsers] = useState<IUserWithRoles[]>([]);
   const [allTeams, setAllTeams] = useState<ITeam[]>([]);
   const [pickerDataLoaded, setPickerDataLoaded] = useState(false);
-
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, includeArchived]);
 
   useEffect(() => {
     if (!hasBundleLibrary) return;
@@ -1144,25 +1140,7 @@ export default function PolicyManagement() {
             title={t('policyManagement.library.title')}
             description={t('policyManagement.library.description')}
           >
-            <SettingsRow>
-              <SearchInput
-                id="authorization-bundle-search-input"
-                containerClassName="p-0"
-                className="w-80"
-                placeholder={t('policyManagement.library.searchPlaceholder')}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                onClear={() => setSearch('')}
-              />
-              <div className="flex min-h-control items-center">
-                <Switch
-                  id="authorization-bundle-toggle-archived-button"
-                  checked={includeArchived}
-                  onCheckedChange={setIncludeArchived}
-                  label={t('policyManagement.library.showArchived')}
-                />
-              </div>
-            </SettingsRow>
+            <ListFilterToolbar controller={list} />
             {loading && entries.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t('policyManagement.library.loading')}
@@ -1177,10 +1155,7 @@ export default function PolicyManagement() {
                 data={entries}
                 columns={policyColumns}
                 pagination={true}
-                currentPage={currentPage}
-                onPageChange={setCurrentPage}
-                pageSize={pageSize}
-                onItemsPerPageChange={handlePageSizeChange}
+                {...list.paging}
                 onRowClick={(entry) => openWorkspace(entry.bundleId, 'editor')}
               />
             )}

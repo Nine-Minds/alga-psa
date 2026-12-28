@@ -4713,7 +4713,6 @@
       "unlinkSelected": "Koppeling van geselecteerde gebruikers verwijderen",
       "actionPlaceholder": "Selecteer SSO-bulkactie",
       "actionDescription": "Koppelen voegt de provider toe aan elke geselecteerde gebruiker. Ontkoppelen verwijdert de provider zodat de gebruiker terugkeert naar wachtwoord/TOTP-aanmelding totdat hij opnieuw koppelt.",
-      "searchLabel": "Interne gebruikers zoeken",
       "searchPlaceholder": "Zoek op e-mail of naam",
       "noneSelected": "Nog geen gebruikers geselecteerd.",
       "selected_one": "{{count}} gebruiker geselecteerd.",
@@ -5247,9 +5246,7 @@
     },
     "filters": {
       "allResources": "Alle resources",
-      "allRoles": "Alle rollen",
-      "selectRole": "Selecteer een rol",
-      "filterByResource": "Filteren op resource"
+      "allRoles": "Alle rollen"
     },
     "columns": {
       "resource": "Resource",

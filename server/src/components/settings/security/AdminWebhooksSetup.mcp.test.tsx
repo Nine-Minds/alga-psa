@@ -125,7 +125,7 @@ describe('MCP subscriptions on the Webhooks screen', () => {
     await screen.findByText('https://client.example.org/callback');
     expect(actions.listWebhooks.mock.calls.every(([filters]) => filters.scope === 'mcp')).toBe(true);
 
-    await user.click(byId('webhooks-owner-filter')!);
+    await user.click(byId('webhooks-filter-owner-user')!);
     await user.click(await screen.findByRole('option', { name: 'Ada Lovelace' }));
     await waitFor(() => expect(actions.listWebhooks).toHaveBeenLastCalledWith({ scope: 'mcp', ownerUserId: 'ada' }));
     expect(actions.getWebhookStatsSnapshot).toHaveBeenLastCalledWith('mcp', 'ada');

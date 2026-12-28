@@ -4713,7 +4713,6 @@
       "unlinkSelected": "Desvincular usuários selecionados",
       "actionPlaceholder": "Selecione a ação em massa de SSO",
       "actionDescription": "A vinculação adiciona o provedor a cada usuário selecionado. A desvinculação remove o provedor para que o usuário retorne ao login de senha/TOTP até que ele se vincule novamente.",
-      "searchLabel": "Encontre usuários internos",
       "searchPlaceholder": "Pesquise por e-mail ou nome",
       "noneSelected": "Nenhum usuário selecionado ainda.",
       "selected_one": "Usuário {{count}} selecionado.",
@@ -5247,9 +5246,7 @@
     },
     "filters": {
       "allResources": "Todos os recursos",
-      "allRoles": "Todas as funções",
-      "selectRole": "Selecione uma função",
-      "filterByResource": "Filtrar por recurso"
+      "allRoles": "Todas as funções"
     },
     "columns": {
       "resource": "Recurso",

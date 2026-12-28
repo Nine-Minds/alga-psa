@@ -4713,7 +4713,6 @@
       "unlinkSelected": "Verknüpfung ausgewählter Benutzer aufheben",
       "actionPlaceholder": "SSO-Massenaktion auswählen",
       "actionDescription": "Beim Verknüpfen wird der Anbieter zu jedem ausgewählten Benutzer hinzugefügt. Beim Aufheben der Verknüpfung wird der Anbieter entfernt, sodass der Benutzer wieder zur Passwort-/TOTP-Anmeldung zurückkehrt, bis er erneut verknüpft.",
-      "searchLabel": "Interne Benutzer suchen",
       "searchPlaceholder": "Nach E-Mail oder Name suchen",
       "noneSelected": "Noch keine Benutzer ausgewählt.",
       "selected_one": "{{count}} Benutzer ausgewählt.",
@@ -5247,9 +5246,7 @@
     },
     "filters": {
       "allResources": "Alle Ressourcen",
-      "allRoles": "Alle Rollen",
-      "selectRole": "Rolle auswählen",
-      "filterByResource": "Nach Ressource filtern"
+      "allRoles": "Alle Rollen"
     },
     "columns": {
       "resource": "Ressource",

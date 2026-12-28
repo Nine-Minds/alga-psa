@@ -6,7 +6,9 @@ import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
-import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { assignRoleToUser, removeRoleFromUser, getRoles } from '@alga-psa/users/lib/roleActions';
 import { getUserRoles, getUserRolesBatch } from '@alga-psa/auth/actions/policyActions';
 import { isManagedRole } from '@alga-psa/auth/lib/managedRoles';
@@ -47,7 +49,12 @@ export default function UserRoleAssignment() {
   const [selectedRole, setSelectedRole] = useState<string>('');
   const [userRoles, setUserRoles] = useState<{ [key: string]: IRole[] }>({});
   const [viewMode, setViewMode] = useState<ViewMode>('msp');
-  const [showInactiveUsers, setShowInactiveUsers] = useState<boolean>(false);
+  const list = useListController({
+    id: 'user-roles',
+    filters: [toggleFilter({ key: 'showInactive', name: t('security.userRoles.showInactive') })],
+    address: { prefix: 'roles.' },
+  });
+  const showInactiveUsers = list.query.values.showInactive;
 
   useEffect(() => {
     fetchUsers();
@@ -256,21 +263,15 @@ export default function UserRoleAssignment() {
 
   return (
     <SettingsSection
+      wide
       title={t('security.userRoles.title')}
       description={viewMode === 'msp' ? t('security.userRoles.description.msp') : t('security.userRoles.description.client')}
       actions={(
-        <>
-          <SwitchWithLabel
-            label={t('security.userRoles.showInactive')}
-            checked={showInactiveUsers}
-            onCheckedChange={setShowInactiveUsers}
-          />
-          <ViewSwitcher
-            currentView={viewMode}
-            onChange={setViewMode}
-            options={viewOptions}
-          />
-        </>
+        <ViewSwitcher
+          currentView={viewMode}
+          onChange={setViewMode}
+          options={viewOptions}
+        />
       )}
     >
       <SettingsRow>
@@ -298,6 +299,8 @@ export default function UserRoleAssignment() {
           {t('security.userRoles.actions.assignRole')}
         </Button>
       </SettingsRow>
+
+      <ListFilterToolbar controller={list} />
 
       {filteredUsers.length === 0 ? (
         <p className="text-sm text-muted-foreground">

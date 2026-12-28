@@ -4713,7 +4713,6 @@
       "unlinkSelected": "Ontkoppel gekose gebruikers",
       "actionPlaceholder": "Kies SSO-groepaksie",
       "actionDescription": "Koppeling voeg die verskaffer by elke gekose gebruiker. Ontkoppeling verwyder die verskaffer. Die gebruiker meld dan weer met ’n wagwoord of TOTP aan tot die volgende koppeling.",
-      "searchLabel": "Soek interne gebruikers",
       "searchPlaceholder": "Soek volgens e-posadres of naam",
       "noneSelected": "Nog geen gebruikers gekies nie.",
       "selected_one": "{{count}} gebruiker gekies.",
@@ -5247,9 +5246,7 @@
     },
     "filters": {
       "allResources": "Alle hulpbronne",
-      "allRoles": "Alle rolle",
-      "selectRole": "Kies ’n rol",
-      "filterByResource": "Filtreer volgens hulpbron"
+      "allRoles": "Alle rolle"
     },
     "columns": {
       "resource": "Hulpbron",

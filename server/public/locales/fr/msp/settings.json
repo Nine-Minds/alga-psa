@@ -4713,7 +4713,6 @@
       "unlinkSelected": "Délier les utilisateurs sélectionnés",
       "actionPlaceholder": "Sélectionner une action SSO en masse",
       "actionDescription": "La liaison ajoute le fournisseur à chaque utilisateur sélectionné. La déliaison supprime le fournisseur afin que l'utilisateur revienne à la connexion par mot de passe/TOTP jusqu'à ce qu'il se relie.",
-      "searchLabel": "Rechercher des utilisateurs internes",
       "searchPlaceholder": "Rechercher par e-mail ou par nom",
       "noneSelected": "Aucun utilisateur sélectionné pour le moment.",
       "selected_one": "{{count}} utilisateur sélectionné.",
@@ -5247,9 +5246,7 @@
     },
     "filters": {
       "allResources": "Toutes les ressources",
-      "allRoles": "Tous les rôles",
-      "selectRole": "Sélectionner un rôle",
-      "filterByResource": "Filtrer par ressource"
+      "allRoles": "Tous les rôles"
     },
     "columns": {
       "resource": "Ressource",

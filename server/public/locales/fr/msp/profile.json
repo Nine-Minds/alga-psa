@@ -171,7 +171,6 @@
       "title": "Toutes les sessions utilisateur",
       "description": "Toutes les personnes actuellement connectées : vos propres utilisateurs et ceux du portail client. Révoquer une session déconnecte cette personne sur cet appareil.",
       "filters": {
-        "search": "Rechercher",
         "searchPlaceholder": "Rechercher par nom, courriel, appareil ou IP...",
         "user": "Utilisateur",
         "allUsers": "Tous les utilisateurs",
@@ -180,9 +179,7 @@
         "userType": "Type d'utilisateur",
         "allTypes": "Tous les types",
         "from": "Du",
-        "to": "Au",
-        "selectDate": "Sélectionner une date",
-        "reset": "Réinitialiser"
+        "to": "Au"
       },
       "loginMethods": {
         "password": "Mot de passe",
@@ -790,8 +787,7 @@
           "active": "Actives",
           "inactive": "Inactives",
           "lastUsedAfter": "Dernière utilisation après",
-          "expiresBefore": "Expire avant",
-          "reset": "Réinitialiser"
+          "expiresBefore": "Expire avant"
         },
         "columns": {
           "description": "Description",

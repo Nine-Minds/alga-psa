@@ -4713,7 +4713,6 @@
       "unlinkSelected": "Scollega utenti selezionati",
       "actionPlaceholder": "Seleziona l'azione SSO in blocco",
       "actionDescription": "Il collegamento aggiunge il provider a ciascun utente selezionato. Lo scollegamento rimuove il provider, quindi l'utente torna all'accesso con password/TOTP fino al prossimo collegamento.",
-      "searchLabel": "Trovi utenti interni",
       "searchPlaceholder": "Cerca per email o nome",
       "noneSelected": "Nessun utente ancora selezionato.",
       "selected_one": "{{count}} utente selezionato.",
@@ -5247,9 +5246,7 @@
     },
     "filters": {
       "allResources": "Tutte le risorse",
-      "allRoles": "Tutti i ruoli",
-      "selectRole": "Seleziona un ruolo",
-      "filterByResource": "Filtra per risorsa"
+      "allRoles": "Tutti i ruoli"
     },
     "columns": {
       "resource": "Risorsa",

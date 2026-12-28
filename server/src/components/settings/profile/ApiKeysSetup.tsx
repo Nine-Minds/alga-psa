@@ -244,6 +244,7 @@ export default function ApiKeysSetup() {
       </SettingsSection>
 
       <SettingsSection
+        wide
         title={t('security.apiKeys.list.title', 'Your API keys')}
         description={t('security.apiKeys.list.description')}
       >

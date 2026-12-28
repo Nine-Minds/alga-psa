@@ -4713,7 +4713,6 @@
       "unlinkSelected": "Ta bort koppling för valda användare",
       "actionPlaceholder": "Välj massåtgärd för SSO",
       "actionDescription": "Koppling lägger till SSO-leverantören för varje vald användare. När kopplingen tas bort återgår användaren till inloggning med lösenord/TOTP tills en ny koppling görs.",
-      "searchLabel": "Sök interna användare",
       "searchPlaceholder": "Sök efter e-postadress eller namn",
       "noneSelected": "Inga användare är valda ännu.",
       "selected_one": "{{count}} användare vald.",
@@ -5247,9 +5246,7 @@
     },
     "filters": {
       "allResources": "Alla resurser",
-      "allRoles": "Alla roller",
-      "selectRole": "Välj roll",
-      "filterByResource": "Filtrera efter resurs"
+      "allRoles": "Alla roller"
     },
     "columns": {
       "resource": "Resurs",
