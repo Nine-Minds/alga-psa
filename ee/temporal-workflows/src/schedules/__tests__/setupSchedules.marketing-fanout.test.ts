@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import knexFactory from 'knex';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -18,6 +19,7 @@ const describeWorkflowMock = vi.fn();
 const adminConnectionMock = vi.fn<() => Promise<unknown>>(async () => ({
   schema: { hasTable: vi.fn(async () => false) },
 }));
+const runningExecutions = new Set<string>();
 const scheduleCreateMock = vi.fn();
 const scheduleUpdateMock = vi.fn();
 const scheduleDeleteMock = vi.fn();
@@ -48,9 +50,15 @@ vi.mock('@temporalio/client', async (importOriginal) => ({
   Client: vi.fn(function () { return ({
     withAbortSignal: (_signal: AbortSignal, fn: () => unknown) => fn(),
     withDeadline: (_deadline: number, fn: () => unknown) => fn(),
+    options: { namespace: 'fixture' },
+    connection: { workflowService: { describeNamespace: async () => ({ namespaceInfo: { id: 'fixture-namespace' } }) } },
     workflow: {
       getHandle: (id: string) => ({ describe: () => describeWorkflowMock(id) }),
-      list: async function* () {},
+      list: async function* ({ query }: { query: string }) {
+        for (const id of runningExecutions) {
+          if (query.includes(`'${id}'`)) yield { workflowId: 'active-run' };
+        }
+      },
     },
     schedule: {
       create: scheduleCreateMock,
@@ -76,9 +84,14 @@ const reconcileMock = vi.fn(async (..._args: unknown[]) => {
   return { eligible: 0, retired: 0, present: 0, undrained: 0, failed: 0, changed: 0 };
 });
 
+const processDeletionsMock = vi.fn<(
+  ...args: Parameters<typeof import('../retireLegacyMaintenanceTrackers.js').processLegacyMaintenanceScheduleDeletions>
+) => ReturnType<typeof import('../retireLegacyMaintenanceTrackers.js').processLegacyMaintenanceScheduleDeletions>>();
+
 vi.mock('../retireLegacyMaintenanceTrackers.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('../retireLegacyMaintenanceTrackers.js')>(),
   reconcileLegacyMaintenanceTrackers: reconcileMock,
+  processLegacyMaintenanceScheduleDeletions: processDeletionsMock,
 }));
 
 vi.mock('@ee/lib/integrations/ninjaone/proactiveRefresh', () => ({
@@ -111,6 +124,10 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 describe('setupSchedules marketing fan-out cutover', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    processDeletionsMock.mockImplementation(async () => {
+      events.push('process-legacy-deletions');
+      return { counts: { retired: 0, deferred: 0, failed: 0 }, failedDeletions: new Set() };
+    });
     events.length = 0;
     knownScheduleIds.clear();
 
@@ -238,12 +255,13 @@ describe('setupSchedules marketing fan-out cutover', () => {
     );
   });
 
-  it('replaces server-upserted per-tenant schedules with global fan-outs, deleting them only afterwards', async () => {
+  it('converges maintenance fan-outs before starting retirement and the historical sweep', async () => {
     const { setupSchedules } = await import('../setupSchedules');
 
     const controller = new AbortController();
     vi.stubEnv('ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS', 'true');
     reconcileMock.mockImplementationOnce(async () => {
+      events.push('reconcile-trackers');
       controller.abort();
       return { eligible: 0, retired: 0, present: 0, undrained: 0, failed: 0, changed: 0 };
     });
@@ -253,36 +271,27 @@ describe('setupSchedules marketing fan-out cutover', () => {
       vi.unstubAllEnvs();
     }
 
-    const deleted = scheduleDeleteMock.mock.calls.map(([scheduleId]) => scheduleId as string);
-    expect(deleted).toEqual(expect.arrayContaining([
-      'opportunity-discipline:00000000-0000-4000-8000-000000000001',
-      'accounting-sync-cycle:00000000-0000-4000-8000-000000000002',
-      'recover-comment-publications:00000000-0000-4000-8000-000000000001',
-    ]));
-    expect(deleted.filter((scheduleId) => scheduleId.startsWith('maintenance-fanout:'))).toEqual([
-      'maintenance-fanout:portable-restore-upload-cleanup',
-    ]);
-    expect(deleted).not.toContain('unrelated:schedule');
-
-    const firstLegacyDelete = events.indexOf('delete:opportunity-discipline:00000000-0000-4000-8000-000000000001');
+    const retirement = events.indexOf('process-legacy-deletions');
     for (const jobName of ['opportunity-discipline', 'accounting-sync-cycle', 'recover-comment-publications']) {
       const upsert = events.indexOf(`upsert:maintenance-fanout:${jobName}`);
       expect(upsert).toBeGreaterThan(-1);
-      expect(upsert).toBeLessThan(firstLegacyDelete);
+      expect(upsert).toBeLessThan(retirement);
     }
+    expect(retirement).toBeLessThan(events.indexOf('reconcile-trackers'));
+    expect(scheduleDeleteMock).not.toHaveBeenCalledWith('unrelated:schedule');
   });
 
-  it('deletes legacy schedules after fan-out convergence with tracker writes disabled', async () => {
+  it('runs automatic cutover after fan-out convergence with historical cleanup disabled', async () => {
     const { setupSchedules } = await import('../setupSchedules');
     vi.stubEnv('ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS', 'false');
     try {
       await setupSchedules();
-      expect(scheduleDeleteMock).toHaveBeenCalledWith(listedScheduleIds[5]);
       for (const scheduleId of listedScheduleIds.filter((id) => id.startsWith('maintenance-fanout:'))) {
         expect(events).toContain(`upsert:${scheduleId}`);
-        expect(events.indexOf(`upsert:${scheduleId}`)).toBeLessThan(events.indexOf(`delete:${listedScheduleIds[5]}`));
+        expect(events.indexOf(`upsert:${scheduleId}`)).toBeLessThan(events.indexOf('process-legacy-deletions'));
         expect(scheduleDeleteMock).not.toHaveBeenCalledWith(scheduleId);
       }
+      expect(processDeletionsMock).toHaveBeenCalledOnce();
       expect(reconcileMock).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllEnvs();
@@ -321,21 +330,39 @@ describe('setupSchedules marketing fan-out cutover', () => {
   });
 
   it.skipIf(!process.env.LEGACY_TRACKER_TEST_DATABASE_URL)(
-    'reconciles schedules deleted before activation and newly deleted schedules once drained',
+    'retries verified deletions with default settings, including after restart, and gates historical cleanup',
     async () => {
       const { setupSchedules } = await import('../setupSchedules');
       const { ScheduleNotFoundError } = await import('@temporalio/client');
-      const { reconcileLegacyMaintenanceTrackers } = await vi.importActual<typeof import('../retireLegacyMaintenanceTrackers.js')>(
+      const retirement = await vi.importActual<typeof import('../retireLegacyMaintenanceTrackers.js')>(
         '../retireLegacyMaintenanceTrackers.js',
       );
-      const controller = new AbortController();
       const schema = `schedule_setup_${randomUUID().replaceAll('-', '')}`;
       const connection = process.env.LEGACY_TRACKER_TEST_DATABASE_URL;
       const admin = knexFactory({ client: 'pg', connection });
       const db = knexFactory({ client: 'pg', connection, searchPath: [schema] });
-      const existingSchedule = listedScheduleIds[5];
-      const historicalSchedule = `accounting-sync-cycle:${randomUUID()}`;
-      const schedules = new Set([historicalSchedule]);
+      const scheduleId = listedScheduleIds[5];
+      const historicalId = `accounting-sync-cycle:${randomUUID()}`;
+      const schedules = new Set([scheduleId]);
+      const initialTime = Date.now();
+      const closeTimes = new Map([[historicalId, new Date(initialTime - 4 * 3600_000)]]);
+      const originalAdminMock = adminConnectionMock.getMockImplementation();
+      const originalReconcileMock = reconcileMock.getMockImplementation();
+      const firstWorker = new AbortController();
+      const restartedWorker = new AbortController();
+      const historicalWorker = new AbortController();
+
+      function tracker(id: string, status: 'queued' | 'pending', externalId: string | null = id) {
+        const [type, tenant] = id.split(':');
+        return {
+          tenant, job_id: randomUUID(), type, external_id: externalId, status,
+          runner_type: 'temporal', metadata: { recurring: true, singletonKey: id },
+        };
+      }
+      const queued = tracker(scheduleId, 'queued');
+      const pending = tracker(scheduleId, 'pending', null);
+      const orphan = tracker(historicalId, 'queued');
+      const statuses = () => db('jobs').orderBy('status').pluck('status');
       try {
         await admin.raw('CREATE SCHEMA ??', [schema]);
         await db.raw(`CREATE TABLE jobs (
@@ -343,54 +370,67 @@ describe('setupSchedules marketing fan-out cutover', () => {
           metadata jsonb, external_id text, external_run_id text, updated_at timestamptz,
           PRIMARY KEY (tenant, job_id)
         )`);
-        await db('jobs').insert([existingSchedule, historicalSchedule].map((scheduleId) => {
-          const [type, tenant] = scheduleId.split(':');
-          return {
-            tenant, job_id: randomUUID(), type, external_id: scheduleId, status: 'queued',
-            runner_type: 'temporal', metadata: { recurring: true, singletonKey: scheduleId },
-          };
-        }));
+        const require = createRequire(import.meta.url);
+        await require('../../../../server/migrations/20261228000000_create_legacy_maintenance_schedule_deletions.cjs').up(db);
+        await db('jobs').insert([queued, pending, orphan]);
         adminConnectionMock.mockResolvedValue(db);
         scheduleListMock.mockImplementation(async function* () {
-          for (const scheduleId of schedules) yield { scheduleId };
+          for (const id of schedules) yield { scheduleId: id };
         });
-        scheduleDeleteMock.mockImplementation(async (scheduleId: string) => {
-          schedules.delete(scheduleId);
+        scheduleDeleteMock.mockImplementation(async (id: string) => {
+          if (!schedules.delete(id)) throw new ScheduleNotFoundError('absent', id);
+          closeTimes.set(id, new Date());
         });
-        describeScheduleMock.mockImplementation(async (scheduleId: string) => {
-          if (!schedules.has(scheduleId)) throw new ScheduleNotFoundError('absent', scheduleId);
+        describeScheduleMock.mockImplementation(async (id: string) => {
+          if (!schedules.has(id)) throw new ScheduleNotFoundError('absent', id);
         });
-        vi.stubEnv('ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS', 'false');
-        await setupSchedules();
-        expect(scheduleDeleteMock).toHaveBeenCalledWith(historicalSchedule);
-        expect(await db('jobs').pluck('status')).toEqual(['queued', 'queued']);
-        schedules.add(existingSchedule);
-
-        let passes = 0;
         describeWorkflowMock.mockImplementation(async (id: string) => ({
           status: { name: 'TERMINATED' },
-          closeTime: new Date(Date.now() - (passes || !id.endsWith(existingSchedule) ? 4 * 3600_000 : 0)),
+          closeTime: closeTimes.get(id.replace('temporal-sys-scheduler:', '')),
         }));
-        const outcomes: Array<{ retired: number; undrained: number }> = [];
-        reconcileMock.mockImplementation(async (...args) => {
-          const result = await reconcileLegacyMaintenanceTrackers(...args as Parameters<typeof reconcileLegacyMaintenanceTrackers>);
-          outcomes.push(result);
-          if (++passes === 2) controller.abort();
-          return result;
+        processDeletionsMock.mockImplementation(retirement.processLegacyMaintenanceScheduleDeletions);
+        vi.stubEnv('ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS', undefined);
+        runningExecutions.add(scheduleId);
+        delayMock.mockImplementationOnce(async () => firstWorker.abort());
+
+        await setupSchedules(firstWorker.signal);
+        expect(scheduleDeleteMock).toHaveBeenCalledWith(scheduleId);
+        expect(schedules.size).toBe(0);
+        expect(await statuses()).toEqual(['pending', 'queued', 'queued']);
+        expect(await db('legacy_maintenance_schedule_deletions').first()).toMatchObject({
+          schedule_id: scheduleId,
+          deleted_at: expect.any(Date),
         });
-        delayMock.mockResolvedValueOnce(undefined).mockImplementation(async () => controller.abort());
+
+        // Move past the grace window but leave the schedule-linked execution active.
+        vi.spyOn(Date, 'now').mockReturnValue(initialTime + 4 * 3600_000);
+        delayMock.mockImplementationOnce(async () => {
+          expect(await statuses()).toEqual(['pending', 'queued', 'queued']);
+          runningExecutions.clear();
+        }).mockImplementationOnce(async () => restartedWorker.abort());
+        await setupSchedules(restartedWorker.signal);
+        expect(await statuses()).toEqual(['completed', 'completed', 'queued']);
+        expect(await db('jobs').where('job_id', orphan.job_id).first()).toMatchObject({ status: 'queued' });
+        expect(await db('legacy_maintenance_schedule_deletions')).toHaveLength(0);
+        expect(reconcileMock).not.toHaveBeenCalled();
+        expect(scheduleDeleteMock.mock.calls.filter(([id]) => id === scheduleId)).toHaveLength(1);
+
         vi.stubEnv('ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS', 'true');
-
-        await setupSchedules(controller.signal);
-
-        expect(scheduleDeleteMock).toHaveBeenCalledWith(existingSchedule);
-        expect(outcomes).toMatchObject([{ retired: 1, undrained: 1 }, { retired: 1, undrained: 0 }]);
-        expect(await db('jobs').pluck('status')).toEqual(['completed', 'completed']);
+        reconcileMock.mockImplementation((...args) =>
+          retirement.reconcileLegacyMaintenanceTrackers(...args as Parameters<typeof retirement.reconcileLegacyMaintenanceTrackers>));
+        delayMock.mockImplementationOnce(async () => historicalWorker.abort());
+        await setupSchedules(historicalWorker.signal);
+        expect(reconcileMock).toHaveBeenCalledOnce();
+        expect(await statuses()).toEqual(['completed', 'completed', 'completed']);
       } finally {
-        controller.abort();
-        adminConnectionMock.mockReset();
+        firstWorker.abort();
+        restartedWorker.abort();
+        historicalWorker.abort();
+        runningExecutions.clear();
+        if (originalAdminMock) adminConnectionMock.mockImplementation(originalAdminMock);
+        if (originalReconcileMock) reconcileMock.mockImplementation(originalReconcileMock);
+        vi.restoreAllMocks();
         delayMock.mockReset();
-        reconcileMock.mockReset();
         vi.unstubAllEnvs();
         await db.destroy();
         await admin.raw('DROP SCHEMA IF EXISTS ?? CASCADE', [schema]);
@@ -398,5 +438,4 @@ describe('setupSchedules marketing fan-out cutover', () => {
       }
     },
   );
-
 });

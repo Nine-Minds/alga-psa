@@ -46,10 +46,7 @@ describe.skipIf(!connectionString)('job monitoring retirement marker', () => {
       )
     `);
     const fixtures = [
-      { type: 'retired', status: 'completed', metadata: {
-        recurring: true,
-        retiredLegacyMaintenanceTracker: { reason: 'legacy-temporal-maintenance-schedule-retired' },
-      } },
+      { type: 'legacy-tracker', status: 'queued', metadata: { recurring: true } },
       { type: 'ordinary-completed', status: 'completed', metadata: null },
       { type: 'legitimate-recurring', status: 'queued', metadata: { recurring: true } },
       { type: 'other-retirement-reason', status: 'completed', metadata: {
@@ -73,15 +70,27 @@ describe.skipIf(!connectionString)('job monitoring retirement marker', () => {
     }
   });
 
-  it('filters before limit and offset, retaining ordinary completed records and their history', async () => {
+  it('filters before pagination and metrics after retirement, keeping legitimate rows and history', async () => {
+    const before = await getJobDetailsWithHistory({ limit: 2 });
+    expect(before.map(({ type }) => type)).toEqual(['legacy-tracker', 'ordinary-completed']);
+    expect(await getQueueMetricsAction()).toMatchObject({
+      total: 6, completed: 2, queued: 2, pending: 1, active: 1, failed: 0,
+      byRunner: { temporal: 6, pgboss: 0 },
+    });
+
+    await db('jobs').where({ tenant, type: 'legacy-tracker' }).update({
+      status: 'completed',
+      metadata: {
+        recurring: true,
+        retiredLegacyMaintenanceTracker: { reason: 'legacy-temporal-maintenance-schedule-retired' },
+      },
+    });
+
     const recent = await getJobDetailsWithHistory({ limit: 2 });
     expect(recent.map(({ type }) => type)).toEqual(['ordinary-completed', 'legitimate-recurring']);
     expect(recent[0].details).toEqual([{ step_name: 'execution_completed' }]);
     const next = await getJobDetailsWithHistory({ offset: 2, limit: 3 });
     expect(next.map(({ type }) => type)).toEqual(['other-retirement-reason', 'active-job', 'pending-job']);
-  });
-
-  it('counts the same tenant-scoped rows as the listing', async () => {
     expect(await getQueueMetricsAction()).toMatchObject({
       total: 5, completed: 2, queued: 1, pending: 1, active: 1, failed: 0,
       byRunner: { temporal: 5, pgboss: 0 },

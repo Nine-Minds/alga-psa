@@ -8,6 +8,9 @@ import type { Knex } from 'knex';
 
 const legacyJobNames = LEGACY_PER_TENANT_SCHEDULE_PREFIXES.map((prefix) => prefix.slice(0, -1));
 const tenantIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const deletionTable = 'legacy_maintenance_schedule_deletions';
+const TEMPORAL_DEADLINE_MS = 10_000;
+
 export const LEGACY_TRACKER_RETIREMENT_ENABLED = 'ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS';
 
 export function isLegacyMaintenanceSchedule(scheduleId: string): boolean {
@@ -16,24 +19,60 @@ export function isLegacyMaintenanceSchedule(scheduleId: string): boolean {
     && legacyJobNames.includes(jobName);
 }
 
+interface Deletion {
+  namespace_id: string;
+  schedule_id: string;
+  observed_at: Date;
+  deleted_at: Date | null;
+}
+
+async function describeNamespace(client: Client) {
+  return client.connection.workflowService.describeNamespace({ namespace: client.options.namespace });
+}
+
 export async function deleteLegacyMaintenanceSchedules(
+  knex: Knex,
   client: Client,
+  namespaceId: string,
   warn: (scheduleId: string, error: unknown) => void,
   signal?: AbortSignal,
 ): Promise<Set<string>> {
   const failures = new Set<string>();
-  for await (const { scheduleId } of client.schedule.list()) {
+  const schedules = client.schedule.list()[Symbol.asyncIterator]();
+  for (;;) {
     signal?.throwIfAborted();
+    const next = await client.withDeadline(Date.now() + TEMPORAL_DEADLINE_MS, () => schedules.next());
+    if (next.done) return failures;
+    const { scheduleId } = next.value;
     if (!isLegacyMaintenanceSchedule(scheduleId)) continue;
     try {
-      await client.withDeadline(Date.now() + 10_000, () => client.schedule.getHandle(scheduleId).delete());
+      await client.withDeadline(Date.now() + TEMPORAL_DEADLINE_MS, async () => {
+        const handle = client.schedule.getHandle(scheduleId);
+        const observedAt = new Date();
+        // A list result can be stale. Persist a direct observation before
+        // issuing Delete so an interrupted RPC can be checked against history.
+        await handle.describe();
+        await knex<Deletion>(deletionTable)
+          .insert({ namespace_id: namespaceId, schedule_id: scheduleId, observed_at: observedAt })
+          .onConflict(['namespace_id', 'schedule_id'])
+          .merge({ observed_at: observedAt, deleted_at: null })
+          // A later live observation supersedes an earlier receipt for the
+          // same ID. Preserve receipts from concurrent deletions.
+          .where(`${deletionTable}.deleted_at`, '<', observedAt);
+        signal?.throwIfAborted();
+        await handle.delete();
+        await knex<Deletion>(deletionTable)
+          .where({ namespace_id: namespaceId, schedule_id: scheduleId })
+          .where('observed_at', '<=', observedAt)
+          .whereNull('deleted_at')
+          .update({ deleted_at: new Date() });
+      });
     } catch (error) {
       if (error instanceof ScheduleNotFoundError) continue;
       failures.add(scheduleId);
       warn(scheduleId, error);
     }
   }
-  return failures;
 }
 
 interface Tracker {
@@ -72,26 +111,42 @@ function eligibleTrackers(query: Knex.QueryBuilder<Tracker, Tracker[]>) {
 const DRAIN_GRACE_SECONDS = 3 * 60 * 60;
 const terminalWorkflowStatuses = new Set(['COMPLETED', 'FAILED', 'CANCELLED', 'TERMINATED', 'TIMED_OUT']);
 
-async function schedulerHasDrained(client: Client, scheduleId: string): Promise<boolean> {
+async function schedulerHasDrained(
+  client: Client, scheduleId: string, deletion?: Deletion, rememberClosure?: (closeTime: Date) => Promise<void>,
+): Promise<boolean> {
   try {
     // Temporal implements schedules as system workflows. Describe reads their
     // execution state directly even when the Schedule API returns not found.
     const scheduler = await client.workflow.getHandle(`temporal-sys-scheduler:${scheduleId}`).describe();
-    return terminalWorkflowStatuses.has(scheduler.status.name)
-      && !!scheduler.closeTime
-      && Date.now() - scheduler.closeTime.getTime() >= DRAIN_GRACE_SECONDS * 1000;
+    if (!terminalWorkflowStatuses.has(scheduler.status.name) || !scheduler.closeTime) return false;
+    if (deletion && scheduler.closeTime < deletion.observed_at) {
+      throw new Error('Scheduler closure predates the recorded live schedule observation');
+    }
+    await rememberClosure?.(scheduler.closeTime);
+    return Date.now() - scheduler.closeTime.getTime() >= DRAIN_GRACE_SECONDS * 1000;
   } catch (error) {
     if (!(error instanceof WorkflowNotFoundError)) throw error;
 
     // With normal namespace retention, a scheduler history missing from the
     // same namespace has never existed or its close is older than retention.
     // Applying the migration requires verification of namespace continuity.
-    const { config } = await client.connection.workflowService.describeNamespace({ namespace: client.options.namespace });
-    return Number(config?.workflowExecutionRetentionTtl?.seconds ?? 0) > DRAIN_GRACE_SECONDS;
+    const { config, namespaceInfo } = await describeNamespace(client);
+    const retention = Number(config?.workflowExecutionRetentionTtl?.seconds ?? 0);
+    if (deletion) {
+      // An acknowledged delete puts an upper bound on closure time. Require
+      // enough time for that history to have expired under normal retention.
+      if (namespaceInfo?.id !== deletion.namespace_id || !deletion.deleted_at
+        || Date.now() - deletion.deleted_at.getTime() < retention * 1000) {
+        throw new Error('Scheduler history is missing without an expired deletion receipt');
+      }
+    }
+    return retention > DRAIN_GRACE_SECONDS;
   }
 }
 
-async function verifySchedule(client: Client, scheduleId: string): Promise<'present' | 'undrained' | 'absent'> {
+async function verifySchedule(
+  client: Client, scheduleId: string, deletion?: Deletion, rememberClosure?: (closeTime: Date) => Promise<void>,
+): Promise<'present' | 'undrained' | 'absent'> {
   try {
     await client.schedule.getHandle(scheduleId).describe();
     return 'present';
@@ -99,7 +154,7 @@ async function verifySchedule(client: Client, scheduleId: string): Promise<'pres
     if (!(error instanceof ScheduleNotFoundError)) throw error;
   }
 
-  if (!await schedulerHasDrained(client, scheduleId)) return 'undrained';
+  if (!await schedulerHasDrained(client, scheduleId, deletion, rememberClosure)) return 'undrained';
 
   // This attribute links even executions that have not run their first activity
   // and therefore have not yet written a workflow ID into the tracker.
@@ -154,15 +209,16 @@ async function finalizeTracker(knex: Knex, tracker: Tracker): Promise<boolean> {
 
 /**
  * Reconcile across tenants after global fan-out has converged and legacy
- * writers are gone. This path also finds trackers whose schedules were
- * deleted by a prior startup. The SQL update compares the observed row so
+ * writers are gone. A deletion record restricts the scan to its tenant and job.
+ * The historical migration searches all tenants. The SQL update compares the observed row so
  * concurrent bookkeeping invalidates an earlier Temporal check.
  */
 export async function reconcileLegacyMaintenanceTrackers(
   knex: Knex,
   client: Client,
-  { apply, failedDeletions = new Set<string>(), signal, warn }: {
+  { apply, failedDeletions = new Set<string>(), signal, warn, deletion }: {
     apply: boolean;
+    deletion?: Deletion;
     failedDeletions?: ReadonlySet<string>;
     signal?: AbortSignal;
     warn: (scheduleId: string, error: unknown) => void;
@@ -175,6 +231,10 @@ export async function reconcileLegacyMaintenanceTrackers(
     signal?.throwIfAborted();
     const query = tenantDb(knex, '__legacy_maintenance_trackers__')
       .unscoped<Tracker>('jobs', 'find retired legacy Temporal schedule trackers across tenants');
+    if (deletion) {
+      const [type, tenant] = deletion.schedule_id.split(':');
+      query.where({ tenant, type });
+    }
     const trackers = await eligibleTrackers(query)
       .modify((batch) => {
         if (cursor) batch.whereRaw('(tenant, job_id) > (?, ?)', [cursor.tenant, cursor.job_id]);
@@ -191,8 +251,8 @@ export async function reconcileLegacyMaintenanceTrackers(
         continue;
       }
       try {
-        const result = await client.withDeadline(Date.now() + 10_000, async () => {
-          const schedule = await verifySchedule(client, scheduleId);
+        const result = await client.withDeadline(Date.now() + TEMPORAL_DEADLINE_MS, async () => {
+          const schedule = await verifySchedule(client, scheduleId, deletion);
           if (schedule !== 'absent') return schedule;
           return await trackerHasDrained(client, tracker) ? 'eligible' : 'undrained';
         });
@@ -211,5 +271,64 @@ export async function reconcileLegacyMaintenanceTrackers(
 
     if (trackers.length < batchSize) return counts;
     cursor = trackers[trackers.length - 1];
+  }
+}
+
+/** Process only schedules observed live by this cutover in this namespace. */
+export async function processLegacyMaintenanceScheduleDeletions(
+  knex: Knex,
+  client: Client,
+  { signal, warn }: { signal: AbortSignal; warn: (scheduleId: string, error: unknown) => void },
+) {
+  const { namespaceInfo } = await client.withDeadline(Date.now() + TEMPORAL_DEADLINE_MS, () => describeNamespace(client));
+  const namespaceId = namespaceInfo?.id;
+  if (!namespaceId) throw new Error('Temporal namespace identity is unavailable');
+
+  const failedDeletions = await deleteLegacyMaintenanceSchedules(knex, client, namespaceId, warn, signal);
+  const counts = { retired: 0, deferred: 0, failed: failedDeletions.size };
+  let cursor = '';
+  for (;;) {
+    signal.throwIfAborted();
+    const pending = await knex<Deletion>(deletionTable)
+      .where('namespace_id', namespaceId)
+      .where('schedule_id', '>', cursor)
+      .orderBy('schedule_id')
+      .limit(100);
+    if (!pending.length) return { counts, failedDeletions };
+
+    for (const deletion of pending) {
+      signal.throwIfAborted();
+      const scheduleId = deletion.schedule_id;
+      cursor = scheduleId;
+      if (!isLegacyMaintenanceSchedule(scheduleId) || failedDeletions.has(scheduleId)) continue;
+      try {
+        const record = () => knex<Deletion>(deletionTable)
+          .where({ namespace_id: namespaceId, schedule_id: scheduleId, observed_at: deletion.observed_at });
+        const rememberClosure = deletion.deleted_at ? undefined : async (closeTime: Date) => {
+          // Store recovered deletion evidence even if executions are still draining.
+          await record().whereNull('deleted_at').update({ deleted_at: closeTime });
+          deletion.deleted_at = closeTime;
+        };
+        // Check drainage even when there are no eligible rows yet.
+        const state = await client.withDeadline(Date.now() + TEMPORAL_DEADLINE_MS, () =>
+          verifySchedule(client, scheduleId, deletion, rememberClosure));
+        if (state !== 'absent') {
+          counts.deferred++;
+          continue;
+        }
+        const result = await reconcileLegacyMaintenanceTrackers(knex, client, { apply: true, deletion, signal, warn });
+        counts.retired += result.retired;
+        counts.failed += result.failed;
+        if (result.present || result.undrained || result.failed || result.changed) {
+          counts.deferred++;
+          continue;
+        }
+        await record().delete();
+      } catch (error) {
+        counts.failed++;
+        failedDeletions.add(scheduleId);
+        warn(scheduleId, error);
+      }
+    }
   }
 }

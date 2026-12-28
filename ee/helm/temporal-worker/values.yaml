@@ -44,7 +44,7 @@ temporal:
   maxConcurrentWorkflowTaskExecutions: 10
 
 maintenanceTrackerRetirement:
-  # Enable only after verifying hosted tracker rows and the Temporal namespace.
+  # Historical sweep only. Enable after verifying hosted rows and Temporal namespace continuity.
   enabled: false
 
 # NM Store configuration

@@ -13,7 +13,8 @@ Set DB_NAME_SERVER, TEMPORAL_ADDRESS and TEMPORAL_NAMESPACE for the same deploym
 Dry-run is the default. Apply after fan-out is live and the legacy writers have stopped.
 Before enabling ${LEGACY_TRACKER_RETIREMENT_ENABLED}, verify the hosted row shape, the
 legacy execution timeout, and that the namespace has continuous scheduler history
-subject to normal retention. The worker uses the same opt-in for startup cleanup.`;
+subject to normal retention. The worker uses the same opt-in for its historical sweep.
+Verified new schedule deletions are reconciled automatically.`;
 
 async function main() {
   const args = process.argv.slice(2);

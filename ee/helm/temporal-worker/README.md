@@ -61,7 +61,9 @@ The following table lists the configurable parameters and their default values.
 
 ### Legacy maintenance tracker retirement
 
-`maintenanceTrackerRetirement.enabled` defaults to `false`. The worker deletes legacy per-tenant maintenance schedules after global fan-out converges. Tracker reconciliation is disabled until the deployment opts in, and includes trackers for schedules deleted before activation.
+Apply the EE schema migration for the deletion records during the normal database migration step. After global fan-out converges, the worker records each live legacy per-tenant schedule in PostgreSQL before deleting it. The record is scoped to the Temporal namespace ID. After deletion, the worker checks scheduler closure, waits through the three-hour drainage window, and checks for running executions and tracker-specific work. It retries hourly and resumes outstanding records on restart. If the delete response is lost, retained scheduler history can verify closure after the live observation. If both the response and the corresponding history are unavailable, automatic retirement defers and logs the missing evidence.
+
+`maintenanceTrackerRetirement.enabled` defaults to `false` and controls the historical sweep for trackers whose schedule deletion was never recorded. Automatic retirement of verified new deletions runs with the default settings. To authorize historical cleanup, follow these steps.
 
 1. Use an authorized read-only PostgreSQL connection to the hosted deployment. For the reported tenant, compare the count and timestamps with the reported 12 rows from September 28–30, 2026. Check that each candidate has runner `temporal`, a JSON boolean `recurring`, and a singleton key equal to `<type>:<tenant>`. Queued rows must have that same external ID. Pending rows may also have a null external ID. Both require a null external run ID. Keep the deployment value off if the row shape differs.
 
@@ -83,7 +85,7 @@ The following table lists the configurable parameters and their default values.
 
 2. Confirm the worker connects to the same Temporal namespace and PostgreSQL database that owned the legacy schedules, that legacy schedule writers are stopped, and that global fan-out is healthy. Check a representative legacy key using Temporal Schedule Describe. For an absent schedule, check the associated scheduler workflow close time and list running executions matching `TemporalScheduledById`. Inspect any tracker workflow ID by direct Describe and check the forwarded status separately. Confirm normal, continuous scheduler history retention of more than three hours, with any namespace resets or manual history removal accounted for. Verify that scheduler start, legacy run, and bookkeeping timeouts fit the three-hour drain window. Keep the value off if the namespace or drainage evidence is ambiguous.
 
-   A three-day retention window cannot establish September 2026 schedule deletion history during a December review. An empty `TemporalScheduledById` running-execution result only describes current visibility. The missing-scheduler check uses the configured retention to assess drainage and relies on operator verification of namespace continuity. Keep retirement disabled if that continuity is uncertain.
+   A three-day retention window cannot establish September 2026 schedule deletion history during a December review. An empty `TemporalScheduledById` running-execution result only describes current visibility. The missing-scheduler check uses the configured retention to assess drainage and relies on operator verification of namespace continuity. Keep historical cleanup disabled if that continuity is uncertain.
 
 3. From the built worker with the deployment's database and Temporal settings, run `npm run migrate:legacy-maintenance-trackers` to preview all-tenant counts. Set `DB_NAME_SERVER`, `TEMPORAL_ADDRESS` and `TEMPORAL_NAMESPACE` explicitly. Compare the preview with the hosted sample and investigate unexpected counts or failures. Present and undrained schedules are deferred by the preview.
 
@@ -94,9 +96,9 @@ The following table lists the configurable parameters and their default values.
      enabled: true
    ```
 
-   Standalone deployments set `ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS=true` in the worker container environment. The worker starts polling, converges global fan-out, then runs legacy deletion and the historical repair automatically. Watch for `Legacy maintenance tracker reconciliation completed` and check `retired`, `undrained` and `failed`. The worker makes another pass hourly, including after a clean pass, to catch schedules that become absent and executions that finish later.
+   Standalone deployments set `ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS=true` in the worker container environment. The worker runs the historical sweep after processing the verified deletions. Watch for `Verified legacy maintenance tracker reconciliation completed` for automatic retirement and `Legacy maintenance tracker reconciliation completed` for historical cleanup. The worker makes another pass hourly.
 
-5. To pause retirement, set the release value to `false` and roll out again. Already retired rows retain their history and marker.
+5. To stop the historical sweep, set the release value to `false` and roll out again. Already retired rows retain their history and marker.
 
 ### Database Configuration
 

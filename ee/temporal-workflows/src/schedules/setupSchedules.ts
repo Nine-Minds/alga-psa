@@ -29,7 +29,7 @@ import {
 } from '@alga-psa/marketing/lib/marketingJobContract';
 import * as dotenv from 'dotenv';
 import {
-  deleteLegacyMaintenanceSchedules,
+  processLegacyMaintenanceScheduleDeletions,
   LEGACY_TRACKER_RETIREMENT_ENABLED,
   reconcileLegacyMaintenanceTrackers,
 } from './retireLegacyMaintenanceTrackers.js';
@@ -356,52 +356,59 @@ function warnLegacyRetirement(scheduleId: string, error: unknown): void {
   logger.warn('Legacy maintenance schedule retirement deferred', { scheduleId, error });
 }
 
-async function retireLegacyMaintenanceSchedules(client: Client, signal: AbortSignal): Promise<void> {
+async function retireLegacyMaintenanceSchedules(client: Client, historicalCleanup: boolean, signal?: AbortSignal): Promise<void> {
+  const passSignal = signal ?? new AbortController().signal;
   const warn = (scheduleId: string, error: unknown) => {
-    if (!signal.aborted) warnLegacyRetirement(scheduleId, error);
+    if (!passSignal.aborted) warnLegacyRetirement(scheduleId, error);
   };
 
-  while (!signal.aborted) {
+  while (!passSignal.aborted) {
     try {
-      const counts = await client.withAbortSignal(signal, async () => {
-        const failedDeletions = await deleteLegacyMaintenanceSchedules(client, warn, signal);
-        return reconcileLegacyMaintenanceTrackers(await getAdminConnection(), client, {
-          apply: true,
-          failedDeletions,
-          signal,
-          warn,
-        });
+      await client.withAbortSignal(passSignal, async () => {
+        const knex = await getAdminConnection();
+        const { counts, failedDeletions } = await processLegacyMaintenanceScheduleDeletions(knex, client, { signal: passSignal, warn });
+        logger.info('Verified legacy maintenance tracker reconciliation completed', counts);
+        if (historicalCleanup) {
+          const historicalCounts = await reconcileLegacyMaintenanceTrackers(knex, client, {
+            apply: true,
+            failedDeletions,
+            signal: passSignal,
+            warn,
+          });
+          logger.info('Legacy maintenance tracker reconciliation completed', historicalCounts);
+        }
       });
-      logger.info('Legacy maintenance tracker reconciliation completed', counts);
     } catch (error) {
-      if (!signal.aborted) logger.warn('Legacy maintenance schedule retirement will retry', { error });
+      if (!passSignal.aborted) logger.warn('Legacy maintenance schedule retirement pass failed', { error });
     }
 
+    if (!signal || signal.aborted) return;
     // Revisit deferred work and schedules that become absent after a clean pass.
     await delay(LEGACY_RETIREMENT_INTERVAL_MS, undefined, { signal, ref: false });
   }
 }
 
-export async function setupSchedules(signal = new AbortController().signal): Promise<void> {
-  const retireTrackers = process.env[LEGACY_TRACKER_RETIREMENT_ENABLED] === 'true';
+// The worker supplies its lifetime signal. A call without one runs a single pass.
+export async function setupSchedules(signal?: AbortSignal): Promise<void> {
+  const historicalCleanup = process.env[LEGACY_TRACKER_RETIREMENT_ENABLED] === 'true';
   try {
-    while (!signal.aborted) {
+    while (!signal?.aborted) {
       try {
-        await configureSchedules(retireTrackers, signal);
+        await configureSchedules(historicalCleanup, signal);
         return;
       } catch (error) {
-        if (signal.aborted) return;
+        if (signal?.aborted) return;
         logger.error('Failed to set up Temporal schedules', error);
-        if (!retireTrackers) return;
+        if (!signal) return;
       }
       await delay(LEGACY_RETIREMENT_INTERVAL_MS, undefined, { signal, ref: false });
     }
   } catch (error) {
-    if (!signal.aborted) throw error;
+    if (!signal?.aborted) throw error;
   }
 }
 
-async function configureSchedules(retireTrackers: boolean, signal: AbortSignal): Promise<void> {
+async function configureSchedules(historicalCleanup: boolean, signal?: AbortSignal): Promise<void> {
   const temporalAddress = process.env.TEMPORAL_ADDRESS || 'temporal-frontend.temporal.svc.cluster.local:7233';
   const temporalNamespace = process.env.TEMPORAL_NAMESPACE || 'default';
 
@@ -603,11 +610,7 @@ async function configureSchedules(retireTrackers: boolean, signal: AbortSignal):
     // legacy prefixes cannot match the new marketing-fanout:* or
     // maintenance-fanout:* IDs.
     await deleteSchedulesWithPrefixes(client, 'Legacy marketing', LEGACY_MARKETING_SCHEDULE_PREFIXES);
-    if (retireTrackers) {
-      await retireLegacyMaintenanceSchedules(client, signal);
-    } else {
-      await client.withAbortSignal(signal, () => deleteLegacyMaintenanceSchedules(client, warnLegacyRetirement, signal));
-    }
+    await retireLegacyMaintenanceSchedules(client, historicalCleanup, signal);
 
   } finally {
     await connection?.close();
