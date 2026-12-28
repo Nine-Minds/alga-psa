@@ -170,10 +170,9 @@ async function reserveAlgaPayAdjustment(
       const ledger = algapayAdjustmentTables(trx, tenant);
 
       // Key -> connection sync -> invoice -> payment -> allocation -> cash route -> new ledger rows.
-      // Sync can acquire posting locks before the invoice. Take its connection
-      // lock first, and follow the invoice-first order of publish/delegation,
-      // legacy refund admission and credit application. The invoice guards the
-      // sale and all its lines, including when there are no reservations yet.
+      // Sync can acquire posting locks before the invoice. Both cash admission
+      // paths take the connection lock first. The invoice lock then guards the
+      // sale and its lines even when there are no prior reservations.
       // S3 permits only one original allocation per payment/transaction. Both
       // source rows are tied to this invoice and are held stable below.
       await trx.raw('select pg_advisory_xact_lock(hashtextextended(?, 0))', [

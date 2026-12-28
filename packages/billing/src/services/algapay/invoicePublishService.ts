@@ -102,7 +102,8 @@ export interface RecordAlgaPayFinalizationIntentInput {
   /** Net payments recorded in `invoice_payments` (integer minor units). */
   totalPaid: number;
   /** When supplied, a new delegation waits for auto-apply before it can publish. */
-  creditResolution?: { actorUserId: string | null };
+  /** finalizedAt is the cutoff for refund-derived credit when recovery applies it. */
+  creditResolution?: { actorUserId: string | null; finalizedAt?: string };
   /** Evaluate publication eligibility for zero-cash credit settlement without creating a request. */
   checkFullyCredited?: boolean;
   /** Optional explicit server config override (defaults to `loadAlgaPayServerConfig()`). */
@@ -565,7 +566,11 @@ export async function recordAlgaPayFinalizationIntentInTx(
     operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH,
     idempotencyKey,
     payload: holdForCredit
-      ? { ...payload, credit_actor_user_id: input.creditResolution?.actorUserId ?? null }
+      ? {
+          ...payload,
+          credit_actor_user_id: input.creditResolution?.actorUserId ?? null,
+          credit_finalized_at: input.creditResolution?.finalizedAt,
+        }
       : { ...payload, amount: decision.amountMinor },
     initialStatus: holdForCredit ? 'held_for_credit' : undefined,
     nextAttemptAt: now,

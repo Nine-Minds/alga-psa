@@ -123,9 +123,8 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 const permissionMock = vi.mocked(hasPermission);
 
 beforeEach(() => {
-  // Both suites share this mock and Vitest may shuffle their execution order.
-  permissionMock.mockReset();
-  permissionMock.mockResolvedValue(true);
+  // Both suites use the same mock, and Vitest shuffles the suite order.
+  permissionMock.mockReset().mockResolvedValue(true);
 });
 
 let db: Knex;

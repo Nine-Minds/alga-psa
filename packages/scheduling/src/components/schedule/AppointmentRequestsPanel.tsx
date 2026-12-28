@@ -172,10 +172,7 @@ export default function AppointmentRequestsPanel({
     // in the admin's browser timezone.
     try {
       if (request.requested_date && request.requested_time) {
-        const rawDate = request.requested_date as unknown;
-        const dateStr = rawDate instanceof Date
-          ? rawDate.toISOString().split('T')[0]
-          : typeof rawDate === 'string' ? rawDate.slice(0, 10) : null;
+        const dateStr = request.requested_date;
 
         const timeStr = typeof request.requested_time === 'string'
           ? request.requested_time.slice(0, 5)
@@ -463,19 +460,15 @@ export default function AppointmentRequestsPanel({
     }
   };
 
-  const formatDateTime = (date: unknown, time: unknown, tz?: string | null) => {
+  const formatDateTime = (dateStr: string, time: unknown, tz?: string | null) => {
     try {
-      if (!date || !time) {
+      if (!dateStr || !time) {
         return t('requests.fallbacks.invalidDateTime', { defaultValue: 'Invalid date/time' });
       }
-      // Normalize PG DATE (may be JS Date object) to YYYY-MM-DD string
-      const dateStr = date instanceof Date
-        ? date.toISOString().split('T')[0]
-        : typeof date === 'string' ? date.slice(0, 10) : null;
       // Normalize PG TIME to HH:MM string
       const timeStr = typeof time === 'string' ? time.slice(0, 5) : null;
 
-      if (!dateStr || !timeStr) return t('requests.fallbacks.invalidDateTime', { defaultValue: 'Invalid date/time' });
+      if (!timeStr) return t('requests.fallbacks.invalidDateTime', { defaultValue: 'Invalid date/time' });
 
       // Treat requested_date/requested_time as naive local in requester_timezone.
       // Fallback 'UTC' keeps legacy rows (stored without tz) rendering as before.

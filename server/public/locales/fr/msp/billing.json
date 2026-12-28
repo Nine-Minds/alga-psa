@@ -1090,6 +1090,7 @@
       "paymentNotFound": "Aucun paiement AlgaPay réglé correspondant à cette référence n’a été trouvé sur cette facture.",
       "currencyMismatch": "La devise du paiement ne correspond pas à celle de la facture et nécessite un examen manuel.",
       "openDisputeBlocksRefund": "Impossible de rembourser un paiement tant qu’un litige est ouvert.",
+      "refundRefreshRequired": "Actualisez la facture et sélectionnez de nouveau le paiement réglé. Si le remboursement reste indisponible, consultez son historique AlgaPay avant de réessayer.",
       "refundExceedsRemaining": "Le montant du remboursement dépasse le solde remboursable restant de ce paiement."
     },
     "adjustments": {

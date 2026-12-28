@@ -347,8 +347,9 @@ async function restoreCreditDisplacedBySettlement(trx: Knex.Transaction, tenantI
   const creditApplied = Number(invoice.credit_applied ?? 0);
   const excess = Math.min(creditApplied, paid + creditApplied - Number(invoice.total_amount));
   if (excess <= 0) return invoice;
-  await reverseCreditApplicationsForInvoice(trx, tenantId, invoice.invoice_id, null, 'external_settlement', false, { excess, creditApplied });
-  return { ...invoice, credit_applied: creditApplied - excess };
+  const { totalRestored } = await reverseCreditApplicationsForInvoice(
+    trx, tenantId, invoice.invoice_id, null, 'external_settlement', false, { excess, creditApplied });
+  return { ...invoice, credit_applied: creditApplied - totalRestored };
 }
 
 export async function recordExternalPayment(

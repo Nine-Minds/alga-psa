@@ -215,7 +215,8 @@ export async function readAdjustmentCommitments(
   }
   for (const reversal of reversals.values()) {
     if (!linkedReversals.has(reversal.paymentId)) {
-      // An unlinked refund stays a price correction against the invoice.
+      // An unlinked refund uses invoice compensation capacity even when its
+      // historical posting only reverses the payment.
       commitments.push({
         id: reversal.paymentId, source: reversal.source, amount: reversal.amount, kind: 'reversal',
         restoresReceivable: reversal.kind === 'payment_return' || reversal.kind === 'dispute_lost',

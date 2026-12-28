@@ -1090,6 +1090,7 @@
       "paymentNotFound": "Zu dieser Rechnung wurde keine abgeschlossene AlgaPay-Zahlung mit dieser Referenz gefunden.",
       "currencyMismatch": "Die Zahlungswährung stimmt nicht mit der Rechnungswährung überein und erfordert eine manuelle Prüfung.",
       "openDisputeBlocksRefund": "Eine Zahlung kann nicht erstattet werden, solange ein Streitfall offen ist.",
+      "refundRefreshRequired": "Aktualisieren Sie die Rechnung und wählen Sie die abgeschlossene Zahlung erneut aus. Wenn die Erstattung weiterhin nicht verfügbar ist, prüfen Sie vor einem erneuten Versuch den AlgaPay-Verlauf.",
       "refundExceedsRemaining": "Der Erstattungsbetrag überschreitet das verbleibende erstattungsfähige Guthaben dieser Zahlung."
     },
     "adjustments": {

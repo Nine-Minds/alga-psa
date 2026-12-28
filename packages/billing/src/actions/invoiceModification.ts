@@ -1244,6 +1244,7 @@ export async function finalizeInvoiceWithKnex(
 ): Promise<{ warnings: FinalizeWarning[] }> {
   const warnings: FinalizeWarning[] = [];
   let invoice: any;
+  let refundCreditFinalizedAt: string | undefined;
   let projectDepositCreditEvents: ProjectDepositCreditEvent[] = [];
   let createdCreditNote: {
     creditNoteId: string;
@@ -1373,6 +1374,9 @@ export async function finalizeInvoiceWithKnex(
 
     const previousStatus = invoice.status ?? null;
     const previousFinalizedAt = invoice.finalized_at ?? null;
+    // Issuance and finalization share the tenant billing lock. Capture the
+    // actual transition time independently of the invoice's business date.
+    refundCreditFinalizedAt = new Date().toISOString();
     const finalizedAtValue = options.finalizedAt || toISODate(Temporal.Now.plainDateISO());
 
     // Payments survive unfinalize, so the post-finalize status is derived from
@@ -1553,7 +1557,7 @@ export async function finalizeInvoiceWithKnex(
         },
         totalPaid: netPaymentsTotal,
         creditResolution: handlingKind === 'standard' && !options.skipAutoApply
-          ? { actorUserId: userId }
+          ? { actorUserId: userId, finalizedAt: refundCreditFinalizedAt }
           : undefined,
       });
       if (publication.delegated && publication.command.status === 'held_for_credit') {
@@ -1637,7 +1641,7 @@ export async function finalizeInvoiceWithKnex(
           invoice.client_id,
           invoiceId,
           creditToApply,
-          { systemPolicy: true },
+          { systemPolicy: true, refundCreditFinalizedAt },
         );
       }
     });
@@ -1875,10 +1879,8 @@ export const unfinalizeInvoice = withAuth(async (
     // blocks return to pending; used blocks abort the whole unfinalization.
     await deactivateHourBlocksForUnfinalizedInvoice(trx, tenant, invoiceId, user.user_id);
 
-    // A draft invoice carries no applied credit: reverse the credit
-    // applications (repeat-safe — already-reversed applications are skipped)
-    // so re-finalizing re-applies credit under the then-current draw-down
-    // policy, symmetric with finalize auto-apply.
+    // Release spendable credit applications so a later finalization can
+    // apply credit under the policy in effect at that time.
     await reverseCreditApplicationsForInvoice(trx, tenant, invoiceId, user.user_id, 'invoice_unfinalized');
 
     // When unfinalizing make sure the invoice returns to draft status even if some
@@ -2938,6 +2940,20 @@ export async function deleteInvoiceWithKnex(
     ) {
       throw expectedInvoiceActionError(
         `Cannot delete invoice ${invoiceId}: canonical recurring detail periods already exist. Cancel the invoice instead of deleting it.`
+      );
+    }
+
+    // The invoice lock serializes this check with new credit applications.
+    // Follow the required transaction link because Citus may lack the allocation FK.
+    const refundCreditHistory = await tenantScopedTable(trx, tenant, 'algapay_adjustment_effects')
+      .where({ effect_kind: 'credit_application' })
+      .whereIn('transaction_id', tenantScopedTable(trx, tenant, 'transactions')
+        .where({ invoice_id: invoiceId })
+        .select('transaction_id'))
+      .first('effect_id');
+    if (refundCreditHistory) {
+      throw expectedInvoiceActionError(
+        'This invoice has refund credit application history. Keep the invoice for your accounting records.'
       );
     }
 

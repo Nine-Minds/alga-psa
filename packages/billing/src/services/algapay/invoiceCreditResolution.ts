@@ -3,7 +3,7 @@ import { algapayTables, runWithTenant, tenantDb, withTransaction } from '@alga-p
 import logger from '@alga-psa/core/logger';
 import { resolveCreditDrawdownPolicy } from '@alga-psa/shared/billingClients/billingSettings';
 import { computeBalanceDue } from '../../lib/balanceDue';
-import { getAvailableCredit } from '../../lib/creditBalance';
+import { getInvoiceAvailableCredit } from '../../lib/creditBalance';
 import { listOutstandingInvoicePaymentLinks } from '../accountingSync/invoiceTerminalStatusHandlers';
 import { loadEnterprisePaymentsModule } from '../enterprisePaymentsBridge';
 import { getDirectCollectionPin } from '../invoiceCollectionOwner';
@@ -82,21 +82,25 @@ export async function resolveAlgaPayInvoiceCredit(
       creditApplied: Number(invoice.credit_applied ?? 0),
       totalPaid: Number(payment?.total ?? 0),
     });
-    const { credit_actor_user_id: actorUserId, ...heldPayload } = command.payload;
+    const {
+      credit_actor_user_id: actorUserId, credit_finalized_at: finalizedAt, ...heldPayload
+    } = command.payload;
     let appliedAmount = 0;
     if (due > 0) {
       const policy = await resolveCreditDrawdownPolicy(trx, tenant, invoice.client_id);
       if (policy.autoApplyEnabled) {
-        const availableCredit = await getAvailableCredit(
-          trx, tenant, invoice.client_id, invoice.currency_code, invoice.billing_profile_id,
-        );
+        const availableCredit = await getInvoiceAvailableCredit(trx, tenant, invoice.client_id, invoice);
         if (availableCredit > 0) {
           // The dashboard loads the sync factory without needing the credit engine.
           const { applyCreditToInvoiceInternal } = await import('../../actions/creditActions');
           ({ appliedAmount } = await applyCreditToInvoiceInternal(
             tenant, { user_id: actorUserId } as Parameters<typeof applyCreditToInvoiceInternal>[1],
             invoice.client_id, intent.invoiceId, Math.min(due, availableCredit),
-            { systemPolicy: true, automaticResolution: { trx, policy } },
+            {
+              systemPolicy: true,
+              automaticResolution: { trx, policy },
+              refundCreditFinalizedAt: typeof finalizedAt === 'string' ? finalizedAt : undefined,
+            },
           ));
         }
       }
