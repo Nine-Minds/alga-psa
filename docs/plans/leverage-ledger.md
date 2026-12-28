@@ -81,8 +81,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Where (2 sites, marked):** `UserList.tsx`, `RecentJobsDataTable.tsx`.
 - **Gate:** friction (weighs heavy — direct evidence the layer is wrong); fixing the root cause
   above removes the need for the remount hack entirely.
-- **Status:** extracted (2026-12-28), together with `datatable-client-paging`. `ClientsList.tsx` had
-  the same key without a marker; it is gone as well.
+- **Status:** extracting. Gone from the marked sites and from `ClientsList.tsx` (2026-12-28), together
+  with `datatable-client-paging`. The same key, never marked, is still in `ClientsImportDialog.tsx`,
+  `ContactsImportDialog.tsx`, `TicketImportDialog.tsx` and `ActivitiesDataTable.tsx`.
 
 ---
 
