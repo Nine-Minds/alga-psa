@@ -2805,7 +2805,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                 onClick={event => {
                   if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onNavigateAway?.();
                 }}
-                className="rounded px-2 py-1 text-sm font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-4"
+                className="inline-flex h-control items-center rounded px-control-x-sm text-sm font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-4"
               >
                 {t('dashboard.stats.reports', 'Reports')}
               </Link>
@@ -2901,7 +2901,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         />
       )}
       {filterValues.reportScope && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+        <div className="mb-block flex flex-wrap items-center gap-toolbar text-sm">
           <span>{t('dashboard.stats.reportFilter', 'Report filter applied')}</span>
           <Button
             id="clear-ticket-report-filter"

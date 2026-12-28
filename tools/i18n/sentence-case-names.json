@@ -178,6 +178,9 @@
     "Zoom Phone"
   ],
   "keep": {
+    "msp/reports": {
+      "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+    },
     "common": {
       "clients.locations.form.locationNameHelper": ["Warehouse"],
       "clients.locations.form.placeholder.locationName": ["Warehouse"],
@@ -1036,6 +1039,9 @@
   },
   "localizedKeep": {
     "af": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ondersteuningskaartjie"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Pakhuis"],
         "clients.locations.form.placeholder.locationName": ["Pakhuis"],
@@ -1195,6 +1201,9 @@
       }
     },
     "es": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Almacén"],
         "clients.locations.form.placeholder.locationName": ["Almacén"],
@@ -1532,6 +1541,9 @@
       }
     },
     "fr": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+      },
       "common": {
         "emailRecipients.placeholder": ["Entrée"],
         "labels.layout.letter-2x5": ["Lettre"],
@@ -1841,6 +1853,9 @@
       }
     },
     "it": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Magazzino"],
         "clients.locations.form.placeholder.locationName": ["Magazzino"],
@@ -2179,6 +2194,9 @@
       }
     },
     "nl": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ticket"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Magazijn"],
         "clients.locations.form.placeholder.locationName": ["Magazijn"],
@@ -2501,6 +2519,9 @@
       }
     },
     "pl": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Zgłoszenie"]
+      },
       "common": {
         "clients.locations.form.locationNameHelper": ["Magazyn"],
         "clients.locations.form.placeholder.locationName": ["Magazyn"],
@@ -2823,6 +2844,9 @@
       }
     },
     "pt": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Chamado"]
+      },
       "common": {
         "labels.layout.letter-2x5": ["Letter"],
         "labels.layout.letter-full": ["Letter"],
@@ -3199,6 +3223,9 @@
       }
     },
     "sv": {
+      "msp/reports": {
+        "reportsPage.sections.ticketEntriesDrillDown": ["Ärende"]
+      },
       "common": {
         "emailRecipients.placeholder": ["Retur"],
         "pages.mcpAuthorize.consentScope": ["Inställningar"]
