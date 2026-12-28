@@ -21,7 +21,7 @@ import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { resolvePaymentBillingProfileId } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { offSessionEvidence, toCustomerSnapshot } from './stripeImportSnapshot';
 import type { StripeCustomerSnapshot } from './stripeImportClassifier';
-import { buildAutopayPaymentIntentRequest, mapStripeAutopayError } from './stripeAutopayParams';
+import { buildAutopayPaymentIntentRequest, mapStripeAutopayError, StripeAutopayPreparationError } from './stripeAutopayParams';
 import {
   PaymentProvider,
   PaymentProviderCapabilities,
@@ -38,6 +38,13 @@ import {
   ChargeSavedPaymentMethodRequest,
   SavedPaymentMethodChargeResult,
 } from 'server/src/interfaces/payment.interfaces';
+
+/** Stripe rejected the Checkout create request before creating a session. */
+export class StripeCheckoutRejectedError extends Error {
+  constructor(readonly reservationId: string, cause: Error) {
+    super(cause.message, { cause });
+  }
+}
 
 /**
  * Configuration for the Stripe payment provider.
@@ -296,7 +303,10 @@ export class StripePaymentProvider implements PaymentProvider {
 
   async retrieveAttemptPaymentIntent(attemptId: string, intentId?: string | null): Promise<Stripe.PaymentIntent | null | undefined> {
     const stripe = await this.getStripe();
-    if (intentId) return stripe.paymentIntents.retrieve(intentId);
+    if (intentId) {
+      const intent = await stripe.paymentIntents.retrieve(intentId);
+      return intent.metadata?.autopay_attempt_id === attemptId ? intent : null;
+    }
     const result = await stripe.paymentIntents.search({ query: `metadata['autopay_attempt_id']:'${attemptId}'`, limit: 2 });
     if (result.has_more || result.data.length > 1) return undefined;
     return result.data[0] ?? null;
@@ -487,11 +497,6 @@ export class StripePaymentProvider implements PaymentProvider {
     }
   }
 
-  async chargeSavedPaymentMethod(request: ChargeSavedPaymentMethodRequest): Promise<SavedPaymentMethodChargeResult> {
-    const submit = await this.prepareSavedPaymentMethodCharge(request);
-    return submit();
-  }
-
   async prepareSavedPaymentMethodCharge(request: ChargeSavedPaymentMethodRequest): Promise<(replayDeadline?: number) => Promise<SavedPaymentMethodChargeResult>> {
     const stripe = await this.getStripe();
     const charge = buildAutopayPaymentIntentRequest(this.tenantId, request);
@@ -518,6 +523,43 @@ export class StripePaymentProvider implements PaymentProvider {
         throw error;
       }
     };
+  }
+
+  chargeSavedPaymentMethod(request: ChargeSavedPaymentMethodRequest): Promise<SavedPaymentMethodChargeResult>;
+  chargeSavedPaymentMethod(
+    request: ChargeSavedPaymentMethodRequest,
+    verifyAmount: () => Promise<number | null>,
+  ): Promise<SavedPaymentMethodChargeResult | null>;
+  async chargeSavedPaymentMethod(
+    request: ChargeSavedPaymentMethodRequest,
+    verifyAmount?: () => Promise<number | null>,
+  ): Promise<SavedPaymentMethodChargeResult | null> {
+    let stripe: Stripe;
+    let charge: ReturnType<typeof buildAutopayPaymentIntentRequest>;
+    try {
+      stripe = await this.getStripe();
+      // Complete asynchronous provider setup before the final collection check.
+      // A refused amount means the Stripe submission has not started.
+      const amount = verifyAmount ? await verifyAmount() : request.amount;
+      if (amount === null) return null;
+      charge = buildAutopayPaymentIntentRequest(this.tenantId, { ...request, amount });
+    } catch (error) {
+      throw new StripeAutopayPreparationError(error);
+    }
+    try {
+      const intent = await stripe.paymentIntents.create(charge.params, charge.options);
+      return { status: intent.status === 'succeeded' ? 'succeeded' : intent.status === 'processing' ? 'processing' : intent.status === 'requires_action' ? 'requires_action' : 'failed',
+        paymentIntentId: intent.id, failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code,
+        message: intent.last_payment_error?.message };
+    } catch (error) {
+      const stripeError = error as Stripe.errors.StripeError;
+      const rawError = stripeError.raw as any;
+      const code = stripeError.code ?? rawError?.code;
+      const mapped = mapStripeAutopayError({ type: stripeError.type, code, declineCode: rawError?.decline_code, message: stripeError.message,
+        paymentIntentId: stripeError.payment_intent?.id });
+      if (mapped) return mapped;
+      throw error;
+    }
   }
 
   /**
@@ -773,10 +815,76 @@ export class StripePaymentProvider implements PaymentProvider {
   async createPaymentLink(request: CreatePaymentLinkRequest): Promise<PaymentLinkResult> {
     const stripe = await this.getStripe();
     const knex = await getConnection();
-    const params = await this.prepareCheckoutSession(request);
-    const session = await stripe.checkout.sessions.create(params);
-    const customerId = params.customer;
-    const expiresAt = request.expiresAt || new Date(params.expires_at! * 1000);
+
+    // Get or create customer
+    const invoice = await tenantDb(knex, this.tenantId).table('invoices').where({ invoice_id: request.invoiceId }).first();
+    const billingProfileId = request.billingProfileId ?? (invoice as any)?.billing_profile_id;
+    const customerId = await this.getOrCreateCustomer(
+      request.clientId,
+      request.clientEmail,
+      request.clientName,
+      billingProfileId
+    );
+
+    // Calculate expiration (default 24 hours, max 24 hours for Stripe Checkout)
+    const expiresAt = request.expiresAt || new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const expiresAtUnix = Math.floor(expiresAt.getTime() / 1000);
+
+    const reservationId = await request.reserveCheckout?.();
+    const metadata = {
+      ...request.metadata,
+      ...(reservationId ? { payment_link_id: reservationId } : {}),
+      tenant_id: this.tenantId,
+      invoice_id: request.invoiceId,
+      client_id: request.clientId,
+    };
+
+    const idempotencyKey = reservationId ? `checkout:${this.tenantId}:${reservationId}` : undefined;
+    let submissions = 0;
+    const trackSubmission = (event: Stripe.RequestEvent) => {
+      if (event.idempotency_key === idempotencyKey) submissions += 1;
+    };
+    if (idempotencyKey) stripe.on('request', trackSubmission);
+
+    // Create Stripe Checkout Session
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await stripe.checkout.sessions.create({
+        mode: 'payment',
+        customer: customerId,
+        line_items: [
+          {
+            price_data: {
+              currency: request.currency.toLowerCase(),
+              product_data: {
+                name: request.description,
+                description: `Payment for Invoice`,
+              },
+              unit_amount: request.amount, // Already in cents
+            },
+            quantity: 1,
+          },
+        ],
+        metadata,
+        success_url: request.successUrl,
+        cancel_url: request.cancelUrl || request.successUrl.replace('/payment-success', ''),
+        expires_at: expiresAtUnix,
+        payment_intent_data: {
+          metadata,
+        },
+      }, idempotencyKey ? { idempotencyKey, maxNetworkRetries: 0 } : undefined);
+    } catch (error) {
+      // The SDK can retry a closed socket even with maxNetworkRetries: 0.
+      // A rejection after an ambiguous attempt is not proof of non-creation.
+      if (reservationId && submissions === 1 && error instanceof Stripe.errors.StripeInvalidRequestError &&
+          error.statusCode === 400 && error.rawType === 'invalid_request_error' &&
+          error.code !== 'idempotency_key_in_use') {
+        throw new StripeCheckoutRejectedError(reservationId, error);
+      }
+      throw error;
+    } finally {
+      if (idempotencyKey) stripe.off('request', trackSubmission);
+    }
 
     // Store the payment link
     const linkRecord: Partial<IInvoicePaymentLink> = {
@@ -791,25 +899,32 @@ export class StripePaymentProvider implements PaymentProvider {
       expires_at: expiresAt.toISOString(),
       metadata: {
         stripe_customer_id: customerId,
-        payment_intent: session.payment_intent,
+        payment_intent: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id ?? null,
+        collection_guarded: Boolean(reservationId),
       },
     };
 
-    // Check for existing active link and mark it as replaced
-    await tenantDb(knex, this.tenantId).table('invoice_payment_links')
-      .where({
-        tenant: this.tenantId,
-        invoice_id: request.invoiceId,
-        provider_type: 'stripe',
-        status: 'active',
-      })
-      .update({
-        status: 'cancelled',
-        metadata: knex.raw(`metadata || '{"replaced": true}'::jsonb`),
-      });
+    if (reservationId) {
+      const updated = await tenantDb(knex, this.tenantId).table('invoice_payment_links')
+        .where({ invoice_id: request.invoiceId, link_id: reservationId, status: 'checkout_creating' })
+        .update(linkRecord);
+      if (updated !== 1) throw new Error('Unable to associate the Stripe session with its checkout reservation');
+    } else {
+      // Legacy replacement behavior for tenants with the collection guard disabled.
+      await tenantDb(knex, this.tenantId).table('invoice_payment_links')
+        .where({
+          tenant: this.tenantId,
+          invoice_id: request.invoiceId,
+          provider_type: 'stripe',
+          status: 'active',
+        })
+        .update({
+          status: 'cancelled',
+          metadata: knex.raw(`metadata || '{"replaced": true}'::jsonb`),
+        });
 
-    // Insert new link
-    await tenantDb(knex, this.tenantId).table<IInvoicePaymentLink>('invoice_payment_links').insert(linkRecord as any);
+      await tenantDb(knex, this.tenantId).table<IInvoicePaymentLink>('invoice_payment_links').insert(linkRecord as any);
+    }
 
     logger.info('[StripePaymentProvider] Created payment link', {
       tenantId: this.tenantId,
@@ -820,7 +935,7 @@ export class StripePaymentProvider implements PaymentProvider {
     });
 
     return {
-      paymentLinkId: session.id, // Use session ID as link ID
+      paymentLinkId: reservationId ?? session.id,
       externalLinkId: session.id,
       url: session.url!,
       expiresAt,
@@ -894,6 +1009,8 @@ export class StripePaymentProvider implements PaymentProvider {
 
     // Extract data based on event type
     switch (event.type) {
+      case 'checkout.session.async_payment_failed':
+      case 'checkout.session.async_payment_succeeded':
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.mode === 'setup') {
@@ -911,9 +1028,11 @@ export class StripePaymentProvider implements PaymentProvider {
         // The Checkout Session id is always known (unlike payment_intent, which
         // is null until confirmation under apiVersion 2024-12-18.acacia).
         externalLinkId = session.id;
-        paymentIntentId = session.payment_intent as string;
+        paymentIntentId = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
 
-        if (session.payment_status === 'paid') {
+        if (event.type === 'checkout.session.async_payment_failed') {
+          status = 'failed';
+        } else if (session.payment_status === 'paid') {
           status = 'succeeded';
         } else if (session.payment_status === 'unpaid') {
           status = 'pending';
@@ -952,6 +1071,8 @@ export class StripePaymentProvider implements PaymentProvider {
         invoiceId = session.metadata?.invoice_id;
         customerId = session.customer as string;
         externalLinkId = session.id;
+        paymentIntentId = typeof session.payment_intent === 'string'
+          ? session.payment_intent : session.payment_intent?.id;
         status = 'cancelled';
         break;
       }
@@ -963,7 +1084,7 @@ export class StripePaymentProvider implements PaymentProvider {
         amount = charge.amount_refunded;
         currency = charge.currency?.toUpperCase();
         customerId = charge.customer as string;
-        paymentIntentId = charge.payment_intent as string;
+        paymentIntentId = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
         status = charge.refunded ? 'refunded' : 'partially_refunded';
         break;
       }
@@ -1255,12 +1376,14 @@ export class StripePaymentProvider implements PaymentProvider {
       };
       if (typeof session.payment_intent === 'string') return null;
       if (!session.payment_intent) {
+        // Recovery journals incomplete sessions; ordinary status reads refuse them.
+        if (!capture && !verifyClosure && (session.amount_total === null || !session.currency)) return null;
         // Session exists but no payment yet
         return {
           paymentId: session.id,
           status: session.status === 'expired' ? 'cancelled' : 'pending',
           amount: session.amount_total || 0,
-          currency: session.currency?.toUpperCase() || (capture || verifyClosure ? '' : 'USD'),
+          currency: session.currency?.toUpperCase() ?? '',
           createdAt: new Date(session.created * 1000),
           metadata: session.metadata || undefined,
           checkout,

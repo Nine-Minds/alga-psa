@@ -254,13 +254,6 @@
       "agent": "Agent monitorujący: {{value}}",
       "sourceId": "Identyfikator źródłowy: {{value}}"
     },
-    "types": {
-      "workstation": "Stacja robocza",
-      "server": "Serwer",
-      "network_device": "Urządzenie sieciowe",
-      "mobile_device": "Urządzenie mobilne",
-      "printer": "Drukarka"
-    },
     "columns": {
       "select": "wybierz",
       "name": "nazwa",
@@ -1032,13 +1025,6 @@
       "type": "Typ",
       "status": "Status"
     },
-    "assetTypes": {
-      "workstation": "Stacja robocza",
-      "server": "Serwer",
-      "network_device": "Urządzenie sieciowe",
-      "mobile_device": "Urządzenie mobilne",
-      "printer": "Drukarka"
-    },
     "relationshipTypes": {
       "affected": "Dotknięty",
       "related": "Powiązany"
@@ -1293,7 +1279,8 @@
       "taniumCriticality": "Krytyczność Tanium"
     },
     "values": {
-      "never": "Nigdy"
+      "never": "Nigdy",
+      "unknown": "Nieznany"
     },
     "empty": {
       "title": "Najważniejsze elementy RMM",
@@ -1429,10 +1416,14 @@
       "noneScheduled": "Brak zaplanowanych"
     },
     "actions": {
-      "scheduleMaintenance": "Zaplanuj konserwację"
+      "scheduleMaintenance": "Zaplanuj konserwację",
+      "pause": "Wstrzymaj plan konserwacji",
+      "reactivate": "Aktywuj ponownie plan konserwacji"
     },
     "errors": {
-      "deleteFailed": "Nie udało się usunąć harmonogramu konserwacji"
+      "deleteFailed": "Nie udało się usunąć harmonogramu konserwacji",
+      "noOpenOccurrence": "Nie znaleziono otwartego wystąpienia konserwacji dla tego harmonogramu",
+      "completeFailed": "Nie udało się ukończyć konserwacji"
     },
     "table": {
       "scheduleName": "Nazwa harmonogramu",
@@ -1567,6 +1558,11 @@
       "overdue": "{{count}} dn. po terminie",
       "dueToday": "termin dzisiaj",
       "inDays": "za {{count}} dn."
+    },
+    "statuses": {
+      "completed": "Ukończone",
+      "skipped": "Pominięte",
+      "cancelled": "Anulowane"
     },
     "actions": {
       "cancel": "Anuluj",
@@ -1715,7 +1711,13 @@
     "errors": {
       "performedDateRequired": "Wymagana jest data wykonania.",
       "completeFailed": "Nie udało się ukończyć konserwacji."
-    }
+    },
+    "nextDue": "Od tej daty ukończenia następny termin przesuwa się na {{date}}.",
+    "nextDueUnavailable": "Nie można obliczyć następnego terminu na podstawie tej daty ukończenia.",
+    "complete": "Ukończ",
+    "performedDate": "Data wykonania",
+    "checklist": "Lista kontrolna",
+    "notes": "Notatki"
   },
   "relatedAssetsTab": {
     "title": "Powiązane zasoby ({{count}})",
@@ -1867,7 +1869,30 @@
     },
     "activeAlerts": "Aktywne alerty",
     "acknowledge": "Potwierdź",
-    "createTicket": "Utwórz zgłoszenie"
+    "createTicket": "Utwórz zgłoszenie",
+    "loading": "Ładowanie alertów...",
+    "empty": "Brak aktywnych alertów",
+    "acknowledged": "Potwierdzony",
+    "ticketCreated": "Utworzono zgłoszenie",
+    "severities": {
+      "critical": "Krytyczny",
+      "major": "Wysoki",
+      "moderate": "Średni",
+      "minor": "Niski",
+      "none": "Brak"
+    },
+    "activityTypes": {
+      "condition": "Alert warunku",
+      "deviceOffline": "Urządzenie offline",
+      "monitor": "Alert monitora",
+      "dattoAlert": "Alert Datto",
+      "tacticalRmmAlert": "Alert Tactical RMM",
+      "levelAlert": "Alert z Level.io",
+      "endpointOffline": "Punkt końcowy offline",
+      "rebootRequired": "Wymagany restart",
+      "missingCriticalUpdates": "Brakujące aktualizacje krytyczne",
+      "criticalVulnerabilities": "Podatności krytyczne"
+    }
   },
   "actions": {
     "print": "Drukuj",
@@ -1967,7 +1992,8 @@
     "owner": "Właściciel",
     "ownerMsp": "MSP",
     "physicalLocation": "Lokalizacja fizyczna",
-    "inCustody": "W przechowaniu"
+    "inCustody": "W przechowaniu",
+    "diskFree": "{{free}} GB wolne z {{total}} GB"
   },
   "assetTimeline": {
     "title": "Oś czasu",

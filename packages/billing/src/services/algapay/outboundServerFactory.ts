@@ -1,3 +1,4 @@
+import { isAlgaPayFlagEnabled } from './hostedLinkResolver';
 import type { Knex } from 'knex';
 import type { AlgapayInvoiceDelegationRow } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
@@ -42,6 +43,7 @@ export async function createServerAlgaPaySyncEngineWithRegistry(
   return new AlgaPaySyncEngine({
     config,
     recoverInvoiceCredit: options?.recoverInvoiceCredit?.bind(null, knex),
+    isCollectionEnabled: (tenantId) => isAlgaPayFlagEnabled({ tenantId }).catch(() => false),
     store: createKnexAlgaPaySyncStore(knex, undefined, {
       publishInvoiceDocuments: options?.publishInvoiceDocuments,
     }),

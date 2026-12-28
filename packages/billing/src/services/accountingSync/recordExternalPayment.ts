@@ -1,3 +1,5 @@
+import { isAlgaPayFlagEnabled } from '../algapay/hostedLinkResolver';
+import { isAlgaPaySettlementEligibleInvoice } from '../algapay/publishPolicy';
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
@@ -103,6 +105,8 @@ export interface ExternalPaymentInput {
    * callers inside an outer transaction execute them strictly after commit.
    */
   deferPostCommitEffects?: boolean;
+  /** Apply verified offsets under the invoice lock before deriving status and collection amounts. */
+  applyPendingOffsets?: (trx: Knex.Transaction) => Promise<void>;
 }
 
 export interface ExternalPaymentPostCommitEffects {
@@ -143,6 +147,9 @@ type InvoiceRow = {
   total_amount: number;
   credit_applied: number | null;
   currency_code: string | null;
+  finalized_at: Date | string | null;
+  invoice_type: string | null;
+  payment_method: string | null;
 };
 
 export const NON_PAYABLE_INVOICE_STATUSES = ['cancelled', 'draft', 'void'] as const;
@@ -154,7 +161,7 @@ export function isNonPayableInvoiceStatus(status: string | null | undefined): bo
 async function getInvoice(knex: Knex, tenantId: string, invoiceId: string): Promise<InvoiceRow | undefined> {
   return tenantDb(knex, tenantId).table('invoices')
     .where({ invoice_id: invoiceId })
-    .select('invoice_id', 'client_id', 'status', 'total_amount', 'credit_applied', 'currency_code')
+    .select('invoice_id', 'client_id', 'status', 'total_amount', 'credit_applied', 'currency_code', 'finalized_at', 'invoice_type', 'payment_method')
     .first<InvoiceRow | undefined>();
 }
 
@@ -166,12 +173,19 @@ async function sumPayments(trx: Knex, tenantId: string, invoiceId: string): Prom
   return parseInt(String(totalPayments?.total ?? '0'), 10) || 0;
 }
 
-async function applyStatus(trx: Knex, tenantId: string, invoice: InvoiceRow, totalPaid: number): Promise<string> {
+async function applyStatus(
+  trx: Knex,
+  tenantId: string,
+  invoice: InvoiceRow,
+  totalPaid: number,
+  settleFullyCredited = false,
+): Promise<string> {
   const newStatus = deriveInvoiceStatus({
     totalAmount: Number(invoice.total_amount),
     creditApplied: Number(invoice.credit_applied ?? 0),
     totalPaid,
-    currentStatus: invoice.status
+    currentStatus: invoice.status,
+    settleFullyCredited,
   });
   if (newStatus !== invoice.status) {
     await tenantDb(trx, tenantId).table('invoices')
@@ -179,6 +193,22 @@ async function applyStatus(trx: Knex, tenantId: string, invoice: InvoiceRow, tot
       .update({ status: newStatus, updated_at: trx.fn.now() });
   }
   return newStatus;
+}
+
+async function hasAlgaPayDelegation(
+  trx: Knex,
+  tenantId: string,
+  invoiceId: string,
+): Promise<boolean> {
+  try {
+    const row = await tenantDb(trx, tenantId)
+      .table('algapay_invoice_delegations')
+      .where({ invoice_id: invoiceId })
+      .first('delegation_id');
+    return Boolean(row);
+  } catch {
+    return false;
+  }
 }
 
 async function insertTransaction(
@@ -317,7 +347,7 @@ async function restoreCreditDisplacedBySettlement(trx: Knex.Transaction, tenantI
   const creditApplied = Number(invoice.credit_applied ?? 0);
   const excess = Math.min(creditApplied, paid + creditApplied - Number(invoice.total_amount));
   if (excess <= 0) return invoice;
-  await reverseCreditApplicationsForInvoice(trx, tenantId, invoice.invoice_id, null, 'external_settlement', { excess, creditApplied });
+  await reverseCreditApplicationsForInvoice(trx, tenantId, invoice.invoice_id, null, 'external_settlement', false, { excess, creditApplied });
   return { ...invoice, credit_applied: creditApplied - excess };
 }
 
@@ -399,6 +429,7 @@ export async function recordExternalPayment(
       })
       .returning('payment_id');
 
+    await input.applyPendingOffsets?.(trx);
     const paid = await sumPayments(trx, tenantId, input.invoiceId);
     if (input.restoreExcessCredit) {
       effectiveInvoice = await restoreCreditDisplacedBySettlement(trx, tenantId, effectiveInvoice, paid);
@@ -573,6 +604,8 @@ export interface ExternalPaymentReversalInput {
    * callers deduplicate by their own transaction/allocation identity ledger).
    */
   allowMultiplePartialReversals?: boolean;
+  /** Flag decision resolved before opening an event or snapshot transaction. */
+  collectionEnabled?: boolean;
 }
 
 /**
@@ -592,6 +625,8 @@ export async function reverseExternalPayment(
     return { success: false, paymentRecorded: false, error: `Invoice not found: ${input.invoiceId}` };
   }
 
+  const algaPayEnabled = input.collectionEnabled ??
+    (!knex.isTransaction && await isAlgaPayFlagEnabled({ tenantId }).catch(() => false));
   const { paymentId, newStatus, totalPaid, alreadyRecorded, blockedError } = await knex.transaction(async (trx) => {
     const lockedInvoice = await tenantDb(trx, tenantId).table('invoices')
       .where({ invoice_id: input.invoiceId })
@@ -632,6 +667,7 @@ export async function reverseExternalPayment(
     const isAlgaPayOrigin =
       input.skipAlgaPayDelegationGuard === true ||
       input.provider.trim().toLowerCase() === 'algapay';
+    let reversalDelegated = false;
     if (!isAlgaPayOrigin) {
       const currentPaid = await sumPayments(trx, tenantId, input.invoiceId);
       const projectedPaid = currentPaid - Math.abs(input.amount);
@@ -654,6 +690,9 @@ export async function reverseExternalPayment(
           blockedError: reversalGuard.message,
         };
       }
+      reversalDelegated = reversalGuard.delegated === true;
+    } else if (algaPayEnabled) {
+      reversalDelegated = await hasAlgaPayDelegation(trx, tenantId, input.invoiceId);
     }
 
     const rowMetadata =
@@ -682,7 +721,9 @@ export async function reverseExternalPayment(
       .returning('payment_id');
 
     const paid = await sumPayments(trx, tenantId, input.invoiceId);
-    const status = await applyStatus(trx, tenantId, effectiveInvoice, paid);
+    const settleFullyCredited = algaPayEnabled && reversalDelegated &&
+      isAlgaPaySettlementEligibleInvoice(effectiveInvoice);
+    const status = await applyStatus(trx, tenantId, effectiveInvoice, paid, settleFullyCredited);
 
     await insertTransaction(trx, tenantId, {
       clientId: effectiveInvoice.client_id,

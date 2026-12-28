@@ -28,6 +28,7 @@ import {
   getTenantDefaultPaymentTerms,
 } from './clientBillingProfileActions';
 import { getClientTaxRates } from './clientTaxRateActions';
+import { getInvoiceCopyRecipients } from './invoiceCopyRecipientActions';
 
 /**
  * One part of the bundle: either the data, or an error marker. A failed or
@@ -58,6 +59,8 @@ export interface ClientBillingSetupBundle {
   prepaidAlertSettings: PartOf<typeof getPrepaidBalanceAlertSettingsAsync>;
   prepaidContractOverrides: PartOf<typeof getPrepaidReplenishmentContractOverridesAsync>;
   billingCycleAnchor: PartOf<typeof getClientBillingCycleAnchorAsync>;
+  /** The client's own list; each billing profile loads its own. */
+  invoiceCopyRecipients: PartOf<typeof getInvoiceCopyRecipients>;
 }
 
 async function settle<T>(load: () => Promise<T>): Promise<BillingSetupBundlePart<Unwrap<Promise<T>>>> {
@@ -103,6 +106,7 @@ export const getClientBillingSetupBundle = withAuth(async (
     prepaidAlertSettings,
     prepaidContractOverrides,
     billingCycleAnchor,
+    invoiceCopyRecipients,
   ] = await Promise.all([
     settle(() => getTenantDefaultPaymentTerms()),
     settle(() => getClientBillingProfiles(clientId, { includeInactive: true })),
@@ -118,6 +122,7 @@ export const getClientBillingSetupBundle = withAuth(async (
     settle(() => getPrepaidBalanceAlertSettingsAsync(clientId)),
     settle(() => getPrepaidReplenishmentContractOverridesAsync(clientId)),
     settle(() => getClientBillingCycleAnchorAsync(clientId)),
+    settle(() => getInvoiceCopyRecipients({ clientId })),
   ]);
 
   const autopayByProfileId: Record<string, unknown> = {};
@@ -149,5 +154,6 @@ export const getClientBillingSetupBundle = withAuth(async (
     prepaidAlertSettings,
     prepaidContractOverrides,
     billingCycleAnchor,
+    invoiceCopyRecipients,
   };
 });

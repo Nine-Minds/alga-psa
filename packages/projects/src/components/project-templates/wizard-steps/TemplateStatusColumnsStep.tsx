@@ -243,7 +243,7 @@ export function TemplateStatusColumnsStep({
   };
 
   const selectedScopeLabel = selectedPhaseTempId
-    ? data.phases.find((phase) => phase.temp_id === selectedPhaseTempId)?.phase_name || 'Phase'
+    ? data.phases.find((phase) => phase.temp_id === selectedPhaseTempId)?.phase_name || t('tasks.phase', 'Phase')
     : t('templates.statuses.template_defaults');
 
   return (

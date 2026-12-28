@@ -922,7 +922,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                           <span className="font-medium">
                             {working.lines.find(
                               (line) => line.key === diagnostic.line_key,
-                            )?.contract_line_name ?? "Contract line"}
+                            )?.contract_line_name ??
+                              t("contractSimulator.diagnostics.unnamedLine", { defaultValue: "Contract line" })}
                             {": "}
                           </span>
                           {describeBlocking(diagnostic)}

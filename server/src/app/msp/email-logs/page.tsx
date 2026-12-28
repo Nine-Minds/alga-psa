@@ -32,7 +32,7 @@ export default async function EmailLogsPage() {
   return (
     <SystemMonitoringWrapper>
       <div className="space-y-6">
-        <PageHeader title={t('pages.titles.emailLogs')} subtitle="Review outbound email activity and troubleshoot notification delivery." />
+        <PageHeader title={t('pages.titles.emailLogs')} subtitle={t('pages.descriptions.emailLogs', { defaultValue: 'Review outbound email activity and troubleshoot notification delivery.' })} />
 
         <EmailLogsClient initialLogs={initialLogs} initialMetrics={initialMetrics} />
       </div>

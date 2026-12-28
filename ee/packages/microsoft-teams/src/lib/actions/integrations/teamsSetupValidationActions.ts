@@ -2,6 +2,7 @@
 
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { withAuth } from '@alga-psa/auth/withAuth';
+import { describeConditionalAccessBlock, extractAadstsCode } from '../../microsoftTokenErrors';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 
 import { resolveTeamsMicrosoftProviderConfigImpl } from '../../auth/teamsMicrosoftProviderResolution';
@@ -50,7 +51,8 @@ export type TeamsGraphCredentialFailureReason =
   | 'invalid_client_id'
   | 'invalid_microsoft_tenant_id'
   | 'network_error'
-  | 'token_failure';
+  | 'token_failure'
+  | 'conditional_access_blocked';
 
 export type TeamsGraphCredentialValidationResult =
   | { status: 'ok' }
@@ -176,11 +178,6 @@ function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error || 'Unknown error');
 }
 
-function extractAadstsCode(text: string): string | null {
-  const match = /AADSTS\d+/i.exec(text);
-  return match ? match[0].toUpperCase() : null;
-}
-
 // Microsoft rejected credentials we actually hold, so the remedy names the
 // field the admin can edit on this deployment: the environment variable when
 // the deployment supplies one, the Microsoft profile field when it does not.
@@ -242,6 +239,11 @@ function classifyGraphTokenError(error: unknown): { reason: GraphTokenFailureRea
       reason: 'invalid_microsoft_tenant_id',
       message: `Microsoft did not recognize the Microsoft tenant id on the selected Microsoft profile (${code}). Verify the directory (tenant) id.`,
     };
+  }
+
+  const conditionalAccess = describeConditionalAccessBlock(raw);
+  if (conditionalAccess) {
+    return { reason: 'conditional_access_blocked', message: conditionalAccess };
   }
 
   const isTokenEndpointFailure =

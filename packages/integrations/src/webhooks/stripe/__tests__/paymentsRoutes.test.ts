@@ -8,7 +8,10 @@ const SECRETS: Record<string, string> = { [A]: 'whsec_a', [B]: 'whsec_b' };
 const PLATFORM = 'whsec_platform';
 
 const enabled = new Set<string>([A, B]);
-const processWebhookEvent = vi.fn<() => Promise<WebhookProcessingResult>>(async () => ({ success: true, paymentRecorded: false }));
+const processWebhookEvent = vi.fn(async (): Promise<WebhookProcessingResult> => ({
+  success: true,
+  paymentRecorded: false,
+}));
 const createdFor: string[] = [];
 const migrate = vi.fn(async (_t: string) => {});
 
@@ -106,6 +109,37 @@ describe('Stripe payments webhook routes', () => {
       expect(await duplicate.json()).toMatchObject({ received: true, processed: true, paymentRecorded: false });
       expect(await resolved.json()).toMatchObject({ received: true, processed: true });
     });
+  });
+
+  it('a genuinely rejected event still answers processed:false with 200', async () => {
+    processWebhookEvent.mockResolvedValueOnce({
+      success: false,
+      error: 'Cannot accept payment for invoice with status: cancelled',
+    });
+    const res = await legacyPOST(req(body(), SECRETS[A]));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ received: true, processed: false, error: 'Processing failed (logged)' });
+  });
+
+  it.each(['legacy', 'tenant'])('requests redelivery of an unresolved async Checkout failure on the %s route', async (route) => {
+    processWebhookEvent.mockResolvedValueOnce({ success: false, paymentRecorded: false });
+    const request = req(body({ tenant_id: A }, 'checkout.session.async_payment_failed'), SECRETS[A]);
+    const response = route === 'legacy' ? await legacyPOST(request) : await tenantPOST(request, tenantCtx(A));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ received: true, processed: false });
+  });
+
+  it.each([
+    ['legacy', 'checkout.session.expired'],
+    ['tenant', 'checkout.session.expired'],
+    ['legacy', 'charge.refunded'],
+    ['tenant', 'charge.refunded'],
+  ])('requests redelivery for a retryable %s delivery of %s', async (route, type) => {
+    processWebhookEvent.mockResolvedValueOnce({ success: false, retryable: true });
+    const request = req(body({ tenant_id: A }, type), SECRETS[A]);
+    const response = route === 'legacy' ? await legacyPOST(request) : await tenantPOST(request, tenantCtx(A));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ received: true, processed: false });
   });
 
   it('payload tagged B signed with A secret: 200 ignored, nothing dispatched (both routes)', async () => {

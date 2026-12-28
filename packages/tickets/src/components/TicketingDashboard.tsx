@@ -52,17 +52,20 @@ import { TagFilter } from '@alga-psa/ui/components/tags/TagFilter';
 import { WhereTagFilter } from './WhereTagFilter';
 import {
   WHERE_FILTERS,
+  contactGroupChipLabel,
   getSingleClientScope,
   getWhereTagSelection,
   setWhereTagSelection,
   whereFilterChips,
   whereFiltersFor,
+  type WhereContactGroupOption,
   type WhereFilterDescriptor,
   type WhereSelection,
 } from '../lib/ticketWhereFilters';
 import { WhereClientFilter } from './WhereClientFilter';
 import { WhereLocationFilter, locationFilterLabel, type WhereLocationOption } from './WhereLocationFilter';
-import { listTicketFilterLocations } from '../actions/clientLookupActions';
+import { WhereContactGroupFilter } from './WhereContactGroupFilter';
+import { listTicketFilterContactGroups, listTicketFilterLocations } from '../actions/clientLookupActions';
 import type { TagSize } from '@alga-psa/ui/components/tags';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
@@ -282,6 +285,8 @@ interface TicketingDashboardProps {
   initialFilterLocations?: WhereLocationOption[];
   /** The client the server loaded the locations for (null = tenant-wide). */
   initialFilterLocationsClientId?: string | null;
+  /** The contact group filter's options, loaded for the same client as the locations. */
+  initialFilterContactGroups?: WhereContactGroupOption[];
   initialBoardStats?: Record<string, BoardListStats> | null;
   initialBoardIdentities?: BoardIdentity[] | null;
   /** Presentation gate on the save/reset view items; the actions enforce it too. */
@@ -313,21 +318,20 @@ const normalizeTicketListDensityLevel = (value: number): number => {
 // The filter band's padding, gap and control size per density step live with the shared list toolbar
 // (LIST_FILTER_DENSITY_PRESETS); this table keeps the ticket-specific body and row sizing, same index.
 const TICKET_LIST_DENSITY_PRESETS: ReadonlyArray<{
-  bodyPadding: string;
   tableRowDensity: string;
   tagSize: TagSize;
 }> = [
-  { bodyPadding: 'p-2.5', tableRowDensity: '[&>td]:!py-0.5 [&>td]:!text-[11px] [&>td_*]:!text-[11px]', tagSize: 'sm' },
-  { bodyPadding: 'p-3', tableRowDensity: '[&>td]:!py-1 [&>td]:!text-[12px] [&>td_*]:!text-[12px]', tagSize: 'sm' },
-  { bodyPadding: 'p-3', tableRowDensity: '[&>td]:!py-1.5 [&>td]:!text-[12px] [&>td_*]:!text-[12px]', tagSize: 'sm' },
-  { bodyPadding: 'p-3.5', tableRowDensity: '[&>td]:!py-2 [&>td]:!text-[13px] [&>td_*]:!text-[13px]', tagSize: 'sm' },
-  { bodyPadding: 'p-4', tableRowDensity: '[&>td]:!py-2.5 [&>td]:!text-[13px] [&>td_*]:!text-[13px]', tagSize: 'sm' },
-  { bodyPadding: 'p-5', tableRowDensity: '[&>td]:!py-3 [&>td]:!text-[14px] [&>td_*]:!text-[14px]', tagSize: 'md' },
-  { bodyPadding: 'p-5', tableRowDensity: '[&>td]:!py-3.5 [&>td]:!text-[14px] [&>td_*]:!text-[14px]', tagSize: 'md' },
-  { bodyPadding: 'p-6', tableRowDensity: '[&>td]:!py-4 [&>td]:!text-[15px] [&>td_*]:!text-[15px]', tagSize: 'md' },
-  { bodyPadding: 'p-7', tableRowDensity: '[&>td]:!py-5 [&>td]:!text-[15px] [&>td_*]:!text-[15px]', tagSize: 'md' },
-  { bodyPadding: 'p-7', tableRowDensity: '[&>td]:!py-6 [&>td]:!text-[16px] [&>td_*]:!text-[16px]', tagSize: 'md' },
-  { bodyPadding: 'p-8', tableRowDensity: '[&>td]:!py-7 [&>td]:!text-[17px] [&>td_*]:!text-[17px]', tagSize: 'md' },
+  { tableRowDensity: '[&>td]:!py-[max(1px,calc(var(--ui-space-list-row)-10px))] [&>td]:!text-[11px] [&>td_*]:!text-[11px]', tagSize: 'sm' },
+  { tableRowDensity: '[&>td]:!py-[max(2px,calc(var(--ui-space-list-row)-8px))] [&>td]:!text-[12px] [&>td_*]:!text-[12px]', tagSize: 'sm' },
+  { tableRowDensity: '[&>td]:!py-[max(3px,calc(var(--ui-space-list-row)-6px))] [&>td]:!text-[12px] [&>td_*]:!text-[12px]', tagSize: 'sm' },
+  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)-4px)] [&>td]:!text-[13px] [&>td_*]:!text-[13px]', tagSize: 'sm' },
+  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)-2px)] [&>td]:!text-[13px] [&>td_*]:!text-[13px]', tagSize: 'sm' },
+  { tableRowDensity: '[&>td]:!py-list-row [&>td]:!text-[14px] [&>td_*]:!text-[14px]', tagSize: 'md' },
+  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+2px)] [&>td]:!text-[14px] [&>td_*]:!text-[14px]', tagSize: 'md' },
+  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+4px)] [&>td]:!text-[15px] [&>td_*]:!text-[15px]', tagSize: 'md' },
+  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+8px)] [&>td]:!text-[15px] [&>td_*]:!text-[15px]', tagSize: 'md' },
+  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+12px)] [&>td]:!text-[16px] [&>td_*]:!text-[16px]', tagSize: 'md' },
+  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+16px)] [&>td]:!text-[17px] [&>td_*]:!text-[17px]', tagSize: 'md' },
 ];
 
 // Module scope has no hook to read the app locale from, so the printing helpers
@@ -433,6 +437,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   listCallout,
   initialFilterLocations,
   initialFilterLocationsClientId = null,
+  initialFilterContactGroups,
   initialBoardStats,
   initialBoardIdentities,
   initialCanManageViewDefaults,
@@ -716,9 +721,10 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const clientNames = useClientNames(clientRowIds, searchClientsForPicker);
   const scopedClientId = getSingleClientScope(selectedWhere);
 
-  // The filtered client's locations, or every active tenant location grouped by client when no
+  // The filtered client's locations and contact groups, or the tenant's grouped by client when no
   // client narrows the list. Both Location filters share the one list.
   const [whereLocationOptions, setWhereLocationOptions] = useState<WhereLocationOption[]>(initialFilterLocations ?? []);
+  const [whereContactGroupOptions, setWhereContactGroupOptions] = useState<WhereContactGroupOption[]>(initialFilterContactGroups ?? []);
   // The scope the server's options are for, while they are still what state
   // holds. Cleared on the first fetch of our own, so coming back to that scope
   // loads it again rather than showing another client's locations.
@@ -741,12 +747,23 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         console.error('Error loading the ticket location filter options:', error);
         if (!cancelled) setWhereLocationOptions([]);
       }
+      try {
+        const rows = await listTicketFilterContactGroups(scopedClientId);
+        if (!cancelled) setWhereContactGroupOptions(Array.isArray(rows) ? rows : []);
+      } catch (error) {
+        console.error('Error loading the ticket contact group filter options:', error);
+        if (!cancelled) setWhereContactGroupOptions([]);
+      }
     })();
     return () => { cancelled = true; };
   }, [scopedClientId]);
   const whereLocationLabelById = useMemo(
     () => new Map(whereLocationOptions.map((option) => [option.location_id, locationFilterLabel(option)])),
     [whereLocationOptions],
+  );
+  const whereContactGroupLabelById = useMemo(
+    () => new Map(whereContactGroupOptions.map((option) => [option.group_id, contactGroupChipLabel(option)])),
+    [whereContactGroupOptions],
   );
   const [tagsVersion, setTagsVersion] = useState(0); // Used to force re-render when tags are fetched
 
@@ -2541,7 +2558,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
     selectedBoards.forEach((boardId) => {
       const name = boardId === NO_BOARD_VALUE
-        ? 'No board'
+        ? t('boardPicker.noBoard', 'No board')
         : boards.find((b) => b.board_id === boardId)?.board_name ?? boardLabel;
       chips.push({
         key: `board:${boardId}`,
@@ -2676,6 +2693,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           // to the descriptor's "Unknown client" label.
           return clientNames.clients[valueId]?.client_name ?? (clientNames.unresolved.has(valueId) ? undefined : '…');
         }
+        if ('contactGroups' in descriptor.options) return whereContactGroupLabelById.get(valueId);
         return whereLocationLabelById.get(valueId);
       },
       (descriptor) => t(descriptor.labelKey, descriptor.defaultLabel),
@@ -2693,7 +2711,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       ...chip,
       removeLabel: t('filters.removeFilterChip', 'Remove filter: {{label}}', { label: chip.label }),
     }));
-  }, [selectedBoards, excludedBoards, boards, selectedContact, contactOptions, selectedAssignees, initialUsers, selectedTeams, teams, includeUnassigned, selectedStatus, statusOptions, selectedResponseState, selectedPriority, priorityOptions, selectedDueDateFilter, dueDateFilterValue, allowSlaStatusFilter, selectedSlaStatus, selectedCategories, excludedCategories, categories, selectedTags, selectedWhere, whereTagDefinitions, whereLocationLabelById, clientNames, handleWhereChange, handleBoardSelect, handleContactSelect, handleCategorySelect, onFilterChange, t]);
+  }, [selectedBoards, excludedBoards, boards, selectedContact, contactOptions, selectedAssignees, initialUsers, selectedTeams, teams, includeUnassigned, selectedStatus, statusOptions, selectedResponseState, selectedPriority, priorityOptions, selectedDueDateFilter, dueDateFilterValue, allowSlaStatusFilter, selectedSlaStatus, selectedCategories, excludedCategories, categories, selectedTags, selectedWhere, whereTagDefinitions, whereLocationLabelById, whereContactGroupLabelById, clientNames, handleWhereChange, handleBoardSelect, handleContactSelect, handleCategorySelect, onFilterChange, t]);
 
   // One control per `where` descriptor row; the row's options source picks the control, and its
   // placement picks the toolbar row. Every change goes through handleWhereChange.
@@ -2725,6 +2743,19 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           onFilterStateChange={handleClientFilterStateChange}
           clientTypeFilter={clientTypeFilter}
           onClientTypeFilterChange={handleClientTypeFilterChange}
+        />
+      );
+    }
+    if ('contactGroups' in descriptor.options) {
+      return (
+        <WhereContactGroupFilter
+          key={descriptor.path}
+          id={`${id}-where-contact-group`}
+          label={t(descriptor.labelKey, descriptor.defaultLabel)}
+          options={whereContactGroupOptions}
+          selection={selection}
+          onChange={onChange}
+          unknownLabel={t(descriptor.unknownValue!.labelKey, descriptor.unknownValue!.defaultLabel)}
         />
       );
     }
@@ -2858,7 +2889,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         )}
         <ListToolbarSurface density={densityClasses}>
           <ReflectionContainer id={`${id}-filters`} label="Ticket DashboardFilters">
-            <div className={`space-y-3`}>
+            <div className="space-y-head">
               {/* Candidate #1: always-visible search + Filters toggle + density */}
               <ListToolbarRow>
                 <ListToolbarSearchInput
@@ -2884,7 +2915,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                     variant={smartSearch.active ? 'soft' : 'outline'}
                     onClick={() => runSmartSearch(searchQuery)}
                     disabled={searchQuery.trim().length === 0}
-                    className="shrink-0 flex items-center gap-1.5 h-[38px]"
+                    className="shrink-0 flex items-center gap-1.5"
                     title={t('smartSearch.runTitle', 'Score the filtered tickets against this query')}
                   >
                     <Sparkles className="h-4 w-4" />
@@ -3155,7 +3186,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           </ReflectionContainer>
         </ListToolbarSurface>
 
-        <div className={densityClasses.bodyPadding}>
+        <div className={`${densityClasses.filterPadding} pt-0`}>
         {/* The smart search panel owns its run: an ordinary-list refresh (a chip
             change, pagination, or a background fetch) must not unmount it, or it
             would restart its stream over whatever scope it remounts with. Only

@@ -7,14 +7,12 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 import { rankSourcesForTarget, type AutoMappingSource, type AutoMappingTarget, type RankedSource } from './autoMappingSuggestions';
 import { WorkflowFieldPicker, stripOptionDecorations, type WorkflowPickableField } from './WorkflowFieldPicker';
-import { humanizeWorkflowRecordKind, takesAnArticle } from '../workflowFieldNames';
+import { humanizeWorkflowRecordKind, takesAnArticle, workflowRecordKindLabel } from '../workflowFieldNames';
 
 export const CHOOSER_FIXED_VALUE = '__workflow-value-source:fixed';
 export const CHOOSER_EXPRESSION_VALUE = '__workflow-value-source:expression';
 
 export type WorkflowValueSourceMode = 'fixed' | 'reference' | 'expression';
-
-const humanizeKind = humanizeWorkflowRecordKind;
 
 /**
  * The one control that says where an input's value comes from, and so which editor shows below it:
@@ -76,9 +74,9 @@ export const WorkflowValueSourceChooser: React.FC<{
         case 1:
           // "Also a contact": the field holds the same kind of record this input asks for.
           return pickerKind
-            ? takesAnArticle(humanizeKind(pickerKind))
-              ? t('valueSourceChooser.tierSameKindAn', { defaultValue: 'Also an {{kind}}', kind: humanizeKind(pickerKind) })
-              : t('valueSourceChooser.tierSameKindA', { defaultValue: 'Also a {{kind}}', kind: humanizeKind(pickerKind) })
+            ? takesAnArticle(humanizeWorkflowRecordKind(pickerKind))
+              ? t('valueSourceChooser.tierSameKindAn', { defaultValue: 'Also an {{kind}}', kind: workflowRecordKindLabel(pickerKind, t) })
+              : t('valueSourceChooser.tierSameKindA', { defaultValue: 'Also a {{kind}}', kind: workflowRecordKindLabel(pickerKind, t) })
             : t('valueSourceChooser.tierSameKind', { defaultValue: 'Same kind of record' });
         case 4:
           return t('valueSourceChooser.tierActor', { defaultValue: 'Who did it, not the record itself' });
@@ -98,12 +96,12 @@ export const WorkflowValueSourceChooser: React.FC<{
   const leadingOptions = useMemo<SearchableSelectOption[]>(() => [{
     value: CHOOSER_FIXED_VALUE,
     label: pickerKind
-      ? t('valueSourceChooser.chooseSpecific', { defaultValue: 'Choose a specific {{entity}}…', entity: humanizeKind(pickerKind) })
+      ? t('valueSourceChooser.chooseSpecific', { defaultValue: 'Choose a specific {{entity}}…', entity: workflowRecordKindLabel(pickerKind, t) })
       : isPlainText
         ? t('valueSourceChooser.typeText', { defaultValue: 'Type text (insert fields as you go)…' })
         : t('valueSourceChooser.enterValue', { defaultValue: 'Enter a fixed value…' }),
     triggerLabel: pickerKind
-      ? t('valueSourceChooser.currentSpecific', { defaultValue: 'A specific {{entity}}', entity: humanizeKind(pickerKind) })
+      ? t('valueSourceChooser.currentSpecific', { defaultValue: 'A specific {{entity}}', entity: workflowRecordKindLabel(pickerKind, t) })
       : isPlainText
         ? t('valueSourceChooser.currentText', { defaultValue: 'Text' })
         : t('valueSourceChooser.currentFixed', { defaultValue: 'Fixed value' }),

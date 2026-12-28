@@ -72,7 +72,9 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
         void getNextContractServiceBoundary(contractLineId).then(result => {
           if (typeof result === 'string') setEffectiveBoundary(result);
           else if (result) setError(getErrorMessage(result));
-        }).catch(err => setError(err instanceof Error ? err.message : 'Could not load the effective boundary.'))
+        }).catch(err => setError(err instanceof Error ? err.message : t('contractOverview.legacyTransition.errors.boundaryLoadFailed', {
+          defaultValue: 'Could not load the effective boundary.',
+        })))
           .finally(() => setBoundaryLoading(false));
       }
     }

@@ -405,7 +405,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
             <div className="flex items-center gap-2">
               <span>{item.description}</span>
               {item.service_item_kind === 'product' ? (
-                <Badge variant="secondary">Product</Badge>
+                <Badge variant="secondary">{t('invoice.productBadge', { defaultValue: 'Product' })}</Badge>
               ) : null}
               {item.billing_timing ? (
                 <Badge variant="outline">
@@ -747,7 +747,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
     <div className="flex justify-end space-x-2">
       <Button id="close-invoice-dialog-button" variant="outline" onClick={onClose}>
         <X className="mr-2 h-4 w-4" />
-        Close
+        {tCommon('actions.close', { defaultValue: 'Close' })}
       </Button>
       <Button
         id="email-invoice-button"
@@ -756,7 +756,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
         onClick={handleSendEmail}
       >
         <Mail className="mr-2 h-4 w-4" />
-        {isSendingEmail ? 'Sending...' : 'Send email'}
+        {isSendingEmail ? t('invoice.sending', { defaultValue: 'Sending...' }) : t('invoice.sendEmailShort', { defaultValue: 'Send email' })}
       </Button>
       <Button
         id="download-invoice-button"
@@ -764,7 +764,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
         onClick={handleDownloadPdf}
       >
         <Download className="mr-2 h-4 w-4" />
-        {isDownloading ? 'Preparing...' : 'Download'}
+        {isDownloading ? t('invoice.preparing', { defaultValue: 'Preparing...' }) : tCommon('actions.download', { defaultValue: 'Download' })}
       </Button>
     </div>
   );

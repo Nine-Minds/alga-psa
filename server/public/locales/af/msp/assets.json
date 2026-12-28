@@ -254,13 +254,6 @@
       "agent": "Agent: {{value}}",
       "sourceId": "Bron-ID: {{value}}"
     },
-    "types": {
-      "workstation": "Werkstasie",
-      "server": "Bediener",
-      "network_device": "Netwerktoestel",
-      "mobile_device": "Mobiele toestel",
-      "printer": "Drukker"
-    },
     "columns": {
       "select": "kies",
       "name": "naam",
@@ -1032,13 +1025,6 @@
       "type": "Tipe",
       "status": "Status"
     },
-    "assetTypes": {
-      "workstation": "Werkstasie",
-      "server": "Bediener",
-      "network_device": "Netwerktoestel",
-      "mobile_device": "Mobiele toestel",
-      "printer": "Drukker"
-    },
     "relationshipTypes": {
       "affected": "Geraak",
       "related": "Verwant"
@@ -1293,7 +1279,8 @@
       "taniumCriticality": "Belangrikheid volgens Tanium"
     },
     "values": {
-      "never": "Nooit"
+      "never": "Nooit",
+      "unknown": "Onbekend"
     },
     "empty": {
       "title": "RMM-kernaanwysers",
@@ -1429,10 +1416,14 @@
       "noneScheduled": "Niks geskeduleer nie"
     },
     "actions": {
-      "scheduleMaintenance": "Skeduleer onderhoud"
+      "scheduleMaintenance": "Skeduleer onderhoud",
+      "pause": "Onderbreek onderhoudsplan",
+      "reactivate": "Heraktiveer onderhoudsplan"
     },
     "errors": {
-      "deleteFailed": "Die onderhoudskedule kon nie geskrap word nie."
+      "deleteFailed": "Die onderhoudskedule kon nie geskrap word nie.",
+      "noOpenOccurrence": "Geen oop onderhoudsbeurt vir hierdie skedule gevind nie.",
+      "completeFailed": "Die onderhoud kon nie voltooi word nie."
     },
     "table": {
       "scheduleName": "Skedulenaam",
@@ -1567,6 +1558,11 @@
       "overdue": "{{count}} d agterstallig",
       "dueToday": "sperdatum vandag",
       "inDays": "oor {{count}} d"
+    },
+    "statuses": {
+      "completed": "Voltooi",
+      "skipped": "Oorgeslaan",
+      "cancelled": "Gekanselleer"
     },
     "actions": {
       "cancel": "Kanselleer",
@@ -1713,7 +1709,13 @@
     "errors": {
       "performedDateRequired": "Die datum waarop die onderhoud uitgevoer is, word vereis.",
       "completeFailed": "Die onderhoud kon nie voltooi word nie."
-    }
+    },
+    "nextDue": "Die volgende sperdatum skuif vanaf hierdie voltooiingsdatum na {{date}}.",
+    "nextDueUnavailable": "Die volgende sperdatum kan nie vanaf hierdie voltooiingsdatum bereken word nie.",
+    "complete": "Voltooi",
+    "performedDate": "Datum uitgevoer",
+    "checklist": "Kontrolelys",
+    "notes": "Notas"
   },
   "relatedAssetsTab": {
     "title": "Verwante bates ({{count}})",
@@ -1865,7 +1867,30 @@
     },
     "activeAlerts": "Aktiewe waarskuwings",
     "acknowledge": "Erken ontvangs",
-    "createTicket": "Skep ondersteuningskaartjie"
+    "createTicket": "Skep ondersteuningskaartjie",
+    "loading": "Laai tans waarskuwings…",
+    "empty": "Geen aktiewe waarskuwings nie",
+    "acknowledged": "Erken",
+    "ticketCreated": "Ondersteuningskaartjie geskep",
+    "severities": {
+      "critical": "Kritiek",
+      "major": "Ernstig",
+      "moderate": "Matig",
+      "minor": "Gering",
+      "none": "Geen"
+    },
+    "activityTypes": {
+      "condition": "Toestandwaarskuwing",
+      "deviceOffline": "Toestel vanlyn",
+      "monitor": "Monitorwaarskuwing",
+      "dattoAlert": "Datto-waarskuwing",
+      "tacticalRmmAlert": "Tactical RMM-waarskuwing",
+      "levelAlert": "Waarskuwing van Level.io",
+      "endpointOffline": "Eindpunt vanlyn",
+      "rebootRequired": "Herbegin vereis",
+      "missingCriticalUpdates": "Kritieke bywerkings ontbreek",
+      "criticalVulnerabilities": "Kritieke kwesbaarhede"
+    }
   },
   "actions": {
     "print": "Druk",
@@ -1965,7 +1990,8 @@
     "owner": "Eienaar",
     "ownerMsp": "MSP",
     "physicalLocation": "Fisiese ligging",
-    "inCustody": "In bewaring"
+    "inCustody": "In bewaring",
+    "diskFree": "{{free}} GB van {{total}} GB beskikbaar"
   },
   "assetTimeline": {
     "title": "Tydlyn",

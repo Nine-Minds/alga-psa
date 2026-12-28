@@ -4,6 +4,7 @@ import { isSupportedContractCadenceFrequency } from "@alga-psa/shared/billingCli
 
 import React, { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { Badge } from "@alga-psa/ui/components/Badge";
 import { Button } from "@alga-psa/ui/components/Button";
 import { DatePicker } from "@alga-psa/ui/components/DatePicker";
 import { UnitOfMeasureInput } from "@alga-psa/ui/components/UnitOfMeasureInput";
@@ -513,6 +514,15 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
           const pristine = pristineLines.find(
             (candidate) => candidate.key === line.key,
           );
+          const inactiveBadge = line.is_active === false && (
+            <Badge
+              variant="default-muted"
+              className="shrink-0 text-xs"
+              data-testid={`scenario-line-inactive-${line.key}`}
+            >
+              {t("contractLines.inactive", { defaultValue: "Inactive" })}
+            </Badge>
+          );
           return (
             <div
               key={line.key}
@@ -576,6 +586,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       })}
                     </span>
                   </span>
+                  {inactiveBadge}
                   <span className="shrink-0 text-[11px] font-medium text-[rgb(var(--color-primary-600))]">
                     {t("contractSimulator.scenario.editDetails", {
                       defaultValue: "Edit rules",
@@ -615,6 +626,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       }
                       className={`${fieldClass} min-w-0 flex-1 font-semibold`}
                     />
+                    {inactiveBadge}
                     {modified && (
                       <span
                         className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--color-primary-500))]"
@@ -1414,8 +1426,12 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             {config.tiers.map((tier, tierIndex) => (
                               <div key={tierIndex}>
                                 <div className="mb-0.5 grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
-                                  <span>Minimum</span>
-                                  <span>Maximum</span>
+                                  <span>{t("contractSimulator.scenario.columns.minimum", {
+                                    defaultValue: "Minimum",
+                                  })}</span>
+                                  <span>{t("contractSimulator.scenario.columns.maximum", {
+                                    defaultValue: "Maximum",
+                                  })}</span>
                                   <span>{t("contractSimulator.scenario.columns.rate", { defaultValue: "Rate" })}</span>
                                   <span className="w-3" />
                                 </div>

@@ -4,7 +4,8 @@
  * Shared and CE-safe. NOT a 'use server' module (every export of one would be a
  * public server action) and it never imports EE code: the direct provider is
  * probed through ./enterprisePaymentsBridge. It never throws; every lookup that
- * fails leaves collection unassigned.
+ * fails leaves collection unassigned, and conflicting collection state refuses a
+ * verified direct charge.
  *
  * PRECEDENCE (first match wins)
  *  1. Ineligible invoice (draft, paid, cancelled, credit note, nothing due,
@@ -29,7 +30,8 @@ import logger from '@alga-psa/core/logger';
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { getConnection, tenantDb, algapayTables, type AlgapayDelegationCoordinationStateJson, type DirectAutopayEnrollmentBinding } from '@alga-psa/db';
 import { isEnterpriseBuild, loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
-import { isAlgaPayPaymentPending } from './algapay/hostedLinkResolver';
+import { eeTableExists, hasUnreconciledStripeRefund, hasUnresolvedDirectCollection } from './directCollectionState';
+import { computeVerifiedAlgaPayBalance, isAlgaPayPaymentPending, verifyDirectDelegatedCollection } from './algapay/hostedLinkResolver';
 import { listOutstandingInvoicePaymentLinks } from './accountingSync/invoiceTerminalStatusHandlers';
 
 export type InvoiceCollectionOwner = 'offline' | 'direct' | 'algapay' | 'none';
@@ -56,7 +58,10 @@ export interface InvoiceCollectionOwnerResolution {
     | 'direct-provider'
     | 'direct-assumed'
     | 'no-provider'
-    | 'provider-error';
+    | 'provider-error'
+    | 'algapay-collection-conflict';
+  /** Present when direct collection was verified against a delegation. */
+  verifiedBalanceDue?: number;
   /** The EE payment service, present only when the provider was probed and the owner is `direct`. */
   paymentService?: any;
   /** Set (owner `none`) when a lookup or provider probe fails. */
@@ -78,7 +83,8 @@ export interface CollectionOwnerDeps {
     tenantId: string, invoiceId: string, knex?: unknown,
   ): Promise<'held' | 'algapay' | 'legacy' | 'resolved-withdrawn' | 'collection-pending-after-credit' | DirectCreditRelease | undefined>;
   /** Is a direct attempt/session already outstanding for this invoice? */
-  hasOutstandingDirect(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
+  /** `activeLinksOnly` ignores unfinished Checkout claims, counting only reusable links. */
+  hasOutstandingDirect(tenantId: string, invoiceId: string, knex?: unknown, activeLinksOnly?: boolean): Promise<boolean>;
   /** Does an enabled direct auto-pay mandate (billing_profile_autopay) exist for the invoice's profile? */
   hasDirectMandate(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
   /** Does an active AlgaPay profile autopay authorization exist for the invoice's profile? */
@@ -106,6 +112,18 @@ export interface ResolveInvoiceCollectionOwnerInput {
   skipProviderProbe?: boolean;
   /** Optional connection (e.g. the finalize knex). Falls back to the shared connection. */
   knex?: unknown;
+  /**
+   * The AlgaPay-flag verification: verify collectible state before a direct
+   * charge, hold replaced Checkout links and check the current ledger balance.
+   * Ownership read errors refuse collection whether or not this is set.
+   */
+  failClosedOnDirectLookupError?: boolean;
+  /** Verify a direct Checkout against delegated and outstanding state, including during rollback. */
+  verifyDelegatedCheckout?: boolean;
+  /** Allow the payment entry point to reconcile a direct Checkout before creating another one. */
+  allowDirectCheckoutRecovery?: boolean;
+  /** Verify a direct saved-card charge. An executing attempt may exclude itself. */
+  directAutopay?: { attemptId?: string };
   deps?: Partial<CollectionOwnerDeps>;
 }
 
@@ -131,25 +149,6 @@ function isMissingRelationError(error: unknown, expectedTable?: string): boolean
     : undefined;
   if (expectedTable) return relation === expectedTable || relation === `public.${expectedTable}`;
   return code === '42P01' || Boolean(relation);
-}
-
-/**
- * Checks whether an EE-only table exists on `conn` via `to_regclass` before querying it.
- *
- * Inside an active PostgreSQL `Knex.Transaction`, querying a missing EE table puts the
- * transaction into `25P02` (aborted) even if JS catches `42P01`. Checking `to_regclass`
- * avoids aborting CE transactions while keeping unit-test stubs without `.raw` working.
- */
-async function eeTableExists(conn: any, tableName: string): Promise<boolean> {
-  if (!conn || typeof conn.raw !== 'function') {
-    return true;
-  }
-  const result = await conn.raw(
-    'SELECT to_regclass(?) IS NOT NULL AS exists',
-    [`public.${tableName}`],
-  );
-  const row = result?.rows?.[0] ?? (Array.isArray(result) ? result[0] : null);
-  return Boolean(row?.exists);
 }
 
 async function findDirectMandate(
@@ -231,7 +230,7 @@ const defaultDeps: CollectionOwnerDeps = {
     }
     return 'legacy';
   },
-  async hasOutstandingDirect(tenantId, invoiceId, knex) {
+  async hasOutstandingDirect(tenantId, invoiceId, knex, activeLinksOnly) {
     const conn = await connectionFor(knex);
     const db = tenantDb(conn, tenantId);
     if (await eeTableExists(conn, 'invoice_autopay_attempts')) {
@@ -245,7 +244,9 @@ const defaultDeps: CollectionOwnerDeps = {
     }
     if (await eeTableExists(conn, 'invoice_payment_links')) {
       try {
-        const link = await listOutstandingInvoicePaymentLinks(conn, tenantId, invoiceId).first('link.link_id');
+        const link = activeLinksOnly
+          ? await db.table('invoice_payment_links').where({ invoice_id: invoiceId, status: 'active' }).first('link_id')
+          : await listOutstandingInvoicePaymentLinks(conn, tenantId, invoiceId).first('link.link_id');
         if (link) return true;
       } catch (error) {
         if (!isMissingRelationError(error, 'invoice_payment_links')) throw error;
@@ -325,6 +326,24 @@ async function probeDirectProvider(
   }
 }
 
+/** Under verification, a stale invoice row must not admit a settled or void invoice. */
+async function currentBalanceRefusal(
+  tenantId: string, invoice?: CollectionOwnerInvoiceFields | null, knex?: unknown,
+): Promise<InvoiceCollectionOwnerResolution | undefined> {
+  if (!invoice) return undefined;
+  const conn = await connectionFor(knex);
+  const payments = await tenantDb(conn, tenantId).table('invoice_payments')
+    .where({ invoice_id: invoice.invoice_id }).sum('amount as total').first();
+  const balance = computeVerifiedAlgaPayBalance({
+    total_amount: invoice.total_amount,
+    credit_applied: invoice.credit_applied,
+  }, payments?.total);
+  if (balance === null || invoice.status?.toLowerCase() === 'void') {
+    return { owner: 'none', reason: 'algapay-collection-conflict' };
+  }
+  return balance <= 0 ? { owner: 'none', reason: 'not-eligible' } : undefined;
+}
+
 export async function resolveInvoiceCollectionOwner(
   input: ResolveInvoiceCollectionOwnerInput,
 ): Promise<InvoiceCollectionOwnerResolution> {
@@ -348,20 +367,65 @@ export async function resolveInvoiceCollectionOwner(
       }
       return { owner: 'algapay', reason: 'delegated', initialCreditResolved: true };
     }
-    if (typeof delegation === 'object') {
+    const failClosed = input.failClosedOnDirectLookupError === true;
+    const guardDirect = (failClosed || input.verifyDelegatedCheckout === true) && (!autopay || !!input.directAutopay);
+    const unresolvedDirect = async (options: Parameters<typeof hasUnresolvedDirectCollection>[3]) =>
+      hasUnresolvedDirectCollection(await connectionFor(knex), tenantId, invoiceId, {
+        ownAttemptId: input.directAutopay?.attemptId, ...options,
+      });
+    if (delegation) {
+      const history = delegation === 'legacy' ? {} : { initialCreditResolved: true as const };
+      const conflict = { owner: 'none' as const, reason: 'algapay-collection-conflict' as const, ...history };
+      if (failClosed && autopay && !input.directAutopay &&
+          await hasUnreconciledStripeRefund(await connectionFor(knex), tenantId, invoiceId)) {
+        return conflict;
+      }
+      const delegatedRecovery = input.allowDirectCheckoutRecovery;
+      if (typeof delegation === 'object') {
+        // Recovery withdrew the delegation, so verify it as a direct invoice.
+        if (guardDirect && await unresolvedDirect({ allowDirectCheckoutRecovery: delegatedRecovery })) return conflict;
+        const settled = failClosed && !autopay && await currentBalanceRefusal(tenantId, invoice, knex);
+        if (settled) return { ...settled, ...history };
+        const result = autopay || input.skipProviderProbe
+          ? { owner: 'direct' as const, reason: 'pinned-direct' as const }
+          : await probeDirectProvider(deps, tenantId, 'pinned-direct');
+        return { ...result, creditRelease: delegation, ...history };
+      }
+      const legacy = delegation === 'legacy' || delegation === 'resolved-withdrawn';
+      // Without credit-recovery history an unfinished claim moves a delegated
+      // invoice to direct collection only for callers that verify it strictly.
+      let outstanding = await deps.hasOutstandingDirect(tenantId, invoiceId, knex);
+      if (outstanding && delegation === 'legacy' && !failClosed) {
+        outstanding = await deps.hasOutstandingDirect(tenantId, invoiceId, knex, true);
+      }
+      const pinnedDirect = outstanding
+        || (legacy && await deps.hasDirectMandate(tenantId, invoiceId, knex));
+      if (!pinnedDirect) return { owner: 'algapay', reason: 'delegated', ...history };
+      let verified: { verifiedBalanceDue?: number } = {};
+      if (guardDirect) {
+        if (delegation === 'resolved-withdrawn') {
+          if (await unresolvedDirect({ allowDirectCheckoutRecovery: delegatedRecovery })) return conflict;
+          const settled = failClosed && !autopay && await currentBalanceRefusal(tenantId, invoice, knex);
+          if (settled) return { ...settled, ...history };
+        } else {
+          const balance = await verifyDirectDelegatedCollection(await connectionFor(knex), tenantId, invoiceId, {
+            ownAttemptId: input.directAutopay?.attemptId,
+            allowDirectCheckoutRecovery: delegatedRecovery,
+          });
+          if (balance === null) return conflict;
+          verified = { verifiedBalanceDue: balance };
+        }
+      }
       const result = autopay || input.skipProviderProbe
         ? { owner: 'direct' as const, reason: 'pinned-direct' as const }
         : await probeDirectProvider(deps, tenantId, 'pinned-direct');
-      return { ...result, creditRelease: delegation, initialCreditResolved: true };
+      return { ...result, ...(result.owner === 'direct' ? verified : {}), ...history };
     }
-    if (delegation) {
-      const legacy = delegation === 'legacy' || delegation === 'resolved-withdrawn';
-      const history = delegation === 'legacy' ? {} : { initialCreditResolved: true as const };
-      const pinnedDirect = (await deps.hasOutstandingDirect(tenantId, invoiceId, knex))
-        || (legacy && await deps.hasDirectMandate(tenantId, invoiceId, knex));
-      if (!pinnedDirect) return { owner: 'algapay', reason: 'delegated', ...history };
-      if (autopay || input.skipProviderProbe) return { owner: 'direct', reason: 'pinned-direct', ...history };
-      return { ...await probeDirectProvider(deps, tenantId, 'pinned-direct'), ...history };
+
+    if (guardDirect && await unresolvedDirect({
+      allowDirectCheckoutRecovery: input.allowDirectCheckoutRecovery, includeReplaced: failClosed,
+    })) {
+      return { owner: 'none', reason: 'algapay-collection-conflict' };
     }
 
     if (autopay) {
@@ -375,6 +439,11 @@ export async function resolveInvoiceCollectionOwner(
     }
 
     if (isOfflinePaymentMethod(invoice?.payment_method)) return { owner: 'offline', reason: 'offline-method' };
+
+    if (failClosed) {
+      const settled = await currentBalanceRefusal(tenantId, invoice, knex);
+      if (settled) return settled;
+    }
 
     if (input.skipProviderProbe) return { owner: 'direct', reason: 'direct-assumed' };
 

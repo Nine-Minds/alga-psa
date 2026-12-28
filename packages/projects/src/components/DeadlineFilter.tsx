@@ -27,7 +27,7 @@ interface DeadlineFilterProps {
 export const DeadlineFilter: React.FC<DeadlineFilterProps> = ({
   value,
   onChange,
-  placeholder = 'Filter by deadline',
+  placeholder,
   id = 'deadline-filter'
 }) => {
   const { t } = useTranslation(['features/projects', 'common']);
@@ -63,7 +63,7 @@ export const DeadlineFilter: React.FC<DeadlineFilterProps> = ({
 
   const getDisplayText = () => {
     if (!value || !value.date) {
-      return t('filters.deadline.placeholder', placeholder);
+      return placeholder ?? t('filters.deadline.placeholder', 'Filter by deadline');
     }
     
     const dateStr = format(value.date, 'MM/dd/yyyy');

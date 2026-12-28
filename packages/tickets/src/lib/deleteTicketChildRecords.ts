@@ -31,6 +31,10 @@ export async function deleteTicketChildRecords(
 ): Promise<void> {
   await deleteEntityTags(trx, ticketId, 'ticket');
 
+  await tenantScopedTable(trx, 'conversation_message_publications', tenant)
+    .where({ owner_type: 'ticket', owner_id: ticketId })
+    .delete();
+
   // Delete comment reactions before comments (CitusDB doesn't support ON DELETE CASCADE)
   const commentIds = await tenantScopedTable(trx, 'comments', tenant)
     .where({ ticket_id: ticketId })
@@ -57,6 +61,18 @@ export async function deleteTicketChildRecords(
 
   await tenantScopedTable(trx, 'comments', tenant)
     .where({ ticket_id: ticketId })
+    .delete();
+
+  // Named conversations. `conversations` has no foreign key to tickets, so nothing else
+  // removes these rows. Their threads go first: comment_threads -> conversations is
+  // NO ACTION, and the ticket's own cascade would only reach the threads later.
+  // Main-stream threads (conversation_id IS NULL) are left to that cascade.
+  await tenantScopedTable(trx, 'comment_threads', tenant)
+    .where({ ticket_id: ticketId })
+    .whereNotNull('conversation_id')
+    .delete();
+  await tenantScopedTable(trx, 'conversations', tenant)
+    .where({ owner_type: 'ticket', owner_id: ticketId })
     .delete();
 
   await tenantScopedTable(trx, 'ticket_resources', tenant)

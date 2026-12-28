@@ -408,8 +408,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
   };
 
   const stale = boundaryRevision !== null;
-  const isProtected =
-    effective?.protectedLifecycle === 'billed' || effective?.protectedLifecycle === 'locked';
+  const isProtected = Boolean(effective?.periodProtected);
   const currentResolvedRateCents =
     effective?.resolvedUnitRateCents ?? effective?.unitRateCents ?? null;
   // A catalog selection must preview the catalog price for the selected

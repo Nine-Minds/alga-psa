@@ -313,7 +313,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
         }
       })
       .catch((e) => {
-        toast.error(e?.message || 'Failed to update inventory settings');
+        toast.error(e?.message || t('quickAddProduct.inventory.settingsFailed', {
+          defaultValue: 'Failed to update inventory settings',
+        }));
       });
   };
 
@@ -349,7 +351,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           return;
         }
         setInventoryEnabled(true);
-        toast.success('Inventory tracking enabled');
+        toast.success(t('quickAddProduct.inventory.trackingEnabled', { defaultValue: 'Inventory tracking enabled' }));
       } else if (inventoryEnabled) {
         const result = await updateInventorySettings(inventoryServiceId, { track_stock: checked });
         if (isReturnedActionError(result)) {
@@ -359,7 +361,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
         }
       }
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to update inventory tracking');
+      toast.error(e?.message || t('quickAddProduct.inventory.trackingFailed', {
+        defaultValue: 'Failed to update inventory tracking',
+      }));
       setTrackInventory(!checked);
     }
   };
@@ -375,7 +379,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           return;
         }
       } catch (e: any) {
-        toast.error(e?.message || 'Failed to update serialization');
+        toast.error(e?.message || t('quickAddProduct.inventory.serializationFailed', {
+          defaultValue: 'Failed to update serialization',
+        }));
         setInv((prev) => ({ ...prev, is_serialized: !checked }));
       }
     }
@@ -392,7 +398,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           return;
         }
       } catch (e: any) {
-        toast.error(e?.message || 'Failed to update kit flag');
+        toast.error(e?.message || t('quickAddProduct.inventory.kitFailed', {
+          defaultValue: 'Failed to update kit flag',
+        }));
         setInv((prev) => ({ ...prev, is_kit: !checked }));
       }
     }
@@ -613,7 +621,10 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               requestable: inv.requestable,
             });
             if (isReturnedActionError(inventoryResult)) {
-              toast.error(`Product created, but ${getErrorMessage(inventoryResult)}`);
+              toast.error(t('quickAddProduct.inventory.createdWithError', {
+                error: getErrorMessage(inventoryResult),
+                defaultValue: 'Product created, but {{error}}',
+              }));
             } else {
               const createModePatch: Parameters<typeof updateInventorySettings>[1] = {};
               if (inv.kit_pricing_mode !== 'sum') createModePatch.kit_pricing_mode = inv.kit_pricing_mode;
@@ -627,12 +638,18 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               if (Object.keys(createModePatch).length > 0) {
                 const pricingResult = await updateInventorySettings(created.service_id, createModePatch);
                 if (isReturnedActionError(pricingResult)) {
-                  toast.error(`Product created, but ${getErrorMessage(pricingResult)}`);
+                  toast.error(t('quickAddProduct.inventory.createdWithError', {
+                    error: getErrorMessage(pricingResult),
+                    defaultValue: 'Product created, but {{error}}',
+                  }));
                 }
               }
             }
           } catch (invErr: any) {
-            toast.error(`Product created, but ${getErrorMessage(invErr)}`);
+            toast.error(t('quickAddProduct.inventory.createdWithError', {
+              error: getErrorMessage(invErr),
+              defaultValue: 'Product created, but {{error}}',
+            }));
           }
         }
       }
@@ -1360,7 +1377,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                       {vendorOffers.length > 0 && (
                         <div>
                           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                            Vendor offers
+                            {t('quickAddProduct.vendorOffers.title', { defaultValue: 'Vendor offers' })}
                           </label>
                           <div className="space-y-1" id="quick-add-product-vendor-offers">
                             {vendorOffers.map((o) => (
@@ -1379,7 +1396,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                                 </span>
                                 {o.is_preferred && (
                                   <span className="rounded px-1.5 py-0.5 text-xs border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]">
-                                    Preferred
+                                    {t('quickAddProduct.vendorOffers.preferred', { defaultValue: 'Preferred' })}
                                   </span>
                                 )}
                               </div>
@@ -1399,7 +1416,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                             id="quick-add-product-kit-pricing-mode"
                             value={inv.kit_pricing_mode}
                             onChange={(e) => handleKitPricingChange(e.target.value as KitPricingMode)}
-                            className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+                            className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
                           >
                             <option value="sum">
                               {t('quickAddProduct.fields.inventory.kitPricingSum', {

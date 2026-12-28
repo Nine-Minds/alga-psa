@@ -9,7 +9,6 @@ import { AsyncSearchableSelect, type SelectOption } from './AsyncSearchableSelec
 import CustomSelect from './CustomSelect';
 import { Button, buttonVariants } from './Button';
 import ClientAvatar from './ClientAvatar';
-import type { EntityAvatarProps } from './EntityAvatar';
 import { EntityTagBadges } from './EntityChip';
 import { TagFilter } from './tags/TagFilter';
 import { useClientTags } from '../context/ClientTagsContext';
@@ -76,8 +75,6 @@ interface AsyncClientPickerBaseProps {
   modal?: boolean;
   /** Trigger sizes itself to its content instead of filling the row. */
   fitContent?: boolean;
-  /** Avatar size on the trigger. */
-  size?: EntityAvatarProps['size'];
   triggerVariant?: ButtonVariant;
   triggerSize?: ButtonSize;
   triggerButtonClassName?: string;
@@ -229,7 +226,7 @@ function PickerFilters({
 }
 
 // Kept as a component so cached search results follow language changes without refetching.
-function ClientOptionDescription({ client }: { client: PickerClientOption }) {
+export function ClientOptionDescription({ client }: { client: Pick<PickerClientOption, 'client_type' | 'is_inactive'> }) {
   const { t } = useTranslation('msp/clients');
   const type = client.client_type === 'company'
     ? t('clientsPage.clientTypes.company', { defaultValue: 'Company' })
@@ -256,13 +253,12 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
   clientTypeFilter,
   onClientTypeFilterChange,
   disabledClientIds,
-  disabledTooltip = 'Has active contract',
+  disabledTooltip: disabledTooltipProp,
   excludeIds,
   className = '',
-  placeholder = 'Select client',
+  placeholder: placeholderProp,
   modal = true,
   fitContent = false,
-  size = 'sm',
   triggerVariant = 'outline',
   triggerSize,
   triggerButtonClassName = '',
@@ -276,6 +272,8 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
   'data-automation-type': dataAutomationType = 'picker',
 }) => {
   const { t } = useTranslation('common');
+  const disabledTooltip = disabledTooltipProp ?? t('pickers.hasActiveContract', { defaultValue: 'Has active contract' });
+  const placeholder = placeholderProp ?? t('pickers.selectClient', { defaultValue: 'Select client' });
   const contextSearch = useClientPickerSearch();
   const searchClients: ClientPickerSearchFn =
     searchClientsProp ?? contextSearch.searchClients ?? missingSearcher;
@@ -400,7 +398,7 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
             clientId={selected.client_id}
             clientName={selected.client_name}
             logoUrl={selected.logoUrl ?? null}
-            size={size === 'xs' ? 'xs' : 'sm'}
+            size="xs"
           />
         ) : undefined
       }

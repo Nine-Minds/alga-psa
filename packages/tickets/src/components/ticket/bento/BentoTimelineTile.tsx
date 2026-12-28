@@ -52,6 +52,7 @@ import {
 } from '../../../actions/comment-actions/commentReactionActions';
 import { resolveCommentAuthor, type CommentUserAuthor, type CommentContactAuthor } from '../../../lib/commentAuthorResolution';
 import { ticketActivityAttribution } from '../../../lib/ticketActivityAttribution';
+import { contactGroupNotifiedLabel } from '../../../lib/contactGroupNotifiedLabel';
 import type { TicketReactionsBootstrap } from '../../../lib/ticketScreenBootstrap';
 import { filterHiddenNoiseComments } from '../../../lib/commentNoise';
 import { BentoTile, BentoTileEmpty, BentoTileEmptyScope } from '@alga-psa/ui/components/bento/BentoTile';
@@ -210,6 +211,7 @@ const TIMELINE_FIELD_LABELS: Record<string, string> = {
   client: 'client',
   contact_name: 'contact',
   contact: 'contact',
+  contact_group: 'contact group',
   due_date: 'due date',
   response_state: 'response state',
   closed_at: 'closed date',
@@ -268,6 +270,10 @@ export function describeSystemEntry(entry: TicketTimelineEntry, t: Translator): 
   const activity = entry.activity;
   if (!activity) return t('bento.timeline.ticketUpdated', 'Ticket updated');
   const actor = ticketActivityAttribution(activity) || t('bento.timeline.systemActor', 'System');
+
+  if (activity.event_type === 'TICKET_CONTACT_GROUP_NOTIFIED') {
+    return contactGroupNotifiedLabel(activity, (key, { defaultValue, ...options }) => t(key, defaultValue, options));
+  }
 
   // Bundle propagation carries its own outcome in `details`; a bare event label
   // ("bundle status propagated") cannot say whether children were touched.
@@ -1267,7 +1273,7 @@ export function BentoTimelineTile({
         </button>
       }
     >
-      <div ref={headerAnchorRef} id={`${id}-filters`} className="flex flex-wrap items-center gap-1.5 mb-3">
+      <div ref={headerAnchorRef} id={`${id}-filters`} className="flex flex-wrap items-center gap-1.5 mb-tile-head">
         {laneFilters.map((laneFilter) => {
           const count =
             laneFilter.value === 'everything' ? nodes.length : counts[laneFilter.value as Lane];
@@ -1301,7 +1307,7 @@ export function BentoTimelineTile({
           id={`${id}-add-comment-btn`}
           type="button"
           onClick={() => openComposer('top')}
-          className="mb-3 flex w-full cursor-text items-center gap-2 rounded-lg border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 py-2 text-left text-sm text-[rgb(var(--color-text-500))] transition-colors hover:border-[rgb(var(--color-primary-400))] focus:outline-none focus:border-[rgb(var(--color-primary-500))] focus:ring-2 focus:ring-[rgb(var(--color-primary-200))]"
+          className="mb-tile-head flex h-[calc(var(--ui-control-height)+4px)] w-full cursor-text items-center gap-2 rounded-lg border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 text-left text-sm text-[rgb(var(--color-text-500))] transition-colors hover:border-[rgb(var(--color-primary-400))] focus:outline-none focus:border-[rgb(var(--color-primary-500))] focus:ring-2 focus:ring-[rgb(var(--color-primary-200))]"
         >
           <MessageSquarePlus className="h-4 w-4 flex-shrink-0" />
           {contactFirstName
@@ -1377,7 +1383,7 @@ export function BentoTimelineTile({
                       </div>
                     )}
                   </div>
-                  <div className="flex-1 min-w-0 pb-1.5">
+                  <div className="flex-1 min-w-0 pb-fact">
                     {node.lane === 'reply' && node.comment ? (() => {
                       const rootComment = node.comment;
                       const rootId = rootComment.comment_id ?? '';
@@ -1408,7 +1414,7 @@ export function BentoTimelineTile({
       )}
 
       {!readOnly && replyTargetComment && replyingToCommentId && (
-        <div id={`${id}-reply-dock`} className="sticky bottom-2 z-20 pt-3">
+        <div id={`${id}-reply-dock`} className="sticky bottom-2 z-20 pt-tile-head">
           <div className="max-h-[70vh] overflow-y-auto rounded-lg bg-[rgb(var(--color-card))] shadow-lg">
             <p className="px-3 pt-2 text-xs font-medium text-[rgb(var(--color-text-500))]">
               {t('bento.timeline.replyingToComment', 'Replying to {{name}}', {

@@ -11,7 +11,9 @@ import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { Pen, Pencil, Plus, ExternalLink } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useDrawer, useClientDrawer } from '@alga-psa/ui';
+import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import ContactDetailsEdit from './ContactDetailsEdit';
+import { ClientChangeImpactMessage } from './ClientChangeImpactMessage';
 import { useContactUpdatePermission } from './useContactUpdatePermission';
 import { ITag } from '@alga-psa/types';
 import type { IClient } from '@alga-psa/types';
@@ -20,7 +22,7 @@ import InteractionsFeed from '../interactions/InteractionsFeed';
 import { IInteraction } from '@alga-psa/types';
 import { TagManager } from '@alga-psa/tags/components';
 import { getClientById } from '@alga-psa/clients/actions';
-import { updateContact, getContactsByClient } from '@alga-psa/clients/actions';
+import { updateContact, getContactClientChangeImpact, getContactsByClient } from '@alga-psa/clients/actions';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import type { IDocument } from '@alga-psa/types';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
@@ -105,6 +107,11 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
   const [managerName, setManagerName] = useState<string | null>(null);
   const [isEditingClient, setIsEditingClient] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(contact.client_id || null);
+  const [pendingClientChange, setPendingClientChange] = useState<{
+    clientId: string | null;
+    locationCount: number;
+    groupNames: string[];
+  } | null>(null);
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const { openDrawer, goBack } = useDrawer();
@@ -221,10 +228,12 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
     }
 
     if (canonical_type) {
-      return canonical_type.charAt(0).toUpperCase() + canonical_type.slice(1);
+      return t(`contactEmailAddressesEditor.emailTypes.${canonical_type}`, {
+        defaultValue: canonical_type.charAt(0).toUpperCase() + canonical_type.slice(1),
+      });
     }
 
-    return 'Other';
+    return t('contactEmailAddressesEditor.emailTypes.other', { defaultValue: 'Other' });
   };
 
   const handleEditContact = () => {
@@ -348,10 +357,26 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
 
   const handleClientChange = async (clientId: string | null) => {
     if (!canUpdateContact) return;
+    // The save ignores an empty client, so only a move to another client removes anything.
+    if (clientId && clientId !== contact.client_id) {
+      try {
+        const impact = await getContactClientChangeImpact(contact.contact_name_id);
+        if (impact.locationCount > 0 || impact.groups.length > 0) {
+          setPendingClientChange({ clientId, locationCount: impact.locationCount, groupNames: impact.groups.map((group) => group.name) });
+          return;
+        }
+      } catch (impactError) {
+        console.error('Failed to read what a client change removes:', impactError);
+      }
+    }
+    await saveClientChange(clientId);
+  };
+
+  const saveClientChange = async (clientId: string | null) => {
     try {
       setError(null);
       setSelectedClientId(clientId);
-      
+
       const updatedContact = await updateContact({
         ...contact,
         client_id: clientId || ''
@@ -382,6 +407,25 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
         name: contact.full_name
       })}
     >
+      <ConfirmationDialog
+        id={`${id}-client-change-confirm`}
+        isOpen={pendingClientChange !== null}
+        onClose={() => setPendingClientChange(null)}
+        onConfirm={async () => {
+          const pending = pendingClientChange;
+          setPendingClientChange(null);
+          if (pending) await saveClientChange(pending.clientId);
+        }}
+        title={t('contactLocations.clientChange.title', { defaultValue: 'Change client?' })}
+        message={(
+          <ClientChangeImpactMessage
+            locationCount={pendingClientChange?.locationCount ?? 0}
+            groupNames={pendingClientChange?.groupNames ?? []}
+          />
+        )}
+        confirmLabel={t('contactLocations.clientChange.confirm', { defaultValue: 'Change client' })}
+        cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
+      />
       <div className="p-6 bg-[rgb(var(--color-card))] shadow rounded-lg">
         {error && (
           <Alert variant="destructive" className="mb-4">

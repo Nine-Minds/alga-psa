@@ -30,7 +30,8 @@
     "expiration": "Wygaśnięcie",
     "source": "Źródło",
     "actions": "Działania",
-    "validFrom": "Obowiązuje od {{date}}"
+    "validFrom": "Obowiązuje od {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} godz."
   },
   "status": {
     "pending": "Oczekujący",
@@ -131,7 +132,8 @@
     "unknownUser": "System",
     "sourceContract": "Umowa: {{contract}}",
     "remainingValue": "Wartość pozostałych godzin: {{value}}",
-    "validFrom": "Obowiązuje od {{date}}"
+    "validFrom": "Obowiązuje od {{date}}",
+    "hours": "{{hours}} godz."
   },
   "expire": {
     "error": "Nie udało się wygasić pakietu godzin.",

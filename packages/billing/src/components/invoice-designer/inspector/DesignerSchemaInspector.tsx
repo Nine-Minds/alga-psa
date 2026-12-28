@@ -684,7 +684,24 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
   );
   const translateOption = useCallback(
     (panel: DesignerInspectorPanel, field: DesignerInspectorField, optionValue: string, optionLabel: string) =>
-      t(`designer.schema.panels.${panel.id}.fields.${field.id}.options.${optionValue}`, { defaultValue: optionLabel }),
+      // A key cannot end in an empty segment, so the "unset" option is keyed as `default`.
+      t(`designer.schema.panels.${panel.id}.fields.${field.id}.options.${optionValue || 'default'}`, { defaultValue: optionLabel }),
+    [t],
+  );
+  const translateTooltip = useCallback(
+    (panel: DesignerInspectorPanel, field: DesignerInspectorField, optionValue: string, tooltip: string) =>
+      t(`designer.schema.panels.${panel.id}.fields.${field.id}.tooltips.${optionValue}`, { defaultValue: tooltip }),
+    [t],
+  );
+  const translatePlaceholder = useCallback(
+    (panel: DesignerInspectorPanel, field: Extract<DesignerInspectorField, { kind: 'string' | 'textarea' }>) =>
+      field.placeholder && field.placeholderIsText
+        ? t(`designer.schema.panels.${panel.id}.fields.${field.id}.placeholder`, {
+            defaultValue: field.placeholder,
+            // The text block's hint shows the token syntax itself.
+            binding: { path: '{{binding.path}}' },
+          })
+        : field.placeholder,
     [t],
   );
   const setNodeProp = useInvoiceDesignerStore((state) => state.setNodeProp);
@@ -823,7 +840,7 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
           <Input
             id={domId}
             value={valueAsString}
-            placeholder={examplePlaceholder(field.placeholder)}
+            placeholder={examplePlaceholder(translatePlaceholder(panel, field))}
             data-template-insert-target={field.enableExpressionInsert ? field.path : undefined}
             onChange={(event) => applyLive(field.path, event.target.value, normalizeStringLive)}
             onBlur={(event) => {
@@ -848,7 +865,7 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
             id={domId}
             className="w-full border border-slate-300 rounded-md px-2 py-1 text-sm"
             value={valueAsString}
-            placeholder={field.placeholder}
+            placeholder={translatePlaceholder(panel, field)}
             data-template-insert-target={field.enableExpressionInsert ? field.path : undefined}
             onChange={(event) => applyLive(field.path, event.target.value, normalizeStringLive)}
             onBlur={(event) => {
@@ -930,8 +947,9 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
             {field.options.map((option) => {
               const Icon = option.icon;
               const isSelected = option.value === valueAsString;
+              const optionLabel = translateOption(panel, field, option.value, option.label);
               return (
-                <Tooltip key={option.value} content={option.tooltip ?? option.label}>
+                <Tooltip key={option.value} content={option.tooltip ? translateTooltip(panel, field, option.value, option.tooltip) : optionLabel}>
                   <button
                     type="button"
                     onClick={() => setNodeProp(node.id, field.path, option.value, true)}
@@ -942,11 +960,11 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
                         : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
                     ].join(' ')}
                     aria-pressed={isSelected}
-                    aria-label={`${translateFieldLabel(panel, field)}: ${option.label}`}
+                    aria-label={`${translateFieldLabel(panel, field)}: ${optionLabel}`}
                     data-automation-id={`designer-inspector-icon-enum-${field.id}-${option.value}`}
                   >
                     <Icon className="h-4 w-4" aria-hidden />
-                    <span className="text-[10px] leading-none">{translateOption(panel, field, option.value, option.label)}</span>
+                    <span className="text-[10px] leading-none">{optionLabel}</span>
                   </button>
                 </Tooltip>
               );

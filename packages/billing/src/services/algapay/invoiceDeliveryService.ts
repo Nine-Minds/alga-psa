@@ -797,6 +797,7 @@ export async function executeDelegatedInvoiceDelivery(input: {
   isResend?: boolean;
   sendReference?: string;
   runtime?: AlgaPayDeliveryRuntime;
+  verifyCollection?: () => Promise<unknown>;
 }): Promise<ExecuteDelegatedInvoiceDeliveryResult> {
   const effectiveRuntime = input.runtime ?? testRuntimeOverride ?? undefined;
   const clock = effectiveRuntime?.clock ?? (() => new Date());
@@ -865,6 +866,7 @@ export async function executeDelegatedInvoiceDelivery(input: {
         // On a retry of an existing pending record, probe GET first before issuing POST.
         checkRemoteFirst: !prepared.created && !prepared.resent,
         retryOnConfirmedNotFound: true,
+        verifyCollection: input.verifyCollection,
       }),
   );
 

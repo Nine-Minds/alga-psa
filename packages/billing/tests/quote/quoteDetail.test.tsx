@@ -242,6 +242,9 @@ describe('QuoteDetail accepted optional item review state', () => {
     expect(screen.getByText(/ • Phase: Design • Optional$/)).toBeTruthy();
     expect(screen.getByText('Optional onboarding workshop')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Revise' })).toBeTruthy();
+    // Stored codes are shown through their labels.
+    expect(screen.getAllByText('Fixed')).toHaveLength(3);
+    expect(screen.getByText(/ • Recurring \(Monthly\)$/)).toBeTruthy();
   });
 
   it.each(['rejected', 'expired', 'cancelled'] as const)(

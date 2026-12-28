@@ -393,6 +393,17 @@
     },
     "footer": {
       "note": "Alle velden op deze pagina zijn vereist om door te gaan."
+    },
+    "validation": {
+      "email": {
+        "required": "E-mailadres is verplicht",
+        "spacesOnly": "E-mailadres mag niet alleen uit spaties bestaan",
+        "noEmoji": "E-mailadres mag geen emoji's bevatten",
+        "invalid": "Voer een geldig e-mailadres in",
+        "permanentBusiness": "Gebruik een permanent zakelijk e-mailadres",
+        "business": "Voer een geldig zakelijk e-mailadres in",
+        "domain": "Voer een geldig e-maildomein in"
+      }
     }
   },
   "teamMembersStep": {

@@ -4,10 +4,13 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { toast } from 'react-hot-toast';
 import EntityImageUpload from './EntityImageUpload';
 
+const translations = vi.hoisted(() => ({ current: {} as Record<string, string> }));
+
 vi.mock('../lib/i18n/client', () => ({
-  useTranslation: () => ({ t: (_key: string, fallback?: string) => fallback ?? _key }),
+  useTranslation: () => ({ t: (key: string, fallback?: string) => translations.current[key] ?? fallback ?? key }),
 }));
 
 vi.mock('react-hot-toast', () => ({
@@ -363,5 +366,45 @@ describe('EntityImageUpload edit button accessibility and theming', () => {
     });
 
     expect(screen.queryByRole('button', { name: 'Change avatar' })).toBeNull();
+  });
+});
+
+describe('EntityImageUpload success toasts', () => {
+  beforeEach(() => {
+    vi.mocked(toast.success).mockClear();
+    translations.current = {
+      'profile.imageUpload.uploadSuccess': 'Erfolgreich hochgeladen.',
+      'profile.imageUpload.deleteSuccess': 'Erfolgreich gelöscht.',
+    };
+  });
+
+  afterEach(() => {
+    translations.current = {};
+  });
+
+  it('shows the translated text after an upload, not the message of the action', async () => {
+    const uploadAction = vi.fn(async () => ({
+      success: true,
+      message: 'Avatar uploaded successfully.',
+      imageUrl: '/api/documents/view/mark',
+    }));
+    renderUpload('circle', { uploadAction });
+
+    await pickFile(new File(['png'], 'Logo.png', { type: 'image/png' }), { width: 512, height: 512 });
+
+    await waitFor(() => expect(vi.mocked(toast.success).mock.calls).toEqual([['Erfolgreich hochgeladen.']]));
+  });
+
+  it('shows the translated text after a delete, not the message of the action', async () => {
+    const deleteAction = vi.fn(async () => ({ success: true, message: 'user image deleted successfully.' }));
+    renderUpload('circle', { deleteAction });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change logo' }));
+    fireEvent.click(document.querySelector('[data-automation-id="delete-client-image-button"]')!);
+    await act(async () => {
+      fireEvent.click(document.getElementById('delete-client-image-confirmation-dialog-confirm')!);
+    });
+
+    await waitFor(() => expect(vi.mocked(toast.success).mock.calls).toEqual([['Erfolgreich gelöscht.']]));
   });
 });

@@ -1,3 +1,5 @@
+import { hasPendingDirectCheckout, hasUnresolvedDirectCollection } from '@alga-psa/billing/services/directCollectionState';
+import { listUnresolvedStripeCheckoutLinks } from '@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers';
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knex, { type Knex } from 'knex';
@@ -1321,6 +1323,27 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     expect(customers[0].external_reference).toBe(
       deriveAlgaPayCustomerRef(CONFIG, tenant, { clientId, billingProfileId: profileId }),
     );
+  });
+
+  it('S12 settles zero cash only when the existing flag and full publication eligibility allow it', async () => {
+    const tenant = await createTenant(db, 's12 finalization boundary');
+    await connectTenant(tenant, { enabledCapabilities: { card: true } });
+    for (const [flagEnabled, paymentMethod, expectedStatus] of [
+      [false, null, 'sent'],
+      [true, 'check', 'sent'],
+      [true, null, 'paid'],
+    ] as const) {
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, flagEnabled);
+      const { invoiceId } = await seedDraftInvoice(tenant, { totalAmount: 15_000, paymentMethod });
+      await db('invoices').where({ tenant, invoice_id: invoiceId }).update({ credit_applied: 15_000 });
+      await finalizeInvoiceWithKnex(invoiceId, db, tenant, null, {
+        internalValidation: true, skipAutoApply: true,
+      });
+      expect(await db('invoices').where({ tenant, invoice_id: invoiceId }).first())
+        .toMatchObject({ status: expectedStatus });
+      expect(await db('invoice_payments').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+      expect(await db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+    }
   });
 
   it('T002 feature flag off: creates zero delegations/outbox rows and keeps link contexts on pre-S7 behavior', async () => {
@@ -3798,6 +3821,12 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         const row = () => db('invoice_payment_links').where({ tenant, link_id: linkId }).first();
         await row().update({ external_link_id: `creating:${linkId}` });
         const { deliver, events, eventId } = await expirationDelivery(tenant, invoiceId, externalLinkId, null, { linkId, amount });
+        // A claim outside credit recovery closes only against Stripe's own view.
+        const open = openCheckout(tenant, invoiceId, externalLinkId, amount, 'https://checkout.stripe.com/closed');
+        directPayment.linkStatus.mockResolvedValue({ ...open, status: 'cancelled', checkout: {
+          ...open.checkout!, status: 'expired', url: null,
+          metadata: { ...open.checkout!.metadata, payment_link_id: linkId },
+        } });
         const failure = await deliverWithEventWriteFault(deliver, { completion: true });
         expect(await row()).toMatchObject(amount === 45_000
           ? { external_link_id: externalLinkId, status: 'expired' }
@@ -3813,7 +3842,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         expect(replay.status).toBe(200);
         expect(await replay.json()).toMatchObject({ received: true, processed: true, paymentRecorded: false, eventId });
         expect(await events()).toMatchObject([{ processed: true, processing_status: 'completed', processing_error: null }]);
-        expect(directPayment.linkStatus).not.toHaveBeenCalled();
+        if (protectedInvoice) expect(directPayment.linkStatus).not.toHaveBeenCalled();
+        else expect(directPayment.linkStatus).toHaveBeenCalledExactlyOnceWith(externalLinkId);
         await expectNoCollectionEffects(tenant, invoiceId, connection?.remoteConnectionId);
       });
 
@@ -3904,8 +3934,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       directPayment.linkStatus.mockResolvedValue(gross);
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
 
-      expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
-      expect(await service.getActivePaymentLink(invoiceId)).toBeNull();
+      expect(await service.getOrCreatePaymentLink(invoiceId, { verifyCollection: true })).toBeNull();
+      expect(await service.getActivePaymentLink(invoiceId, { verifyCollection: true })).toBeNull();
       const paymentStatus = await service.getInvoicePaymentStatus(invoiceId);
       expect(paymentStatus).toMatchObject({ status: 'pending', paymentId: sessionId });
       expect(paymentStatus).not.toHaveProperty('checkout');
@@ -4133,6 +4163,42 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       }
     });
 
+    it('T022 verifies delegated amount and pending version before reusing a recovered Checkout', async () => {
+      const { tenant, invoiceId, service } = await recoveredCheckoutFixture();
+      const { externalLinkId, link } = await seedCheckout(tenant, invoiceId);
+      const url = 'https://checkout.stripe.com/t022';
+      await db('invoice_payment_links').where({ tenant, external_link_id: externalLinkId })
+        .update({ expires_at: new Date(Date.now() + 60 * 60 * 1000) });
+      const delegation = () => db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId });
+      const recovered = { initial_credit_resolved: true };
+      await delegation().update({
+        state: 'open', remote_request_id: 'pr_t022_recovered', revision: 1,
+        authority_expires_at: new Date(Date.now() + 60 * 60 * 1000),
+        effective_amount_minor: 50_000, pending_amount_minor: null, coordination_state: recovered,
+      });
+      directPayment.linkStatus.mockResolvedValue(openCheckout(tenant, invoiceId, externalLinkId, 45_000, url));
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      const get = () => service.getOrCreatePaymentLink(invoiceId, { verifyCollection: true });
+      const active = () => service.getActivePaymentLink(invoiceId, { verifyCollection: true });
+
+      expect(await get()).toBeNull();
+      expect(await active()).toBeNull();
+      await delegation().update({
+        effective_amount_minor: 45_000, coordination_state: {
+          ...recovered, pending_action: 'amend_pending', pending_local_change_version: 2,
+        },
+      });
+      expect(await get()).toBeNull();
+      expect(await active()).toBeNull();
+      expect(await link()).toMatchObject({ status: 'active' });
+
+      await delegation().update({ revision: 2, coordination_state: recovered });
+      expect(await get()).toMatchObject({ externalLinkId, url });
+      expect(await active()).toMatchObject({ external_link_id: externalLinkId, url });
+      expect(directPayment.reserveLink).not.toHaveBeenCalled();
+      expect(directPayment.expireLink).not.toHaveBeenCalled();
+    });
+
     function pauseProvider() {
       let release!: () => void;
       let entered!: () => void;
@@ -4207,8 +4273,10 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         payment_method: 'stripe', reference_number: 'pi_t022_posting_gap', status: 'pending',
       });
       expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+      expect(await hasPendingDirectCheckout(db, tenant, invoiceId)).toBe(true);
       await db('invoice_payments').where({ tenant, payment_id: pendingPaymentId }).delete();
       await postCheckout(tenant, invoiceId, externalLinkId, 'pi_t022_posting_gap');
+      expect(await hasPendingDirectCheckout(db, tenant, invoiceId)).toBe(false);
       expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
       await expectCheckoutLedger(tenant, invoiceId, [45_000]);
     });
@@ -4257,6 +4325,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       try {
         expect(await db('invoice_autopay_attempts').where({ tenant, attempt_id: attemptId }).first())
           .toMatchObject({ status: 'processing', amount: 45_000 });
+        expect(await hasUnresolvedDirectCollection(db, tenant, invoiceId)).toBe(true);
         expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
         expect(directPayment.createLink).not.toHaveBeenCalled();
         expect(directPayment.reserveLink).not.toHaveBeenCalled();
@@ -4294,6 +4363,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         await expect(autopay.executeAttempt(attemptId)).rejects.toThrow(/Checkout/);
         expect(directPayment.charge).not.toHaveBeenCalled();
         expect(await rows.clone().first()).toMatchObject({ status: 'checkout_creating', amount: 45_000 });
+        expect(await hasPendingDirectCheckout(db, tenant, invoiceId)).toBe(true);
+        expect(await listUnresolvedStripeCheckoutLinks(db, tenant, invoiceId).first('link.link_id')).toBeDefined();
         // A replay can find the same provider session while the initial read
         // is live. Wait for its evidence before returning a collectible link.
         await expect(service.getOrCreatePaymentLink(invoiceId)).rejects.toThrow(/creation outcome is still uncertain/);
@@ -5016,7 +5087,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
 
     it.each([
       [true, null], [false, null], [true, 'pi_t022_synthetic'], [false, 'pi_t022_synthetic'],
-    ])('ordinary direct Stripe replays a recent processing attempt (flag %s, intent %s)', async (enabled, knownIntent) => {
+    ])('ordinary direct Stripe settles a recent processing attempt (flag %s, intent %s)', async (enabled, knownIntent) => {
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, enabled);
       vi.stubEnv('EDITION', 'enterprise');
       vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
@@ -5030,13 +5101,22 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       await db('invoice_autopay_attempts').where({ tenant, attempt_id: attemptId })
         .update({ status: 'processing', payment_intent_id: knownIntent, updated_at: db.fn.now() });
 
-      expect(await autopay.executeAttempt(attemptId)).toEqual({ status: 'succeeded' });
-      expect(directPayment.charge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ attemptId, amount: 50_000 }));
+      if (enabled) {
+        expect(await autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
+        directPayment.retrieveIntent.mockResolvedValueOnce({
+          id: 'pi_t022_synthetic', status: 'succeeded', amount_received: 50_000,
+        });
+        expect(await autopay.reconcileAttempt(attemptId)).toEqual({ status: 'succeeded' });
+        expect(directPayment.charge).not.toHaveBeenCalled();
+      } else {
+        expect(await autopay.executeAttempt(attemptId)).toEqual({ status: 'succeeded' });
+        expect(directPayment.charge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ attemptId, amount: 50_000 }));
+      }
       expect(await db('invoice_payments').where({ tenant, invoice_id: invoiceId }).first())
         .toMatchObject({ reference_number: 'pi_t022_synthetic', amount: '50000' });
     });
 
-    it.each([true, false])('ordinary Checkout completion preserves legacy link status (flag %s)', async (enabled) => {
+    it.each([true, false])('ordinary Checkout completion uses the applicable settlement path (flag %s)', async (enabled) => {
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, enabled);
       const tenant = await createTenant(db, 'Ordinary direct Checkout links');
       const { invoiceId } = await seedCreditInvoice(tenant, { credit: 0 });
@@ -5047,7 +5127,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
 
       await postCheckout(tenant, invoiceId, older.externalLinkId, 'pi_legacy_partial', 15_000);
       expect(await older.link()).toMatchObject({ status: 'completed' });
-      expect(await sibling.link()).toMatchObject({ status: 'completed' });
+      expect(await sibling.link()).toMatchObject({ status: enabled ? 'active' : 'completed' });
     });
 
     async function expectCheckoutLedger(tenant: string, invoiceId: string, amounts: number[]) {
@@ -5541,6 +5621,11 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           tenant, invoice_id: otherInvoice, attempt_id: otherAttempt, billing_profile_id: profileId,
           payment_method_id: paymentMethodId, attempt_number: 1, scheduled_for: startedAt, status: 'processing',
           amount, currency: 'USD', provider_type: 'stripe', idempotency_key: `autopay:${tenant}:${otherInvoice}:${otherAttempt}`,
+        });
+        // The flag is still on, so the decline is verified against current Stripe evidence.
+        directPayment.retrieveIntent.mockResolvedValueOnce({
+          id: 'pi_other_invoice_decline', status: 'requires_payment_method',
+          last_payment_error: { code: 'card_declined', decline_code: 'expired_card' },
         });
         await (await AutopayService.create(tenant)).handleProviderEvent({
           eventId: 'evt_other_invoice_decline', eventType: 'payment_intent.payment_failed',

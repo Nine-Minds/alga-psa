@@ -99,6 +99,7 @@
   },
   "planTier": {
     "sectionTitle": "Plan & tier",
+    "sectionDescription": "The tier you are on now and the features it includes.",
     "currentTier": "Current tier",
     "tierDescription": "Your subscription tier determines which features are available",
     "soloNotice": "Your Solo plan includes core PSA features, the workflow designer, and mobile access. Upgrade to Pro for advanced integrations and team collaboration.",
@@ -128,7 +129,22 @@
     "downgrade": "Downgrade"
   },
   "addOns": {
-    "title": "Add-ons"
+    "title": "Add-ons",
+    "startCheckoutFailed": "Failed to start {{name}} checkout",
+    "cancelFailed": "Failed to cancel {{name}} add-on",
+    "enterprise": {
+      "description": "Activate Microsoft Entra sync for tenant discovery, client mapping, contact synchronization, field sync, and reconciliation workflows.",
+      "addTitle": "Add Enterprise",
+      "addBody": "Purchase the Enterprise add-on to activate Microsoft Entra sync for this tenant.",
+      "activeTitle": "Enterprise add-on active",
+      "activeBody": "Microsoft Entra sync is available for this tenant."
+    },
+    "checkoutTitle": "{{name}} checkout",
+    "checkoutBody": "Complete checkout to activate this add-on for your tenant.",
+    "cancelTitle": "Cancel {{name}} add-on?",
+    "cancelBody": "This will cancel the {{name}} add-on subscription for this tenant.",
+    "cancelAccessNote": "Access remains controlled by the active add-on row and may end when Stripe confirms cancellation.",
+    "removed": "{{name}} add-on removed"
   },
   "aiAssistant": {
     "statusActive": "Active",
@@ -160,6 +176,7 @@
   },
   "licenseDetails": {
     "sectionTitle": "License details",
+    "sectionDescription": "How many licenses you have, how many are in use, and what they cost each month.",
     "currentPlan": "Current plan",
     "planLabel": "{{plan}} plan",
     "totalLicenses": "Total licenses",
@@ -173,6 +190,7 @@
   },
   "paymentInfo": {
     "sectionTitle": "Payment information",
+    "sectionDescription": "The card that pays for your subscription and the email address used for billing.",
     "currentPaymentMethod": "Current payment method",
     "expires": "Expires {{month}}/{{year}}",
     "billingEmail": "Billing email",
@@ -180,6 +198,7 @@
   },
   "subscriptionDetails": {
     "sectionTitle": "Subscription details",
+    "sectionDescription": "Your billing cycle, the current period and the next payment. You can switch between monthly and annual billing here.",
     "subscriptionStatus": "Subscription status",
     "billingCycle": "Billing cycle",
     "annual": "Annual",
@@ -193,13 +212,22 @@
   },
   "invoices": {
     "sectionTitle": "Recent invoices",
+    "sectionDescription": "The latest invoices for your subscription, with a PDF where there is one.",
     "paidOn": "Paid on {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "View PDF",
-    "noInvoices": "No invoices found"
+    "noInvoices": "No invoices found",
+    "statuses": {
+      "draft": "Draft",
+      "open": "Open",
+      "paid": "Paid",
+      "uncollectible": "Uncollectible",
+      "void": "Void"
+    }
   },
   "dangerZone": {
     "title": "Danger zone",
+    "description": "Cancel the subscription for your whole organization.",
     "body": "Canceling your subscription will disable access for all users at the end of the current billing period.",
     "cancelSubscription": "Cancel subscription",
     "scheduledBody": "Your subscription is scheduled to end on {{date}}. Everyone can keep using AlgaPSA until then."
@@ -312,7 +340,18 @@
     "retrying": "Retrying...",
     "close": "Close",
     "previewFailed": "Failed to load upgrade details",
-    "startFailed": "Failed to start the upgrade"
+    "startFailed": "Failed to start the upgrade",
+    "steps": {
+      "preflight": "Checking the workspace",
+      "backfillSeeds": "Adding default data",
+      "rbacDelta": "Updating roles and permissions",
+      "clientBackfill": "Updating clients",
+      "slaParity": "Setting up SLAs",
+      "coManaged": "Setting up co-managed access",
+      "stripeSwap": "Updating the subscription",
+      "flip": "Switching to AlgaPSA",
+      "verify": "Running final checks"
+    }
   },
   "downgradeDialog": {
     "title": "Downgrade to Solo",
@@ -426,6 +465,24 @@
       "empty": "No usage recorded yet.",
       "loading": "Loading…",
       "loadMore": "Load more"
+    },
+    "status": {
+      "none": "None",
+      "active": "Active",
+      "trialing": "Trialing",
+      "pastDue": "Past due",
+      "canceled": "Canceled",
+      "unpaid": "Unpaid"
+    },
+    "features": {
+      "chat": "Chat",
+      "chatTitle": "Chat title",
+      "emailReplyAck": "Email reply ack",
+      "emailRuleClassifier": "Email rule classifier",
+      "opportunityDrafting": "Opportunity drafting",
+      "workflowInference": "Workflow inference",
+      "inventoryClassifier": "Inventory classifier",
+      "documentAssist": "Document assist"
     }
   },
   "communityEdition": {

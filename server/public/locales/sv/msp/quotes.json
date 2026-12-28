@@ -248,7 +248,8 @@
       "save": "Det gick inte att spara offerten",
       "saveFailed": "Det gick inte att spara offerten",
       "workflowAction": "Det gick inte att {{action}}",
-      "removeItem": "Det gick inte att ta bort offertraden"
+      "removeItem": "Det gick inte att ta bort offertraden",
+      "loadSenders": "Det gick inte att läsa in avsändaradresserna."
     },
     "loading": "Läser in offertformulär…",
     "notices": {
@@ -269,7 +270,8 @@
     "validation": {
       "clientRequired": "Kund krävs",
       "titleRequired": "Titel krävs om offerten inte skapas från en mall",
-      "priceRequired": "Ange ett uttryckligt pris för {{item}} i offertens valuta innan du sparar. Ange 0 om noll är avsiktligt."
+      "priceRequired": "Ange ett uttryckligt pris för {{item}} i offertens valuta innan du sparar. Ange 0 om noll är avsiktligt.",
+      "unnamedItem": "den här posten"
     },
     "header": {
       "editTemplate": "Redigera offertmall",
@@ -362,7 +364,12 @@
     },
     "footer": {
       "savedAgo": "Ändringar sparade · {{ago}}",
-      "unsaved": "Osparade ändringar"
+      "unsaved": "Osparade ändringar",
+      "justNow": "nyss",
+      "minutesAgo_one": "för {{count}} min sedan",
+      "minutesAgo_other": "för {{count}} min sedan",
+      "hoursAgo_one": "för {{count}} h sedan",
+      "hoursAgo_other": "för {{count}} h sedan"
     },
     "sidebar": {
       "quoteTotal": "Offertens totalsumma",
@@ -513,6 +520,37 @@
         "description": "Offert visad via e-postlänk",
         "descriptionWithRecipient": "Offert visad av {{email}} via e-postlänk",
         "type": "Visad via e-postlänk"
+      },
+      "types": {
+        "created": "Skapad",
+        "updated": "Uppdaterad",
+        "createdRevision": "Version skapad",
+        "createdFromQuote": "Skapad från en offert",
+        "duplicated": "Duplicerad",
+        "statusChanged": "Status ändrad",
+        "superseded": "Ersatt",
+        "sent": "Skickad",
+        "resent": "Skickad igen",
+        "reminderSent": "Påminnelse skickad",
+        "approvalSubmitted": "Inskickad för godkännande",
+        "approved": "Godkänd",
+        "changesRequested": "Ändringar begärda",
+        "accepted": "Accepterad",
+        "rejected": "Avvisad",
+        "cancelled": "Avbruten",
+        "expired": "Utgången",
+        "converted": "Konverterad",
+        "convertedToContract": "Konverterad till avtal",
+        "convertedToInvoice": "Konverterad till faktura",
+        "convertedToSalesOrder": "Konverterad till försäljningsorder",
+        "convertedInvoiceDeleted": "Konverterad faktura borttagen",
+        "addedAsMaterials": "Tillagd som material",
+        "signerConfirmationClaimed": "Bekräftelse till undertecknaren pågår",
+        "signerConfirmationSent": "Bekräftelse skickad till undertecknaren",
+        "signerConfirmationFailed": "Bekräftelsen till undertecknaren misslyckades",
+        "imagesLeftOut": "Bilder utelämnade",
+        "viewed": "Visad",
+        "contractDeleted": "Konverterat avtal borttaget"
       }
     }
   },
@@ -553,7 +591,9 @@
       "service": "tjänst",
       "setPrice": "Ange pris",
       "taxable": "Skattepliktig",
-      "ungroupedItems": "Ogrupperade rader"
+      "ungroupedItems": "Ogrupperade rader",
+      "itemCount_one": "{{count}} rad",
+      "itemCount_other": "{{count}} rader"
     },
     "placeholders": {
       "phaseSection": "t.ex. Kartläggning, Utrullning, Löpande",
@@ -858,7 +898,16 @@
       "shape": "Forma data",
       "renderFailed": "Renderingen misslyckades.",
       "shapeFailed": "Dataformningen misslyckades.",
-      "shapingFailed": "Dataformningen misslyckades."
+      "shapingFailed": "Dataformningen misslyckades.",
+      "severities": {
+        "error": "Fel"
+      },
+      "statuses": {
+        "idle": "Väntar",
+        "running": "Pågår",
+        "success": "Lyckades",
+        "error": "Fel"
+      }
     },
     "tabs": {
       "code": "Kod",

@@ -1,3 +1,18 @@
+import { deriveInvoiceStatus } from '@alga-psa/billing/lib/balanceDue';
+import { guardAlgaPayDelegatedInvoiceMutationInTx } from '@alga-psa/billing/services/algapay/delegationMutationGuard';
+import { isAlgaPaySettlementEligibleInvoice } from '@alga-psa/billing/services/algapay/publishPolicy';
+import {
+  DIRECT_CHECKOUT_CREATING_STATUSES,
+  directCheckoutHolds,
+  hasDirectCheckoutExposure,
+  hasGuardedActiveDirectCheckout,
+  hasPendingDirectCheckout,
+  hasUnreconciledStripeRefund,
+  hasUnresolvedDirectCollection,
+  STRIPE_REFUND_RECONCILIATION,
+} from '@alga-psa/billing/services/directCollectionState';
+import { computeVerifiedAlgaPayBalance, isAlgaPayFlagEnabled } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
+import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 /**
  * PaymentService - Orchestration layer for payment operations
  *
@@ -37,7 +52,7 @@ import {
 } from 'server/src/interfaces/payment.interfaces';
 import { PaymentProviderRegistry, PAYMENT_PROVIDER_TYPES } from './PaymentProviderRegistry';
 import {
-  createStripePaymentProvider, StripeCheckoutExpirationUnconfirmedError,
+  createStripePaymentProvider, StripeCheckoutExpirationUnconfirmedError, StripeCheckoutRejectedError,
   StripeCheckoutSessionNotObservedError, type CheckoutHistoryEntry, type StripePaymentProvider,
 } from './StripePaymentProvider';
 import { SavedPaymentMethodService } from './SavedPaymentMethodService';
@@ -46,16 +61,14 @@ import { signalInvoiceAutopay } from '../temporal/invoiceAutopay';
 import { recordTransaction } from 'server/src/lib/utils/transactionUtils';
 // LEVERAGE: friction — importing the billing services barrel pulls UI, notification, and inventory modules into the Temporal worker graph.
 import { recordExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
-import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services/invoiceBillingRecipientService';
 import {
   registerInvoiceTerminalStatusHandler,
   listActiveInvoicePaymentLinks,
+  listPendingInvoicePaymentLinks,
   listOutstandingInvoicePaymentLinks,
-  listUnresolvedStripeCheckoutLinks,
   STRIPE_CHECKOUT_CREATING,
   STRIPE_CHECKOUT_CREATION_STATES,
-  listPendingInvoicePaymentLinks,
   stripeCheckoutReceiptRows,
   stripeCheckoutIntentReceipts,
   CHECKOUT_INTENT_CANCELLED,
@@ -84,6 +97,7 @@ interface InvoiceData {
   finalized_at?: unknown | null;
   invoice_type?: string | null;
   billing_profile_id?: string | null;
+  payment_method?: string | null;
 }
 
 /**
@@ -222,7 +236,7 @@ export class PaymentService {
    * Gets or creates a payment link for an invoice.
    * Returns existing active link if one exists and is not expired.
    */
-  async getOrCreatePaymentLink(invoiceId: string): Promise<PaymentLinkResult | null> {
+  async getOrCreatePaymentLink(invoiceId: string, options?: { verifyCollection: true }): Promise<PaymentLinkResult | null> {
     if (!this.provider) {
       logger.debug('[PaymentService] No payment provider configured', {
         tenantId: this.tenantId,
@@ -238,18 +252,19 @@ export class PaymentService {
       return link ? this.toPaymentLinkResult(link) : null;
     }
 
-    // A durable recovered Checkout claim survives flag or code rollback.
-    // Normal Checkout must never mint a replacement while that claim exists.
-    if (await listUnresolvedStripeCheckoutLinks(this.knex, this.tenantId, invoiceId)
-      .whereIn('link.status', STRIPE_CHECKOUT_CREATION_STATES).first('link.link_id')) return null;
-
     // Retire any link whose provider expiration previously failed
     // (status='expire_pending') BEFORE deciding reuse or replacement. The
     // provider is asked to close the session first; only once it confirms (or
     // the session is otherwise verifiably closed) does the link become
     // 'expired'. A failure here rethrows so no replacement session is ever
     // created while a prior provider session may remain open.
-    await this.finalizePendingExpirations(invoiceId);
+    await this.recoverCompletedCheckoutIntents(invoiceId);
+    const enforceCollection = options?.verifyCollection || await this.shouldReconcileCheckout(invoiceId);
+    if (!enforceCollection) {
+      // Rolling back admission cannot release an existing provider claim.
+      await this.finalizePendingExpirations(invoiceId);
+      if (await hasUnresolvedDirectCollection(this.knex, this.tenantId, invoiceId, { includeReplaced: false })) return null;
+    }
 
     // Get invoice data
     const invoice = await this.getInvoice(invoiceId);
@@ -257,15 +272,19 @@ export class PaymentService {
       throw new Error(`Invoice not found: ${invoiceId}`);
     }
 
-    if (invoice.status === 'paid' || invoice.status === 'cancelled') {
+    if (invoice.status === 'paid' || invoice.status === 'cancelled' || (enforceCollection && invoice.status === 'void')) {
       // A Checkout Session can outlive the invoice reaching a terminal status
       // through a path other than the Stripe webhook (manual payment recording,
       // credit application, ...). Retire any active, unexpired link for this
       // invoice before refusing to hand out a link so the customer's old email
       // link can never charge an already-settled invoice.
-      const activeLink = await this.findActivePaymentLink(invoiceId);
-      if (activeLink) {
-        await this.expireStalePaymentLink(activeLink, 0, 'invoice_not_payable', invoice.status);
+      if (enforceCollection) {
+        await this.expireActiveLinksForInvoice(invoiceId, 'invoice_not_payable', invoice.status);
+      } else {
+        const activeLink = await this.findActivePaymentLink(invoiceId);
+        if (activeLink) {
+          await this.expireStalePaymentLink(activeLink, 0, 'invoice_not_payable', invoice.status);
+        }
       }
 
       logger.debug('[PaymentService] Invoice not payable', {
@@ -294,19 +313,35 @@ export class PaymentService {
       return null;
     }
 
+    if (enforceCollection) {
+      if ((await this.resolveDirectCheckout(invoiceId, true)).owner !== 'direct') return null;
+      await this.finalizePendingExpirations(invoiceId, true);
+    }
+
     // Compute balance due: gross total minus credits already applied minus prior payments
-    const priorPaymentsRow = await tenantDb(this.knex, this.tenantId).table('invoice_payments')
-      .where({ invoice_id: invoiceId })
-      .sum('amount as total')
-      .first();
-    const priorPayments = parseInt(priorPaymentsRow?.total || '0', 10);
-    const balanceDue = invoice.total_amount - (invoice.credit_applied ?? 0) - priorPayments;
+    let balanceDue = await this.getBalanceDue(invoice);
+    let existingLink = await this.findActivePaymentLink(invoiceId);
+    if (enforceCollection && existingLink) {
+      const active = await listActiveInvoicePaymentLinks(this.knex, this.tenantId, invoiceId);
+      if (active.length > 1) {
+        // Older concurrent callers could leave more than one provider session.
+        await this.expireActiveLinksForInvoice(invoiceId, 'stale_balance');
+        existingLink = undefined;
+      }
+    }
+    const verifyCollection = () => this.resolveDirectCheckout(invoiceId);
+    let verifiedBalanceDue: number | undefined;
+    if (enforceCollection) {
+      const resolution = await verifyCollection();
+      if (resolution.owner !== 'direct' ||
+          await hasPendingDirectCheckout(this.knex, this.tenantId, invoiceId)) return null;
+      verifiedBalanceDue = resolution.verifiedBalanceDue;
+      balanceDue = verifiedBalanceDue ?? balanceDue;
+    }
 
     // Reuse is safe only after the current payable balance has been computed.
     // Credits and prior payments can make an otherwise active Checkout Session
     // stale while its expiration time is still in the future.
-    const existingLink = await this.findActivePaymentLink(invoiceId);
-
     if (balanceDue <= 0) {
       if (existingLink) {
         await this.expireStalePaymentLink(existingLink, balanceDue);
@@ -320,6 +355,10 @@ export class PaymentService {
     }
 
     if (existingLink && Number(existingLink.amount) === balanceDue) {
+      if (enforceCollection && !await this.verifyActiveCheckout(existingLink, verifiedBalanceDue)) {
+        await this.expireStalePaymentLink(existingLink, balanceDue);
+        return null;
+      }
       logger.debug('[PaymentService] Using existing payment link', {
         tenantId: this.tenantId,
         invoiceId,
@@ -338,10 +377,88 @@ export class PaymentService {
 
     if (existingLink) {
       await this.expireStalePaymentLink(existingLink, balanceDue);
+    } else if (enforceCollection) {
+      // A local expiry timestamp cannot establish whether the provider collected.
+      await this.expireActiveLinksForInvoice(invoiceId, 'stale_balance');
     }
 
-    const request = await this.buildCheckoutRequest(invoice, balanceDue);
-    const result = await this.provider.createPaymentLink(request);
+    const client = await this.getClient(invoice.client_id, invoice.billing_profile_id ?? null);
+    if (!client) {
+      throw new Error(`Client not found: ${invoice.client_id}`);
+    }
+
+    const clientEmail = client.billing_location_email;
+    if (!clientEmail) {
+      throw new Error(`No billing email address for client: ${client.client_name}. Please set a billing contact, billing email, or a billing/default location email.`);
+    }
+
+    // Checkout Sessions are short-lived by provider design. The tenant's
+    // `paymentLinkExpirationHours` is the lifetime of the durable `/pay/<token>`
+    // link in emails (see paymentLinkToken), not of this session.
+    const expiresAt = new Date(Date.now() + CHECKOUT_SESSION_TTL_HOURS * 60 * 60 * 1000);
+
+    // Build success URL - must match client portal routes
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const successUrl = `${baseUrl}/client-portal/billing/invoices/${invoiceId}/payment-success?session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl = `${baseUrl}/client-portal/billing?tab=invoices&invoiceId=${encodeURIComponent(invoiceId)}`;
+
+    // Create payment link
+    const request: CreatePaymentLinkRequest = {
+      invoiceId,
+      amount: balanceDue,
+      currency: invoice.currency_code || 'USD',
+      description: `Invoice ${invoice.invoice_number}`,
+      clientId: client.client_id,
+      clientEmail,
+      clientName: client.client_name,
+      metadata: {
+        tenant_id: this.tenantId,
+        invoice_id: invoiceId,
+        invoice_number: invoice.invoice_number,
+        client_id: client.client_id,
+      },
+      expiresAt,
+      successUrl,
+      cancelUrl,
+    };
+
+    let refused = false;
+    let claimedCheckoutId: string | null = null;
+    if (enforceCollection) {
+      // The provider calls this after initialization, immediately before the
+      // request. The committed marker survives lost Stripe responses and process
+      // exits. A local marker is never treated as a Stripe session identifier.
+      request.reserveCheckout = async () => {
+        claimedCheckoutId = await this.reserveCheckout(invoiceId, request, verifiedBalanceDue);
+        if (claimedCheckoutId) return claimedCheckoutId;
+        refused = true;
+        throw new Error('Invoice collection changed before Checkout submission');
+      };
+    }
+
+    let result: PaymentLinkResult;
+    try {
+      result = await this.provider.createPaymentLink(request);
+    } catch (error) {
+      if (refused) return null;
+      if (claimedCheckoutId && error instanceof StripeCheckoutRejectedError && error.reservationId === claimedCheckoutId) {
+        await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+          .where({
+            invoice_id: invoiceId, link_id: claimedCheckoutId, external_link_id: `creating:${claimedCheckoutId}`,
+            provider_type: 'stripe', status: 'checkout_creating',
+          })
+          .delete();
+      }
+      throw error;
+    }
+    if (enforceCollection) {
+      const link = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+        .where({ invoice_id: invoiceId, link_id: result.paymentLinkId, external_link_id: result.externalLinkId }).first();
+      if (!link || !await this.verifyActiveCheckout(link, verifiedBalanceDue)) {
+        if (link) await this.expireStalePaymentLink(link, 0);
+        return null;
+      }
+    }
 
     logger.info('[PaymentService] Created payment link', {
       tenantId: this.tenantId,
@@ -429,17 +546,24 @@ export class PaymentService {
       const decision = await this.knex.transaction(async (trx) => {
         const db = tenantDb(trx, this.tenantId);
         const invoice = await db.table<InvoiceData>('invoices').where({ invoice_id: invoiceId }).forUpdate().first();
-        const ownership = await this.readCollectionOwner(invoiceId, trx);
+        const ownership = await resolveInvoiceCollectionOwner({
+          tenantId: this.tenantId, invoiceId, knex: trx, skipProviderProbe: true,
+          verifyDelegatedCheckout: true, allowDirectCheckoutRecovery: true,
+        });
+        if (ownership.reason === 'provider-error') {
+          throw new Error('Unable to establish invoice collection ownership', { cause: ownership.providerError });
+        }
         if (!invoice || ownership.owner !== 'direct' || !ownership.initialCreditResolved) return null;
 
         const processing = await db.table('invoice_autopay_attempts')
           .where({ invoice_id: invoiceId, status: 'processing' }).first('attempt_id');
-        if (processing) return null;
+        if (processing || await hasUnreconciledStripeRefund(trx, this.tenantId, invoiceId)) return null;
         const links = await listOutstandingInvoicePaymentLinks(trx, this.tenantId, invoiceId).select('link.*');
         if (links.some((link) => ['completed', 'expire_pending', 'cancelled'].includes(String(link.status)))) return null;
 
         const payments = await db.table('invoice_payments').where({ invoice_id: invoiceId }).sum('amount as total').first();
         const amount = Number(invoice.total_amount) - Number(invoice.credit_applied ?? 0) - Number(payments?.total ?? 0);
+        if (ownership.verifiedBalanceDue !== undefined && ownership.verifiedBalanceDue !== amount) return null;
         const payable = Number.isSafeInteger(amount) && amount > 0 && invoice.finalized_at && invoice.invoice_type !== 'credit_note'
           && !['draft', 'paid', 'void', 'cancelled'].includes(invoice.status);
         const currency = (invoice.currency_code || 'USD').toUpperCase();
@@ -1758,6 +1882,79 @@ export class PaymentService {
       .where({ provider_type: event.provider, external_event_id: event.eventId });
   }
 
+  private async getBalanceDue(invoice: InvoiceData): Promise<number> {
+    const payments = await tenantDb(this.knex, this.tenantId).table('invoice_payments')
+      .where({ invoice_id: invoice.invoice_id }).sum('amount as total').first();
+    return invoice.total_amount - (invoice.credit_applied ?? 0) - parseInt(payments?.total || '0', 10);
+  }
+
+  private async reserveCheckout(invoiceId: string, request: CreatePaymentLinkRequest, verifiedBalanceDue?: number) {
+    return this.knex.transaction(async (trx) => {
+      const db = tenantDb(trx, this.tenantId);
+      const invoice = await db.table<InvoiceData>('invoices').where({ invoice_id: invoiceId }).forUpdate().first();
+      if (!invoice ||
+          await hasDirectCheckoutExposure(trx, this.tenantId, invoiceId) ||
+          !await this.matchesDirectCollection(trx, invoice, request.amount, request.currency, verifiedBalanceDue)) return null;
+
+      const linkId = randomUUID();
+      await db.table('invoice_payment_links').insert({
+        tenant: this.tenantId,
+        link_id: linkId,
+        invoice_id: invoiceId,
+        external_link_id: `creating:${linkId}`,
+        provider_type: 'stripe',
+        status: 'checkout_creating',
+        url: '',
+        amount: request.amount,
+        currency: request.currency.toUpperCase(),
+        expires_at: request.expiresAt,
+      });
+      return linkId;
+    });
+  }
+
+  private async verifyActiveCheckout(link: IInvoicePaymentLink, verifiedBalanceDue?: number): Promise<boolean> {
+    const session = await this.providerSessionStatus(link.external_link_id);
+    if (session?.checkout?.status !== 'open' || session.checkout.sessionId !== link.external_link_id ||
+        session.checkout.paymentStatus !== 'unpaid' ||
+        ['processing', 'succeeded', 'requires_capture'].includes(session.checkout.intentStatus ?? '') ||
+        session.checkout.metadata?.tenant_id !== this.tenantId ||
+        session.checkout.metadata?.invoice_id !== link.invoice_id ||
+        (session.checkout.metadata?.payment_link_id !== undefined && session.checkout.metadata.payment_link_id !== link.link_id) ||
+        session.amount !== Number(link.amount) || session.currency !== link.currency) {
+      return false;
+    }
+    return this.knex.transaction(async (trx) => {
+      const db = tenantDb(trx, this.tenantId);
+      const invoice = await db.table<InvoiceData>('invoices').where({ invoice_id: link.invoice_id }).forUpdate().first();
+      if (!invoice || !await this.matchesDirectCollection(trx, invoice, Number(link.amount), link.currency, verifiedBalanceDue)) return false;
+      const active = await db.table<IInvoicePaymentLink>('invoice_payment_links')
+        .where({ invoice_id: link.invoice_id, status: 'active' });
+      return active.length === 1 && active[0].link_id === link.link_id &&
+        active[0].external_link_id === link.external_link_id &&
+        Number(active[0].amount) === Number(link.amount) && active[0].currency === link.currency && active[0].url === link.url &&
+        Boolean(active[0].expires_at && new Date(active[0].expires_at).getTime() > Date.now());
+    });
+  }
+
+  private async matchesDirectCollection(conn: Knex, invoice: InvoiceData, amount: number, currency: string, verifiedBalanceDue?: number): Promise<boolean> {
+    if ((invoice.currency_code || 'USD').toUpperCase() !== currency.toUpperCase()) return false;
+    const resolution = await this.resolveDirectCheckout(invoice.invoice_id, false, conn, invoice);
+    if (resolution.owner !== 'direct' || resolution.verifiedBalanceDue !== verifiedBalanceDue) return false;
+    const payments = await tenantDb(conn, this.tenantId).table('invoice_payments')
+      .where({ invoice_id: invoice.invoice_id }).sum('amount as total').first();
+    return amount > 0 && computeVerifiedAlgaPayBalance(invoice, payments?.total) === amount;
+  }
+
+  private async resolveDirectCheckout(invoiceId: string, allowDirectCheckoutRecovery = false, conn = this.knex, currentInvoice?: InvoiceData) {
+    const invoice = currentInvoice ?? await this.getInvoice(invoiceId);
+    if (!invoice) return { owner: 'none', verifiedBalanceDue: undefined } as const;
+    return resolveInvoiceCollectionOwner({
+      tenantId: this.tenantId, invoiceId, invoice, knex: conn,
+      skipProviderProbe: true, failClosedOnDirectLookupError: true, verifyDelegatedCheckout: true, allowDirectCheckoutRecovery,
+    });
+  }
+
   /**
    * Processes a payment webhook event.
    */
@@ -1838,6 +2035,9 @@ export class PaymentService {
       // has to agree with the processed:false answer the route gives Stripe.
       // Left unprocessed (like the throw path) so a retry can reprocess it.
       if (!result.success) {
+        // The refund hold was written under the invoice lock. A concurrent
+        // settlement may already have consumed it.
+        if (result.error === STRIPE_REFUND_RECONCILIATION) return result;
         await this.recordWebhookFailure(event, result.error ?? 'Unknown error', result.retryDelivery);
 
         logger.error('[PaymentService] Webhook processing rejected', {
@@ -1855,7 +2055,7 @@ export class PaymentService {
         .update({
           processed: true,
           processing_status: 'completed',
-          ...(expiration ? { processing_error: this.knex.raw('NULL') } : {}),
+          processing_error: null,
           processed_at: this.knex.fn.now(),
           invoice_id: event.invoiceId || result.invoiceId,
         });
@@ -1886,7 +2086,13 @@ export class PaymentService {
     try {
       await this.webhookEventRow(event)
         .where({ processed: false })
-        .update({ processing_status: 'failed', processing_error: errorMessage });
+        .update({
+          processing_status: 'failed',
+          // A transient replay failure must not release a durable refund hold.
+          processing_error: event.eventType === 'charge.refunded'
+            ? this.knex.raw('CASE WHEN processing_error = ? THEN processing_error ELSE ? END', [STRIPE_REFUND_RECONCILIATION, errorMessage])
+            : errorMessage,
+        });
     } catch (error) {
       if (!retryDelivery) throw error;
       logger.error('[PaymentService] Could not record webhook processing failure', {
@@ -1922,6 +2128,15 @@ export class PaymentService {
     }
 
     switch (event.eventType) {
+      case 'checkout.session.async_payment_failed':
+        if (!await this.shouldReconcileCheckout(event.invoiceId, event)) return { success: true, paymentRecorded: false };
+        await this.releaseFailedCheckout(event);
+        return { success: true, paymentRecorded: false };
+
+      case 'checkout.session.async_payment_succeeded':
+        if (!await this.shouldReconcileCheckout(event.invoiceId, event)) return { success: true, paymentRecorded: false };
+        return this.handleCheckoutCompleted(event);
+
       case 'checkout.session.completed':
         return this.handleCheckoutCompleted(event);
 
@@ -1943,36 +2158,68 @@ export class PaymentService {
     }
   }
 
-  /**
-   * Handles checkout.session.completed event.
-   */
+  private async shouldReconcileCheckout(invoiceId?: string, event?: PaymentWebhookEvent): Promise<boolean> {
+    if (await isAlgaPayFlagEnabled({ tenantId: this.tenantId })) return true;
+    if (!invoiceId) return false;
+    if (await hasPendingDirectCheckout(this.knex, this.tenantId, invoiceId, false) ||
+        await hasGuardedActiveDirectCheckout(this.knex, this.tenantId, invoiceId)) return true;
+
+    // Previously issued guarded sessions may carry the claim only on Stripe's side.
+    const session = (event?.payload as { data?: { object?: { id?: string; metadata?: Record<string, string> } } })?.data?.object;
+    const metadata = session?.metadata;
+    const claimId = metadata?.payment_link_id ?? metadata?.psa_checkout_reservation;
+    if (!event?.externalLinkId || session?.id !== event.externalLinkId ||
+        metadata?.tenant_id !== this.tenantId || metadata.invoice_id !== invoiceId ||
+        !claimId || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(claimId)) return false;
+    return Boolean(await this.tenantTable('invoice_payment_links')
+      .where({ invoice_id: invoiceId, provider_type: 'stripe', external_link_id: event.externalLinkId, link_id: claimId })
+      .first('link_id'));
+  }
+
   private async handleCheckoutCompleted(event: PaymentWebhookEvent): Promise<WebhookProcessingResult> {
-    if (event.status !== 'succeeded' || !event.invoiceId) {
+    if (!event.invoiceId) {
       return { success: true, paymentRecorded: false };
     }
-
+    const { externalLinkId } = event;
     const ownership = await this.readCollectionOwner(event.invoiceId);
     const claim = this.checkoutClaimForEvent(event);
     const reserved = claim ? await claim.clone().first('link_id', 'invoice_id', 'metadata') : undefined;
     const protectedCheckout = ownership.initialCreditResolved || ownership.reason === 'credit-held' || Boolean(reserved);
-    if (protectedCheckout && event.externalLinkId && event.paymentIntentId) {
+    const holdForSettlement = Boolean(externalLinkId) &&
+      (protectedCheckout || await this.shouldReconcileCheckout(event.invoiceId, event));
+    if (protectedCheckout && event.status === 'succeeded' && externalLinkId && event.paymentIntentId) {
       // Associate a lost creation response with this exact signed session.
       // The confirmed row holds collection until its payment reaches the ledger.
       if (claim && reserved && (!reserved.metadata?.payment_intent || reserved.metadata.payment_intent === event.paymentIntentId)) {
-        await this.guardCheckoutCreation(claim, reserved, event.externalLinkId, event.paymentIntentId, { settled: true }).update({
-          external_link_id: event.externalLinkId,
+        await this.guardCheckoutCreation(claim, reserved, externalLinkId, event.paymentIntentId, { settled: true }).update({
+          external_link_id: externalLinkId,
           status: 'completed',
           completed_at: this.knex.fn.now(),
           metadata: { expire_state: 'confirmed', payment_intent: event.paymentIntentId },
         });
       }
       const link = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
-        .where({ invoice_id: event.invoiceId, provider_type: 'stripe', external_link_id: event.externalLinkId }).first();
+        .where({ invoice_id: event.invoiceId, provider_type: 'stripe', external_link_id: externalLinkId }).first();
       if (link) await this.finalizeCompleted(link, event.paymentIntentId, true);
     }
+    // An unsettled (async) Checkout keeps its exact session held.
+    if (externalLinkId && holdForSettlement &&
+        (event.status === 'pending' || (event.status === 'succeeded' && !protectedCheckout))) {
+      await this.holdCheckoutForSettlement(event.invoiceId, externalLinkId, event.paymentIntentId);
+    }
+    if (event.status !== 'succeeded') return { success: true, paymentRecorded: false };
 
+    // Record the payment
     const result = await this.recordPaymentFromWebhook(event);
-    if (!protectedCheckout) {
+
+    // A protected session was already confirmed above, under its receipt guard.
+    if (protectedCheckout) return result;
+    if (holdForSettlement && externalLinkId) {
+      if (result.success && event.paymentIntentId &&
+          await this.findRecordedPayment(event.invoiceId, event.paymentIntentId, 'stripe')) {
+        await this.finalizeSettledCheckout(event.invoiceId, externalLinkId, event.paymentIntentId);
+      }
+    } else {
       await this.updatePaymentLinkStatus(event.invoiceId, 'completed');
     }
 
@@ -1994,7 +2241,17 @@ export class PaymentService {
 
     // Duplicate settlements (the sibling checkout.session.completed) are caught
     // by recordPaymentFromWebhook's shared idempotency guard.
-    return this.recordPaymentFromWebhook(event);
+    const result = await this.recordPaymentFromWebhook(event);
+    if (result.success && event.paymentIntentId && !event.autopayAttemptId &&
+        await this.findRecordedPayment(event.invoiceId, event.paymentIntentId, 'stripe')) {
+      const held = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+        .where({ invoice_id: event.invoiceId, provider_type: 'stripe', status: 'expire_pending' })
+        .whereRaw("metadata->>'payment_intent' = ?", [event.paymentIntentId]);
+      for (const link of held) {
+        await this.finalizeSettledCheckout(link.invoice_id, link.external_link_id, event.paymentIntentId);
+      }
+    }
+    return result;
   }
 
   /**
@@ -2010,12 +2267,14 @@ export class PaymentService {
   private async findRecordedPayment(
     invoiceId: string,
     paymentIntentId: string | undefined,
+    provider?: string,
   ): Promise<{ payment_id: string } | undefined> {
     if (!paymentIntentId) return undefined;
     return tenantDb(this.knex, this.tenantId).table('invoice_payments')
       .where({
         invoice_id: invoiceId,
         reference_number: paymentIntentId,
+        ...(provider ? { payment_method: provider, status: 'completed' } : {}),
       })
       .where('amount', '>', 0)
       .first<{ payment_id: string } | undefined>();
@@ -2044,6 +2303,11 @@ export class PaymentService {
       invoiceId: event.invoiceId,
       paymentIntentId: event.paymentIntentId,
     });
+
+    if (!event.autopayAttemptId && event.eventType === 'payment_intent.payment_failed' &&
+        await this.shouldReconcileCheckout(event.invoiceId, event)) {
+      await this.releaseFailedCheckout(event);
+    }
 
     const occurredAt = new Date().toISOString();
     if (typeof event.amount === 'number') {
@@ -2156,22 +2420,23 @@ export class PaymentService {
         const reserved = claim && session?.status === 'expired' && event.invoiceId
           ? await claim.clone().first('link_id', 'invoice_id', 'metadata') : undefined;
         if (claim && reserved && event.invoiceId) {
-          const write = claim.clone();
-          let claimIntent = intent;
+          // Only claims under credit recovery settle from the signed event and
+          // its receipts. Other claims close below, against the provider's view.
           if (protection.creditProtected ?? await this.isProtectedCheckoutCreation(reserved)) {
             await this.protectCheckoutExpiration(event, protection);
-            claimIntent = await this.readCheckoutCreationIntent(reserved, sessionId, intent);
+            const claimIntent = await this.readCheckoutCreationIntent(reserved, sessionId, intent);
+            const write = claim.clone();
             this.guardCheckoutCreation(write, reserved, sessionId, claimIntent);
+            const updated = await write.update({
+              external_link_id: sessionId,
+              status: noPayment && !claimIntent ? 'expired' : 'expire_pending',
+              metadata: { payment_intent: claimIntent ?? null, expire_state: 'awaiting_checkout_outcome' },
+            });
+            if (!updated && await claim.clone().first('link_id')) {
+              return { success: false, error: 'Checkout creation outcome is still uncertain', retryDelivery: true };
+            }
           } else {
             protection.creditProtected = false;
-          }
-          const updated = await write.update({
-            external_link_id: sessionId,
-            status: noPayment && !claimIntent ? 'expired' : 'expire_pending',
-            metadata: { payment_intent: claimIntent ?? null, expire_state: 'awaiting_checkout_outcome' },
-          });
-          if (!updated && protection.creditProtected && await claim.clone().first('link_id')) {
-            return { success: false, error: 'Checkout creation outcome is still uncertain', retryDelivery: true };
           }
         }
 
@@ -2190,6 +2455,10 @@ export class PaymentService {
           if (protection.creditProtected === undefined) {
             const receipt = await this.webhookEventRow(event).first('event_data');
             protection.creditProtected = receipt?.event_data?.[PROTECTED_EXPIRATION_SESSION] === sessionId;
+          }
+          // A guarded reservation may still be waiting for this signed expiry.
+          if (!protection.creditProtected && event.invoiceId && await this.shouldReconcileCheckout(event.invoiceId, event)) {
+            return await this.handleGuardedCheckoutExpired(event, event.invoiceId, sessionId);
           }
           return { success: true, paymentRecorded: false };
         }
@@ -2221,11 +2490,17 @@ export class PaymentService {
       }
 
       if (!link) {
-        if (!creditProtected && event.invoiceId) await this.updatePaymentLinkStatus(event.invoiceId, 'expired');
+        // A guarded session needs its exact identity; an invoice-wide update cannot prove closure.
+        if (!creditProtected && event.invoiceId && !await this.shouldReconcileCheckout(event.invoiceId, event)) {
+          await this.updatePaymentLinkStatus(event.invoiceId, 'expired');
+        }
         return { success: true, paymentRecorded: false };
       }
 
       if (!creditProtected && !awaitingOutcome) {
+        if (await this.shouldReconcileCheckout(invoiceId, event)) {
+          return await this.handleGuardedCheckoutExpired(event, invoiceId, link.external_link_id);
+        }
         await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending'])
           .whereRaw("metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'")
           .update({ status: 'expired' });
@@ -2297,113 +2572,260 @@ export class PaymentService {
     return { success: true, paymentRecorded: false };
   }
 
+  /** Guarded sessions close only against the provider's view and, when paid, the ledger. */
+  private async handleGuardedCheckoutExpired(
+    event: PaymentWebhookEvent,
+    invoiceId: string,
+    externalLinkId: string,
+  ): Promise<WebhookProcessingResult> {
+    const links = this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, provider_type: 'stripe' });
+    const link = await links.clone().where({ external_link_id: externalLinkId })
+      .whereIn('status', ['active', 'expire_pending']).first();
+    if (link) {
+      if (link.status === 'active' && !event.paymentIntentId) {
+        // The signed event confirms this exact session expired without an intent.
+        await this.holdCheckoutForSettlement(invoiceId, externalLinkId);
+        await this.finalizeExpired(link);
+      } else {
+        await this.holdCheckoutForSettlement(invoiceId, externalLinkId);
+        const payment = await this.providerSessionStatus(externalLinkId);
+        if (payment?.status === 'succeeded' && this.matchesCheckoutIntent(link, payment) &&
+            await this.findRecordedPayment(invoiceId, payment.paymentId, 'stripe')) {
+          await this.finalizeSettledCheckout(invoiceId, externalLinkId, payment.paymentId);
+        } else if (payment && this.isProviderCheckoutClosed(link, payment)) {
+          await this.finalizeExpired(link);
+        } else {
+          return { success: false, retryable: true, error: 'Unable to verify Stripe Checkout closure' };
+        }
+      }
+    } else {
+      // If the create response was lost, the signed expiry identifies the
+      // original reservation through the metadata sent with that request.
+      const payload = event.payload as { data?: { object?: { metadata?: Record<string, string> } } };
+      const metadata = payload.data?.object?.metadata;
+      const reservationId = metadata?.payment_link_id ?? metadata?.psa_checkout_reservation;
+      if (metadata?.tenant_id === this.tenantId && reservationId &&
+          /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(reservationId)) {
+        const reservation = await links.clone().where({ link_id: reservationId })
+          .whereIn('status', DIRECT_CHECKOUT_CREATING_STATUSES).first();
+        if (reservation) {
+          // A signed event naming another amount or currency is not evidence
+          // about this reservation; leave it held.
+          const signed = (event.payload as { data?: { object?: { amount_total?: number | null; currency?: string | null } } })?.data?.object;
+          if ((signed?.amount_total != null && signed.amount_total !== Number(reservation.amount)) ||
+              (signed?.currency && signed.currency.toUpperCase() !== String(reservation.currency).toUpperCase())) {
+            return { success: true, paymentRecorded: false };
+          }
+          const payment = await this.providerSessionStatus(externalLinkId);
+          const providerMetadata = payment?.checkout?.metadata;
+          if (!payment || (providerMetadata?.payment_link_id ?? providerMetadata?.psa_checkout_reservation) !== reservationId ||
+              !this.isProviderCheckoutClosed({ ...reservation, external_link_id: externalLinkId }, payment)) {
+            return { success: false, retryable: true, error: 'Unable to verify the reserved Stripe Checkout closed' };
+          }
+          await links.where({ link_id: reservationId, external_link_id: reservation.external_link_id })
+            .whereIn('status', DIRECT_CHECKOUT_CREATING_STATUSES)
+            .update({ external_link_id: externalLinkId, status: 'expired' });
+        }
+      }
+    }
+    return { success: true, paymentRecorded: false };
+  }
+
+  private async holdCheckoutForSettlement(invoiceId: string, externalLinkId: string, paymentIntentId?: string): Promise<void> {
+    await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, external_link_id: externalLinkId, provider_type: 'stripe' })
+      .whereIn('status', ['active', 'expire_pending'])
+      .update({
+        status: 'expire_pending',
+        ...(paymentIntentId ? { metadata: this.knex.raw(
+          "CASE WHEN metadata->>'payment_intent' IS NULL THEN COALESCE(metadata, '{}'::jsonb) || ?::jsonb ELSE metadata END",
+          [JSON.stringify({ payment_intent: paymentIntentId })],
+        ) } : {}),
+      });
+  }
+
+  private async releaseFailedCheckout(event: PaymentWebhookEvent): Promise<void> {
+    if (!event.invoiceId || !event.paymentIntentId) return;
+    const asyncFailure = event.eventType === 'checkout.session.async_payment_failed';
+    const payload = event.payload as { data?: { object?: {
+      status?: string; payment_status?: string; metadata?: Record<string, string>;
+    } } };
+    const eventSession = payload.data?.object;
+    if (asyncFailure && (
+      !event.externalLinkId || eventSession?.status !== 'complete' || eventSession.payment_status !== 'unpaid' ||
+      eventSession.metadata?.tenant_id !== this.tenantId || eventSession.metadata.invoice_id !== event.invoiceId
+    )) return;
+    const query = this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+      .where({ invoice_id: event.invoiceId, provider_type: 'stripe' })
+      .whereIn('status', ['active', 'expire_pending']);
+    if (event.externalLinkId) query.where({ external_link_id: event.externalLinkId });
+
+    for (const link of await query) {
+      if (asyncFailure) {
+        if (link.metadata?.payment_intent && link.metadata.payment_intent !== event.paymentIntentId) continue;
+        // Failure can arrive before completion. Hold the exact session and
+        // keep this delivery retryable if Stripe's current view is unavailable.
+        await this.holdCheckoutForSettlement(link.invoice_id, link.external_link_id);
+      }
+      const payment = await this.providerSessionStatus(link.external_link_id);
+      if (payment?.paymentId !== event.paymentIntentId || !this.matchesCheckoutIntent(link, payment) ||
+          payment.checkout?.status === 'open') {
+        if (asyncFailure) throw new Error('Unable to verify Stripe Checkout after asynchronous failure');
+        continue;
+      }
+      await this.holdCheckoutForSettlement(link.invoice_id, link.external_link_id, payment.paymentId);
+      if (payment.status === 'succeeded' && await this.findRecordedPayment(link.invoice_id, payment.paymentId, 'stripe')) {
+        await this.finalizeSettledCheckout(link.invoice_id, link.external_link_id, payment.paymentId);
+        continue;
+      }
+      if (this.isClosedFailedCheckout(link, payment, asyncFailure)) {
+        await this.finalizeExpired(link, payment.paymentId);
+      } else if (asyncFailure) {
+        throw new Error('Stripe Checkout is awaiting a definitive settlement outcome');
+      }
+    }
+  }
+
+  private isProviderCheckoutClosed(link: IInvoicePaymentLink, payment: PaymentDetails): boolean {
+    const { checkout } = payment;
+    return this.isClosedFailedCheckout(link, payment) ||
+      (checkout?.sessionId === link.external_link_id && checkout.status === 'expired' &&
+       checkout.paymentStatus === 'unpaid' &&
+       checkout.metadata?.tenant_id === this.tenantId && checkout.metadata?.invoice_id === link.invoice_id &&
+       payment.paymentId === link.external_link_id && payment.status === 'cancelled' &&
+       payment.amount === Number(link.amount) && payment.currency === link.currency);
+  }
+
+  private matchesCheckoutIntent(link: IInvoicePaymentLink, payment: PaymentDetails): boolean {
+    const { checkout } = payment;
+    return checkout?.sessionId === link.external_link_id &&
+      checkout.metadata?.tenant_id === this.tenantId && checkout.metadata?.invoice_id === link.invoice_id &&
+      payment.metadata?.tenant_id === this.tenantId && payment.metadata?.invoice_id === link.invoice_id &&
+      payment.amount === Number(link.amount) && payment.currency === link.currency &&
+      (!link.metadata?.payment_intent || link.metadata.payment_intent === payment.paymentId);
+  }
+
+  private isClosedFailedCheckout(link: IInvoicePaymentLink, payment: PaymentDetails, asyncFailure = false): boolean {
+    const { checkout } = payment;
+    return this.matchesCheckoutIntent(link, payment) &&
+      (checkout?.status === 'complete' || checkout?.status === 'expired') &&
+      checkout.paymentStatus === 'unpaid' &&
+      (checkout.intentStatus === 'canceled' ||
+        (checkout.intentStatus === 'requires_payment_method' && (asyncFailure || checkout.intentHasFailure === true)));
+  }
+
   /**
    * Handles charge.refunded event - records refunds and updates invoice status.
    */
   private async handleChargeRefunded(event: PaymentWebhookEvent): Promise<WebhookProcessingResult> {
-    if (!event.invoiceId || !event.amount) {
-      logger.warn('[PaymentService] Refund event missing invoice_id or amount', {
-        tenantId: this.tenantId,
-        eventId: event.eventId,
-      });
+    if (!event.invoiceId) {
       return { success: true, paymentRecorded: false };
     }
 
-    const invoice = await this.getInvoice(event.invoiceId);
-    if (!invoice) {
-      throw new Error(`Invoice not found: ${event.invoiceId}`);
+    const invoiceId = event.invoiceId;
+    let enforceCollection = await isAlgaPayFlagEnabled({ tenantId: this.tenantId });
+    try {
+      enforceCollection = await this.admitStripeRefund(event, invoiceId, enforceCollection);
+      if (!enforceCollection && !event.amount) return { success: true, paymentRecorded: false };
+      return await this.processStripeRefund(event, invoiceId, enforceCollection);
+    } catch (error) {
+      if (!enforceCollection) throw error;
+      return {
+        success: false,
+        retryable: true,
+        error: error instanceof Error ? error.message : String(error),
+      };
     }
+  }
 
-    // Record the refund using a transaction
-    const refundId = await this.knex.transaction(async (trx) => {
+  private async admitStripeRefund(event: PaymentWebhookEvent, invoiceId: string, flagEnabled: boolean): Promise<boolean> {
+    return this.knex.transaction(async (trx) => {
       const db = tenantDb(trx, this.tenantId);
-      // Insert refund record (negative amount to indicate refund)
-      const [refund] = await db.table('invoice_payments')
-        .insert({
-          tenant: this.tenantId,
-          invoice_id: event.invoiceId,
-          amount: -event.amount!, // Negative amount for refund
-          payment_method: `stripe_refund`,
-          payment_date: new Date(),
-          reference_number: event.paymentIntentId || event.eventId,
-          notes: `Stripe refund via ${event.eventType}`,
-          status: 'refunded',
-        })
-        .returning('payment_id');
+      const invoice = await db.table('invoices').where({ invoice_id: invoiceId }).forUpdate().first('invoice_id');
+      if (!invoice) return flagEnabled;
 
-      // Calculate net payments after refund
-      const totalPayments = await db.table('invoice_payments')
-        .where({
-          invoice_id: event.invoiceId,
-        })
-        .sum('amount as total')
-        .first();
+      // Stripe reports a cumulative total for this payment even after rollback.
+      // A guarded posting (including a recovered early refund) pins that
+      // payment's subsequent snapshots to the same ledger policy.
+      const enforceCollection = flagEnabled ||
+        Boolean(await this.pendingStripeRefunds(trx, invoiceId).where(function () {
+          this.where({ external_event_id: event.eventId });
+          if (event.paymentIntentId) {
+            this.orWhereRaw(
+              "COALESCE(event_data #>> '{data,object,payment_intent,id}', event_data #>> '{data,object,payment_intent}') = ?",
+              [event.paymentIntentId],
+            );
+          }
+        }).first('event_id')) ||
+        Boolean(event.paymentIntentId && await db.table('invoice_payments').where({
+          invoice_id: invoiceId, reference_number: event.paymentIntentId, payment_method: 'stripe_refund',
+        }).whereRaw("metadata->>'stripe_event_id' IS NOT NULL").first('payment_id'));
+      // Commit ownership before provider recovery or posting can fail. A
+      // settlement taking the invoice lock next must see and apply this offset.
+      if (enforceCollection) {
+        await db.table('payment_webhook_events').where({
+          provider_type: 'stripe', external_event_id: event.eventId, processed: false,
+        }).update({ processing_error: STRIPE_REFUND_RECONCILIATION });
+      }
+      return enforceCollection;
+    });
+  }
 
-      const netPaid = parseInt(totalPayments?.total || '0', 10);
+  private async processStripeRefund(
+    event: PaymentWebhookEvent,
+    invoiceId: string,
+    enforceCollection: boolean,
+  ): Promise<WebhookProcessingResult> {
+    await this.recoverCompletedCheckoutIntents(invoiceId);
+    const refund = await this.knex.transaction(async (trx) => {
+      const db = tenantDb(trx, this.tenantId);
+      const invoice = await db.table<InvoiceData>('invoices').where({ invoice_id: invoiceId }).forUpdate().first();
+      if (!invoice) throw new Error(`Invoice not found: ${invoiceId}`);
 
-      // Update invoice status based on net payment
+      const posted = await this.postStripeRefund(trx, invoice, event, enforceCollection);
+      if (!posted || posted === 'held' || posted.alreadyRecorded) return posted;
+
+      const totalPayments = await db.table('invoice_payments').where({ invoice_id: invoiceId })
+        .sum('amount as total').first();
+      const netPaid = Number(totalPayments?.total ?? 0);
+      const totalAmount = Number(invoice.total_amount);
+      const creditApplied = Number(invoice.credit_applied ?? 0);
+
       let newStatus = invoice.status;
-      if (netPaid <= 0) {
-        // Full refund or overpayment refunded - back to sent
+      if (enforceCollection) {
+        await guardAlgaPayDelegatedInvoiceMutationInTx({
+          trx, tenant: this.tenantId, invoiceId, mutationKind: 'refund', providerConfirmedRefund: true,
+          totalAmount, creditApplied, totalPaid: netPaid,
+        });
+        newStatus = deriveInvoiceStatus({
+          totalAmount, creditApplied, totalPaid: netPaid, currentStatus: invoice.status,
+          settleFullyCredited: isAlgaPaySettlementEligibleInvoice(invoice),
+        });
+      } else if (netPaid <= 0) {
         newStatus = 'sent';
-      } else if (netPaid < invoice.total_amount - (invoice.credit_applied ?? 0)) {
-        // Partial refund - partially applied
+      } else if (netPaid < totalAmount - creditApplied) {
         newStatus = 'partially_applied';
       }
-      // If netPaid >= total_amount - credit_applied, stay as 'paid'
 
       if (newStatus !== invoice.status) {
-        await db.table('invoices')
-          .where({
-            invoice_id: event.invoiceId,
-          })
-          .update({
-            status: newStatus,
-            updated_at: trx.fn.now(),
-          });
+        await db.table('invoices').where({ invoice_id: invoiceId })
+          .update({ status: newStatus, updated_at: trx.fn.now() });
       }
-
-      // Record refund transaction
-      // Determine if it's a full or partial refund
-      const refundAmount = Math.abs(event.amount!);
-      const isFullRefund = refundAmount >= invoice.total_amount - (invoice.credit_applied ?? 0);
-      const refundType: 'refund_full' | 'refund_partial' = isFullRefund ? 'refund_full' : 'refund_partial';
-      
-      await recordTransaction(
-        trx,
-        {
-          clientId: invoice.client_id,
-          invoiceId: event.invoiceId,
-          amount: -event.amount!,
-          type: refundType,
-          description: `Refund issued via Stripe - ${event.paymentIntentId || event.eventId}`,
-          metadata: {
-            payment_provider: 'stripe',
-            stripe_event_id: event.eventId,
-            currency: event.currency,
-          },
-        },
-        this.tenantId
-      );
-
-      logger.info('[PaymentService] Refund recorded', {
-        tenantId: this.tenantId,
-        invoiceId: event.invoiceId,
-        refundId: refund.payment_id,
-        amount: event.amount,
-        newStatus,
-      });
-
-      return refund.payment_id;
+      return posted;
     });
 
+    if (enforceCollection && refund) await this.retryPendingExpirations(invoiceId);
+    if (refund === 'held') return { success: false, paymentRecorded: false, error: STRIPE_REFUND_RECONCILIATION };
+    if (!refund) return { success: true, paymentRecorded: false };
+    const { paymentId: refundId, invoice } = refund;
     const occurredAt = new Date().toISOString();
     await publishWorkflowEvent({
       eventType: 'PAYMENT_REFUNDED',
       payload: buildPaymentRefundedPayload({
         paymentId: refundId,
         refundedAt: occurredAt,
-        amount: Math.abs(event.amount),
+        amount: Math.abs(refund.amount),
         currency: String(event.currency || invoice.currency_code || 'USD'),
         reason: `Stripe refund via ${event.eventType}`,
       }),
@@ -2421,6 +2843,121 @@ export class PaymentService {
       paymentId: refundId,
       invoiceId: event.invoiceId,
     };
+  }
+
+  /** Runs under the invoice lock on the guarded path. */
+  private async postStripeRefund(
+    trx: Knex.Transaction,
+    invoice: InvoiceData,
+    event: PaymentWebhookEvent,
+    enforceCollection: boolean,
+  ) {
+    const db = tenantDb(trx, this.tenantId);
+    const invoiceId = invoice.invoice_id;
+    const reference = event.paymentIntentId || event.eventId;
+    let amount = event.amount ?? 0;
+    const webhook = () => db.table('payment_webhook_events')
+      .where({ provider_type: 'stripe', external_event_id: event.eventId });
+    const invalidateCheckout = () => db.table('invoice_payment_links')
+      .where({ invoice_id: invoiceId, status: 'active' }).update({ status: 'expire_pending' });
+
+    if (enforceCollection) {
+      const recorded = db.table('invoice_payments').where({
+        invoice_id: invoiceId, reference_number: reference, payment_method: 'stripe_refund',
+      });
+      const existing = await recorded.clone().whereRaw("metadata->>'stripe_event_id' = ?", [event.eventId])
+        .first('payment_id', 'amount');
+      if (existing) return { paymentId: existing.payment_id, amount: -Number(existing.amount), invoice, alreadyRecorded: true };
+
+      const original = event.paymentIntentId ? await db.table('invoice_payments')
+        .where({ invoice_id: invoiceId, reference_number: reference, payment_method: 'stripe', status: 'completed' })
+        .where('amount', '>', 0).limit(2) : [];
+      const captured = Number(original[0]?.amount);
+      // Older payment rows carry currency in the matching transaction.
+      const originalTransaction = original.length === 1 && !original[0].metadata?.currency
+        ? await db.table('transactions').where({ invoice_id: invoiceId, type: 'payment', status: 'completed' })
+          .whereRaw("metadata->>'payment_provider' = 'stripe'")
+          .whereRaw("(metadata->>'stripe_payment_intent_id' = ? OR metadata->>'reference_number' = ?)", [reference, reference])
+          .first('metadata')
+        : undefined;
+      const invoiceCurrency = (invoice.currency_code || 'USD').toUpperCase();
+      const currency = event.currency?.toUpperCase();
+      const originalCurrency = String(original[0]?.metadata?.currency ?? originalTransaction?.metadata?.currency ?? '').toUpperCase();
+      const refunded = await recorded.sum('amount as total').first();
+      const priorRefunds = -Number(refunded?.total ?? 0);
+      const otherOffsets = original.length === 1 ? await db.table('invoice_payments')
+        .where({ invoice_id: invoiceId }).where('amount', '<', 0)
+        .whereRaw('(payment_method, reference_number) IS DISTINCT FROM (?, ?)', ['stripe_refund', reference])
+        .where(function () {
+          this.where({ reference_number: reference })
+            .orWhereRaw("metadata->>'reversed_payment_id' = ?", [original[0].payment_id]);
+        }).sum('amount as total').first() : undefined;
+      const totalPayments = await db.table('invoice_payments').where({ invoice_id: invoiceId })
+        .sum('amount as total').first();
+      const delta = amount - priorRefunds;
+
+      if (original.length !== 1 || currency !== invoiceCurrency || currency !== originalCurrency ||
+          !Number.isSafeInteger(amount) || amount <= 0 ||
+          !Number.isSafeInteger(captured) || amount > captured + Number(otherOffsets?.total ?? 0) ||
+          delta > Number(totalPayments?.total ?? 0)) {
+        await webhook().update({ processing_status: 'failed', processing_error: STRIPE_REFUND_RECONCILIATION });
+        await invalidateCheckout();
+        return 'held' as const;
+      }
+
+      // Stripe reports cumulative refunds. An older snapshot has no new effect.
+      if (delta <= 0) return null;
+      amount = delta;
+    }
+
+    const [payment] = await db.table('invoice_payments').insert({
+      tenant: this.tenantId,
+      invoice_id: invoiceId,
+      amount: -amount,
+      payment_method: 'stripe_refund',
+      payment_date: new Date(),
+      reference_number: reference,
+      notes: `Stripe refund via ${event.eventType}`,
+      status: 'refunded',
+      ...(enforceCollection ? { metadata: { stripe_event_id: event.eventId } } : {}),
+    }).returning('payment_id');
+
+    await recordTransaction(trx, {
+      clientId: invoice.client_id,
+      invoiceId,
+      amount: -amount,
+      type: Math.abs(amount) >= Number(invoice.total_amount) - Number(invoice.credit_applied ?? 0) ? 'refund_full' : 'refund_partial',
+      description: `Refund issued via Stripe - ${reference}`,
+      metadata: { payment_provider: 'stripe', stripe_event_id: event.eventId, currency: event.currency },
+    }, this.tenantId);
+    if (enforceCollection) await invalidateCheckout();
+
+    return { paymentId: payment.payment_id, amount, invoice, alreadyRecorded: false };
+  }
+
+  private pendingStripeRefunds(trx: Knex.Transaction, invoiceId: string) {
+    return tenantDb(trx, this.tenantId).table('payment_webhook_events').where({
+      invoice_id: invoiceId,
+      provider_type: 'stripe',
+      event_type: 'charge.refunded',
+      processed: false,
+      processing_error: STRIPE_REFUND_RECONCILIATION,
+    });
+  }
+
+  private async applyPendingStripeRefunds(trx: Knex.Transaction, invoiceId: string, paymentIntentId: string) {
+    const pending = await this.pendingStripeRefunds(trx, invoiceId)
+      .orderBy('created_at', 'asc').select('event_data');
+    if (!pending.length || !this.provider) return [];
+    const invoice = await tenantDb(trx, this.tenantId).table<InvoiceData>('invoices').where({ invoice_id: invoiceId }).first();
+    if (!invoice) return [];
+    const applied: PaymentWebhookEvent[] = [];
+    for (const row of pending) {
+      const refund = this.provider.parseWebhookEvent(JSON.stringify(row.event_data));
+      if (refund.paymentIntentId !== paymentIntentId || refund.invoiceId !== invoiceId) continue;
+      if (await this.postStripeRefund(trx, invoice, refund, true) !== 'held') applied.push(refund);
+    }
+    return applied;
   }
 
   /**
@@ -2499,6 +3036,7 @@ export class PaymentService {
 
     // Shared provider-agnostic AR landing (same path the accounting sync uses):
     // invoice lock, invoice_payments row, status flip, payment transaction.
+    const appliedRefunds: PaymentWebhookEvent[] = [];
     const recordResult = await recordExternalPayment(this.knex, this.tenantId, {
       invoiceId: event.invoiceId,
       amount: event.amount,
@@ -2514,6 +3052,12 @@ export class PaymentService {
       // retires the very session whose completion settled the invoice.
       externalLinkId: event.externalLinkId,
       currency: event.currency,
+      ...(event.provider === 'stripe' ? {
+        paymentMetadata: { currency: paymentCurrency },
+        applyPendingOffsets: async (trx: Knex.Transaction) => {
+          appliedRefunds.push(...await this.applyPendingStripeRefunds(trx, event.invoiceId!, event.paymentIntentId!));
+        },
+      } : {}),
       notes: `Stripe payment via ${event.eventType}`,
       transactionDescription: `Payment received via Stripe - ${event.paymentIntentId}`,
       transactionMetadata: {
@@ -2541,6 +3085,7 @@ export class PaymentService {
       };
     }
 
+    for (const refund of appliedRefunds) await this.processWebhookEvent(refund);
     const paymentId = recordResult.paymentId;
 
     logger.info('[PaymentService] Payment recorded', {
@@ -2576,7 +3121,7 @@ export class PaymentService {
   }
 
   /**
-   * Updates active links, scoped to the webhook's exact session when known.
+   * Updates the status of a payment link.
    *
    * Only `active` rows are touched. A row in `expire_pending` has a provider
    * session whose closure is unconfirmed and possibly still open; it must stay
@@ -2587,16 +3132,17 @@ export class PaymentService {
    */
   private async updatePaymentLinkStatus(
     invoiceId: string,
-    status: 'completed' | 'expired' | 'cancelled',
-    externalLinkId?: string,
+    status: 'completed' | 'expired' | 'cancelled'
   ): Promise<void> {
-    const links = this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
-      .where({ invoice_id: invoiceId, status: 'active' });
-    if (externalLinkId) links.where({ external_link_id: externalLinkId });
-    await links.update({
-      status,
-      completed_at: status === 'completed' ? this.knex.fn.now() : undefined,
-    });
+    await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+      .where({
+        invoice_id: invoiceId,
+        status: 'active',
+      })
+      .update({
+        status,
+        completed_at: status === 'completed' ? this.knex.fn.now() : undefined,
+      });
   }
 
   /**
@@ -2729,6 +3275,42 @@ export class PaymentService {
     return { retired, pending };
   }
 
+  async retireVerifiedLegacyCheckoutBeforeCredit(invoiceId: string): Promise<void> {
+    if (this.provider?.providerType !== 'stripe') return;
+    const links = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, provider_type: 'stripe' })
+      .whereRaw("metadata->>'collection_guarded' IS NULL")
+      .where(function () {
+        this.where({ status: 'active' }).whereRaw("metadata->>'payment_intent' IS NULL")
+          .orWhere(function () {
+            this.where({ status: 'expire_pending' }).whereRaw("metadata->>'legacy_credit_expiration' = 'true'");
+          });
+      });
+
+    for (const link of links) {
+      if (link.status === 'expire_pending') {
+        await this.confirmProviderExpiration(link);
+        continue;
+      }
+      const payment = await this.providerSessionStatus(link.external_link_id);
+      const session = payment?.checkout;
+      const metadata = session?.metadata;
+      // An unclassified row only takes the legacy path when Stripe confirms
+      // the exact session and there is no reservation or payment intent.
+      if (payment?.paymentId !== link.external_link_id || session?.sessionId !== link.external_link_id ||
+          (session.status !== 'open' && session.status !== 'expired') || session.paymentStatus !== 'unpaid' ||
+          metadata?.tenant_id !== this.tenantId || metadata.invoice_id !== invoiceId ||
+          'payment_link_id' in metadata || 'psa_checkout_reservation' in metadata ||
+          payment.amount !== Number(link.amount) || payment.currency !== link.currency) continue;
+
+      if (await this.markExpirePending(link, {
+        stale_balance: true, stored_amount: Number(link.amount), expire_state: 'pending', legacy_credit_expiration: true,
+      }, true)) {
+        await this.confirmProviderExpiration(link, true);
+      }
+    }
+  }
+
   /**
    * Retires only the active links whose stored amount no longer matches the
    * remaining payable balance. Used by non-terminal balance mutations (partial
@@ -2842,6 +3424,13 @@ export class PaymentService {
     return !blocked;
   }
 
+  private async recoverReplacedLinks(invoiceId: string): Promise<void> {
+    if (!await isAlgaPayFlagEnabled({ tenantId: this.tenantId })) return;
+    await directCheckoutHolds(this.knex, this.tenantId, invoiceId)
+      .where({ status: 'cancelled' }).whereRaw("metadata->>'replaced' = 'true'")
+      .update({ status: 'expire_pending' });
+  }
+
   /**
    * Retries provider expiration for every `expire_pending` row (best-effort).
    * A row in this state was DB-blocked from reuse but its provider session may
@@ -2849,6 +3438,7 @@ export class PaymentService {
    * logged and left in `expire_pending` for the next attempt.
    */
   private async retryPendingExpirations(invoiceId: string): Promise<void> {
+    await this.recoverReplacedLinks(invoiceId);
     const pending = (await listPendingInvoicePaymentLinks(
       this.knex,
       this.tenantId,
@@ -2877,13 +3467,14 @@ export class PaymentService {
    * session is still open after the retry (the caller surfaces the standard
    * payment-link failure and creates nothing).
    */
-  private async finalizePendingExpirations(invoiceId: string): Promise<void> {
+  private async finalizePendingExpirations(invoiceId: string, strict = false): Promise<void> {
+    await this.recoverReplacedLinks(invoiceId);
     const pending = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
       .where({ invoice_id: invoiceId, status: 'expire_pending' })
       .orderBy('created_at', 'asc');
 
     for (const link of pending) {
-      await this.confirmProviderExpiration(link);
+      await this.confirmProviderExpiration(link, strict);
     }
   }
 
@@ -2894,16 +3485,20 @@ export class PaymentService {
    */
   private async markExpirePending(
     link: IInvoicePaymentLink,
-    metadata: Record<string, unknown>
+    metadata: Record<string, unknown>,
+    unclassifiedOnly = false,
   ): Promise<boolean> {
-    const updated = await this.checkoutLinkRow(link).where({ status: 'active' })
-      .update({
-        status: 'expire_pending',
-        metadata: this.knex.raw(
-          `COALESCE(metadata, '{}'::jsonb) || ?::jsonb`,
-          [JSON.stringify(metadata)]
-        ),
-      });
+    const query = this.checkoutLinkRow(link).where({ status: 'active' });
+    if (unclassifiedOnly) {
+      query.whereRaw("metadata->>'collection_guarded' IS NULL").whereRaw("metadata->>'payment_intent' IS NULL");
+    }
+    const updated = await query.update({
+      status: 'expire_pending',
+      metadata: this.knex.raw(
+        `COALESCE(metadata, '{}'::jsonb) || ?::jsonb`,
+        [JSON.stringify(metadata)]
+      ),
+    });
     return Number(updated) > 0;
   }
 
@@ -2917,7 +3512,7 @@ export class PaymentService {
    * session may still be open, the error is rethrown so the row stays
    * `expire_pending` for a later retry and nothing is created on top.
    */
-  private async confirmProviderExpiration(candidate: IInvoicePaymentLink): Promise<void> {
+  private async confirmProviderExpiration(candidate: IInvoicePaymentLink, forceVerification = false): Promise<void> {
     const link = await this.checkoutLinkRow(candidate).where({ status: 'expire_pending' }).first();
     if (!link) return;
 
@@ -2933,6 +3528,12 @@ export class PaymentService {
         ? await this.reconcileCheckoutExpiration(link, observation.payment, observation.corroboratedReads)
         : await this.reconcileOrdinaryCheckoutExpiration(link, await this.providerSessionStatus(link.external_link_id));
       if (!reconciled) throw new Error('Checkout payment outcome is still uncertain');
+      return;
+    }
+    // Guarded sessions without credit recovery evidence need a verified closure.
+    if (!creditProtected && (forceVerification || link.metadata?.collection_guarded === true ||
+        link.metadata?.legacy_credit_expiration === true || await isAlgaPayFlagEnabled({ tenantId: this.tenantId }))) {
+      await this.confirmGuardedExpiration(link);
       return;
     }
     const storedIntent = creditProtected ? link.metadata?.payment_intent : undefined;
@@ -3063,6 +3664,36 @@ export class PaymentService {
     }
   }
 
+  private async confirmGuardedExpiration(link: IInvoicePaymentLink): Promise<void> {
+    let expirationError: unknown;
+    try {
+      await this.provider?.expirePaymentLink?.(link.external_link_id);
+    } catch (error) {
+      expirationError = error;
+    }
+    const session = await this.providerSessionStatus(link.external_link_id);
+    if (session?.status === 'succeeded') {
+      if (!this.matchesCheckoutIntent(link, session) ||
+          !await this.findRecordedPayment(link.invoice_id, session.paymentId, 'stripe')) {
+        throw new Error('Checkout payment is awaiting local settlement');
+      }
+      await this.finalizeSettledCheckout(link.invoice_id, link.external_link_id, session.paymentId);
+      return;
+    }
+    if (!session || !this.isProviderCheckoutClosed(link, session)) {
+      const error = expirationError ?? new Error('Provider checkout closure could not be verified');
+      logger.error('[PaymentService] Failed to expire provider payment link', {
+        tenantId: this.tenantId,
+        invoiceId: link.invoice_id,
+        linkId: link.link_id,
+        externalLinkId: link.external_link_id,
+        error,
+      });
+      throw error;
+    }
+    await this.finalizeExpired(link);
+  }
+
   private async reconcileOrdinaryCheckoutExpiration(link: IInvoicePaymentLink, payment: PaymentDetails | null): Promise<boolean> {
     const checkout = payment?.checkout;
     const intent = link.metadata?.payment_intent;
@@ -3080,13 +3711,6 @@ export class PaymentService {
     return Number(await row.update({ status: 'expired' })) > 0;
   }
 
-  /**
-   * Asks the provider whether a Checkout session is verifiably closed and, if
-   * so, whether it closed with a payment. `succeeded` means the session was
-   * paid (a settling link that escaped the exclusion); `cancelled`/`refunded`
-   * mean it closed without a current payment; `null` means it cannot be
-   * verified or may still be open.
-   */
   private async providerSessionStatus(externalLinkId: string): Promise<PaymentDetails | null> {
     try {
       return await this.provider?.getPaymentLinkStatus?.(externalLinkId) ?? null;
@@ -3096,10 +3720,11 @@ export class PaymentService {
   }
 
   /** Finalizes an `expire_pending` row whose provider session is confirmed closed. */
-  private async finalizeExpired(link: IInvoicePaymentLink): Promise<void> {
-    await this.checkoutLinkRow(link).where({ status: 'expire_pending' })
-      .whereRaw("metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'")
-      .update({ status: 'expired' });
+  private async finalizeExpired(link: IInvoicePaymentLink, paymentIntentId?: string): Promise<void> {
+    const query = this.checkoutLinkRow(link).where({ status: 'expire_pending' })
+      .whereRaw("metadata->>'expire_state' IS DISTINCT FROM 'awaiting_checkout_outcome'");
+    if (paymentIntentId) query.whereRaw("metadata->>'payment_intent' = ?", [paymentIntentId]);
+    await query.update({ status: 'expired' });
   }
 
   private checkoutLinkRow(link: Pick<IInvoicePaymentLink, 'invoice_id' | 'link_id' | 'provider_type' | 'external_link_id'>) {
@@ -3278,6 +3903,41 @@ export class PaymentService {
     });
   }
 
+  private async finalizeSettledCheckout(invoiceId: string, externalLinkId: string, paymentIntentId: string): Promise<void> {
+    await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, external_link_id: externalLinkId, provider_type: 'stripe' })
+      .whereIn('status', ['active', 'expire_pending'])
+      .whereRaw("COALESCE(metadata->>'payment_intent', ?) = ?", [paymentIntentId, paymentIntentId])
+      .update({
+        status: 'completed',
+        completed_at: this.knex.fn.now(),
+        metadata: this.knex.raw(
+          `COALESCE(metadata, '{}'::jsonb)
+             - 'invoice_not_payable' - 'invoice_status' - 'stale_balance'
+             - 'stored_amount' - 'current_balance'
+           || ?::jsonb`,
+          [JSON.stringify({ expire_state: 'confirmed', payment_intent: paymentIntentId })]
+        ),
+      });
+  }
+
+  private async recoverCompletedCheckoutIntents(invoiceId: string): Promise<void> {
+    if (this.provider?.providerType !== 'stripe') return;
+    const missingIntent = this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, provider_type: 'stripe', status: 'completed' })
+      .whereRaw("metadata->>'expire_state' = 'confirmed' AND metadata->>'payment_intent' IS NULL");
+    for (const link of await missingIntent.clone()) {
+      const payment = await this.providerSessionStatus(link.external_link_id);
+      if (payment?.status !== 'succeeded' || payment.checkout?.status !== 'complete' ||
+          payment.checkout.paymentStatus !== 'paid' || !this.matchesCheckoutIntent(link, payment) ||
+          !await this.findRecordedPayment(invoiceId, payment.paymentId, 'stripe')) continue;
+      await missingIntent.clone().where({ link_id: link.link_id, external_link_id: link.external_link_id })
+        .update({ metadata: this.knex.raw('metadata || ?::jsonb', [
+          JSON.stringify({ payment_intent: payment.paymentId }),
+        ]) });
+    }
+  }
+
   /**
    * Finds the newest active, unexpired payment link for an invoice on the
    * configured provider. Tenant-scoped: it never reads another tenant's rows.
@@ -3400,10 +4060,13 @@ export class PaymentService {
   /**
    * Gets the active payment link for an invoice.
    */
-  async getActivePaymentLink(invoiceId: string): Promise<IInvoicePaymentLink | null> {
+  async getActivePaymentLink(invoiceId: string, options?: { verifyCollection: true }): Promise<IInvoicePaymentLink | null> {
     const ownership = await this.readCollectionOwner(invoiceId);
     if (ownership.owner !== 'direct') return null;
     if (ownership.initialCreditResolved) return this.getRecoveredCheckout(invoiceId, false);
+    if (!options?.verifyCollection && await hasUnresolvedDirectCollection(
+      this.knex, this.tenantId, invoiceId, { includeReplaced: false },
+    )) return null;
     const result = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
       .where({
         invoice_id: invoiceId,
@@ -3411,6 +4074,13 @@ export class PaymentService {
       })
       .where('expires_at', '>', new Date().toISOString())
       .first();
+    if (result && (options?.verifyCollection || await this.shouldReconcileCheckout(invoiceId))) {
+      const resolution = await this.resolveDirectCheckout(invoiceId);
+      const amount = Number(result.amount);
+      if (resolution.owner !== 'direct' ||
+          (resolution.verifiedBalanceDue !== undefined && resolution.verifiedBalanceDue !== amount) ||
+          !await this.verifyActiveCheckout(result, resolution.verifiedBalanceDue)) return null;
+    }
     return result || null;
   }
 
@@ -3432,6 +4102,10 @@ export class PaymentService {
 // link cleanup, and cleanup is tenant-scoped by construction.
 registerInvoiceTerminalStatusHandler(async (params) => {
   const service = await PaymentService.create(params.tenantId);
+  if (params.verifyLegacyCheckoutBeforeCredit) {
+    await service.retireVerifiedLegacyCheckoutBeforeCredit(params.invoiceId);
+    return;
+  }
   const terminal =
     params.newStatus === 'paid' || params.newStatus === 'cancelled' || params.newStatus === 'void';
 

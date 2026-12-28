@@ -34,14 +34,15 @@ export default async function ContactActivityPage({ params }: { params: Promise<
   const contact = await getCachedContact(resolvedParams.id);
   const interactions = await getInteractionsForEntity(resolvedParams.id, 'contact');
 
+  const { t } = await getServerTranslation(undefined, 'common');
+
   if (!contact) {
-    const { t } = await getServerTranslation(undefined, 'common');
     return <div>{t('pages.errors.contactNotFound')}</div>;
   }
 
   return (
       <div className="p-6">
-        <PageHeader className="mb-4" title={`Activity feed for ${contact.full_name}`} crumb={contact.full_name} />
+        <PageHeader className="mb-4" title={t('pages.titles.activityFeedFor', { defaultValue: 'Activity feed for {{name}}', name: contact.full_name })} crumb={contact.full_name} />
         <ContactActivityFeed
           entityId={contact.contact_name_id}
           initialInteractions={interactions}

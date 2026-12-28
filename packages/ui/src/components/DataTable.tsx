@@ -954,7 +954,10 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                           <div
                             role="separator"
                             aria-orientation="vertical"
-                            aria-label={`Resize ${typeof colDef?.title === 'string' ? colDef.title : columnId} column`}
+                            aria-label={t('dataTable.resizeColumn', {
+                              defaultValue: 'Resize {{column}} column',
+                              column: typeof colDef?.title === 'string' ? colDef.title : columnId,
+                            })}
                             onClick={(event) => {
                               event.preventDefault();
                               event.stopPropagation();
@@ -1105,6 +1108,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
               showItemsPerPage={supportsPageSizeChange && (!pageSizePreference.enabled || total > Math.max(10, Math.min(...pageSizeOptions.map(option => Number(option.value)))))}
               itemsPerPageOptions={pageSizeOptions}
               variant={onItemsPerPageChange || pageSizePreference.enabled ? "clients" : "compact"}
+              className="px-4 py-3"
             />
           </div>
         )}

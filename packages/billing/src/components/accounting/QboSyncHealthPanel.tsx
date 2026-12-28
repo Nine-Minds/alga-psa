@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import ErroredSyncOpsDialog from './ErroredSyncOpsDialog';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -39,6 +39,7 @@ export default function QboSyncHealthPanel(props: SyncHealthPanelProps) {
 
 function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
   const { t } = useTranslation('msp/integrations');
+  const { formatDate } = useFormatters();
   const caps = useAccountingCapabilities();
   const canManageConnections = caps.connectionsManage;
   const canExecuteExports = caps.exportsExecute;
@@ -123,7 +124,7 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
   const providerLabel = isXero ? 'Xero' : 'QuickBooks';
   const nonzeroCounts = [
     { value: health.pendingOps, label: t('integrations.qbo.sync.pendingOps', { defaultValue: 'Pending ops' }) },
-    { value: health.erroredOps, label: t('integrations.qbo.sync.erroredOps', { defaultValue: 'Errored ops' }), onClick: () => setErroredOpsOpen(true), buttonId: 'qbo-sync-errored-ops-button' },
+    { value: health.erroredOps, label: t('integrations.qbo.sync.erroredOps', { defaultValue: 'Errored ops' }), onClick: canExecuteExports ? () => setErroredOpsOpen(true) : undefined, buttonId: canExecuteExports ? 'qbo-sync-errored-ops-button' : undefined },
     { value: health.driftCount, label: t('integrations.qbo.sync.driftCount', { defaultValue: 'Drift' }) },
     { value: health.openExceptions, label: t('integrations.qbo.sync.openExceptions', { defaultValue: 'Open exceptions' }), href: '/msp/user-activities' }
   ].filter((item) => item.value > 0);
@@ -170,7 +171,7 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
                   </Badge>
                   {health.lastCycle.finished_at && (
                     <span className="text-muted-foreground text-xs">
-                      {new Date(health.lastCycle.finished_at).toLocaleString()}
+                      {formatDate(health.lastCycle.finished_at, { dateStyle: 'medium', timeStyle: 'short' })}
                     </span>
                   )}
                 </div>
@@ -255,13 +256,15 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
             </div>
           ) : null}
 
-          <ErroredSyncOpsDialog
-            isOpen={erroredOpsOpen}
-            onClose={() => setErroredOpsOpen(false)}
-            adapterType={isXero ? 'xero' : 'quickbooks_online'}
-            realmId={defaultRealm}
-            providerLabel={providerLabel}
-          />
+          {canExecuteExports && (
+            <ErroredSyncOpsDialog
+              isOpen={erroredOpsOpen}
+              onClose={() => setErroredOpsOpen(false)}
+              adapterType={isXero ? 'xero' : 'quickbooks_online'}
+              realmId={defaultRealm}
+              providerLabel={providerLabel}
+            />
+          )}
 
           {/* QBO 'Automatically apply credits' conflicts with Alga-driven credit application */}
           {health.autoApplyCreditsEnabled === true && (
@@ -279,7 +282,7 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
           {!health.reconnectRequired && health.refreshTokenExpiresAt && (() => {
             const expiresMs = new Date(health.refreshTokenExpiresAt!).getTime() - Date.now();
             const expired = expiresMs <= 0;
-            const expiresDate = new Date(health.refreshTokenExpiresAt!).toLocaleDateString();
+            const expiresDate = formatDate(health.refreshTokenExpiresAt!);
             return expired ? (
               <Alert variant="destructive">
                 <AlertDescription>

@@ -337,7 +337,8 @@
         "pendingConsentEmpty": "La tua app Microsoft è in attesa dell'approvazione di un amministratore di Microsoft 365. Una volta approvata in Fornitori, torna qui per accedere.",
         "pendingConsentHint": "La tua app Microsoft attende ancora l'approvazione di un amministratore di Microsoft 365.",
         "ownAppPrompt": "Preferisci accedere con la tua app Microsoft?",
-        "ownAppSetupLink": "Configurala in Fornitori"
+        "ownAppSetupLink": "Configurala in Fornitori",
+        "loadFailed": "Impossibile caricare le opzioni dell'app Microsoft"
       }
     },
     "gmail": {
@@ -1123,7 +1124,8 @@
       "to": "A",
       "contactEmail": "email del contatto",
       "deviceName": "nome del dispositivo",
-      "ambiguous": "{{target}} corrisponde a {{count}} clienti — non assegnato"
+      "ambiguous": "{{target}} corrisponde a {{count}} clienti — non assegnato",
+      "subjectPlaceholder": "Avviso critico (Acme Corp) - Rilevamento EDR"
     }
   },
   "errors": {
@@ -1235,6 +1237,7 @@
     "reasons": {
       "unauthorized_thread_header_sender": "Il mittente non è nel ticket",
       "reply_outside_sender_audience": "Risposta fuori dal pubblico della notifica",
+      "reply_to_named_conversation": "Risposta a una conversazione denominata",
       "co_managed_token_refused": "Link di risposta di co-gestione rifiutato",
       "co_managed_token_unserved": "Thread di co-gestione non accettato qui",
       "co_managed_sender_unauthenticated": "Mittente di co-gestione non verificato"

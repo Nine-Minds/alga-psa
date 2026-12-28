@@ -1204,7 +1204,7 @@ export function TemplateTaskForm({
                             <span className="text-sm font-medium">{dep.relatedTaskName}</span>
                             {dep.isNew && (
                               <Badge variant="success" size="sm">
-                                New
+                                {t('templates.taskForm.newDependency', 'New')}
                               </Badge>
                             )}
                           </div>

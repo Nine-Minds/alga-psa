@@ -174,7 +174,8 @@ interface CreateTicketColumnsOptions {
   teamAvatarUrls?: Record<string, string | null>;
   isBundleExpanded?: (masterTicketId: string) => boolean;
   onToggleBundleExpanded?: (masterTicketId: string) => void;
-  t?: (key: string, fallback: string) => string;
+  /** Translator bound to `features/tickets`. Required: a missing one shows the whole table in English. */
+  t: (key: string, fallback: string) => string;
   /** App locale. Without it the Created column formats in the browser's. */
   locale?: string;
   /** Country date shape. Without it the Created column falls to the system default. */
@@ -208,13 +209,11 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     teamAvatarUrls = {},
     isBundleExpanded,
     onToggleBundleExpanded,
-    t: _t,
+    t,
     locale = 'en',
     dateFormat,
     columnOrder,
   } = options;
-
-  const t = _t ?? ((_key: string, fallback: string) => fallback);
 
   // Visibility + defaults come from the shared ticket-column catalog. Optional
   // columns honor the tenant's stored choice; folded columns (ticket number,
@@ -324,7 +323,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                   className="w-fit rounded px-2 py-0.5 text-[11px] font-medium"
                   style={{ color: 'rgb(var(--color-secondary-700))', backgroundColor: 'rgb(var(--color-secondary-100))' }}
                 >
-                  Bundle · {record.bundle_child_count}
+                  {t('bundle.masterCount', 'Bundle · {{childCount}}').replace('{{childCount}}', String(record.bundle_child_count))}
                 </span>
               )}
               {showTicketNumberSubtitle &&
@@ -526,6 +525,20 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
         width: '10%',
         render: (value: string | null) => (
           <span className="text-gray-700 truncate">{value || ''}</span>
+        ),
+      },
+    });
+  }
+
+  if (columnVisibility.contact_group) {
+    columns.push({
+      key: 'contact_group',
+      col: {
+        title: t('fields.contactGroup', 'Contact group'),
+        dataIndex: 'contact_group_name',
+        width: '10%',
+        render: (value: string | null) => (
+          <span className="text-[rgb(var(--color-text-700))] truncate">{value || ''}</span>
         ),
       },
     });

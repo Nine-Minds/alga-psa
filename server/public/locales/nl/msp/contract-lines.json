@@ -696,7 +696,10 @@
         "defaultConfigType": "Standaard",
         "standard": "Standaard",
         "custom": "Aangepast",
-        "unreviewed": "Niet beoordeeld"
+        "unreviewed": "Niet beoordeeld",
+        "fixed": "Vast",
+        "hourly": "Per uur",
+        "usage": "Op basis van gebruik"
       },
       "billingMethod": {
         "fixed": "Vaste prijs",

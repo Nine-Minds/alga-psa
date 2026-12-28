@@ -48,9 +48,9 @@ export function McpSubscriptionSummary({ subscription }: { subscription: Subscri
   return (
     <div
       id="mcp-subscription-summary"
-      className="mt-4 rounded-lg border border-[rgb(var(--color-border-200))] p-4 text-sm"
+      className="rounded-lg border border-[rgb(var(--color-border-200))] p-tile text-sm"
     >
-      <dl className="grid gap-4 md:grid-cols-3">
+      <dl className="grid grid-cols-1 gap-field sm:grid-cols-3">
         {rows.map(([label, value]) => (
           <div key={label}>
             <dt className="text-xs text-[rgb(var(--color-text-500))]">{label}</dt>

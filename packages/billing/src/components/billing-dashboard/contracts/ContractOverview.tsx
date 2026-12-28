@@ -72,6 +72,7 @@ const ContractLineCard: React.FC<{
   formatServiceCountLabel: (count: number) => string;
   formatContractLineType: (value: string) => string;
   billingTimingLabel: string;
+  inactiveLabel: string;
   editLabel?: string;
   onEditLine?: () => void;
   includedServicesLabel: string;
@@ -101,6 +102,7 @@ const ContractLineCard: React.FC<{
   formatServiceCountLabel,
   formatContractLineType,
   billingTimingLabel,
+  inactiveLabel,
   editLabel,
   onEditLine,
   includedServicesLabel,
@@ -115,6 +117,7 @@ const ContractLineCard: React.FC<{
   reportPeriodCountLabel,
   onStartLegacyTransition,
 }) => {
+  const { t } = useTranslation('msp/contracts');
   // The server resolves every Fixed line's amount with the shared valuation —
   // the rate the engine would bill this period, including an active pricing
   // schedule — so a line header can never disagree with the contract's monthly
@@ -150,6 +153,11 @@ const ContractLineCard: React.FC<{
               <Badge variant={getTypeBadgeVariant(line.contract_line_type)} className="text-xs">
                 {formatContractLineType(line.display_kind ?? line.contract_line_type)}
               </Badge>
+              {line.is_active === false && (
+                <Badge variant="default-muted" className="text-xs" data-testid={`overview-line-inactive-${line.contract_line_id}`}>
+                  {inactiveLabel}
+                </Badge>
+              )}
               <span>•</span>
               <span>{formatFrequencyLabel(billedFrequency)}</span>
               <span>•</span>
@@ -300,8 +308,12 @@ const ContractLineCard: React.FC<{
                       second, separate amount. */}
                   {service.custom_rate !== null && !billedPerUnit(service) && (
                     <span className="font-medium text-[rgb(var(--color-text-700))]">
-                      {formatCurrencyCents(service.custom_rate, currencyCode)}
-                      {line.contract_line_type === 'Hourly' && '/hr'}
+                      {line.contract_line_type === 'Hourly'
+                        ? t('contractOverview.lines.hourlyRate', {
+                            amount: formatCurrencyCents(service.custom_rate, currencyCode),
+                            defaultValue: '{{amount}}/hr',
+                          })
+                        : formatCurrencyCents(service.custom_rate, currencyCode)}
                       {line.contract_line_type === 'Usage' && service.unit_of_measure && `/${service.unit_of_measure}`}
                     </span>
                   )}
@@ -540,7 +552,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
               <span>{t('contractOverview.stats.contractLines', { defaultValue: 'Contract lines' })}</span>
             </div>
             <div className="text-xl font-bold text-[rgb(var(--color-text-900))]">
-              {overview.contractLines.length}
+              {overview.contractLines.filter((line) => line.is_active !== false).length}
             </div>
             {onNavigateToLines && (
               <button
@@ -628,6 +640,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
                   formatServiceCountLabel={formatServiceCountLabel}
                   formatContractLineType={formatContractLineType}
                   billingTimingLabel={getContractLineBillingTimingLabel(t, line.contract_line_type, line.billing_timing)}
+                  inactiveLabel={t('contractLines.inactive', { defaultValue: 'Inactive' })}
                   editLabel={t('common.actions.edit', { defaultValue: 'Edit' })}
                   onEditLine={onEditLine && !isReadOnly ? () => onEditLine(line.contract_line_id) : undefined}
                   includedServicesLabel={includedServicesLabel}

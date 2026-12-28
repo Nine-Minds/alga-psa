@@ -68,6 +68,11 @@ export interface RelationshipSqlAdapter {
    * `contact_visibility` (narrower, fail-closed).
    */
   watchListColumn?: string;
+  /**
+   * Column holding the contact group the ticket is shared with. When omitted,
+   * group membership cannot widen `contact_visibility` (narrower, fail-closed).
+   */
+  contactGroupColumn?: string;
   teamColumn?: string;
   /**
    * Column holding a boolean client-visibility flag. When omitted, the
@@ -315,7 +320,21 @@ const RELATIONSHIP_TEMPLATES: Record<RelationshipTemplateKey, RelationshipTempla
         contactColumn: ctx.adapter.contactColumn ?? '',
         billingProfileColumn: ctx.adapter.billingProfileColumn,
         watchListColumn: ctx.adapter.watchListColumn,
+        contactGroupColumn: ctx.adapter.contactGroupColumn,
       });
+    },
+  },
+  // The record's contact shares a contact group with the viewer. A viewer in no group matches nothing.
+  same_visibility_group: {
+    matches: ({ record, contactVisibility: scope }) =>
+      Boolean(record?.contactId && scope?.sameGroupContactIds?.includes(record.contactId)),
+    compileSql: (builder, ctx) => {
+      const contactIds = uniqueNonEmpty(ctx.contactVisibility?.sameGroupContactIds);
+      if (contactIds.length === 0 || !ctx.adapter.contactColumn) {
+        deny(builder);
+        return;
+      }
+      whereInOrDeny(builder, ctx.adapter.contactColumn, contactIds);
     },
   },
   selected_boards: {

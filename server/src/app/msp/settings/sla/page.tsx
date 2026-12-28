@@ -13,7 +13,7 @@ import { ISlaPolicy } from '@alga-psa/sla/types';
 import { getAllBoards } from '@alga-psa/reference-data/actions/boardActions';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -123,7 +123,9 @@ export default function SlaSettingsPage() {
           <div className="flex items-center gap-2">
             <BackNav id="back-to-policies-list" onBack={handleFormCancel} backTo="slaPolicies" />
             <h2 className="text-lg font-medium">
-              {editingPolicy ? 'Edit SLA policy' : 'Create SLA policy'}
+              {editingPolicy
+                ? tSettings('sla.policyForm.editTitle', { defaultValue: 'Edit SLA policy' })
+                : tSettings('sla.policyForm.createTitle', { defaultValue: 'Create SLA policy' })}
             </h2>
           </div>
           <SlaPolicyForm
@@ -141,7 +143,7 @@ export default function SlaSettingsPage() {
         <div className="flex items-center justify-center py-8">
           <LoadingIndicator
             layout="stacked"
-            text="Loading SLA policies..."
+            text={tSettings('sla.loading.policies', { defaultValue: 'Loading SLA policies...' })}
             spinnerProps={{ size: 'md' }}
           />
         </div>
@@ -173,7 +175,7 @@ export default function SlaSettingsPage() {
           <div className="flex items-center justify-center py-8">
             <LoadingIndicator
               layout="stacked"
-              text="Loading business hours..."
+              text={tSettings('sla.loading.businessHours', { defaultValue: 'Loading business hours...' })}
               spinnerProps={{ size: 'md' }}
             />
           </div>
@@ -190,7 +192,7 @@ export default function SlaSettingsPage() {
           <div className="flex items-center justify-center py-8">
             <LoadingIndicator
               layout="stacked"
-              text="Loading pause settings..."
+              text={tSettings('sla.loading.pauseRules', { defaultValue: 'Loading pause settings...' })}
               spinnerProps={{ size: 'md' }}
             />
           </div>
@@ -207,7 +209,7 @@ export default function SlaSettingsPage() {
           <div className="flex items-center justify-center py-8">
             <LoadingIndicator
               layout="stacked"
-              text="Loading escalation settings..."
+              text={tSettings('sla.loading.escalation', { defaultValue: 'Loading escalation settings...' })}
               spinnerProps={{ size: 'md' }}
             />
           </div>
@@ -220,18 +222,16 @@ export default function SlaSettingsPage() {
   useTabCrumb(tabs.find((tab) => tab.id === currentTab)?.label);
 
   return (
-    <div className="container mx-auto p-6">
-      <PageHeader
-        className="mb-6"
-        title={t('pages.titles.slaSettings')}
-        subtitle="Configure service level agreement policies, business hours, and pause rules"
-      />
+    <SettingsPageFrame
+      title={t('pages.titles.slaSettings')}
+      subtitle={tSettings('sla.subtitle', { defaultValue: 'Configure service level agreement policies, business hours, and pause rules' })}
+    >
       <CustomTabs
         tabs={tabs}
         value={currentTab}
         onTabChange={handleTabChange}
         idPrefix="sla-settings"
       />
-    </div>
+    </SettingsPageFrame>
   );
 }
