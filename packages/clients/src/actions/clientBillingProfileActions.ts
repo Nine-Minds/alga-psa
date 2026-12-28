@@ -171,7 +171,7 @@ export const setClientAutopay = withAuth(async (user, { tenant }, input: { clien
   if (activeAlgaPay) {
     throw new Error('AlgaPay auto-pay is active on this billing profile. Revoke AlgaPay consent before enabling direct auto-pay.');
   }
-  if (!input.paymentMethodId) throw new Error('Select a chargeable card');
+  if (!input.paymentMethodId) throw new Error('Select a payment method eligible for auto-pay');
   if (input.clientAuthorized !== true) throw new Error('Confirm that the client has authorized recurring charges');
   const requestHeaders = await headers();
   await enrollBillingProfileAutopay(tenant, input.billingProfileId, input.paymentMethodId, {

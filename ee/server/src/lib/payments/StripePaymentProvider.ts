@@ -20,7 +20,7 @@ import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { resolvePaymentBillingProfileId } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { offSessionEvidence, toCustomerSnapshot } from './stripeImportSnapshot';
 import { evaluateStripeAch, stripeObjectId, supportsStripeAchCurrency } from './stripeAchEligibility';
-import type { StripeCustomerSnapshot } from './stripeImportClassifier';
+import type { StripeCustomerSnapshot, StripePaymentMethodSnapshot } from './stripeImportClassifier';
 import { buildAutopayPaymentIntentRequest, mapStripeAutopayError } from './stripeAutopayParams';
 import {
   PaymentProvider,
@@ -307,7 +307,31 @@ export class StripePaymentProvider implements PaymentProvider {
       stripe.setupIntents.list({ customer: customerId, limit: 100 }).autoPagingToArray({ limit: 500 }),
       stripe.paymentIntents.list({ customer: customerId, limit: 100 }).autoPagingToArray({ limit: 500 }),
     ]);
-    return toCustomerSnapshot(customer, methods, offSessionEvidence(setupIntents, paymentIntents));
+    const byId = new Map(methods.map((method) => [method.id, method]));
+    // During microdeposit verification Stripe can leave the method unattached.
+    // Include only pending SetupIntents scoped to the customer, for display.
+    for (const setup of setupIntents) {
+      const methodId = stripeObjectId(setup.payment_method);
+      if (!methodId || byId.has(methodId) || stripeObjectId(setup.customer) !== customerId
+          || setup.status !== 'requires_action' || setup.next_action?.type !== 'verify_with_microdeposits'
+          || !setup.payment_method_types.includes('us_bank_account')) continue;
+      try {
+        byId.set(methodId, await stripe.paymentMethods.retrieve(methodId));
+      } catch (error) {
+        if ((error as Stripe.errors.StripeError).code !== 'resource_missing') throw error;
+      }
+    }
+    const banks = new Map<string, StripePaymentMethodSnapshot['bank']>();
+    for (const method of byId.values()) {
+      const bank = method.us_bank_account;
+      if (method.type !== 'us_bank_account' || !bank) continue;
+      banks.set(method.id, {
+        customerId: stripeObjectId(method.customer), name: bank.bank_name, last4: bank.last4,
+        accountType: bank.account_type, fingerprint: bank.fingerprint,
+        evidence: await this.evaluateBankAccount(customerId, method, setupIntents),
+      });
+    }
+    return toCustomerSnapshot(customer, [...byId.values()], offSessionEvidence(setupIntents, paymentIntents), banks);
   }
 
   /** Lists the account's customers (without payment methods) for assisted matching. */

@@ -1533,17 +1533,20 @@
   "payment": {
     "import": {
       "title": "Import existing Stripe customers",
-      "description": "Bring over Stripe customers and saved cards from another system. Importing never enrolls a client in auto-pay; you confirm that per row.",
+      "methodDescription": "Bring over Stripe customers and saved payment methods from another system. Confirm auto-pay enrollment for each client who has authorized recurring payments.",
       "open": "Start import",
       "preview": "Preview",
       "execute": "Import",
       "reset": "Start over",
       "default": "default",
       "done": "Import finished",
-      "attest": "The client has authorized recurring charges to this card",
+      "methodAttest": "The client has authorized recurring payments with this payment method",
       "alreadyEnrolled": "Already enrolled",
       "scaRisk": "SCA risk: no proof it was saved for off-session use",
-      "cardsImported": "{{count}} card(s) imported",
+      "methodsImported_one": "{{count}} payment method imported",
+      "methodsImported_other": "{{count}} payment methods imported",
+      "bankAccount": "US bank account",
+      "bankUsdOnly": "USD billing is required for default selection and auto-pay.",
       "csv": {
         "label": "Rows (client, billing profile, Stripe customer id)",
         "upload": "Upload CSV"
@@ -1573,7 +1576,7 @@
       "table": {
         "customer": "Stripe customer",
         "plan": "Plan",
-        "cards": "Cards",
+        "methods": "Payment methods",
         "enroll": "Enroll in auto-pay",
         "clientProfile": "Client / billing profile",
         "include": "Include"
@@ -1584,16 +1587,21 @@
         "conflict": "Conflict",
         "skip": "Skip"
       },
-      "cardActions": {
+      "methodActions": {
         "import": "Import",
         "already-imported": "Already imported",
         "conflict": "Conflict",
         "skip": "Skip"
       },
-      "cardReasons": {
+      "methodReasons": {
         "unsupported-method": "unsupported method",
         "expired-card": "expired card",
-        "card-claimed-elsewhere": "card belongs to another client"
+        "method-claimed-elsewhere": "belongs to another client or billing profile",
+        "bank-not-attached": "bank account is not attached to this Stripe customer",
+        "bank-verification-pending": "verification pending. Ask the client to complete Stripe verification",
+        "bank-verification-unproven": "verification could not be confirmed. Ask the client to verify a bank account",
+        "bank-mandate-unusable": "no usable recurring debit authorization. Ask the client to authorize a bank account",
+        "bank-authorization-update-required": "authorization needs an update. Ask the client to authorize a bank account again"
       },
       "reasons": {
         "invalid-customer-id": "Not a valid Stripe customer id",
@@ -1610,9 +1618,9 @@
         "profile-mapped-to-other-customer": "This billing profile already uses a different Stripe customer"
       },
       "warnings": {
-        "no-cards": "Customer has no payment methods",
+        "no-payment-methods": "Customer has no payment methods",
         "customer-currency-mismatch": "Stripe customer currency differs from the billing currency",
-        "no-importable-card": "No card can be imported"
+        "no-importable-method": "No payment methods are eligible for import"
       },
       "resultStatus": {
         "imported": "Imported",

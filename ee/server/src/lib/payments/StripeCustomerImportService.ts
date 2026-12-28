@@ -1,3 +1,4 @@
+import { stripeAchFields, supportsStripeAchCurrency } from './stripeAchEligibility';
 import { createHash } from 'node:crypto';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -50,8 +51,9 @@ export interface ImportRowResult {
   rowId: string;
   status: ImportRowStatus;
   reason?: string;
-  cardsImported: number;
+  methodsImported: number;
   enrollment: ImportEnrollmentStatus;
+  bankMethodsRequireUsd?: boolean;
   error?: string;
 }
 
@@ -103,7 +105,7 @@ export class StripeCustomerImportService {
         .select('p.client_id', 'p.billing_profile_id', 'p.name as profile_name', 'p.is_active', 'c.client_name', 'c.default_currency_code'),
       this.table('client_payment_customers').where({ provider_type: 'stripe' }).select('client_id', 'billing_profile_id', 'external_customer_id'),
       this.table('payment_methods').where({ provider_type: 'stripe' })
-        .select('payment_method_id', 'external_payment_method_id', 'client_id', 'billing_profile_id', 'is_default', 'is_deleted', 'status'),
+        .select('payment_method_id', 'external_payment_method_id', 'client_id', 'billing_profile_id', 'is_default', 'is_deleted', 'status', 'type', 'stripe_mandate_id'),
       this.table('billing_profile_autopay').where({ is_enabled: true }).select('billing_profile_id'),
     ]);
     return {
@@ -117,7 +119,7 @@ export class StripeCustomerImportService {
       mappings: mappings.map((m: any) => ({ clientId: m.client_id, billingProfileId: m.billing_profile_id, customerId: m.external_customer_id })),
       paymentMethods: methods.filter((m: any) => m.external_payment_method_id).map((m: any) => ({
         paymentMethodId: m.payment_method_id, externalPaymentMethodId: m.external_payment_method_id, clientId: m.client_id,
-        billingProfileId: m.billing_profile_id, isDefault: !!m.is_default, isDeleted: !!m.is_deleted, status: m.status,
+        billingProfileId: m.billing_profile_id, isDefault: !!m.is_default, isDeleted: !!m.is_deleted, status: m.status, type: m.type, mandateId: m.stripe_mandate_id,
       })),
       enrolledProfileIds: enrollments.map((e: any) => e.billing_profile_id),
       supportedCurrencies: this.gateway.capabilities().supportedCurrencies.map((code) => code.toUpperCase()),
@@ -160,7 +162,7 @@ export class StripeCustomerImportService {
     const results: ImportRowResult[] = [];
     const attemptId = uuidv4();
     for (const row of plan.rows) {
-      const result: ImportRowResult = { rowId: row.rowId, status: 'unchanged', cardsImported: 0, enrollment: 'not-requested' };
+      const result: ImportRowResult = { rowId: row.rowId, status: 'unchanged', methodsImported: 0, enrollment: 'not-requested' };
       results.push(result);
       try {
         if (row.action === 'skip' || row.action === 'conflict') {
@@ -169,8 +171,18 @@ export class StripeCustomerImportService {
           if (attested.has(row.rowId)) result.enrollment = 'not-eligible';
           continue;
         }
+        const bankMethods = row.methods.filter(method => method.bank && (method.action === 'import' || method.action === 'already-imported'));
+        if (bankMethods.length) {
+          // Also enforce this boundary for server callers that bypass the
+          // preview/execute action's digest comparison.
+          const fresh = await this.preview([row]);
+          if (computePlanDigest(fresh) !== computePlanDigest({ rows: [row] })) {
+            throw new Error('Bank account eligibility changed. Preview the import again.');
+          }
+          if (bankMethods.some(method => method.usdRequiredForAutopay)) result.bankMethodsRequireUsd = true;
+        }
         if (row.action === 'adopt') {
-          result.cardsImported = await this.applyRow(row, attemptId);
+          result.methodsImported = await this.applyRow(row, attemptId);
           result.status = 'imported';
         }
         if (attested.has(row.rowId)) {
@@ -203,18 +215,29 @@ export class StripeCustomerImportService {
       // A replayed or no-op update must never be reported as imported: verify the stamp really landed.
       assertStamped('customer', row.customerId, stamp, stored);
     }
-    const cards = row.cards.filter((card) => card.action === 'import' || (card.action === 'already-imported' && card.needsMetadataStamp));
-    for (const card of cards) {
-      const cardStamp = { ...stamp };
-      const storedCard = await this.gateway.updateSavedPaymentMethodMetadata(card.externalPaymentMethodId, cardStamp);
-      assertStamped('payment method', card.externalPaymentMethodId, cardStamp, storedCard);
+    const methods = row.methods.filter((method) => method.action === 'import' || (method.action === 'already-imported' && method.needsMetadataStamp));
+    for (const method of methods) {
+      const storedMethod = await this.gateway.updateSavedPaymentMethodMetadata(method.externalPaymentMethodId, stamp);
+      assertStamped('payment method', method.externalPaymentMethodId, stamp, storedMethod);
     }
 
     // Adoption order (2): local writes, one transaction per row.
     let imported = 0;
     const ts = new Date().toISOString();
     await this.knex.transaction(async (trx) => {
-      await this.table('client_billing_profiles', trx).where({ client_id: row.clientId, billing_profile_id: row.billingProfileId }).forUpdate().first();
+      const profile = await this.table('client_billing_profiles', trx).where({ client_id: row.clientId, billing_profile_id: row.billingProfileId }).forUpdate().first();
+      if (methods.some(method => method.bank) || row.methods.some(method => method.bank && method.setAsDefault)) {
+        const client = await this.table('clients', trx).where({ client_id: row.clientId }).first('default_currency_code');
+        const actualCurrency = profile?.currency_code ?? client?.default_currency_code ?? process.env.DEFAULT_CURRENCY;
+        if (!profile?.is_active || String(actualCurrency ?? '').toLowerCase() !== row.currency?.toLowerCase()) {
+          throw new Error('The billing profile changed. Preview the import again.');
+        }
+        const mapping = await this.table('client_payment_customers', trx)
+          .where({ billing_profile_id: row.billingProfileId, provider_type: 'stripe' }).first('external_customer_id');
+        const otherMapping = await this.table('client_payment_customers', trx).where({ external_customer_id: row.customerId, provider_type: 'stripe' })
+          .whereNot('billing_profile_id', row.billingProfileId).first('billing_profile_id');
+        if (otherMapping || (mapping && mapping.external_customer_id !== row.customerId)) throw new Error('Stripe customer ownership changed. Preview the import again.');
+      }
       if (row.needsMapping) {
         await this.table('client_payment_customers', trx).insert({
           tenant: this.tenantId, client_id: row.clientId, billing_profile_id: row.billingProfileId, provider_type: 'stripe',
@@ -223,7 +246,31 @@ export class StripeCustomerImportService {
         } as any).onConflict(['tenant', 'client_id', 'billing_profile_id', 'provider_type'])
           .merge(['external_customer_id', 'email', 'metadata', 'updated_at']);
       }
-      for (const card of row.cards.filter((c) => c.action === 'import')) {
+      for (const card of row.methods.filter((method) => method.action === 'import')) {
+        if (card.bank) {
+          const bank = card.bank;
+          const fields = stripeAchFields(bank.evidence);
+          const inserted = await trx.raw(
+            `INSERT INTO payment_methods (tenant, payment_method_id, client_id, billing_profile_id, type, last4, fingerprint,
+               is_default, is_deleted, provider_type, external_payment_method_id, external_customer_id, status,
+               bank_name, bank_account_type, bank_verification_status, stripe_setup_intent_id, stripe_mandate_id,
+               mandate_accepted_at, mandate_acceptance_type, created_at, updated_at)
+             VALUES (?, ?, ?, ?, 'bank_account', ?, ?, false, false, 'stripe', ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (tenant, provider_type, external_payment_method_id) WHERE external_payment_method_id IS NOT NULL
+             DO NOTHING`,
+            [this.tenantId, uuidv4(), row.clientId, row.billingProfileId, bank.last4, bank.fingerprint,
+              card.externalPaymentMethodId, row.customerId, bank.name, bank.accountType, fields.bank_verification_status,
+              fields.stripe_setup_intent_id, fields.stripe_mandate_id, fields.mandate_accepted_at, fields.mandate_acceptance_type, ts, ts],
+          );
+          if (inserted.rowCount !== 1) {
+            const existing = await this.table('payment_methods', trx).where({ provider_type: 'stripe', external_payment_method_id: card.externalPaymentMethodId }).first();
+            if (!existing || existing.client_id !== row.clientId || existing.billing_profile_id !== row.billingProfileId
+              || existing.external_customer_id !== row.customerId || existing.is_deleted || existing.status !== 'active'
+              || existing.stripe_mandate_id !== fields.stripe_mandate_id) throw new Error('The bank method changed. Preview the import again.');
+          }
+          imported += inserted.rowCount;
+          continue;
+        }
         // Row shape mirrors SavedPaymentMethodService.completeSetup exactly (exp_* as strings, status 'active').
         // The conflict target is a PARTIAL unique index, so the predicate must be repeated for Postgres to infer it.
         // New rows are never default here: the unique default-per-profile index forces a second pass below.
@@ -242,13 +289,15 @@ export class StripeCustomerImportService {
         imported += 1;
       }
       // Second pass: exactly one default per profile. Only set when the profile still has none.
-      const defaultCard = row.cards.find((card) => card.setAsDefault);
-      if (defaultCard) {
+      const defaultMethod = row.methods.find((method) => method.setAsDefault);
+      if (defaultMethod) {
         const hasDefault = await this.table('payment_methods', trx)
           .where({ client_id: row.clientId, billing_profile_id: row.billingProfileId, is_default: true, is_deleted: false }).first();
         if (!hasDefault) {
           await this.table('payment_methods', trx)
-            .where({ provider_type: 'stripe', external_payment_method_id: defaultCard.externalPaymentMethodId, is_deleted: false })
+            .where({ provider_type: 'stripe', external_payment_method_id: defaultMethod.externalPaymentMethodId, is_deleted: false,
+              client_id: row.clientId, billing_profile_id: row.billingProfileId })
+            .modify((query) => { if (defaultMethod.bank) query.where({ status: 'active', stripe_mandate_id: defaultMethod.bank.evidence.authorization?.mandateId }); })
             .update({ is_default: true, updated_at: trx.fn.now() });
         }
       }
@@ -263,6 +312,12 @@ export class StripeCustomerImportService {
     const method = await this.table('payment_methods')
       .where({ provider_type: 'stripe', external_payment_method_id: row.enrollmentExternalPaymentMethodId, billing_profile_id: row.billingProfileId, is_deleted: false }).first();
     if (!method || method.status !== 'active') return 'not-eligible';
+    if (method.type === 'bank_account') {
+      const approved = row.methods.find(candidate => candidate.externalPaymentMethodId === method.external_payment_method_id)?.bank;
+      const client = await this.table('clients').where({ client_id: row.clientId }).first('default_currency_code');
+      if (!approved?.evidence.authorization || method.stripe_mandate_id !== approved.evidence.authorization.mandateId
+        || !supportsStripeAchCurrency(client?.default_currency_code ?? process.env.DEFAULT_CURRENCY)) return 'not-eligible';
+    }
     await enroll(row, String(method.payment_method_id));
     return 'enrolled';
   }
