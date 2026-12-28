@@ -227,6 +227,23 @@ describe('CurrencyInput with a controlled parent', () => {
     expect(input.value).toBe('');
   });
 
+  it('puts a parent default back only when the field is left, and takes no minus from 0 up', () => {
+    function PriceHarness() {
+      const [cents, setCents] = React.useState(1000);
+      return <CurrencyInput id="c" min={0} value={cents / 100} onChange={(next) => setCents(Math.round((next ?? 0) * 100))} />;
+    }
+    render(<PriceHarness />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input.value).toBe('');
+    fireEvent.blur(input);
+    expect(input.value).toBe('0.00');
+
+    fireEvent.change(input, { target: { value: '-5' } });
+    expect(input.value).toBe('5');
+  });
+
   it('still picks up external value changes (form reset)', () => {
     render(<ControlledHarness initialValue={10} externalValue={99.5} />);
     const input = screen.getByRole('textbox') as HTMLInputElement;

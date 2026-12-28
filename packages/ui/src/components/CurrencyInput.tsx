@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Input } from './Input';
 import { useOptionalI18n } from '../lib/i18n/client';
 import { LOCALE_CONFIG } from '../lib/i18n/config';
 import { currencyFractionDigits } from '@alga-psa/core/formatters';
 import { useCurrencyFormat } from '../lib/currency/useCurrencyFormat';
+import { useNumberText } from '../lib/useNumberText';
 
 interface CurrencyInputProps {
   id?: string;
@@ -13,6 +14,8 @@ interface CurrencyInputProps {
   value?: number;
   onChange?: (value: number | undefined) => void;
   currencyCode?: string;
+  /** Applied when the field is left; from 0 up, a minus sign is not accepted. */
+  min?: number;
   disabled?: boolean;
   required?: boolean;
   placeholder?: string;
@@ -61,6 +64,7 @@ export function CurrencyInput({
   value,
   onChange,
   currencyCode = 'USD',
+  min,
   disabled = false,
   required,
   placeholder,
@@ -70,53 +74,23 @@ export function CurrencyInput({
   const i18n = useOptionalI18n();
   const locale = i18n?.locale ?? LOCALE_CONFIG.defaultLocale;
   const { symbol } = useCurrencyFormat();
-  const [displayValue, setDisplayValue] = useState('');
-
-  // Only sync from `value` when the change is external. While the user types,
-  // the parent echoes back what we just parsed, and reformatting here would
-  // rewrite the text mid-keystroke ("1" → "1.00"). Blur does the formatting.
-  useEffect(() => {
-    const parsed = parseCurrencyValue(displayValue, locale);
-    if (value === undefined || value === null || isNaN(value)) {
-      if (displayValue !== '' && !isNaN(parsed)) {
-        setDisplayValue('');
-      }
-      return;
-    }
-    if (parsed !== value) {
-      setDisplayValue(formatCurrencyValue(value, locale, currencyCode));
-    }
-  }, [currencyCode, value, locale]);
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value;
-    setDisplayValue(raw);
-
-    const numeric = parseCurrencyValue(raw, locale);
-    if (raw === '' || isNaN(numeric)) {
-      onChange?.(undefined);
-    } else {
-      onChange?.(numeric);
-    }
-  };
-
-  const handleBlur = () => {
-    const numeric = parseCurrencyValue(displayValue, locale);
-    if (!isNaN(numeric)) {
-      setDisplayValue(formatCurrencyValue(numeric, locale, currencyCode));
-    } else {
-      setDisplayValue('');
-    }
-  };
+  const { text, edit, commit } = useNumberText({
+    value,
+    onChange,
+    parse: (raw) => parseCurrencyValue(raw, locale),
+    format: (amount) => formatCurrencyValue(amount, locale, currencyCode),
+    sanitize: min !== undefined && min >= 0 ? (raw) => raw.replace(/-/g, '') : undefined,
+    min,
+  });
 
   return (
     <Input
       id={id}
       label={label}
       type="text"
-      value={displayValue}
-      onChange={handleChange}
-      onBlur={handleBlur}
+      value={text}
+      onChange={(event) => edit(event.target.value)}
+      onBlur={commit}
       placeholder={placeholder ?? formatCurrencyValue(0, locale, currencyCode)}
       disabled={disabled}
       required={required}

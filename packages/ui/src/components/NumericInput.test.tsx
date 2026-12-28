@@ -1,31 +1,278 @@
 /** @vitest-environment jsdom */
 
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { NumericInput, parseNumericValue } from './NumericInput';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { NumericInput, formatNumericValue, parseNumericValue, stepNumericValue } from './NumericInput';
+
+let mockLocale = 'en';
 
 vi.mock('../lib/i18n/client', () => ({
-  useOptionalI18n: () => ({ locale: 'en' }),
+  useOptionalI18n: () => ({ locale: mockLocale }),
   useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
 }));
 vi.mock('../ui-reflection/useAutomationIdAndRegister', () => ({ useAutomationIdAndRegister: () => ({ automationIdProps: {}, updateMetadata: vi.fn() }) }));
+
+afterEach(() => {
+  cleanup();
+  mockLocale = 'en';
+});
+
+type HarnessProps = Omit<React.ComponentProps<typeof NumericInput>, 'value' | 'onChange'> & {
+  initial?: number;
+  external?: number;
+  /** What the parent stores for a reported value; identity by default. */
+  store?: (value: number | undefined) => number | undefined;
+  onValue?: (value: number | undefined) => void;
+};
+
+/** A parent that keeps the value in state, so every keystroke is answered. */
+function Harness({ initial, external, store = (value) => value, onValue, ...props }: HarnessProps) {
+  const [value, setValue] = React.useState(initial);
+  return (
+    <>
+      <NumericInput
+        id="n"
+        {...props}
+        value={value}
+        onChange={(next) => {
+          onValue?.(next);
+          setValue(store(next));
+        }}
+      />
+      <button type="button" onClick={() => setValue(external)}>set externally</button>
+      <output>{String(value)}</output>
+    </>
+  );
+}
+
+const field = () => screen.getByRole('textbox') as HTMLInputElement;
+const held = () => screen.getByRole('status').textContent;
+const type = (value: string) => fireEvent.change(field(), { target: { value } });
+const leave = () => fireEvent.blur(field());
+
+describe('parseNumericValue', () => {
+  it('parses locale decimal and grouping separators', () => {
+    expect(parseNumericValue('1.234,567', 'de-DE')).toBe(1234.567);
+    expect(parseNumericValue('1 234,5', 'fr-FR')).toBe(1234.5);
+    expect(parseNumericValue('1,234.50', 'en')).toBe(1234.5);
+    expect(parseNumericValue('1,234,567', 'en')).toBe(1234567);
+  });
+
+  it('reads the other separator as a decimal sign unless it groups thousands', () => {
+    expect(parseNumericValue('1,5', 'en')).toBe(1.5);
+    expect(parseNumericValue('1,50', 'en')).toBe(1.5);
+    expect(parseNumericValue('1,500', 'en')).toBe(1500);
+    expect(parseNumericValue('0,500', 'en')).toBe(0.5);
+    expect(parseNumericValue('1.5', 'de')).toBe(1.5);
+    expect(parseNumericValue('1.500', 'de')).toBe(1500);
+    expect(parseNumericValue('1,500', 'de')).toBe(1.5);
+  });
+
+  it('takes the last separator for the decimal sign when both are there', () => {
+    expect(parseNumericValue('1.234,50', 'en')).toBe(1234.5);
+    expect(parseNumericValue('1,234.50', 'de')).toBe(1234.5);
+  });
+
+  it('is NaN for empty and incomplete text', () => {
+    for (const text of ['', '-', '.', 'abc']) expect(parseNumericValue(text, 'en')).toBeNaN();
+  });
+
+  it('rounds like the field shows it', () => {
+    expect(parseNumericValue('1.005', 'en', 2)).toBe(Number(formatNumericValue(1.005, 'en', 2)));
+    expect(parseNumericValue('0.0000001', 'en', 2)).toBe(0);
+  });
+});
+
+describe('stepNumericValue', () => {
+  it('adds the step without binary leftovers and stays in the bounds', () => {
+    expect(stepNumericValue(0.1, 1, { step: 0.2 })).toBe(0.3);
+    expect(stepNumericValue(10, 1, { max: 10 })).toBe(10);
+    expect(stepNumericValue(0, -1, { min: 0 })).toBe(0);
+    expect(stepNumericValue(0, -1)).toBe(-1);
+  });
+});
 
 describe('NumericInput', () => {
   it('is a text-backed, spinner-free numeric field and honors explicit precision', () => {
     const onChange = vi.fn();
     render(<NumericInput id="hours" value={10} precision={1} onChange={onChange} />);
-    const input = screen.getByRole('textbox') as HTMLInputElement;
+    const input = field();
     expect(input.type).toBe('text');
     expect(input.value).toBe('10.0');
     fireEvent.change(input, { target: { value: '10.5' } });
     expect(onChange).toHaveBeenLastCalledWith(10.5);
-    fireEvent.blur(input);
-    expect(input.value).toBe('10.5');
   });
 
-  it('parses locale decimal and grouping separators', () => {
-    expect(parseNumericValue('1.234,567', 'de-DE')).toBe(1234.567);
-    expect(parseNumericValue('1 234,5', 'fr-FR')).toBe(1234.5);
+  it('shows no value as empty, with a grey 0', () => {
+    render(<NumericInput id="n" value={null} />);
+    expect(field().value).toBe('');
+    expect(field().placeholder).toBe('0');
+  });
+
+  it('can be emptied and stays empty for an optional value', () => {
+    render(<Harness initial={3} />);
+    type('');
+    expect(field().value).toBe('');
+    expect(held()).toBe('undefined');
+    leave();
+    expect(field().value).toBe('');
+  });
+
+  it('puts a default back only when the field is left', () => {
+    render(<Harness initial={5} min={1} maxDecimals={0} store={(value) => value ?? 1} />);
+    type('');
+    expect(field().value).toBe('');
+    expect(held()).toBe('1');
+    leave();
+    expect(field().value).toBe('1');
+  });
+
+  it('keeps a typed 0 and lets 0.5 be typed through it', () => {
+    render(<Harness min={0} step={0.5} />);
+    type('0');
+    expect(field().value).toBe('0');
+    expect(held()).toBe('0');
+    type('0.');
+    expect(field().value).toBe('0.');
+    type('0.5');
+    expect(held()).toBe('0.5');
+    leave();
+    expect(field().value).toBe('0.5');
+  });
+
+  it('drops leading and padded zeros when left', () => {
+    render(<Harness min={0} />);
+    type('01.50');
+    expect(field().value).toBe('01.50');
+    leave();
+    expect(field().value).toBe('1.5');
+    expect(held()).toBe('1.5');
+  });
+
+  it('reads pasted text', () => {
+    render(<Harness min={0} />);
+    type('1,234.50');
+    leave();
+    expect(field().value).toBe('1234.5');
+    type(' 12 h');
+    expect(field().value).toBe('12');
+    expect(held()).toBe('12');
+  });
+
+  it('takes a decimal comma in German and shows it', () => {
+    mockLocale = 'de';
+    render(<Harness initial={2.25} min={0} />);
+    expect(field().value).toBe('2,25');
+    type('1,50');
+    expect(held()).toBe('1.5');
+    leave();
+    expect(field().value).toBe('1,5');
+  });
+
+  it('refuses a minus sign from 0 up and takes it otherwise', () => {
+    const { unmount } = render(<Harness min={0} />);
+    type('-5');
+    expect(field().value).toBe('5');
+    unmount();
+    render(<Harness />);
+    type('-');
+    expect(field().value).toBe('-');
+    expect(held()).toBe('undefined');
+    type('-5');
+    expect(held()).toBe('-5');
+  });
+
+  it('shows a negative number with a sign it can read back', () => {
+    mockLocale = 'sv';
+    render(<Harness initial={-5} />);
+    expect(parseNumericValue(field().value, 'sv')).toBe(-5);
+  });
+
+  it('takes whole numbers only when maxDecimals is 0', () => {
+    render(<Harness min={0} maxDecimals={0} />);
+    expect(field().inputMode).toBe('numeric');
+    type('15');
+    type('1.5');
+    expect(field().value).toBe('15');
+    type('');
+    type('1.9');
+    expect(field().value).toBe('1');
+    type('');
+    type('1,500');
+    expect(field().value).toBe('1500');
+  });
+
+  it('steps with the arrow keys', () => {
+    render(<Harness min={0} max={1.5} step={0.5} />);
+    fireEvent.keyDown(field(), { key: 'ArrowDown' });
+    expect(field().value).toBe('0');
+    for (const expected of ['0.5', '1', '1.5', '1.5']) {
+      fireEvent.keyDown(field(), { key: 'ArrowUp' });
+      expect(field().value).toBe(expected);
+      expect(held()).toBe(expected);
+    }
+    type('');
+    fireEvent.keyDown(field(), { key: 'ArrowUp' });
+    expect(field().value).toBe('0.5');
+  });
+
+  it('applies the bounds when left or on Enter, not while typing', () => {
+    render(<Harness initial={20} min={5} max={100} maxDecimals={0} />);
+    type('1');
+    expect(held()).toBe('1');
+    type('150');
+    expect(held()).toBe('150');
+    leave();
+    expect(field().value).toBe('100');
+    expect(held()).toBe('100');
+    type('2');
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(held()).toBe('5');
+  });
+
+  it('reports nothing for a stored value that is only visited', () => {
+    const onValue = vi.fn();
+    render(<Harness initial={1.33333} max={1} onValue={onValue} />);
+    expect(field().value).toBe('1.33');
+    fireEvent.focus(field());
+    leave();
+    expect(onValue).not.toHaveBeenCalled();
+  });
+
+  it('does not rewrite the text while the parent answers', () => {
+    render(<Harness precision={1} />);
+    type('1');
+    expect(field().value).toBe('1');
+    type('1.');
+    expect(field().value).toBe('1.');
+    leave();
+    expect(field().value).toBe('1.0');
+  });
+
+  it('shows what the parent made of the number once the field is left', () => {
+    render(<Harness maxDecimals={0} store={(value) => Math.min(value ?? 0, 14)} />);
+    type('30');
+    expect(field().value).toBe('30');
+    leave();
+    expect(field().value).toBe('14');
+  });
+
+  it('follows a change from outside', () => {
+    render(<Harness initial={1} external={7} />);
+    type('12');
+    fireEvent.click(screen.getByRole('button'));
+    expect(field().value).toBe('7');
+  });
+
+  it('draws the unit beside the field and calls the caller’s handlers', () => {
+    const onBlur = vi.fn();
+    const onKeyDown = vi.fn();
+    render(<Harness unit="h" onBlur={onBlur} onKeyDown={onKeyDown} />);
+    expect(screen.getByText('h')).toBeTruthy();
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    leave();
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+    expect(onBlur).toHaveBeenCalledTimes(1);
   });
 });
