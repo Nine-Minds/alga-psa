@@ -477,15 +477,16 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       payload: { ...payload, remote_refund_id: refund.refund_id, remote_transaction_id: refund.transaction_id,
         remote_allocation_id: refund.allocation_id, remote_external_reference: refund.external_reference, remote_request_id: refund.request_id },
     });
-    async function providerRefund() {
+    async function providerRefund({ refundAmount = amount, idempotencyKey = leg.leg_id } = {}) {
       return makeClientFactory()(accessToken, { writerGeneration: 1 }).createRefund({
-        payment_id: payment.payment_id, amount, currency: 'USD',
-        reason: adjustment.reason, initiator_reference: leg.leg_id,
-      }, { idempotencyKey: leg.leg_id });
+        payment_id: payment.payment_id, amount: refundAmount, currency: 'USD',
+        reason: adjustment.reason,
+        ...(idempotencyKey === leg.leg_id ? { initiator_reference: leg.leg_id } : {}),
+      }, { idempotencyKey });
     }
     let syntheticSequence = 9000;
     async function deliver(
-      refund: Omit<Refund, 'external_reference'> & { external_reference: string | null },
+      refund: Omit<Refund, 'external_reference' | 'request_id'> & { external_reference: string | null; request_id: string | null },
       status: 'succeeded' | 'failed' = 'succeeded',
       route = { tenant, connectionId },
     ) {
@@ -543,6 +544,63 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       tenant: f.tenant, transaction_id: refund.transaction_id,
     }).first()).toMatchObject({ transaction_kind: 'refund_awaiting_identity', applied_at: null });
     expect(await f.cashCommands()).toHaveLength(1);
+  });
+
+  it('defers an in-flight refund with no envelope route until acknowledgment and snapshot recovery', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'refund');
+    await f.commandQuery().update({ status: 'in_flight' });
+    const refund = await f.providerRefund();
+
+    await expect(f.deliver({ ...refund, request_id: null, external_reference: null })).resolves.toEqual({ status: 'ignored' });
+    expect(await f.payments()).toEqual([f.source]);
+    expect(await f.effects()).toEqual([]);
+    expect(Number((await f.invoice()).credit_applied)).toBe(0);
+    expect(await db('algapay_transaction_identities').where({
+      tenant: f.tenant, transaction_id: refund.transaction_id,
+    }).first()).toMatchObject({
+      delegation_id: f.delegationId, transaction_kind: 'refund_awaiting_identity', applied_at: null,
+    });
+    await f.commandQuery().update({ status: 'pending', next_attempt_at: host.clock.now() });
+    expect((await f.engine.dispatchOutbox(f.tenant, f.connectionId)).succeeded).toBe(1);
+    expect((await f.commandQuery().first()).payload.remote_refund_id).toBe(refund.refund_id);
+    expect(await f.payments()).toEqual([f.source]);
+    expect(await f.effects()).toEqual([]);
+
+    await f.engine.repairFromSnapshot(f.tenant, f.connectionId);
+    await f.engine.repairFromSnapshot(f.tenant, f.connectionId);
+
+    expect((await f.effects()).map(effect => effect.effect_kind).sort()).toEqual(['cash_reversal', 'consumed_adjustment']);
+    expect((await f.payments()).map(row => Number(row.amount)).sort((a, b) => a - b)).toEqual([-10000, 50000]);
+    const invoice = await f.invoice();
+    expect(invoice.status).toBe('paid');
+    expect(Number(invoice.credit_applied)).toBe(10000);
+    expect(await f.cashCommands()).toHaveLength(1);
+  });
+
+  it('quarantines supplied envelope identities that contradict the in-flight refund settlement', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'refund');
+    await f.commandQuery().update({ status: 'in_flight' });
+    const refund = await f.providerRefund();
+
+    await expect(f.deliver({ ...refund, request_id: 'different_request', external_reference: null }))
+      .resolves.toMatchObject({ status: 'quarantined', discrepancyCode: 'refund_identity_conflict' });
+    await expect(f.deliver({ ...refund, external_reference: 'different_invoice' }))
+      .resolves.toMatchObject({ status: 'quarantined', discrepancyCode: 'refund_identity_conflict' });
+    expect(await f.payments()).toEqual([f.source]);
+    expect(await f.effects()).toEqual([]);
+    expect(await f.ledger.legs().findOne({ leg_id: f.leg.leg_id })).toMatchObject({ state: 'reserved' });
+  });
+
+  it('posts a genuinely unmatched refund with no envelope route through the legacy path', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'refund');
+    await f.commandQuery().update({ status: 'in_flight' });
+    const refund = await f.providerRefund({ refundAmount: 5000, idempotencyKey: randomUUID() });
+
+    await expect(f.deliver({ ...refund, request_id: null, external_reference: null })).resolves.toEqual({ status: 'applied' });
+    expect((await f.payments()).map(row => Number(row.amount)).sort((a, b) => a - b)).toEqual([-5000, 50000]);
+    expect(await f.effects()).toEqual([]);
+    expect(Number((await f.invoice()).credit_applied)).toBe(0);
+    expect(await f.ledger.legs().findOne({ leg_id: f.leg.leg_id })).toMatchObject({ state: 'reserved' });
   });
 
   it('recovers the refund pair when a snapshot supplies a missing event external reference', async () => {

@@ -36,12 +36,19 @@ type Correlation =
   | { kind: 'awaiting_identity'; delegation: AlgapayInvoiceDelegationRow }
   | { kind: 'matched'; match: MatchedRefund };
 
+interface RefundCommandClaim {
+  command: AlgapayCommandOutboxRow;
+  attempt: AlgapayAdjustmentAttemptRow;
+  payload: RefundCreateCommandPayload;
+}
+
 export async function correlateAdjustmentRefund(
   trx: Knex.Transaction,
   tenant: string,
   connectionId: string,
   evidence: RefundEvidence,
   delegation: AlgapayInvoiceDelegationRow | null,
+  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string,
 ): Promise<Correlation> {
   const pay = algapayTables(trx, tenant);
   const ledger = algapayAdjustmentTables(trx, tenant);
@@ -55,12 +62,8 @@ export async function correlateAdjustmentRefund(
       if (evidence.refundId) scope.orWhereRaw("payload->>'remote_refund_id' = ?", [evidence.refundId]);
     });
 
-  const claims: Array<{
-    command: AlgapayCommandOutboxRow;
-    attempt: AlgapayAdjustmentAttemptRow;
-    payload: RefundCreateCommandPayload;
-  }> = [];
-  let awaitingIdentity = false;
+  const claims: RefundCommandClaim[] = [];
+  const awaitingIdentity: RefundCommandClaim[] = [];
   let legacyClaim = false;
   for (const command of commands) {
     const remoteMatch = command.payload.remote_transaction_id === evidence.transactionId ||
@@ -77,7 +80,6 @@ export async function correlateAdjustmentRefund(
       if (!parsed.success) return { kind: 'conflict' };
       claims.push({ command, attempt, payload: parsed.data });
     } else if (parsed.success && !parsed.data.remote_transaction_id && !parsed.data.remote_refund_id &&
-      command.delegation_id === delegation?.delegation_id &&
       command.idempotency_key === attempt.leg_id && parsed.data.initiator_reference === attempt.leg_id &&
       parsed.data.payment_id === evidence.paymentId && parsed.data.amount === evidence.amount &&
       parsed.data.currency === evidence.currency && parsed.data.original_transaction_id === evidence.originalTransactionId &&
@@ -86,34 +88,86 @@ export async function correlateAdjustmentRefund(
       // These fields identify plausible early evidence. Only the remote
       // identities returned for this command can establish ownership. A parked
       // acknowledgment conflict proves dispatch even on the first attempt.
-      awaitingIdentity = true;
+      awaitingIdentity.push({ command, attempt, payload: parsed.data });
     }
   }
 
-  if (claims.length === 0) {
-    return awaitingIdentity && delegation && !legacyClaim
-      ? { kind: 'awaiting_identity', delegation } : { kind: 'legacy' };
+  // Plausibility comes from the persisted command and applied original
+  // settlement. An envelope may omit its route, but it must not contradict it.
+  async function deferAgainstOriginalSettlement(candidates: RefundCommandClaim[]): Promise<Correlation> {
+    const settlement = await pay.transactionIdentities().where({
+      connection_id: connectionId, transaction_id: evidence.originalTransactionId,
+      transaction_kind: 'payment', currency_code: evidence.currency,
+    }).first();
+    if (!settlement?.applied_at || !settlement.delegation_id || settlement.original_transaction_id ||
+      settlement.metadata?.status !== 'succeeded' || settlement.metadata?.payment_id !== evidence.paymentId) {
+      return { kind: 'conflict' };
+    }
+
+    const originalDelegation = await pay.invoiceDelegations().where({
+      connection_id: connectionId, delegation_id: settlement.delegation_id,
+    }).first();
+    if (!originalDelegation ||
+      (delegation && delegation.delegation_id !== originalDelegation.delegation_id) ||
+      (evidence.requestId && originalDelegation.remote_request_id && evidence.requestId !== originalDelegation.remote_request_id) ||
+      (evidence.externalReference && evidence.externalReference !== originalDelegation.invoice_id &&
+        evidence.externalReference !== originalDelegation.delegation_id &&
+        evidence.externalReference !== externalReferenceResolver?.(originalDelegation))) {
+      return { kind: 'conflict' };
+    }
+
+    for (const { command, attempt, payload } of candidates) {
+      if (command.delegation_id !== originalDelegation.delegation_id || payload.invoice_id !== originalDelegation.invoice_id) {
+        continue;
+      }
+      const adjustment = await ledger.adjustments().findOne({
+        adjustment_id: attempt.adjustment_id, connection_id: connectionId,
+        source_invoice_id: originalDelegation.invoice_id, source_transaction_id: evidence.originalTransactionId,
+        currency_code: evidence.currency,
+      });
+      if (!adjustment || adjustment.source_payment_id !== settlement.metadata?.alga_payment_id) continue;
+      const allocation = await pay.allocationIdentities().where({
+        connection_id: connectionId, transaction_id: evidence.originalTransactionId,
+        allocation_id: adjustment.source_allocation_id, invoice_id: adjustment.source_invoice_id,
+        alga_payment_id: adjustment.source_payment_id, currency_code: evidence.currency,
+      }).first();
+      if (allocation?.applied_at) return { kind: 'awaiting_identity', delegation: originalDelegation };
+    }
+    return { kind: 'conflict' };
   }
-  if (claims.length !== 1 || legacyClaim || !delegation || !evidence.requestId ||
-    (delegation.remote_request_id && delegation.remote_request_id !== evidence.requestId)) return { kind: 'conflict' };
+
+  if (claims.length === 0) {
+    return awaitingIdentity.length && !legacyClaim
+      ? deferAgainstOriginalSettlement(awaitingIdentity) : { kind: 'legacy' };
+  }
+  if (claims.length !== 1 || legacyClaim) return { kind: 'conflict' };
 
   const [{ command, attempt, payload }] = claims;
-  const adjustment = await ledger.adjustments().findOne({ adjustment_id: attempt.adjustment_id, connection_id: connectionId });
-  if (!adjustment || adjustment.mode === 'credit' || command.delegation_id !== delegation.delegation_id ||
-    command.idempotency_key !== attempt.leg_id || payload.initiator_reference !== attempt.leg_id ||
-    !payload.remote_refund_id || payload.remote_transaction_id !== evidence.transactionId ||
+  if (!payload.remote_refund_id || payload.remote_transaction_id !== evidence.transactionId ||
     (evidence.refundId && payload.remote_refund_id !== evidence.refundId) ||
     (payload.remote_allocation_id && payload.remote_allocation_id !== evidence.allocationId) ||
     (evidence.externalReference && payload.remote_external_reference &&
       payload.remote_external_reference !== evidence.externalReference) ||
+    command.idempotency_key !== attempt.leg_id || payload.initiator_reference !== attempt.leg_id ||
+    payload.payment_id !== evidence.paymentId || payload.original_transaction_id !== evidence.originalTransactionId ||
+    evidence.transactionId === evidence.originalTransactionId || !Number.isSafeInteger(evidence.amount) ||
+    evidence.amount <= 0 || payload.amount !== evidence.amount || payload.currency !== evidence.currency) {
+    return { kind: 'conflict' };
+  }
+  // Command replay may see the same incomplete envelope after acknowledgment.
+  // Keep it deferred until evidence supplies a request to validate.
+  if (!evidence.requestId) return deferAgainstOriginalSettlement(claims);
+  if (!delegation || (delegation.remote_request_id && delegation.remote_request_id !== evidence.requestId)) {
+    return { kind: 'conflict' };
+  }
+
+  const adjustment = await ledger.adjustments().findOne({ adjustment_id: attempt.adjustment_id, connection_id: connectionId });
+  if (!adjustment || adjustment.mode === 'credit' || command.delegation_id !== delegation.delegation_id ||
     (payload.remote_request_id ?? delegation.remote_request_id) !== evidence.requestId ||
     payload.invoice_id !== adjustment.source_invoice_id || payload.invoice_id !== delegation.invoice_id ||
-    payload.payment_id !== evidence.paymentId || payload.original_transaction_id !== evidence.originalTransactionId ||
     adjustment.source_transaction_id !== evidence.originalTransactionId ||
-    adjustment.source_allocation_id === evidence.allocationId || evidence.transactionId === evidence.originalTransactionId ||
-    !Number.isSafeInteger(evidence.amount) || evidence.amount <= 0 ||
-    payload.amount !== evidence.amount || Number(adjustment.cash_minor) !== evidence.amount ||
-    payload.currency !== evidence.currency || adjustment.currency_code !== evidence.currency) return { kind: 'conflict' };
+    adjustment.source_allocation_id === evidence.allocationId || Number(adjustment.cash_minor) !== evidence.amount ||
+    adjustment.currency_code !== evidence.currency) return { kind: 'conflict' };
 
   const duplicateCommand = await pay.commandOutbox().where({
     connection_id: connectionId, operation: ALGAPAY_OPERATION_REFUND_CREATE,

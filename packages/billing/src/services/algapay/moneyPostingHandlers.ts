@@ -2011,7 +2011,9 @@ async function applyRefundEvidence(
   if (!evidence) return conflict();
 
   const route = await resolveDelegationForMoneyEvent(ctx, evidence.requestId, evidence.externalReference);
-  const correlation = await correlateAdjustmentRefund(trx, tenant, connectionId, evidence, route.ok ? route.delegation : null);
+  const correlation = await correlateAdjustmentRefund(
+    trx, tenant, connectionId, evidence, route.ok ? route.delegation : null, ctx.externalReferenceResolver,
+  );
   if (correlation.kind === 'conflict') return conflict();
   if (correlation.kind === 'awaiting_identity') {
     if (!existing) {
