@@ -14,6 +14,7 @@ import type {
   ScenarioUsageConfig,
 } from '@alga-psa/types';
 import { toISODate, toPlainDate } from '@alga-psa/core';
+import { resolveConfiguredHourlyRate } from '@alga-psa/billing/lib/billing/compute';
 import type {
   HourlyServiceConfigEntry,
   TimeEntryComputeRow,
@@ -77,7 +78,7 @@ export function buildSyntheticTimeEntry(
         `for service ${service.service_id} on line ${line.key}`,
     );
   }
-  const hourly = expectHourlyConfig(service);
+  const contractRate = resolveConfiguredHourlyRate(hourlyServiceRates(service));
 
   const start = new Date(
     `${toISODate(toPlainDate(servicePeriodStart))}T00:00:00Z`,
@@ -93,9 +94,18 @@ export function buildSyntheticTimeEntry(
     service_id: service.service_id,
     service_name: service.service_name,
     tax_rate_id: service.tax_rate_id,
-    custom_rate: hourly.hourly_rate ?? service.custom_rate ?? null,
+    custom_rate: contractRate ?? null,
     currency_rate: service.default_rate,
     billable_duration: assumedHours * 60,
+  };
+}
+
+function hourlyServiceRates(service: ScenarioLineService) {
+  return {
+    hourly_rate: expectHourlyConfig(service).hourly_rate,
+    custom_rate: service.configuration_custom_rate === undefined
+      ? service.custom_rate
+      : service.configuration_custom_rate,
   };
 }
 
@@ -119,19 +129,16 @@ export function buildHourlyServiceConfigMap(
       continue;
     }
     const hourly = service.configuration;
-
     configMap.set(service.service_id, {
       config: {
         config_id: syntheticConfigId(line.key, service.service_id),
-        hourly_rate: hourly.hourly_rate ?? 0,
+        ...hourlyServiceRates(service),
         enable_after_hours_rate: hourly.enable_after_hours_rate,
-        after_hours_multiplier: hourly.after_hours_multiplier,
+        after_hours_multiplier: hourly.hourly_after_hours_multiplier,
         minimum_billable_time: hourly.minimum_billable_time ?? 0,
         round_up_to_nearest: hourly.round_up_to_nearest ?? 0,
       },
-      userTypeRates: new Map(
-        hourly.user_type_rates.map((rate) => [rate.user_type, rate.rate]),
-      ),
+      userTypeRates: new Map(hourly.user_type_rates.map((rate) => [rate.user_type, rate.rate])),
     });
   }
 
@@ -198,12 +205,8 @@ export function hasResolvableUsageRate(service: ScenarioLineService): boolean {
  * and surfaces a diagnostic instead of aborting the whole timeline.
  */
 export function hasResolvableHourlyRate(service: ScenarioLineService): boolean {
-  const hourly = expectHourlyConfig(service);
-  return (
-    hourly.hourly_rate != null ||
-    service.custom_rate != null ||
-    service.default_rate != null
-  );
+  const contractRate = resolveConfiguredHourlyRate(hourlyServiceRates(service));
+  return contractRate !== undefined || service.default_rate != null;
 }
 
 function expectHourlyConfig(service: ScenarioLineService): ScenarioHourlyConfig {

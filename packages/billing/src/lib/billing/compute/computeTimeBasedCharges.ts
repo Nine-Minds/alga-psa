@@ -1,3 +1,4 @@
+import { ceilRational, multiplyRational, rationalInteger, toRational } from "../taxCapMath";
 import {
   BusinessHoursScheduleError,
   segmentSpanByBusinessHours,
@@ -117,6 +118,11 @@ const positiveOrUndefined = (value: unknown): number | undefined => {
   return Number.isFinite(numeric) && numeric > 0 ? numeric : undefined;
 };
 
+/** A zero or unset contract rate leaves pricing to the next source. */
+export function resolveConfiguredHourlyRate(config?: Pick<HourlyServiceConfigEntry["config"], "hourly_rate" | "custom_rate">): number | undefined {
+  return positiveOrUndefined(config?.hourly_rate) ?? positiveOrUndefined(config?.custom_rate);
+}
+
 /**
  * The persisted contract terms one hourly entry is billed under. The contract
  * line's minimum and rounding are the values the contract screen shows and
@@ -135,7 +141,7 @@ export function resolveHourlyContractTerms(
   return {
     minimumMinutes: resolveHourlyMinutes(line?.minimum_billable_time, serviceConfig?.config.minimum_billable_time),
     roundUpMinutes: resolveHourlyMinutes(line?.round_up_to_nearest, serviceConfig?.config.round_up_to_nearest),
-    contractRate: positiveOrUndefined(serviceConfig?.config.hourly_rate) ?? positiveOrUndefined(serviceConfig?.config.custom_rate),
+    contractRate: resolveConfiguredHourlyRate(serviceConfig?.config),
   };
 }
 
@@ -302,9 +308,10 @@ function applyAfterHoursPricing(
     throw fail("Set a positive after-hours multiplier on the hourly service before retrying.");
   }
   if (!schedule || (!schedule.is_24x7 && schedule.entries.length === 0)) {
-    throw fail("Configure a default business-hours schedule with working hours or 24×7 coverage before retrying.");
+    throw fail("Configure a business-hours schedule with working hours or 24×7 coverage before retrying.");
   }
 
+  const exactMultiplier = toRational(multiplier);
   const start = entry.start_time.getTime();
   const end = entry.end_time.getTime();
   if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
@@ -316,7 +323,7 @@ function applyAfterHoursPricing(
     spans = segmentSpanByBusinessHours(schedule, entry.start_time, entry.end_time);
   } catch (error) {
     if (error instanceof RangeError || error instanceof BusinessHoursScheduleError) {
-      throw fail("Correct the client timezone or the default business-hours schedule before retrying.");
+      throw fail("Correct the client timezone or the business-hours schedule before retrying.");
     }
     throw error;
   }
@@ -334,7 +341,12 @@ function applyAfterHoursPricing(
         : durationMinutes * (span.end.getTime() - start) / (end - start);
       const minutes = Math.min(offset + segment.minutes, spanEnd) - Math.max(offset, spanStart);
       if (minutes > 0) {
-        const rate = span.isBusinessHours ? segment.rate : Math.ceil(segment.rate * multiplier);
+        if (!Number.isSafeInteger(segment.rate)) {
+          throw fail("The hourly rate is too large. Check the hourly rate before retrying.");
+        }
+        const rate = span.isBusinessHours
+          ? segment.rate
+          : ceilRational(multiplyRational(rationalInteger(segment.rate), exactMultiplier));
         if (!Number.isSafeInteger(rate)) {
           throw fail("The after-hours rate is too large. Check the hourly rate and multiplier before retrying.");
         }

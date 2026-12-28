@@ -14,7 +14,7 @@ import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
  * simulated and threaded in memory across the horizon.
  */
 
-import { loadBillingBusinessHoursSchedule } from "@alga-psa/shared/billingClients/bucketUsageService";
+import { loadBillingBusinessHoursSchedule, loadClientBillingBusinessHoursSchedule } from "@alga-psa/shared/billingClients/bucketUsageService";
 import type { Knex } from "knex";
 import { Temporal } from "@js-temporal/polyfill";
 import type {
@@ -155,7 +155,7 @@ export async function loadSimulationCalculationInput(
 
   // --- Client context (read-only) ---
   let client: SimulationBillingClient;
-  let clientTimezone: string | null = null;
+  let clientScheduleContext: { sla_policy_id?: string | null; timezone?: string | null } | undefined;
   let profileBinding: {
     tax_region: string | null;
     currency_code: string;
@@ -164,14 +164,14 @@ export async function loadSimulationCalculationInput(
     const clientRow = await db
       .table("clients")
       .where({ client_id: scenario.client_binding.client_id })
-      .first("client_id", "is_tax_exempt", "timezone");
+      .first("client_id", "is_tax_exempt", "timezone", "sla_policy_id");
     if (!clientRow) {
       throw simulationRefusal(
         "CONTRACT_SIMULATION_CLIENT_NOT_AVAILABLE",
         "The client this simulation uses is not available. It may have been deleted; choose another client.",
       );
     }
-    clientTimezone = clientRow.timezone;
+    clientScheduleContext = clientRow;
     client = {
       client_id: clientRow.client_id,
       is_tax_exempt: Boolean(clientRow.is_tax_exempt),
@@ -185,8 +185,9 @@ export async function loadSimulationCalculationInput(
       configuration.configuration_type === "Hourly" && configuration.enable_after_hours_rate,
     ),
   );
-  const schedule = hasAfterHoursPricing ? await loadBillingBusinessHoursSchedule(knex, tenant) : null;
-  const afterHoursSchedule = schedule && { ...schedule, timezone: clientTimezone || schedule.timezone };
+  const afterHoursSchedule = hasAfterHoursPricing
+    ? await loadClientBillingBusinessHoursSchedule(knex, tenant, clientScheduleContext)
+    : null;
   if (hasAfterHoursPricing) {
     diagnostics.push({
       severity: "warning",

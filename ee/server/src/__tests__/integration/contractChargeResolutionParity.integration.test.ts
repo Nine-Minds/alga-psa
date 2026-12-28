@@ -299,8 +299,73 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
     expect(persistedAmounts).toEqual(amounts);
   });
 
+  it("uses the SLA policy's assigned schedule and timezone before the tenant default", async () => {
+    const contract = await seedParityContract(context, { hourlyMinutes: [60], usageQuantities: [3] });
+    await setHourlyPremium(context, contract, true, 2);
+    await setParityBusinessHours(context, "16:00");
+    await moveParityTimeEntries(context, contract, [60]);
+    const tenant = context.tenantId;
+    const scheduleId = uuidv4();
+    const policyId = uuidv4();
+    await context.db("business_hours_schedules").insert({
+      tenant, schedule_id: scheduleId, schedule_name: "Assigned UTC hours", timezone: "UTC", is_default: false,
+    });
+    await context.db("business_hours_entries").insert({
+      tenant, schedule_id: scheduleId, day_of_week: 3, start_time: "00:00", end_time: "01:00", is_enabled: true,
+    });
+    await context.db("sla_policies").insert({
+      tenant, sla_policy_id: policyId, policy_name: "Client SLA", business_hours_schedule_id: scheduleId,
+    });
+    await context.db("clients").where({ tenant, client_id: context.clientId }).update({ sla_policy_id: policyId });
+
+    contract.scenario = await loadParitySnapshot(context, contract);
+    const result = await compare(context, contract, { hourlyHours: 1 }, { kinds: ["hourly"] });
+    expect(result.engine).toEqual([{ kind: "hourly", serviceId: contract.hourlyServiceId, quantity: 1, net: 5_000 }]);
+    expect(result.simulator).toEqual(result.engine);
+  });
+
   it.each([
-    { multiplier: 2, schedule: false, reason: /Configure a default business-hours schedule/ },
+    { name: "catalog rate", catalogRate: 12_000, expected: 13_200 },
+    { name: "a rate needing a ceiling", catalogRate: 12_001, expected: 13_202 },
+    { name: "missing pricing", catalogRate: null, expected: null },
+  ])("prices a zero configured hourly rate and fractional premium with $name", async ({ catalogRate, expected }) => {
+    const contract = await seedParityContract(context, { hourlyMinutes: [60], usageQuantities: [3] });
+    await setHourlyPremium(context, contract, true, 1.10);
+    await setParityBusinessHours(context, "16:00");
+    await moveParityTimeEntries(context, contract, [60]);
+
+    const tenant = context.tenantId;
+    const config = await context.db("contract_line_service_configuration")
+      .where({ tenant, contract_line_id: contract.hourlyLineId, configuration_type: "Hourly" })
+      .update({ custom_rate: 0 })
+      .returning("config_id");
+    await context.db("contract_line_service_hourly_configs")
+      .where({ tenant, config_id: config[0].config_id }).update({ hourly_rate: 0 });
+    const servicePrice = context.db("service_prices").where({ tenant, service_id: contract.hourlyServiceId });
+    if (catalogRate === null) await servicePrice.update({ is_retired: true });
+    else await servicePrice.update({ rate: catalogRate });
+
+    contract.scenario = await loadParitySnapshot(context, contract);
+    if (expected === null) {
+      const reason = /Engineering.*has no USD hourly rate/;
+      await expect(runEngineDryRun(context, contract)).rejects.toThrow(reason);
+      contract.scenario.horizon = { start_date: "2025-01-15", period_count: 2 };
+      contract.scenario.assumptions[assumptionKey(contract.hourlyLineId, contract.hourlyServiceId)] = { flat: 1 };
+      const simulation = await simulateContractScenario(context.db, tenant, contract.scenario);
+      expect(simulation.periods).toEqual([]);
+      expect(simulation.diagnostics).toContainEqual(expect.objectContaining({
+        code: "CONTRACT_SIMULATION_HOURLY_PRICING_BLOCKED", message: expect.stringMatching(reason),
+      }));
+      expect(await context.db("time_entries").where({ tenant, service_id: contract.hourlyServiceId }).pluck("invoiced")).toEqual([false]);
+    } else {
+      const result = await compare(context, contract, { hourlyHours: 1 }, { kinds: ["hourly"] });
+      expect(result.engine).toEqual([{ kind: "hourly", serviceId: contract.hourlyServiceId, quantity: 1, net: expected }]);
+      expect(result.simulator).toEqual(result.engine);
+    }
+  });
+
+  it.each([
+    { multiplier: 2, schedule: false, reason: /Configure a business-hours schedule/ },
     { multiplier: null, schedule: true, reason: /Set a positive after-hours multiplier/ },
     { multiplier: 0, schedule: true, reason: /Set a positive after-hours multiplier/ },
     { multiplier: 2, schedule: true, timezone: "Mars/Olympus", reason: /Correct the client timezone/ },
@@ -351,7 +416,7 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
     const snapshot = await loadParitySnapshot(context, contract);
     for (const lineId of [instantiated.contract_line_id, copied.contract_line_id]) {
       expect(snapshot.lines.find((line) => line.key === lineId)?.services[0]?.configuration).toMatchObject({
-        configuration_type: "Hourly", enable_after_hours_rate: true, after_hours_multiplier: 2.5,
+        configuration_type: "Hourly", enable_after_hours_rate: true, hourly_after_hours_multiplier: 2.5,
       });
     }
   });
@@ -373,6 +438,11 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
       .first("usage_id");
     await context.db.transaction((trx) => reconcileBucketUsageRecord(trx, usage.usage_id, context.tenantId));
     contract.scenario = await loadParitySnapshot(context, contract);
+    const hourly = contract.scenario.lines.find((line) => line.key === contract.hourlyLineId)?.services
+      .find((service) => service.service_id === contract.hourlyServiceId)?.configuration;
+    expect(hourly).toMatchObject({
+      configuration_type: "Hourly", hourly_after_hours_multiplier: 3, after_hours_multiplier: 2,
+    });
     const result = await compare(context, contract, { hourlyHours: 2 }, { kinds: ["hourly", "bucket"] });
     expect(result.engine).toEqual(result.simulator);
     expect(result.engine).toEqual([{ kind: "bucket", serviceId: null, quantity: 0, net: 30_000 }]);

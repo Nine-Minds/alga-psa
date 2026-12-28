@@ -135,6 +135,7 @@ export async function draftContractToScenario(
       type: "left",
       on(join) {
         join.andOn("sp.currency_code", "=", knex.raw("?", [currencyCode]));
+        join.andOnVal("sp.is_retired", "=", false);
       },
     },
   );

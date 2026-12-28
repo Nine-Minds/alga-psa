@@ -1,4 +1,4 @@
-import { loadBillingBusinessHoursSchedule } from "@alga-psa/shared/billingClients/bucketUsageService";
+import { loadClientBillingBusinessHoursSchedule } from "@alga-psa/shared/billingClients/bucketUsageService";
 import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
 import { applyProjectCapAdjustments } from './domain/projectCapAdjustments';
@@ -6573,7 +6573,7 @@ export class BillingEngine {
     const timeEntries = loadedTimeEntries;
     const afterHoursSchedule = !clientContractLine.is_system_managed_default &&
       timeEntries.some((entry) => serviceConfigMap.get(entry.service_id)?.config.enable_after_hours_rate)
-      ? await loadBillingBusinessHoursSchedule(this.knex, tenant)
+      ? await loadClientBillingBusinessHoursSchedule(this.knex, tenant, client)
       : null;
 
     const obligation = {
@@ -6592,10 +6592,7 @@ export class BillingEngine {
           round_up_to_nearest: plan.round_up_to_nearest,
         },
         serviceConfigMap,
-        afterHoursSchedule: afterHoursSchedule && {
-          ...afterHoursSchedule,
-          timezone: client.timezone || afterHoursSchedule.timezone,
-        },
+        afterHoursSchedule,
         timeEntries,
         contractCurrency,
         billingProfile: await this.loadChargeProfileAssignments(

@@ -46,6 +46,7 @@ export interface ScenarioPoolRef {
    * member. */
   is_pool_member?: boolean;
   burn_multiplier?: number;
+  /** After-hours multiplier for pool burn. */
   after_hours_multiplier?: number | null;
   business_hours_schedule_id?: string | null;
 }
@@ -79,7 +80,8 @@ export interface ScenarioHourlyConfig extends ScenarioPoolRef {
   round_up_to_nearest: number;
   user_type_rates: Array<{ user_type: string; rate: number }>;
   enable_after_hours_rate?: boolean;
-  after_hours_multiplier?: number | null;
+  /** Monetary multiplier for ordinary hourly charges. */
+  hourly_after_hours_multiplier?: number | null;
 }
 
 export interface ScenarioUsageConfig extends ScenarioPoolRef {

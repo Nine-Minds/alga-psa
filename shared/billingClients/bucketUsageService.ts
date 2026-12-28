@@ -258,6 +258,25 @@ export async function loadAfterHoursRuleForBucket(
     return schedule ? { multiplier: afterHoursMultiplier, schedule } : null;
 }
 
+/** An assigned SLA schedule owns its timezone. Default hours use the client's timezone when set. */
+export async function loadClientBillingBusinessHoursSchedule(
+    knex: Knex,
+    tenant: string,
+    client?: { sla_policy_id?: string | null; timezone?: string | null },
+): Promise<BusinessHoursScheduleInput | null> {
+    if (client?.sla_policy_id) {
+        const policy = await tenantDb(knex, tenant).table('sla_policies')
+            .where({ sla_policy_id: client.sla_policy_id })
+            .first('business_hours_schedule_id');
+        if (policy?.business_hours_schedule_id) {
+            const assigned = await loadBillingBusinessHoursSchedule(knex, tenant, policy.business_hours_schedule_id);
+            if (assigned) return assigned;
+        }
+    }
+    const fallback = await loadBillingBusinessHoursSchedule(knex, tenant);
+    return fallback && { ...fallback, timezone: client?.timezone || fallback.timezone };
+}
+
 /** Load a pool's explicit schedule, or the default schedule used for hourly billing. */
 export async function loadBillingBusinessHoursSchedule(
     knex: Knex,
