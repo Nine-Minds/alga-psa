@@ -482,10 +482,24 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     expect(await setOccurrenceTicketAssignee(occurrenceId, assignee)).toBeUndefined();
     expect(await setOccurrenceTicketAssignee(occurrenceId, assignee)).toBeUndefined();
     expect(await table('tickets').where({ ticket_id: ticket }).first('assigned_to')).toEqual({ assigned_to: assignee });
-    expect(await table('ticket_audit_logs').where({ ticket_id: ticket, event_type: 'TICKET_UPDATED' })).toHaveLength(1);
+    const { first_name: assigneeName } = await table('users').where({ user_id: assignee }).first('first_name');
+    const activity = () => table('ticket_audit_logs').where({ ticket_id: ticket }).orderBy('occurred_at')
+      .select('event_type', 'actor_user_id', 'changes');
+    const assigned = {
+      event_type: 'TICKET_ASSIGNED', actor_user_id: operator.user_id,
+      changes: { assigned_to: { old: null, new: assignee, oldLabel: null, newLabel: assigneeName } },
+    };
+    expect(await activity()).toEqual([assigned]);
     expect(events('TICKET_ASSIGNED')).toHaveLength(1);
+    expect(events('TICKET_UPDATED')).toHaveLength(0);
     expect(await setOccurrenceTicketAssignee(occurrenceId, null)).toBeUndefined();
     expect(await table('tickets').where({ ticket_id: ticket }).first('assigned_to')).toEqual({ assigned_to: null });
+    expect(await activity()).toEqual([assigned, {
+      event_type: 'TICKET_UNASSIGNED', actor_user_id: operator.user_id,
+      changes: { assigned_to: { old: assignee, new: null, oldLabel: assigneeName, newLabel: null } },
+    }]);
+    expect(events('TICKET_ASSIGNED')).toHaveLength(1);
+    expect(events('TICKET_UPDATED')).toHaveLength(1);
   });
 
   it('T013 isolates native ingestion, webhook source namespaces and realms', async () => {

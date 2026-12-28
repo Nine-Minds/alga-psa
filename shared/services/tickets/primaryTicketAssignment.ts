@@ -4,6 +4,7 @@ import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { TicketModel } from '../../models/ticketModel';
 import { assertActorMayAssign } from '../../lib/humanWork/seatAssigneeAudience';
 import { buildTicketAssignedPayload, buildTicketUpdatedPayload } from '../../lib/tickets/ticketWorkflowEventPayloads';
+import { buildCuratedTicketDiffWithLabels } from '../../lib/ticketActivity/curatedTicketDiff';
 import { writeTicketActivity } from '../../lib/ticketActivity/writeTicketActivity';
 import {
   TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_ENTITY, TICKET_ACTIVITY_EVENT, TICKET_ACTIVITY_SOURCE,
@@ -33,9 +34,12 @@ export async function setPrimaryTicketAssignee(
   const occurredAt = new Date().toISOString();
   const changes = { assigned_to: { old: ticket.assigned_to, new: updated.assigned_to } };
   await writeTicketActivity(trx, {
-    tenant, ticketId, occurredAt, changes,
-    eventType: TICKET_ACTIVITY_EVENT.UPDATED,
+    tenant, ticketId, occurredAt,
+    // The ticket timeline reads the resolved names; without them an assignment renders as cleared.
+    changes: await buildCuratedTicketDiffWithLabels(trx, tenant, ticket, { assigned_to: updated.assigned_to }),
+    eventType: updated.assigned_to ? TICKET_ACTIVITY_EVENT.ASSIGNED : TICKET_ACTIVITY_EVENT.UNASSIGNED,
     entityType: TICKET_ACTIVITY_ENTITY.TICKET,
+    entityId: ticketId,
     actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: actorUserId },
     source: TICKET_ACTIVITY_SOURCE.UI,
   });
