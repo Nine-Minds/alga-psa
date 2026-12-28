@@ -4,10 +4,10 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { ServiceRequestTicketLink } from '../ServiceRequestTicketLink';
 import { getRequestStatusPresentation } from '../submissionStatusPresentation';
+import { useRequestDateTime } from './useRequestDateTime';
 
 export interface MyRequestsTableRow {
   submission_id: string;
@@ -49,18 +49,8 @@ interface MyRequestsTableProps {
   labels: MyRequestsTableLabels;
 }
 
-// Module scope has no hook to read the locale from, so it is passed in rather
-// than omitted — omitting it silently means the browser's, not the app's.
-function formatDateTime(value: string, locale: string, unknownLabel: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return unknownLabel;
-  }
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
-}
-
 export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
-  const { locale } = useFormatters();
+  const formatDateTime = useRequestDateTime();
   // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -74,7 +64,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.submitted,
         dataIndex: 'submitted_at',
-        render: (value) => typeof value === 'string' ? formatDateTime(value, locale, labels.unknownDate) : null,
+        render: (value) => typeof value === 'string' ? formatDateTime(value, labels.unknownDate) : null,
       },
       {
         title: labels.status,
@@ -91,7 +81,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
         sortable: false,
         render: (_value, row) => {
           const updatedAt = row.ticket_updated_at ?? row.submitted_at;
-          return updatedAt ? formatDateTime(updatedAt, locale, labels.unknownDate) : null;
+          return updatedAt ? formatDateTime(updatedAt, labels.unknownDate) : null;
         },
       },
       {
@@ -127,7 +117,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
         ),
       },
     ],
-    [labels, locale]
+    [labels, formatDateTime]
   );
 
   return (

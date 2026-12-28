@@ -1,13 +1,11 @@
 import type { Metadata } from 'next';
 import React from 'react';
 import { notFound } from 'next/navigation';
-import { formatDate, getServerLocale, getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
-import type { SupportedLocale } from '@alga-psa/core/i18n/config';
-import { SYSTEM_DATE_FORMAT, type CountryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
-import { getDateFormatPreference } from '@alga-psa/clients/actions/countryActions';
+import { getServerLocale, getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { getMyServiceRequestLinkedTicketAction, getMyServiceRequestSubmissionDetailAction } from '../actions';
+import { RequestDateTime } from './RequestDateTime';
 import { ServiceRequestConversation } from './ServiceRequestConversation';
 import { ServiceRequestTicketLink } from '../../ServiceRequestTicketLink';
 import { getRequestStatusPresentation } from '../../submissionStatusPresentation';
@@ -27,31 +25,14 @@ interface MyRequestDetailPageProps {
   }>;
 }
 
-// Module scope has no hook to read the locale or the country pattern from, so
-// both are passed in rather than omitted — omitting them silently means the
-// browser's language and the language's own digit order.
-function formatDateTime(
-  value: Date | string,
-  locale: SupportedLocale,
-  dateFormat: CountryDateFormat,
-  unknownLabel: string,
-): string {
-  const date = typeof value === 'string' ? new Date(value) : value;
-  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
-    return unknownLabel;
-  }
-  return formatDate(date, locale, { dateStyle: 'medium', timeStyle: 'short' }, dateFormat);
-}
-
 export default async function MyRequestDetailPage(props: MyRequestDetailPageProps) {
   const { submissionId } = await props.params;
-  const [submission, linkedTicket, { t }, { t: tCommon }, locale, dateFormat] = await Promise.all([
+  const [submission, linkedTicket, { t }, { t: tCommon }, locale] = await Promise.all([
     getMyServiceRequestSubmissionDetailAction(submissionId),
     getMyServiceRequestLinkedTicketAction(submissionId),
     getServerTranslation(undefined, 'client-portal/service-requests'),
     getServerTranslation(undefined, 'common'),
     getServerLocale(),
-    getDateFormatPreference().catch(() => SYSTEM_DATE_FORMAT),
   ]);
 
   if (!submission) {
@@ -90,18 +71,16 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
         <h2 className="text-base font-semibold mb-2">{t('submissionDetail.statusSection')}</h2>
         {submission.submitted_at !== undefined && (
           <p className="text-sm">
-            {t('submissionDetail.submittedAt', {
-              date: formatDateTime(submission.submitted_at, locale, dateFormat, unknownLabel),
-            })}
+            <RequestDateTime sentence="submittedAt" value={submission.submitted_at} unknownLabel={unknownLabel} />
           </p>
         )}
         {submission.requester_name && (
           <p className="text-sm">{t('submissionDetail.requester', { name: submission.requester_name })}</p>
         )}
         {submission.created_ticket_id && updatedAt && (
-          <p className="text-sm">{t('submissionDetail.lastUpdated', {
-            date: formatDateTime(updatedAt, locale, dateFormat, unknownLabel),
-          })}</p>
+          <p className="text-sm">
+            <RequestDateTime sentence="lastUpdated" value={updatedAt} unknownLabel={unknownLabel} />
+          </p>
         )}
         {status && (
           <p className="text-sm">
@@ -188,7 +167,9 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
                   </p>
                   {(event.timestamp !== undefined || event.actor_name) && (
                     <p className="text-xs text-[rgb(var(--color-text-600))]">
-                      {event.timestamp !== undefined && formatDateTime(event.timestamp, locale, dateFormat, unknownLabel)}
+                      {event.timestamp !== undefined && (
+                        <RequestDateTime value={event.timestamp} unknownLabel={unknownLabel} />
+                      )}
                       {event.timestamp !== undefined && event.actor_name && ' · '}
                       {event.actor_name && t('submissionDetail.historyActor', { actor: event.actor_name })}
                     </p>

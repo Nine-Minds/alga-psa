@@ -1,11 +1,11 @@
 /** @vitest-environment jsdom */
 import React from 'react';
+import '@testing-library/jest-dom';
 import { render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { MyRequestsTable, type MyRequestsTableRow } from './MyRequestsTable';
 
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useFormatters: () => ({ locale: 'en' }) }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ data, columns }: { data: MyRequestsTableRow[]; columns: ColumnDefinition<MyRequestsTableRow>[] }) => (
     <table>
@@ -77,5 +77,6 @@ it('distinguishes redacted, absent and visible ticket references and leaves a hi
     .toHaveAttribute('href', '/client-portal/tickets/ticket-id');
   expect(cell('Hidden ticket', labels.submitted)).toBeEmptyDOMElement();
   const formatted = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(submittedAt));
-  expect(cell('Linked ticket', labels.submitted).textContent).toBe(formatted);
+  // The shared formatter keeps Intl's narrow no-break space before AM/PM.
+  expect(cell('Linked ticket', labels.submitted)).toHaveTextContent(formatted);
 });

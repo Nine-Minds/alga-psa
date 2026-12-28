@@ -67,7 +67,6 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
             common.catalog[key] ?? options.defaultValue ?? key
         : t,
   })),
-  formatDate: (date: Date) => date.toISOString(),
 }));
 
 vi.mock(
