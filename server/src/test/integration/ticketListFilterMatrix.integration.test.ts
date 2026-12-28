@@ -812,10 +812,12 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
       const priority = await getBreachRateByPriority(slaFilters);
       if (!Array.isArray(priority)) throw new Error(JSON.stringify(priority));
       expect((await drill(priority[0].breachesHref!)).tickets.map(row => row.ticket_id)).toEqual([fx.ticketIds.M]);
+      await ticketWhere('CH2').update({ sla_resolution_met: true });
       const overview = await getSlaOverview(slaFilters);
       if (!('compliance' in overview)) throw new Error(JSON.stringify(overview));
-      expect(overview.compliance.totalTickets).toBe(1);
-      expect((await drill(overview.links!.tracked)).tickets.map(row => row.ticket_id)).toEqual([fx.ticketIds.M]);
+      expect(overview.compliance.totalTickets).toBe(2);
+      expect((await drill(overview.links!.tracked)).tickets.map(row => row.ticket_id).sort()).toEqual([fx.ticketIds.M, fx.ticketIds.CH2].sort());
+      expect((await drill(overview.links!.responseMeasured!)).tickets.map(row => row.ticket_id)).toEqual([fx.ticketIds.M]);
       expect(overview.pausedCount).toBe(1);
       expect((await drill(overview.links!.paused)).tickets.map(row => row.ticket_id)).toEqual([fx.ticketIds.CH2]);
 
@@ -830,23 +832,24 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
       );
     } finally {
       await ticketWhere('M').update({ sla_response_met: null, sla_resolution_met: null });
+      await ticketWhere('CH2').update({ sla_resolution_met: null });
       await ticketWhere('T2').update({ closed_at: null });
     }
   }, 30000);
 
-  it('enforces a published ticket and client restriction in counts and drill-down rows', async () => {
+  async function withClientOneRestriction(withClientRule: boolean, check: (bundleId: string) => Promise<void>) {
     const tenant = fx.tenantId;
     const bundle_id = uuidv4();
     const revision_id = uuidv4();
     await db('authorization_bundles').insert({
-      tenant, bundle_id, bundle_key: 'drilldown-client-scope', name: 'Client One tickets',
+      tenant, bundle_id, bundle_key: `drilldown-client-scope-${bundle_id}`, name: 'Client One tickets',
       is_system: false, status: 'active',
     });
     await db('authorization_bundle_revisions').insert({
       tenant, bundle_id, revision_id, revision_number: 1, lifecycle_state: 'published',
     });
     await db('authorization_bundles').where({ tenant, bundle_id }).update({ published_revision_id: revision_id });
-    await db('authorization_bundle_rules').insert(['ticket', 'client'].map(resource_type => ({
+    await db('authorization_bundle_rules').insert((withClientRule ? ['ticket', 'client'] : ['ticket']).map(resource_type => ({
       tenant, bundle_id, revision_id, resource_type, action: 'read', template_key: 'selected_clients',
       effect: 'narrow', config: JSON.stringify({ selectedClientIds: [fx.c1] }), position: 0,
     })));
@@ -854,6 +857,19 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
       tenant, bundle_id, target_type: 'user', target_id: fx.actorId, status: 'active',
     });
     try {
+      await check(bundle_id);
+    } finally {
+      await db('authorization_bundle_assignments').where({ tenant, bundle_id }).del();
+      await db('authorization_bundle_rules').where({ tenant, bundle_id }).del();
+      await db('authorization_bundles').where({ tenant, bundle_id }).update({ published_revision_id: null });
+      await db('authorization_bundle_revisions').where({ tenant, bundle_id }).del();
+      await db('authorization_bundles').where({ tenant, bundle_id }).del();
+    }
+  }
+
+  it('enforces a published ticket and client restriction in counts and drill-down rows', async () => {
+    await withClientOneRestriction(true, async bundle_id => {
+      const tenant = fx.tenantId;
       const { getTicketWorkloadReport } = await import('@alga-psa/reporting/actions/helpdeskReportActions');
       const report = await getTicketWorkloadReport();
       if (!('byPriority' in report)) throw new Error(JSON.stringify(report));
@@ -877,13 +893,158 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
       expect(await optimized.getTicketsForList(parseReturnFilters(new URL(high!.href!, 'http://tickets.test').searchParams.toString())))
         .toHaveProperty('permissionError');
 
+      await db('authorization_bundle_rules').where({ tenant, bundle_id, resource_type: 'ticket' }).update({
+        config: JSON.stringify({ selectedClientIds: [fx.c1], redactedFields: ['assigned_to'] }),
+      });
+      const redacted = await optimized.getTicketsForList({ ...base, bundleView: 'individual' }, 1, 2, true);
+      if (!('tickets' in redacted)) throw new Error(JSON.stringify(redacted));
+      expect(redacted.totalCount).toBe(3);
+      expect(redacted.tickets.every(ticket => !ticket.assigned_to)).toBe(true);
+      expect(redacted).not.toHaveProperty('stats');
+      expect(await optimized.getTicketsForList({ ...base, quickStat: { key: 'unassigned' } }))
+        .toHaveProperty('permissionError');
+    });
+  }, 30000);
+
+  it('deduplicates readable email tickets across messages and channels, with independent event totals', async () => {
+    await withClientOneRestriction(false, async () => {
+      const tenant = fx.tenantId;
+      const [first, second, empty] = [uuidv4(), uuidv4(), uuidv4()];
+      await db('email_providers').insert([first, second, empty].map(id => ({
+        tenant, id, provider_type: 'google', provider_name: id, mailbox: `${id}@example.test`,
+      })));
+      const events = [
+        { provider: first, ticket: 'T1' },
+        { provider: first, ticket: 'T1' },
+        { provider: first, ticket: 'T2', status: 'failed' },
+        { provider: second, ticket: 'T1' },
+        { provider: second, ticket: 'CH1' },
+        { provider: empty, ticket: 'T3', processed: '2026-01-05T12:00:00Z' },
+      ] as const;
+      try {
+        await db('email_processed_messages').insert(events.map((event, i) => ({
+          tenant, provider_id: event.provider, ticket_id: fx.ticketIds[event.ticket], message_id: `drill-email-${i}`,
+          processed_at: 'processed' in event ? event.processed : '2026-01-03T12:00:00Z',
+          processing_status: 'status' in event ? event.status : 'success',
+        })));
+        const { getEmailChannelHealthReport } = await import('@alga-psa/reporting/actions/helpdeskReportActions');
+        const range = { from: '2026-01-02', to: '2026-01-04', timeZone: 'UTC' };
+        const report = await getEmailChannelHealthReport(range);
+        if (!('channels' in report)) throw new Error(JSON.stringify(report));
+        expect(report.summary).toMatchObject({ processedEmails: 5, failedEmails: 1, ticketsCreated: 2 });
+        expect(report.byStatus).toEqual([{ label: 'success', count: 4 }, { label: 'failed', count: 1 }]);
+        const summary = await drill(report.ticketsHref!);
+        expect(summary.totalCount).toBe(2);
+        expect(summary.tickets.map(row => row.ticket_id).sort()).toEqual([fx.ticketIds.T1, fx.ticketIds.CH1].sort());
+        for (const [provider, processedEmails, tickets] of [
+          [first, 3, ['T1']], [second, 2, ['T1', 'CH1']], [empty, 0, []],
+        ] as const) {
+          const channel = report.channels.find(row => row.providerId === provider)!;
+          expect(channel).toMatchObject({ processedEmails, ticketsCreated: tickets.length });
+          const population = await drill(channel.ticketsHref!);
+          expect(population.totalCount).toBe(tickets.length);
+          expect(population.tickets.map(row => row.ticket_id).sort()).toEqual(tickets.map(name => fx.ticketIds[name]).sort());
+        }
+
+        authMocks.hasPermission.mockImplementation(async (_user, resource) => resource !== 'reports');
+        expect(await optimized.getTicketsForList(parseReturnFilters(new URL(report.ticketsHref!, 'http://tickets.test').searchParams.toString())))
+          .toHaveProperty('permissionError');
+
+        authMocks.hasPermission.mockImplementation(async (_user, resource) => resource !== 'ticket');
+        const withoutTicketRead = await getEmailChannelHealthReport(range);
+        expect(withoutTicketRead).toMatchObject({ summary: { processedEmails: 5, ticketsCreated: 0 } });
+        expect(withoutTicketRead).not.toHaveProperty('ticketsHref', expect.any(String));
+      } finally {
+        allowAll();
+        await db('email_processed_messages').where({ tenant }).whereIn('provider_id', [first, second, empty]).del();
+        await db('email_providers').where({ tenant }).whereIn('id', [first, second, empty]).del();
+      }
+    });
+  }, 30000);
+
+  it('uses separate and exact Client Service Summary average samples', async () => {
+    const tenant = fx.tenantId;
+    const { sla_policy_id, priority_id } = await db('tickets').where({ tenant, ticket_id: fx.ticketIds.M }).first();
+    const responsePolicy = uuidv4();
+    const resolutionPolicy = uuidv4();
+    await db('sla_policies').insert([responsePolicy, resolutionPolicy].map((id, index) => ({
+      tenant, sla_policy_id: id, policy_name: `Single target ${index}`,
+    })));
+    const fields = ['sla_policy_id', 'sla_started_at', 'sla_response_at', 'sla_resolution_at', 'entered_at'];
+    const tickets = db('tickets').where({ tenant });
+    const original = await tickets.clone().select('ticket_id', ...fields);
+    const set = (name: TicketName, patch: Record<string, unknown>) => tickets.clone().where({ ticket_id: fx.ticketIds[name] }).update(patch);
+    try {
+      await db('sla_policy_targets').insert([
+        { tenant, sla_policy_id: responsePolicy, priority_id, response_time_minutes: 30 },
+        { tenant, sla_policy_id: resolutionPolicy, priority_id, resolution_time_minutes: 120 },
+      ]);
+      const entered_at = '2026-01-03T12:00:00Z';
+      const sla_started_at = entered_at;
+      const sla_response_at = '2026-01-03T12:20:00Z';
+      const sla_resolution_at = '2026-01-03T13:00:00Z';
+      await set('M', { sla_policy_id: responsePolicy, entered_at, sla_started_at, sla_resolution_at });
+      await set('CH2', { sla_policy_id: resolutionPolicy, entered_at, sla_started_at, sla_response_at });
+      await set('T2', { sla_policy_id, entered_at, sla_response_at }); // no start; no matching target
+      await set('T4', { sla_policy_id: responsePolicy, sla_started_at, sla_response_at, sla_resolution_at }); // outside window
+      await set('T1', { sla_policy_id: responsePolicy, entered_at, sla_started_at, sla_response_at, sla_resolution_at }); // other client
+
+      const { buildClientServiceSummary } = await import('@alga-psa/reporting/actions/report-actions/clientServiceSummary');
+      const report = await buildClientServiceSummary(db, tenant, fx.c2, {
+        rangeDays: 3, range: { from: '2026-01-02', to: '2026-01-04' },
+      }, 'UTC', { sections: ['sla'], omitted: [], detail: true });
+      expect(report.sla).toMatchObject({
+        avgResponseMinutes: 20, avgResolutionMinutes: 60, targetResponseMinutes: 30, targetResolutionMinutes: 120,
+      });
+      for (const [key, ticket] of [
+        ['avgResponse', 'CH2'], ['avgResolution', 'M'], ['targetResponse', 'M'], ['targetResolution', 'CH2'],
+      ] as const) {
+        const sample = await drill(report.sla!.links![key]);
+        expect(sample.totalCount).toBe(1);
+        expect(sample.tickets.map(row => row.ticket_id)).toEqual([fx.ticketIds[ticket]]);
+      }
     } finally {
-      await db('authorization_bundle_assignments').where({ tenant, bundle_id }).del();
-      await db('authorization_bundle_rules').where({ tenant, bundle_id }).del();
-      await db('authorization_bundles').where({ tenant, bundle_id }).update({ published_revision_id: null });
-      await db('authorization_bundle_revisions').where({ tenant, bundle_id }).del();
-      await db('authorization_bundles').where({ tenant, bundle_id }).del();
+      for (const { ticket_id, ...patch } of original) await tickets.clone().where({ ticket_id }).update(patch);
+      await db('sla_policy_targets').where({ tenant }).whereIn('sla_policy_id', [responsePolicy, resolutionPolicy]).del();
+      await db('sla_policies').where({ tenant }).whereIn('sla_policy_id', [responsePolicy, resolutionPolicy]).del();
     }
+  }, 30000);
+
+  it('counts the complete readable population when rules require per-row authorization', async () => {
+    await withClientOneRestriction(false, async bundle_id => {
+      const tenant = fx.tenantId;
+      // The SQL compiler cannot express this legacy constraint. The row kernel still
+      // enforces the selected-client relationship on every candidate.
+      await db('authorization_bundle_rules').where({ tenant, bundle_id }).update({ constraint_key: 'legacy_row_only' });
+      const asOf = '2026-10-25T12:00:00.000Z';
+      const tickets = db('tickets').where({ tenant });
+      const fields = ['sla_policy_id', 'sla_started_at', 'sla_response_due_at', 'response_state'];
+      const original = await tickets.clone().whereIn('ticket_id', [fx.ticketIds.CH1, fx.ticketIds.T3, fx.ticketIds.T1])
+        .select('ticket_id', ...fields);
+      const policy = await tickets.clone().where({ ticket_id: fx.ticketIds.M }).first('sla_policy_id');
+      try {
+        const timer = { sla_policy_id: policy.sla_policy_id, sla_started_at: '2026-10-25T09:00:00Z' };
+        await tickets.clone().where({ ticket_id: fx.ticketIds.CH1 }).update({ ...timer, sla_response_due_at: asOf });
+        await tickets.clone().where({ ticket_id: fx.ticketIds.T3 }).update({ ...timer, sla_response_due_at: '2026-10-25T11:59:59Z' });
+        await tickets.clone().where({ ticket_id: fx.ticketIds.T1 }).update({ response_state: 'awaiting_client' });
+        const filters = { ...base, bundleView: 'individual' as const };
+        const snapshot = await optimized.getTicketsForList({ ...filters, quickStat: { key: 'open', asOf } }, 1, 1, true);
+        if (!('tickets' in snapshot)) throw new Error(JSON.stringify(snapshot));
+        expect(snapshot.tickets).toHaveLength(1);
+        expect(snapshot.totalCount).toBe(3);
+        const expected: Record<TicketStat, TicketName[]> = {
+          open: ['CH1', 'T1', 'T3'], unassigned: ['CH1', 'T3'], awaitingCustomer: ['T1'],
+          slaAtRisk: ['CH1'], slaBreached: ['T3'],
+        };
+        for (const [key, expectedNames] of Object.entries(expected)) {
+          expect(snapshot.stats?.counts[key as TicketStat]).toBe(expectedNames.length);
+          expect(await names({ ...filters, quickStat: { key: key as TicketStat, asOf } }))
+            .toEqual({ names: expectedNames, total: expectedNames.length });
+        }
+      } finally {
+        for (const { ticket_id, ...patch } of original) await tickets.clone().where({ ticket_id }).update(patch);
+      }
+    });
   }, 30000);
 
   it('aggregates and filters quick stats at the same instant inside the selected board', async () => {
@@ -919,6 +1080,46 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
       for (const { ticket_id, ...patch } of original) {
         await db('tickets').where({ tenant: fx.tenantId, ticket_id }).update(patch);
       }
+    }
+  }, 30000);
+
+  it('refreshes the selected SLA population and evaluates ordinary due-date filters at the current time', async () => {
+    const tenant = fx.tenantId;
+    const ticket = db('tickets').where({ tenant, ticket_id: fx.ticketIds.T1 });
+    const original = await ticket.clone().first('sla_policy_id', 'sla_started_at', 'sla_response_due_at', 'due_date');
+    const policy = await db('tickets').where({ tenant, ticket_id: fx.ticketIds.M }).first('sla_policy_id');
+    const deadline = '2026-10-25T12:00:00.000Z';
+    const filters: ITicketListFilters = { ...base, assignedToIds: [fx.agentX], bundleView: 'individual' };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(deadline));
+      await ticket.clone().update({
+        sla_policy_id: policy.sla_policy_id, sla_started_at: '2026-10-25T09:00:00Z',
+        sla_response_due_at: deadline, due_date: deadline,
+      });
+      const initial = await optimized.getTicketsForList(filters, 1, 1, true);
+      if (!('tickets' in initial)) throw new Error(JSON.stringify(initial));
+      expect(initial.stats?.counts).toMatchObject({ slaAtRisk: 1, slaBreached: 0 });
+      const selected = { ...filters, quickStat: { key: 'slaAtRisk' as const, asOf: initial.stats!.asOf } };
+      expect(await names(selected)).toEqual({ names: ['T1'], total: 1 });
+      expect(await names({ ...selected, dueDateFilter: 'overdue' })).toEqual({ names: [], total: 0 });
+
+      vi.setSystemTime(new Date('2026-10-25T12:01:00.000Z'));
+      // An in-memory SLA snapshot does not freeze an ordinary due-date predicate.
+      expect(await names({ ...selected, dueDateFilter: 'overdue' })).toEqual({ names: ['T1'], total: 1 });
+      const refreshed = await optimized.getTicketsForList({
+        ...filters, dueDateFilter: 'overdue', quickStat: { key: 'slaAtRisk' },
+      }, 1, 1, true);
+      if (!('tickets' in refreshed)) throw new Error(JSON.stringify(refreshed));
+      expect(refreshed.stats?.asOf).toBe('2026-10-25T12:01:00.000Z');
+      expect(refreshed.stats?.counts).toMatchObject({ open: 1, slaAtRisk: 0, slaBreached: 1 });
+      expect(refreshed.tickets).toEqual([]);
+      expect(refreshed.totalCount).toBe(refreshed.stats?.counts.slaAtRisk);
+      expect(await names({ ...filters, dueDateFilter: 'overdue', quickStat: { key: 'slaBreached', asOf: refreshed.stats?.asOf } }))
+        .toEqual({ names: ['T1'], total: refreshed.stats?.counts.slaBreached });
+    } finally {
+      vi.useRealTimers();
+      await ticket.clone().update(original);
     }
   }, 30000);
 

@@ -7,20 +7,27 @@ import { exclusiveEndBound, type ResolvedReportRange } from './reportRange';
 
 const DAY_MS = 86_400_000;
 
+export function reportTimestampBounds(window: ResolvedReportRange, timeZone: string, asOf: Date) {
+  if (!window.range) return { from: new Date(asOf.getTime() - window.rangeDays * DAY_MS).toISOString() };
+
+  const { from, to } = window.range;
+  return {
+    from: toZonedInstant(from, '00:00', timeZone).toISOString(),
+    to: toZonedInstant(exclusiveEndBound(to), '00:00', timeZone).toISOString(),
+  };
+}
+
 export function ticketRange(
   path: 'entered_at' | 'closed_at',
   window: ResolvedReportRange,
   timeZone: string,
   asOf: Date,
 ): PredicateClause[] {
-  if (window.range) {
-    const { from, to } = window.range;
-    return [
-      { path, operator: 'gte', value: toZonedInstant(from, '00:00', timeZone).toISOString() },
-      { path, operator: 'lt', value: toZonedInstant(exclusiveEndBound(to), '00:00', timeZone).toISOString() },
-    ];
-  }
-  return [{ path, operator: 'gte', value: new Date(asOf.getTime() - window.rangeDays * DAY_MS).toISOString() }];
+  const { from, to } = reportTimestampBounds(window, timeZone, asOf);
+  return [
+    { path, operator: 'gte', value: from },
+    ...(to ? [{ path, operator: 'lt' as const, value: to }] : []),
+  ];
 }
 
 export function ticketAgeGroups(asOf: Date): PredicateClause[][] {

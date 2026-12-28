@@ -39,10 +39,8 @@ export function ticketReportHref(scope: TicketReportScope, clauses: PredicateCla
 export function readTicketPopulationParams(params: URLSearchParams, allowSla: boolean): Pick<ITicketListFilters, 'reportScope' | 'reportWhere' | 'where' | 'quickStat'> {
   const scope = params.get('reportScope');
   const reportScope = scope === 'client' || scope === 'roster' ? scope : undefined;
+  // A reopened or reloaded URL evaluates the selected stat with a fresh clock.
   const key = TICKET_STAT_KEYS.find(value => value === params.get('ticketStat'));
-  const asOf = params.get('ticketStatAt');
-  const validTime = asOf && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(asOf) && Number.isFinite(Date.parse(asOf))
-    && new Date(asOf).toISOString() === asOf;
   // The first draft put report clauses in where. Treat those URLs as report
   // links until the next write, which serializes the two filters separately.
   const legacy = reportScope && !params.has('reportWhere');
@@ -53,8 +51,8 @@ export function readTicketPopulationParams(params: URLSearchParams, allowSla: bo
   return {
     where,
     ...(reportScope ? { reportScope, reportWhere } : {}),
-    ...(key && validTime && asOf && (allowSla || (key !== 'slaAtRisk' && key !== 'slaBreached'))
-      ? { quickStat: { key, asOf } } : {}),
+    ...(key && (allowSla || (key !== 'slaAtRisk' && key !== 'slaBreached'))
+      ? { quickStat: { key } } : {}),
   };
 }
 
@@ -65,6 +63,5 @@ export function writeTicketPopulationParams(params: URLSearchParams, filters: Pi
   }
   if (filters.quickStat) {
     params.set('ticketStat', filters.quickStat.key);
-    params.set('ticketStatAt', filters.quickStat.asOf);
   }
 }

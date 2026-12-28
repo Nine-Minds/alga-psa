@@ -55,6 +55,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
     {
       title: t('sla.dashboard.metrics.overallCompliance', { defaultValue: 'Overall compliance' }),
       value: `${data.compliance.overallRate}%`,
+      href: data.links?.tracked,
       subtitle: <SlaReportTicketLink href={data.links?.tracked}>{t('sla.dashboard.metrics.ticketsTracked', {
         defaultValue_one: '{{count}} ticket tracked',
         defaultValue_other: '{{count}} tickets tracked',
@@ -66,6 +67,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
     {
       title: t('sla.dashboard.labels.responseSla', { defaultValue: 'Response SLA' }),
       value: `${data.compliance.responseRate}%`,
+      href: data.links?.responseMeasured,
       subtitle: data.links ? (
         <>
           <SlaReportTicketLink href={data.links.responseMet}>

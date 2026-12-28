@@ -4,9 +4,9 @@ import type { PredicateClause } from '@alga-psa/predicates';
 import { tenantDb } from '@alga-psa/db';
 import { openTicket, ticketReportHref, ticketStatPopulation } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
 import { resolveTicketPopulationScope } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
-import { filterReportTickets, ticketAgeGroups, ticketBucketDimension, ticketRange, ticketReportCount, ticketReportPredicate } from './ticketReportPopulation';
+import { reportTimestampBounds, filterReportTickets, ticketAgeGroups, ticketBucketDimension, ticketRange, ticketReportCount, ticketReportPredicate } from './ticketReportPopulation';
 
-import { withAuth } from '@alga-psa/auth';
+import { hasPermission, withAuth } from '@alga-psa/auth';
 import { getReportExecutionClock } from '../lib/reportExecutionClock';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { clientScopedTenantDb } from '../lib/reports/clientScope';
@@ -97,6 +97,7 @@ export interface EmailChannelHealthReport extends ReportRangeEcho {
     avgProcessingMinutes: number | null;
     avgTicketCreationMinutes: number | null;
   };
+  ticketsHref?: string;
   byStatus: ReportBucket[];
   channels: Array<{
     providerId: string;
@@ -105,6 +106,7 @@ export interface EmailChannelHealthReport extends ReportRangeEcho {
     providerType: string;
     isActive: boolean;
     status: string;
+    ticketsHref?: string;
     processedEmails: number;
     ticketsCreated: number;
     failedEmails: number;
@@ -533,26 +535,41 @@ export const getEmailChannelHealthReport = withAuth(
       await assertReportAccess(user, tenant, 'email-channel-health', knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
       const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.email_channel_health', passthrough: ['email_providers'] });
+      const ticketScope = await hasPermission(user, 'ticket', 'read', knex)
+        ? await resolveTicketPopulationScope(knex, tenant, user, 'client')
+        : undefined;
+      const readableTickets = ticketScope?.apply(tenantDb(knex, tenant).table('tickets as t')).select('t.ticket_id');
       const withTicketFromProcessedMessage = (query: Knex.QueryBuilder) =>
-        scopedDb.tenantJoin(query, 'tickets as t', 'epm.ticket_id', 't.ticket_id', { type: 'left' });
-      // A left join keeps channels with no traffic, so the window has to ride
-      // along as a join condition instead of a where clause.
-      const processedInRange = rangeConditionSql('epm.processed_at', reportWindow, timeZone);
+        scopedDb.tenantJoin(query, 'tickets as t', 'epm.ticket_id', 't.ticket_id', {
+          type: 'left',
+          on: (join) => {
+            join.andOn(readableTickets ? knex.raw('t.ticket_id IN (?)', [readableTickets.clone()]) : knex.raw('FALSE'));
+          },
+        });
+      const { from, to } = reportTimestampBounds(reportWindow, timeZone, new Date());
+      const ticketsHref = (provider = '') => ticketScope ? ticketReportHref('client', [
+        { path: 'email_processed_window', operator: 'in', value: [from, to ?? '', provider] },
+      ]) : undefined;
+      const processedInRange = knex.raw(
+        `epm.processed_at >= ?::timestamptz ${to ? 'AND epm.processed_at < ?::timestamptz' : ''}`,
+        to ? [from, to] : [from],
+      );
+      // Keep channels with no messages by applying the window inside the join.
       const withRecentProcessedMessages = (query: Knex.QueryBuilder) =>
         scopedDb.tenantJoin(query, 'email_processed_messages as epm', 'ep.id', 'epm.provider_id', {
           type: 'left',
           on: (join) => {
-            join.andOn(knex.raw(processedInRange.sql, processedInRange.bindings));
+            join.andOn(processedInRange);
           },
         });
 
     const [providerRows, summaryRow, statusRows, channelRows] = await Promise.all([
       scopedDb.table('email_providers')
         .select('id', 'is_active', 'status'),
-      withinRange(withTicketFromProcessedMessage(scopedDb.table('email_processed_messages as epm')), 'epm.processed_at', reportWindow, timeZone)
+      withTicketFromProcessedMessage(scopedDb.table('email_processed_messages as epm')).where(processedInRange)
         .select(
           knex.raw('COUNT(*)::int as processed_emails'),
-          knex.raw('COUNT(epm.ticket_id)::int as tickets_created'),
+          knex.raw('COUNT(DISTINCT t.ticket_id)::int as tickets_created'),
           knex.raw("SUM(CASE WHEN epm.processing_status = 'failed' THEN 1 ELSE 0 END)::int as failed_emails"),
           knex.raw(
             'AVG(CASE WHEN epm.received_at IS NOT NULL AND epm.processed_at IS NOT NULL THEN GREATEST(EXTRACT(EPOCH FROM (epm.processed_at - epm.received_at)) / 60, 0) END) as avg_processing_minutes',
@@ -562,7 +579,7 @@ export const getEmailChannelHealthReport = withAuth(
           ),
         )
         .first(),
-      withinRange(scopedDb.table('email_processed_messages'), 'processed_at', reportWindow, timeZone)
+      scopedDb.table('email_processed_messages as epm').where(processedInRange)
         .select('processing_status as label')
         .count<{ label: string | null; count: string }[]>('* as count')
         .groupBy('processing_status')
@@ -577,7 +594,7 @@ export const getEmailChannelHealthReport = withAuth(
           'ep.status',
           'ep.last_sync_at',
           knex.raw('COUNT(epm.message_id)::int as processed_emails'),
-          knex.raw('COUNT(epm.ticket_id)::int as tickets_created'),
+          knex.raw('COUNT(DISTINCT t.ticket_id)::int as tickets_created'),
           knex.raw("SUM(CASE WHEN epm.processing_status = 'failed' THEN 1 ELSE 0 END)::int as failed_emails"),
           knex.raw(
             'AVG(CASE WHEN epm.received_at IS NOT NULL AND t.entered_at IS NOT NULL THEN GREATEST(EXTRACT(EPOCH FROM (t.entered_at - epm.received_at)) / 60, 0) END) as avg_ticket_creation_minutes',
@@ -616,12 +633,14 @@ export const getEmailChannelHealthReport = withAuth(
           avgProcessingMinutes: toNullableNumber((summaryRow as any)?.avg_processing_minutes),
           avgTicketCreationMinutes: toNullableNumber((summaryRow as any)?.avg_ticket_creation_minutes),
         },
+        ticketsHref: ticketsHref(),
         byStatus: statusRows.map((row) => ({
           label: row.label || 'unknown',
           count: toCount(row.count),
         })),
         channels: channelRows.map((row) => ({
           providerId: row.id,
+          ticketsHref: ticketsHref(row.id),
           providerName: row.provider_name || row.mailbox || 'Unnamed channel',
           mailbox: row.mailbox || '',
           providerType: row.provider_type || 'unknown',

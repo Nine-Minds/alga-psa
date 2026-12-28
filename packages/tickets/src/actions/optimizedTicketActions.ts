@@ -543,7 +543,7 @@ async function decideTicketReadTargets(
 ): Promise<TicketReadTarget[]> {
   const ids = Array.from(new Set(ticketIds.filter((id) => typeof id === 'string' && id.length > 0)));
   if (ids.length === 0) return [];
-  const rows = await tenantScopedTable(trx, 'tickets as t', tenant).whereIn('t.ticket_id', ids)
+  const rows = await tenantScopedTable(trx, 'tickets as t', tenant).whereRaw('t.ticket_id = ANY(?::uuid[])', [ids])
     .select('t.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.contact_name_id', 't.board_id', 't.assigned_team_id', 't.billing_profile_id', trx.raw("jsonb_build_object('watch_list', t.attributes->'watch_list') as attributes"));
   return decideTicketReadTargetsFromRows(trx, context, ids, rows);
 }
@@ -579,6 +579,10 @@ async function decideTicketReadTargetsFromRows(
 }
 
 
+function hasTicketReadFieldRestrictions(context: TicketAuthorizationContext) {
+  return context.ticketReadBundleNarrowingRules.some(rule => Boolean(rule.redactedFields?.length));
+}
+
 function applyTicketReadAuthorizationSql(
   query: TenantScopedQuery,
   trx: Knex.Transaction,
@@ -592,7 +596,7 @@ function applyTicketReadAuthorizationSql(
   // SQL narrowing preserves row authorization but has no per-row redaction
   // metadata. Use the kernel path whenever a policy carries field redactions,
   // as the REST ticket list does.
-  if (context.ticketReadBundleNarrowingRules.some((rule) => (rule.redactedFields?.length ?? 0) > 0)) {
+  if (hasTicketReadFieldRestrictions(context)) {
     return { supported: false, reason: 'bundle rule redacts fields' };
   }
 
@@ -1585,9 +1589,9 @@ async function resolveTicketFilterCodecContext(
   trx: Knex.Transaction,
   tenant: string,
   user: { user_id: string; user_type?: string; clientId?: string | null },
-  filters: ITicketListFilters
+  filters: ITicketListFilters,
+  nowIso: string,
 ): Promise<TicketFilterCodecContext> {
-  const nowIso = filters.quickStat?.asOf ?? new Date().toISOString();
   const timeZone = filters.dueDateFilter === 'today'
     ? await resolveUserTimeZone(trx, tenant, user.user_id)
     : 'UTC';
@@ -1610,7 +1614,7 @@ async function buildTicketListBaseQuery(
   user: { user_id: string; user_type?: string; clientId?: string | null },
   validatedFilters: ITicketListFilters,
   listViews: readonly TicketListViewDefinition[] = [],
-  asOf?: string,
+  nowIso = new Date().toISOString(),
 ): Promise<{ builder: Knex.QueryBuilder; scopedQuery: TenantScopedQuery }> {
     const scopedQuery = tenantDb(trx, tenant).scoped('tickets as t');
     let baseQuery = scopedQuery.builder;
@@ -1628,10 +1632,18 @@ async function buildTicketListBaseQuery(
     tenantLeftJoin(trx, tenant, baseQuery, 'users as au', 't.assigned_to', 'au.user_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'teams as tm', 't.assigned_team_id', 'tm.team_id');
 
+    const reportOnlyPaths = ['email_processed_window', 'sla_started_at', 'sla_response_at', 'sla_resolution_at', 'sla_target_sample'];
+    if (validatedFilters.where?.clauses.some(clause => 'path' in clause && reportOnlyPaths.includes(clause.path))) {
+      throw new Error('Permission denied: These ticket filters require a report drill-down');
+    }
     if (validatedFilters.reportScope) {
       const reportScope = await resolveTicketPopulationScope(trx, tenant, user as IUserWithRoles, validatedFilters.reportScope);
       reportScope.apply(baseQuery);
       if (validatedFilters.reportWhere) {
+        if (validatedFilters.reportWhere.clauses.some(clause => 'path' in clause && clause.path === 'email_processed_window') &&
+          !await hasPermission(user as IUserWithRoles, 'reports', 'read', trx)) {
+          throw new Error('Permission denied: Cannot view reports');
+        }
         const population = compilePredicateFragment(createTicketQuerySchema(), validatedFilters.reportWhere, {
           rootAlias: 't', tenant,
         });
@@ -1642,8 +1654,7 @@ async function buildTicketListBaseQuery(
     // Every filter goes through the predicate compiler: the legacy keys are translated by the codec,
     // `filters.where` is appended, and the group compiles to one tenant-correlated boolean. There is
     // no hand-written filter SQL here; see lib/ticketQuerySchema.ts for what each path means.
-    const codecContext = await resolveTicketFilterCodecContext(trx, tenant, user, validatedFilters);
-    if (asOf) codecContext.nowIso = asOf;
+    const codecContext = await resolveTicketFilterCodecContext(trx, tenant, user, validatedFilters, nowIso);
     const filterGroup: PredicateGroup = {
       join: 'and',
       clauses: [
@@ -1651,7 +1662,6 @@ async function buildTicketListBaseQuery(
         // The selected view narrows the same group the rows and the count both compile from.
         ...ticketListViewPredicates(listViews, validatedFilters.listView),
         ...(validatedFilters.where?.clauses ?? []),
-        ...(validatedFilters.quickStat ? [ticketStatPopulation(validatedFilters.quickStat.key)] : []),
       ],
     };
     const compiled = compilePredicateFragment(
@@ -1661,6 +1671,14 @@ async function buildTicketListBaseQuery(
     );
     if (compiled.sql !== 'TRUE') {
       baseQuery = baseQuery.whereRaw(compiled.sql, compiled.bindings as Knex.RawBinding[]);
+    }
+
+    if (validatedFilters.quickStat) {
+      const { key, asOf = nowIso } = validatedFilters.quickStat;
+      const stat = compilePredicateFragment(createTicketQuerySchema(() => asOf), ticketStatPopulation(key), {
+        rootAlias: 't', tenant,
+      });
+      baseQuery.whereRaw(stat.sql, stat.bindings as Knex.RawBinding[]);
     }
 
     const canReadOrigins = validatedFilters.searchQuery?.trim()
@@ -1688,11 +1706,14 @@ async function openReadableTicketList(
   tenant: string,
   user: { user_id: string; user_type?: string; clientId?: string | null },
   validatedFilters: ITicketListFilters,
-  asOf?: string,
+  nowIso = new Date().toISOString(),
 ) {
   const authorizationContext = await createTicketAuthorizationContext(trx, tenant, user as IUserWithRoles);
+  if (validatedFilters.quickStat && hasTicketReadFieldRestrictions(authorizationContext)) {
+    throw new Error('Permission denied: Ticket stats are unavailable when your access policy hides ticket fields');
+  }
   const listViews = await resolveTicketListViews({ tenant, subject: authorizationContext.authorizationSubject });
-  const { builder, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, validatedFilters, listViews, asOf);
+  const { builder, scopedQuery } = await buildTicketListBaseQuery(trx, tenant, user, validatedFilters, listViews, nowIso);
   return { builder, scopedQuery, authorizationContext, listViews };
 }
 
@@ -1724,15 +1745,25 @@ async function summarizeTicketStats(
   filters: ITicketListFilters,
   list: Awaited<ReturnType<typeof openReadableTicketList>>,
   asOf: string,
+  nowIso: string,
 ): Promise<TicketStats | undefined> {
+  if (hasTicketReadFieldRestrictions(list.authorizationContext)) return undefined;
+
   const base = filters.quickStat
-    ? await buildTicketListBaseQuery(trx, tenant, user, { ...filters, quickStat: undefined }, list.listViews, asOf)
+    ? await buildTicketListBaseQuery(trx, tenant, user, { ...filters, quickStat: undefined }, list.listViews, nowIso)
     : list;
   const scoped = base.scopedQuery.clone();
-  if (!applyTicketReadAuthorizationSql(scoped, trx, tenant, list.authorizationContext).supported) return undefined;
+  let readableQuery = scoped.builder;
+  if (!applyTicketReadAuthorizationSql(scoped, trx, tenant, list.authorizationContext).supported) {
+    const candidates = await base.builder.clone().clearSelect().clearOrder().distinct('t.ticket_id');
+    const targets = await decideTicketReadTargets(trx, tenant, list.authorizationContext,
+      candidates.map(({ ticket_id }) => ticket_id));
+    if (targets.some(target => target.redactedFields.length > 0)) return undefined;
+    readableQuery = base.builder.clone().whereRaw('t.ticket_id = ANY(?::uuid[])', [targets.map(target => target.id)]);
+  }
 
   const schema = createTicketQuerySchema(() => asOf);
-  const row = await scoped.builder.clearSelect().clearOrder().select(TICKET_STAT_KEYS.map(key => {
+  const row = await readableQuery.clearSelect().clearOrder().select(TICKET_STAT_KEYS.map(key => {
     const predicate = compilePredicateFragment(schema, ticketStatPopulation(key), { rootAlias: 't', tenant });
     return trx.raw(`COUNT(DISTINCT t.ticket_id) FILTER (WHERE ${predicate.sql}) AS ??`,
       [...predicate.bindings as Knex.RawBinding[], key]);
@@ -2465,11 +2496,12 @@ export const getTicketsForList = withAuth(async (
       );
 
     // Build base query for filtering
-    const asOf = validatedFilters.quickStat?.asOf ?? new Date().toISOString();
-    const list = await openReadableTicketList(trx, tenant, user, validatedFilters, asOf);
+    const nowIso = new Date().toISOString();
+    const asOf = validatedFilters.quickStat?.asOf ?? nowIso;
+    const list = await openReadableTicketList(trx, tenant, user, validatedFilters, nowIso);
     const { builder: baseQuery, scopedQuery, authorizationContext, listViews } = list;
     const stats = includeStats === true
-      ? await summarizeTicketStats(trx, tenant, user, validatedFilters, list, asOf)
+      ? await summarizeTicketStats(trx, tenant, user, validatedFilters, list, asOf, nowIso)
       : undefined;
 
     let totalCount = 0;

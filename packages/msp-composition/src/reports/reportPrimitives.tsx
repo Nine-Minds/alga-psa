@@ -26,7 +26,7 @@ export function ReportTicketLink({ href, children, className = '' }: { href?: st
   );
 }
 
-export function MetricCard({ label, value, href }: { label: string; value: number | string; href?: string }) {
+export function MetricCard({ label, value, href }: { label: string; value: ReactNode; href?: string }) {
   const id = useId();
   const content = (
     <>

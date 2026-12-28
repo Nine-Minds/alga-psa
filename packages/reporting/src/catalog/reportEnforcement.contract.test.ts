@@ -118,7 +118,7 @@ describe('client-scope narrowing per the catalog declaration', () => {
   it('keeps every narrowed helpdesk report reading through the scoped handle', () => {
     const source = read('packages/reporting/src/actions/helpdeskReportActions.ts');
     expect(source.match(/clientScopedTenantDb\(knex, tenant, user, \{/g) ?? []).toHaveLength(3);
-    expect(source.match(/resolveTicketPopulationScope\(knex, tenant, user,/g) ?? []).toHaveLength(3);
+    expect(source.match(/resolveTicketPopulationScope\(knex, tenant, user,/g) ?? []).toHaveLength(4);
   });
 
   it('refuses the unnarrowable reports for a restricted viewer rather than narrowing them', () => {

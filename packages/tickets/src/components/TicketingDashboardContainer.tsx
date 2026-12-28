@@ -352,15 +352,25 @@ export default function TicketingDashboardContainer({
       sortBy: defaultSortBy,
       sortDirection: defaultSortDirection,
       ...initialFilters,
+      ...(initialFilters?.quickStat && consolidatedData.stats ? {
+        quickStat: { key: initialFilters.quickStat.key, asOf: consolidatedData.stats.asOf },
+      } : {}),
     };
   });
 
+  const initialQuickStatKey = initialFilters?.quickStat?.key;
   // Sync state when consolidatedData changes (e.g., from router.refresh())
   useEffect(() => {
     setTickets(consolidatedData.tickets);
     setTotalCount(consolidatedData.totalCount);
     setLoadedAt(consolidatedData.loadedAt ?? Date.now());
     setNamedViews(consolidatedData.views);
+    setStats(consolidatedData.stats);
+    if (initialQuickStatKey && consolidatedData.stats) {
+      const quickStat = { key: initialQuickStatKey, asOf: consolidatedData.stats.asOf };
+      setActiveFilters(filters => filters.quickStat?.key === initialQuickStatKey &&
+        filters.quickStat.asOf !== quickStat.asOf ? { ...filters, quickStat } : filters);
+    }
     setSeatResponsibilityOffered(consolidatedData.seatResponsibilityOffered === true);
     setSeatHandoffDirection(consolidatedData.seatHandoffDirection);
     if (consolidatedData.metadata) {
@@ -371,7 +381,7 @@ export default function TicketingDashboardContainer({
     // unsettled (so its finally never runs). The refresh itself delivers fresh
     // data here, so clear the loading spinner — otherwise it hangs forever.
     setIsLoading(false);
-  }, [consolidatedData.tickets, consolidatedData.totalCount, consolidatedData.metadata, consolidatedData.views, consolidatedData.seatResponsibilityOffered, consolidatedData.seatHandoffDirection]);
+  }, [consolidatedData.tickets, consolidatedData.totalCount, consolidatedData.metadata, consolidatedData.views, consolidatedData.stats, consolidatedData.seatResponsibilityOffered, consolidatedData.seatHandoffDirection, initialQuickStatKey]);
 
   // Both preferences are read by the page's server component, which needs them
   // to decide the first fetch anyway. Handing the value in (with the user id, so
@@ -565,11 +575,15 @@ export default function TicketingDashboardContainer({
     lastAppliedSearchRef.current = params.toString() ? `?${params.toString()}` : '';
   }, []);
 
+  // Read the latest selection without making data loads depend on object identity.
+  const activeFiltersRef = useRef(activeFilters);
+  activeFiltersRef.current = activeFilters;
+
   const fetchTickets = useCallback(async (
     filters: Partial<ITicketListFilters>,
     page: number,
     pageSize: number,
-    overrides?: { sortBy?: string; sortDirection?: 'asc' | 'desc'; preserveOnError?: boolean }
+    overrides?: { sortBy?: string; sortDirection?: 'asc' | 'desc'; preserveOnError?: boolean; refreshStat?: boolean }
   ): Promise<boolean> => {
     console.log('[Container] fetchTickets called with:', { filters, page, pageSize });
     if (!currentUser) {
@@ -586,7 +600,7 @@ export default function TicketingDashboardContainer({
       const currentFiltersWithDefaults: ITicketListFilters = {
         reportScope: filters.reportScope,
         reportWhere: filters.reportWhere,
-        quickStat: filters.quickStat,
+        quickStat: overrides?.refreshStat && filters.quickStat ? { key: filters.quickStat.key } : filters.quickStat,
         boardId: filters.boardId || undefined,
         boardIds: filters.boardIds && filters.boardIds.length > 0 ? filters.boardIds : undefined,
         excludeBoardIds: filters.excludeBoardIds && filters.excludeBoardIds.length > 0 ? filters.excludeBoardIds : undefined,
@@ -632,14 +646,28 @@ export default function TicketingDashboardContainer({
         // Pass the payload through unflattened: handleError prefers a returned
         // user-safe actionError over the fallback, but only for that channel.
         handleError(result, t('errors.fetchTickets', 'Failed to fetch tickets'));
-        if (!overrides?.preserveOnError) { setTickets([]); setTotalCount(0); }
+        if (!overrides?.preserveOnError) {
+          setTickets([]);
+          setTotalCount(0);
+          setStats(undefined);
+        }
         return false;
       }
 
       console.log('[Container] Fetch completed, got tickets:', result.tickets.length);
       setTickets(result.tickets);
       setLoadedAt(typeof result.loadedAt === 'number' ? result.loadedAt : Date.now());
-      setLoadedFilters(currentFiltersWithDefaults);
+      let resolvedFilters = currentFiltersWithDefaults;
+      if (currentFiltersWithDefaults.quickStat && result.stats) {
+        const quickStat = { key: currentFiltersWithDefaults.quickStat.key, asOf: result.stats.asOf };
+        resolvedFilters = { ...currentFiltersWithDefaults, quickStat };
+        if (activeFiltersRef.current === filters && quickStat.asOf !== filters.quickStat?.asOf) {
+          const next = { ...filters, quickStat };
+          activeFiltersRef.current = next;
+          setActiveFilters(next);
+        }
+      }
+      setLoadedFilters(resolvedFilters);
       setTotalCount(result.totalCount);
       setNamedViews(result.views);
       setStats(result.stats);
@@ -658,7 +686,11 @@ export default function TicketingDashboardContainer({
         return false;
       }
       handleError(error, t('errors.fetchTickets', 'Failed to fetch tickets'));
-      if (!overrides?.preserveOnError) { setTickets([]); setTotalCount(0); }
+      if (!overrides?.preserveOnError) {
+        setTickets([]);
+        setTotalCount(0);
+        setStats(undefined);
+      }
       return false;
     } finally {
       // Clear loading only if this is still the latest request. A superseded
@@ -670,14 +702,11 @@ export default function TicketingDashboardContainer({
     }
   }, [allowSlaStatusFilter, currentUser, showTicketStats, sortBy, sortDirection, t]);
 
-  // Refs to avoid putting activeFilters/fetchTickets in the storedPageSize effect deps.
-  // These values are needed when the effect fires, but changes to them should NOT re-trigger it.
-  const activeFiltersRef = useRef(activeFilters);
-  activeFiltersRef.current = activeFilters;
+  // Keep the stored page-size effect independent of fetch callback changes.
   const fetchTicketsRef = useRef(fetchTickets);
   fetchTicketsRef.current = fetchTickets;
   const refreshListForChanges = useCallback(
-    () => fetchTickets(activeFiltersRef.current, currentPage, pageSize, { preserveOnError: true }),
+    () => fetchTickets(activeFiltersRef.current, currentPage, pageSize, { preserveOnError: true, refreshStat: true }),
     [currentPage, fetchTickets, pageSize]
   );
 
@@ -880,6 +909,7 @@ export default function TicketingDashboardContainer({
       setPageSize(parsed.pageSize);
       setSortBy(parsed.sortBy);
       setSortDirection(parsed.sortDirection);
+      activeFiltersRef.current = parsed.filters;
       setActiveFilters(parsed.filters);
       if (parsed.droppedWhere > 0) {
         toast(t('filters.droppedFromLink', 'Some filters in this link are not valid and were ignored.'));
@@ -1068,6 +1098,9 @@ export default function TicketingDashboardContainer({
       sortBy,
       sortDirection,
     };
+    if (mergedFilters.quickStat && !('quickStat' in update)) {
+      mergedFilters.quickStat = { key: mergedFilters.quickStat.key };
+    }
     // Auto-derive showOpenOnly when statusId changes
     if ('statusId' in update) {
       mergedFilters.showOpenOnly = isTicketStatusOpenFilter(update.statusId);
@@ -1133,6 +1166,7 @@ export default function TicketingDashboardContainer({
       // Force refresh (empty update) should fetch immediately
       void fetchTicketsRef.current(mergedFilters, 1, pageSize);
     } else {
+      ++latestFetchRequestIdRef.current;
       setIsLoading(true);
       filterFetchTimeoutRef.current = setTimeout(() => {
         filterFetchTimeoutRef.current = null;

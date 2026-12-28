@@ -13,6 +13,7 @@ import {
   PrintHeader,
   PrintReportRoot,
   PrintSummary,
+  ReportTicketLink,
 } from '../reportPrimitives';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import {
@@ -108,7 +109,7 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
         <MetricCard label={t('reportsPage.metrics.healthyChannels', { defaultValue: 'Healthy channels' })} value={report.summary.healthyChannels} />
         <MetricCard label={t('reportsPage.metrics.problemChannels', { defaultValue: 'Problem channels' })} value={report.summary.problemChannels} />
         <MetricCard label={t('reportsPage.metrics.emailsProcessed', { defaultValue: 'Emails processed' })} value={report.summary.processedEmails} />
-        <MetricCard label={t('reportsPage.metrics.ticketsFromEmail', { defaultValue: 'Tickets from email' })} value={report.summary.ticketsCreated} />
+        <MetricCard label={t('reportsPage.metrics.ticketsFromEmail', { defaultValue: 'Tickets from email' })} value={report.summary.ticketsCreated} href={report.ticketsHref} />
         <MetricCard label={t('reportsPage.metrics.failedEmails', { defaultValue: 'Failed emails' })} value={report.summary.failedEmails} />
       </div>
       <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
@@ -156,7 +157,7 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{channel.processedEmails}</td>
-                      <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{channel.ticketsCreated}</td>
+                      <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={channel.ticketsHref}>{channel.ticketsCreated}</ReportTicketLink></td>
                       <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">
                         {formatDurationMinutes(channel.avgTicketCreationMinutes, emptyDuration)}
                       </td>

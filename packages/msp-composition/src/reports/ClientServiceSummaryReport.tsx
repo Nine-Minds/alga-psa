@@ -39,6 +39,7 @@ import {
   isReportActionError,
   LoadingReport,
   MetricCard,
+  ReportTicketLink,
   PrintHeader,
   PrintReportRoot,
   PrintSummary,
@@ -269,11 +270,23 @@ function SummaryBody({
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.avgResponse', { defaultValue: 'Avg response' })}
-                value={`${formatMinutes(report.sla.avgResponseMinutes, dash, t)} / ${formatMinutes(report.sla.targetResponseMinutes, dash, t)}`}
+                value={(
+                  <>
+                    <ReportTicketLink href={report.sla.links?.avgResponse}>{formatMinutes(report.sla.avgResponseMinutes, dash, t)}</ReportTicketLink>
+                    {' / '}
+                    <ReportTicketLink href={report.sla.links?.targetResponse}>{formatMinutes(report.sla.targetResponseMinutes, dash, t)}</ReportTicketLink>
+                  </>
+                )}
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.avgResolution', { defaultValue: 'Avg resolution' })}
-                value={`${formatMinutes(report.sla.avgResolutionMinutes, dash, t)} / ${formatMinutes(report.sla.targetResolutionMinutes, dash, t)}`}
+                value={(
+                  <>
+                    <ReportTicketLink href={report.sla.links?.avgResolution}>{formatMinutes(report.sla.avgResolutionMinutes, dash, t)}</ReportTicketLink>
+                    {' / '}
+                    <ReportTicketLink href={report.sla.links?.targetResolution}>{formatMinutes(report.sla.targetResolutionMinutes, dash, t)}</ReportTicketLink>
+                  </>
+                )}
               />
             </div>
           </SectionCard>

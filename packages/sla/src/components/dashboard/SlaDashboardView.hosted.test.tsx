@@ -145,6 +145,7 @@ describe('SlaDashboardView hosted in the reports hub', () => {
 it('keeps links to tracked, at-risk and paused populations when all three counts are zero', async () => {
   const links = {
     tracked: '/msp/tickets?reportWhere=measured',
+    responseMeasured: '/msp/tickets?reportWhere=response-measured',
     responseMet: '/msp/tickets?reportWhere=met',
     responseBreached: '/msp/tickets?reportWhere=breached',
     atRisk: '/msp/tickets?reportWhere=risk',
@@ -161,5 +162,8 @@ it('keeps links to tracked, at-risk and paused populations when all three counts
   await waitFor(() => {
     const destinations = screen.getAllByRole('link').map(link => link.getAttribute('href'));
     for (const destination of Object.values(links)) expect(destinations).toContain(destination);
+    for (const [rate, href] of [[overview.compliance.overallRate, links.tracked], [overview.compliance.responseRate, links.responseMeasured]]) {
+      expect(screen.getAllByRole('link', { name: `${rate}%` }).map(link => link.getAttribute('href'))).toEqual([href, href]);
+    }
   });
 });

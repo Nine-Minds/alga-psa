@@ -2,7 +2,7 @@
 import React from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ITicketListFilters, IUser } from '@alga-psa/types';
+import type { ITicketListFilters, IUser, TicketStats } from '@alga-psa/types';
 import type { TicketFilterChangeOptions } from '../lib/ticketFilterChange';
 
 /**
@@ -19,7 +19,10 @@ import type { TicketFilterChangeOptions } from '../lib/ticketFilterChange';
  * history again, and the pending filter fetch must not fire either.
  */
 
-const fetchTicketsWithPagination = vi.fn(async () => ({ tickets: [], totalCount: 0 }));
+const fetchTicketsWithPagination = vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ tickets: [], totalCount: 0 }));
+const snapshot = (asOf: string, open: number): TicketStats => ({
+  asOf, counts: { open, unassigned: 0, slaAtRisk: open, slaBreached: 0, awaitingCustomer: 0 },
+});
 
 let currentPathname = '/msp/tickets';
 
@@ -31,6 +34,11 @@ type DashboardProps = {
   onFilterChange: (update: Partial<ITicketListFilters>, options?: TicketFilterChangeOptions) => void;
   onNavigateAway?: () => void;
   filterValues?: Partial<ITicketListFilters>;
+  initialTickets: { ticket_id: string }[];
+  totalCount: number;
+  ticketStats?: TicketStats;
+  isLoadingMore: boolean;
+  onRefreshListForChanges: () => Promise<boolean>;
 };
 
 const CONTACT_A = '44444444-5555-4666-8777-888888888888';
@@ -45,7 +53,7 @@ vi.mock('./TicketingDashboard', () => ({
 }));
 
 vi.mock('../actions/optimizedTicketActions', () => ({
-  fetchTicketsWithPagination: (...args: unknown[]) => fetchTicketsWithPagination(...(args as [])),
+  fetchTicketsWithPagination: (...args: unknown[]) => fetchTicketsWithPagination(...args),
   loadTicketListItemsByIds: vi.fn(),
 }));
 
@@ -66,11 +74,10 @@ vi.mock('react-hot-toast', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }));
 
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({
-    t: (_key: string, fallback?: string) => (typeof fallback === 'string' ? fallback : _key),
-  }),
-}));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => {
+  const t = (_key: string, fallback?: string) => (typeof fallback === 'string' ? fallback : _key);
+  return { useTranslation: () => ({ t }) };
+});
 
 vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: () => ({
@@ -103,10 +110,11 @@ const consolidatedData = {
 
 const currentUser = { user_id: 'user-1', tenant: 'tenant-1' } as IUser;
 
-function renderContainer() {
+function renderContainer(data = consolidatedData) {
   const view = render(
     <TicketingDashboardContainer
-      consolidatedData={consolidatedData}
+      consolidatedData={data}
+      showTicketStats
       currentUser={currentUser}
     />,
   );
@@ -120,7 +128,8 @@ describe('ticket list URL sync after navigating away', () => {
   beforeEach(() => {
     dashboardProps = null;
     currentPathname = '/msp/tickets';
-    fetchTicketsWithPagination.mockClear();
+    fetchTicketsWithPagination.mockReset();
+    fetchTicketsWithPagination.mockResolvedValue({ tickets: [], totalCount: 0 });
     listViewActions.listListViews.mockClear();
     listViewActions.getListView.mockClear();
     window.history.replaceState(null, '', '/msp/tickets');
@@ -198,16 +207,70 @@ describe('ticket list URL sync after navigating away', () => {
     const quickStat = { key: 'slaBreached', asOf: '2026-10-25T12:00:00.000Z' } as const;
     act(() => props.onFilterChange({ quickStat }, { pushHistory: true }));
     const selected = window.location.search;
-    expect(new URLSearchParams(selected).get('ticketStatAt')).toBe(quickStat.asOf);
+    expect(new URLSearchParams(selected).has('ticketStatAt')).toBe(false);
     expect(new URLSearchParams(selected).has('page')).toBe(false);
     expect(dashboardProps?.filterValues?.quickStat).toEqual(quickStat);
     act(() => dashboardProps?.onFilterChange({ quickStat: undefined }, { pushHistory: true }));
     expect(new URLSearchParams(window.location.search).has('ticketStat')).toBe(false);
     act(() => {
-      window.history.replaceState(null, '', `/msp/tickets${selected}`);
+      window.history.replaceState(null, '', `/msp/tickets${selected}&ticketStatAt=${quickStat.asOf}`);
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
-    await waitFor(() => expect(dashboardProps?.filterValues?.quickStat).toEqual(quickStat));
+    await waitFor(() => expect(dashboardProps?.filterValues?.quickStat).toEqual({ key: quickStat.key }));
+  });
+
+  it.each(['returned', 'thrown'])('clears stats after a %s load error and restores them on retry', async failure => {
+    const before = snapshot('2026-10-25T12:00:00.000Z', 1);
+    const { props } = renderContainer({
+      ...consolidatedData, tickets: [{ ticket_id: 'initial' }], totalCount: 1, stats: before,
+    } as typeof consolidatedData);
+    expect(props.ticketStats).toEqual(before);
+    if (failure === 'returned') fetchTicketsWithPagination.mockResolvedValueOnce({ actionError: 'Load failed' });
+    else fetchTicketsWithPagination.mockRejectedValueOnce(new Error('Load failed'));
+
+    act(() => props.onFilterChange({ priorityId: 'new-priority' }));
+    await waitFor(() => {
+      expect(fetchTicketsWithPagination).toHaveBeenCalledTimes(1);
+      expect(dashboardProps?.isLoadingMore).toBe(false);
+      expect(dashboardProps?.initialTickets).toEqual([]);
+      expect(dashboardProps?.totalCount).toBe(0);
+      expect(dashboardProps?.ticketStats).toBeUndefined();
+    });
+
+    const stats = snapshot('2026-10-25T12:01:00.000Z', 2);
+    const tickets = [{ ticket_id: 'first' }, { ticket_id: 'second' }];
+    fetchTicketsWithPagination.mockResolvedValueOnce({ tickets, totalCount: 2, stats });
+    act(() => dashboardProps?.onFilterChange({}));
+    await waitFor(() => {
+      expect(dashboardProps?.initialTickets).toEqual(tickets);
+      expect(dashboardProps?.totalCount).toBe(2);
+      expect(dashboardProps?.ticketStats).toEqual(stats);
+    });
+  });
+
+  it('uses the displayed instant for selection and asks for a fresh instant on refresh', async () => {
+    const before = snapshot('2026-10-25T12:00:00.000Z', 1);
+    const after = {
+      ...snapshot('2026-10-25T13:01:00.000Z', 1),
+      counts: { ...before.counts, slaAtRisk: 0, slaBreached: 1 },
+    };
+    const { props } = renderContainer({ ...consolidatedData, stats: before });
+    fetchTicketsWithPagination.mockResolvedValueOnce({ tickets: [{ ticket_id: 'risk' }], totalCount: 1, stats: before });
+    act(() => props.onFilterChange({ quickStat: { key: 'slaAtRisk', asOf: before.asOf }, dueDateFilter: 'upcoming' }));
+    await waitFor(() => expect(dashboardProps?.totalCount).toBe(1));
+    expect(fetchTicketsWithPagination).toHaveBeenLastCalledWith(expect.objectContaining({
+      quickStat: { key: 'slaAtRisk', asOf: before.asOf }, dueDateFilter: 'upcoming',
+    }), 1, expect.any(Number), true);
+
+    fetchTicketsWithPagination.mockResolvedValueOnce({ tickets: [], totalCount: 0, stats: after });
+    await act(async () => { await dashboardProps?.onRefreshListForChanges(); });
+    expect(fetchTicketsWithPagination).toHaveBeenLastCalledWith(expect.objectContaining({
+      quickStat: { key: 'slaAtRisk' }, dueDateFilter: 'upcoming',
+    }), 1, expect.any(Number), true);
+    expect(dashboardProps?.filterValues?.quickStat).toEqual({ key: 'slaAtRisk', asOf: after.asOf });
+    expect(dashboardProps?.ticketStats).toEqual(after);
+    expect(dashboardProps?.initialTickets).toEqual([]);
+    expect(dashboardProps?.totalCount).toBe(0);
   });
 
   it('writes no history entry once the dashboard reports a navigation', () => {
@@ -245,12 +308,12 @@ describe('ticket list URL sync after navigating away', () => {
 
     currentPathname = '/msp/tickets/export';
     view.rerender(
-      <TicketingDashboardContainer consolidatedData={consolidatedData} currentUser={currentUser} />,
+      <TicketingDashboardContainer consolidatedData={consolidatedData} showTicketStats currentUser={currentUser} />,
     );
 
     currentPathname = '/msp/tickets';
     view.rerender(
-      <TicketingDashboardContainer consolidatedData={consolidatedData} currentUser={currentUser} />,
+      <TicketingDashboardContainer consolidatedData={consolidatedData} showTicketStats currentUser={currentUser} />,
     );
 
     const replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});

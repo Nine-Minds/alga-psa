@@ -71,6 +71,32 @@ const COMPUTED_RESOLVERS = (() => {
     sql: `alga_predicate_lower_v1(alga_checklist_description_v1(??))`,
     bindings: [`${alias}.attributes`],
   }, 'string', operator, value),
+  email_processed_window: (alias, value, _now, _operator, tenant) => {
+    const [from, to, provider] = list(value);
+    if (typeof from !== 'string' || !Number.isFinite(Date.parse(from)) ||
+      (to !== '' && (typeof to !== 'string' || !Number.isFinite(Date.parse(to)))) ||
+      (provider !== '' && (typeof provider !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(provider)))) {
+      return { sql: 'FALSE', bindings: [] };
+    }
+    const message = tenantScope('__epm', alias, tenant);
+    return {
+      sql: `EXISTS (SELECT 1 FROM email_processed_messages AS __epm
+        WHERE ${message.sql} AND __epm.ticket_id = ?? AND __epm.processed_at >= ?::timestamptz
+        ${to ? 'AND __epm.processed_at < ?::timestamptz' : ''}
+        ${provider ? 'AND __epm.provider_id = ?::uuid' : ''})`,
+      bindings: [...message.bindings, `${alias}.ticket_id`, from, ...(to ? [to] : []), ...(provider ? [provider] : [])],
+    };
+  },
+  sla_target_sample: (alias, value, _now, _operator, tenant) => {
+    const metric = scalar(value);
+    if (metric !== 'response' && metric !== 'resolution') return { sql: 'FALSE', bindings: [] };
+    const target = tenantScope('__spt', alias, tenant);
+    return {
+      sql: `EXISTS (SELECT 1 FROM sla_policy_targets AS __spt
+        WHERE ${target.sql} AND __spt.sla_policy_id = ?? AND __spt.priority_id = ?? AND ?? IS NOT NULL)`,
+      bindings: [...target.bindings, `${alias}.sla_policy_id`, `${alias}.priority_id`, `__spt.${metric}_time_minutes`],
+    };
+  },
   from_service_request: (alias, value, _now, _operator, tenant) => {
     if (value === null) return { sql: 'FALSE', bindings: [] };
     const sr = tenantScope('__sr', alias, tenant);
@@ -415,6 +441,8 @@ export type TicketComputedAttributeName = keyof typeof COMPUTED_RESOLVERS;
 const COMPUTED_META: Record<TicketComputedAttributeName, Pick<ComputedAttribute, 'type' | 'operators'>> = {
   title_folded: { type: 'string', operators: ['equals', 'not_equals', 'contains', 'starts_with', 'ends_with', 'not_contains', 'not_starts_with', 'not_ends_with', 'is_empty', 'is_not_empty'] },
   description_folded: { type: 'string', operators: ['equals', 'not_equals', 'contains', 'starts_with', 'ends_with', 'not_contains', 'not_starts_with', 'not_ends_with', 'is_empty', 'is_not_empty'] },
+  email_processed_window: { type: 'string', operators: ['in'] },
+  sla_target_sample: { type: 'string', operators: ['equals'] },
   from_service_request: { type: 'boolean', operators: ['equals'] },
   service_request_definition_id: { type: 'uuid', operators: ['equals', 'in', 'is_empty', 'is_not_empty'] },
   board_inactive: { type: 'boolean', operators: ['equals'] },
@@ -487,6 +515,11 @@ export function createTicketQuerySchema(nowIso: () => string = () => new Date().
       status_closed: computed('status_closed', nowIso),
       status_name: computed('status_name', nowIso),
       category: computed('category', nowIso),
+      email_processed_window: computed('email_processed_window', nowIso),
+      sla_target_sample: computed('sla_target_sample', nowIso),
+      sla_started_at: { kind: 'column', column: 'sla_started_at', type: 'timestamp', operators: ['is_not_empty'] },
+      sla_response_at: { kind: 'column', column: 'sla_response_at', type: 'timestamp', operators: ['is_not_empty'] },
+      sla_resolution_at: { kind: 'column', column: 'sla_resolution_at', type: 'timestamp', operators: ['is_not_empty'] },
       sla_state: computed('sla_state', nowIso),
       sla_at_risk_at: computed('sla_at_risk_at', nowIso),
       sla_measured: computed('sla_measured', nowIso),

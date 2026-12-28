@@ -84,7 +84,14 @@ export interface ClientServiceSummaryTickets {
 }
 
 export interface ClientServiceSummarySla {
-  links?: { response: string; resolution: string };
+  links?: {
+    response: string;
+    resolution: string;
+    avgResponse: string;
+    avgResolution: string;
+    targetResponse: string;
+    targetResolution: string;
+  };
   responseMet: number;
   responseMissed: number;
   resolutionMet: number;
@@ -436,6 +443,16 @@ async function buildSla(
     ...(!visibleBoardIds ? { links: {
       response: ticketReportHref('client', [...population, { path: 'sla_response_met', operator: 'is_not_empty' }]),
       resolution: ticketReportHref('client', [...population, { path: 'sla_resolution_met', operator: 'is_not_empty' }]),
+      avgResponse: ticketReportHref('client', [...population,
+        { path: 'sla_started_at', operator: 'is_not_empty' },
+        { path: 'sla_response_at', operator: 'is_not_empty' },
+      ]),
+      avgResolution: ticketReportHref('client', [...population,
+        { path: 'sla_started_at', operator: 'is_not_empty' },
+        { path: 'sla_resolution_at', operator: 'is_not_empty' },
+      ]),
+      targetResponse: ticketReportHref('client', [...population, { path: 'sla_target_sample', operator: 'equals', value: 'response' }]),
+      targetResolution: ticketReportHref('client', [...population, { path: 'sla_target_sample', operator: 'equals', value: 'resolution' }]),
     } } : {}),
     responseMet: compliance.responseMetCount,
     responseMissed: compliance.responseBreachedCount,
