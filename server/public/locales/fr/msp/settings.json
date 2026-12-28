@@ -5081,6 +5081,7 @@
           "link": "Lien",
           "product": "Produit"
         },
+        "description": "Ce qu’une source a lu, exécution par exécution : ses pages préparées, ses lignes rejetées et ses observations, ainsi que les contrats concernés.",
         "loading": "Chargement de l’historique d’exécution, des pages préparées et des observations...",
         "noObservations": "Aucune observation enregistrée pour cette source pour le moment.",
         "noRuns": "Aucune exécution d’ingestion enregistrée pour cette source pour le moment.",
@@ -5218,7 +5219,8 @@
         "stale": "Périmé",
         "removed": "Supprimé"
       }
-    }
+    },
+    "heading": "Paramètres des intégrations"
   },
   "orgChart": {
     "emptyState": "Aucun utilisateur disponible.",

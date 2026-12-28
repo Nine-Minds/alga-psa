@@ -5081,6 +5081,7 @@
           "link": "Link",
           "product": "Produkt"
         },
+        "description": "Was eine Quelle Lauf für Lauf gelesen hat: zwischengespeicherte Seiten, abgelehnte Zeilen und Beobachtungen sowie die betroffenen Verträge.",
         "loading": "Laufhistorie, zwischengespeicherte Seiten und Beobachtungen werden geladen...",
         "noObservations": "Für diese Quelle sind noch keine Beobachtungen gespeichert.",
         "noRuns": "Für diese Quelle wurden noch keine Erfassungsläufe aufgezeichnet.",
@@ -5218,7 +5219,8 @@
         "stale": "Veraltet",
         "removed": "Entfernt"
       }
-    }
+    },
+    "heading": "Integrationseinstellungen"
   },
   "orgChart": {
     "emptyState": "Keine Benutzer verfügbar.",
