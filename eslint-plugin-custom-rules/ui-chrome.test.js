@@ -8,6 +8,7 @@ import uiBackNav from './ui-back-nav.js';
 import uiListSpacing from './ui-list-spacing.js';
 import uiPageHeading from './ui-page-heading.js';
 import uiRawButton from './ui-raw-button.js';
+import uiRawNumberField from './ui-raw-number-field.js';
 import uiSettingsGroup from './ui-settings-group.js';
 
 RuleTester.describe = describe;
@@ -28,6 +29,7 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-list-spacing', rule: uiListSpacing, fixture: 'list-spacing', count: 10, occurrence: '<ListPage className="p-6" />' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
+  { name: 'ui-raw-number-field', rule: uiRawNumberField, fixture: 'number-field', count: 11, occurrence: '<Input type="number" />' },
   { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 5, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
 ]) {
   const filename = path.join(FIXTURES, dir, `${fixture}.fixture.tsx`);

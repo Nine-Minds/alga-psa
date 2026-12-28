@@ -507,7 +507,7 @@ only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 
-Five ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
+Six ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
 today's count as a ceiling that may fall but never rise. The same check runs the
 ratchets' own tests.
 
@@ -516,6 +516,7 @@ ratchets' own tests.
 | `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", a `common:backTo.*` label, or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
+| `custom-rules/ui-raw-number-field` | `<Input>` or `<input>` with `type="number"`; `event.target.value` turned into a number with `Number`, `parseInt` or `parseFloat` | `NumericInput` or `CurrencyInput`, see [Number fields](#number-fields) | same file |
 | `custom-rules/ui-settings-group` | On settings, profile and account screens: `CardHeader`, `CardTitle`, `CardDescription`, `<h2>`, `<h3>` | `SettingsSection` and `SettingsPart` | same file |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
@@ -534,6 +535,51 @@ rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
   title. Raise that file's ceiling with the same command and say why in the pull
   request, where the reviewer sees it. Comments that switch these rules off are
   rejected by `npm run lint:ui-chrome:check`.
+
+## Number fields
+
+Every number is entered through one of two shared controls: `NumericInput`
+(`@alga-psa/ui/components/NumericInput`), or `CurrencyInput` for money. Both keep the text
+the user types. Neither uses `type="number"`, which cannot hold "1,5" or a half-typed number.
+
+**A number field can always be emptied.** While the user types, nothing is put back,
+rounded or rewritten. The text is tidied when the field is left (Enter counts as leaving):
+"01.50" becomes "1.5", a number outside the bounds becomes the nearest bound.
+
+**An empty field has one of three outcomes.** Choose one per field. Never save a 0 that
+the user did not type and cannot see.
+
+| Outcome | When | In code | Examples |
+|---|---|---|---|
+| It stays empty | The value is optional | State is `number \| undefined`; "nothing" is not 0 | Estimated hours, budgeted hours, max appointments per day |
+| Saving asks for a value | The value is required and has no obvious default | Same state; the form's usual required message, or Save is off | Quantity to reserve, day of the month |
+| The default, or the last value, comes back when the field is left | There is one sensible value | `onChange={(value) => setDays(value ?? 1)}`, or ignore `undefined` | Quantity 1 on a material, display order 0, recurrence interval |
+
+Estimated hours on a project task are optional but stored as 0 minutes: an empty field
+saves 0, and a stored 0 shows as an empty field.
+
+**One way to show each kind.**
+
+| Kind | Control | Decimals |
+|---|---|---|
+| Hours | `NumericInput` | Up to 2, not padded: 1.5, not 1.50 |
+| Minutes, days, quantities, counts, order | `NumericInput` with `maxDecimals={0}` | None |
+| Percent | `NumericInput` | Up to 2, not padded |
+| Money | `CurrencyInput` with `currencyCode` | The currency's own, padded: 1.50 |
+
+- **Decimal sign.** The field shows the one of the user's language and reads both: "1,5"
+  typed in English is 1.5. Only a separator that groups thousands is skipped, so "1,500" in
+  English and "1.500" in German are 1500. `CurrencyInput` reads the language's own sign only.
+- **Thousands** are not grouped in `NumericInput`. `CurrencyInput` groups them.
+- **Alignment.** Left in a form, right in a table column of numbers.
+- **Unit.** Say it once: in the label ("Duration (days)") or beside the field with `unit`.
+- **Placeholder.** A field without a value shows a grey 0, which the control draws itself.
+  Pass words only when empty does not mean zero: "No limit", "No start date".
+- **Bounds and step** go to the control as `min`, `max` and `step`, not into `onChange`.
+  With `min` at 0 or above, the field does not take a minus sign.
+- **No arrows in the field.** The up and down arrow keys of the keyboard change the number by
+  `step` (1 unless set). `CurrencyInput` has no step. Separate − and + buttons beside a
+  quantity are fine.
 
 ## Capitalisation
 

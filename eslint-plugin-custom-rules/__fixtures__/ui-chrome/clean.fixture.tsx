@@ -1,10 +1,12 @@
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
+import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { ArrowLeft, ChevronLeft } from 'lucide-react';
 
-export function Clean({ t, dateNavigator }) {
+export function Clean({ t, dateNavigator, row, id, setHours, setName, setOpen }) {
   return (
     <>
       <BackNav href="/msp/tickets">
@@ -19,6 +21,9 @@ export function Clean({ t, dateNavigator }) {
       <Button id="previous-period" onClick={dateNavigator.goBack} disabled={!dateNavigator.canGoBack}>
         <ChevronLeft />
       </Button>
+      <NumericInput id="hours" min={0} step={0.5} value={Number(row.total)} onChange={setHours} />
+      <Input id="name" type="text" value={parseInt(id, 10)} onChange={(event) => setName(event.target.value)} />
+      <Input id="open" type="checkbox" onChange={(event) => setOpen(Number(event.target.checked))} />
     </>
   );
 }
