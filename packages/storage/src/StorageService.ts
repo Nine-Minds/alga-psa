@@ -38,6 +38,7 @@ import {
 export type SystemArtifactStreamMime =
   | 'application/vnd.alga.amp+zip'
   | 'application/octet-stream'
+  | 'application/pdf'
   | 'application/zip'
   | 'application/json'
   | 'application/vnd.sqlite3'

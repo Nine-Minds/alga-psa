@@ -345,3 +345,21 @@ The preceding ten-finding matrix and F011–F019 paragraphs are the index for th
 Inherited evidence applies to code and dependencies present at the baseline. The SVG repair touches the local staged-file MIME decision and the shared helper it uses. It moves the existing image ceiling to a shared constant and adds test coverage. Earlier rate limiter, license, OAuth, regex, response and runner checks are identified as inherited where they were not rerun.
 
 Prepare Human Review owns the refreshed HTML guide and the running application checks. Once authorized to reconcile Seattle to the published head, verify the active web bundle revision and capture the real logo upload flows first. Compare retrieval bytes and MIME for both long fixtures, show the crop output and confirm invalid input leaves the existing image intact. Then cover ordinary document upload and retrieval, saved-rule editing and matching, signed-out versus authenticated OAuth consent, and the resource-limit and failure-policy checks in the matrix. The existing review URL and its revision-specific historical copy were preserved. This step ran no application or browser checks. The temporary Seattle source reconciliation hold was restored to prevent a commit-triggered build. The marker and user systemd drop-in paths, and the procedure to remove the hold when application verification is authorized, are in the preceding handoff.
+
+## CI repair and merge of main during Prepare Human Review (2026-12-28)
+
+CI on `93e8edde2e` failed checks that pass on main. The PR then conflicted with main at `5e22fa1bbb`. This round merged that revision and repaired the failures below. Limits and policies are unchanged.
+
+| Failure on `93e8edde2e` | Cause | Repair |
+| --- | --- | --- |
+| Setup and Temporal worker images failed to build | `re2js` was declared only at the repository root. Those images install selected workspaces. | The compiler lives in `packages/predicates/src/linearRegex.ts`, which declares the engine. `shared` declares and bundles it, because the final worker image cannot resolve it from `shared/dist`. `shared/lib/linearRegex.ts` re-exports it, so consumers keep their import. |
+| Two new package cycles | `ui` depended on `shared`. A product proxy test imported `ee/server`. | `ui` imports the matcher from `predicates`. The EE backend has its own copy of T012 in `ee/server/src/__tests__/unit/runnerBackend.resourceLimits.test.ts`. |
+| Typecheck | Knex types omit `whereColumn`. | The active-grant subquery uses a constant `whereRaw`. |
+| Migration lint | `20261227213732` built its indexes inside a transaction and had no column guard. | The migration runs without a transaction, checks for the column and builds both indexes concurrently. It is safe to run where the earlier version was applied. |
+| Citus SQL guard | The allowlist entry for the old client upsert matched nothing. | Entry removed. |
+| Gateway timeout audit | A fetch that rejected with `AbortError` was audited as `error`. | It is audited as `timeout`, as on main. |
+| Rate limit, inbound email, webhook delivery, document association and gateway suites | Fixtures lacked an atomic `eval`, an initialized limiter, a resolved MIME or a readable body. | Fixtures updated. Assertions unchanged. |
+
+The merge conflict was in `FieldSyncRules.tsx`. The resolution takes main's layout and keeps the bounded matcher. Main also added an invoice PDF export that streams a system artifact, so `application/pdf` joined `SystemArtifactStreamMime`. A scan of the merged tree found no production `tryConsume` caller and no other new stored-pattern site.
+
+Run suites that use a live Redis with `REAL_REDIS=1`. Without it, `server/vitest.config.ts` replaces the client with a stub.

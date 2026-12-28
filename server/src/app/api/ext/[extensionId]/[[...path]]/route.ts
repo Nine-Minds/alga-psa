@@ -472,7 +472,8 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ extensionId: st
         corsOrigin
       );
     } catch (err) {
-      const isTimeout = err instanceof Error && 'reason' in err && err.reason === 'timeout';
+      const isTimeout = err instanceof Error &&
+        (err.name === 'AbortError' || ('reason' in err && err.reason === 'timeout'));
       console.error('[api/ext] runner execution failed', { error: err, requestId, tenantId, extensionId });
       await finishExtensionExecution(logId, tenantId, {
         outcome: isTimeout ? 'timeout' : 'error',

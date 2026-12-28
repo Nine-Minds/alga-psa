@@ -286,7 +286,7 @@
   "sourceCardId": "d7304da6-0046-5200-b624-6b85f0d29696",
   "category": "dos",
   "severity": "low",
-  "location": "shared/lib/linearRegex.ts and audited consumers listed in SCRATCHPAD.md",
+  "location": "packages/predicates/src/linearRegex.ts, re-exported by shared/lib/linearRegex.ts, and audited consumers listed in SCRATCHPAD.md",
   "suggestedFix": "Use bounded compilation and matching at every applicable saved-pattern site. Preserve extraction captures, template occurrence selection, compatible flags, and workflow replacement tokens. Resolve email fallback template keys literally. Pin evidence for code-owned, escaped or unreachable pattern sites.",
   "verifyFirst": true
  }

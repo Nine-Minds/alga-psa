@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { defineConfig } from 'tsup';
 import { SOURCE_ONLY_ALGA_IMPORTS } from './tsup.sourceOnlyImports';
 
@@ -233,6 +234,12 @@ export default defineConfig({
     /^rrule(?:\/|$)/,
     // Pure and sandbox-safe; bundled so the worker image needs no extra package dist.
     /^@alga-psa\/predicates/,
+    // The matcher predicates uses. The final worker image keeps no shared/node_modules.
+    /^re2js$/,
     ...SOURCE_ONLY_ALGA_IMPORTS,
   ],
+  esbuildOptions(options) {
+    // The worker image installs shared's dependencies here, out of reach of ../packages/predicates.
+    options.nodePaths = [resolve('node_modules')];
+  },
 });

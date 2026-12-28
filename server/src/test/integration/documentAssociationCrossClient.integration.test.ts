@@ -606,7 +606,7 @@ describe('document association cross-client authorization', () => {
       file_name: 'msp-cross-client.txt', original_name: 'msp-cross-client.txt', mime_type: 'text/plain',
       file_size: 22, storage_path: `test/${mspUploadedFileId}`, uploaded_by_id: mspUserId,
     });
-    storageMocks.uploadFile.mockResolvedValue({ file_id: mspUploadedFileId, storage_path: `test/${mspUploadedFileId}` });
+    storageMocks.uploadFile.mockResolvedValue({ file_id: mspUploadedFileId, storage_path: `test/${mspUploadedFileId}`, mime_type: 'text/plain', file_size: 22 });
     trackedStorageFileIds.push(mspUploadedFileId);
     const uploadForm = new FormData();
     uploadForm.set('file', new File(['MSP cross-client upload'], 'msp-cross-client.txt', { type: 'text/plain' }));
@@ -657,7 +657,7 @@ describe('document association cross-client authorization', () => {
       storage_path: `test/${storageFileId}`, uploaded_by_id: userId,
     });
     trackedStorageFileIds.push(storageFileId);
-    storageMocks.uploadFile.mockResolvedValueOnce({ file_id: storageFileId, storage_path: `test/${storageFileId}` });
+    storageMocks.uploadFile.mockResolvedValueOnce({ file_id: storageFileId, storage_path: `test/${storageFileId}`, mime_type: 'text/plain', file_size: 1 });
     const form = new FormData();
     form.set('file', new File(['Role-authorized task attachment'], fileName, { type: 'text/plain' }));
 
@@ -747,7 +747,7 @@ describe('document association cross-client authorization', () => {
       // Move the target out of the client's scope after the early check and file upload,
       // so only the transaction's final authorization check catches the change.
       await table('projects').where({ project_id: projectId }).update({ client_id: clientBId });
-      return { file_id: storageFileId, storage_path: `test/${storageFileId}` };
+      return { file_id: storageFileId, storage_path: `test/${storageFileId}`, mime_type: 'text/plain', file_size: 1 };
     });
 
     const lateDeniedForm = new FormData();
@@ -956,7 +956,7 @@ describe('document association cross-client authorization', () => {
         tenant: tenantId, file_id: fileId, file_name: fileName, original_name: fileName, mime_type: 'text/plain',
         file_size: buffer.length, storage_path: `test/${fileId}`, uploaded_by_id: mspUserId,
       });
-      return { file_id: fileId, storage_path: `test/${fileId}` };
+      return { file_id: fileId, storage_path: `test/${fileId}`, mime_type: 'text/plain', file_size: buffer.length };
     });
 
     const makeForm = (name: string) => {

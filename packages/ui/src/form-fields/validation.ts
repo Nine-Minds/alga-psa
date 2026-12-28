@@ -4,7 +4,7 @@
  * never a sentence: the browser renders it through `t()`, the server through
  * `describeFieldValidationIssue`.
  */
-import { compileLinearRegex, isValidLinearRegex } from '@alga-psa/shared/lib/linearRegex';
+import { compileLinearRegex, isValidLinearRegex } from '@alga-psa/predicates/linearRegex';
 import { getFieldType } from './registry';
 import { parseEquipmentRef } from './equipmentRef';
 import type { FieldValidationIssue, FieldValidationRules, FieldTypeKey } from './types';

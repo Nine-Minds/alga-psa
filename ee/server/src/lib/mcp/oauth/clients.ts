@@ -126,7 +126,7 @@ export async function resolveClient(clientId: string): Promise<OAuthClient> {
     const clients = () => trx('mcp_oauth_clients');
     const evictable = () => clients().whereNot({ client_id: clientId }).whereNotExists(
       trx('mcp_oauth_grants').select(trx.raw('1'))
-        .whereColumn('mcp_oauth_grants.client_id', 'mcp_oauth_clients.client_id')
+        .whereRaw('mcp_oauth_grants.client_id = mcp_oauth_clients.client_id')
         .whereNull('revoked_at'),
     );
 

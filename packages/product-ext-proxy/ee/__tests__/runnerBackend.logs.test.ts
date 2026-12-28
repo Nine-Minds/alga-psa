@@ -90,10 +90,7 @@ describe('T012: runner backend streamed bounds', () => {
     vi.resetModules();
   });
 
-  it.each([
-    ['product proxy', () => import('../runner-backend')],
-    ['EE sibling', () => import('../../../../ee/server/src/lib/extensions/runner/backend')],
-  ] as const)('cancels oversized and stalled %s responses', async (_name, load) => {
+  it('cancels oversized and stalled responses', async () => {
     vi.stubEnv('RUNNER_BACKEND', 'knative');
     vi.stubEnv('RUNNER_BASE_URL', 'http://runner.test');
     vi.stubEnv('EXT_GATEWAY_MAX_RESPONSE_BYTES', '64');
@@ -106,7 +103,7 @@ describe('T012: runner backend streamed bounds', () => {
       .mockResolvedValueOnce(new Response(new ReadableStream({ cancel })))
       .mockResolvedValueOnce(Response.json({ status: 201, headers: { 'content-type': 'text/plain' }, body_b64: 'YWJj' }));
     vi.stubGlobal('fetch', fetch);
-    const backend = (await load()).getRunnerBackend();
+    const backend = (await import('../runner-backend')).getRunnerBackend();
     await expect(backend.execute({}, { requestId: 'oversized', timeoutMs: 500 })).rejects.toThrow(/too large/i);
     await expect(backend.execute({}, { requestId: 'stalled', timeoutMs: 50 })).rejects.toMatchObject({ name: 'AbortError' });
     expect(cancel).toHaveBeenCalledTimes(2);

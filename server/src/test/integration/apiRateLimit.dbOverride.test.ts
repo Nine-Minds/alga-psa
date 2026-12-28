@@ -78,6 +78,7 @@ vi.mock('@alga-psa/core/secrets', () => ({
 }));
 
 import { ApiBaseController } from '@/lib/api/controllers/ApiBaseController';
+import { interleavingRateLimitRedis } from '../unit/api/interleavingRateLimitRedis';
 import { apiRateLimitConfigGetter } from '@/lib/api/rateLimit/apiRateLimitConfigGetter';
 import { resetApiRateLimitConfigCacheForTests } from '@/lib/api/rateLimit/apiRateLimitConfigGetter';
 import { apiRateLimitSettingsReadOps } from '@/lib/api/rateLimit/apiRateLimitSettingsModel';
@@ -85,21 +86,6 @@ import { apiRateLimitSettingsReadOps } from '@/lib/api/rateLimit/apiRateLimitSet
 const TENANT_A = '11111111-1111-1111-1111-111111111111';
 const KEY_ONE = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const KEY_TWO = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
-
-function createMockRedis(): TokenBucketRedisClient & { data: Map<string, string> } {
-  const data = new Map<string, string>();
-
-  return {
-    data,
-    async get(key: string) {
-      return data.get(key) ?? null;
-    },
-    async set(key: string, value: string) {
-      data.set(key, value);
-      return 'OK';
-    },
-  };
-}
 
 class TestTicketController extends ApiBaseController {
   constructor() {
@@ -182,7 +168,7 @@ describe('API rate limit DB overrides (T016)', () => {
     // Bucket initialize uses the REAL apiRateLimitConfigGetter so the override
     // resolves through the production fallback logic instead of a static stub.
     await TokenBucketRateLimiter.getInstance().initialize(
-      async () => createMockRedis(),
+      async () => interleavingRateLimitRedis(),
       { api: apiRateLimitConfigGetter },
     );
   });

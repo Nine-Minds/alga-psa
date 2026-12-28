@@ -31,11 +31,13 @@ import {
 } from '@/lib/webhooks/WebhookDeliveryQueue';
 import { processWebhookDeliveryJob } from '@/lib/webhooks/processWebhookDeliveryJob';
 import { resetWaitSlots } from '@/lib/webhooks/waitSlots';
+import { interleavingRateLimitRedis } from '../unit/api/interleavingRateLimitRedis';
 
 function createMockRedis(): RedisClientLike & {
   inspectQueue(): Array<{ member: string; score: number }>;
 } {
   const kv = new Map<string, string>();
+  const { eval: consumeAtomically } = interleavingRateLimitRedis();
   const zsets = new Map<string, Map<string, number>>();
   const QUEUE_KEY = 'alga-psa:webhook-out:queue';
 
@@ -49,6 +51,7 @@ function createMockRedis(): RedisClientLike & {
   }
 
   return {
+    eval: consumeAtomically,
     async get(key) {
       return kv.get(key) ?? null;
     },

@@ -238,6 +238,6 @@ describe('T010/T016: bounded legacy regex evaluation', () => {
     ]) {
       expect(await readFile(new URL(file, repo), 'utf8'), file).not.toMatch(/\b(?:new\s+)?RegExp\s*\(/);
     }
-    expect(await readFile(new URL('../lib/linearRegex.ts', root), 'utf8')).toContain('RE2JS.compile(RE2JS.translateRegExp(pattern), flags)');
+    expect(await readFile(new URL('packages/predicates/src/linearRegex.ts', repo), 'utf8')).toContain('RE2JS.compile(RE2JS.translateRegExp(pattern), flags)');
   });
 });

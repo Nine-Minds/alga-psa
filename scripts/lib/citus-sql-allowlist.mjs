@@ -7,12 +7,6 @@
  */
 export const CITUS_SQL_ALLOWLIST = [
   {
-    file: 'ee/server/src/lib/mcp/oauth/clients.ts',
-    rule: 'upsert-function',
-    text: '.merge({',
-    reason: 'mcp_oauth_clients is keyed by client_id alone, has no tenant column, and is not a distributed table.',
-  },
-  {
     file: 'packages/billing/src/models/serviceRateTier.ts',
     rule: 'returning-expression',
     text: '.returning([',
