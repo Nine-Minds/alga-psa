@@ -5,7 +5,7 @@ import { publishCommentEvent } from '@alga-psa/db/commentEventRegistry';
 import { buildTicketCommentAddedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { loadPortalTicketExternalLinks } from '../../lib/portalTicketExternalLinks';
-import { commentAudienceVisibleSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
+import { commentAudienceVisibleSql, mainStreamCommentSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { applyCommentResponseState } from '@alga-psa/shared/lib/tickets/responseState';
@@ -1017,6 +1017,7 @@ export const updateClientTicketComment = withAuth(async (
         })
         .whereNull('deleted_at')
         .whereNull('actor_display_name')
+        .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
         .first();
 
       if (!comment) {
@@ -1445,6 +1446,7 @@ export const deleteClientTicketComment = withAuth(async (user, { tenant }, comme
         })
         .whereNull('deleted_at')
         .whereNull('actor_display_name')
+        .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
         .first();
 
       if (!comment) {

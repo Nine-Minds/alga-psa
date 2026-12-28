@@ -1381,11 +1381,25 @@ export async function finalizeInvoiceWithKnex(
       .sum('amount as total')
       .first();
     const netPaymentsTotal = parseInt(String((netPaymentsRow as any)?.total ?? '0'), 10) || 0;
+    const fullyCredited = algaPayFinalizationEnabled && handlingKind === 'standard' &&
+      netPaymentsTotal === 0 && Number(invoice.total_amount) > 0 &&
+      Number(invoice.credit_applied ?? 0) >= Number(invoice.total_amount);
+    const settlementEligibility = fullyCredited
+      ? await recordAlgaPayFinalizationIntentInTx({
+          trx,
+          tenant,
+          invoice: { ...invoice, status: 'sent', finalized_at: finalizedAtValue },
+          totalPaid: netPaymentsTotal,
+          checkFullyCredited: true,
+        })
+      : null;
     derivedStatus = deriveInvoiceStatus({
       totalAmount: Number(invoice.total_amount),
       creditApplied: Number(invoice.credit_applied ?? 0),
       totalPaid: netPaymentsTotal,
-      currentStatus: 'sent'
+      currentStatus: 'sent',
+      settleFullyCredited: settlementEligibility?.delegated === false &&
+        settlementEligibility.reason === 'fully_credited',
     });
 
     await tenantScopedTable(trx, tenant, 'invoices')
@@ -1526,7 +1540,7 @@ export async function finalizeInvoiceWithKnex(
     // Atomically record one AlgaPay delegation intent + one outbox command for
     // eligible positive finalized invoices (zero remote calls inside trx; rolls
     // back with the invoice if anything later in this transaction fails).
-    if (algaPayFinalizationEnabled) {
+    if (algaPayFinalizationEnabled && derivedStatus !== 'paid') {
       await recordAlgaPayFinalizationIntentInTx({
         trx,
         tenant,

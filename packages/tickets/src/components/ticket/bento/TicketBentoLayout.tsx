@@ -53,6 +53,7 @@ import { BentoTile, BentoTileAddButton, BentoTileEmpty, BentoTileEmptyScope, Ben
 import { BentoBoard, type BentoBoardTile } from '@alga-psa/ui/components/bento/BentoBoard';
 import { BentoHero } from './BentoHero';
 import { BentoTimelineTile } from './BentoTimelineTile';
+import { TicketConversationNavigator } from '../TicketConversationNavigator';
 import { SlaClocksTile } from './SlaClocksTile';
 import { ScheduledWorkTile, AppointmentRequestsTile, CallsEmailsTile, BillingSummary } from './dataTiles';
 import { TimeLoggedSummary } from './TimeLoggedSummary';
@@ -1191,6 +1192,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               />
             }
           >
+          <TicketConversationNavigator id={`${id}-conversation-navigator`} ticketId={ticketId} readOnly={screenReadOnly}>
           <BentoTimelineTile
             id={`${id}-timeline-tile`}
             ticketId={ticketId}
@@ -1231,6 +1233,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             allowEmailRecipients
             clientId={ticket.client_id ?? null}
           />
+          </TicketConversationNavigator>
           </Suspense>
         }
       />

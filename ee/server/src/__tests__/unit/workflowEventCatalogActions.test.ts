@@ -212,7 +212,9 @@ describe('buildTriggerForCatalogEvent', () => {
   beforeEach(() => {
     createTenantKnexMock.mockReset();
     hasPermissionMock.mockReset();
+    schemaRegistryHasMock.mockReset();
     hasPermissionMock.mockResolvedValue(true);
+    schemaRegistryHasMock.mockImplementation((schemaRef: string) => schemaRef !== 'payload.Unknown.v1');
     createTenantKnexMock.mockResolvedValue({ knex: vi.fn(), tenant: 'tenant-1' });
   });
 

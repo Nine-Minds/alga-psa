@@ -1,9 +1,11 @@
 /**
- * T002, T006, T008, T009 and T016 against migrated PostgreSQL.
+ * T002, T006, T008, T009, the mutation portion of T010, T011, and T016 against migrated PostgreSQL.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { NextRequest } from 'next/server';
+import { principalApiKeyPrefix } from '@alga-psa/types';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { insertBoundStripeCustomer } from '../../../test-utils/stripeCustomerFixtures';
 import { registerFeatureFlagChecker } from '@alga-psa/core';
@@ -23,6 +25,8 @@ import {
   ticketConversationParticipants, unregisterConversationAccessProvider, unregisterSharedConversationAccessProvider,
   type ConversationActor, type ConversationOwnerRef, type CreateConversationInput,
 } from '@alga-psa/conversations/server';
+import { updateComment, deleteComment } from '@alga-psa/tickets/actions/comment-actions/commentActions';
+import { getCommentsReactionsBatch, toggleCommentReaction } from '@alga-psa/tickets/actions/comment-actions/commentReactionActions';
 import Comment from '@alga-psa/tickets/models/comment';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import { resetMutationAdmissionGate } from '@alga-psa/authorization/kernel/mutationAdmission';
@@ -37,11 +41,31 @@ import {
   type CreateTicketConversationInput, type TicketConversationPublicationResult,
 } from '@alga-psa/tickets/actions/ticketConversationActions';
 
+vi.mock('../../../../ee/server/src/lib/conversations/registerEmailConversationKind', () => {
+  throw new Error('Community boot loaded the Enterprise email registration');
+});
+vi.mock('@alga-psa/ee-email-conversations', () => {
+  throw new Error('Community boot loaded the Enterprise email engine');
+});
+
 const effects = vi.hoisted(() => ({
   publishEvent: vi.fn(),
   publishStoredWorkflowEvent: vi.fn(),
   sendEventEmail: vi.fn(),
   enqueue: vi.fn(),
+  liveUpdate: vi.fn(),
+  commentEvent: vi.fn(),
+}));
+vi.mock('@alga-psa/tickets/lib/liveUpdates', async (load) => ({
+  ...await load<typeof import('@alga-psa/tickets/lib/liveUpdates')>(),
+  publishTicketUpdate: effects.liveUpdate,
+}));
+vi.mock('@alga-psa/db/commentEventRegistry', async (load) => ({
+  ...await load<typeof import('@alga-psa/db/commentEventRegistry')>(),
+  publishCommentEvent: vi.fn(async (_trx, _entity, _payload, publish) => {
+    effects.commentEvent();
+    await publish();
+  }),
 }));
 vi.mock('@alga-psa/event-bus/publishers', async (load) => ({
   ...await load<typeof import('@alga-psa/event-bus/publishers')>(),
@@ -58,14 +82,19 @@ vi.mock('../../lib/notifications/sendEventEmail', async (load) => ({
 }));
 
 const harness = vi.hoisted(() => ({
-  admin: undefined as unknown, app: undefined as unknown, session: null as { tenant: string; user_id: string } | null,
+  admin: undefined as unknown, app: undefined as unknown, session: null as { tenant: string; user_id: string; user_type: string } | null,
 }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => harness.admin }));
 vi.mock('@alga-psa/db', async (load) => ({
   ...await load<typeof import('@alga-psa/db')>(),
   getConnection: async () => harness.app,
+  createTenantKnex: async () => ({ knex: harness.app, tenant: harness.session?.tenant }),
 }));
-vi.mock('@alga-psa/auth', () => import('@alga-psa/auth/withAuth'));
+vi.mock('@alga-psa/auth', async (load) => ({
+  ...await load<typeof import('@alga-psa/auth')>(),
+  ...await import('@alga-psa/auth/withAuth'),
+  ...await import('@alga-psa/authorization/rbac'),
+}));
 vi.mock('../../../../packages/auth/src/lib/getCurrentUser', () => ({
   getCurrentUserWithRevocationCheck: async () => harness.session,
 }));
@@ -477,6 +506,19 @@ describe('who may reach a conversation', () => {
   });
 });
 
+describe('Community conversation composition', () => {
+  it('loads the Community registration and keeps internal creation available', async () => {
+    const { registerEmailConversationKindAtBoot } = await import('../../lib/conversations/emailConversationBoot');
+    await registerEmailConversationKindAtBoot();
+
+    const { owner, tech, tenant } = await world();
+    await expect(createConversation(db, tech, owner, input({ kind: 'email' })))
+      .rejects.toMatchObject({ code: 'CONVERSATION_KIND_UNAVAILABLE' });
+    await expect(createConversation(db, tech, owner, input())).resolves.toMatchObject({ kind: 'internal' });
+    expect(await rows(tenant)).toMatchObject([{ kind: 'internal' }]);
+  });
+});
+
 describe('T006: unregistered kinds', () => {
   it('reads as read-only and cannot be created or posted to', async () => {
     const { owner, tech } = await world();
@@ -579,8 +621,8 @@ describe('T006: tickets shared between tenants', () => {
   });
 });
 
-function signIn(actor: ConversationActor) {
-  harness.session = { tenant: actor.tenant, user_id: actor.userId };
+function signIn(actor: ConversationActor, userType = 'internal') {
+  harness.session = { tenant: actor.tenant, user_id: actor.userId, user_type: userType };
 }
 
 const actionInput = (overrides: Partial<CreateTicketConversationInput> = {}): CreateTicketConversationInput => ({
@@ -1090,7 +1132,15 @@ describe('T008: post and reply through the ticket actions', () => {
     };
 
     await denied(email, emailThread.root, 'CONVERSATION_KIND_UNAVAILABLE');
-    registerConversationKind({ kind: 'email', publish: 'reviewed_send', audiences: ['organization_private'], composer: 'email' });
+    registerConversationKind({
+      kind: 'email',
+      publish: 'reviewed_send',
+      audiences: ['organization_private'],
+      composer: 'email',
+      prepareCreation: async () => {
+        throw new Error('This fixture only exercises posting to an existing conversation');
+      },
+    });
     try {
       await denied(email, emailThread.root, 'CONVERSATION_KIND_UNAVAILABLE');
       registerConversationKind({ kind: 'email', publish: 'post', audiences: ['organization_private'], composer: 'email' });
@@ -1462,5 +1512,435 @@ describe('T016: named conversation workflow events', () => {
     expect(await filterVisibleWorkflowSchemaRefs([schemaRef], context)).toEqual(visible ? [schemaRef] : []);
     expect(await isWorkflowEventVisibleForTenant(eventType, { tenantId: anotherTenant })).toBe(false);
     expect(await isWorkflowEventVisibleForTenant(eventType)).toBe(false);
+  });
+});
+
+describe('T010: named message mutations', () => {
+  const emoji = '👍';
+  const note = JSON.stringify([{ type: 'paragraph', content: 'Edited message' }]);
+  const concealment = { messageKey: 'features/tickets:errors.action.commentNotFound' };
+  const comments = (tenant: string) => db('comments').where({ tenant });
+  const reactions = (tenant: string) => db('comment_reactions').where({ tenant });
+  const storedState = async (tenant: string) => [
+    ...await publicationState(tenant),
+    await reactions(tenant).orderBy('reaction_id'),
+  ];
+
+  async function expectConcealed(commentId: string) {
+    expect(await updateComment(commentId, { note })).toMatchObject(concealment);
+    expect(await deleteComment(commentId)).toMatchObject(concealment);
+    await expect(toggleCommentReaction(commentId, emoji)).rejects.toThrow('Permission denied: Cannot access ticket');
+  }
+
+  it('applies posting mention visibility rules when editing a named message', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const { ownerId } = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const reader = await createUser(tenant, ['read']);
+    signIn(tech);
+    const { conversationId } = await createViaAction(ownerId);
+    const { commentId } = published(await postTicketConversationMessage(ownerId, conversationId, messageInput()));
+    const storedMessage = () => comments(tenant).where('comment_id', commentId).first();
+    const before = await storedMessage();
+
+    const nestedMention = JSON.stringify([{ type: 'table', content: {
+      type: 'tableContent', rows: [{ cells: [[{ type: 'mention', props: { userId: seat.userId } }]] }],
+    } }]);
+    for (const invalidNote of [mention(seat.userId), mention('@everyone'), nestedMention]) {
+      await expect(updateComment(commentId, { note: invalidNote })).rejects.toMatchObject({
+        code: 'CONVERSATION_MENTION_NOT_ALLOWED',
+      });
+      expect(await storedMessage()).toEqual(before);
+    }
+
+    const authorizedMention = mention(reader.userId);
+    expect(await updateComment(commentId, { note: authorizedMention })).toBeUndefined();
+    expect(await storedMessage()).toMatchObject({ note: authorizedMention });
+  });
+
+  it('edits, reacts and deletes with ordinary ownership and no native ticket side effects', async () => {
+    const { tenant, owner, tech } = await world();
+    const user = await createUser(tenant, ['read', 'update', 'delete']);
+    signIn(user);
+    const { conversationId } = await createViaAction(owner.ownerId);
+    const root = published(await postTicketConversationMessage(owner.ownerId, conversationId, messageInput()));
+    const reply = published(await replyToTicketConversationMessage(owner.ownerId, conversationId,
+      { ...messageInput('Original reply'), parentCommentId: root.commentId }));
+    const thread = () => db('comment_threads').where({ tenant, thread_id: root.threadId }).first();
+    const originalThread = await thread();
+    const tables = [
+      'tickets', 'conversations', 'conversation_message_publications', 'ticket_bundle_mirrors',
+      'ticket_bundle_status_propagations', 'sla_audit_log', 'sla_notifications_sent',
+      'ticket_comment_email_deliveries', 'email_reply_tokens',
+    ];
+    const sideEffects = () => Promise.all(tables.map((table) => db(table).where({ tenant })));
+    const before = await sideEffects();
+    for (const effect of Object.values(effects)) effect.mockClear();
+    const writes: string[] = [];
+    const captureWrite = ({ sql }: { sql: string }) => {
+      const match = sql.match(/^(?:insert into|update|delete from) "([^"]+)"/i);
+      if (match) writes.push(match[1]);
+    };
+    appDb.on('query', captureWrite);
+
+    try {
+      setFlag(false);
+      expect(await updateComment(reply.commentId, {
+        note, ticket_id: randomUUID(), thread_id: randomUUID(), parent_comment_id: null,
+        collaboration_audience: 'shared_it', is_resolution: true,
+      })).toBeUndefined();
+      expect(await comments(tenant).where('comment_id', reply.commentId).first()).toMatchObject({
+        note, ticket_id: owner.ownerId, thread_id: root.threadId, parent_comment_id: root.commentId,
+        is_internal: true, is_resolution: false,
+      });
+      expect(await thread()).toEqual(originalThread);
+      expect((await getTicketConversation(owner.ownerId, conversationId))?.messages).toEqual(
+        expect.arrayContaining([expect.objectContaining({ comment_id: reply.commentId, note })]),
+      );
+      await expect(updateComment(reply.commentId, { is_internal: false })).rejects.toThrow('must remain internal');
+      await expect(updateComment(reply.commentId, { note: ' ' })).rejects.toThrow('Invalid conversation message');
+
+      expect(await toggleCommentReaction(reply.commentId, emoji)).toEqual({ added: true });
+      signIn(tech);
+      expect(await toggleCommentReaction(reply.commentId, emoji)).toEqual({ added: true });
+      expect(await reactions(tenant).pluck('user_id')).toEqual(expect.arrayContaining([user.userId, tech.userId]));
+      expect(await toggleCommentReaction(reply.commentId, emoji)).toEqual({ added: false });
+      expect(await reactions(tenant).pluck('user_id')).toEqual([user.userId]);
+      expect(await getCommentsReactionsBatch([reply.commentId])).toEqual({ reactions: {}, userNames: {} });
+
+      signIn(user);
+      expect(await deleteComment(root.commentId)).toBeUndefined();
+      expect(await comments(tenant).where('comment_id', root.commentId).first()).toMatchObject({
+        deleted_at: expect.any(Date), note: '[deleted]',
+      });
+      expect(await comments(tenant).where('comment_id', reply.commentId).first('note')).toEqual({ note });
+      expect(await deleteComment(reply.commentId)).toBeUndefined();
+      expect(await comments(tenant).where('comment_id', reply.commentId)).toEqual([]);
+      expect(await reactions(tenant)).toEqual([]);
+      expect(await thread()).toMatchObject({ ...originalThread, reply_count: 0 });
+    } finally {
+      appDb.removeListener('query', captureWrite);
+    }
+    expect(await sideEffects()).toEqual(before);
+    expect([...new Set(writes)].sort()).toEqual(['comment_reactions', 'comment_threads', 'comments']);
+    for (const effect of Object.values(effects)) expect(effect).not.toHaveBeenCalled();
+  });
+
+  it('conceals private roots and replies from seats, including a former staff author', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    signIn(tech);
+    const { conversationId } = await createViaAction(owner.ownerId);
+    const root = published(await postTicketConversationMessage(owner.ownerId, conversationId, messageInput()));
+    const reply = published(await replyToTicketConversationMessage(owner.ownerId, conversationId,
+      { ...messageInput(), parentCommentId: root.commentId }));
+    const before = await storedState(tenant);
+
+    signIn(seat);
+    expect(await getTicketConversation(owner.ownerId, conversationId)).toBeNull();
+    await expectConcealed(root.commentId);
+    await expectConcealed(reply.commentId);
+    signIn(tech);
+    const { arrangement_id } = await db('co_managed_seat_arrangements').where({ tenant, client_id: clientId }).first();
+    await db.transaction(async (trx) => {
+      await retainBuiltinResolverSubject(trx, { tenant, userId: tech.userId }, CO_MANAGED_SEAT_RESOLVER_ID);
+      await trx('co_managed_seat_assignments').insert({
+        tenant, assignment_id: randomUUID(), arrangement_id, user_id: tech.userId, state: 'active',
+      });
+    });
+    expect(await resolveConversationAccess(owner, tech, { db })).toMatchObject({ status: 'allowed', audiences: ['shared_it'] });
+    await expectConcealed(root.commentId);
+    await expectConcealed(reply.commentId);
+    expect(await storedState(tenant)).toEqual(before);
+  });
+
+  it('uses ordinary permissions for staff and for seats in readable shared IT conversations', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    signIn(tech);
+    const { conversationId } = await createViaAction(owner.ownerId, actionInput({ audience: 'shared_it' }));
+    const root = published(await postTicketConversationMessage(owner.ownerId, conversationId, messageInput()));
+    const before = await storedState(tenant);
+    signIn(seat);
+    expect(await getTicketConversation(owner.ownerId, conversationId)).not.toBeNull();
+    expect(await updateComment(root.commentId, { note })).toMatchObject({ actionError: expect.stringMatching(/own comments/i) });
+    expect(await deleteComment(root.commentId)).toMatchObject({ actionError: expect.stringMatching(/own comments/i) });
+    expect(await storedState(tenant)).toEqual(before);
+    expect(await toggleCommentReaction(root.commentId, emoji)).toEqual({ added: true });
+    const reply = published(await replyToTicketConversationMessage(owner.ownerId, conversationId,
+      { ...messageInput(), parentCommentId: root.commentId }));
+    expect(await updateComment(reply.commentId, { note })).toBeUndefined();
+    expect(await comments(tenant).where('comment_id', reply.commentId).first('note')).toEqual({ note });
+    const leaf = published(await postTicketConversationMessage(owner.ownerId, conversationId, messageInput()));
+    expect(await deleteComment(leaf.commentId)).toBeUndefined();
+    expect(await comments(tenant).where('comment_id', leaf.commentId)).toEqual([]);
+    expect(await db('comment_threads').where({ tenant, thread_id: leaf.threadId })).toEqual([]);
+    const afterSeatEdit = await storedState(tenant);
+    await db('co_managed_seat_board_scopes').where({ tenant, board_id: boardId }).delete();
+    await expectConcealed(reply.commentId);
+    expect(await storedState(tenant)).toEqual(afterSeatEdit);
+
+    signIn(tech);
+    await db('role_permissions').where({ tenant }).whereIn('role_id',
+      db('user_roles').where({ tenant, user_id: tech.userId }).select('role_id'),
+    ).whereIn('permission_id', db('permissions').where({ tenant, action: 'update' }).select('permission_id')).delete();
+    const readOnlyState = await storedState(tenant);
+    expect(await getTicketConversation(owner.ownerId, conversationId)).not.toBeNull();
+    expect(await updateComment(root.commentId, { note })).toMatchObject({ permissionError: expect.any(String) });
+    expect(await deleteComment(root.commentId)).toMatchObject({ permissionError: expect.any(String) });
+    expect(await storedState(tenant)).toEqual(readOnlyState);
+  });
+
+  it('conceals a revoked author, a closed capability, and missing or foreign IDs with no writes', async () => {
+    const { tenant, owner, tech } = await world();
+    const outsider = await world();
+    signIn(outsider.tech);
+    const other = await createViaAction(outsider.owner.ownerId);
+    const foreign = published(await postTicketConversationMessage(outsider.owner.ownerId, other.conversationId, messageInput()));
+    signIn(tech);
+    const { conversationId } = await createViaAction(owner.ownerId);
+    const root = published(await postTicketConversationMessage(owner.ownerId, conversationId, messageInput()));
+    expect(await toggleCommentReaction(root.commentId, emoji)).toEqual({ added: true });
+    const before = await storedState(tenant);
+    const foreignBefore = await storedState(outsider.tenant);
+    const client = await createUser(tenant, ['read', 'update'], 'client');
+    signIn(client, 'client');
+    await expectConcealed(root.commentId);
+    signIn(tech);
+    await expectConcealed(foreign.commentId);
+    await expectConcealed(randomUUID());
+    await expectConcealed('invalid-id');
+
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    await expectConcealed(root.commentId);
+    delete process.env.FORCE_CAPABILITIES;
+
+    await db('role_permissions').where({ tenant }).whereIn('permission_id',
+      db('permissions').where({ tenant, action: 'read' }).select('permission_id'),
+    ).delete();
+    expect(await getTicketConversation(owner.ownerId, conversationId)).toBeNull();
+    await expectConcealed(root.commentId);
+    expect(await storedState(tenant)).toEqual(before);
+    expect(await storedState(outsider.tenant)).toEqual(foreignBefore);
+  });
+
+  it('keeps main-stream edit, reaction and deletion working with the kill switch on', async () => {
+    const { tenant, owner } = await world();
+    const user = await createUser(tenant, ['read', 'update', 'delete']);
+    signIn(user);
+    const native = await Comment.insertRecord(appDb, tenant, {
+      ticket_id: owner.ownerId, user_id: user.userId, author_type: 'internal',
+      note: 'Native note', is_internal: true, is_resolution: false,
+    });
+    const id = native.comment_id!;
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    expect(await updateComment(id, { note })).toBeUndefined();
+    expect(await comments(tenant).where('comment_id', id).first('note')).toEqual({ note });
+    expect(await toggleCommentReaction(id, emoji)).toEqual({ added: true });
+    expect(await reactions(tenant).pluck('user_id')).toEqual([user.userId]);
+    expect(await deleteComment(id)).toBeUndefined();
+    expect(await comments(tenant).where('comment_id', id)).toEqual([]);
+    expect(await reactions(tenant)).toEqual([]);
+  });
+});
+
+describe('T011: named conversations through v1 API-key routes', () => {
+  async function apiKey({ tenant, userId }: ConversationActor, purpose = 'general') {
+    const prefix = purpose === 'mobile_session' ? principalApiKeyPrefix('co_managed_seat') : '';
+    const key = prefix + randomBytes(32).toString('hex');
+    await insert('api_keys', {
+      tenant, user_id: userId, api_key: createHash('sha256').update(key).digest('hex'),
+      description: 'T011 ticket conversations', purpose, active: true,
+    });
+    return key;
+  }
+
+  async function routesFor(ticketId: string, key?: string, tenant?: string) {
+    const collection = await import('../../app/api/v1/tickets/[id]/conversations/route');
+    const detail = await import('../../app/api/v1/tickets/[id]/conversations/[conversationId]/route');
+    const messages = await import('../../app/api/v1/tickets/[id]/conversations/[conversationId]/messages/route');
+    const base = `http://localhost/api/v1/tickets/${ticketId}/conversations`;
+    const request = (url: string, method: string, body?: object | string) => new NextRequest(url, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        ...(key ? { 'x-api-key': key } : {}),
+        ...(tenant ? { 'x-tenant-id': tenant } : {}),
+      },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+    return {
+      list: () => collection.GET(request(base, 'GET'), { params: Promise.resolve({ id: ticketId }) }),
+      create: (body: object | string) =>
+        collection.POST(request(base, 'POST', body), { params: Promise.resolve({ id: ticketId }) }),
+      detail: (conversationId: string) =>
+        detail.GET(request(`${base}/${conversationId}`, 'GET'), { params: Promise.resolve({ id: ticketId, conversationId }) }),
+      post: (conversationId: string, body: object | string) =>
+        messages.POST(request(`${base}/${conversationId}/messages`, 'POST', body),
+          { params: Promise.resolve({ id: ticketId, conversationId }) }),
+    };
+  }
+
+  async function responseData(response: Response, status = 200) {
+    const body = await response.json();
+    expect(response.status, JSON.stringify(body)).toBe(status);
+    return body.data;
+  }
+
+  const notFound = { error: { code: 'NOT_FOUND', message: 'Resource not found' } };
+
+  async function expectClosed(routes: Awaited<ReturnType<typeof routesFor>>) {
+    const responses = [
+      await routes.list(), await routes.create('{'), await routes.detail('invalid'),
+      await routes.post('invalid', '{'),
+    ];
+    for (const response of responses) {
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual(notFound);
+    }
+  }
+
+  it('creates, lists, reads, publishes and replies through real API-key authentication', async () => {
+    const { tenant, owner, tech, clientId } = await world();
+    const key = await apiKey(tech);
+    const routes = await routesFor(owner.ownerId, key);
+    expect(await responseData(await routes.list())).toEqual([]);
+
+    const creation = { name: '  Private discussion  ', creationOperationId: randomUUID() };
+    const conversation = await responseData(await routes.create(creation), 201);
+    expect(conversation).toMatchObject({
+      name: 'Private discussion', kind: 'internal', audience: 'organization_private',
+      ownerId: owner.ownerId, tenant, createdBy: tech.userId,
+    });
+    expect(await responseData(await routes.create(creation), 201)).toEqual(conversation);
+    expect((await routes.create({ ...creation, name: 'Different' })).status).toBe(409);
+    expect(await responseData(await routes.list())).toEqual([conversation]);
+
+    const { conversationId } = conversation;
+    const rootInput = messageInput('Private message');
+    const root = await responseData(await routes.post(conversationId, rootInput), 201);
+    expect(await responseData(await routes.post(conversationId, rootInput), 201)).toEqual(root);
+    expect((await routes.post(conversationId, { ...rootInput, content: 'Different' })).status).toBe(409);
+    const reply = await responseData(await routes.post(conversationId, {
+      ...messageInput('Private reply'), parentCommentId: root.commentId,
+    }), 201);
+    expect(reply.threadId).toBe(root.threadId);
+
+    const neighbor = await responseData(await routes.create({ ...creation, creationOperationId: randomUUID() }), 201);
+    expect((await routes.post(neighbor.conversationId, { ...messageInput(), parentCommentId: root.commentId })).status).toBe(404);
+    const otherTicket = await createTicket(tenant, clientId);
+    const otherRoutes = await routesFor(otherTicket.ownerId, key, tenant);
+    expect((await otherRoutes.detail(conversationId)).status).toBe(404);
+    expect((await otherRoutes.post(conversationId, messageInput())).status).toBe(404);
+
+    await seedConversationThread(owner, null, null, 'Native message');
+    expect(await responseData(await routes.detail(conversationId))).toEqual({
+      conversation,
+      messages: [
+        expect.objectContaining({ comment_id: root.commentId, parent_comment_id: null, note: rootInput.content, user_id: tech.userId }),
+        expect.objectContaining({ comment_id: reply.commentId, parent_comment_id: root.commentId, note: 'Private reply', user_id: tech.userId }),
+      ],
+    });
+    expect(await responseData(await routes.detail(neighbor.conversationId))).toMatchObject({ messages: [] });
+    expect((await routes.create({ ...creation, tenant: randomUUID() })).status).toBe(400);
+  });
+
+  it('returns neutral 404 before validation when closed and preserves serving when admission ends', async () => {
+    const { tenant, owner, tech } = await world();
+    const key = await apiKey(tech);
+    const routes = await routesFor(owner.ownerId, key);
+    setFlag(false);
+    await expectClosed(routes);
+    await expectClosed(await routesFor('invalid', key));
+    expect((await (await routesFor(owner.ownerId)).list()).status).toBe(401);
+    expect((await (await routesFor(owner.ownerId, randomUUID())).list()).status).toBe(401);
+
+    setFlag(true);
+    const creation = { name: 'Persistent', creationOperationId: randomUUID() };
+    const conversation = await responseData(await routes.create(creation), 201);
+    const { conversationId } = conversation;
+
+    setFlag(false);
+    expect(await responseData(await routes.list())).toEqual([conversation]);
+    expect((await routes.create(creation)).status).toBe(404);
+    const publication = await responseData(await routes.post(conversationId, messageInput()), 201);
+    expect(await responseData(await routes.detail(conversationId))).toMatchObject({
+      messages: [{ comment_id: publication.commentId }],
+    });
+
+    // Forced off wins even if admission and participation would both be true.
+    setFlag(true);
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    await expectClosed(routes);
+    expect((await routes.detail(conversationId)).status).toBe(404);
+    expect((await routes.post(conversationId, messageInput())).status).toBe(404);
+    expect(await rows(tenant)).toHaveLength(1);
+    delete process.env.FORCE_CAPABILITIES;
+    expect(await responseData(await routes.detail(conversationId))).toMatchObject({
+      messages: [{ comment_id: publication.commentId }],
+    });
+  });
+
+  it('limits creation and direct publication to internal kinds while reading stored unavailable kinds', async () => {
+    const { owner, tech } = await world();
+    const routes = await routesFor(owner.ownerId, await apiKey(tech));
+    const creation = { name: 'Vendor', creationOperationId: randomUUID() };
+    for (const kind of ['email', 'unknown']) {
+      expect((await routes.create({ ...creation, kind })).status).toBe(400);
+    }
+    expect(await rows(owner.tenant)).toHaveLength(0);
+    const conversationId = await storeRow(owner, { kind: 'email' });
+    expect(await responseData(await routes.detail(conversationId))).toMatchObject({
+      conversation: { kind: 'email', kindRegistered: false, canPost: false }, messages: [],
+    });
+    expect((await routes.post(conversationId, messageInput())).status).toBe(400);
+  });
+
+  it('enforces ticket scope, read and update permissions, and live-seat audience eligibility', async () => {
+    const tenant = await createTenant();
+    const clientId = await createClient(tenant);
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const tech = await createUser(tenant);
+    const routes = await routesFor(owner.ownerId, await apiKey(tech));
+    const createShared = { name: 'Shared', audience: 'shared_it', creationOperationId: randomUUID() };
+    expect((await routes.create(createShared)).status).toBe(403);
+
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const otherSeat = await makeSeat(tenant, await createClient(tenant), boardId);
+    const shared = await responseData(await routes.create(createShared), 201);
+    const secret = await responseData(await routes.create({ name: 'Private', creationOperationId: randomUUID() }), 201);
+    await responseData(await routes.post(secret.conversationId, messageInput('Private content')), 201);
+
+    const seatRoutes = await routesFor(owner.ownerId, await apiKey(seat, 'mobile_session'));
+    expect(await responseData(await seatRoutes.list())).toMatchObject([{ conversationId: shared.conversationId }]);
+    expect((await seatRoutes.detail(secret.conversationId)).status).toBe(404);
+    expect((await seatRoutes.post(secret.conversationId, messageInput())).status).toBe(404);
+    await responseData(await seatRoutes.post(shared.conversationId, messageInput('Seat message')), 201);
+
+    const readOnly = await routesFor(owner.ownerId, await apiKey(await createUser(tenant, ['read'])));
+    expect(await responseData(await readOnly.detail(secret.conversationId))).toMatchObject({
+      conversation: { canPost: false }, messages: [{ note: 'Private content' }],
+    });
+    expect((await readOnly.post(secret.conversationId, messageInput())).status).toBe(403);
+    expect((await readOnly.create({ name: 'Denied', creationOperationId: randomUUID() })).status).toBe(403);
+
+    for (const deniedKey of [
+      await apiKey(await createUser(tenant, [])),
+      await apiKey(otherSeat, 'mobile_session'),
+      await apiKey((await world()).tech),
+    ]) {
+      const deniedRoutes = await routesFor(owner.ownerId, deniedKey);
+      expect(await responseData(await deniedRoutes.list())).toEqual([]);
+      const detail = await deniedRoutes.detail(secret.conversationId);
+      expect(detail.status).toBe(404);
+      expect(await detail.json()).toEqual(notFound);
+      expect((await deniedRoutes.post(secret.conversationId, messageInput())).status).toBe(404);
+    }
   });
 });
