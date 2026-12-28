@@ -20,6 +20,7 @@ import { buildCippConnectionView } from './entraConsoleModel';
 import { ConnectionMethodChooser, type EntraConnectionMethod } from './ConnectionMethodChooser';
 import { EntraDirectConsentDialog } from './EntraDirectConsentDialog';
 import { normalizeEntraFieldSyncConfig } from './fieldSyncModel';
+import { EntraDiagnosticsDialog } from './EntraDiagnosticsDialog';
 import { PilotSyncControl } from './PilotSyncControl';
 import { PreConsentDisclosure } from './PreConsentDisclosure';
 import { MicrosoftAppRegistrationPicker } from './MicrosoftAppRegistrationPicker';
@@ -39,6 +40,11 @@ interface EntraSetupWizardProps {
   cippAvailable: boolean;
   onStatusChanged: () => void | Promise<void>;
 }
+
+const DIAGNOSTICS_DESTINATIONS: ReadonlyMap<string, EntraSetupStepId> = new Map([
+  ['connection', 'connect'],
+  ['clients', 'map'],
+]);
 
 const STEP_TITLE_KEYS: Record<EntraSetupStepId, string> = {
   connect: 'integrations.entra.setup.steps.connect.title',
@@ -73,6 +79,7 @@ export function EntraSetupWizard({
   onStatusChanged,
 }: EntraSetupWizardProps): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
+  const { t: tAdmin } = useTranslation('msp/admin');
   const [directProfile, setDirectProfile] = React.useState<{ id: string; name: string } | null>();
 
   const [method, setMethod] = React.useState<EntraConnectionMethod | null>(null);
@@ -80,6 +87,9 @@ export function EntraSetupWizard({
   const [cippDialogOpen, setCippDialogOpen] = React.useState(false);
   const [connectBusy, setConnectBusy] = React.useState(false);
   const [connectError, setConnectError] = React.useState<string | null>(null);
+
+  const [diagnosticsOpen, setDiagnosticsOpen] = React.useState(false);
+  const openDiagnostics = () => setDiagnosticsOpen(true);
 
   const [disconnectOpen, setDisconnectOpen] = React.useState(false);
   const [disconnectBusy, setDisconnectBusy] = React.useState(false);
@@ -128,6 +138,19 @@ export function EntraSetupWizard({
     ? steps.find((step) => step.id === revisiting && step.state === 'complete')
     : undefined;
   const current = revisited ?? furthest;
+
+  // Status is returned only after the server's Entra read gate succeeds.
+  const canRunDiagnostics = Boolean(status?.connectionType);
+  const diagnosticsDestinations = [...DIAGNOSTICS_DESTINATIONS]
+    .filter(([, stepId]) => steps.some((step) => step.id === stepId && step.state !== 'locked'))
+    .map(([tab]) => tab);
+
+  const navigateFromDiagnostics = (tab: string) => {
+    const destination = DIAGNOSTICS_DESTINATIONS.get(tab);
+    if (!destination || !diagnosticsDestinations.includes(tab)) return;
+    setRevisiting(destination === furthest.id ? null : destination);
+    setDiagnosticsOpen(false);
+  };
 
   // A step that stops being complete (a disconnect, say) must not strand the
   // operator on a card the ladder no longer offers.
@@ -274,6 +297,7 @@ export function EntraSetupWizard({
     // only then offer the rest.
     return (
       <PilotSyncControl
+        onRunDiagnostics={canRunDiagnostics ? openDiagnostics : undefined}
         onPilotStarted={onStatusChanged}
         approvedMappingCount={approvedMappingCount}
         fieldSyncConfig={fieldSyncConfig}
@@ -365,9 +389,30 @@ export function EntraSetupWizard({
             </div>
             <CardDescription>{t(STEP_DESCRIPTION_KEYS[current.id])}</CardDescription>
           </CardHeader>
-          <CardContent>{renderStepAction(current.id)}</CardContent>
+          <CardContent className="space-y-4">
+            {canRunDiagnostics && (
+              <Button
+                id={`entra-setup-run-diagnostics-${current.id}`}
+                type="button"
+                variant="outline"
+                onClick={openDiagnostics}
+              >
+                {tAdmin('integrations.entra.diagnostics.run')}
+              </Button>
+            )}
+            {renderStepAction(current.id)}
+          </CardContent>
         </Card>
       </div>
+
+      {canRunDiagnostics && (
+        <EntraDiagnosticsDialog
+          isOpen={diagnosticsOpen}
+          onClose={() => setDiagnosticsOpen(false)}
+          onNavigate={navigateFromDiagnostics}
+          navigationDestinations={diagnosticsDestinations}
+        />
+      )}
 
       <EntraDirectConsentDialog
         open={directConsentOpen}
