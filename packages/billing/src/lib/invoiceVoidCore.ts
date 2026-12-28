@@ -73,6 +73,17 @@ const CREDIT_NOTE_CREDIT_BLOCKER: LocalVoidBlocker = {
   messageKey: `${VOID_KEY_PREFIX}.creditNoteCreditApplied`,
 };
 
+export async function hasConsumedRefundCorrection(knex: Knex, tenant: string, invoice: VoidableInvoiceRow) {
+  const invoiceId = invoice.invoice_id;
+  const query = tenantDb(knex, tenant).table('transactions').where({ type: 'price_adjustment' });
+  if (isCreditNoteInvoice(invoice)) {
+    query.whereRaw("metadata->>'algapay_consumed_credit_note_id' = ?", [invoiceId]);
+  } else {
+    query.where({ invoice_id: invoiceId }).whereRaw("metadata->>'algapay_consumed_credit_note_id' IS NOT NULL");
+  }
+  return Boolean(await query.first('transaction_id'));
+}
+
 function labelForSource(source: PaymentSourceDescriptor): string {
   if (source.source === 'quickbooks' || source.source === 'xero' || source.source === 'algapay') {
     const provider = providerLabelForSource(source.source);
@@ -162,6 +173,10 @@ export async function findLocalVoidBlocker(
     return buildPaymentsBlocker(await describeInvoicePaymentSources(knex, tenant, invoiceId));
   }
 
+  if (await hasConsumedRefundCorrection(knex, tenant, invoice)) {
+    return CREDIT_NOTE_CREDIT_BLOCKER;
+  }
+
   if (isCreditNoteInvoice(invoice)) {
     const creditIssuanceTxns = await tenantDb(knex, tenant).table('transactions')
       .where({ invoice_id: invoiceId })
@@ -227,6 +242,10 @@ export async function voidInvoiceLocally(
   const algapayBlocker = await findAlgaPayVoidBlocker(trx, tenant, invoiceId, { forUpdate: true });
   if (algapayBlocker) {
     return { ok: false, error: algapayBlocker.message, code: algapayBlocker.code };
+  }
+
+  if (await hasConsumedRefundCorrection(trx, tenant, invoice)) {
+    return { ok: false, error: CREDIT_NOTE_CREDIT_BLOCKER.message, code: CREDIT_NOTE_CREDIT_BLOCKER.code };
   }
 
   // Hour blocks minted by this invoice: pending ones release, unused active
