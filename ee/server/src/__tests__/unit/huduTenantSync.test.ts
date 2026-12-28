@@ -13,6 +13,7 @@ const CLIENT_B = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
 
 const createTenantKnexMock = vi.fn();
 const getHuduCompanyMappingRowsMock = vi.fn();
+const resolveHuduCredentialsMock = vi.fn();
 const importUnmatchedCoreMock = vi.fn();
 const syncCoreMock = vi.fn();
 const setSyncRunStateMock = vi.fn();
@@ -49,6 +50,10 @@ const knexMock = vi.fn((_table: string) => {
 });
 
 vi.mock('server/src/lib/db', () => ({ createTenantKnex: createTenantKnexMock }));
+vi.mock('@ee/lib/integrations/hudu/secrets', async (importOriginal) => ({
+  ...((await importOriginal()) as typeof import('@ee/lib/integrations/hudu/secrets')),
+  resolveHuduCredentials: resolveHuduCredentialsMock,
+}));
 vi.mock('@ee/lib/integrations/hudu/companyMapping', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   getHuduCompanyMappingRows: getHuduCompanyMappingRowsMock,
@@ -81,6 +86,7 @@ async function loadTenantSync() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resolveHuduCredentialsMock.mockResolvedValue({ baseUrl: 'https://hudu.example.test', apiKey: 'fixture-key' });
   internalUsers = [{ user_id: 'audit-user' }];
   anyUsers = [{ user_id: 'audit-user' }];
   createTenantKnexMock.mockResolvedValue({ knex: knexMock, tenant: TENANT });
@@ -125,6 +131,22 @@ beforeEach(() => {
 });
 
 describe('runHuduTenantSync', () => {
+  it('records a credential failure before loading mappings or phase settings', async () => {
+    const { HuduCredentialsError } = await import('@ee/lib/integrations/hudu/secrets');
+    const { runHuduTenantSync } = await loadTenantSync();
+    const error = new HuduCredentialsError('Reconnect Hudu with the instance URL and a new API key.');
+    resolveHuduCredentialsMock.mockRejectedValueOnce(error);
+
+    await expect(runHuduTenantSync(TENANT, { importNew: true })).rejects.toBe(error);
+    expect(resolveHuduCredentialsMock).toHaveBeenCalledWith(TENANT, knexMock);
+    expect(getHuduCompanyMappingRowsMock).not.toHaveBeenCalled();
+    expect(resolveContactConfigMock).not.toHaveBeenCalled();
+    expect(resolveKbConfigMock).not.toHaveBeenCalled();
+    expect(setSyncRunStateMock).toHaveBeenCalledExactlyOnceWith(knexMock, TENANT, {
+      status: 'error', error: error.message,
+    });
+  });
+
   it('imports + syncs every mapped client and accumulates the summary', async () => {
     const { runHuduTenantSync } = await loadTenantSync();
 

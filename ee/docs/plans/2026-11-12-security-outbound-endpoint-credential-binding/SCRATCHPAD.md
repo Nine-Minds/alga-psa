@@ -175,3 +175,14 @@ The Hudu migration and persistence suites selected by `hudu-` ran serially again
 | Whitespace, plan and scope | `git diff --check` passed. All five plan files, 16 feature flags and 22 test flags verified. |
 | Core and shared policy suites | 136 core networking and secret-provider cases and 67 shared policy cases passed. |
 | Full offline EE production build | Exit 0. Webpack compiled in 26.9 minutes, generated all 78 static pages, completed trace collection, and emitted the Hudu API and integrations settings routes. |
+
+## Hudu tenant-sync review follow-up
+
+The two migrated-schema variants failed at `2571f8314c`. With instance B published and the database update rejected, tenant sync resolved a summary for both a mapped and an unmapped tenant.
+
+The tenant sync entry point now uses the same committed credential resolver as the Hudu client before loading mappings, phase settings, or the audit actor. A binding mismatch records `sync_status=error` and the reconnect message, then rejects the run so manual actions and the scheduled job report failure. The previous `last_full_sync_at`, `last_synced_at`, and run summary are preserved. Both database variants assert zero outbound requests and a successful sync after reconnect. The mapped variant retains the cache, mapping, and rotation coverage.
+
+- Migrated PostgreSQL outbound lifecycle had 12 passing cases. The focused tenant sync and action suites had 25 passing cases.
+- The EE regression selector had 1,018 passing cases in 61 files. Both ordinary transport skips passed in the 18-case isolated run. EE TypeScript and whitespace checks passed.
+- The application remained stopped under the source hold. The previous full offline build is pinned to `e52ff52b790b`. This follow-up verified the sync change through the suites and typecheck above.
+- The guide at `http://100.89.126.10:4174/index.html` links to `hudu-sync-verification.txt` and retains the earlier repair packet. For live review, repeat the rejected B update with and without mappings, observe the persisted sync error and previous successful timestamps, then reconnect and sync again.

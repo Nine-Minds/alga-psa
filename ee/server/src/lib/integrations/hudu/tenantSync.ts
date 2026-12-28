@@ -17,6 +17,7 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex } from 'server/src/lib/db';
 import type { Knex } from 'knex';
 import { getHuduIntegration, setHuduSyncRunState } from './huduIntegrationRepository';
+import { HuduCredentialsError, resolveHuduCredentials } from './secrets';
 
 export { listHuduAutoSyncTenants } from './huduIntegrationRepository';
 import { getHuduCompanyMappingRows } from './companyMapping';
@@ -220,6 +221,17 @@ export async function runHuduTenantSync(
   const startedAt = new Date().toISOString();
   const summary = emptySummary(options.importNew, startedAt);
   const { knex } = await createTenantKnex(tenant);
+
+  try {
+    await resolveHuduCredentials(tenant, knex);
+  } catch (error) {
+    const failure = error instanceof HuduCredentialsError
+      ? error
+      : new Error('Unable to verify the Hudu connection. Please try again.');
+    // No phase ran. Preserve the previous sync summary and timestamps.
+    await setHuduSyncRunState(knex, tenant, { status: 'error', error: failure.message });
+    throw failure;
+  }
 
   const assetsPhase = phaseEnabled(options, 'assets');
   // Only a phase-scoped run has anything to carry forward.
