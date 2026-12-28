@@ -982,7 +982,7 @@ const STEPS: Record<StepName, StepFn> = {
         } as never,
       }),
     );
-    if (reply.outcome !== 'replied') {
+    if (reply.outcome !== 'replied' || reply.ticketId !== fixture.inboundTicketId) {
       throw new Error(`hot-path scenario: inbound reply was not threaded: ${JSON.stringify(reply)}`);
     }
   },

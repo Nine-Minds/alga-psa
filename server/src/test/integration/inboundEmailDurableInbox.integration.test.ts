@@ -460,13 +460,14 @@ describeDb('Inbound email durable inbox (integration)', () => {
   });
 
   const renderedMarkers = [
-    { marker: 'inline formatting', html: '[ALGA-REPLY-TOKEN <span>tc1</span>:abcdefgh1234]' },
-    { marker: 'named colon', html: '[ALGA-REPLY-TOKEN tc1&colon;abcdefgh1234]' },
+    '[ALGA-REPLY-TOKEN <span>tc1</span>:abcdefgh1234]',
+    '[ALGA-REPLY-TOKEN tc1&colon;abcdefgh1234]',
+    '<html data-alga-reply-token="tc1&colon;abcdefgh1234"><body>Reply</body></html>',
+    '<html><head data-alga-reply-token="tc1&#x3a;abcdefgh1234"></head><body>Reply</body></html>',
+    '<html><body data-alga-reply-token="tc1&#58;abcdefgh1234">Reply</body></html>',
   ];
-  const inboundPaths = ['unified', 'durable'] as const;
-  const conversationCases = inboundPaths.flatMap((path) => renderedMarkers.map((marker) => ({ path, ...marker })));
 
-  it.each(conversationCases)('holds conversation evidence through the $path inbound path ($marker)', async ({ path, marker, html }) => {
+  it.each(['unified', 'durable'] as const)('holds conversation evidence through the %s inbound path', async (path) => {
     const { parseStagedMimeIntoEmailDetails } = await import('@alga-psa/shared/services/email/inboundEmailSourceStager');
     const { processUnifiedInboundEmailQueueJob } = await vi.importActual<
       typeof import('@alga-psa/shared/services/email/unifiedInboundEmailQueueJobProcessor')
@@ -571,7 +572,6 @@ describeDb('Inbound email durable inbox (integration)', () => {
       const newMail = await deliver();
       createdTicketIds.push(newMail.ticketId);
       expect((await deliver({ inReplyTo: nativeId }, 'replied')).ticketId).toBe(ticketId);
-      expect((await deliver({ inReplyTo: nativeId, html: '<p>An <em>ordinary</em> reply.</p>' }, 'replied')).ticketId).toBe(ticketId);
       expect((await deliver({ inReplyTo: nativeId, html: '<div>&#1114112;</div>' }, 'replied')).ticketId).toBe(ticketId);
       // Old tickets have no source digest, so changed MIME with the same ID
       // can still hit native ticket dedupe. Check its query and admission paths.
@@ -609,9 +609,6 @@ describeDb('Inbound email durable inbox (integration)', () => {
         tenantTable('comments').where({ ticket_id: ticketId }).orderBy('comment_id').select('*'),
         tenantTable('comment_threads').where({ ticket_id: ticketId }).orderBy('thread_id').select('thread_id', 'reply_count'),
       ]);
-      const before = await nativeState();
-      message.mockClear();
-      const sourceWrites = storageProviderMock.upload.mock.calls.length;
       const hold = async (params: NonNullable<Parameters<typeof deliver>[0]>, reason = 'conversation_reply_unserved') => {
         const messageId = params.messageId ?? `s24-${randomUUID()}@example.com`;
         const outcome = await deliver({ ...params, messageId }, 'quarantined');
@@ -633,65 +630,89 @@ describeDb('Inbound email durable inbox (integration)', () => {
         expect(rows[0].reason).toBe(reason);
       };
 
-      expect(await tenantTable('email_providers').where({ id: providerId }).first('conversation_reply_accepted_at'))
-        .toEqual({ conversation_reply_accepted_at: null });
-      const quarantineBefore = await countRows('inbound_email_quarantine', { provider_id: providerId });
-      expect(quarantineBefore).toBe(0);
-      await hold({ html, inReplyTo: nativeId });
-      await hold({ text: `[ALGA-REPLY-TOKEN ${token}]` });
-      for (const html of [
-        '[ALGA-REPLY-TOKEN&nbsp;tc1:abcdefgh1234]',
-        '[ALGA-REPLY-TOKEN <span>tc1:abcdefgh1234</span>]',
-        '<!-- alga:reply-token: tc1:abcdefgh1234 -->',
-        '<div data-alga-reply-token=tc1:abcdefgh1234>Quoted message</div>',
-        '<div data-alga-reply-token="tc1&#58;abcdefgh1234"></div>',
-        '<div>&#1114112;</div>[ALGA-REPLY-TOKEN&nbsp;tc1:abcdefgh1234]',
-      ]) {
-        await hold({ html, inReplyTo: nativeId });
-      }
-      await hold({ html: '[ALGA-REPLY-TOKEN&nbsp;tc1:duplicate]', messageId: ordinaryMessageId });
-      await hold({ references: ['alga-tc1.fake@example.com'] });
-      await hold({
-        inReplyTo: nativeId,
-        references: ['alga-tc1.conflict@example.com'],
-        html: '<div>&#1114112;</div>',
-      });
-      await hold({ inReplyTo: namedId }, 'reply_to_named_conversation');
-
-      registerTicketConversationsParticipation();
-      vi.stubEnv('CAPABILITY_CACHE_TTL_MS', '0');
-      vi.stubEnv('FORCE_CAPABILITIES', '');
+      const mailboxRow = () => tenantTable('email_providers').where({ id: providerId });
+      const quarantineCount = (fields = {}) => countRows('inbound_email_quarantine', { ...fields, provider_id: providerId });
       const isTenantEligible = vi.fn(async () => false);
       const match = vi.fn(async () => ({ outcome: 'not_ours' } as const));
-      const unregister = registerTicketConversationInboundMatcher({ isTenantEligible, match });
-      cleanup.push(async () => unregister());
-      await hold({ html, inReplyTo: nativeId });
-      expect(isTenantEligible).toHaveBeenCalledOnce();
-      isTenantEligible.mockResolvedValue(true);
-      vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
-      await hold({ html, inReplyTo: nativeId });
-      expect(isTenantEligible).toHaveBeenCalledOnce();
-      expect(match).not.toHaveBeenCalled();
-      unregister();
 
-      expect(await tenantTable('email_providers').where({ id: providerId }).first('conversation_reply_accepted_at'))
-        .toEqual({ conversation_reply_accepted_at: null });
-      await tenantTable('email_providers').where({ id: providerId }).update({ conversation_reply_accepted_at: new Date() });
-      await hold({ references: ['external-reference@example.com'], messageId: ordinaryMessageId });
+      for (const gate of ['community', 'downgraded', 'kill-switch'] as const) {
+        const community = gate === 'community';
+        if (gate === 'downgraded') {
+          registerTicketConversationsParticipation();
+          vi.stubEnv('CAPABILITY_CACHE_TTL_MS', '0');
+          vi.stubEnv('FORCE_CAPABILITIES', '');
+          const unregister = registerTicketConversationInboundMatcher({ isTenantEligible, match });
+          cleanup.push(async () => unregister());
+        }
+        if (gate === 'kill-switch') {
+          isTenantEligible.mockResolvedValue(true);
+          vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+        }
+        isTenantEligible.mockClear();
+        expect(await mailboxRow().first('conversation_reply_accepted_at'))
+          .toEqual({ conversation_reply_accepted_at: null });
+        const ordinary = await deliver({ inReplyTo: nativeId, html: '<p>An <em>ordinary</em> reply.</p>' }, 'replied');
+        expect(ordinary.ticketId).toBe(ticketId);
+        expect(isTenantEligible).not.toHaveBeenCalled();
 
-      const after = await nativeState();
-      expect(after).toEqual(before);
-      const rows = await tenantTable('inbound_email_quarantine').where({ provider_id: providerId });
-      expect(rows).toHaveLength(14);
-      expect(rows.filter((row) => row.ticket_id === null && row.matched_by === null)).toHaveLength(13);
-      expect(message.mock.calls.map(([entry]) => entry.outcome)).toEqual(Array(15).fill('quarantined'));
-      expect(storageProviderMock.upload.mock.calls.length - sourceWrites).toBe(path === 'durable' ? 15 : 0);
-      console.info('S24 quarantine counts', {
-        path, marker,
-        tickets: [before[0], after[0]],
-        comments: [before[1], after[1]],
-        quarantine: [quarantineBefore, rows.length],
-      });
+        const before = await nativeState();
+        const quarantineBefore = await quarantineCount();
+        const unmatchedBefore = await quarantineCount({ ticket_id: null, matched_by: null });
+        message.mockClear();
+        const sourceWrites = storageProviderMock.upload.mock.calls.length;
+
+        await hold({ text: `[ALGA-REPLY-TOKEN ${token}]` });
+        await hold({ inReplyTo: 'alga-tc1.fake@example.com' });
+        await hold({ references: ['alga-tc1.fake@example.com'] });
+        for (const html of renderedMarkers) {
+          await hold({ html, inReplyTo: nativeId });
+        }
+        if (community) {
+          for (const html of [
+            '[ALGA-REPLY-TOKEN&nbsp;tc1:abcdefgh1234]',
+            '[ALGA-REPLY-TOKEN <span>tc1:abcdefgh1234</span>]',
+            '<!-- alga:reply-token: tc1:abcdefgh1234 -->',
+            '<div data-alga-reply-token=tc1:abcdefgh1234>Quoted message</div>',
+            '<div data-alga-reply-token="tc1&#58;abcdefgh1234"></div>',
+            '<div>&#1114112;</div>[ALGA-REPLY-TOKEN&nbsp;tc1:abcdefgh1234]',
+          ]) {
+            await hold({ html, inReplyTo: nativeId });
+          }
+          await hold({ html: '[ALGA-REPLY-TOKEN&nbsp;tc1:duplicate]', messageId: ordinaryMessageId });
+          await hold({
+            inReplyTo: nativeId,
+            references: ['alga-tc1.conflict@example.com'],
+            html: '<div>&#1114112;</div>',
+          });
+          await hold({ inReplyTo: namedId }, 'reply_to_named_conversation');
+        }
+
+        await mailboxRow().update({ conversation_reply_accepted_at: new Date() });
+        await hold({ inReplyTo: nativeId });
+        if (community) {
+          // The same message ID reuses the quarantine row even when the
+          // stamp is the only evidence on the ticket dedupe path.
+          await hold({ references: ['external-reference@example.com'], messageId: ordinaryMessageId });
+        }
+        await mailboxRow().update({ conversation_reply_accepted_at: null });
+
+        const after = await nativeState();
+        expect(after).toEqual(before);
+        const quarantineAfter = await quarantineCount();
+        expect(quarantineAfter - quarantineBefore).toBe(community ? 18 : 9);
+        expect(await quarantineCount({ ticket_id: null, matched_by: null }) - unmatchedBefore).toBe(community ? 17 : 9);
+        const heldDeliveries = community ? 19 : 9;
+        expect(message.mock.calls.map(([entry]) => entry.outcome)).toEqual(Array(heldDeliveries).fill('quarantined'));
+        expect(storageProviderMock.upload.mock.calls.length - sourceWrites).toBe(path === 'durable' ? heldDeliveries : 0);
+        expect(isTenantEligible).toHaveBeenCalledTimes(gate === 'downgraded' ? 9 : 0);
+        expect(match).not.toHaveBeenCalled();
+        console.info('S24 quarantine counts', {
+          path, gate,
+          tickets: [before[0], after[0]],
+          comments: [before[1], after[1]],
+          quarantine: [quarantineBefore, quarantineAfter],
+        });
+      }
     } finally {
       resetInboundEmailMetricsSinkForTests();
       restoreCapability();

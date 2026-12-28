@@ -66,6 +66,9 @@ describe('conversation inbound admission', () => {
     ['standalone inline token', '<p><strong>tc</strong><em>1</em>&colon;abcdefgh1234</p>'],
     ['hidden comment', '<!-- alga:reply-token: tc1:abcdefgh1234 -->'],
     ['encoded unquoted attribute', '<div data-alga-reply-token=tc1&colon;abcdefgh1234></div>'],
+    ['encoded HTML attribute', '<html data-alga-reply-token="tc1&colon;abcdefgh1234"><body>Reply</body></html>'],
+    ['encoded head attribute', '<html><head data-alga-reply-token="tc1&#x3a;abcdefgh1234"></head><body>Reply</body></html>'],
+    ['encoded body attribute', '<html><body data-alga-reply-token="tc1&#58;abcdefgh1234">Reply</body></html>'],
   ])('holds multipart mail with %s', async (_name, html) => {
     expect(await admitTicketConversationInbound(multipartReply(html))).toEqual(held);
   });
@@ -76,6 +79,10 @@ describe('conversation inbound admission', () => {
     '<div>[ALGA-REPLY-TOKEN tc1<br>:example]</div>',
     '<table><tr><td>[ALGA-REPLY-TOKEN tc1</td><td>:example]</td></tr></table>',
     '<p>tc1&amp;colon;example</p>',
+    '<p>data-alga-reply-token="tc1&colon;example"</p>',
+    '<html><body other-data-alga-reply-token="tc1&colon;example">Reply</body></html>',
+    '<!-- <html data-alga-reply-token="tc1&colon;example"> -->',
+    '<html data-alga-reply-token="tc1&amp;colon;example"><body>Reply</body></html>',
   ])('keeps ordinary HTML whitespace and boundaries (%s)', async (html) => {
     expect(await admitTicketConversationInbound(multipartReply(html))).toEqual(notOurs);
   });

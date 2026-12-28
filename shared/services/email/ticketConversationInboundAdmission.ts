@@ -51,8 +51,11 @@ function hasConversationReference(value?: string): boolean {
 
 // Look at all token markers, including ones displaced by the parser's single
 // selected token or containing characters its native token grammar rejects.
-const conversationTokenMarker = /(?:\[ALGA-REPLY-TOKEN[\s>]+|ALGA-REPLY-TOKEN:\s*|data-alga-reply-token\s*=\s*(?:["']\s*)?|<!--\s*alga:reply-token:\s*)tc1:/i;
+const conversationTokenMarker = /(?:\[ALGA-REPLY-TOKEN[\s>]+|ALGA-REPLY-TOKEN:\s*|<!--\s*alga:reply-token:\s*)tc1:/i;
+const rawConversationTokenAttribute = /data-alga-reply-token\s*=\s*(?:["']\s*)?tc1:/i;
 const standaloneConversationToken = /^[\t ]*(?:>[\t ]*)*tc1:\S*[\t ]*$/im;
+const documentLevelTag = /<(?:html|head|body)(?=[\t\n\f\r />])/i;
+const htmlTokenAttribute = /data-alga-reply-token\s*=/i;
 
 const htmlTextBoundaries = [
   'address', 'article', 'aside', 'blockquote', 'br', 'caption', 'dd', 'details', 'div', 'dl', 'dt',
@@ -64,25 +67,29 @@ const htmlTextBoundaries = [
 async function hasHtmlConversationToken(html: string | undefined): Promise<boolean> {
   if (!html) return false;
   // Preserve raw evidence, including hidden token comments.
-  if (conversationTokenMarker.test(html)) return true;
+  if (conversationTokenMarker.test(html) || rawConversationTokenAttribute.test(html)) return true;
 
-  // The HTML parser decodes named and numeric references in text and attributes.
   const { JSDOM } = await import('jsdom');
-  const fragment = JSDOM.fragment(html);
-  for (const element of fragment.querySelectorAll('[data-alga-reply-token]')) {
+  // Fragment parsing drops document-level tags and their attributes. Use the
+  // document parser when those tags could carry a token.
+  const document = html.includes('&') && documentLevelTag.test(html) && htmlTokenAttribute.test(html)
+    ? new JSDOM(html).window.document
+    : undefined;
+  const root = document ?? JSDOM.fragment(html);
+  for (const element of root.querySelectorAll('[data-alga-reply-token]')) {
     if (isTicketConversationReplyToken(element.getAttribute('data-alga-reply-token') ?? undefined)) return true;
   }
 
   // Leave inline formatting contiguous, while separating blocks, table cells,
   // line breaks and non-text elements that would otherwise join unrelated text.
-  for (const element of fragment.querySelectorAll('script, style, template, img, input, iframe, audio, video')) {
+  for (const element of root.querySelectorAll('script, style, template, img, input, iframe, audio, video')) {
     element.replaceWith(' ');
   }
-  for (const element of fragment.querySelectorAll(htmlTextBoundaries)) {
+  for (const element of root.querySelectorAll(htmlTextBoundaries)) {
     element.before('\n');
     element.after('\n');
   }
-  const visibleText = (fragment.textContent ?? '').replace(/\u00a0/g, ' ');
+  const visibleText = ((document?.documentElement ?? root).textContent ?? '').replace(/\u00a0/g, ' ');
   return conversationTokenMarker.test(visibleText) || standaloneConversationToken.test(visibleText);
 }
 
@@ -92,6 +99,7 @@ export async function admitTicketConversationInbound(input: AdmissionInput): Pro
   const hasEvidence = mailbox.conversationReplyAcceptedAt != null
     || isTicketConversationReplyToken(replyToken)
     || conversationTokenMarker.test(text)
+    || rawConversationTokenAttribute.test(text)
     || standaloneConversationToken.test(text)
     || hasConversationReference(emailData.inReplyTo)
     || emailData.references?.some(hasConversationReference)
