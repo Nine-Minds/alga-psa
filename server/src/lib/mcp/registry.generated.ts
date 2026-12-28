@@ -13310,6 +13310,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "null"
                 ]
               },
+              "default_contact_group_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "The contact group new tickets of this client are shared with, or null. Read-only here: set it with is_client_default on the contact group."
+              },
               "account_manager_id": {
                 "type": [
                   "string",
@@ -13803,6 +13811,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ]
             },
+            "default_contact_group_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "The contact group new tickets of this client are shared with, or null. Read-only here: set it with is_client_default on the contact group."
+            },
             "account_manager_id": {
               "type": [
                 "string",
@@ -14121,6 +14137,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "string",
                 "null"
               ]
+            },
+            "default_contact_group_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "The contact group new tickets of this client are shared with, or null. Read-only here: set it with is_client_default on the contact group."
             },
             "account_manager_id": {
               "type": [
@@ -14569,6 +14593,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "string",
                 "null"
               ]
+            },
+            "default_contact_group_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "The contact group new tickets of this client are shared with, or null. Read-only here: set it with is_client_default on the contact group."
             },
             "account_manager_id": {
               "type": [
@@ -17914,6 +17946,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           ],
           "description": "Whose service requests the members see in the client portal. contact (the default for a new group): their own and those of their direct and indirect reports. group: also those of the other members of this group. client: every service request of the client. Stored and applied whether or not the group limits portal visibility."
         },
+        "is_client_default": {
+          "type": "boolean",
+          "description": "true makes this the group new tickets of the client are shared with when nobody names one; the client's previous default stops being it. false clears it if this group is the default. Existing tickets do not change."
+        },
         "board_ids": {
           "type": "array",
           "items": {
@@ -18091,6 +18127,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           ],
           "description": "Whose service requests the members see in the client portal. contact (the default for a new group): their own and those of their direct and indirect reports. group: also those of the other members of this group. client: every service request of the client. Stored and applied whether or not the group limits portal visibility."
         },
+        "is_client_default": {
+          "type": "boolean",
+          "description": "true makes this the group new tickets of the client are shared with when nobody names one; the client's previous default stops being it. false clears it if this group is the default. Existing tickets do not change."
+        },
         "board_ids": {
           "type": "array",
           "items": {
@@ -18125,7 +18165,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients/{id}/contact-groups/{groupId}",
     "displayName": "Delete a contact group",
     "summary": "Delete a contact group",
-    "description": "Deletes a contact group. A group with members, on tickets, or named by a service request audience is refused with 409 and what the delete would touch unless force=true; then members leave the group, and the tickets and the audience drop it. Members of a deleted limiting group can see more in the client portal, except for service requests: they no longer see those the group shared.",
+    "description": "Deletes a contact group. A group with members, on tickets, named by a service request audience, or set as the client's default is refused with 409 and what the delete would touch unless force=true; then members leave the group, and the tickets and the audience drop it. Members of a deleted limiting group can see more in the client portal, except for service requests: they no longer see those the group shared.",
     "tags": [
       "Contact Groups"
     ],
@@ -40584,6 +40624,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "client_portal_visible": {
           "type": "boolean"
         },
+        "use_client_default_contact_group": {
+          "type": "boolean",
+          "description": "Whether new tickets on this board are shared with their client's default contact group. A group named on the ticket always applies. Defaults to true."
+        },
         "default_assigned_team_id": {
           "type": [
             "string",
@@ -53299,7 +53343,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "string",
           "format": "uuid",
           "nullable": true,
-          "description": "A contact group of the ticket's client, shared with in addition to the requester (contact_name_id). Call GET /api/v1/clients/{id}/contact-groups to list the groups of the chosen client. A group of another client is refused with HTTP 400."
+          "description": "A contact group of the ticket's client, shared with in addition to the requester (contact_name_id). Call GET /api/v1/clients/{id}/contact-groups to list the groups of the chosen client. A group of another client is refused with HTTP 400. Left out, the ticket takes the client's default group (is_client_default) when the board shares with it; send null for no group."
         },
         "location_id": {
           "type": "string",
@@ -53499,7 +53543,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/from-asset",
     "displayName": "Create ticket from asset",
     "summary": "Create ticket from asset",
-    "description": "Creates ticket from asset context via ApiTicketController.createFromAsset().",
+    "description": "Creates ticket from asset context via ApiTicketController.createFromAsset(). The ticket takes the client’s default contact group when the board shares with it.",
     "tags": [
       "Work Management v1"
     ],

@@ -177,6 +177,7 @@ export const clientResponseSchema = z.object({
   invoice_template_id: uuidSchema.nullable(),
   billing_contact_id: uuidSchema.nullable(),
   billing_email: z.string().nullable(),
+  default_contact_group_id: uuidSchema.nullable().optional().describe('The contact group new tickets of this client are shared with, or null. Read-only here: set it with is_client_default on the contact group.'),
   account_manager_id: uuidSchema.nullable(),
   account_manager_full_name: z.string().nullable().optional(),
   client_since: z.string().nullable().optional(),
