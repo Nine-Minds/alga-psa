@@ -29,6 +29,7 @@ export class ApiProductController extends ApiBaseController {
     super(productCatalogService, {
       // Use the existing 'service' RBAC resource (products are a catalog subset).
       resource: 'service',
+      selectResponseFields: true,
       createSchema: createProductSchema,
       updateSchema: updateProductSchema,
       querySchema: productListQuerySchema,

@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { countLiveCoManagedSeatArrangementsForClient, countLiveCoManagedWorkspacesForClient } from '@alga-psa/core/config/deletion';
 import { tenantDb, admitOperationalWrite } from '@alga-psa/db';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
+import { moveInvoiceCopyRecipientsForClientMerge } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
 import {
@@ -621,8 +622,8 @@ async function readContracts(
 /**
  * Group names are unique per client, so a group moving onto the target can
  * collide with one already there. Colliding groups are renamed rather than
- * dropped: a moved contact still points at its group, and deleting it would
- * make `getClientContactVisibilityContext` throw for that contact.
+ * dropped: the members move with it, and a membership names the group and the
+ * contact but no client, so it holds after both have moved without a write.
  */
 function planVisibilityGroupRenames(
   sourceGroups: Array<{ group_id: string; name: string }>,
@@ -1264,6 +1265,12 @@ export async function executeClientMerge(
       .merge(['is_manager', 'can_view_profile_tickets']);
   }
   counts['profile contact'] = assignments.length;
+
+  counts['invoice copy recipient'] = await moveInvoiceCopyRecipientsForClientMerge(trx, tenant, {
+    sourceClientId: source.clientId,
+    targetClientId: target.clientId,
+    movedProfileIds,
+  });
 
   // --- 8. Portal billing-segment grants ----------------------------------
   counts['portal grant'] = await pinPortalGrants(

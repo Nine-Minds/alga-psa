@@ -88,7 +88,7 @@ export default function ProjectHoursView() {
 
   const emptyText = t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' });
   const noEstimateText = t('reportsPage.empty.noEstimate', { defaultValue: 'n/a — no estimate set' });
-  const printTitle = t('reportsPage.reportCatalog.projectHours.title', { defaultValue: 'Project Hours vs Estimates' });
+  const printTitle = t('reportsPage.reportCatalog.projectHours.title', { defaultValue: 'Project hours vs estimates' });
   const printSubtitle = t('reportsPage.dateRange.allActiveProjects', { defaultValue: 'All active projects, life-to-date' });
 
   const summaryMetrics = [
@@ -284,7 +284,7 @@ export function buildCsv(report: ProjectHoursReport, t: TranslateFn): CsvDocumen
     filename: csvFilename(['project-hours-vs-estimates']),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.projectHours.title', { defaultValue: 'Project Hours vs Estimates' }),
+        title: t('reportsPage.reportCatalog.projectHours.title', { defaultValue: 'Project hours vs estimates' }),
         headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
         rows: [
           [t('reportsPage.metrics.activeProjects', { defaultValue: 'Active projects' }), report.summary.projects],

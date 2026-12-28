@@ -30,6 +30,9 @@ vi.mock('@alga-psa/users/actions/user-actions/userInvitationActions', () => ({
 // Unmocked, this hits the real withAuth-wrapped action: a leaked promise that
 // can settle after the test file's jsdom environment is gone, surfacing as a
 // "window is not defined" unhandled rejection in a later, unrelated file.
+vi.mock('@alga-psa/client-portal/actions/client-portal-actions/clientPortalFeatureSettingsActions', () => ({
+  getClientPortalFeatureSettings: vi.fn(async () => ({ invitationValidityDays: 7 })), updateClientPortalFeatureSettings: vi.fn(),
+}));
 vi.mock('@alga-psa/users/actions/user-actions/userInvitationSettingsActions', () => ({
   getUserInvitationSettings: vi.fn(async () => ({ invitationValidityDays: 7 })),
   updateUserInvitationSettings: vi.fn(),

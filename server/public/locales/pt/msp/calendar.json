@@ -178,7 +178,7 @@
         },
         "fields": {
           "providerName": "Nome do provedor *",
-          "providerNamePlaceholder": "por exemplo, Meu Google Agenda",
+          "providerNamePlaceholder": "por exemplo, meu Google Agenda",
           "calendarId": "ID do calendário *",
           "calendarIdPlaceholder": "primário",
           "calendarIdHint": "Geralmente \"primário\" para o seu calendário principal",
@@ -213,7 +213,7 @@
         },
         "fields": {
           "providerName": "Nome do provedor *",
-          "providerNamePlaceholder": "por exemplo, Meu calendário do Outlook",
+          "providerNamePlaceholder": "por exemplo, meu calendário do Outlook",
           "calendarId": "ID do calendário *",
           "calendarIdPlaceholder": "calendário",
           "calendarIdHint": "Normalmente \"calendário\" para o seu calendário principal",

@@ -61,7 +61,7 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
   const emptyText = t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' });
   const openByAssignee = report.openByAssignee.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
   const closedByAssignee = report.closedByAssignee.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
-  const printTitle = t('reportsPage.reportCatalog.teamPerformance.title', { defaultValue: 'Team Performance' });
+  const printTitle = t('reportsPage.reportCatalog.teamPerformance.title', { defaultValue: 'Team performance' });
   const printSubtitle = rangeSubtitle(report, t, formatDay);
 
   type ByAssigneeRow = (typeof report.byAssignee)[number];
@@ -162,7 +162,7 @@ export function buildCsv(report: TeamPerformanceReport, t: TranslateFn): CsvDocu
     filename: csvFilename(['team-performance', rangeFilenamePart(report)]),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.teamPerformance.title', { defaultValue: 'Team Performance' }),
+        title: t('reportsPage.reportCatalog.teamPerformance.title', { defaultValue: 'Team performance' }),
         headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
         rows: [
           [t('reportsPage.metrics.created', { defaultValue: 'Created' }), report.summary.createdTickets],

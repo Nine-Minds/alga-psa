@@ -172,7 +172,7 @@ export function LicensesList() {
         actions={canCreate ? (
           <Button id="licenses-create-button" onClick={openCreate}>
             <Plus className="mr-2 h-4 w-4" />
-            {t('licenses.actions.create', { defaultValue: 'Create License' })}
+            {t('licenses.actions.create', { defaultValue: 'Create license' })}
           </Button>
         ) : null}
       />

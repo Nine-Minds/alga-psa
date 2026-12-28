@@ -15,7 +15,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true })));
 const mockGetAssetCheckouts = vi.hoisted(() => vi.fn());
+const mockGetAssetTypes = vi.hoisted(() => vi.fn(async () => [
+  { slug: 'door_access', name: 'Door Access', is_builtin: false },
+]));
 
+vi.mock('../actions/assetTypeRegistryActions', () => ({ getAssetTypes: mockGetAssetTypes }));
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
   useFeatureFlag: (...args: unknown[]) => mockUseFeatureFlag(...args),
 }));
@@ -35,7 +39,8 @@ vi.mock('@alga-psa/ui', () => ({
   useContactDrawer: () => null,
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
-  const t = (key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? key);
+  const t = (key: string, options?: Record<string, unknown>) =>
+    String(options?.defaultValue ?? key).replace(/{{(\w+)}}/g, (_, name) => String(options?.[name]));
   const value = { t };
   return { useTranslation: () => value };
 });
@@ -83,14 +88,14 @@ function open(kind: string, id: string, name: string | null, clientId: string | 
   };
 }
 
-function renderDrawer() {
+function renderDrawer(drawerAsset = asset) {
   return render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
       <AssetDetailDrawerClient
         isOpen
         selectedAssetId={ASSET_ID}
         activeTab={'Overview' as any}
-        asset={asset}
+        asset={drawerAsset}
         onClose={vi.fn()}
         onTabChange={vi.fn()}
       />
@@ -98,12 +103,23 @@ function renderDrawer() {
   );
 }
 
-describe('AssetDetailDrawerClient holder row (asset-checkout flag)', () => {
+describe('AssetDetailDrawerClient', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUseFeatureFlag.mockReturnValue({ enabled: false, loading: false, error: null, resolved: true });
   });
   afterEach(cleanup);
+
+  it('preserves the registered custom type name in the overview header', async () => {
+    renderDrawer({ ...asset, asset_type: 'door_access' });
+    expect(await screen.findByText('Asset tag LAP-1 • Door Access')).toBeInTheDocument();
+  });
+
+  it('shows built-in types without requesting the registry', () => {
+    renderDrawer({ ...asset, asset_type: 'network_device' });
+    expect(screen.getByText('Asset tag LAP-1 • Network device')).toBeInTheDocument();
+    expect(mockGetAssetTypes).not.toHaveBeenCalled();
+  });
 
   it('flag off: shows "Assigned to" with the legacy contact name and never reads checkouts', () => {
     renderDrawer();

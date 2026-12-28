@@ -3,15 +3,15 @@
 import React, { useCallback, useRef, useState } from 'react';
 
 // Server UI components
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
+import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // EE server actions
 import { extFinalizeUpload, extAbortUpload, extUploadProxy, extGetUploadLimit } from '../../../lib/actions/extBundleActions';
@@ -37,12 +37,22 @@ type ApiError = {
   details?: unknown;
 };
 
-const formatBundleBytes = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-
 const DEFAULT_CONTENT_TYPE = 'application/octet-stream';
+
+/** Refusals the user can act on, in the user's language; the server's own message is English. */
+const REFUSAL_MESSAGE_KEYS: Record<string, string> = {
+  EXTENSION_VERSION_ALREADY_EXISTS: 'installer.errors.versionExists',
+  EXTENSION_ENTRY_UNASSIGNED: 'installer.errors.entryUnassigned',
+  EXTENSION_PUBLISHER_REQUIRED: 'installer.errors.publisherRequired',
+  EXTENSION_BUNDLE_NOT_AVAILABLE: 'installer.errors.packageMissing',
+  EXTENSION_BUNDLE_CHECK_FAILED: 'installer.errors.packageCheckFailed',
+};
 
 export default function InstallerPanel() {
   const { t } = useTranslation('msp/extensions');
+  const { formatNumber } = useFormatters();
+  const formatBundleBytes = (bytes: number) =>
+    `${formatNumber(bytes / (1024 * 1024), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
   // Core UI state (minimal)
   const [file, setFile] = useState<File | null>(null);
   const [installing, setInstalling] = useState(false);
@@ -61,6 +71,30 @@ export default function InstallerPanel() {
 
   // Legacy: only shown if extraction fails
   const [needsManifest, setNeedsManifest] = useState(false);
+
+  const refusalMessage = useCallback((code?: string, details?: unknown): string | undefined => {
+    const key = code ? REFUSAL_MESSAGE_KEYS[code] : undefined;
+    return key && t(key, { version: (details as { version?: string } | undefined)?.version ?? '' });
+  }, [t]);
+
+  /** Install a finalized version; false when it was refused or failed and the error is on screen. */
+  const installFinalized = useCallback(async (fin: FinalizeSuccess): Promise<boolean> => {
+    try {
+      const result = await installExtensionForCurrentTenantV2({
+        registryId: fin.extension.id,
+        version: fin.version.version,
+      });
+      if (result?.success) return true;
+      setError({ error: refusalMessage(result?.code) ?? t('installer.installCompleteError'), code: result?.code });
+    } catch (installErr: any) {
+      setError({
+        error: installErr?.message ?? t('installer.installCompleteError'),
+        code: installErr?.code,
+        details: installErr?.details,
+      });
+    }
+    return false;
+  }, [refusalMessage, t]);
 
   const handleManifestFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -166,7 +200,7 @@ export default function InstallerPanel() {
             setNeedsManifest(true);
           }
           setError({
-            error: message || (manifestIssue ? t('installer.manifestMissing') : t('installer.finalizeError')),
+            error: refusalMessage(code, details) || message || (manifestIssue ? t('installer.manifestMissing') : t('installer.finalizeError')),
             code,
             details,
           });
@@ -175,20 +209,7 @@ export default function InstallerPanel() {
         }
 
         const fin = finalizeResponse.data;
-        try {
-          const installResult = await installExtensionForCurrentTenantV2({
-            registryId: fin.extension.id,
-            version: fin.version.version,
-          });
-          if (!installResult?.success) {
-            throw new Error(t('installer.installCompleteError'));
-          }
-        } catch (installErr: any) {
-          setError({
-            error: installErr?.message ?? t('installer.installCompleteError'),
-            code: installErr?.code,
-            details: installErr?.details,
-          });
+        if (!(await installFinalized(fin))) {
           setInstalling(false);
           return;
         }
@@ -206,7 +227,7 @@ export default function InstallerPanel() {
       setError({ error: err?.message ?? t('installer.installUnexpected'), details: err });
       setInstalling(false);
     }
-  }, [file, manifestJson, t]);
+  }, [file, installFinalized, manifestJson, refusalMessage, t]);
 
   // Secondary finalize step if manifest is required
   const handleFinalizeWithManifest = useCallback(async () => {
@@ -235,7 +256,7 @@ export default function InstallerPanel() {
       if (!finalizeResponse.success) {
         const { message, code, details } = (finalizeResponse as { success: false; error: { message: string; code?: string; details?: unknown } }).error;
         setError({
-          error: message || t('installer.finalizeProvidedFailed'),
+          error: refusalMessage(code, details) || message || t('installer.finalizeProvidedFailed'),
           code,
           details,
         });
@@ -243,22 +264,7 @@ export default function InstallerPanel() {
       }
 
       const fin = finalizeResponse.data;
-      try {
-        const installResult = await installExtensionForCurrentTenantV2({
-          registryId: fin.extension.id,
-          version: fin.version.version,
-        });
-        if (!installResult?.success) {
-          throw new Error('Extension finalized, but install did not complete');
-        }
-      } catch (installErr: any) {
-        setError({
-          error: installErr?.message ?? 'Extension finalized, but install did not complete',
-          code: installErr?.code,
-          details: installErr?.details,
-        });
-        return;
-      }
+      if (!(await installFinalized(fin))) return;
 
       setSuccess(fin);
       setNeedsManifest(false);
@@ -271,205 +277,164 @@ export default function InstallerPanel() {
     } finally {
       setInstalling(false);
     }
-  }, [manifestJson, file?.size, t]);
+  }, [manifestJson, file?.size, installFinalized, refusalMessage, t]);
 
-  // Build the dynamic action buttons shown in a sticky 2x grid
-  const renderActionButtons = () => {
-    const buttons: React.ReactNode[] = [];
-    if (!success && !needsManifest) {
-      buttons.push(
-        <Button key="install" id="installer-install-btn" variant="default" disabled={!file || installing} onClick={handleInstall}>
-          {installing ? t('installer.installing') : t('installer.install')}
-        </Button>
-      );
-      buttons.push(
-        <Button key="reset" id="installer-reset-btn" variant="ghost" disabled={installing} onClick={reset}>
-          {t('installer.reset')}
-        </Button>
-      );
-    } else if (!success && needsManifest) {
-      buttons.push(
-        <Button key="finalize" id="installer-finalize-btn" variant="default" disabled={installing || !manifestJson.trim()} onClick={handleFinalizeWithManifest}>
-          {installing ? t('installer.finalizing') : t('installer.finalize')}
-        </Button>
-      );
-      buttons.push(
-        <Button key="cancel" id="installer-cancel-btn" variant="ghost" disabled={installing} onClick={reset}>
-          {t('installer.cancel')}
-        </Button>
-      );
-    } else if (success) {
-      buttons.push(
-        <Link
-          key="manage"
-          href="/msp/settings/extensions"
-          className="inline-flex items-center justify-center px-3 py-2 text-sm rounded-md bg-primary-600 text-white hover:bg-primary-700"
-        >
-          {t('installer.manageExtensions')}
-        </Link>
-      );
-      buttons.push(
-        <Button key="install-another" id="installer-another-btn" variant="ghost" onClick={reset}>
-          {t('installer.installAnother')}
-        </Button>
-      );
-    }
-
-    return (
-      <div className="sticky bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4">
-        <div className="grid grid-cols-2 gap-3">
-          {buttons.map((b, idx) => (
-            <div key={idx} className="flex justify-stretch">{b}</div>
-          ))}
-        </div>
-      </div>
-    );
-  };
+  const actionButtons = success ? (
+    <>
+      <Button id="installer-manage-btn" asChild>
+        <Link href="/msp/settings/extensions">{t('installer.manageExtensions')}</Link>
+      </Button>
+      <Button id="installer-another-btn" variant="ghost" onClick={reset}>
+        {t('installer.installAnother')}
+      </Button>
+    </>
+  ) : needsManifest ? (
+    <>
+      <Button id="installer-finalize-btn" disabled={installing || !manifestJson.trim()} onClick={handleFinalizeWithManifest}>
+        {installing ? t('installer.finalizing') : t('installer.finalize')}
+      </Button>
+      <Button id="installer-cancel-btn" variant="ghost" disabled={installing} onClick={reset}>
+        {t('installer.cancel')}
+      </Button>
+    </>
+  ) : (
+    <>
+      <Button id="installer-install-btn" disabled={!file || installing} onClick={handleInstall}>
+        {installing ? t('installer.installing') : t('installer.install')}
+      </Button>
+      <Button id="installer-reset-btn" variant="ghost" disabled={installing} onClick={reset}>
+        {t('installer.reset')}
+      </Button>
+    </>
+  );
 
   return (
-    <Card className="relative">
-      <CardHeader>
-        <CardTitle>{t('installer.title')}</CardTitle>
-        <CardDescription>{t('installer.description')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6 pb-24">
-        {!success && (
-          <>
-            <div className="space-y-2">
-              <Label htmlFor="installer-bundle-input">{t('installer.bundleLabel')}</Label>
-              <Input
-                id="installer-bundle-input"
-                type="file"
-                accept=".tar.zst,.zst"
-                disabled={installing}
-                onChange={handleFileChange}
-              />
-              <p className="text-xs text-gray-500">
-                {t('installer.bundleHint')}
-              </p>
-            </div>
+    <SettingsSection title={t('installer.title')} description={t('installer.description')}>
+      {!success && (
+        <>
+          <SettingsField label={t('installer.bundleLabel')} htmlFor="installer-bundle-input" help={t('installer.bundleHint')}>
+            <Input
+              id="installer-bundle-input"
+              type="file"
+              accept=".tar.zst,.zst"
+              disabled={installing}
+              onChange={handleFileChange}
+            />
+          </SettingsField>
 
-            {/* Optional manifest override - collapsible */}
-            {!needsManifest && (
-              <div className="border-t border-gray-200 pt-4">
-                <button
-                  type="button"
-                  className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900"
+          {/* Optional manifest override - collapsible */}
+          {!needsManifest && (
+            <>
+              <SettingsRow>
+                <Button
+                  id="installer-advanced-toggle"
+                  variant="ghost"
+                  className="-ml-control-x"
+                  aria-expanded={showAdvanced}
                   onClick={() => setShowAdvanced(!showAdvanced)}
                   disabled={installing}
                 >
-                  <span className={`transform transition-transform ${showAdvanced ? 'rotate-90' : ''}`}>▶</span>
+                  <ChevronDown className={`mr-1 h-4 w-4 transition-transform ${showAdvanced ? '' : '-rotate-90'}`} />
                   {t('installer.advancedOptions')}
-                </button>
-                {showAdvanced && (
-                  <div className="mt-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="installer-manifest-json" className="text-sm">
-                        {t('installer.customManifestLabel')}
-                      </Label>
-                      <div>
-                        <Input
-                          id="installer-manifest-file"
-                          type="file"
-                          accept=".json"
-                          ref={manifestFileInputRef}
-                          className="hidden"
-                          onChange={handleManifestFileChange}
-                          disabled={installing}
-                        />
-                        <Button
-                          id="installer-manifest-browse-btn"
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => manifestFileInputRef.current?.click()}
-                          disabled={installing}
-                        >
-                          {t('installer.browse')}
-                        </Button>
-                      </div>
-                    </div>
-                    <TextArea
-                      id="installer-manifest-json"
-                      placeholder={t('installer.customManifestPlaceholder')}
-                      rows={8}
-                      value={manifestJson}
-                      onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setManifestJson(e.target.value)}
-                      disabled={installing}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Fallback: shown only if manifest extraction failed */}
-            {needsManifest && (
-              <div className="space-y-3">
-                <div className="text-sm text-warning">
-                  {t('installer.manifestExtractFailed')}
-                </div>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="installer-manifest-json">{t('installer.manifestJsonLabel')}</Label>
-                    <div>
-                      <Input
-                        id="installer-manifest-file-fallback"
-                        type="file"
-                        accept=".json"
-                        ref={manifestFileInputRef}
-                        className="hidden"
-                        onChange={handleManifestFileChange}
-                        disabled={installing}
-                      />
-                      <Button
-                        id="installer-manifest-browse-btn-fallback"
-                        type="button"
-                        variant="outline"
-                        onClick={() => manifestFileInputRef.current?.click()}
-                        disabled={installing}
-                      >
-                        {t('installer.browse')}
-                      </Button>
-                    </div>
-                  </div>
+                </Button>
+              </SettingsRow>
+              {showAdvanced && (
+                <SettingsField label={t('installer.customManifestLabel')} htmlFor="installer-manifest-json">
                   <TextArea
-                    id="installer-manifest-json-fallback"
-                    placeholder={t('installer.manifestJsonPlaceholder')}
-                    rows={10}
+                    id="installer-manifest-json"
+                    wrapperClassName="mb-0"
+                    placeholder={t('installer.customManifestPlaceholder')}
+                    rows={8}
                     value={manifestJson}
                     onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setManifestJson(e.target.value)}
                     disabled={installing}
                   />
-                </div>
+                  <Input
+                    id="installer-manifest-file"
+                    type="file"
+                    accept=".json"
+                    ref={manifestFileInputRef}
+                    containerClassName="hidden"
+                    onChange={handleManifestFileChange}
+                    disabled={installing}
+                  />
+                  <SettingsRow className="mt-head">
+                    <Button
+                      id="installer-manifest-browse-btn"
+                      variant="outline"
+                      onClick={() => manifestFileInputRef.current?.click()}
+                      disabled={installing}
+                    >
+                      {t('installer.browse')}
+                    </Button>
+                  </SettingsRow>
+                </SettingsField>
+              )}
+            </>
+          )}
+
+          {/* Fallback: shown only if manifest extraction failed */}
+          {needsManifest && (
+            <>
+              <div className="text-sm text-warning">
+                {t('installer.manifestExtractFailed')}
               </div>
-            )}
-          </>
-        )}
+              <SettingsField label={t('installer.manifestJsonLabel')} htmlFor="installer-manifest-json-fallback">
+                <TextArea
+                  id="installer-manifest-json-fallback"
+                  wrapperClassName="mb-0"
+                  placeholder={t('installer.manifestJsonPlaceholder')}
+                  rows={10}
+                  value={manifestJson}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setManifestJson(e.target.value)}
+                  disabled={installing}
+                />
+                <Input
+                  id="installer-manifest-file-fallback"
+                  type="file"
+                  accept=".json"
+                  ref={manifestFileInputRef}
+                  containerClassName="hidden"
+                  onChange={handleManifestFileChange}
+                  disabled={installing}
+                />
+                <SettingsRow className="mt-head">
+                  <Button
+                    id="installer-manifest-browse-btn-fallback"
+                    variant="outline"
+                    onClick={() => manifestFileInputRef.current?.click()}
+                    disabled={installing}
+                  >
+                    {t('installer.browse')}
+                  </Button>
+                </SettingsRow>
+              </SettingsField>
+            </>
+          )}
+        </>
+      )}
 
-        {success && (
-          <div className="space-y-3">
-            <Alert variant="success">
-              <AlertDescription>
-                <div className="font-medium">{t('installer.installed')}</div>
-                <div className="text-sm mt-1">
-                  {t('installer.installedName', { name: success.extension.name, version: success.version.version })}
-                </div>
-              </AlertDescription>
-            </Alert>
-            <div />
-          </div>
-        )}
+      {success && (
+        <Alert variant="success">
+          <AlertDescription>
+            <div className="font-medium">{t('installer.installed')}</div>
+            <div className="mt-help">
+              {t('installer.installedName', { name: success.extension.name, version: success.version.version })}
+            </div>
+          </AlertDescription>
+        </Alert>
+      )}
 
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>
-              <div className="text-sm font-medium">{t('installer.error')}</div>
-              <div className="text-sm mt-1">{error.error}</div>
-            </AlertDescription>
-          </Alert>
-        )}
-      </CardContent>
-      {renderActionButtons()}
-    </Card>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            <div className="font-medium">{t('installer.error')}</div>
+            <div className="mt-help">{error.error}</div>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <SettingsRow>{actionButtons}</SettingsRow>
+    </SettingsSection>
   );
 }

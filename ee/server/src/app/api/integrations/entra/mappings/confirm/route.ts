@@ -8,7 +8,6 @@ import {
 import { isEntraSharedDirectoryWritesEnabled } from '@ee/lib/integrations/entra/mapping/sharedDirectoryCapability';
 import {
   EntraMappingValidationError,
-  findManagedTenantAssignmentConflicts,
   isEntraMappingConflictError,
   isEntraMappingValidationError,
 } from '@ee/lib/integrations/entra/mapping/validation';
@@ -173,12 +172,6 @@ export async function POST(request: Request): Promise<Response> {
   });
 
   const sharedDirectoryWritesEnabled = isEntraSharedDirectoryWritesEnabled();
-  if (!sharedDirectoryWritesEnabled) {
-    const conflicts = findManagedTenantAssignmentConflicts(normalizedMappings);
-    if (conflicts.length > 0) {
-      return badRequest(conflicts[0].message);
-    }
-  }
 
   const invalidMappedDecision = normalizedMappings.find(
     (mapping) => mapping.mappingState === 'mapped' && !mapping.clientId
@@ -323,10 +316,16 @@ export async function POST(request: Request): Promise<Response> {
       return conflict(error.message, error.code);
     }
     if (isEntraMappingValidationError(error)) {
+      if (error.code === 'SHARED_DIRECTORY_WRITES_DISABLED') {
+        return conflict(error.message, error.code);
+      }
       return badRequest(error.message);
     }
     return badRequest(
-      entraRouteErrorMessage(error, 'Failed to save Entra tenant mappings.')
+      entraRouteErrorMessage(error, 'Failed to save Entra tenant mappings.', {
+        tenantId: accessGate.tenantId,
+        route: '/api/integrations/entra/mappings/confirm',
+      })
     );
   }
 }

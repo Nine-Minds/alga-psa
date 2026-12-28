@@ -692,7 +692,7 @@ export default function WorkflowList({
       )
     },
     {
-      title: t('automation.workflowList.columns.lastModified', { defaultValue: 'Last Modified' }),
+      title: t('automation.workflowList.columns.lastModified', { defaultValue: 'Last modified' }),
       dataIndex: 'updated_at',
       sortable: true,
       width: '150px',
@@ -784,7 +784,7 @@ export default function WorkflowList({
                   onSelect={(e) => handleViewRuns(record, e as unknown as React.MouseEvent)}
                 >
                   <History className="w-4 h-4" aria-hidden="true" />
-                  {t('automation.workflowList.rowMenu.viewRuns', { defaultValue: 'View Runs' })}
+                  {t('automation.workflowList.rowMenu.viewRuns', { defaultValue: 'View runs' })}
                 </DropdownMenu.Item>
                 {!record.is_system && (
                   <>
@@ -842,7 +842,7 @@ export default function WorkflowList({
               }}
             >
               <Plus className="w-4 h-4 mr-2" />
-              {t('automation.workflowList.actions.newWorkflow', { defaultValue: 'New Workflow' })}
+              {t('automation.workflowList.actions.newWorkflow', { defaultValue: 'New workflow' })}
             </Button>
           </div>
         </div>
@@ -873,7 +873,7 @@ export default function WorkflowList({
               onClick={handleOpenEventCatalog}
             >
               <Zap className="w-4 h-4 mr-2" />
-              {t('automation.workflowList.actions.eventCatalog', { defaultValue: 'Event Catalog' })}
+              {t('automation.workflowList.actions.eventCatalog', { defaultValue: 'Event catalog' })}
             </Button>
             <Button
               id="create-first-workflow-btn"
@@ -883,7 +883,7 @@ export default function WorkflowList({
               }}
             >
               <Plus className="w-4 h-4 mr-2" />
-              {t('automation.workflowList.actions.createFirst', { defaultValue: 'Create Your First Workflow' })}
+              {t('automation.workflowList.actions.createFirst', { defaultValue: 'Create your first workflow' })}
             </Button>
           </div>
         </div>
@@ -931,7 +931,7 @@ export default function WorkflowList({
               onClick={handleOpenEventCatalog}
             >
               <Zap className="w-4 h-4 mr-2" />
-              {t('automation.workflowList.actions.eventCatalog', { defaultValue: 'Event Catalog' })}
+              {t('automation.workflowList.actions.eventCatalog', { defaultValue: 'Event catalog' })}
             </Button>
             <Button
               id="create-workflow-btn"
@@ -941,7 +941,7 @@ export default function WorkflowList({
               }}
             >
               <Plus className="w-4 h-4 mr-2" />
-              {t('automation.workflowList.actions.newWorkflow', { defaultValue: 'New Workflow' })}
+              {t('automation.workflowList.actions.newWorkflow', { defaultValue: 'New workflow' })}
             </Button>
           </div>
         </div>

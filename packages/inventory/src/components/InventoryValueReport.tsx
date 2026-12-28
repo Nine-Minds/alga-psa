@@ -207,7 +207,7 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
     <div className={hosted ? 'space-y-5' : 'space-y-5 p-6'} id="inventory-value-report-page">
       {hosted ? null : (
         <PageHeader
-          title={t('inventoryValue.title', 'Inventory Value')}
+          title={t('inventoryValue.title', 'Inventory value')}
           subtitle={t('inventoryValue.subtitle', 'Stock on hand valued at cost, by product and location.')}
           actions={
             <>
@@ -265,7 +265,7 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
 
       {report && <div className="app-print-root app-print-only" id="inventory-value-print-root">
         <PrintableDetailHeader
-          title={t('inventoryValue.title', 'Inventory Value')}
+          title={t('inventoryValue.title', 'Inventory value')}
           subtitle={t('inventoryValue.subtitle', 'Stock on hand valued at cost, by product and location.')}
           fields={(report?.totals ?? []).map((total) => ({
             label: t('inventoryValue.totalForCurrency', 'Stock value ({{currency}})', {

@@ -49,7 +49,7 @@ export function CatalogTaxRateBackfill() {
       setPreview(result);
       setExcluded(new Set());
     } catch (err) {
-      handleError(err, t('tax.backfill.errors.preview', { defaultValue: 'Failed to load the backfill preview.' }));
+      handleError(err, t('tax.backfill.errors.preview', { defaultValue: 'Failed to preview catalog items.' }));
     } finally {
       setIsLoading(false);
     }
@@ -89,9 +89,7 @@ export function CatalogTaxRateBackfill() {
       }
       toast.success(
         t('tax.backfill.toast.applied', {
-          defaultValue: 'Applied the default tax rate to {{changed}} item(s); {{skipped}} skipped.',
-          changed: result.changed,
-          skipped: result.skipped,
+          defaultValue: 'Default tax rate applied to selected items.',
         }),
       );
       await loadPreview();
@@ -120,7 +118,7 @@ export function CatalogTaxRateBackfill() {
       >
         {isApplying
           ? t('tax.backfill.actions.applying', { defaultValue: 'Applying...' })
-          : t('tax.backfill.actions.apply', { defaultValue: 'Apply to selected' })}
+          : t('tax.backfill.actions.apply', { defaultValue: 'Apply selected' })}
       </Button>
     </div>
   );
@@ -130,18 +128,18 @@ export function CatalogTaxRateBackfill() {
       <Card id="catalog-tax-rate-backfill-card">
         <CardHeader>
           <CardTitle>
-            {t('tax.backfill.title', { defaultValue: 'Apply default to existing products and services' })}
+            {t('tax.backfill.title', { defaultValue: 'Apply default to existing catalog items' })}
           </CardTitle>
           <CardDescription>
             {t('tax.backfill.description', {
               defaultValue:
-                'Fill the tax rate on existing products and services that currently have none. This changes future billing taxability and does not rewrite issued invoices.',
+                'Preview products and services that currently have no tax rate.',
             })}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Button id="preview-catalog-tax-backfill-button" variant="outline" onClick={open}>
-            {t('tax.backfill.actions.preview', { defaultValue: 'Preview affected items…' })}
+            {t('tax.backfill.actions.preview', { defaultValue: 'Preview existing items' })}
           </Button>
         </CardContent>
       </Card>
@@ -149,14 +147,14 @@ export function CatalogTaxRateBackfill() {
       <Dialog
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
-        title={t('tax.backfill.dialog.title', { defaultValue: 'Apply default tax rate to existing items' })}
+        title={t('tax.backfill.dialog.title', { defaultValue: 'Apply default tax rate' })}
         className="max-w-2xl"
         footer={footer}
       >
         <DialogContent>
           {isLoading ? (
             <div className="p-4 text-center text-muted-foreground">
-              {t('tax.backfill.loading', { defaultValue: 'Loading affected items...' })}
+              {t('tax.backfill.loading', { defaultValue: 'Loading preview...' })}
             </div>
           ) : error ? (
             <Alert variant="destructive" showIcon>
@@ -166,7 +164,7 @@ export function CatalogTaxRateBackfill() {
             <Alert variant="info" showIcon>
               <AlertDescription>
                 {t('tax.backfill.empty', {
-                  defaultValue: 'No products or services currently have an unset tax rate.',
+                  defaultValue: 'No eligible products or services found.',
                 })}
               </AlertDescription>
             </Alert>
@@ -176,21 +174,20 @@ export function CatalogTaxRateBackfill() {
                 <AlertDescription>
                   {t('tax.backfill.warning', {
                     defaultValue:
-                      'A NULL tax rate may mean intentionally non-taxable, not just unset. Review the list and clear any item you want to leave alone.',
+                      'This changes future billing taxability and does not rewrite issued invoices.',
                   })}
                 </AlertDescription>
               </Alert>
               <p className="text-sm">
                 {t('tax.backfill.target', {
-                  defaultValue: 'Target default: {{rate}}',
+                  defaultValue: 'Target rate: {{rate}}',
                   rate: targetLabel,
                 })}
               </p>
               <p className="text-sm text-muted-foreground">
                 {t('tax.backfill.count', {
-                  defaultValue: '{{selected}} of {{total}} item(s) selected.',
-                  selected: eligibleIds.length,
-                  total: preview.items.length,
+                  defaultValue: '{{count}} eligible item(s)',
+                  count: eligibleIds.length,
                 })}
               </p>
               <div className="max-h-[45vh] overflow-y-auto rounded border border-[rgb(var(--color-border-200))]">

@@ -34,7 +34,7 @@ export default async function JobMonitorPage() {
     <SystemMonitoringWrapper>
       <div className="space-y-6">
         <PageHeader
-          title={t('page.heading', { defaultValue: 'Job Monitoring' })}
+          title={t('page.heading', { defaultValue: 'Job monitoring' })}
           actions={
             <ClearJobHistoryButton canClear={canClearHistory} />
           }
@@ -46,7 +46,7 @@ export default async function JobMonitorPage() {
         {/* Job History Table */}
         <Card className="p-6">
           <h2 className="text-xl font-semibold text-[rgb(var(--color-text-900))] mb-4">
-            {t('page.recentJobs', { defaultValue: 'Recent Jobs' })}
+            {t('page.recentJobs', { defaultValue: 'Recent jobs' })}
           </h2>
           <RecentJobsDataTable initialData={jobHistory} />
         </Card>

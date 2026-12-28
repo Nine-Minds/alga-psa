@@ -510,7 +510,7 @@ export function ContactBentoLayout({
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="flex flex-wrap items-start gap-3 min-w-[min(100%,18rem)] flex-1">
             {!quickView ? (
-              <div className="mt-1 shrink-0" data-print-hide>
+              <div className="mt-[calc((2.5rem-var(--ui-control-height))/2)] shrink-0" data-print-hide>
                 <BackNav href="/msp/contacts" backTo="contacts" />
               </div>
             ) : null}
@@ -523,7 +523,7 @@ export function ContactBentoLayout({
               className="max-w-full shrink-0"
               onAvatarUpdated={handleAvatarUpdated}
             />
-            <div aria-hidden="true" className="mt-1 h-8 w-px shrink-0 bg-[rgb(var(--color-border-200))]" />
+            <div aria-hidden="true" className="mt-[calc((2.5rem-var(--ui-control-height))/2)] h-control w-px shrink-0 bg-[rgb(var(--color-border-200))]" />
             <div className="min-w-[min(100%,14rem)] flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 title={contact.full_name} className="min-w-0 truncate text-lg font-bold text-[rgb(var(--color-text-900))]">

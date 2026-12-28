@@ -43,7 +43,7 @@ const SHEET_STATUS_FALLBACKS: Record<string, string> = {
   DRAFT: 'Draft',
   SUBMITTED: 'Submitted',
   APPROVED: 'Approved',
-  CHANGES_REQUESTED: 'Changes Requested',
+  CHANGES_REQUESTED: 'Changes requested',
 };
 
 const parseDateOnlyLocal = (value: string): Date => {
@@ -598,7 +598,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
               variant="destructive"
               disabled={!isEditable}
             >
-              {t('timeEntryForm.labels.deleteTimeEntry', { defaultValue: 'Delete Time Entry' })}
+              {t('timeEntryForm.labels.deleteTimeEntry', { defaultValue: 'Delete time entry' })}
             </Button>
           </div>
         </div>
@@ -798,7 +798,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-1.5">
           <label className="block text-sm font-medium text-gray-700">
-            {t('timeEntryForm.labels.startTime', { defaultValue: 'Start Time' })}
+            {t('timeEntryForm.labels.startTime', { defaultValue: 'Start time' })}
           </label>
           <TimePicker
             id={`${id}-start-time-${index}`}
@@ -814,7 +814,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
         </div>
         <div className="space-y-1.5">
           <label className="block text-sm font-medium text-gray-700">
-            {t('timeEntryForm.labels.endTime', { defaultValue: 'End Time' })}
+            {t('timeEntryForm.labels.endTime', { defaultValue: 'End time' })}
           </label>
           <TimePicker
             id={`${id}-end-time-${index}`}

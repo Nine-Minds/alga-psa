@@ -120,7 +120,7 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
   });
   const columns: ColumnDefinition<Mapping>[] = [
     {
-      title: t('integrations.rmm.action1.organizationColumn', { defaultValue: 'Action1 Organization' }),
+      title: t('integrations.rmm.action1.organizationColumn', { defaultValue: 'Action1 organization' }),
       dataIndex: 'external_organization_name',
       render: (_value, mapping) => <div className="min-w-0">
         <div className="text-sm font-medium">{mapping.external_organization_name || mapping.external_organization_id}</div>
@@ -128,7 +128,7 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
       </div>,
     },
     {
-      title: t('integrations.rmm.action1.clientColumn', { defaultValue: 'Alga Client' }),
+      title: t('integrations.rmm.action1.clientColumn', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id', sortable: false,
       render: (_value, mapping) => <ClientPicker id={`action1-client-${mapping.mapping_id}`} searchClients={searchClientsForPicker}
         selectedClientId={mapping.client_id} disabled={busy} fitContent triggerVariant="outline" triggerSize="sm" className="min-w-[220px]"
@@ -140,7 +140,7 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
         }} />,
     },
     {
-      title: t('integrations.rmm.action1.userColumn', { defaultValue: 'Match User to Contact' }),
+      title: t('integrations.rmm.action1.userColumn', { defaultValue: 'Match user to contact' }),
       dataIndex: 'contact_assignment_mode', sortable: false,
       render: (_value, mapping) => <Switch id={`action1-user-${mapping.mapping_id}`}
         checked={mapping.contact_assignment_mode === 'auto'} disabled={busy || !mapping.client_id}
@@ -148,7 +148,7 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
         aria-label={t('integrations.rmm.action1.userForOrganization', { defaultValue: 'Match logged-on users to contacts for {{organization}}', organization: mapping.external_organization_name })} />,
     },
     {
-      title: t('integrations.rmm.action1.lastSync', { defaultValue: 'Last Sync' }),
+      title: t('integrations.rmm.action1.lastSync', { defaultValue: 'Last sync' }),
       dataIndex: 'last_synced_at',
       render: value => value ? new Date(String(value)).toLocaleString() : t('integrations.rmm.action1.never', { defaultValue: 'Never' }),
     },
@@ -235,14 +235,14 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
         <div className="rounded-md border bg-background p-4 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
-              <h3 className="text-sm font-medium">{t('integrations.rmm.action1.organizations', { defaultValue: 'Organization Mapping' })}</h3>
+              <h3 className="text-sm font-medium">{t('integrations.rmm.action1.organizations', { defaultValue: 'Organization mapping' })}</h3>
               <p className="text-xs text-muted-foreground">{t('integrations.rmm.action1.mappingDescription', { defaultValue: 'Map each Action1 organization to an existing or new Alga client. Every endpoint of a mapped organization is synced.' })}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button id="action1-discover" type="button" variant="outline" size="sm" disabled={!canReadApi || !settings?.isActive} onClick={() => void perform(syncAction1Organizations,
                 data => t('integrations.rmm.action1.discovered', { defaultValue: '{{count}} organizations discovered. Map a client before syncing endpoints.', defaultValue_one: '{{count}} organization discovered. Map a client before syncing endpoints.', count: data.organizations }))}>
                 <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />
-                {t('integrations.rmm.action1.discover', { defaultValue: 'Sync Organizations' })}
+                {t('integrations.rmm.action1.discover', { defaultValue: 'Sync organizations' })}
               </Button>
               <Button id="action1-sync-devices" type="button" variant="outline" size="sm"
                 disabled={!canReadApi || !settings?.isActive || !mappings.some(mapping => mapping.client_id)} onClick={() => void perform(syncAction1Devices,
@@ -272,14 +272,14 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
               ]} />
           </div>
           {!settings ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.loading', { defaultValue: 'Loading organizations…' })}</p>
-            : mappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.emptyOrganizations', { defaultValue: 'No organizations found. Click Sync Organizations to load them from Action1.' })}</p>
+            : mappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.emptyOrganizations', { defaultValue: 'No organizations found. Click Sync organizations to load them from Action1.' })}</p>
             : filteredMappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.noMatches', { defaultValue: 'No organizations match your search or filter.' })}</p>
             : <DataTable id="action1-organization-mappings" data={filteredMappings} columns={columns} pagination pageSize={10} currentPage={page} onPageChange={setPage} />}
           <p className="text-xs text-muted-foreground">{t('integrations.rmm.action1.userHelp', { defaultValue: 'Match the endpoint’s logged-on user to an existing Alga contact. Manual assignments are preserved.' })}</p>
         </div>
         <div className="rounded-md border bg-background p-4 space-y-4">
           <div className="space-y-1">
-            <h3 className="text-sm font-medium">{t('integrations.rmm.action1.alerts', { defaultValue: 'Condition Alerts' })}</h3>
+            <h3 className="text-sm font-medium">{t('integrations.rmm.action1.alerts', { defaultValue: 'Condition alerts' })}</h3>
             <p className="text-xs text-muted-foreground">{t('integrations.rmm.action1.alertsDescription', { defaultValue: 'Action1 has no alerts API, so Alga derives these conditions from the endpoint listing on the alert polling schedule. Each one is off by default; a ticket opens through the alert rules once the condition has held for its grace period, and closes again when the endpoint recovers.' })}</p>
           </div>
           <div className="space-y-3">

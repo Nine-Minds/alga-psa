@@ -76,6 +76,7 @@ export default defineConfig({
       'src/components/billing-dashboard/ManualInvoices.delegatedTaxLabel.test.tsx',
       'src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx',
       'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx',
+      'src/components/billing-dashboard/CreditApplicationUI.test.tsx',
       // Every surface that reads a document shows it as the pages it prints as.
       'src/components/billing-dashboard/TemplateRenderer.paginated.test.tsx',
       'src/components/billing-dashboard/quotes/QuotePreviewPanel.pages.test.tsx',
@@ -90,6 +91,7 @@ export default defineConfig({
       'src/components/settings/billing/ServiceCatalogManager.rollout.contract.test.tsx',
       'src/components/settings/billing/DefaultTimeEntryServiceSettings.test.tsx',
       'src/components/settings/billing/ProductDocumentsSection.test.tsx',
+      'src/components/settings/billing/CostRatesSettings.test.tsx',
       'src/components/settings/billing/DefaultPaymentTermsSettings.test.tsx',
       // The Billing → General tab reads the tenant settings once and shares the
       // result with its eight cards; listed here for the same reason as its

@@ -259,7 +259,7 @@ const FieldEditor: React.FC<{
           <span>{t('aiSchemaSection.answerType', { defaultValue: 'Answer type' })}</span>
           <select
             aria-label={t('aiSchemaSection.answerType', { defaultValue: 'Answer type' })}
-            className="h-10 rounded-md border border-gray-300 bg-white px-3 text-sm"
+            className="h-control rounded-md border border-gray-300 bg-white px-3 text-sm"
             disabled={disabled}
             value={field.type}
             onChange={(event) => {
@@ -283,7 +283,7 @@ const FieldEditor: React.FC<{
             <span>{t('aiSchemaSection.arrayItems', { defaultValue: 'Array items' })}</span>
             <select
               aria-label={t('aiSchemaSection.arrayItems', { defaultValue: 'Array items' })}
-              className="h-10 rounded-md border border-gray-300 bg-white px-3 text-sm"
+              className="h-control rounded-md border border-gray-300 bg-white px-3 text-sm"
               disabled={disabled}
               value={field.arrayItemType ?? 'string'}
               onChange={(event) => {

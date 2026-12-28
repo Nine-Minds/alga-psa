@@ -197,10 +197,10 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
   it('resets scheduling after a successful submit', async () => {
     const view = render(<QuickAddInteraction {...props} />);
     await enableScheduling();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Select Interaction Type' }), { target: { value: 'call' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: 'call' } });
     fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Follow-up' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Owner' }), { target: { value: 'colleague' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Interaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save interaction' }));
     await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
     expect(mocks.addInteraction).toHaveBeenCalledWith(
       expect.objectContaining({ user_id: 'colleague', ticket_id: 'ticket' }),
@@ -216,7 +216,7 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
   it('describes the selected calendars in the Teams summary', async () => {
     render(<QuickAddInteraction {...props} />);
     await screen.findByRole('option', { name: 'Online Meeting' });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Select Interaction Type' }), { target: { value: 'online' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: 'online' } });
     await screen.findByRole('listbox', { name: 'Schedule for' });
     const summary = document.getElementById('quick-add-interaction-meeting-summary');
     expect(summary).toHaveTextContent('your AlgaPSA calendar');
@@ -232,17 +232,17 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
   it('submits multiple calendar assignees through Teams from a ticket', async () => {
     render(<QuickAddInteraction {...props} />);
     await screen.findByRole('option', { name: 'Online Meeting' });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Select Interaction Type' }), { target: { value: 'online' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: 'online' } });
     const picker = await screen.findByRole('listbox', { name: 'Schedule for' });
     fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Team follow-up' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Start Time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'End Time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Start time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'End time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Owner' }), { target: { value: 'colleague' } });
     for (const option of Array.from((picker as HTMLSelectElement).options)) option.selected = true;
     fireEvent.change(picker);
     expect(screen.queryByRole('checkbox', { name: 'Add to schedule' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Interaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save interaction' }));
 
     await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
     expect(mocks.teams.scheduleTeamsMeeting).toHaveBeenCalledWith(expect.objectContaining({
@@ -260,10 +260,10 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
     mocks.permissions.mockResolvedValue([]);
     render(<QuickAddInteraction {...props} />);
     await screen.findByRole('option', { name: 'Call' });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Select Interaction Type' }), { target: { value: type } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: type } });
     fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Follow-up' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Start Time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'End Time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Start time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'End time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Owner' }), { target: { value: 'colleague' } });
     if (type === 'online') {
       await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Add to schedule' })).toBeNull());
@@ -272,7 +272,7 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
       if (!toggle.checked) fireEvent.click(toggle);
     }
     expect(screen.queryByRole('listbox', { name: 'Schedule for' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Save Interaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save interaction' }));
 
     await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
     if (type === 'online') {
@@ -294,13 +294,13 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
     mocks.teams.scheduleTeamsMeeting.mockResolvedValue({ success: false, error });
     render(<QuickAddInteraction {...props} />);
     await screen.findByRole('option', { name: 'Online Meeting' });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Select Interaction Type' }), { target: { value: 'online' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: 'online' } });
     await screen.findByRole('listbox', { name: 'Schedule for' });
     fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Follow-up' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Start Time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'End Time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Start time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'End time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Owner' }), { target: { value: 'colleague' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Interaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save interaction' }));
 
     expect(await screen.findByText(error)).toBeInTheDocument();
     expect(screen.getByRole('listbox', { name: 'Schedule for' })).toHaveValue(['colleague']);
@@ -331,7 +331,7 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
       />,
     );
     await screen.findByRole('option', { name: 'Online Meeting' });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Select Interaction Type' }), { target: { value: 'online' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: 'online' } });
 
     // 0a00f3ad7c: the deal's contact seeds the invite instead of falling back to the client.
     await waitFor(() =>
@@ -339,9 +339,9 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
     );
 
     fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Deal review' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Start Time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'End Time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Interaction' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Start time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'End time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save interaction' }));
 
     await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
     expect(mocks.teams.scheduleTeamsMeeting).toHaveBeenCalledWith(expect.objectContaining({

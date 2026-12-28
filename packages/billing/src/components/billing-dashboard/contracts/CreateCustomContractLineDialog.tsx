@@ -180,7 +180,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     const errors: string[] = [];
     if (!planName.trim()) {
       errors.push(t('createCustomLine.validation.contractLineNameRequired', {
-        defaultValue: 'Contract Line Name is required',
+        defaultValue: 'Contract line name is required',
       }));
     }
     if (!billingFrequency) {
@@ -190,7 +190,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     }
     if (!planType) {
       errors.push(t('createCustomLine.validation.contractLineTypeRequired', {
-        defaultValue: 'Contract Line Type is required',
+        defaultValue: 'Contract line type is required',
       }));
     }
 
@@ -453,7 +453,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           <AlertDescription className="text-sm">
             <strong>
               {t('createCustomLine.fixedServicesAlertHeading', {
-                defaultValue: 'Fixed Fee Services',
+                defaultValue: 'Fixed fee services',
               })}
               :
             </strong>{' '}
@@ -470,7 +470,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           <Label className="flex items-center gap-2">
             <Package className="h-4 w-4" />
             {t('createCustomLine.servicesAndProductsLabel', {
-              defaultValue: 'Services & Products',
+              defaultValue: 'Services & products',
             })}
           </Label>
 
@@ -566,7 +566,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           >
             <Plus className="h-4 w-4 mr-2" />
             {t('createCustomLine.addItem', {
-              defaultValue: 'Add Item',
+              defaultValue: 'Add item',
             })}
           </Button>
         </div>
@@ -575,7 +575,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           <div className="p-4 bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-muted-foreground text-center">
               {t('createCustomLine.noFixedItems', {
-                defaultValue: 'No fixed fee items added yet. Click "Add Item" above to get started.',
+                defaultValue: 'No fixed fee items added yet. Click "Add item" above to get started.',
               })}
             </p>
           </div>
@@ -607,7 +607,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           <AlertDescription className="text-sm">
             <strong>
               {t('createCustomLine.hourlyServicesAlertHeading', {
-                defaultValue: 'Hourly Services',
+                defaultValue: 'Hourly services',
               })}
               :
             </strong>{' '}
@@ -623,7 +623,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
               <Label htmlFor="minimum-billable-time" className="flex items-center gap-2">
                 <Clock className="h-4 w-4" />
                 {t('createCustomLine.minimumBillableTimeLabel', {
-                  defaultValue: 'Minimum Billable Time (minutes)',
+                  defaultValue: 'Minimum billable time (minutes)',
                 })}
               </Label>
               <Input
@@ -642,7 +642,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
               <Label htmlFor="round-up-to-nearest" className="flex items-center gap-2">
                 <Clock className="h-4 w-4" />
                 {t('createCustomLine.roundUpToNearestLabel', {
-                  defaultValue: 'Round Up To Nearest (minutes)',
+                  defaultValue: 'Round up to nearest (minutes)',
                 })}
               </Label>
               <Input
@@ -668,7 +668,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           <Label className="flex items-center gap-2">
             <Clock className="h-4 w-4" />
             {t('createCustomLine.hourlyServicesLabel', {
-              defaultValue: 'Hourly Services',
+              defaultValue: 'Hourly services',
             })}
           </Label>
 
@@ -713,7 +713,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-2">
                     <Coins className="h-3 w-3" />
                     {t('createCustomLine.hourlyRateLabel', {
-                      defaultValue: 'Hourly Rate',
+                      defaultValue: 'Hourly rate',
                     })}
                   </Label>
                   <Input
@@ -827,7 +827,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           >
             <Plus className="h-4 w-4 mr-2" />
             {t('createCustomLine.addHourlyService', {
-              defaultValue: 'Add Hourly Service',
+              defaultValue: 'Add hourly service',
             })}
           </Button>
         </div>
@@ -836,7 +836,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           <div className="p-4 bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-muted-foreground text-center">
               {t('createCustomLine.noHourlyServices', {
-                defaultValue: 'No hourly services added yet. Click "Add Hourly Service" above to get started.',
+                defaultValue: 'No hourly services added yet. Click "Add hourly service" above to get started.',
               })}
             </p>
           </div>
@@ -868,7 +868,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           <AlertDescription className="text-sm">
             <strong>
               {t('createCustomLine.usageServicesAlertHeading', {
-                defaultValue: 'Usage-Based Services',
+                defaultValue: 'Usage-based services',
               })}
               :
             </strong>{' '}
@@ -882,7 +882,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           <Label className="flex items-center gap-2">
             <Activity className="h-4 w-4" />
             {t('createCustomLine.usageServicesLabel', {
-              defaultValue: 'Usage-Based Services',
+              defaultValue: 'Usage-based services',
             })}
           </Label>
 
@@ -929,7 +929,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                     <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-2">
                       <Coins className="h-3 w-3" />
                       {t('createCustomLine.ratePerUnitLabel', {
-                        defaultValue: 'Rate per Unit',
+                        defaultValue: 'Rate per unit',
                       })}
                     </Label>
                     <Input
@@ -1053,7 +1053,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           >
             <Plus className="h-4 w-4 mr-2" />
             {t('createCustomLine.addUsageService', {
-              defaultValue: 'Add Usage-Based Service',
+              defaultValue: 'Add usage-based service',
             })}
           </Button>
         </div>
@@ -1062,7 +1062,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           <div className="p-4 bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-muted-foreground text-center">
               {t('createCustomLine.noUsageServices', {
-                defaultValue: 'No usage-based services added yet. Click "Add Usage-Based Service" above to get started.',
+                defaultValue: 'No usage-based services added yet. Click "Add usage-based service" above to get started.',
               })}
             </p>
           </div>
@@ -1075,7 +1075,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('createCustomLine.title', { defaultValue: 'Create Custom Contract Line' })}
+      title={t('createCustomLine.title', { defaultValue: 'Create custom contract line' })}
       className="max-w-3xl"
       footer={(
         <div className="flex justify-end space-x-2">
@@ -1091,7 +1091,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           >
             {isSaving
               ? t('createCustomLine.creating', { defaultValue: 'Creating...' })
-              : t('createCustomLine.create', { defaultValue: 'Create Contract Line' })}
+              : t('createCustomLine.create', { defaultValue: 'Create contract line' })}
           </Button>
         </div>
       )}
@@ -1129,7 +1129,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           <section className="space-y-4">
             <div>
               <h3 className="text-lg font-semibold">
-                {t('createCustomLine.basicsTitle', { defaultValue: 'Contract Line Basics' })}
+                {t('createCustomLine.basicsTitle', { defaultValue: 'Contract line basics' })}
               </h3>
               <p className="text-sm text-muted-foreground">
                 {t('createCustomLine.basicsDescription', {
@@ -1140,7 +1140,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             <div className="space-y-3">
               <div>
                 <Label htmlFor="name">
-                  {t('createCustomLine.contractLineNameLabel', { defaultValue: 'Contract Line Name *' })}
+                  {t('createCustomLine.contractLineNameLabel', { defaultValue: 'Contract line name *' })}
                 </Label>
                 <Input
                   id="name"
@@ -1150,7 +1150,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                     clearErrorIfSubmitted();
                   }}
                   placeholder={t('createCustomLine.contractLineNamePlaceholder', {
-                    defaultValue: 'e.g. Managed Support - Gold',
+                    defaultValue: 'e.g. Managed support - Gold',
                   })}
                   required
                   className={hasAttemptedSubmit && !planName.trim() ? 'border-red-500' : ''}
@@ -1158,7 +1158,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
               </div>
               <div>
                 <Label htmlFor="custom-line-cadence-owner">
-                  {t('billing.labels.cadenceOwner', { defaultValue: 'Cadence Owner' })}
+                  {t('billing.labels.cadenceOwner', { defaultValue: 'Cadence owner' })}
                 </Label>
                 <CustomSelect
                   id="custom-line-cadence-owner"
@@ -1202,7 +1202,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
               ) : (
                 <div>
                   <Label htmlFor="frequency">
-                    {t('createCustomLine.billingFrequencyLabel', { defaultValue: 'Billing Frequency *' })}
+                    {t('createCustomLine.billingFrequencyLabel', { defaultValue: 'Billing frequency *' })}
                   </Label>
                   <CustomSelect
                     id="frequency"
@@ -1221,7 +1221,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
               )}
               <div>
                 <Label htmlFor="billing-timing">
-                  {t('billing.labels.timing', { defaultValue: 'Billing Timing' })}
+                  {t('billing.labels.timing', { defaultValue: 'Billing timing' })}
                 </Label>
                 <BillingTimingField
                   lineType={planType ?? 'Fixed'}
@@ -1290,7 +1290,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           <section className="space-y-4">
             <div>
               <h3 className="text-lg font-semibold">
-                {t('createCustomLine.chooseBillingModel', { defaultValue: 'Choose a Billing Model *' })}
+                {t('createCustomLine.chooseBillingModel', { defaultValue: 'Choose a billing model *' })}
               </h3>
               <p className="text-sm text-muted-foreground">
                 {t('createCustomLine.chooseBillingModelDescription', {
@@ -1302,7 +1302,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
               {([
                 {
                   key: 'Fixed' as PlanType,
-                  title: t('createCustomLine.billingModel.fixedTitle', { defaultValue: 'Fixed Fee' }),
+                  title: t('createCustomLine.billingModel.fixedTitle', { defaultValue: 'Fixed fee' }),
                   description: t('createCustomLine.billingModel.fixedSemantics', {
                     defaultValue: 'Bill a bundle price or recurring quantity × unit rate every period.',
                   }),
@@ -1320,7 +1320,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 },
                 {
                   key: 'PrepaidBlock' as PlanType,
-                  title: t('createCustomLine.billingModel.prepaidBlockTitle', { defaultValue: 'Prepaid Block' }),
+                  title: t('createCustomLine.billingModel.prepaidBlockTitle', { defaultValue: 'Prepaid block' }),
                   description: t('createCustomLine.billingModel.prepaidBlockDescription', {
                     defaultValue: 'Invoice a block of hours up front; time logged draws it down and the next block is invoiced when it runs out.',
                   }),
@@ -1329,7 +1329,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 },
                 {
                   key: 'Usage' as PlanType,
-                  title: t('createCustomLine.billingModel.usageTitle', { defaultValue: 'Usage-Based' }),
+                  title: t('createCustomLine.billingModel.usageTitle', { defaultValue: 'Usage-based' }),
                   description: t('createCustomLine.billingModel.usageDescription', {
                     defaultValue: 'Invoice for units consumed.',
                   }),
@@ -1368,7 +1368,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             <section className="space-y-4">
               <div>
                 <h3 className="text-lg font-semibold">
-                  {t('createCustomLine.fixedServicesTitle', { defaultValue: 'Fixed Fee Services' })}
+                  {t('createCustomLine.fixedServicesTitle', { defaultValue: 'Fixed fee services' })}
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   {t('createCustomLine.fixedServicesDescription', {
@@ -1382,7 +1382,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 <>
                   <div className="space-y-2 pt-4 border-t">
                     <Label htmlFor="base-rate" className="flex items-center gap-2">
-                      {t('createCustomLine.recurringBaseRateLabel', { defaultValue: 'Recurring Base Rate' })}
+                      {t('createCustomLine.recurringBaseRateLabel', { defaultValue: 'Recurring base rate' })}
                       {followsClientSchedule ? (
                         <span className="font-normal text-xs text-[rgb(var(--color-text-400))]">
                           {clientPeriodRateLabel}
@@ -1426,7 +1426,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                     <div className="flex items-center justify-between">
                       <Label htmlFor="enable-proration" className="font-medium text-[rgb(var(--color-text-800))]">
                         {t('createCustomLine.adjustForPartialPeriods', {
-                          defaultValue: 'Adjust for Partial Periods',
+                          defaultValue: 'Adjust for partial periods',
                         })}
                       </Label>
                       <Switch
@@ -1450,7 +1450,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             <section className="space-y-4">
               <div>
                 <h3 className="text-lg font-semibold">
-                  {t('createCustomLine.hourlyServicesTitle', { defaultValue: 'Hourly Services' })}
+                  {t('createCustomLine.hourlyServicesTitle', { defaultValue: 'Hourly services' })}
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   {t('createCustomLine.hourlyServicesDescription', {
@@ -1466,7 +1466,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             <section className="space-y-4" id="custom-line-prepaid-block-section">
               <div>
                 <h3 className="text-lg font-semibold">
-                  {t('createCustomLine.prepaidBlockTitle', { defaultValue: 'Prepaid Block' })}
+                  {t('createCustomLine.prepaidBlockTitle', { defaultValue: 'Prepaid block' })}
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   {t('createCustomLine.prepaidBlockDescription', {
@@ -1507,7 +1507,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             <section className="space-y-4">
               <div>
                 <h3 className="text-lg font-semibold">
-                  {t('createCustomLine.usageServicesTitle', { defaultValue: 'Usage-Based Services' })}
+                  {t('createCustomLine.usageServicesTitle', { defaultValue: 'Usage-based services' })}
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   {t('createCustomLine.usageServicesDescription', {

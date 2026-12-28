@@ -88,7 +88,7 @@ describe('ClientPicker', () => {
         onFilterStateChange={vi.fn()}
         clientTypeFilter="all"
         onClientTypeFilterChange={vi.fn()}
-        placeholder="Select Client"
+        placeholder="Select client"
         {...props}
       />,
     );
@@ -172,7 +172,7 @@ describe('ClientPicker', () => {
         clients={clients}
         onSelect={vi.fn()}
         selectedClientId={null}
-        placeholder="Select Client"
+        placeholder="Select client"
       />,
     );
 

@@ -44,7 +44,7 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
 
-  const printTitle = t('billing.hoursByService.title', { defaultValue: 'Hours by Service' });
+  const printTitle = t('billing.hoursByService.title', { defaultValue: 'Hours by service' });
   // A printed page is read, not parsed: the header carries the dates the way
   // the rest of the portal writes them. The CSV keeps ISO for the spreadsheet.
   const rangeLabel = t('billing.export.rangeValue', {
@@ -77,7 +77,7 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
       dataIndex: 'service_name'
     },
     {
-      title: t('billing.hoursByService.columns.serviceType', { defaultValue: 'Service Type' }),
+      title: t('billing.hoursByService.columns.serviceType', { defaultValue: 'Service type' }),
       dataIndex: 'service_type_name',
       render: (value: string | null) => value || t('billing.columns.notAvailable', { defaultValue: 'N/A' })
     },
@@ -96,7 +96,7 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
     },
     {
       key: 'service_type_name',
-      header: t('billing.hoursByService.columns.serviceType', { defaultValue: 'Service Type' }),
+      header: t('billing.hoursByService.columns.serviceType', { defaultValue: 'Service type' }),
       render: (row) => row.service_type_name || t('billing.columns.notAvailable', { defaultValue: 'N/A' })
     },
     {
@@ -110,18 +110,18 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
   const dateFilterCard = useMemo(() => (
     <Card id="hours-date-filter-card" className="mb-6">
       <CardHeader>
-        <CardTitle className="text-lg font-medium">{t('billing.filters.dateRange', { defaultValue: 'Date Range' })}</CardTitle>
+        <CardTitle className="text-lg font-medium">{t('billing.filters.dateRange', { defaultValue: 'Date range' })}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex flex-wrap gap-4">
           <div className="flex flex-col">
             <label htmlFor="hours-start-date" className="text-sm font-medium text-gray-500 mb-1">
-              {t('billing.filters.startDate', { defaultValue: 'Start Date' })}
+              {t('billing.filters.startDate', { defaultValue: 'Start date' })}
             </label>
             <DatePicker
               id="hours-start-date"
-              label={t('billing.filters.startDate', { defaultValue: 'Start Date' })}
-              placeholder={t('billing.filters.startDate', { defaultValue: 'Start Date' })}
+              label={t('billing.filters.startDate', { defaultValue: 'Start date' })}
+              placeholder={t('billing.filters.startDate', { defaultValue: 'Start date' })}
               clearable
               className="w-full"
               value={dateFromString(dateRange.startDate)}
@@ -135,12 +135,12 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
           </div>
           <div className="flex flex-col">
             <label htmlFor="hours-end-date" className="text-sm font-medium text-gray-500 mb-1">
-              {t('billing.filters.endDate', { defaultValue: 'End Date' })}
+              {t('billing.filters.endDate', { defaultValue: 'End date' })}
             </label>
             <DatePicker
               id="hours-end-date"
-              label={t('billing.filters.endDate', { defaultValue: 'End Date' })}
-              placeholder={t('billing.filters.endDate', { defaultValue: 'End Date' })}
+              label={t('billing.filters.endDate', { defaultValue: 'End date' })}
+              placeholder={t('billing.filters.endDate', { defaultValue: 'End date' })}
               clearable
               className="w-full"
               value={dateFromString(dateRange.endDate)}
@@ -158,7 +158,7 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
               variant="outline"
               className="mb-0"
             >
-              {t('billing.filters.apply', { defaultValue: 'Apply Filter' })}
+              {t('billing.filters.apply', { defaultValue: 'Apply filter' })}
             </Button>
             <Button
               id="export-hours-csv-button"
@@ -226,7 +226,7 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
           title={printTitle}
           fields={[
             { label: t('billing.export.client', { defaultValue: 'Client' }), value: clientName },
-            { label: t('billing.export.dateRange', { defaultValue: 'Date Range' }), value: rangeLabel }
+            { label: t('billing.export.dateRange', { defaultValue: 'Date range' }), value: rangeLabel }
           ]}
         />
         <PrintableTable

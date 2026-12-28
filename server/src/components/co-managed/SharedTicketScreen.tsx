@@ -87,13 +87,13 @@ export default function SharedTicketScreen({ resource, initialDetails, backHref 
   }
   if (state === 'loading') {
     return <p id="co-managed-shared-ticket-loading" role="status" className="p-6 text-sm text-[rgb(var(--color-text-600))]">
-      {t('conversation.shared.loading', 'Loading the conversation...')}
+      {t('conversation.shared.loading', 'Loading the shared conversation...')}
     </p>;
   }
   return <div id="co-managed-shared-ticket" className="bg-[rgb(var(--color-app-ground))]">
     {state === 'failed' && (
       <div id="co-managed-shared-ticket-conversation-error" role="alert" className="flex items-center gap-3 p-4 text-sm">
-        <span>{t('conversation.shared.loadError', 'The conversation could not be loaded.')}</span>
+        <span>{t('conversation.shared.loadError', 'The shared conversation could not be loaded.')}</span>
         <Button id="co-managed-shared-ticket-reload" variant="outline" size="sm" onClick={load}>{t('conversation.shared.reload', 'Reload')}</Button>
       </div>
     )}

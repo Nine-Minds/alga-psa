@@ -10,7 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.platformUpdates.detail.title', { defaultValue: 'Platform Update' }),
+    title: t('msp.platformUpdates.detail.title', { defaultValue: 'Platform update' }),
   };
 }
 

@@ -165,9 +165,11 @@ export const TagInput: React.FC<TagInputProps> = ({
   useLayoutEffect(() => {
     if (isEditing && buttonRef.current) {
       const rect = buttonRef.current.getBoundingClientRect();
+      // The button can stand at the right end of a card; the form still opens inside the window.
+      const formWidth = containerRef.current?.offsetWidth ?? 0;
       setButtonPosition({
         top: rect.top,
-        left: rect.left
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - formWidth - 8))
       });
     }
   }, [isEditing]);

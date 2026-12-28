@@ -25,6 +25,8 @@ export interface RecordsImportProgressProps {
   run: RecordsImportRun;
   name: ResultColumn;
   detail?: ResultColumn;
+  /** What to do about skipped rows. Set it for a record type that has no "update existing". */
+  skippedHint?: string;
   /** Shown between the summary and the rows of an ended import, for example a download button. */
   actions?: React.ReactNode;
 }
@@ -198,7 +200,7 @@ function Results({ idPrefix, status, name, detail }: {
  * The shared view of a records import: its upload and progress and, once it has ended, its summary and the result
  * of every row. It knows no record type.
  */
-export function RecordsImportProgress({ idPrefix, run, name, detail, actions }: RecordsImportProgressProps): React.JSX.Element | null {
+export function RecordsImportProgress({ idPrefix, run, name, detail, skippedHint, actions }: RecordsImportProgressProps): React.JSX.Element | null {
   const { t } = useTranslation('common');
   const { status, upload } = run;
   if (upload || (status && isRecordsImportActive(status.state))) return <ActiveImport idPrefix={idPrefix} run={run} />;
@@ -241,9 +243,9 @@ export function RecordsImportProgress({ idPrefix, run, name, detail, actions }: 
         )}
       </div>
       {status.skipped > 0 && status.existing === 'skip' && (
-        <Alert variant="info">
+        <Alert variant="info" id={`${idPrefix}-import-skipped-hint`}>
           <AlertDescription>
-            {t('recordsImport.skippedHint', {
+            {skippedHint ?? t('recordsImport.skippedHint', {
               defaultValue: 'Records that already exist were left unchanged. To change them, import the file again with "update existing" turned on.',
             })}
           </AlertDescription>

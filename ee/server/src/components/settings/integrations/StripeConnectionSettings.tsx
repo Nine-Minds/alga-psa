@@ -231,7 +231,7 @@ export const StripeConnectionSettings: React.FC = () => {
                     <div className="flex items-center gap-3">
                       <CheckCircle className="h-5 w-5 text-success" />
                       <div>
-                        <p className="font-medium">{t('integrations.stripe.connected.title', { defaultValue: 'Stripe Connected' })}</p>
+                        <p className="font-medium">{t('integrations.stripe.connected.title', { defaultValue: 'Stripe connected' })}</p>
                         <p className="text-sm">
                           {t('integrations.stripe.connected.publishableKey', { defaultValue: 'Publishable key: {{key}}...', key: config.publishable_key?.slice(0, 12) })}
                         </p>
@@ -248,7 +248,7 @@ export const StripeConnectionSettings: React.FC = () => {
                         {testing ? (
                           <RefreshCw className="h-4 w-4 animate-spin" />
                         ) : (
-                          t('integrations.stripe.actions.testConnection', { defaultValue: 'Test Connection' })
+                          t('integrations.stripe.actions.testConnection', { defaultValue: 'Test connection' })
                         )}
                       </Button>
                       <Button
@@ -268,7 +268,7 @@ export const StripeConnectionSettings: React.FC = () => {
               {/* Webhook Status */}
               {config.webhook_status === 'enabled' ? (
                 <div className="space-y-3">
-                  <Label>{t('integrations.stripe.webhook.heading', { defaultValue: 'Webhook Configuration' })}</Label>
+                  <Label>{t('integrations.stripe.webhook.heading', { defaultValue: 'Webhook configuration' })}</Label>
                   <Alert variant="success" showIcon={false}>
                     <AlertDescription>
                       {config.webhook_events_out_of_date && (
@@ -313,7 +313,7 @@ export const StripeConnectionSettings: React.FC = () => {
                       ) : (
                         <>
                           <RefreshCw className="h-4 w-4 mr-2" />
-                          {t('integrations.stripe.webhook.retry', { defaultValue: 'Retry Configuration' })}
+                          {t('integrations.stripe.webhook.retry', { defaultValue: 'Retry configuration' })}
                         </>
                       )}
                     </Button>
@@ -324,7 +324,7 @@ export const StripeConnectionSettings: React.FC = () => {
           ) : showConnectForm ? (
             <form onSubmit={handleConnect} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="secretKey">{t('integrations.stripe.form.secretKeyLabel', { defaultValue: 'Secret Key' })}</Label>
+                <Label htmlFor="secretKey">{t('integrations.stripe.form.secretKeyLabel', { defaultValue: 'Secret key' })}</Label>
                 <Input
                   id="secretKey"
                   type="password"
@@ -347,7 +347,7 @@ export const StripeConnectionSettings: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="publishableKey">{t('integrations.stripe.form.publishableKeyLabel', { defaultValue: 'Publishable Key' })}</Label>
+                <Label htmlFor="publishableKey">{t('integrations.stripe.form.publishableKeyLabel', { defaultValue: 'Publishable key' })}</Label>
                 <Input
                   id="publishableKey"
                   type="text"

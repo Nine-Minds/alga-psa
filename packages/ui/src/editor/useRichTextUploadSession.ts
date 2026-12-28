@@ -7,6 +7,7 @@ import {
   createClipboardImageFilename,
   renameClipboardImageForUpload,
   validateClipboardImageFile,
+  type ClipboardImageValidation,
 } from './clipboardImageUtils';
 import { resolveDocumentViewUrl as resolveDefaultDocumentViewUrl } from './documentViewUrl';
 
@@ -109,7 +110,7 @@ export function useRichTextUploadSession({
         throw new Error('User session is required for clipboard image upload.');
       }
 
-      const validation = commentAttachments && !file.type.startsWith('image/') ? { valid: true, error: undefined } : validateClipboardImageFile(file);
+      const validation: ClipboardImageValidation = commentAttachments && !file.type.startsWith('image/') ? { valid: true } : validateClipboardImageFile(file);
       if (!validation.valid) {
         console.warn(`[${componentLabel}] Clipboard upload rejected by validation`, {
           scope: uploadScope,
@@ -118,7 +119,10 @@ export function useRichTextUploadSession({
           sizeBytes: file.size,
           reason: validation.error,
         });
-        throw new Error(validation.error);
+        // The editor shows this message to the user.
+        throw new Error(validation.reason === 'tooLarge'
+          ? translate('quickAdd.clipboardImageTooLarge', { defaultValue: validation.error, limit: validation.limitMb })
+          : translate('quickAdd.clipboardNotAnImage', { defaultValue: validation.error }));
       }
 
       const sequence = (session.sequence += 1);
@@ -219,6 +223,7 @@ export function useRichTextUploadSession({
       session,
       toastApi,
       trackDraftUploads,
+      translate,
       uploadDocumentAction,
       resolveDocumentViewUrl,
       userId,

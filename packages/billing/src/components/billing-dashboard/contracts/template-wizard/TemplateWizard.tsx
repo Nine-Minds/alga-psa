@@ -123,12 +123,12 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
   );
   const stepLabels = useMemo(
     () => ([
-      t('templateWizard.steps.templateBasics', { defaultValue: 'Template Basics' }),
-      t('templateWizard.steps.fixedFeeBlocks', { defaultValue: 'Fixed Fee Blocks' }),
+      t('templateWizard.steps.templateBasics', { defaultValue: 'Template basics' }),
+      t('templateWizard.steps.fixedFeeBlocks', { defaultValue: 'Fixed fee blocks' }),
       t('templateWizard.steps.products', { defaultValue: 'Products' }),
-      t('templateWizard.steps.hourlyBlocks', { defaultValue: 'Hourly Blocks' }),
-      t('templateWizard.steps.usageBasedBlocks', { defaultValue: 'Usage-Based Blocks' }),
-      t('templateWizard.steps.reviewPublish', { defaultValue: 'Review & Publish' }),
+      t('templateWizard.steps.hourlyBlocks', { defaultValue: 'Hourly blocks' }),
+      t('templateWizard.steps.usageBasedBlocks', { defaultValue: 'Usage-based blocks' }),
+      t('templateWizard.steps.reviewPublish', { defaultValue: 'Review & publish' }),
     ]),
     [t]
   );
@@ -489,7 +489,7 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
       backLabel={t('wizard.nav.back', { defaultValue: 'Back' })}
       nextLabel={t('templateWizard.actions.continue', { defaultValue: 'Continue' })}
       skipLabel={t('wizard.nav.skip', { defaultValue: 'Skip' })}
-      finishLabel={t('templateWizard.actions.publishTemplate', { defaultValue: 'Publish Template' })}
+      finishLabel={t('templateWizard.actions.publishTemplate', { defaultValue: 'Publish template' })}
       savingLabel={t('common:actions.saving')}
       completingLabel={t('wizard.nav.completing', { defaultValue: 'Completing...' })}
     />
@@ -499,7 +499,7 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
     <Dialog
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={t('templateWizard.title.createContractTemplate', { defaultValue: 'Create Contract Template' })}
+      title={t('templateWizard.title.createContractTemplate', { defaultValue: 'Create contract template' })}
       className="max-w-4xl max-h-[90vh]"
       footer={wizardFooter}
     >

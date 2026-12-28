@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 
 /**
@@ -509,9 +510,7 @@ describe('ticket watchers', () => {
         group_id: visibilityGroupId,
         board_id: boardId,
       });
-      await scoped('contacts').where({ contact_name_id: contactId }).update({
-        portal_visibility_group_id: visibilityGroupId,
-      });
+      await setContactGroups(db, tenantId, contactId, visibilityGroupId);
       await scoped('tickets').where({ ticket_id: hiddenTicket }).update({
         contact_name_id: contactNoEmailId,
         entered_by: null,
@@ -542,9 +541,7 @@ describe('ticket watchers', () => {
           .not.toContain('TICKET_UPDATED');
       } finally {
         userRef.user = internalUser;
-        await scoped('contacts').where({ contact_name_id: contactId }).update({
-          portal_visibility_group_id: null,
-        });
+        await setContactGroups(db, tenantId, contactId);
       }
     });
 

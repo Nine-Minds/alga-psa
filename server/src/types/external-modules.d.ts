@@ -10,8 +10,6 @@ declare module '@alga-psa/product-extension-initialization' {
 }
 
 declare module '@alga-psa/product-extension-actions' {
-  export function validate(params: any): Promise<any>;
-  export function lookupByHost(host: string): Promise<any>;
   export function listAppMenuItemsForTenant(tenantId?: string): Promise<any[]>;
   export type AppMenuItem = any;
 }

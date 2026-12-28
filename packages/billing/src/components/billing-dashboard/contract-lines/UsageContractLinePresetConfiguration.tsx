@@ -193,7 +193,7 @@ export function UsagePresetConfiguration({
                     {back}
                     <CardTitle>
                       {t('preset.usage.basics.cardTitle', {
-                        defaultValue: 'Edit Contract Line Preset: {{name}} (Usage)',
+                        defaultValue: 'Edit contract line preset: {{name}} (usage)',
                         name: plan?.preset_name || '...',
                       })}
                     </CardTitle>
@@ -221,7 +221,7 @@ export function UsagePresetConfiguration({
                       <div>
                           <h3 className="text-lg font-semibold">
                             {t('preset.usage.basics.heading', {
-                              defaultValue: 'Contract Line Preset Basics',
+                              defaultValue: 'Contract line preset basics',
                             })}
                           </h3>
                           <p className="text-sm text-muted-foreground">
@@ -235,7 +235,7 @@ export function UsagePresetConfiguration({
                           <div>
                               <Label htmlFor="name">
                                 {t('preset.usage.basics.nameLabel', {
-                                  defaultValue: 'Contract Line Preset Name *',
+                                  defaultValue: 'Contract line preset name *',
                                 })}
                               </Label>
                               <Input
@@ -246,7 +246,7 @@ export function UsagePresetConfiguration({
                                       markBasicsDirty();
                                   }}
                                   placeholder={t('preset.usage.basics.namePlaceholder', {
-                                    defaultValue: 'e.g. Usage-Based Services',
+                                    defaultValue: 'e.g. Usage-based services',
                                   })}
                                   required
                               />
@@ -255,7 +255,7 @@ export function UsagePresetConfiguration({
                               <div>
                                   <Label htmlFor="frequency">
                                     {t('preset.usage.basics.billingFrequencyLabel', {
-                                      defaultValue: 'Billing Frequency *',
+                                      defaultValue: 'Billing frequency *',
                                     })}
                                   </Label>
                                   <CustomSelect
@@ -300,7 +300,7 @@ export function UsagePresetConfiguration({
               <CardHeader>
                   <CardTitle>
                     {t('preset.usage.services.manageCardTitle', {
-                      defaultValue: 'Manage Contract Line Preset Services',
+                      defaultValue: 'Manage contract line preset services',
                     })}
                   </CardTitle>
               </CardHeader>

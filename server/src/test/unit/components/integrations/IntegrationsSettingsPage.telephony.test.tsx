@@ -120,7 +120,7 @@ vi.mock('@alga-psa/integrations/components/settings/integrations/MicrosoftIntegr
 
 vi.mock('@alga-psa/integrations/components/settings/integrations/MspSsoLoginDomainsSettings', () => ({
   __esModule: true,
-  MspSsoLoginDomainsSettings: () => <div data-testid="msp-sso-domains-stub">MSP SSO Login Domains</div>,
+  MspSsoLoginDomainsSettings: () => <div data-testid="msp-sso-domains-stub">MSP SSO login domains</div>,
 }));
 
 vi.mock('@alga-psa/integrations/components', () => ({
@@ -207,7 +207,7 @@ describe('IntegrationsSettingsPage communication sub-navigation', () => {
 
     const { container } = await renderPage();
 
-    expect(screen.getByText('Inbound Email')).toBeInTheDocument();
+    expect(screen.getByText('Inbound email')).toBeInTheDocument();
     expect(screen.getByText('Microsoft Teams')).toBeInTheDocument();
     expect(screen.getByText('Telephony')).toBeInTheDocument();
 
@@ -244,7 +244,7 @@ describe('IntegrationsSettingsPage communication sub-navigation', () => {
 
     const { container } = await renderPage();
 
-    expect(screen.getByText('Inbound Email')).toBeInTheDocument();
+    expect(screen.getByText('Inbound email')).toBeInTheDocument();
     expect(container.querySelector('#integration-subsection-communication-email')).not.toHaveAttribute('hidden');
 
     expect(screen.queryByTestId('telephony-integration-settings-shell')).not.toBeInTheDocument();

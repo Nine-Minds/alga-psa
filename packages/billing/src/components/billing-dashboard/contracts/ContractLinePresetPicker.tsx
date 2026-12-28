@@ -246,13 +246,13 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                       <div className="bg-card rounded-md p-4 border border-[rgb(var(--color-border-200))]">
                         <div className="flex items-center justify-between mb-3">
                           <Label className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
-                            {t('addLines.fixedConfig.title', { defaultValue: 'Fixed Rate Configuration' })}
+                            {t('addLines.fixedConfig.title', { defaultValue: 'Fixed rate configuration' })}
                           </Label>
                         </div>
                         <div className="space-y-2">
                           <div className="text-sm">
                             <span className="font-medium text-[rgb(var(--color-text-700))]">
-                              {t('addLines.fixedConfig.defaultBaseRate', { defaultValue: 'Default Base Rate:' })}
+                              {t('addLines.fixedConfig.defaultBaseRate', { defaultValue: 'Default base rate:' })}
                             </span>
                             <span className="ml-2 text-[rgb(var(--color-text-900))] font-semibold">
                               {fixedConfig?.base_rate !== null && fixedConfig?.base_rate !== undefined
@@ -262,7 +262,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                           </div>
                           <div>
                             <Label htmlFor={`rate-override-${presetId}`} className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-                              {t('addLines.fixedConfig.overrideBaseRate', { defaultValue: 'Override Base Rate' })}
+                              {t('addLines.fixedConfig.overrideBaseRate', { defaultValue: 'Override base rate' })}
                             </Label>
                             <Input
                               leadingAdornment={symbol(currencyCode)}
@@ -297,7 +297,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                     {preset.contract_line_type === 'Hourly' && (
                       <div className="bg-card rounded-md p-4 border border-[rgb(var(--color-border-200))]">
                         <Label className="text-sm font-semibold text-[rgb(var(--color-text-900))] mb-3 block">
-                          {t('addLines.hourlyConfig.title', { defaultValue: 'Time Billing Configuration' })}
+                          {t('addLines.hourlyConfig.title', { defaultValue: 'Time billing configuration' })}
                         </Label>
                         <div className="grid grid-cols-2 gap-3">
                           <div>
@@ -343,8 +343,8 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                     <div className="bg-card rounded-md p-4 border border-[rgb(var(--color-border-200))]">
                       <Label className="text-sm font-semibold text-[rgb(var(--color-text-900))] mb-3 block">
                         {preset.contract_line_type === 'Fixed'
-                          ? t('addLines.services.includedReference', { defaultValue: 'Services Included (Reference)' })
-                          : t('addLines.services.configuration', { defaultValue: 'Services Configuration' })}
+                          ? t('addLines.services.includedReference', { defaultValue: 'Services included (reference)' })
+                          : t('addLines.services.configuration', { defaultValue: 'Services configuration' })}
                       </Label>
                       {services.length === 0 ? (
                         <div className="text-sm text-muted-foreground italic">
@@ -379,7 +379,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                            above belong to the line, not to any one service. */
                         <div>
                           <Label className="text-xs font-semibold text-[rgb(var(--color-text-900))] mb-2 block">
-                            {t('addLines.hourlyConfig.servicesAndRates', { defaultValue: 'Services & Hourly Rates' })}
+                            {t('addLines.hourlyConfig.servicesAndRates', { defaultValue: 'Services & hourly rates' })}
                           </Label>
                           <div className="space-y-2">
                             {services.map((service) => (
@@ -387,7 +387,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                                 <div className="font-medium text-sm text-[rgb(var(--color-text-900))] mb-2">{service.service_name}</div>
                                 <div>
                                   <Label htmlFor={`hourly-rate-${presetId}-${service.service_id}`} className="text-xs font-medium text-[rgb(var(--color-text-700))]">
-                                    {t('addLines.hourlyConfig.hourlyRate', { defaultValue: 'Hourly Rate' })}
+                                    {t('addLines.hourlyConfig.hourlyRate', { defaultValue: 'Hourly rate' })}
                                   </Label>
                                   <Input
                                     leadingAdornment={symbol(currencyCode)}
@@ -418,7 +418,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                           <p className="text-xs text-muted-foreground">
                             {t('addLines.usageConfig.recordDrivenNote', {
                               defaultValue:
-                                'Usage services bill from usage recorded in Usage Tracking for each service period. A period with no usage record produces no charge — record usage (or an explicit zero) each period to bill these services.',
+                                'Usage services bill from usage recorded in Usage tracking for each service period. A period with no usage record produces no charge — record usage (or an explicit zero) each period to bill these services.',
                             })}
                           </p>
                           {services.map((service) => (
@@ -450,7 +450,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                                 </div>
                                 <div>
                                   <Label htmlFor={`unit-measure-${presetId}-${service.service_id}`} className="text-xs font-medium text-[rgb(var(--color-text-700))]">
-                                    {t('addLines.usageConfig.unitOfMeasure', { defaultValue: 'Unit of Measure' })}
+                                    {t('addLines.usageConfig.unitOfMeasure', { defaultValue: 'Unit of measure' })}
                                   </Label>
                                   <Input
                                     id={`unit-measure-${presetId}-${service.service_id}`}

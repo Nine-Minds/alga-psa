@@ -134,18 +134,18 @@ export default function CoManagedClientSetup({ clientId, clientName, idPrefix, o
             : !capacity.isPro || !capacity.canGrow
               ? t('coManaged.provisioning.ineligible', { defaultValue: 'An active Pro license and verified co-managed capacity are required to create a workspace.' })
               : t('coManaged.provisioning.capacity', { count: capacity.available })}</p>}
-          <CustomSelect id={`${idPrefix}-visibility`} label={t('coManaged.provisioning.visibility', { defaultValue: 'Visibility' })}
+          <CustomSelect id={`${idPrefix}-visibility`} label={t('coManaged.provisioning.visibility', { defaultValue: 'Proposed ticket access' })}
             value={form.visibilityMode}
             options={(['board_scope', 'escalation_only'] as const).map((mode) => ({ value: mode, label: t(`coManaged.provisioning.${mode}`) }))}
             onValueChange={(value) => setForm({ ...form, visibilityMode: value as Draft['visibilityMode'] })} />
-          <CustomSelect id={`${idPrefix}-escalation-board`} label={t('coManaged.provisioning.destination', { defaultValue: 'Escalation board' })}
+          <CustomSelect id={`${idPrefix}-escalation-board`} label={t('coManaged.provisioning.destination', { defaultValue: 'MSP escalation queue' })}
             required value={form.escalationBoardId} options={boards.map((board) => ({ value: board.id, label: board.name }))}
             onValueChange={(escalationBoardId) => setForm({ ...form, escalationBoardId })} />
         </fieldset>
-        {recovery.retrying && <p>{t('coManaged.provisioning.recoverRequest', { defaultValue: 'The request was submitted. Retry recovers the same operation.' })}</p>}
+        {recovery.retrying && <p>{t('coManaged.provisioning.recoverRequest', { defaultValue: 'This request has already been submitted. Retry to recover its result without creating another workspace.' })}</p>}
         <Button id={`${idPrefix}-setup-submit`} type="submit" disabled={busy || (!recovery.retrying && !valid)}>
           {t(recovery.retrying ? 'coManaged.provisioning.retry' : 'coManaged.provisioning.submit',
-            { defaultValue: recovery.retrying ? 'Retry' : 'Submit' })}
+            { defaultValue: recovery.retrying ? 'Retry' : 'Create workspace and invite administrator' })}
         </Button>
       </form>
       </CardContent>

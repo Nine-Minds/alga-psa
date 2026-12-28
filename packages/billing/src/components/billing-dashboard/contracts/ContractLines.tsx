@@ -154,6 +154,8 @@ interface DetailedContractLineMapping {
   rate_provenance?: 'custom' | 'inherited' | 'unreviewed' | null;
   created_at: string | Date;
   contract_line_name: string;
+  /** False once the line was removed; absent on template lines. */
+  is_active?: boolean | null;
   billing_frequency: string;
   billing_timing?: 'arrears' | 'advance';
   cadence_owner?: 'client' | 'contract';
@@ -1427,7 +1429,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h3 className="text-lg font-medium">
-              {t('contractLines.title', { defaultValue: 'Contract Lines' })}
+              {t('contractLines.title', { defaultValue: 'Contract lines' })}
             </h3>
             <p className="text-sm text-muted-foreground">
               {isReadOnly
@@ -1471,7 +1473,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
               disabled={isReadOnly}
             >
               <Plus className="h-4 w-4 mr-2" />
-              {t('contractLines.actions.addFromPresets', { defaultValue: 'Add from Presets' })}
+              {t('contractLines.actions.addFromPresets', { defaultValue: 'Add from presets' })}
             </Button>
             <Button
               id="create-custom-contract-line-btn"
@@ -1479,7 +1481,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
               disabled={isReadOnly}
             >
               <Plus className="h-4 w-4 mr-2" />
-              {t('contractLines.actions.createCustom', { defaultValue: 'Create Custom' })}
+              {t('contractLines.actions.createCustom', { defaultValue: 'Create custom' })}
             </Button>
           </div>
         </div>
@@ -1659,6 +1661,11 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         >
                           {formatContractLineType(line.display_kind ?? line.contract_line_type)}
                         </Badge>
+                        {line.is_active === false && (
+                          <Badge variant="default-muted" className="text-xs" data-testid={`contract-line-inactive-${line.contract_line_id}`}>
+                            {t('contractLines.inactive', { defaultValue: 'Inactive' })}
+                          </Badge>
+                        )}
                         <span>•</span>
                         <span data-testid={`contract-line-frequency-${line.contract_line_id}`}>
                           {t('contractLines.columns.frequency', { defaultValue: 'Frequency' })}:{' '}
@@ -1691,7 +1698,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         ) : null}
                         <span>•</span>
                         <span data-testid={`contract-line-billing-timing-${line.contract_line_id}`}>
-                          {t('billing.labels.timing', { defaultValue: 'Billing Timing' })}:{' '}
+                          {t('billing.labels.timing', { defaultValue: 'Billing timing' })}:{' '}
                           {getContractLineBillingTimingLabel(t, line.contract_line_type, line.billing_timing)}
                         </span>
                         {services.length > 0 && (
@@ -1799,7 +1806,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                           e.stopPropagation();
                           handleEditContractLine(line);
                         }}
-                        className="h-8 text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
+                        className="text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
                         disabled={isReadOnly}
                       >
                         <Edit className="h-4 w-4 mr-1" />
@@ -1815,7 +1822,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             e.stopPropagation();
                             void openResetConfirmation(line);
                           }}
-                          className="h-8 text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
+                          className="text-muted-foreground hover:text-[rgb(var(--color-text-700))] hover:bg-muted"
                           disabled={isReadOnly || isPreparingReset || isResettingLine}
                         >
                           <RotateCcw className="h-4 w-4 mr-1" />
@@ -1835,7 +1842,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                           if (!confirmed) return;
                           handleRemoveContractLine(line.contract_line_id);
                         }}
-                        className="h-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
                         disabled={isReadOnly}
                       >
                         <Trash2 className="h-4 w-4 mr-1" />
@@ -1862,7 +1869,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             <div className="flex flex-wrap items-start justify-between gap-3">
                               <div>
                                 <p className="font-semibold text-[rgb(var(--color-text-900))]">
-                                  {t('contractLines.configuration.title', { defaultValue: 'Contract Line Configuration' })}
+                                  {t('contractLines.configuration.title', { defaultValue: 'Contract line configuration' })}
                                 </p>
                                 <p className="text-xs text-muted-foreground">
                                   {t('contractLines.configuration.description', {
@@ -1977,7 +1984,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             <div className="grid gap-4 md:grid-cols-2">
                               <div>
                                 <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                                  {t('billing.labels.timing', { defaultValue: 'Billing Timing' })}
+                                  {t('billing.labels.timing', { defaultValue: 'Billing timing' })}
                                 </Label>
                                 {editingLineId === line.contract_line_id && !pricingOnly ? (
                                   <BillingTimingField
@@ -2022,7 +2029,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               </div>
                               <div>
                                 <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                                  {t('billing.labels.cadenceOwner', { defaultValue: 'Cadence Owner' })}
+                                  {t('billing.labels.cadenceOwner', { defaultValue: 'Cadence owner' })}
                                 </Label>
                                 {editingLineId === line.contract_line_id && !pricingOnly ? (
                                   <CustomSelect
@@ -2208,7 +2215,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             )}
                             {pricingOnly && editingLineId === line.contract_line_id && (
                               <p className="text-sm text-[rgb(var(--color-text-600))]">
-                                {t('contractLines.configuration.billedEditExplanation', { defaultValue: 'After a line has billed, invoice text and line dates remain editable. Dates cannot exclude service periods already billed or claimed; rates and quantities use prospective changes.' })}
+                                {t('contractLines.configuration.billedEditExplanation', { defaultValue: 'After a line has billed, invoice text and line dates remain editable. Start and end dates cannot exclude service periods already billed or claimed; rates and quantities use prospective changes.' })}
                               </p>
                             )}
 
@@ -2218,7 +2225,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   <div>
                                     <Label className="text-xs uppercase tracking-wide text-muted-foreground">
                                       {t('contractLines.configuration.minimumBillableTime', {
-                                        defaultValue: 'Minimum Billable Time (minutes)',
+                                        defaultValue: 'Minimum billable time (minutes)',
                                       })}
                                     </Label>
                                     {editingLineId === line.contract_line_id && !pricingOnly ? (
@@ -2253,7 +2260,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   <div>
                                     <Label className="text-xs uppercase tracking-wide text-muted-foreground">
                                       {t('contractLines.configuration.roundUpToNearest', {
-                                        defaultValue: 'Round Up To Nearest (minutes)',
+                                        defaultValue: 'Round up to nearest (minutes)',
                                       })}
                                     </Label>
                                     {editingLineId === line.contract_line_id && !pricingOnly ? (
@@ -2350,7 +2357,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   disabled={isSavingLine}
                                 >
                                   <Plus className="mr-1 h-4 w-4" />
-                                  {t('createCustomLine.addItem', { defaultValue: 'Add Item' })}
+                                  {t('createCustomLine.addItem', { defaultValue: 'Add item' })}
                                 </Button>
                               )}
                             </div>
@@ -2388,7 +2395,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                             </p>
                                             <p className="text-xs text-muted-foreground">
                                               {t('contractLines.services.typeLabel', {
-                                                defaultValue: '{{type}} Service',
+                                                defaultValue: '{{type}} service',
                                                 type: formatContractLineType(serviceConfig.configuration.configuration_type),
                                               })}
                                             </p>
@@ -2472,14 +2479,14 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                             className="text-xs uppercase tracking-wide text-muted-foreground"
                                           >
                                             {serviceConfig.configuration.configuration_type === 'Hourly'
-                                              ? t('contractLines.services.hourlyRate', { defaultValue: 'Hourly Rate' })
+                                              ? t('contractLines.services.hourlyRate', { defaultValue: 'Hourly rate' })
                                               : isRecurringProduct && isEditing
                                               ? t('wizardProducts.labels.overrideUnitPriceOptional', { defaultValue: 'Override unit price (optional)' })
                                               : serviceConfig.configuration.configuration_type === 'Usage' || isUnitPriced || isRecurringProduct
-                                              ? t('contractLines.services.unitRate', { defaultValue: 'Unit Rate' })
+                                              ? t('contractLines.services.unitRate', { defaultValue: 'Unit rate' })
                                               : serviceConfig.typeConfig?.base_rate_basis === 'share'
                                               ? t('contractLines.services.shareOfLineFee', { defaultValue: 'Share of line fee' })
-                                              : t('contractLines.services.unitRate', { defaultValue: 'Unit Rate' })}
+                                              : t('contractLines.services.unitRate', { defaultValue: 'Unit rate' })}
                                           </Label>
                                           {isEditing ? (
                                             <>
@@ -2655,7 +2662,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                         <div className="col-span-2 pt-4 border-t border-dashed border-[rgb(var(--color-border-200))]">
                                           <div className="rounded-md border border-primary-100 bg-primary-50 p-4">
                                             <p className="text-sm font-medium text-primary-900 mb-2">
-                                              {t('contractLines.bucket.title', { defaultValue: 'Bucket Configuration' })}
+                                              {t('contractLines.bucket.title', { defaultValue: 'Bucket configuration' })}
                                             </p>
                                             <div className="text-sm text-primary-800 space-y-1">
                                               {serviceConfig.bucketConfig.total_minutes && (
@@ -2678,7 +2685,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                               {serviceConfig.bucketConfig.overage_rate && (
                                                 <p>
                                                   {t('contractLines.bucket.overageRate', {
-                                                    defaultValue: 'Overage Rate: {{rate}} per {{unit}}',
+                                                    defaultValue: 'Overage rate: {{rate}} per {{unit}}',
                                                     rate: formatRate(serviceConfig.bucketConfig.overage_rate),
                                                     unit: serviceConfig.configuration.configuration_type === 'Hourly'
                                                       ? t('contractLines.bucket.hour', { defaultValue: 'hour' })
@@ -2689,7 +2696,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                               {serviceConfig.bucketConfig.billing_period && (
                                                 <p>
                                                   {t('contractLines.bucket.billingPeriod', {
-                                                    defaultValue: 'Billing Period: {{period}}',
+                                                    defaultValue: 'Billing period: {{period}}',
                                                     period: formatBillingFrequency(serviceConfig.bucketConfig.billing_period),
                                                   })}
                                                 </p>

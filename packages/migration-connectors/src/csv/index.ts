@@ -3,6 +3,8 @@ export {
   convertSpreadsheetsToAmp,
   convertPriceBookSpreadsheet,
   extractMarketplaceRowsFromSpreadsheet,
+  fileFormatNotes,
+  inspectEntitySpreadsheet,
   inspectSpreadsheet,
   runConversion,
 } from './convert';
@@ -10,16 +12,20 @@ export type {
   CsvConvertConfig,
   CsvConvertFileEntry,
   CsvConversionResult,
+  EntitySpreadsheetInspection,
   PriceBookConvertConfig,
   RunConversionOptions,
   SpreadsheetInspection,
 } from './convert';
-export { buildEntityRows, CLIENT_NAME_COLUMN, FULL_NAME_COLUMN } from './engine';
+export { ambiguousValueNote, buildEntityRows } from './engine';
 export type { CsvConversionDiagnostic, CsvValueTransform, EntityRowsInput, StreamingEntityRowsInput } from './engine';
-export { parseSpreadsheet, streamSpreadsheet, parseXlsxSheets } from './parse';
+export { fileRowOf, withFileRow } from './fileRows';
+export { CLIENT_NAME_COLUMN, FULL_NAME_COLUMN } from './mappingTargets';
+export { parseSpreadsheet, streamSpreadsheet, parseXlsxSheets, SpreadsheetReadError } from './parse';
 export type { ParsedSheet, StreamingSheet, ParsedWorksheet } from './parse';
 export {
   inferSpreadsheetMapping,
+  inferSpreadsheetMappingFromHeaders,
   inferPriceBookMapping,
   inferPriceBookMappingFromHeaders,
   isPriceBookTarget,
@@ -35,7 +41,7 @@ export type {
   PriceBookMonetaryDestination,
   PriceBookMonetaryDestinationKind,
 } from './mapping';
-export { expandPriceBookSheet, extractMarketplacePriceBookRows } from './priceBook';
+export { decimalCommaMatters, expandPriceBookSheet, extractMarketplacePriceBookRows } from './priceBook';
 export type {
   PriceBookExpandOptions,
   MarketplaceSpreadsheetExtraction,

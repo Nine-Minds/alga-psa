@@ -1,5 +1,6 @@
 'use server';
 
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
@@ -157,6 +158,7 @@ export async function getBundleMasterClosedContext(
         'c.author_type'
       )
       .where({ 'c.ticket_id': masterTicketId, 'c.is_internal': false })
+      .whereRaw('?', [mainStreamCommentSql(trx, 'c')])
       .andWhere(function resolutionMarkers() {
         this.where('c.is_resolution', true).orWhereRaw("c.metadata->>'closes_ticket' = 'true'");
       })

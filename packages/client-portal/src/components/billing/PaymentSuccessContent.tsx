@@ -87,7 +87,7 @@ export default function PaymentSuccessContent({ invoiceId, sessionId }: PaymentS
                   <Clock className="h-8 w-8 text-primary animate-pulse" />
                 </div>
               </div>
-              <h1 className="text-2xl font-semibold text-gray-900 mb-2">{t('billing.paymentSuccess.verifying.title', { defaultValue: 'Verifying Payment' })}</h1>
+              <h1 className="text-2xl font-semibold text-gray-900 mb-2">{t('billing.paymentSuccess.verifying.title', { defaultValue: 'Verifying payment' })}</h1>
               <p className="text-gray-600">{t('billing.paymentSuccess.verifying.description', { defaultValue: 'Please wait while we confirm your payment...' })}</p>
             </>
           )}
@@ -99,14 +99,14 @@ export default function PaymentSuccessContent({ invoiceId, sessionId }: PaymentS
                   <CheckCircle className="h-8 w-8 text-success" />
                 </div>
               </div>
-              <h1 className="text-2xl font-semibold text-gray-900 mb-2">{t('billing.paymentSuccess.success.title', { defaultValue: 'Payment Successful!' })}</h1>
+              <h1 className="text-2xl font-semibold text-gray-900 mb-2">{t('billing.paymentSuccess.success.title', { defaultValue: 'Payment successful!' })}</h1>
               <p className="text-gray-600 mb-6">
                 {/* Whole sentences, not fragments: a translator cannot reorder
                     glued-together pieces, and a leading space inside a value is
                     the first thing a translation pass trims. */}
                 {invoiceNumber
                   ? t('billing.paymentSuccess.success.thankYouForInvoice', {
-                      defaultValue: 'Thank you for your payment for Invoice #{{invoiceNumber}}.',
+                      defaultValue: 'Thank you for your payment for invoice #{{invoiceNumber}}.',
                       invoiceNumber,
                     })
                   : t('billing.paymentSuccess.success.thankYou', { defaultValue: 'Thank you for your payment.' })}
@@ -117,7 +117,7 @@ export default function PaymentSuccessContent({ invoiceId, sessionId }: PaymentS
               </p>
               {servicePeriodSummary ? (
                 <div className="mb-6 rounded-md bg-slate-50 p-4 text-left">
-                  <p className="text-sm font-medium text-slate-900">{t('billing.paymentSuccess.servicePeriod.title', { defaultValue: 'Service Period Summary' })}</p>
+                  <p className="text-sm font-medium text-slate-900">{t('billing.paymentSuccess.servicePeriod.title', { defaultValue: 'Service period summary' })}</p>
                   <p className="mt-1 text-sm text-slate-600">{servicePeriodSummary}</p>
                   <p className="mt-2 text-sm text-slate-600">
                     {t('billing.paymentSuccess.servicePeriod.description', { defaultValue: "This summary comes from the invoice's recurring detail periods, not from invoice-header billing dates alone." })}
@@ -134,7 +134,7 @@ export default function PaymentSuccessContent({ invoiceId, sessionId }: PaymentS
                   <Clock className="h-8 w-8 text-warning" />
                 </div>
               </div>
-              <h1 className="text-2xl font-semibold text-gray-900 mb-2">{t('billing.paymentSuccess.pending.title', { defaultValue: 'Payment Processing' })}</h1>
+              <h1 className="text-2xl font-semibold text-gray-900 mb-2">{t('billing.paymentSuccess.pending.title', { defaultValue: 'Payment processing' })}</h1>
               <p className="text-gray-600 mb-6">
                 {t('billing.paymentSuccess.pending.description', { defaultValue: 'Your payment is being processed. This may take a few moments. You will receive a confirmation email once the payment is complete.' })}
               </p>
@@ -148,7 +148,7 @@ export default function PaymentSuccessContent({ invoiceId, sessionId }: PaymentS
                   <XCircle className="h-8 w-8 text-destructive" />
                 </div>
               </div>
-              <h1 className="text-2xl font-semibold text-gray-900 mb-2">{t('billing.paymentSuccess.failed.title', { defaultValue: 'Payment Verification Failed' })}</h1>
+              <h1 className="text-2xl font-semibold text-gray-900 mb-2">{t('billing.paymentSuccess.failed.title', { defaultValue: 'Payment verification failed' })}</h1>
               <p className="text-gray-600 mb-6">
                 {error || t('billing.paymentSuccess.failed.description', { defaultValue: 'We could not confirm your payment. Please contact support.' })}
               </p>
@@ -159,7 +159,7 @@ export default function PaymentSuccessContent({ invoiceId, sessionId }: PaymentS
             <Button id="back-to-billing-button" variant="soft" asChild>
               <Link href="/client-portal/billing" id="back-to-billing-button">
                 <ArrowLeft className="h-4 w-4 mr-2" />
-                {t('billing.paymentSuccess.actions.backToBilling', { defaultValue: 'Back to Billing' })}
+                {t('billing.paymentSuccess.actions.backToBilling', { defaultValue: 'Back to billing' })}
               </Link>
             </Button>
 
@@ -170,7 +170,7 @@ export default function PaymentSuccessContent({ invoiceId, sessionId }: PaymentS
                   id="view-invoice-button"
                 >
                   <FileText className="h-4 w-4 mr-2" />
-                  {t('billing.paymentSuccess.actions.viewInvoice', { defaultValue: 'View Invoice' })}
+                  {t('billing.paymentSuccess.actions.viewInvoice', { defaultValue: 'View invoice' })}
                 </Link>
               </Button>
             )}

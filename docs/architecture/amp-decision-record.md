@@ -99,6 +99,23 @@ six-entity roster above.
    Alga-schema mapping lives on the Alga side. Consumers without a native domain report the limitation instead
    of discarding records.
 
+10. **A tenant's stock and orders are its own entities.** `suppliers`, `inventory_locations`, `inventory_levels`
+   and the others of AMP 2.8 (2026-12-22) are separate from the core `products`, `vendor_products`,
+   `stock_locations` and `product_stock`, which import another system's lists and match them by SKU. A native
+   record needs every field and never a guess, as with `billing_contracts` and `contracts`. A pointer to one of
+   several record types becomes typed references and a kind (`AMP_SOURCE_REFERENCES`). AMP 2.9 (2026-12-24) added
+   contract buckets, prepaid blocks, usage totals, discounts and special tax rules. Where the product has such a pointer
+   without a kind, the exporter looks the type up (`lookedUpLinks.ts`) and fills the reference that fits. AMP 2.11
+   (2026-12-26) added contract templates and line presets. A key the product makes of identities, such as the one of a
+   template price, does not travel: the importer makes it again from the references. Marketplace pricing is still left out
+   and takes the next free minor.
+11. **Details of a core record are additive columns, written for the tenant owner only.** AMP 2.10 (2026-12-24) adds the
+   missing fields to the core tables and the workspace entities instead of a second entity per record, and tags,
+   invoice custom fields and attribute definitions as entities of their own. The co-managed export writes none of them
+   (`AMP_TENANT_OWNER_TABLES`, `TENANT_OWNER_FIELDS`), so its content stays what it was. A core field can name a record
+   that is applied later, such as an account manager; those links are set in a pass after all records. An unfinished
+   SLA clock is restored paused, because a running one would escalate tickets by the time the move took.
+
 Export is served only through the capability-gated co-managed customer-admin surface (`co-managed:serves`). The
 tenant comes from the verified session. The package is written to private temporary disk and streamed from disk
 in chunks with a `Content-Length` set on the response (Next.js strips it from streamed App Route responses, so

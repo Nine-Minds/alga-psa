@@ -29,7 +29,7 @@ it('renders the UniFi Pro notice in the selected language and updates when it ch
 
   expect(screen.getByText('Fonctionnalité Pro')).toBeTruthy();
   expect(screen.getByText('L’intégration UniFi est disponible dans AlgaPSA Pro.')).toBeTruthy();
-  expect(screen.queryByText('Pro Feature')).toBeNull();
+  expect(screen.queryByText('Pro feature')).toBeNull();
 
   await act(() => i18n.changeLanguage('pt'));
   expect(screen.getByText('Recurso Pro')).toBeTruthy();
