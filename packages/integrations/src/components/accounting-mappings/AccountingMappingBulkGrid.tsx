@@ -493,7 +493,8 @@ export function AccountingMappingBulkGrid({
       {
         title: t('integrations.accounting.bulk.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'id',
-        keep: 4,
+        // The only place that shows why a row wasn't saved.
+        keep: 'always',
         minWidth: '110px',
         sortable: false,
         render: (_value, row) => {

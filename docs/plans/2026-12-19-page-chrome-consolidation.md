@@ -986,7 +986,7 @@ The proof screens and why:
 | Ticket list | Checkbox, title, row menu | Columns that are off by default, board, contact, priority, due date / SLA, assigned to, client, status | People scan it for what is open, for whom and who has it. The board is usually already the filter |
 | Clients | Checkbox, name, row menu | Created, URL, type, address, tags, account manager, phone | It is opened to reach a client: phone and account manager answer that |
 | Finalized invoices | Checkbox, invoice number, row menu | Auto-pay, accounting sync, finalized date, status, amount, client | Whose invoice and how much. Auto-pay is empty for most clients |
-| Xero bulk item mapping | Save, Alga service, Ignore | Status, extra fields, map to, Xero target | The target is what the grid is for. Save and Ignore are the only way to act on a row |
+| Xero bulk item mapping | Save, Alga service, Ignore, status | Extra fields, map to, Xero target | The target is what the grid is for. Save and Ignore are the only way to act on a row, and status is the only place that says why a row wasn't saved |
 
 Visible changes on every table:
 
@@ -1000,7 +1000,8 @@ Changes on single screens:
 
 - Xero bulk item mapping has no size list of its own any more. Its columns have a `minWidth`, as in
   other settings tables, and the two checkbox columns are 72 px. All six columns fit from 714 px
-  (824 before).
+  (824 before). The four that never leave need 374 px, so at phone width the grid scrolls sideways
+  to status, with Ignore still in view.
 - The checkbox column of the draft and finalized invoices is 50 px, as its screen always asked. The
   table made it 96.
 - A title column may shrink to 140 px (180 before), so the ticket list fits a 390 px window.
@@ -1186,7 +1187,7 @@ English word any more.
 
 | Table | Never leaves | Leaves first, then to the right | Row actions |
 |---|---|---|---|
-| `AccountingMappingBulkGrid` | Save, Alga service, Ignore | Status, Extra fields, Map to, Xero target | — |
+| `AccountingMappingBulkGrid` | Save, Alga service, Ignore, Status | Extra fields, Map to, Xero target | — |
 | `AccountingMappingModuleView` | Alga record | Extra fields, External record | marked |
 | `InboundQuarantineQueue` | Subject | Ticket, Mailbox, Status, Received, Reason, Sender | marked |
 | `RmmUserContactMappingPanel` | Signed-in user | Devices, Matched by, Contact | — |

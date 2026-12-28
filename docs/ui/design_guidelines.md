@@ -337,7 +337,7 @@ const columns: ColumnDefinition<Invoice>[] = [
 
 - **Never hidden:** `keep: 'always'`. Mark the column that names the record when it isn't the first
   one, the row actions, and any other column a person works in: a checkbox, a switch, a "Details"
-  button.
+  button. Also mark the only column that reports a failed action.
 - **Order of the rest:** a number, 1 stays longest. Ask what the table is opened for. The answer to
   that question gets 1, and what the record page also shows leaves first. Position and width play
   no part.

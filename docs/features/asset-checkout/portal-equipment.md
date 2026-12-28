@@ -41,7 +41,7 @@ Client administrators, and other contacts whose access is set to client scope, a
 
 ![The portal Checkouts page listing products, license seats and assets with who holds each and its status](./images/portal-checkouts-ledger.png)
 
-It lists open, overdue and closed checkouts of assets, license seats and stock items, including equipment you lent to the company's people. Filter by status and type, and select **Show all** to see every column. It shows item names and holders only; your staff appear as **Provider staff**, and other clients' checkouts never appear. Contacts on contact scope do not see the **Checkouts** menu item.
+It lists open, overdue and closed checkouts of assets, license seats and stock items, including equipment you lent to the company's people. Filter by status and type, and select the button with the number of hidden columns, such as **+3**, at the right end of the header row to see every column. It shows item names and holders only; your staff appear as **Provider staff**, and other clients' checkouts never appear. Contacts on contact scope do not see the **Checkouts** menu item.
 
 ## Request equipment
 

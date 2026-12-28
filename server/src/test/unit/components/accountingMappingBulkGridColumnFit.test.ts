@@ -11,7 +11,7 @@ const columns: ColumnDefinition<any>[] = [
   { title: 'Map to', dataIndex: 'kindId', keep: 2, minWidth: '140px' },
   { title: 'Xero target', dataIndex: 'externalId', keep: 1, minWidth: '200px' },
   { title: 'Ignore', dataIndex: 'ignored', keep: 'always', width: '72px', minWidth: '72px' },
-  { title: 'Status', dataIndex: 'id', keep: 4, minWidth: '110px' },
+  { title: 'Status', dataIndex: 'id', keep: 'always', minWidth: '110px' },
 ];
 
 const visible = (width: number) => computeColumnFit(columns, width, getColumnLayout(columns, width)).visibleColumnIds;
@@ -21,14 +21,15 @@ describe('bulk mapping grid column fit', () => {
     expect(visible(width)).toEqual(['selected', 'name', 'kindId', 'externalId', 'ignored', 'id']);
   });
 
-  it('hides Status first, then Map to, then the target', () => {
-    expect(visible(640)).toEqual(['selected', 'name', 'kindId', 'externalId', 'ignored']);
-    expect(visible(500)).toEqual(['selected', 'name', 'externalId', 'ignored']);
+  it('hides Map to first, then the target', () => {
+    expect(visible(640)).toEqual(['selected', 'name', 'externalId', 'ignored', 'id']);
+    expect(visible(500)).toEqual(['selected', 'name', 'ignored', 'id']);
   });
 
-  it.each([400, 278])('keeps Save, the service and Ignore at %ipx without scrolling', (width) => {
+  // Status is the only place that shows a row's save error, so it scrolls rather than hides.
+  it.each([400, 278])('keeps Save, the service, Ignore and Status at %ipx, with Ignore in view', (width) => {
     const { visibleColumnIds, sizeOverrides } = computeColumnFit(columns, width, getColumnLayout(columns, width));
-    expect(visibleColumnIds).toEqual(expect.arrayContaining(['selected', 'name', 'ignored']));
+    expect(visibleColumnIds).toEqual(['selected', 'name', 'ignored', 'id']);
     expect(144 + (sizeOverrides.name ?? 0)).toBeLessThanOrEqual(width);
   });
 });
