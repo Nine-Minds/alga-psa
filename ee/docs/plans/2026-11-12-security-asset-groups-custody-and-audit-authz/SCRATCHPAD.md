@@ -164,3 +164,172 @@ T021 remains pending for a server-enabled review. The workspace was serving the 
 - All three new PostgreSQL route regressions reproduced against the earlier draft. Its owner-scoped list was empty, its audit list sent one unbounded association query, and its registration returned 404. The repaired integration run passed 44 tests, including the existing owner and relationship-template parity cases.
 - The focused server suites passed 73 tests. The authorization package passed 379 tests, and the affected assets package suites passed 191. The authorization and assets package builds and server typecheck passed.
 - Mobile typecheck, lint and all 2,467 mobile tests passed. The audit screen tests cover both the outside-snapshot message and the explicit registration request.
+
+## T011 custody REST coverage repair
+
+The regression in `server/src/test/integration/assetApiAuthorization.integration.test.ts`
+runs the custody matrix with both `selected_clients` and `same_team` update rules. In the
+team case, both assets belong to one client. The two keys share a broadly authorized
+owner who is a member of the team associated with only the allowed asset. The
+published update rule applies to the restricted key. Both assets remain readable.
+
+Both POST routes return 201 within scope and 404 outside it. The same owner's unrestricted
+key opens and closes custody on the out-of-team asset. The test checks the persisted
+episode and its received and returned events. It also checks coarse-permission 403 and
+compares each denied POST with the corresponding missing-asset 404, including event POSTs
+before and after the unrestricted key opens the episode. The envelope comparison normalizes
+the per-response timestamp. Each denied request has its own ordered, tenant-scoped database
+snapshots before and after the call. They cover asset rows and status, episodes, events,
+document associations, asset history, related RMA tables and key usage timestamps. The
+suite rolls back fixture transactions after each case.
+
+### Verification of this repair
+
+Run the PostgreSQL commands from `server/`. The suite migrates a disposable database.
+Use local secret file paths and leave the application server stopped.
+
+```sh
+export APP_ENV=test DB_HOST=127.0.0.1 DB_PORT=5432 TEST_DB_PORT=5432
+export TEST_DB_NAME=asset_authz_t011_repair DB_NAME_SERVER=asset_authz_t011_repair
+export DB_PASSWORD_ADMIN="$PWD/../secrets/postgres_password"
+export DB_PASSWORD_SERVER="$PWD/../secrets/db_password_server"
+
+../node_modules/.bin/vitest run --coverage.enabled=false --maxWorkers=1 \
+  src/test/integration/assetApiAuthorization.integration.test.ts -t 'T004/T011.*same_team'
+../node_modules/.bin/vitest run --coverage.enabled=false --maxWorkers=1 \
+  src/test/integration/assetApiAuthorization.integration.test.ts
+../node_modules/.bin/vitest run --coverage.enabled=false --maxWorkers=1 \
+  src/test/integration/equipmentCustody.integration.test.ts \
+  src/test/integration/custodyDocumentAuthorization.integration.test.ts \
+  src/test/integration/assetCustodyHistory.integration.test.ts \
+  src/test/integration/assetApiAuthorization.review.integration.test.ts \
+  src/test/integration/assetGroups.integration.test.ts
+```
+
+The focused case passed. The full asset API authorization suite passed all 14 cases,
+including both custody scopes. The five related PostgreSQL suites passed 83 tests.
+The first focused run compared raw response bodies and identified
+the generated timestamp difference. The final assertion compares the entire envelope
+after normalizing that field. The negative control ran the focused command against a
+temporary `assetApiAuthorization.t011-negative.integration.test.ts` with the
+`same_team` key assignment omitted. It failed at `denied open: expected 201 to be 404`.
+The temporary file was removed before the full-suite run.
+
+The relevant server unit suites passed 90 tests.
+
+```sh
+cd server
+SKIP_DB_TESTS=1 ../node_modules/.bin/vitest run \
+  src/test/unit/api/apiAssetCustodyController.test.ts \
+  src/test/unit/api/apiAssetCustodyRedaction.test.ts \
+  src/test/unit/api/assetGroupSummaryAuthorization.test.ts \
+  src/test/unit/api/apiAssetAuditController.test.ts \
+  src/test/unit/api/assetAuditService.test.ts \
+  src/test/unit/authorization/assetReadAuthorization.batch.test.ts \
+  --coverage.enabled=false --maxWorkers=1
+```
+
+The authorization package passed 379 tests and the selected assets suites passed 103.
+Both package builds passed. Server typecheck and a supplemental no-emit typecheck
+including the integration test passed. The supplemental TypeScript config extended
+`server/tsconfig.json` and included `next-env.d.ts`, `src/types/**/*.d.ts` and the
+modified integration test. Targeted ESLint reported zero errors and 34 warnings, the
+same warning count as the starting revision. The smoke script syntax check passed.
+
+```sh
+npm -w @alga-psa/authorization test
+npm -w @alga-psa/assets test -- src/lib/custody src/lib/assetReadAuthorization \
+  src/lib/assetActionAuthorization src/lib/assetGroupAuthorization \
+  src/actions/__tests__/assetGroupActions.sameTeam.authorization.test.ts
+npm -w @alga-psa/authorization run build
+npm -w @alga-psa/assets run build
+NODE_OPTIONS=--max-old-space-size=12288 npm -w server run typecheck
+NODE_OPTIONS=--max-old-space-size=8192 ./node_modules/.bin/tsc -p /tmp/t011-tsconfig.json
+./node_modules/.bin/eslint server/src/test/integration/assetApiAuthorization.integration.test.ts
+git show a99d60bc3f1c3e8c63cf7bc64073a165a58a9525:server/src/test/integration/assetApiAuthorization.integration.test.ts |
+  ./node_modules/.bin/eslint --stdin --stdin-filename server/src/test/integration/assetApiAuthorization.integration.test.ts
+node --check server/scripts/asset-group-rest-smoke.mjs
+git diff --check
+```
+
+The repeated negative control also verified cleanup after an assertion failure.
+The following query returned `0|0|0|0|0|0`. The isolated test database was then
+dropped and its absence verified.
+
+```sh
+PGPASSWORD="$(cat secrets/postgres_password)" psql -X -h 127.0.0.1 -U postgres \
+  -d asset_authz_t011_repair -At -v ON_ERROR_STOP=1 -c "
+  SELECT
+    (SELECT count(*) FROM tenants WHERE email ~ '^[0-9a-f-]{36}@example[.]test$'),
+    (SELECT count(*) FROM users WHERE username LIKE 'asset-authz-%'),
+    (SELECT count(*) FROM assets WHERE name IN ('Custody allowed','Custody read-only')),
+    (SELECT count(*) FROM asset_custody),
+    (SELECT count(*) FROM asset_custody_events),
+    (SELECT count(*) FROM api_keys);"
+PGPASSWORD="$(cat secrets/postgres_password)" dropdb --host=127.0.0.1 \
+  --username=postgres --if-exists asset_authz_t011_repair
+PGPASSWORD="$(cat secrets/postgres_password)" psql -X -h 127.0.0.1 -U postgres \
+  -d postgres -Atc "select count(*) from pg_database where datname = 'asset_authz_t011_repair';"
+```
+
+The AssemblyScript build completed. The Enterprise webpack worker exhausted its
+12 GiB Node heap and exited with SIGABRT during compilation.
+
+```sh
+NEXT_DIST_DIR=.next-t011-repair NEXT_BUILD_CPUS=2 NODE_OPTIONS=--max-old-space-size=12288 \
+  NEXT_TELEMETRY_DISABLED=1 npm run build:ee
+```
+
+The first Enterprise Turbopack build hit `EACCES` while traversing the tenant
+secrets directory from `conversionWorker.ts`. The retry used an empty secrets
+directory visible only inside a private mount namespace.
+
+```sh
+NEXT_DIST_DIR=.next-t011-turbo NEXT_BUILD_CPUS=2 NODE_OPTIONS=--max-old-space-size=18432 \
+  NEXT_TELEMETRY_DISABLED=1 EDITION=ee NEXT_PUBLIC_EDITION=enterprise \
+  npm -w server run build:enterprise:turbo
+
+t011_empty_secrets=$(mktemp -d /tmp/t011-empty-secrets.XXXXXX)
+sudo unshare --mount --propagation private bash -c '
+  set -e
+  mount --bind "$1" /home/alga/alga-psa/secrets
+  cd /home/alga/alga-psa
+  exec runuser -u alga -- env NEXT_DIST_DIR=.next-t011-isolated NEXT_BUILD_CPUS=2 \
+    NODE_OPTIONS=--max-old-space-size=18432 NEXT_TELEMETRY_DISABLED=1 \
+    EDITION=ee NEXT_PUBLIC_EDITION=enterprise npm -w server run build:enterprise:turbo
+' _ "$t011_empty_secrets"
+```
+
+The isolated retry passed the directory traversal and reached compilation.
+It was stopped with SIGTERM when the 31 GiB workspace had used all its swap
+and available memory fell to 1,747,180 KiB. npm reported exit 143. The full
+Enterprise application build remains unverified.
+
+### Prepare Human Review
+
+The guide and T021 run at `a99d60bc3f1c3e8c63cf7bc64073a165a58a9525` are historical
+evidence. For the new head of PR #5138, start with the T011 same-client test and its
+missing-record parity assertions.
+
+1. Publish a repeatable HTML review guide pinned to the repaired revision. Map every
+   source finding, including consolidated asset-group REST findings F020–F022, to
+   observed behavioral evidence or pinned code that refutes it. Show allowed and
+   denied paths and state after denial. In the web and mobile audit workflows, show
+   start, mark and complete with full access. Capture the restricted snapshot, visible
+   counts and state after a denied mark or completion.
+2. Resume the workspace user timer with `systemctl --user start alga-workspace-source.timer`
+   when the review is ready for a live server. Run the workspace source sync and verify
+   the serving revision with `~/.local/bin/alga-workspace-source check` and the Tailscale
+   readiness endpoint before running `server/scripts/asset-group-rest-smoke.mjs`.
+3. Capture live HTTP successes, invalid-key 401, filtered group lists and their visible
+   counts, equivalent missing and denied 404s and unchanged state after forbidden
+   mutations. Include the returned list length in the evidence.
+4. Capture zero residual run-marked fixtures after a successful smoke and after an induced
+   mid-run failure following fixture creation. The smoke's final residual-row assertion
+   runs in its cleanup path. Record the induced failure and a separate residual-row query
+   for that run's tenant in the guide.
+
+The application server and source timer are stopped at the end of this repair.
+Workspace reconciliation and independent source-repair requests briefly started the
+baseline server during the assignment. It was stopped again with
+`alga-workspace-stack stop server`. The tests ran through in-process handlers.

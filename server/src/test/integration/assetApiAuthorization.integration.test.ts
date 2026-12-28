@@ -412,44 +412,131 @@ describe('asset API-key authorization through public routes and migrated Postgre
     });
   });
 
-  it('T004/T011 requires the key’s update decision for custody while preserving read access', async () => {
-    const { a, b } = await clients();
-    const allowed = await createAsset(a, 'Custody allowed');
-    const hidden = await createAsset(b, 'Custody read-only');
-    const full = await createCaller(['read', 'update']);
-    const key = await createTestApiKey(connection.db!, full.userId, tenant);
-    const narrow = { ...full, apiKey: key.api_key, apiKeyId: key.api_key_id };
-    await grantBundle(narrow, [a], ['update']);
-    const routes = await import('../../app/api/v1/assets/[id]/custody/route');
-    const events = await import('../../app/api/v1/assets/[id]/custody/events/route');
-    const locationId = randomUUID();
-    await table('stock_locations').insert({ tenant, location_id: locationId, name: 'Test bench', location_type: 'office', is_active: true });
-    const open = (id: string, caller = narrow) => invoke(routes.POST, request(caller,
-      `/api/v1/assets/${id}/custody`, 'POST', { purpose: 'repair', location_id: locationId }), { id });
-    const snapshot = async () => Promise.all([
-      table('assets').whereIn('asset_id', [allowed, hidden]).orderBy('asset_id'),
-      table('asset_custody').orderBy('custody_id'),
-      table('asset_custody_events').orderBy('event_id'),
-      table('document_associations').orderBy('association_id'),
-    ]);
-    const record = (id: string) => invoke(events.POST, request(narrow, `/api/v1/assets/${id}/custody/events`, 'POST',
-      { event_type: 'returned' }), { id });
-    const before = await snapshot();
-    expect((await open(hidden)).status).toBe(404);
-    expect((await open(randomUUID())).status).toBe(404);
-    // A read-only key cannot use the event endpoint to distinguish an absent episode.
-    expect((await record(hidden)).status).toBe(404);
-    expect(await snapshot()).toEqual(before);
-    const reader = await createCaller(['read']);
-    expect((await open(hidden, reader)).status).toBe(403);
-    expect((await open(allowed)).status).toBe(201);
-    expect((await open(hidden, full)).status).toBe(201);
-    expect((await invoke(routes.GET, request(narrow, `/api/v1/assets/${hidden}/custody`), { id: hidden })).status).toBe(200);
-    const beforeEvent = await snapshot();
-    expect((await record(hidden)).status).toBe(404);
-    expect(await snapshot()).toEqual(beforeEvent);
-    expect((await record(allowed)).status).toBe(201);
-  }, 30_000);
+  it.each(['selected_clients', 'same_team'] as const)(
+    'T004/T011 enforces key-specific %s custody updates while preserving read access',
+    async (scope) => {
+      const { a, b } = await clients();
+      const allowed = await createAsset(a, 'Custody allowed');
+      const deniedClient = scope === 'same_team' ? a : b;
+      const denied = await createAsset(deniedClient, 'Custody read-only');
+      const full = await createCaller(['read', 'update']);
+      const key = await createTestApiKey(connection.db!, full.userId, tenant);
+      const narrow = { ...full, apiKey: key.api_key, apiKeyId: key.api_key_id };
+      if (scope === 'same_team') {
+        await assignTeam(full.userId, [allowed]);
+        await grantBundle(narrow, [], ['update'], [], [], true);
+      } else {
+        await grantBundle(narrow, [a], ['update']);
+      }
+
+      const routes = await import('../../app/api/v1/assets/[id]/custody/route');
+      const events = await import('../../app/api/v1/assets/[id]/custody/events/route');
+      const locationId = randomUUID();
+      await table('stock_locations').insert({
+        tenant, location_id: locationId, name: 'Test bench', location_type: 'office', is_active: true,
+      });
+      const get = (id: string, caller = narrow) =>
+        invoke(routes.GET, request(caller, `/api/v1/assets/${id}/custody`), { id });
+      const open = (id: string, caller = narrow) =>
+        invoke(routes.POST, request(caller, `/api/v1/assets/${id}/custody`, 'POST', {
+          purpose: 'repair', location_id: locationId,
+        }), { id });
+      const record = (id: string, caller = narrow) =>
+        invoke(events.POST, request(caller, `/api/v1/assets/${id}/custody/events`, 'POST', {
+          event_type: 'returned',
+        }), { id });
+
+      const snapshot = async () => ({
+        assets: await table('assets').orderBy('asset_id'),
+        episodes: await table('asset_custody').orderBy('custody_id'),
+        events: await table('asset_custody_events').orderBy('event_id'),
+        documentAssociations: await table('document_associations').orderBy('association_id'),
+        history: await table('asset_history').orderBy('history_id'),
+        rmaCases: await table('rma_cases').orderBy('rma_id'),
+        rmaEvents: await table('rma_events').orderBy('event_id'),
+        apiKeys: await table('api_keys').select('api_key_id', 'last_used_at', 'updated_at').orderBy('api_key_id'),
+      });
+      const expectUnchanged = async (mutate: () => Promise<Response>, status: number, label: string) => {
+        const before = await snapshot();
+        const response = await mutate();
+        const after = await snapshot();
+        expect(response.status, label).toBe(status);
+        expect(after, label).toEqual(before);
+        return response;
+      };
+      const errorEnvelope = async (response: Response) => {
+        const body = await response.json();
+        // Each REST response carries its own request timestamp.
+        expect(body.meta.timestamp).toEqual(expect.any(String));
+        body.meta.timestamp = '<timestamp>';
+        return { body, contentType: response.headers.get('content-type') };
+      };
+      const expectOpened = async (id: string, caller: typeof full, clientId: string) => {
+        const response = await open(id, caller);
+        expect(response.status).toBe(201);
+        const { data } = await response.json();
+        const episode = await table('asset_custody').where({ asset_id: id }).first();
+        expect(episode).toMatchObject({
+          custody_id: data.custody.custody_id, client_id: clientId, location_id: locationId,
+          opened_by: full.userId, purpose: 'repair', state: 'in_office', closed_at: null,
+        });
+        expect(await table('asset_custody_events').where({ asset_id: id })).toMatchObject([{
+          event_id: data.event.event_id, custody_id: episode.custody_id, event_type: 'received',
+          actor_user_id: full.userId, to_location_id: locationId,
+        }]);
+        return episode.custody_id as string;
+      };
+      const expectReturned = async (id: string, caller: typeof full, custodyId: string) => {
+        const response = await record(id, caller);
+        expect(response.status).toBe(201);
+        const { data } = await response.json();
+        const episode = await table('asset_custody').where({ asset_id: id }).first();
+        expect(episode).toMatchObject({
+          custody_id: custodyId, state: 'closed', closed_by: full.userId, close_reason: 'returned_to_client',
+        });
+        expect(episode.closed_at).toBeInstanceOf(Date);
+        const persistedEvents = await table('asset_custody_events').where({ asset_id: id })
+          .orderBy(['occurred_at', 'event_type']);
+        expect(persistedEvents).toMatchObject([
+          { custody_id: custodyId, event_type: 'received' },
+          { event_id: data.event.event_id, custody_id: custodyId, event_type: 'returned', actor_user_id: full.userId },
+        ]);
+      };
+
+      // Successful reads also initialize the API keys' throttled last-used timestamps.
+      for (const id of [allowed, denied]) {
+        const response = await get(id);
+        expect(response.status).toBe(200);
+        expect((await response.json()).data).toMatchObject({ open: null, episodes: [], events: [] });
+      }
+      expect((await get(denied, full)).status).toBe(200);
+      const reader = await createCaller(['read']);
+      expect((await get(denied, reader)).status).toBe(200);
+      await expectUnchanged(() => open(denied, reader), 403, 'missing coarse update permission');
+
+      const missing = randomUUID();
+      const missingOpen = await errorEnvelope(await expectUnchanged(() => open(missing), 404, 'open on a missing asset'));
+      const missingEvent = await errorEnvelope(await expectUnchanged(() => record(missing), 404, 'event on a missing asset'));
+      const expectConcealed = async (mutate: () => Promise<Response>, label: string, missingEnvelope: typeof missingOpen) => {
+        const deniedResponse = await expectUnchanged(mutate, 404, label);
+        expect(await errorEnvelope(deniedResponse), label).toEqual(missingEnvelope);
+      };
+      await expectConcealed(() => open(denied), 'denied open', missingOpen);
+      await expectConcealed(() => record(denied), 'denied event before open', missingEvent);
+
+      const allowedEpisode = await expectOpened(allowed, narrow, a);
+      const deniedEpisode = await expectOpened(denied, full, deniedClient);
+      const readable = await get(denied);
+      expect(readable.status).toBe(200);
+      expect((await readable.json()).data.open.custody_id).toBe(deniedEpisode);
+      await expectConcealed(() => open(denied), 'denied open with an existing episode', missingOpen);
+      await expectConcealed(() => record(denied), 'denied event after open', missingEvent);
+
+      await expectReturned(allowed, narrow, allowedEpisode);
+      await expectReturned(denied, full, deniedEpisode);
+    },
+    30_000,
+  );
 
   it('T014 filters audit snapshots and rejects a narrowed completion without touching history or assets', async () => {
     const { a } = await clients();
