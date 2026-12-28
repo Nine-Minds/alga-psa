@@ -3327,9 +3327,6 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       // A named conversation never reaches the ticket's email path, whatever published this event.
       if (commentAuthor?.main_stream === false) return;
 
-      // A named conversation never reaches the ticket's email path, whatever published this event.
-      if (commentAuthor?.main_stream === false) return;
-
       if (commentAuthor) {
         commentAuthorUserId = commentAuthor.comment_user_id ?? null;
         commentAuthorType = safeString(commentAuthor.comment_author_type);

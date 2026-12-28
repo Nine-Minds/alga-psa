@@ -160,3 +160,52 @@ The script signs in through the credentials callback and verifies the issued por
 
 - **Gap (T009)**. `getContactPortalSummary` and `getContactRelatedWork` checked only `contact:read`. A restricted user could read portal sign-in state, projects and quote totals for a hidden contact by ID. Found while preparing Human Review; the PRD goal covers every by-id read in the contact bento actions. The T009 regression failed on the previous code with the portal summary returned.
 - **Fix**. All four contact bento reads share one contact scope check. Related work also requires `project:read` for projects and `billing:read` for quotes, the permission the quote actions use. A caller without one of them gets an empty list for that section.
+
+## Repair round: merge of `main`, contact groups, requester audit, client ID case
+
+### Merge decisions (`main` at `fc4bfb24c5`)
+
+- `portal/visibility.server.ts` selects both sides' columns (`client_id`, `is_client_admin`, `is_inactive`).
+- `contactActions.tsx` keeps the shared-mailbox rules and `main`'s contact group membership. Single and bulk updates go through `updateContactAs` with `source` `ui` and `bulk_update`; CSV import passes `records_import` and REST `rest_api`, so the audit keeps actor and source.
+- `ContactService` keeps `main`'s group links on every response. The update path reads groups only, because the command already read locations.
+- `ticketEmailSubscriber.ts` keeps the requester client match, adds `main`'s `contact_group_id`, and keeps the `main_stream` refusal for named conversation threads.
+- `visibilityGroupActions.integration.test.ts` stays deleted. The branch's only addition there was mock scaffolding, so no assertion was lost.
+- Contact move references added by `main`: group memberships are removed in the move transaction (audited). Contacts, contact locations and invoice copy recipients are cleaned. Direct and parent references, project task comments and acceptance requests block the move. Acceptance decisions, contact emails and phones, marketing tables, portal invitations and users are not client-owned. Conversation tables hold no contact reference.
+- Migration `20261227220000_enforce_ticket_contact_client.cjs` keeps its filename.
+- Client change and notifications: `main` expected the requester to be notified of a client change. That requester belongs to the old client and is now cleared, so only staff are notified.
+
+### Contact groups
+
+MSP membership writes and `main`'s group actions use `authorizeRecordMutation`: group writes on the owning client, membership writes on the client and then the contact, in the lifecycle command's lock order. Portal admins keep the own-client path. Follow-up, not changed here: `main`'s REST `ContactGroupService` applies the read scope but not the update rule on writes.
+
+### Requester audit
+
+`tickets.client_id` is `NOT NULL`, so a ticket with no client cannot be stored and no path needs that case. The shared rule is in `TicketModel` (`shared/models/ticketModel.ts`, create about line 1182): `requesterPolicy` is `refuse` or `drop`, and defaults to `drop` only for `boardFieldPolicy: 'fallback'`. A drop writes the internal activity `TICKET_REQUESTER_DROPPED` (`shared/lib/tickets/droppedRequesterTrace.ts`). On update, a drop keeps the current requester.
+
+| Path (create unless noted) | Person waiting | Requester from another client |
+|---|---|---|
+| Inbound email `emailWorkflowActions.ts:1206` (callers `processInboundEmailInApp.ts:2885`, `registerEmailWorkflowActions.ts:566,612`) | No | Drop, trace |
+| Portal `client-tickets.ts:1722` | Yes | Refuse |
+| Recurring `generateRecurringTicketsForTenant.ts:461` | No | Drop, trace |
+| Template API `ApiTicketTemplateController.ts:265` | Yes | Refuse |
+| Workflow `tickets.create` `businessOperations/tickets.ts:626` | No | Drop, trace |
+| Workflow asset maintenance `assetMaintenance.ts:259` | No | An explicit contact is refused up front (`main`'s behavior); a default contact is filtered |
+| Workflow update `tickets.ts:1017,1196` | No | `TicketModel` rule for the call's options |
+| Workflow `contacts.assign_to_ticket` (`contacts.ts`), `clients.assign_to_ticket` (`clients.ts:2104`), update | No | Refuse the explicit input; a client change clears the old requester |
+| Renewal `renewalTicket.ts:126` | No | Sets no contact |
+| RMM alert `shared/rmm/alerts/ticketCreator.ts:135` (direct insert) | No | Filtered before insert, trace, primary contact may replace it |
+| Huntress `huntress/incidents/ticketCreator.ts:85` (direct insert) | No | Same as RMM |
+| Missed or completed call `autoTicketFromCall.ts:154` | No | Drop, trace |
+| Create from call `telephonyActions.ts:1657` | Yes | `partyMismatch` |
+| Teams guest intake `teamsGuestIntake.ts:277` | No | Drop, trace |
+| Teams action `teamsActionRegistry.ts:1359` | Yes | Refuse |
+| Service request `ticketOnlyExecutionProvider.ts:391` | No | Drop, trace |
+| CSV ticket import `ticketRowImporter.ts:88` | Yes | Contact cleared with the existing `contactCleared` row warning (`ticketImportReferences.ts`), now also for a contact with no client |
+| Migration job `entityAppliers.ts:890` | No | Drop, trace, job warning |
+| Quote import `orderedQuoteImportService.ts:528` | Either | REST input is refused earlier; a stored contact is dropped |
+| Inbound webhook `inboundActions.ts:157,261` (create, update) | No | Drop, trace |
+| UI `ticketActions.ts:540,817,1281,1713`, `optimizedTicketActions.ts:3243` (create, duplicate, update) | Yes | Refuse; duplicate copies a consistent source |
+| REST `TicketService.ts:2142,2370,2963` (create, update, from asset) | Yes | 400 validation error |
+| Client merge | n/a | Moves tickets and contacts together under the deferred foreign key |
+
+`shared/services/emailService.ts:388` also inserts a ticket, but the method has no callers and names columns that do not exist. Left unchanged.
