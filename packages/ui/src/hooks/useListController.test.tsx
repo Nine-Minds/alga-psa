@@ -1,0 +1,243 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dateFilter, selectFilter, tagsFilter } from '../components/ListFilters';
+import { useListController, type ListRows } from './useListController';
+
+const { push, listeners } = vi.hoisted(() => ({ push: vi.fn(), listeners: new Set<() => void>() }));
+vi.mock('next/navigation', async () => {
+  const react = await import('react');
+  // As in Next.js: useSearchParams follows the address bar.
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  };
+  return {
+    useRouter: () => ({ push }),
+    useSearchParams: () => {
+      const text = react.useSyncExternalStore(subscribe, () => window.location.search);
+      return react.useMemo(() => new URLSearchParams(text), [text]);
+    },
+  };
+});
+
+const replaceState = window.history.replaceState.bind(window.history);
+/** A change of the address from outside the list. */
+const goTo = (address: string) => {
+  replaceState(null, '', address);
+  listeners.forEach((listener) => listener());
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  goTo('/msp/items');
+  vi.spyOn(window.history, 'replaceState').mockImplementation((_state, _title, url) => goTo(String(url)));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  push.mockReset();
+});
+
+type Status = 'all' | 'active' | 'inactive';
+interface Item { id: number; name: string; status: Status }
+const filters = () => [
+  selectFilter({
+    key: 'status',
+    name: 'Status',
+    options: [{ value: 'all', label: 'All' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }],
+    defaultValue: 'active',
+  }),
+  dateFilter({ key: 'since', name: 'Since' }),
+  tagsFilter({ key: 'tags', name: 'Tags', tags: [] }),
+] as const;
+const base = () => ({
+  id: 'items',
+  search: { placeholder: 'Search items' },
+  filters: filters(),
+  defaultSort: { by: 'name', direction: 'asc' as const },
+  pageSize: 10,
+});
+const items: Item[] = Array.from({ length: 30 }, (_, id) => ({ id, name: `item ${id}`, status: id < 25 ? 'active' : 'inactive' }));
+
+describe('state and address', () => {
+  const useList = () => useListController(base());
+
+  it('waits for the search to rest, then goes to page 1', () => {
+    const { result } = renderHook(useList);
+    act(() => result.current.setPage(3));
+    expect(window.location.search).toBe('?page=3');
+    act(() => result.current.search.setDraft('rou'));
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(result.current.query.search).toBe('');
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(result.current.query).toMatchObject({ search: 'rou', page: 1 });
+    expect(window.location.search).toBe('?search=rou');
+
+    act(() => result.current.search.setDraft('router'));
+    act(() => result.current.search.flush());
+    expect(result.current.query.search).toBe('router');
+  });
+
+  it('goes to page 1 on a change of filter, sort and size', () => {
+    const { result } = renderHook(useList);
+    const changes = [
+      () => result.current.setFilter('status', 'all'),
+      () => result.current.filters[1].onChange('2026-02-03'),
+      () => result.current.table.onSortChange('name', 'desc'),
+      () => result.current.table.onItemsPerPageChange(25),
+    ];
+    for (const change of changes) {
+      act(() => result.current.setPage(2));
+      act(change);
+      expect(result.current.query.page).toBe(1);
+    }
+    expect(window.location.search).toBe('?status=all&since=2026-02-03&sort=name&direction=desc&pageSize=25');
+  });
+
+  it('opens as the address says, beside parameters of the page', () => {
+    goTo('/msp/items?tab=all&status=inactive&tags=a&tags=b&page=2');
+    const { result } = renderHook(useList);
+    expect(result.current.query).toMatchObject({ values: { status: 'inactive', since: '', tags: ['a', 'b'] }, page: 2 });
+    expect(result.current.isFiltered).toBe(true);
+    act(() => result.current.reset());
+    expect(window.location.search).toBe('?tab=all');
+    expect(result.current.isFiltered).toBe(false);
+  });
+
+  it('follows the address when it changes from outside', () => {
+    const { result } = renderHook(useList);
+    act(() => goTo('/msp/items?search=lan&status=all'));
+    expect(result.current.query).toMatchObject({ search: 'lan', values: { status: 'all' } });
+    expect(result.current.search.draft).toBe('lan');
+    act(() => goTo('/msp/items'));
+    expect(result.current.query).toMatchObject({ search: '', values: { status: 'active' } });
+  });
+
+  it('hands its state to a record, and writes nothing once the record opens', () => {
+    goTo('/msp/items?view=v1&tab=x');
+    const { result } = renderHook(() => useListController({ ...base(), address: { keep: ['view'] } }));
+    act(() => result.current.setFilter('status', 'all'));
+    const encoded = encodeURIComponent(encodeURIComponent('view=v1&status=all'));
+    expect(result.current.recordHref('/msp/items/7')).toBe(`/msp/items/7?returnFilters=${encoded}`);
+
+    act(() => result.current.search.setDraft('late'));
+    act(() => result.current.openRecord('/msp/items/7'));
+    expect(push).toHaveBeenCalledWith(`/msp/items/7?returnFilters=${encoded}`);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(window.location.search).toBe('?view=v1&tab=x&status=all');
+  });
+
+  it('writes a saved view and its parameter in one step, then only what differs from it', () => {
+    const { result } = renderHook(useList);
+    act(() => result.current.setFilter('since', '2026-02-03'));
+    vi.mocked(window.history.replaceState).mockClear();
+    act(() => result.current.applyView(
+      { values: { status: 'all', since: '', tags: ['vip'] }, sort: { by: 'name', direction: 'desc' } },
+      { view: 'v1' },
+    ));
+    expect(window.history.replaceState).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe('?view=v1');
+    expect(result.current.query).toMatchObject({ values: { status: 'all', tags: ['vip'] }, sort: { direction: 'desc' } });
+    act(() => result.current.setFilter('tags', []));
+    expect(window.location.search).toBe('?view=v1&tags=');
+    act(() => result.current.applyView({}, { view: null }));
+    expect(window.location.search).toBe('');
+    expect(result.current.query.values.status).toBe('active');
+  });
+
+  it('leaves the address alone in a dialog', () => {
+    goTo('/msp/items?status=all');
+    const { result } = renderHook(() => useListController({ ...base(), address: false }));
+    expect(result.current.query.values.status).toBe('active');
+    act(() => result.current.setPage(2));
+    expect(window.location.search).toBe('?status=all');
+    expect(result.current.recordHref('/msp/items/7')).toBe('/msp/items/7');
+  });
+
+  it('takes a page size that is kept elsewhere', () => {
+    const onPageSizeChange = vi.fn();
+    const { result, rerender } = renderHook(({ pageSize }) => useListController({ ...base(), pageSize, onPageSizeChange }), {
+      initialProps: { pageSize: 10 },
+    });
+    act(() => result.current.table.onItemsPerPageChange(50));
+    expect(onPageSizeChange).toHaveBeenCalledWith(50);
+    rerender({ pageSize: 50 });
+    expect(result.current.query.pageSize).toBe(50);
+    expect(window.location.search).toBe('');
+  });
+});
+
+describe('loaded rows', () => {
+  it('filters them, and stays on a page that exists', () => {
+    const { result, rerender } = renderHook(({ rows }) => useListController({
+      ...base(),
+      rows,
+      match: (item: Item, { search, values }) =>
+        item.name.includes(search) && (values.status === 'all' || item.status === values.status),
+    }), { initialProps: { rows: items } });
+    expect(result.current.rows).toHaveLength(25);
+    act(() => result.current.table.onPageChange(3));
+    expect(result.current.table.currentPage).toBe(3);
+
+    const before = result.current.table.data;
+    rerender({ rows: [...items] });
+    expect(result.current.table.data).toBe(before);
+
+    rerender({ rows: items.slice(0, 12) });
+    expect(result.current.table.currentPage).toBe(2);
+  });
+});
+
+describe('fetched rows', () => {
+  const page = (name: string, total = 100): ListRows<Item> => ({ rows: [{ id: 1, name, status: 'active' }], total });
+  const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+  it('loads each query once and drops an answer that comes too late', async () => {
+    const answers: Array<(value: ListRows<Item>) => void> = [];
+    const fetch = vi.fn((_query: unknown) => new Promise<ListRows<Item>>((resolve) => { answers.push(resolve); }));
+    const { result } = renderHook(() => useListController({ ...base(), fetch }));
+    expect(result.current.loading).toBe(true);
+    act(() => result.current.setFilter('status', 'all'));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    answers[1](page('second'));
+    answers[0](page('first'));
+    await settle();
+    expect(result.current.rows[0].name).toBe('second');
+    expect(result.current.loading).toBe(false);
+    act(() => result.current.refresh());
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('starts with the page of the server, but only for the query it was loaded for', async () => {
+    const fetch = vi.fn(async (_query: unknown) => page('fetched'));
+    const query = {
+      search: '',
+      values: { status: 'active' as const, since: '', tags: [] as string[] },
+      sort: { by: 'name', direction: 'asc' as const },
+      page: 1,
+      pageSize: 10,
+    };
+    const useList = () => useListController({ ...base(), fetch, initial: { ...page('seeded'), query } });
+    const first = renderHook(useList);
+    await settle();
+    expect(first.result.current.rows[0].name).toBe('seeded');
+    expect(fetch).not.toHaveBeenCalled();
+    first.unmount();
+
+    goTo('/msp/items?status=all');
+    const second = renderHook(useList);
+    await settle();
+    expect(second.result.current.rows[0].name).toBe('fetched');
+  });
+
+  it('shows the last page when the page asked for is gone', async () => {
+    goTo('/msp/items?page=9');
+    const fetch = vi.fn(async (_query: unknown) => page('row', 15));
+    const { result } = renderHook(() => useListController({ ...base(), fetch }));
+    await settle();
+    expect(fetch).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }), expect.anything());
+    expect(result.current.table.currentPage).toBe(2);
+  });
+});

@@ -1,0 +1,359 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { isListFilterActive, type BoundListFilter, type ListFilter, type ListFilterValues } from '../components/ListFilters';
+import { useDebouncedSearchField } from '../components/ListToolbar';
+import { handleError } from '../lib/errorHandling';
+import {
+  pickListAddress,
+  readListAddress,
+  writeListAddress,
+  type ListAddressOptions,
+  type ListParams,
+  type ListSort,
+  type ListState,
+} from '../lib/listAddress';
+
+/**
+ * The state of a filtered list: search, filters, sort, page and page size. It waits for the search
+ * to rest, goes to page 1 on every change of search, filter, sort or size, and keeps all of it in
+ * the page address, so that coming back from a record shows the same list.
+ *
+ * `<ListFilterToolbar controller={list} />` and `<DataTable {...list.table} />` take it from there.
+ * The rows come from one of three places:
+ * - `rows` and `match`: the rows are loaded and the browser filters them;
+ * - `fetch`: the server filters, sorts and pages;
+ * - neither: the screen has its own loader and reads `list.query`.
+ */
+
+/** What to load: the state of the list as a server query. */
+export type ListQuery<F extends readonly ListFilter[]> = ListState<ListFilterValues<F>>;
+
+/** The state a list opens with instead of its defaults, e.g. from a saved view. */
+export type ListPreset<F extends readonly ListFilter[]> = Partial<Pick<ListQuery<F>, 'values' | 'sort'>>;
+
+export interface ListAddress extends Pick<ListAddressOptions, 'prefix'> {
+  /** Other parameters of the page that belong to the list, e.g. `view`: a link to a record takes them along. */
+  keep?: readonly string[];
+}
+
+interface ListOptions<F extends readonly ListFilter[]> {
+  /** Prefix of every control id of the toolbar. */
+  id: string;
+  search: { placeholder: string };
+  /** Each filter once, in the order they stand in the row. */
+  filters: F;
+  defaultSort?: ListSort;
+  pageSize?: number;
+  /** Given when the page size is kept elsewhere. `pageSize` is then the current size, not the first one. */
+  onPageSizeChange?: (pageSize: number) => void;
+  /** Read once, on mount. */
+  preset?: ListPreset<F>;
+  /** False in a dialog or a drawer: such a list starts clean and leaves the address alone. */
+  address?: false | ListAddress;
+}
+
+export interface ListRows<Row> {
+  rows: Row[];
+  total: number;
+}
+
+interface LoadedRows<F extends readonly ListFilter[], Row> {
+  rows: Row[];
+  match: (row: Row, query: Pick<ListQuery<F>, 'search' | 'values'>) => boolean;
+}
+
+interface FetchedRows<F extends readonly ListFilter[], Row> {
+  fetch: (query: ListQuery<F>, options: { signal: AbortSignal }) => Promise<ListRows<Row>>;
+  /**
+   * The page the server already loaded, with the query it loaded. It is used only while that is what
+   * the list asks for: a page restored from the router cache can be older than the address.
+   */
+  initial?: ListRows<Row> & { query: ListQuery<F> };
+}
+
+/** What the toolbar needs. */
+export interface ListToolbarController {
+  id: string;
+  search: { placeholder: string; draft: string; setDraft: (value: string) => void; flush: () => void };
+  filters: BoundListFilter[];
+  /** A search or a filter is active. */
+  isFiltered: boolean;
+  /** Clears the search and every filter; sort and page size stay. */
+  reset: () => void;
+}
+
+export interface ListTableProps {
+  currentPage: number;
+  onPageChange: (page: number) => void;
+  pageSize: number;
+  onItemsPerPageChange: (pageSize: number) => void;
+  onSortChange: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
+}
+
+interface ServerSortProps {
+  manualSorting: true;
+  sortBy?: string;
+  sortDirection?: 'asc' | 'desc';
+}
+
+export interface ListController<F extends readonly ListFilter[]> extends ListToolbarController {
+  query: ListQuery<F>;
+  setFilter: <K extends keyof ListFilterValues<F>>(key: K, value: ListFilterValues<F>[K]) => void;
+  setPage: (page: number) => void;
+  /**
+   * Shows a saved view: its filters and sort, no search, page 1. The address then holds only what
+   * differs from the view, and `params`, written in the same step (`null` removes one).
+   */
+  applyView: (preset: ListPreset<F>, params?: Record<string, string | null>) => void;
+  /** A link to a record that `BackNav` turns into the way back to this list as it is now. */
+  recordHref: (href: string) => string;
+  /** Opens a record through `recordHref`. */
+  openRecord: (href: string) => void;
+}
+
+type Loaded<F extends readonly ListFilter[], Row> = ListController<F> & {
+  /** Every row that matches, not only the page. */
+  rows: Row[];
+  table: ListTableProps & { data: Row[]; initialSorting?: Array<{ id: string; desc: boolean }> };
+};
+type Fetched<F extends readonly ListFilter[], Row> = ListController<F> & {
+  rows: Row[];
+  total: number;
+  loading: boolean;
+  /** Loads the same page again. */
+  refresh: () => void;
+  table: ListTableProps & ServerSortProps & { data: Row[]; totalItems: number };
+};
+type OwnLoader<F extends readonly ListFilter[]> = ListController<F> & { table: ListTableProps & ServerSortProps };
+
+const sameRows = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.length === b.length && a.every((row, index) => row === b[index]);
+
+export function useListController<const F extends readonly ListFilter[], Row extends object>(
+  options: ListOptions<F> & LoadedRows<F, Row>,
+): Loaded<F, Row>;
+export function useListController<const F extends readonly ListFilter[], Row extends object>(
+  options: ListOptions<F> & FetchedRows<F, Row>,
+): Fetched<F, Row>;
+export function useListController<const F extends readonly ListFilter[]>(options: ListOptions<F>): OwnLoader<F>;
+export function useListController<const F extends readonly ListFilter[], Row extends object>(
+  options: ListOptions<F> & Partial<LoadedRows<F, Row>> & Partial<FetchedRows<F, Row>>,
+): Loaded<F, Row> | Fetched<F, Row> | OwnLoader<F> {
+  type Values = ListFilterValues<F>;
+  type State = ListState<Values>;
+
+  const { id, search, filters, rows, match, fetch, initial, onPageSizeChange, address = {} } = options;
+  const keepsPageSize = !onPageSizeChange;
+  const addressOptions: ListAddressOptions = { prefix: address ? address.prefix : undefined, pageSize: keepsPageSize };
+  const params = Object.fromEntries(filters.map((filter) => [filter.key, filter])) as unknown as ListParams<Values>;
+  const defaultValues = Object.fromEntries(filters.map((filter) => [filter.key, filter.defaultValue])) as Values;
+
+  const presetState = (preset: ListPreset<F> = {}): State => ({
+    search: '',
+    values: { ...defaultValues, ...preset.values },
+    sort: preset.sort ?? options.defaultSort,
+    page: 1,
+    pageSize: options.pageSize ?? 10,
+  });
+
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const addressText = searchParams?.toString() ?? '';
+  const [baseline, setBaseline] = useState(() => presetState(options.preset));
+  const [state, setState] = useState(() =>
+    address ? readListAddress(new URLSearchParams(addressText), params, baseline, addressOptions) : baseline);
+
+  // Set while a record opens: the list is still mounted then, and a late write would replace its address.
+  const leaving = useRef(false);
+  const change = (update: (previous: State) => Partial<State>) => {
+    leaving.current = false;
+    setState((previous) => ({ ...previous, ...update(previous), page: 1 }));
+  };
+  const setValue = (key: keyof Values, value: Values[keyof Values]) =>
+    change((previous) => ({ values: { ...previous.values, [key]: value } }));
+
+  const { draft, setDraft, flush } = useDebouncedSearchField(state.search, (value) =>
+    setState((previous) => ({ ...previous, search: value, page: 1 })));
+
+  // The latest of everything an effect or a callback reads. Filters are described anew on every
+  // render, because their texts are translated, so they must not be a dependency.
+  const latest = useRef({ params, addressOptions, fetch, baseline, state });
+  latest.current = { params, addressOptions, fetch, baseline, state };
+
+  // ── Page address ──────────────────────────────────────────────────────────
+  const pathname = useRef<string | null>(null);
+  const written = useRef('');
+  const pendingParams = useRef<Record<string, string | null>>({});
+  const onAddress = Boolean(address);
+
+  useEffect(() => {
+    if (!onAddress) return;
+    pathname.current ??= window.location.pathname;
+    if (leaving.current || window.location.pathname !== pathname.current) return;
+    const { params: known, addressOptions: names } = latest.current;
+    const current = new URLSearchParams(window.location.search);
+    const next = writeListAddress(current, known, state, baseline, names);
+    for (const [key, value] of Object.entries(pendingParams.current)) {
+      if (value === null) next.delete(key);
+      else next.set(key, value);
+    }
+    pendingParams.current = {};
+    written.current = pickListAddress(next, known, names);
+    if (next.toString() === current.toString()) return;
+    // The state of the router stays out of it: with `null` Next.js takes the new address as its own.
+    const query = next.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+  }, [onAddress, state, baseline]);
+
+  // The browser's own steps, and links to this page with other filters. `useSearchParams` only says
+  // that something changed; the address bar is what counts, also while writes are still on their way.
+  useEffect(() => {
+    if (!onAddress || window.location.pathname !== pathname.current) return;
+    const { params: known, addressOptions: names, baseline: base, state: shown } = latest.current;
+    const current = new URLSearchParams(window.location.search);
+    const own = pickListAddress(current, known, names);
+    if (own === written.current) return;
+    written.current = own;
+    setState({ ...readListAddress(current, known, base, names), ...(names.pageSize ? {} : { pageSize: shown.pageSize }) });
+  }, [onAddress, addressText]);
+
+  const returnQuery = useMemo(() => {
+    if (!onAddress) return '';
+    const kept = new URLSearchParams();
+    const current = new URLSearchParams(addressText);
+    for (const key of (address && address.keep) || []) {
+      const value = current.get(key);
+      if (value !== null) kept.set(key, value);
+    }
+    return writeListAddress(kept, params, state, baseline, addressOptions).toString();
+    // Params and options only change with the texts and the shape of the screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onAddress, addressText, state, baseline]);
+  const recordHref = useCallback((href: string) => {
+    if (!returnQuery) return href;
+    // Encoded twice, as the ticket list does: the way back is itself a query inside a query.
+    return `${href}${href.includes('?') ? '&' : '?'}returnFilters=${encodeURIComponent(encodeURIComponent(returnQuery))}`;
+  }, [returnQuery]);
+  const openRecord = useCallback((href: string) => {
+    leaving.current = true;
+    router.push(recordHref(href));
+  }, [router, recordHref]);
+
+  // ── Rows ──────────────────────────────────────────────────────────────────
+  const matching = useRef<Row[]>([]);
+  if (rows) {
+    const next = match ? rows.filter((row) => match(row, state)) : rows;
+    // The same rows stay the same array, so the table is not rebuilt on every render.
+    if (!sameRows(matching.current, next)) matching.current = next;
+  }
+
+  const pageSize = keepsPageSize ? state.pageSize : options.pageSize ?? state.pageSize;
+  const keyOf = (asked: State) => JSON.stringify([
+    asked.search,
+    filters.map((filter) => filter.serialize(asked.values[filter.key as keyof Values])),
+    asked.sort?.by,
+    asked.sort?.direction,
+    asked.page,
+    asked.pageSize,
+  ]);
+  const queryKey = keyOf({ ...state, pageSize });
+  const query = useMemo<State>(
+    () => ({ search: state.search, values: state.values, sort: state.sort, page: state.page, pageSize }),
+    // The key holds every value of the query.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [queryKey],
+  );
+
+  const fetches = Boolean(fetch);
+  const [seed] = useState(() => (initial && keyOf(initial.query) === queryKey ? initial : undefined));
+  const [result, setResult] = useState<ListRows<Row>>(seed ?? { rows: [], total: 0 });
+  const [loading, setLoading] = useState(fetches && !seed);
+  const [refreshCount, setRefreshCount] = useState(0);
+  const seededQuery = useRef(seed ? queryKey : null);
+  useEffect(() => {
+    const load = latest.current.fetch;
+    if (!fetches || !load) return;
+    if (seededQuery.current === queryKey && refreshCount === 0) return;
+    seededQuery.current = null;
+    const request = new AbortController();
+    setLoading(true);
+    load(query, { signal: request.signal })
+      .then((page) => {
+        if (request.signal.aborted) return;
+        setResult(page);
+        // The last rows of the last page are gone: show the page that is now the last.
+        const lastPage = Math.max(1, Math.ceil(page.total / query.pageSize));
+        if (query.page > lastPage) setState((previous) => ({ ...previous, page: lastPage }));
+      })
+      .catch((error) => { if (!request.signal.aborted) handleError(error); })
+      .finally(() => { if (!request.signal.aborted) setLoading(false); });
+    return () => request.abort();
+  }, [fetches, query, queryKey, refreshCount]);
+
+  // ── What the screen gets ──────────────────────────────────────────────────
+  const bound = filters.map((filter): BoundListFilter => {
+    const key = filter.key as keyof Values;
+    return {
+      filter,
+      id: `${id}-filter-${filter.key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
+      value: state.values[key],
+      active: isListFilterActive(filter, state.values[key]),
+      onChange: (value) => setValue(key, value),
+      clear: () => setValue(key, filter.defaultValue),
+    };
+  });
+
+  const setPage = (page: number) => setState((previous) => (previous.page === page ? previous : { ...previous, page }));
+
+  const controller: ListController<F> = {
+    id,
+    search: { placeholder: search.placeholder, draft, setDraft, flush },
+    filters: bound,
+    isFiltered: state.search !== '' || bound.some((filter) => filter.active),
+    reset: () => {
+      setDraft('');
+      change(() => ({ search: '', values: defaultValues }));
+    },
+    query,
+    setFilter: setValue,
+    setPage,
+    applyView: (preset, extra = {}) => {
+      pendingParams.current = extra;
+      const next = presetState(preset);
+      setDraft('');
+      setBaseline(next);
+      change(() => ({ search: next.search, values: next.values, sort: next.sort }));
+    },
+    recordHref,
+    openRecord,
+  };
+
+  // Loaded rows can become fewer than the page needs; while none are loaded yet the page only waits.
+  const lastPage = Math.max(1, Math.ceil(matching.current.length / pageSize));
+  const table: ListTableProps = {
+    currentPage: rows ? Math.min(state.page, lastPage) : state.page,
+    onPageChange: setPage,
+    pageSize,
+    onItemsPerPageChange: (size) => {
+      change(() => ({ pageSize: size }));
+      onPageSizeChange?.(size);
+    },
+    onSortChange: (by, direction) => change(() => ({ sort: { by, direction } })),
+  };
+
+  const [initialSorting] = useState(() => state.sort && [{ id: state.sort.by, desc: state.sort.direction === 'desc' }]);
+  if (rows) return { ...controller, rows: matching.current, table: { ...table, data: matching.current, initialSorting } };
+
+  const serverTable = { ...table, manualSorting: true as const, sortBy: state.sort?.by, sortDirection: state.sort?.direction };
+  if (!fetch) return { ...controller, table: serverTable };
+  return {
+    ...controller,
+    rows: result.rows,
+    total: result.total,
+    loading,
+    refresh: () => setRefreshCount((count) => count + 1),
+    table: { ...serverTable, data: result.rows, totalItems: result.total },
+  };
+}
