@@ -199,17 +199,11 @@ describe.skipIf(!connectionString)('legacy tracker data migration on PostgreSQL'
     expect(await read(queued)).toEqual(completed);
   });
 
-  it('preserves a present schedule and finalizes after its deletion and drainage', async () => {
+  it('preserves a present schedule during historical reconciliation', async () => {
     const id = await insert();
     temporal.present.add(scheduleId);
-    temporal.present.add(`maintenance-fanout:${jobName}`);
     expect(await reconcile()).toMatchObject({ present: 1, retired: 0 });
-    const failures = await deleteLegacyMaintenanceSchedules(db, temporal.client, namespaceId, warn);
-    expect(temporal.present).toEqual(new Set([`maintenance-fanout:${jobName}`]));
-    temporal.describeWorkflow.mockResolvedValueOnce({ ...oldScheduler(), closeTime: new Date() });
-    expect(await reconcile(true, failures)).toMatchObject({ undrained: 1, retired: 0 });
     expect((await read(id)).status).toBe('queued');
-    expect(await reconcile()).toMatchObject({ retired: 1 });
   });
 
   it('preserves trackers after an ambiguous delete and retries even when the schedule is already absent', async () => {
@@ -223,8 +217,8 @@ describe.skipIf(!connectionString)('legacy tracker data migration on PostgreSQL'
     expect(await reconcile(true, failures)).toMatchObject({ retired: 0, failed: 1 });
     expect((await read(id)).status).toBe('queued');
     temporal.describeSchedule.mockRejectedValueOnce(new Error('permission denied'));
-    expect(await reconcile()).toMatchObject({ retired: 0, failed: 1 });
-    expect(await reconcile()).toMatchObject({ retired: 1 });
+    expect(await reconcile()).toMatchObject({ retired: 0, undrained: 1 });
+    expect((await processDeletions()).counts).toMatchObject({ retired: 0, failed: 1 });
   });
 
   it('preserves indexed running work, known workflow IDs and forwarded work', async () => {
@@ -273,10 +267,8 @@ describe.skipIf(!connectionString)('legacy tracker data migration on PostgreSQL'
     expect(await Promise.all(ids.map(read))).toEqual(before);
   });
 
-  it('retries safely after a database failure following schedule removal', async () => {
+  it('retries historical retirement after a database failure', async () => {
     const id = await insert();
-    temporal.present.add(scheduleId);
-    expect(await deleteLegacyMaintenanceSchedules(db, temporal.client, namespaceId, warn)).toHaveProperty('size', 0);
     // Reject this transaction without changing the row or the schedule state.
     const transaction = vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('connection lost'));
     try {
@@ -330,9 +322,17 @@ describe.skipIf(!connectionString)('legacy tracker data migration on PostgreSQL'
     expect(observation).toMatchObject({ schedule_id: scheduleId, deleted_at: null });
     expect(temporal.present.has(global)).toBe(true);
 
-    // Missing history, stale closure, and a replacement namespace each fail closed.
-    temporal.describeWorkflow.mockRejectedValueOnce(new WorkflowNotFoundError('not found', scheduleId, undefined));
+    // The absent scheduler history is inside a namespace with 24-hour retention.
+    temporal.describeWorkflow.mockRejectedValue(new WorkflowNotFoundError('not found', scheduleId, undefined));
     expect((await processDeletions()).counts).toMatchObject({ retired: 0, failed: 1 });
+    const before = await Promise.all([read(queued), read(pending)]);
+    expect(await reconcile(false)).toMatchObject({ eligible: 1, retired: 0, undrained: 2 });
+    expect(await reconcile()).toMatchObject({ eligible: 1, retired: 1, undrained: 2 });
+    expect(await Promise.all([read(queued), read(pending)])).toEqual(before);
+    expect((await read(other)).status).toBe('completed');
+
+    // Stale closure and a replacement namespace also fail closed.
+    temporal.describeWorkflow.mockImplementation(async () => oldScheduler());
     expect((await processDeletions()).counts).toMatchObject({ retired: 0, failed: 1 });
     temporal.describeNamespace.mockResolvedValueOnce({
       namespaceInfo: { id: 'replacement-namespace' },
@@ -345,6 +345,7 @@ describe.skipIf(!connectionString)('legacy tracker data migration on PostgreSQL'
     expect((await processDeletions()).counts).toMatchObject({ retired: 0, deferred: 1 });
     expect(await db(deletionTable).first()).toMatchObject({ deleted_at: closeTime });
     expect((await read(queued)).status).toBe('queued');
+    expect(await reconcile()).toMatchObject({ eligible: 0, retired: 0, undrained: 2 });
 
     const clock = vi.spyOn(Date, 'now').mockReturnValue(closeTime.getTime() + 4 * 3600_000);
     try {
@@ -354,9 +355,47 @@ describe.skipIf(!connectionString)('legacy tracker data migration on PostgreSQL'
       expect(await db(deletionTable)).toHaveLength(0);
       expect((await read(queued)).status).toBe('completed');
       expect((await read(pending)).status).toBe('completed');
-      expect((await read(other)).status).toBe('queued');
+      expect(await reconcile()).toMatchObject({ eligible: 0, retired: 0 });
     } finally {
       clock.mockRestore();
+    }
+  });
+
+  it('rechecks preview eligibility when a journal record arrives during Temporal verification', async () => {
+    const id = await insert();
+    temporal.describeWorkflow.mockImplementationOnce(async () => {
+      await db(deletionTable).insert({ namespace_id: namespaceId, schedule_id: scheduleId, observed_at: new Date() });
+      return oldScheduler();
+    });
+    expect(await reconcile(false)).toMatchObject({ eligible: 0, retired: 0, undrained: 1 });
+    expect((await read(id)).status).toBe('queued');
+  });
+
+  it('waits for a concurrent journal insert before finalizing historical retirement', async () => {
+    const id = await insert();
+    const before = await read(id);
+    const writer = await db.transaction();
+    temporal.describeWorkflow.mockImplementationOnce(async () => {
+      await writer(deletionTable).insert({ namespace_id: namespaceId, schedule_id: scheduleId, observed_at: new Date() });
+      return oldScheduler();
+    });
+
+    const applying = reconcile();
+    try {
+      await vi.waitFor(async () => {
+        const { rows } = await db.raw(`
+          SELECT 1 FROM pg_locks
+          WHERE relation = to_regclass(?) AND mode = 'ShareLock' AND NOT granted
+        `, [deletionTable]);
+        expect(rows).toHaveLength(1);
+      });
+      expect(await read(id)).toEqual(before);
+      await writer.commit();
+      expect(await applying).toMatchObject({ eligible: 0, retired: 0, undrained: 1 });
+      expect(await read(id)).toEqual(before);
+    } finally {
+      if (!writer.isCompleted()) await writer.rollback();
+      await applying;
     }
   });
 

@@ -16,6 +16,7 @@ vi.mock('node:timers/promises', async (importOriginal) => ({
 
 const describeScheduleMock = vi.fn();
 const describeWorkflowMock = vi.fn();
+const describeNamespaceMock = vi.fn();
 const adminConnectionMock = vi.fn<() => Promise<unknown>>(async () => ({
   schema: { hasTable: vi.fn(async () => false) },
 }));
@@ -51,7 +52,7 @@ vi.mock('@temporalio/client', async (importOriginal) => ({
     withAbortSignal: (_signal: AbortSignal, fn: () => unknown) => fn(),
     withDeadline: (_deadline: number, fn: () => unknown) => fn(),
     options: { namespace: 'fixture' },
-    connection: { workflowService: { describeNamespace: async () => ({ namespaceInfo: { id: 'fixture-namespace' } }) } },
+    connection: { workflowService: { describeNamespace: describeNamespaceMock } },
     workflow: {
       getHandle: (id: string) => ({ describe: () => describeWorkflowMock(id) }),
       list: async function* ({ query }: { query: string }) {
@@ -124,6 +125,10 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 describe('setupSchedules marketing fan-out cutover', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    describeNamespaceMock.mockResolvedValue({
+      namespaceInfo: { id: 'fixture-namespace' },
+      config: { workflowExecutionRetentionTtl: { seconds: 259200 } },
+    });
     processDeletionsMock.mockImplementation(async () => {
       events.push('process-legacy-deletions');
       return { counts: { retired: 0, deferred: 0, failed: 0 }, failedDeletions: new Set() };
@@ -333,7 +338,7 @@ describe('setupSchedules marketing fan-out cutover', () => {
     'retries verified deletions with default settings, including after restart, and gates historical cleanup',
     async () => {
       const { setupSchedules } = await import('../setupSchedules');
-      const { ScheduleNotFoundError } = await import('@temporalio/client');
+      const { ScheduleNotFoundError, WorkflowNotFoundError } = await import('@temporalio/client');
       const retirement = await vi.importActual<typeof import('../retireLegacyMaintenanceTrackers.js')>(
         '../retireLegacyMaintenanceTrackers.js',
       );
@@ -343,7 +348,8 @@ describe('setupSchedules marketing fan-out cutover', () => {
       const db = knexFactory({ client: 'pg', connection, searchPath: [schema] });
       const scheduleId = listedScheduleIds[5];
       const historicalId = `accounting-sync-cycle:${randomUUID()}`;
-      const schedules = new Set([scheduleId]);
+      const lostDeleteId = listedScheduleIds[7];
+      const schedules = new Set([scheduleId, lostDeleteId]);
       const initialTime = Date.now();
       const closeTimes = new Map([[historicalId, new Date(initialTime - 4 * 3600_000)]]);
       const originalAdminMock = adminConnectionMock.getMockImplementation();
@@ -362,7 +368,9 @@ describe('setupSchedules marketing fan-out cutover', () => {
       const queued = tracker(scheduleId, 'queued');
       const pending = tracker(scheduleId, 'pending', null);
       const orphan = tracker(historicalId, 'queued');
+      const unresolved = tracker(lostDeleteId, 'queued');
       const statuses = () => db('jobs').orderBy('status').pluck('status');
+      const unresolvedRow = () => db('jobs').where('job_id', unresolved.job_id).first();
       try {
         await admin.raw('CREATE SCHEMA ??', [schema]);
         await db.raw(`CREATE TABLE jobs (
@@ -372,22 +380,25 @@ describe('setupSchedules marketing fan-out cutover', () => {
         )`);
         const require = createRequire(import.meta.url);
         await require('../../../../server/migrations/20261228000000_create_legacy_maintenance_schedule_deletions.cjs').up(db);
-        await db('jobs').insert([queued, pending, orphan]);
+        await db('jobs').insert([queued, pending, orphan, unresolved]);
+        const unresolvedBefore = await unresolvedRow();
         adminConnectionMock.mockResolvedValue(db);
         scheduleListMock.mockImplementation(async function* () {
           for (const id of schedules) yield { scheduleId: id };
         });
         scheduleDeleteMock.mockImplementation(async (id: string) => {
           if (!schedules.delete(id)) throw new ScheduleNotFoundError('absent', id);
+          if (id === lostDeleteId) throw new Error('delete response lost');
           closeTimes.set(id, new Date());
         });
         describeScheduleMock.mockImplementation(async (id: string) => {
           if (!schedules.has(id)) throw new ScheduleNotFoundError('absent', id);
         });
-        describeWorkflowMock.mockImplementation(async (id: string) => ({
-          status: { name: 'TERMINATED' },
-          closeTime: closeTimes.get(id.replace('temporal-sys-scheduler:', '')),
-        }));
+        describeWorkflowMock.mockImplementation(async (id: string) => {
+          const closeTime = closeTimes.get(id.replace('temporal-sys-scheduler:', ''));
+          if (!closeTime) throw new WorkflowNotFoundError('missing history', id, undefined);
+          return { status: { name: 'TERMINATED' }, closeTime };
+        });
         processDeletionsMock.mockImplementation(retirement.processLegacyMaintenanceScheduleDeletions);
         vi.stubEnv('ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS', undefined);
         runningExecutions.add(scheduleId);
@@ -396,8 +407,8 @@ describe('setupSchedules marketing fan-out cutover', () => {
         await setupSchedules(firstWorker.signal);
         expect(scheduleDeleteMock).toHaveBeenCalledWith(scheduleId);
         expect(schedules.size).toBe(0);
-        expect(await statuses()).toEqual(['pending', 'queued', 'queued']);
-        expect(await db('legacy_maintenance_schedule_deletions').first()).toMatchObject({
+        expect(await statuses()).toEqual(['pending', 'queued', 'queued', 'queued']);
+        expect(await db('legacy_maintenance_schedule_deletions').where({ schedule_id: scheduleId }).first()).toMatchObject({
           schedule_id: scheduleId,
           deleted_at: expect.any(Date),
         });
@@ -405,23 +416,35 @@ describe('setupSchedules marketing fan-out cutover', () => {
         // Move past the grace window but leave the schedule-linked execution active.
         vi.spyOn(Date, 'now').mockReturnValue(initialTime + 4 * 3600_000);
         delayMock.mockImplementationOnce(async () => {
-          expect(await statuses()).toEqual(['pending', 'queued', 'queued']);
+          expect(await statuses()).toEqual(['pending', 'queued', 'queued', 'queued']);
           runningExecutions.clear();
         }).mockImplementationOnce(async () => restartedWorker.abort());
         await setupSchedules(restartedWorker.signal);
-        expect(await statuses()).toEqual(['completed', 'completed', 'queued']);
+        expect(await statuses()).toEqual(['completed', 'completed', 'queued', 'queued']);
         expect(await db('jobs').where('job_id', orphan.job_id).first()).toMatchObject({ status: 'queued' });
-        expect(await db('legacy_maintenance_schedule_deletions')).toHaveLength(0);
+        expect(await db('legacy_maintenance_schedule_deletions')).toMatchObject([
+          { schedule_id: lostDeleteId, deleted_at: null },
+        ]);
         expect(reconcileMock).not.toHaveBeenCalled();
         expect(scheduleDeleteMock.mock.calls.filter(([id]) => id === scheduleId)).toHaveLength(1);
 
         vi.stubEnv('ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS', 'true');
         reconcileMock.mockImplementation((...args) =>
           retirement.reconcileLegacyMaintenanceTrackers(...args as Parameters<typeof retirement.reconcileLegacyMaintenanceTrackers>));
-        delayMock.mockImplementationOnce(async () => historicalWorker.abort());
+        delayMock.mockImplementationOnce(async () => {
+          expect(await unresolvedRow()).toEqual(unresolvedBefore);
+          // A different namespace cannot process the old receipt, and the
+          // hourly fallback has no in-memory deletion failure for this ID.
+          describeNamespaceMock.mockResolvedValue({
+            namespaceInfo: { id: 'replacement-namespace' },
+            config: { workflowExecutionRetentionTtl: { seconds: 259200 } },
+          });
+        }).mockImplementationOnce(async () => historicalWorker.abort());
         await setupSchedules(historicalWorker.signal);
-        expect(reconcileMock).toHaveBeenCalledOnce();
-        expect(await statuses()).toEqual(['completed', 'completed', 'completed']);
+        expect(reconcileMock).toHaveBeenCalledTimes(2);
+        expect(reconcileMock.mock.calls[1][2]).toEqual(expect.objectContaining({ failedDeletions: new Set() }));
+        expect(await statuses()).toEqual(['completed', 'completed', 'completed', 'queued']);
+        expect(await unresolvedRow()).toEqual(unresolvedBefore);
       } finally {
         firstWorker.abort();
         restartedWorker.abort();

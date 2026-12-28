@@ -183,8 +183,22 @@ async function trackerHasDrained(client: Client, tracker: Tracker): Promise<bool
   }
 }
 
-async function finalizeTracker(knex: Knex, tracker: Tracker): Promise<boolean> {
+async function hasOutstandingDeletion(knex: Knex, scheduleId: string): Promise<boolean> {
+  // Tracker rows carry no namespace identity. A matching record in any
+  // namespace must be resolved by the journal reconciliation path.
+  return Boolean(await knex<Deletion>(deletionTable).where({ schedule_id: scheduleId }).first('schedule_id'));
+}
+
+async function finalizeTracker(
+  knex: Knex, tracker: Tracker, historicalScheduleId?: string,
+): Promise<'retired' | 'changed' | 'undrained'> {
   return knex.transaction(async (trx) => {
+    if (historicalScheduleId) {
+      // A missing row can't be locked. Serialize this final check and update
+      // with journal writes, without holding the lock across Temporal calls.
+      await trx.raw('LOCK TABLE ?? IN SHARE MODE', [deletionTable]);
+      if (await hasOutstandingDeletion(trx, historicalScheduleId)) return 'undrained';
+    }
     await trx.raw("SELECT set_config('app.current_tenant', ?, true)", [tracker.tenant]);
     const jobs = tenantDb(trx, tracker.tenant).table<Tracker>('jobs');
     const retirement = {
@@ -203,8 +217,8 @@ async function finalizeTracker(knex: Knex, tracker: Tracker): Promise<boolean> {
         metadata: trx.raw('metadata || ?::jsonb', [JSON.stringify({ retiredLegacyMaintenanceTracker: retirement })]),
       })
       .returning('job_id');
-    return rows.length > 0;
-  });
+    return rows.length > 0 ? 'retired' : 'changed';
+  }, { isolationLevel: 'read committed' });
 }
 
 /**
@@ -251,18 +265,27 @@ export async function reconcileLegacyMaintenanceTrackers(
         continue;
       }
       try {
-        const result = await client.withDeadline(Date.now() + TEMPORAL_DEADLINE_MS, async () => {
+        const historicalScheduleId = deletion ? undefined : scheduleId;
+        if (historicalScheduleId && await hasOutstandingDeletion(knex, historicalScheduleId)) {
+          counts.undrained++;
+          continue;
+        }
+        let result = await client.withDeadline<'eligible' | 'present' | 'undrained'>(Date.now() + TEMPORAL_DEADLINE_MS, async () => {
           const schedule = await verifySchedule(client, scheduleId, deletion);
           if (schedule !== 'absent') return schedule;
           return await trackerHasDrained(client, tracker) ? 'eligible' : 'undrained';
         });
-        counts[result]++;
-        if (result === 'eligible' && apply) {
-          signal?.throwIfAborted();
-          const changed = await finalizeTracker(knex, tracker);
-          if (changed) counts.retired++;
-          else counts.changed++;
+        if (result === 'eligible') {
+          if (apply) {
+            signal?.throwIfAborted();
+            const outcome = await finalizeTracker(knex, tracker, historicalScheduleId);
+            if (outcome === 'undrained') result = outcome;
+            else counts[outcome]++;
+          } else if (historicalScheduleId && await hasOutstandingDeletion(knex, historicalScheduleId)) {
+            result = 'undrained';
+          }
         }
+        counts[result]++;
       } catch (error) {
         counts.failed++;
         warn(scheduleId, error);
