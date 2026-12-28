@@ -3,6 +3,7 @@
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { EntraSection } from './EntraSection';
 import { MarkList, type MarkListItem } from './MarkList';
@@ -68,9 +69,9 @@ export function PreConsentDisclosure(): React.JSX.Element {
       title={t('integrations.entra.setup.disclosure.title')}
       description={t('integrations.entra.setup.disclosure.description')}
     >
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="text-sm font-medium">
             {t('integrations.entra.setup.disclosure.capabilitiesTitle')}
           </p>
           <MarkList
@@ -94,7 +95,7 @@ export function PreConsentDisclosure(): React.JSX.Element {
         </div>
 
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="text-sm font-medium">
             {t('integrations.entra.setup.disclosure.contactsTitle')}
           </p>
           <MarkList
@@ -108,7 +109,7 @@ export function PreConsentDisclosure(): React.JSX.Element {
         </div>
       </div>
 
-      <div className="mt-4 border-t border-border/60 pt-3">
+      <SettingsRow>
         <Button
           id="entra-disclosure-copy"
           type="button"
@@ -120,7 +121,7 @@ export function PreConsentDisclosure(): React.JSX.Element {
             ? t('integrations.entra.setup.disclosure.copied')
             : t('integrations.entra.setup.disclosure.copy')}
         </Button>
-      </div>
+      </SettingsRow>
     </EntraSection>
   );
 }

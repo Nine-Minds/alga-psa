@@ -2676,7 +2676,10 @@
     "workflow": "Voltar para o fluxo de trabalho",
     "workflowEvents": "Voltar para eventos",
     "deadLetter": "Voltar para mensagens com falha",
-    "tasks": "Voltar para tarefas"
+    "tasks": "Voltar para tarefas",
+    "accountingIntegrations": "Voltar para integrações contábeis",
+    "telephonyProviders": "Voltar para provedores de telefonia",
+    "integrationProviders": "Voltar para Google e Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Incluir categoria",

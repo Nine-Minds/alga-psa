@@ -816,7 +816,7 @@ data on a screen. The rules and values are in
 | 1 | Named sizes and spacing steps for the whole product, shared controls and both shells read them, and five screens reworked: ticket list, ticket page, client list, billing settings, Add client dialog | Implemented |
 | Settings layout | General, Users, Teams, Language, Appearance, Client portal, Price books, Pricing policies, Time entry, Notifications, Email, Experimental features, and the page frame of every settings tab | Implemented |
 | Settings layout A | Work management: Ticketing, Tags, SLA, Projects, Assets, Interactions, Opportunities | Implemented |
-| Settings layout B | Data and integration: Secrets, Imports and exports, Integrations with Entra, Extensions, MCP server | Planned |
+| Settings layout B | Data and integration: Secrets, Imports and exports, Integrations with Entra, Extensions, MCP server | Implemented |
 | Settings layout C | Profile, account, Security and License in the MSP app; company settings, profile and account in the client portal | Implemented |
 | Others | Remaining screens, and the burn-down of sizes that screens set themselves | Planned |
 
@@ -864,12 +864,11 @@ data on a screen. The rules and values are in
 | Loading placeholders of 36 to 40 px stand in for 34 px fields | `h-9` and `h-10` skeletons in the screens |
 | Card grids with holes under short cards | Every grid of cards but the client list. In Firefox the client list too |
 | Documents still offers 9, 18, 27 or 36 cards to a page | `Documents` |
-| Old section layout | The settings screens of card B2, counted below. They already have the new page frame |
 | Own control sizes | Extension iframes |
 
 ### Settings screens and tabs
 
-91 screens and tabs, 80 moved. Security (10 tabs) and License moved in card C and are not
+91 screens and tabs, all moved. Security (10 tabs) and License moved in card C and are not
 in the 91.
 
 | Area | Screens and tabs | Moved | Card |
@@ -884,7 +883,7 @@ in the 91.
 | Experimental features | 1 | 1 | Settings layout |
 | Ticketing 7, Tags 1, SLA 5, Projects 4, Assets 1, Interactions 2, Opportunities 4 | 24 | 24 | A |
 | Secrets 1, Imports and exports 2, Extensions 5, MCP server 1 | 9 | 9 | B |
-| Integrations 10, Entra 1 | 11 | 0 | B2 |
+| Integrations 10, Entra 1 | 11 | 11 | B2 |
 | MSP profile 8, MSP account 1, portal company settings 4, portal profile 4, portal account 1 | 18 | 18 | C |
 
 The heading stands above the content on Price books, Pricing policies, Email branding and
@@ -901,7 +900,7 @@ groups of Account management and has the same frame; it is not one of the counte
 Left out of card C:
 
 - the calendar connections group on the Calendar tab of the profile, which is the Integrations
-  screen of card B
+  screen. It moved in card B2
 - the co-managed seat pool tile on Account management, shared with the co-managed screens
 
 #### Card A: work management
@@ -962,6 +961,42 @@ Card B: the heading stands above the content on Saved connections (6 columns), E
 Allowed download hosts (5). In a 1440 window they do not fit at the right in every language. The
 lists of Secrets and Extensions stand on the page without a card. The page of one import and of
 one export has one title now; its panels are as they were.
+
+#### Card B2: integrations
+
+| Where | Title before | Title now |
+|---|---|---|
+| Integrations, page | Integrations, with the tab name in a grey box under it | Integration settings, with the sentence of the open tab |
+| Menu, breadcrumb, browser tab | Integrations | Integrations |
+| Entra setup | Integrations, then Set up Microsoft Entra | Set up Microsoft Entra |
+| Entra console | Integrations, then Microsoft Entra | Microsoft Entra |
+
+A tab with a choice of providers opens on a list with no provider open (operator, 2026-12-27).
+`ProviderList` draws it: one row per provider, or two cards on the Providers tab. `ProviderHeader`
+above an opened provider says its name and state, so its first group is called Overview or
+Connection and not the name again.
+
+What each of the 11 became:
+
+| Screen or tab | Groups | Heading above |
+|---|---|---|
+| Accounting | List of five, then the groups of the provider | Mapping groups, onboarding wizard |
+| RMM | List, then the groups of the provider | Tactical 6 columns, Xcitium 5, NinjaOne 7, Huntress 7, Tanium 6, Level 6, Datto 6, UniFi 5 and 7. Action1 has 4 and stands at the right |
+| IT documentation | Hudu: connection, and one group per manager | |
+| Communication | Teams, 3CX, Yeastar, Zoom Phone, Teams Phone | Teams audit log 6, Teams delivery log 6 |
+| Calendar | The two ways to add one, and one group per calendar | |
+| Identity | Microsoft Entra, with its state and a link to its page | |
+| Sales and quoting | Salesbuildr: connection, mapping, sync | |
+| Providers | Google, Microsoft | |
+| Payments | Stripe, with the customer import | |
+| Marketplace | Totals, and one group per connection | Inspection, 7 columns |
+| Entra | Setup: one group per step. Console: one or more per tab | Tenant mapping 9, history 7, clients 5, review queue |
+
+The column counts were judged from the widths in the code, not measured in a browser.
+The Calendar tab of the profile shows the same groups as Integrations: Calendar.
+
+Left as they were: the inbound email screen, single sign-on, tax import and CSV export panels,
+the call log of a phone provider, and all dialogs.
 
 Smaller follow-ups:
 
