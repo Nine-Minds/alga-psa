@@ -55,13 +55,13 @@ vi.mock('server/src/lib/api/rateLimit/enforce', () => ({
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/tags/lib/tagCleanup', () => ({ deleteEntityTags: vi.fn(), deleteEntitiesTags: vi.fn() }));
-vi.mock('@alga-psa/tags/actions/tagActions', () => ({ bulkApplyTagsToEntities: vi.fn(), findTagsByEntityIds: vi.fn() }));
+vi.mock('@alga-psa/tags/actions/tagActions', () => ({ bulkApplyTagsToEntities: vi.fn(), findTagsByEntityIds: vi.fn(async () => []) }));
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(async () => undefined) }));
 
 import { createProject as createProjectAction, deletePhase, deleteProject, getProjectsWithPhases, getProjectTreeData, updateProject, updateProjectStructure, updatePhase } from './projectActions';
 import {
-  addChecklistItemToTask, addTaskDependency, addTaskToPhase, assignTeamToProjectTask, getTaskChecklistItems,
+  addChecklistItemToTask, addTaskDependency, addTaskToPhase, assignTeamToProjectTask, getTaskChecklistItems, getTasksForPhase,
   removeTeamFromProjectTask, reorderTask, reorderTasksInStatus, updateTaskStatus, updateTaskWithChecklist,
 } from './projectTaskActions';
 import ProjectModel from '../models/project';
@@ -461,6 +461,27 @@ describe('project authorization acceptance against persisted records', () => {
     expect(await trx()('task_checklist_items').where({ tenant, task_id: f.foreignTaskId })).toEqual([]);
     await expect(updatePhase(f.phaseId, { phase_name: 'Allowed' })).resolves.toMatchObject({ phase_name: 'Allowed' });
     await expect(updateTaskWithChecklist(f.taskId, { task_name: 'Allowed task' })).resolves.toMatchObject({ task_name: 'Allowed task' });
+  });
+
+  it('loads a phase board by phase ownership when WBS codes overlap a restricted project', async () => {
+    const f = await fixture();
+    await assignProjectRule(f.userId, [], [f.clientId], 'read');
+    await expect(getTasksForPhase(f.foreignPhaseId)).resolves.not.toHaveProperty('tasks');
+
+    // WBS codes are display data: phase updates over REST accept them, so they can
+    // repeat across projects or carry LIKE wildcards.
+    await trx()('project_tasks').where({ tenant, task_id: f.taskId }).update({ wbs_code: '1.1.1' });
+    await trx()('project_tasks').where({ tenant, task_id: f.foreignTaskId }).update({ wbs_code: '1.1.2' });
+    for (const wbsCode of ['1.1', '1', '%']) {
+      await trx()('project_phases').where({ tenant, phase_id: f.phaseId }).update({ wbs_code: wbsCode });
+      const board = await getTasksForPhase(f.phaseId);
+      expect(board).toMatchObject({ tasks: [{ task_id: f.taskId }] });
+      expect(JSON.stringify(board)).not.toContain('Foreign task');
+    }
+
+    // A task whose code no longer follows its phase still belongs on the board.
+    await trx()('project_tasks').where({ tenant, task_id: f.taskId }).update({ wbs_code: '9.9.9' });
+    await expect(getTasksForPhase(f.phaseId)).resolves.toMatchObject({ tasks: [{ task_id: f.taskId }] });
   });
 
   it('T002 checks the resulting client and assignee and keeps candidate creation in client scope', async () => {

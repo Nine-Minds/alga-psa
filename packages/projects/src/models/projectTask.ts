@@ -401,21 +401,11 @@ const ProjectTaskModel = {
         throw new Error('Tenant context is required');
       }
       
-      // Get phase to find its WBS code
-      const phase = await tenantScopedTable(knexOrTrx, 'project_phases', tenant)
+      // Phase ownership decides membership. WBS codes are editable display data that
+      // can repeat across projects, so matching on them returns other projects' tasks.
+      return await tenantScopedTable(knexOrTrx, 'project_tasks', tenant)
         .where({ phase_id: phaseId })
-        .first();
-        
-      if (!phase) {
-        return [];
-      }
-      
-      // Get all tasks that belong to this phase (based on WBS code)
-      const tasks = await tenantScopedTable(knexOrTrx, 'project_tasks', tenant)
-        .where('wbs_code', 'like', `${phase.wbs_code}.%`)
         .orderBy('order_key');
-        
-      return tasks;
     } catch (error) {
       console.error('Error getting tasks by phase:', error);
       throw error;
