@@ -4,6 +4,7 @@ import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import type { Knex } from 'knex';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
+import { assertOwnedActiveBillingProfile } from '@alga-psa/shared/billingClients/billingProfileOwnership';
 import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import { createTenantKnex, resolveTenantToday, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
@@ -156,18 +157,14 @@ export const assignProjectBillingProfile = withAuth(async (
   const { knex } = await createTenantKnex();
   await withTransaction(knex, async (trx: Knex.Transaction) => {
     const db = tenantDb(trx, tenant);
-    if (input.billingProfileId) {
-      const project = await db
-        .table('projects')
-        .where({ project_id: input.projectId })
-        .first('client_id');
-      const profile = await db
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billingProfileId })
-        .first('client_id');
-      if (!project || !profile || project.client_id !== profile.client_id) {
-        throw new Error('That billing profile belongs to a different client.');
-      }
+    const project = await db
+      .table('projects')
+      .where({ project_id: input.projectId })
+      .forUpdate()
+      .first('client_id');
+    if (!project) throw new Error('Project not found');
+    if (input.billingProfileId !== null) {
+      await assertOwnedActiveBillingProfile(trx, tenant, project.client_id, input.billingProfileId);
     }
     await db
       .table('projects')

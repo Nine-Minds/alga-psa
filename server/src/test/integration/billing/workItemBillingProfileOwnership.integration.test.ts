@@ -3,8 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
-import { createUser } from '../../../../test-utils/testDataFactory';
-import { createSeatClient, ensureFixtureTenant } from '../../../../test-utils/perSeatFixtures';
+import { createContractLineApiUser, createSeatClient, ensureFixtureTenant } from '../../../../test-utils/perSeatFixtures';
 import { createBillingProfile, createTicket } from '../../../../test-utils/billingProfileTestHelpers';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { ProjectModel } from '@alga-psa/projects/models';
@@ -32,13 +31,14 @@ let otherClientId: string;
 let activeProfile: string;
 let archivedProfile: string;
 let foreignProfile: string;
+let directAssignmentStatus: string;
 
 beforeAll(async () => {
   wireLocalTestDbEnv();
   db = await createTestDbConnection({ recreate: false });
   tenantId = await ensureFixtureTenant(db);
   testAuth.user.tenant = tenantId;
-  testAuth.user.user_id = await createUser(db, tenantId, { username: 'profile-ownership-test' });
+  testAuth.user.user_id = await createContractLineApiUser(db, tenantId);
   ({ clientId } = await createSeatClient(db, tenantId));
   ({ clientId: otherClientId } = await createSeatClient(db, tenantId));
   const fixture = { db, tenantId };
@@ -46,6 +46,11 @@ beforeAll(async () => {
   archivedProfile = await createBillingProfile(fixture, clientId, 'Archived');
   foreignProfile = await createBillingProfile(fixture, otherClientId, 'Other client');
   await db('client_billing_profiles').where({ tenant: tenantId, billing_profile_id: archivedProfile }).update({ is_active: false });
+  directAssignmentStatus = randomUUID();
+  await db('statuses').insert({
+    tenant: tenantId, status_id: directAssignmentStatus, name: 'Direct assignment',
+    status_type: 'project', is_closed: false, order_number: 1,
+  });
 }, 900_000);
 
 afterAll(async () => { await db?.destroy(); });
@@ -178,4 +183,30 @@ describe('work item billing profile ownership', () => {
         .resolves.toMatchObject({ client_id: otherClientId, billing_profile_id: null });
     });
   }, 60_000);
+
+  it.each([
+    { assignment: 'archived', error: /archived/ },
+    { assignment: 'foreign', error: /different client|does not belong/ },
+    { assignment: 'active', error: null },
+    { assignment: 'clear', error: null },
+  ] as const)('T017 direct project assignment: $assignment', async ({ assignment, error }) => {
+    const { assignProjectBillingProfile } = await import('@alga-psa/billing/actions/billingProfileActions');
+    const projectId = randomUUID();
+    const project = () => db('projects').where({ tenant: tenantId, project_id: projectId });
+    await project().insert({
+      tenant: tenantId, project_id: projectId, project_name: 'Direct profile assignment',
+      project_number: projectId, wbs_code: projectId, status: directAssignmentStatus, client_id: clientId,
+      billing_profile_id: assignment === 'active' ? null : activeProfile,
+    });
+    const before = await project().first();
+    const billingProfileId = { archived: archivedProfile, foreign: foreignProfile, active: activeProfile, clear: null }[assignment];
+    const result = assignProjectBillingProfile({ projectId, billingProfileId });
+    if (error) {
+      await expect.soft(result).rejects.toThrow(error);
+      expect(await project().first()).toEqual(before);
+    } else {
+      await expect(result).resolves.toEqual({ success: true });
+      expect(await project().first('billing_profile_id')).toEqual({ billing_profile_id: billingProfileId });
+    }
+  });
 });

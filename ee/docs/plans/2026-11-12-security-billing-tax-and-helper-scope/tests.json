@@ -155,7 +155,7 @@
   },
   {
     "id": "T017",
-    "description": "DB-backed: project create/update with a billing profile of another client is rejected by the shared validator; changing a project's client_id clears or revalidates its billing_profile_id so no stale former-client profile remains",
+    "description": "DB-backed: project create/update rejects a foreign profile and clears a retained profile when the client changes. Direct assignment rejects archived and foreign profiles without changing the stored project, persists an active owned profile, and persists explicit clearing.",
     "implemented": true,
     "featureIds": [
       "F024",
