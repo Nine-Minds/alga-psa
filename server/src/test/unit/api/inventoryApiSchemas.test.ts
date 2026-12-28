@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   inventoryAdjustmentSchema,
   inventoryLookupResultSchema,
+  inventoryPoLineAddSchema,
+  inventoryPoLineUpdateSchema,
+  inventoryPurchaseOrderCreateSchema,
   inventoryPurchaseOrderListQuerySchema,
   inventoryReceiptSchema,
 } from '../../../lib/api/schemas/inventorySchemas';
@@ -101,4 +104,21 @@ describe('inventory API schemas', () => {
       status: 'open,partially_received',
     }).status).toEqual(['open', 'partially_received']);
   });
+  it('validates purchase order write dates, quantities, and minor-unit costs', () => {
+    expect(inventoryPurchaseOrderCreateSchema.parse({ vendor_id: UNIT_ID })).toEqual({ vendor_id: UNIT_ID });
+    expect(inventoryPurchaseOrderCreateSchema.safeParse({
+      vendor_id: UNIT_ID,
+      expected_date: '2026-02-30',
+    }).success).toBe(false);
+    expect(inventoryPoLineAddSchema.safeParse({
+      service_id: SERVICE_ID, quantity_ordered: 1, unit_cost: 12.5,
+    }).success).toBe(false);
+    expect(inventoryPoLineAddSchema.safeParse({
+      service_id: SERVICE_ID, quantity_ordered: 2_147_483_648,
+    }).success).toBe(false);
+    expect(inventoryPoLineUpdateSchema.parse({ unit_cost: 0 })).toEqual({ unit_cost: 0 });
+    expect(inventoryPoLineUpdateSchema.safeParse({}).success).toBe(false);
+    expect(inventoryPoLineUpdateSchema.safeParse({ service_id: SERVICE_ID }).success).toBe(false);
+  });
+
 });

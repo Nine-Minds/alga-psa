@@ -14,7 +14,8 @@ import { registerFeatureFlagChecker, registerJobEnqueuer } from '@alga-psa/core'
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { currentUserRef } from '../../../../test-utils/authModuleMock';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
-import { finalizeInvoiceWithKnex, hardDeleteInvoice, settlePrepaidReplenishmentInvoice } from '@alga-psa/billing/actions/invoiceModification';
+import { finalizeInvoiceWithKnex, hardDeleteInvoice } from '@alga-psa/billing/actions/invoiceModification';
+import { settlePrepaidReplenishmentInvoice } from '@alga-psa/billing/services/prepaidReplenishmentSettlement';
 import { recordExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { handlePrepaidBalanceAlertScanRequested } from './prepaidBalanceAlertSubscriber';
 import {

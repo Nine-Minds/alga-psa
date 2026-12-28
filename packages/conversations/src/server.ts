@@ -26,6 +26,10 @@ export { assertMentionsReadable, publishConversationMessage } from './messages';
 export { prepareConversationMessageFiles } from './messageFiles';
 export { registerConversationFileOwnerAccess } from './files/conversationOwner';
 export { ConversationFileError, isConversationFileError, type ConversationFileErrorCode } from './files/errors';
+export { recordConversationMessageAttention, type ConversationMessageAttention } from './attention';
+export {
+  listConversationAttention, acknowledgeConversationMessages, setConversationFollowing, setConversationStatus,
+} from './viewerAttention';
 export {
   consumePreparedConversationDraft, discardConversationDraft, getConversationDraft, publishConversationDraft,
   registerConversationDraftExtensionField, saveConversationDraft,

@@ -1,5 +1,6 @@
 /**
- * T002, T006, T008, T009, T010, T011, T012 and T016 against migrated PostgreSQL.
+ * T002, T006, T008, T009, T010, T011, T012, T016 and the attention clauses of T014
+ * against migrated PostgreSQL.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
@@ -20,9 +21,11 @@ import {
   isWorkflowEventVisibleForTenant,
 } from '../../../../ee/packages/workflows/src/lib/featureGatedEvents';
 import {
+  acknowledgeConversationMessages, listConversationAttention, recordConversationMessageAttention, setConversationFollowing,
+  setConversationStatus, type ConversationMessageOrigin,
   consumePreparedConversationDraft, discardConversationDraft, getConversationDraft, publishConversationDraft,
   registerConversationDraftExtensionField, saveConversationDraft,
-  assertConversationPostable, createConversation, getConversation, isTicketConversationsOpen, listConversations, publishConversationMessage, registerConversationKind, unregisterConversationKind,
+  assertConversationPostable, INTERNAL_CONVERSATION_KIND, createConversation, getConversation, isTicketConversationsOpen, listConversations, publishConversationMessage, registerConversationKind, unregisterConversationKind,
   registerSharedConversationAccessProvider, reconcileConversationMessageEvents, requireTicketConversations, resolveConversationAccess,
   ticketConversationParticipants, unregisterConversationAccessProvider, unregisterSharedConversationAccessProvider,
   prepareConversationMessageFiles,
@@ -47,6 +50,8 @@ import { effectiveCoManagedGrant, type CoManagedVisibilityMode } from '@alga-psa
 import {
   createTicketConversation, getTicketConversation, getTicketConversationCreationAudiences, listTicketConversations,
   postTicketConversationMessage, replyToTicketConversationMessage,
+  acknowledgeTicketConversationMessages, getTicketConversationAttention, setTicketConversationFollowing,
+  setTicketConversationStatus,
   type CreateTicketConversationInput, type TicketConversationPublicationResult,
 } from '@alga-psa/tickets/actions/ticketConversationActions';
 
@@ -1039,7 +1044,9 @@ describe('T008: ticket actions', () => {
     } finally {
       appDb.removeListener('query', recordWrite);
     }
-    expect(writes).toEqual([expect.stringMatching(/^insert into "conversations"/)]);
+    expect(writes).toEqual([
+      expect.stringMatching(/^insert into "conversations"/), expect.stringMatching(/^insert into "conversation_participants"/),
+    ]);
     expect(await snapshot()).toEqual(before);
   });
 });
@@ -1318,7 +1325,9 @@ describe('T009: named publications leave the ticket stream, operations and email
     const conversationId = await storeRow(owner, { status });
     const snapshot = () => Promise.all([
       db('tickets').where({ tenant }).orderBy('ticket_id'),
-      db('conversations').where({ tenant, conversation_id: conversationId }).first(),
+      // Posting moves only the attention counter on the container.
+      db('conversations').where({ tenant, conversation_id: conversationId }).first()
+        .then(({ attention_version: _attention, ...row }) => row),
       db('sla_audit_log').where({ tenant }).orderBy('log_id'),
       db('sla_notifications_sent').where({ tenant }),
       db('ticket_bundle_settings').where({ tenant }),
@@ -1353,7 +1362,10 @@ describe('T009: named publications leave the ticket stream, operations and email
       appDb.removeListener('query', captureMutation);
       db.removeListener('query', captureMutation);
     }
-    expect([...new Set(mutations)].sort()).toEqual(['comment_threads', 'comments', 'conversation_message_publications']);
+    expect([...new Set(mutations)].sort()).toEqual([
+      'comment_threads', 'comments', 'conversation_message_events', 'conversation_message_publications',
+      'conversation_participants', 'conversations',
+    ]);
     expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(2);
     expect(effects.publishEvent).not.toHaveBeenCalled();
     expect(effects.sendEventEmail).not.toHaveBeenCalled();
@@ -1381,6 +1393,368 @@ describe('T009: named publications leave the ticket stream, operations and email
     expect(after).toEqual(before);
     expect((after[9] as Array<{ comment_id: string }>).map((comment) => comment.comment_id).sort())
       .toEqual([native.root, native.reply].sort());
+  });
+});
+
+/** A tenant with one conversation, its author `tech` and a second technician `peer`. */
+async function attentionWorld() {
+  const base = await world();
+  const peer = await createUser(base.tenant);
+  const conversation = await createConversation(db, base.tech, base.owner, input());
+  return { ...base, peer, conversationId: conversation.conversationId };
+}
+
+type AttentionWorld = Awaited<ReturnType<typeof attentionWorld>>;
+
+const post = (w: AttentionWorld, actor: ConversationActor, conversationId = w.conversationId,
+  connection: Knex | Knex.Transaction = db, request = messageInput(), parentCommentId: string | null = null) =>
+  publishConversationMessage(connection, actor, w.owner, conversationId, request, parentCommentId);
+
+const viewerState = async (w: AttentionWorld, actor: ConversationActor, conversationId = w.conversationId) =>
+  (await listConversationAttention(db, actor, w.owner)).find((row) => row.conversationId === conversationId)!;
+
+const ack = (w: AttentionWorld, actor: ConversationActor, commentIds: string[], conversationId = w.conversationId) =>
+  acknowledgeConversationMessages(db, actor, w.owner, conversationId, commentIds);
+
+const events = (tenant: string, conversationId: string) =>
+  db('conversation_message_events').where({ tenant, conversation_id: conversationId }).orderBy('position');
+
+const attentionState = (tenant: string) => Promise.all([
+  db('conversations').where({ tenant }).orderBy('conversation_id'),
+  db('conversation_message_events').where({ tenant }).orderBy(['conversation_id', 'position']),
+  db('conversation_participants').where({ tenant }).orderBy(['conversation_id', 'user_id']),
+]);
+
+/** A message some other writer stored in the conversation, not yet recorded for attention. */
+async function storeMessage(w: AttentionWorld, overrides: Record<string, unknown> = {}) {
+  const thread = await seedConversationThread(w.owner, w.conversationId, 'organization_private', 'Stored');
+  if (Object.keys(overrides).length) await db('comments').where({ tenant: w.tenant, comment_id: thread.root }).update(overrides);
+  return thread.root;
+}
+
+const record = (w: AttentionWorld, commentId: string, origin: ConversationMessageOrigin, authorUserId: string | null = null) =>
+  db.transaction((trx) => recordConversationMessageAttention(trx, {
+    tenant: w.tenant, conversationId: w.conversationId, commentId, origin, authorUserId, occurredAt: new Date(),
+  }));
+
+describe('T014: unread state', () => {
+  it('is separate per conversation and per viewer, and never counts the viewer\'s own messages', async () => {
+    const w = await attentionWorld();
+    const second = (await createConversation(db, w.tech, w.owner, input({ name: 'Second' }))).conversationId;
+    const third = await createUser(w.tenant, ['read']);
+    const first = await post(w, w.tech);
+    await post(w, w.tech, second);
+
+    expect(await viewerState(w, w.tech)).toMatchObject({ unreadCount: 0, readPosition: 0, follow: 'on' });
+    expect(await viewerState(w, w.peer)).toMatchObject({ unreadCount: 1, readPosition: 0, follow: 'default' });
+
+    await ack(w, w.peer, [first.commentId]);
+    expect(await viewerState(w, w.peer)).toMatchObject({ unreadCount: 0, readPosition: 1, follow: 'default' });
+    expect(await viewerState(w, w.peer, second)).toMatchObject({ unreadCount: 1, readPosition: 0 });
+    expect(await viewerState(w, third)).toMatchObject({ unreadCount: 1, readPosition: 0 });
+
+    // Posting does not mark what came before as read.
+    await post(w, w.tech);
+    await post(w, w.peer);
+    expect(await viewerState(w, w.peer)).toMatchObject({ unreadCount: 1, readPosition: 1 });
+    expect(await viewerState(w, w.tech)).toMatchObject({ unreadCount: 1, readPosition: 0 });
+  });
+
+  it('moves only forward under stale and concurrent acknowledgments, and leaves later messages unread', async () => {
+    const w = await attentionWorld();
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i += 1) ids.push((await post(w, w.tech)).commentId);
+
+    // The screen showed the first four; the fifth arrived afterwards.
+    await ack(w, w.peer, ids.slice(0, 4));
+    expect(await viewerState(w, w.peer)).toMatchObject({ unreadCount: 1, readPosition: 4 });
+    await ack(w, w.peer, [ids[1]]);
+    expect(await viewerState(w, w.peer)).toMatchObject({ unreadCount: 1, readPosition: 4 });
+
+    const other = await createUser(w.tenant);
+    await Promise.all([ids[2], ids[4], ids[0], ids[3], ids[1]].map((id) => ack(w, other, [id])));
+    expect(await viewerState(w, other)).toMatchObject({ unreadCount: 0, readPosition: 5 });
+  });
+
+  it('ignores ids from another conversation, ticket or tenant without saying so', async () => {
+    const w = await attentionWorld();
+    const mine = await post(w, w.tech);
+    const second = (await createConversation(db, w.tech, w.owner, input({ name: 'Second' }))).conversationId;
+    const elsewhere = await post(w, w.tech, second);
+    const otherTicket = await createTicket(w.tenant, w.clientId);
+    const otherTicketConversation = await createConversation(db, w.tech, otherTicket, input());
+    const onOtherTicket = await publishConversationMessage(db, w.tech, otherTicket,
+      otherTicketConversation.conversationId, messageInput(), null);
+    const foreign = await attentionWorld();
+    const onOtherTenant = await post(foreign, foreign.tech);
+    const before = await attentionState(w.tenant);
+
+    await ack(w, w.peer, [elsewhere.commentId, onOtherTicket.commentId, onOtherTenant.commentId, randomUUID(), 'latest', '']);
+    await ack(w, w.peer, []);
+    expect(await attentionState(w.tenant)).toEqual(before);
+
+    await ack(w, w.peer, [onOtherTenant.commentId, mine.commentId, elsewhere.commentId]);
+    expect(await viewerState(w, w.peer)).toMatchObject({ unreadCount: 0, readPosition: 1 });
+    expect(await viewerState(w, w.peer, second)).toMatchObject({ unreadCount: 1, readPosition: 0 });
+  });
+
+  it('does not count deleted messages', async () => {
+    const w = await attentionWorld();
+    const kept = await post(w, w.tech);
+    const trailing = await post(w, w.tech);
+    await ack(w, w.peer, [kept.commentId]);
+    await db('comments').where({ tenant: w.tenant, comment_id: trailing.commentId }).update({ deleted_at: new Date() });
+    expect(await viewerState(w, w.peer)).toMatchObject({ unreadCount: 0, readPosition: 1 });
+  });
+
+  it('reads every conversation on a ticket in the same number of statements', async () => {
+    const w = await attentionWorld();
+    const statements = async () => {
+      queries.length = 0;
+      await listConversationAttention(db, w.peer, w.owner);
+      return queries.filter((sql) => /"conversation/.test(sql)).length;
+    };
+    await post(w, w.tech);
+    await statements(); // Warm the capability cache.
+    const forOne = await statements();
+    for (const name of ['Second', 'Third', 'Fourth']) {
+      await post(w, w.tech, (await createConversation(db, w.tech, w.owner, input({ name }))).conversationId);
+    }
+    expect(await statements()).toBe(forOne);
+  });
+});
+
+describe('T014: events', () => {
+  it('gives concurrent posts and replies distinct, ordered positions without deadlocking', async () => {
+    const w = await attentionWorld();
+    const root = await post(w, w.tech);
+    const results = await Promise.all(Array.from({ length: 12 }, (_, i) => post(w, i % 2 ? w.peer : w.tech,
+      w.conversationId, db, messageInput(), i % 3 ? null : root.commentId)));
+
+    const stored = await events(w.tenant, w.conversationId);
+    expect(stored.map((row) => row.position)).toEqual(Array.from({ length: 13 }, (_, i) => i + 1));
+    expect(new Set(stored.map((row) => row.comment_id)))
+      .toEqual(new Set([root, ...results].map((result) => result.commentId)));
+    expect((await rows(w.tenant))[0]).toMatchObject({ attention_version: 13, revision: 1 });
+  });
+
+  it('holds a later position back until the earlier one has committed', async () => {
+    const w = await attentionWorld();
+    let second!: Promise<{ commentId: string }>;
+    let settled = false;
+    const first = await db.transaction(async (trx) => {
+      const result = await post(w, w.tech, w.conversationId, trx);
+      second = post(w, w.peer).finally(() => { settled = true; });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(settled).toBe(false);
+      return result;
+    });
+    const later = await second;
+    expect((await events(w.tenant, w.conversationId)).map((row) => [row.position, row.comment_id]))
+      .toEqual([[1, first.commentId], [2, later.commentId]]);
+  });
+
+  it('records nothing for a replay, so follow choice and Done state stand', async () => {
+    const w = await attentionWorld();
+    const request = messageInput();
+    const first = await post(w, w.peer, w.conversationId, db, request);
+    await setConversationFollowing(db, w.peer, w.owner, w.conversationId, false);
+    await setConversationStatus(db, w.tech, w.owner, w.conversationId, 'done');
+    const before = await attentionState(w.tenant);
+
+    expect(await post(w, w.peer, w.conversationId, db, request)).toEqual(first);
+    expect(await record(w, first.commentId, 'external_reply', w.peer.userId)).toBeNull();
+    expect(await attentionState(w.tenant)).toEqual(before);
+  });
+
+  it('leaves no event, position or follow behind a rolled-back post', async () => {
+    const w = await attentionWorld();
+    const before = await attentionState(w.tenant);
+    await expect(db.transaction(async (trx) => {
+      await post(w, w.peer, w.conversationId, trx);
+      throw new Error('roll back');
+    })).rejects.toThrow('roll back');
+    expect(await attentionState(w.tenant)).toEqual(before);
+  });
+
+  it.each([
+    ['internal_post', true, false],
+    ['external_reply', true, true],
+    ['automated_mail', false, false],
+    ['ai', false, false],
+    ['system', false, false],
+  ] as const)('origin %s: event %s, reopens %s', async (origin, hasEvent, reopens) => {
+    const w = await attentionWorld();
+    await setConversationStatus(db, w.tech, w.owner, w.conversationId, 'done');
+    const commentId = await storeMessage(w);
+    const [conversation] = await rows(w.tenant);
+
+    expect(await record(w, commentId, origin)).toEqual(hasEvent ? { position: 1 } : null);
+
+    expect(await events(w.tenant, w.conversationId)).toHaveLength(hasEvent ? 1 : 0);
+    expect((await rows(w.tenant))[0]).toMatchObject({
+      status: reopens ? 'open' : 'done',
+      revision: conversation.revision + (reopens ? 1 : 0),
+      attention_version: hasEvent ? 1 : 0,
+    });
+    expect((await viewerState(w, w.peer)).unreadCount).toBe(hasEvent ? 1 : 0);
+  });
+
+  it('records nothing for unpublished or deleted messages, and refuses a message from elsewhere', async () => {
+    const w = await attentionWorld();
+    await setConversationStatus(db, w.tech, w.owner, w.conversationId, 'done');
+    const hidden = [];
+    for (const overrides of [{ publish_state: 'scheduled' }, { publish_state: 'canceled' }, { deleted_at: new Date() }]) {
+      hidden.push(await storeMessage(w, overrides));
+    }
+    const elsewhere = await seedConversationThread(w.owner, await storeRow(w.owner), 'organization_private', 'Elsewhere');
+    const before = await attentionState(w.tenant);
+
+    for (const commentId of hidden) expect(await record(w, commentId, 'external_reply', w.peer.userId)).toBeNull();
+    await expect(record(w, elsewhere.root, 'external_reply')).rejects.toThrow('not in this conversation');
+    await expect(record(w, hidden[0], 'guess' as ConversationMessageOrigin)).rejects.toThrow('Unknown conversation message origin');
+    expect(await attentionState(w.tenant)).toEqual(before);
+  });
+});
+
+describe('T014: attention after a message is changed', () => {
+  it('drops a deleted message from unread, and an edit or deletion records nothing new', async () => {
+    const w = await attentionWorld();
+    const author = await createUser(w.tenant, ['read', 'update', 'delete']);
+    const kept = await post(w, author);
+    const removed = await post(w, author);
+    signIn(author);
+    const before = await events(w.tenant, w.conversationId);
+    expect((await viewerState(w, w.peer)).unreadCount).toBe(2);
+
+    expect(await updateComment(kept.commentId, { note: JSON.stringify([{ type: 'paragraph', content: 'Edited' }]) })).toBeUndefined();
+    expect((await viewerState(w, w.peer)).unreadCount).toBe(2);
+    expect(await deleteComment(removed.commentId)).toBeUndefined();
+    expect(await viewerState(w, w.peer)).toMatchObject({ unreadCount: 1, status: 'open' });
+    expect(await events(w.tenant, w.conversationId)).toEqual(before);
+  });
+});
+
+describe('T014: following', () => {
+  it('follows on create and post, and an explicit unfollow survives everything but an explicit follow', async () => {
+    const w = await attentionWorld();
+    const creation = input({ name: 'Followed' });
+    const created = (await createConversation(db, w.peer, w.owner, creation)).conversationId;
+    const follow = async (conversationId: string) => (await viewerState(w, w.peer, conversationId)).follow;
+    expect(await follow(created)).toBe('on');
+    expect(await follow(w.conversationId)).toBe('default');
+    await post(w, w.peer);
+    expect(await follow(w.conversationId)).toBe('on');
+
+    for (const conversationId of [created, w.conversationId]) {
+      await setConversationFollowing(db, w.peer, w.owner, conversationId, false);
+    }
+    await db('tickets').where({ tenant: w.tenant, ticket_id: w.owner.ownerId }).update({ assigned_to: w.peer.userId });
+    await createConversation(db, w.peer, w.owner, creation);
+    const request = messageInput();
+    await post(w, w.peer, w.conversationId, db, request);
+    await post(w, w.peer, w.conversationId, db, request);
+    await post(w, w.peer, created);
+    await ack(w, w.peer, [(await post(w, w.tech)).commentId]);
+    expect(await follow(created)).toBe('off');
+    expect(await follow(w.conversationId)).toBe('off');
+
+    await setConversationFollowing(db, w.peer, w.owner, w.conversationId, true);
+    await setConversationFollowing(db, w.peer, w.owner, w.conversationId, true);
+    expect(await viewerState(w, w.peer)).toMatchObject({ follow: 'on' });
+    expect(await follow(created)).toBe('off');
+  });
+});
+
+describe('T014: Done and reopen', () => {
+  it('changes only the conversation, and repeating either action is harmless', async () => {
+    const w = await attentionWorld();
+    const ticket = () => db('tickets').where({ tenant: w.tenant, ticket_id: w.owner.ownerId }).first();
+    const before = await ticket();
+
+    const done = await setConversationStatus(db, w.tech, w.owner, w.conversationId, 'done');
+    expect(done).toMatchObject({ status: 'done', revision: 2 });
+    expect(await setConversationStatus(db, w.tech, w.owner, w.conversationId, 'done')).toEqual(done);
+    await post(w, w.peer);
+    expect((await viewerState(w, w.peer)).status).toBe('done');
+    const open = await setConversationStatus(db, w.tech, w.owner, w.conversationId, 'open');
+    expect(open).toMatchObject({ status: 'open', revision: 3 });
+    expect(await setConversationStatus(db, w.tech, w.owner, w.conversationId, 'open')).toEqual(open);
+    await expect(setConversationStatus(db, w.tech, w.owner, w.conversationId, 'closed' as 'done'))
+      .rejects.toMatchObject({ code: 'INVALID_CONVERSATION' });
+    expect(await ticket()).toEqual(before);
+
+    const unregistered = await storeRow(w.owner, { kind: 'email' });
+    await expect(setConversationStatus(db, w.tech, w.owner, unregistered, 'done'))
+      .rejects.toMatchObject({ code: 'CONVERSATION_KIND_UNAVAILABLE' });
+    // Registered in this process but not available to the tenant: just as read-only.
+    registerConversationKind({ ...INTERNAL_CONVERSATION_KIND, kind: 'email', isAvailable: async () => false });
+    try {
+      await expect(setConversationStatus(db, w.tech, w.owner, unregistered, 'done'))
+        .rejects.toMatchObject({ code: 'CONVERSATION_KIND_UNAVAILABLE' });
+    } finally {
+      unregisterConversationKind('email');
+    }
+    await setConversationFollowing(db, w.tech, w.owner, unregistered, true);
+    expect(await viewerState(w, w.tech, unregistered)).toMatchObject({ follow: 'on', status: 'open' });
+  });
+});
+
+describe('T014: attention access', () => {
+  it('hides what the viewer cannot read, and requires write access for Done and reopen', async () => {
+    const w = await attentionWorld();
+    const boardId = await createBoard(w.tenant);
+    await db('tickets').where({ tenant: w.tenant, ticket_id: w.owner.ownerId }).update({ board_id: boardId });
+    const secret = await post(w, w.tech);
+    const shared = (await createConversation(db, w.tech, w.owner, input({ audience: 'shared_it' }))).conversationId;
+    const visible = await post(w, w.tech, shared);
+    const seat = await makeSeat(w.tenant, w.clientId, boardId);
+    const reader = await createUser(w.tenant, ['read']);
+    const revoked = await createUser(w.tenant);
+    await db('users').where({ tenant: w.tenant, user_id: revoked.userId }).update({ is_inactive: true });
+    const stranger = await attentionWorld();
+    const before = await attentionState(w.tenant);
+
+    expect((await listConversationAttention(db, seat, w.owner)).map((row) => row.conversationId)).toEqual([shared]);
+    for (const [actor, conversationId] of [
+      [seat, w.conversationId], [seat, randomUUID()], [revoked, w.conversationId], [stranger.tech, w.conversationId],
+      [w.tech, stranger.conversationId], [w.tech, 'not-an-id'],
+    ] as const) {
+      const notFound = { code: 'CONVERSATION_NOT_FOUND' };
+      await expect(ack(w, actor, [secret.commentId], conversationId)).rejects.toMatchObject(notFound);
+      await expect(setConversationFollowing(db, actor, w.owner, conversationId, true)).rejects.toMatchObject(notFound);
+      await expect(setConversationStatus(db, actor, w.owner, conversationId, 'done')).rejects.toMatchObject(notFound);
+    }
+    for (const actor of [revoked, stranger.tech]) expect(await listConversationAttention(db, actor, w.owner)).toEqual([]);
+    await expect(setConversationStatus(db, reader, w.owner, w.conversationId, 'done'))
+      .rejects.toMatchObject({ code: 'CONVERSATION_FORBIDDEN' });
+    expect(await attentionState(w.tenant)).toEqual(before);
+
+    await ack(w, reader, [secret.commentId]);
+    await setConversationFollowing(db, reader, w.owner, w.conversationId, true);
+    await ack(w, seat, [visible.commentId], shared);
+    expect(await viewerState(w, reader)).toMatchObject({ unreadCount: 0, follow: 'on' });
+    expect(await viewerState(w, seat, shared)).toMatchObject({ unreadCount: 0, readPosition: 1 });
+
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    expect(await listConversationAttention(db, w.tech, w.owner)).toEqual([]);
+    await expect(ack(w, w.tech, [secret.commentId])).rejects.toMatchObject({ code: 'CONVERSATION_UNAVAILABLE' });
+  });
+
+  it('is reachable through the thin ticket actions', async () => {
+    const w = await attentionWorld();
+    const { commentId } = await post(w, w.tech);
+    signIn(w.peer);
+    const ticketId = w.owner.ownerId;
+    expect(await getTicketConversationAttention(ticketId))
+      .toMatchObject([{ conversationId: w.conversationId, unreadCount: 1 }]);
+    expect(await acknowledgeTicketConversationMessages(ticketId, w.conversationId, [commentId])).toEqual({ ok: true });
+    expect(await setTicketConversationFollowing(ticketId, w.conversationId, false)).toEqual({ ok: true });
+    expect(await setTicketConversationStatus(ticketId, w.conversationId, 'done')).toEqual({ ok: true });
+    expect(await setTicketConversationStatus(ticketId, randomUUID(), 'done'))
+      .toEqual({ ok: false, code: 'CONVERSATION_NOT_FOUND' });
+    expect(await getTicketConversationAttention(ticketId))
+      .toMatchObject([{ unreadCount: 0, follow: 'off', status: 'done' }]);
   });
 });
 
@@ -2162,7 +2536,8 @@ describe('T011: named conversations through v1 API-key routes', () => {
 
     await seedConversationThread(owner, null, null, 'Native message');
     expect(await responseData(await routes.detail(conversationId))).toEqual({
-      conversation,
+      // One attention event each for the post and the reply; the replayed and refused posts add none.
+      conversation: { ...conversation, attentionVersion: 2 },
       messages: [
         expect.objectContaining({ comment_id: root.commentId, parent_comment_id: null, note: rootInput.content, user_id: tech.userId }),
         expect.objectContaining({ comment_id: reply.commentId, parent_comment_id: root.commentId, note: 'Private reply', user_id: tech.userId }),
@@ -2464,6 +2839,7 @@ describe('files on named messages', () => {
         const remove = await db.transaction(async (trx) => {
           await trx('conversations').where({ tenant, conversation_id: conversationId }).forUpdate();
           const sessions = await deleteConversationFileRows(trx, tenant, [conversationId]);
+          await trx('conversation_participants').where({ tenant, conversation_id: conversationId }).delete();
           await trx('conversations').where({ tenant, conversation_id: conversationId }).delete();
           return () => removeDeletedConversationFiles(db, tenant, sessions);
         });
@@ -2552,5 +2928,24 @@ describe('files on named messages', () => {
       expect(await get(as, fileId)).toEqual(missing);
     }
     expect(await documentRows(tenant)).toEqual(documentTables.map(() => []));
+  });
+});
+
+describe('T014: attention and saved drafts', () => {
+  it('records nothing for a saved or discarded draft, and one event when the draft is published', async () => {
+    const w = await attentionWorld();
+    await setConversationStatus(db, w.tech, w.owner, w.conversationId, 'done');
+    const before = await attentionState(w.tenant);
+    const saved = await saveConversationDraft(db, w.peer, w.owner, w.conversationId, draftInput(0));
+    const discarded = await discardConversationDraft(db, w.peer, w.owner, w.conversationId, saved);
+    const revision = await saveConversationDraft(db, w.peer, w.owner, w.conversationId, draftInput(discarded));
+    expect(await attentionState(w.tenant)).toEqual(before);
+
+    const request = { operationId: randomUUID(), revision };
+    const { commentId } = await publishConversationDraft(db, w.peer, w.owner, w.conversationId, request);
+    await publishConversationDraft(db, w.peer, w.owner, w.conversationId, request);
+    expect(await events(w.tenant, w.conversationId)).toMatchObject([{ position: 1, comment_id: commentId, origin: 'internal_post' }]);
+    expect(await viewerState(w, w.peer)).toMatchObject({ unreadCount: 0, follow: 'on', status: 'done' });
+    expect(await viewerState(w, w.tech)).toMatchObject({ unreadCount: 1, status: 'done' });
   });
 });

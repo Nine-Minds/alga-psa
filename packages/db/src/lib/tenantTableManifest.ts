@@ -629,6 +629,8 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'conversation_ai_runs', deletion: 'ordered', export: { rank: 8.5 }, citus: 'distributed' },
   { table: 'conversation_drafts', deletion: 'ordered', export: { rank: 8 }, citus: 'distributed' },
   { table: 'conversation_message_publications', deletion: 'ordered', export: { rank: 8 }, citus: 'distributed' },
+  { table: 'conversation_message_events', deletion: 'ordered', export: { rank: 8.1 }, citus: 'distributed' },
+  { table: 'conversation_participants', deletion: 'ordered', export: { rank: 8.2 }, citus: 'distributed' },
   { table: 'conversations', deletion: 'ordered', export: { rank: 4.5 }, citus: 'distributed', note: 'Deleted after comment_threads, whose foreign key to it is NO ACTION.' },
   { table: 'gmail_processed_history', deletion: 'ordered' },
   { table: 'email_processed_attachments', deletion: 'ordered' },
