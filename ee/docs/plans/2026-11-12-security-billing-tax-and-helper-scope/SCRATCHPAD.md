@@ -234,3 +234,19 @@ NODE_OPTIONS=--max-old-space-size=15000 npm run typecheck -w server -- \
 ```
 
 See `typecheck-billing.log`, `typecheck-shared.log`, `typecheck-server.log`, and `offline-environment.log` in the repair evidence directory.
+
+### F012 follow-up for direct project assignment
+
+The first repair enforced profile ownership at `3eaca5b0564aa85aa9f321b31409e5ba5d7532e8`. Its billing permission check still admitted portal users with `billing:update` and MSP users whose scope excluded the project's client. The follow-up requires a same-tenant MSP principal with `billing:update` in the write transaction and applies the shared client read and update scope to the locked project's client. The shared active-profile validator then checks non-null assignments. Clearing follows the same authorization path.
+
+The F012 regression provisions a portal Admin for the target client and an MSP with a published `client:update` portfolio rule for a different client. Both have persisted `billing:update`. Before the fix, both principals assigned and cleared the profile and the database row changed in every case (`draft-repair/project-auth-before.log`). The regression checks the complete saved project row after each denial. The existing T017 matrix remains in the same suite. The authorization coverage pin for this action was removed.
+
+From `server/` with the isolated PostgreSQL connection described above, run:
+
+```sh
+../node_modules/.bin/vitest run --maxWorkers=1 workItemBillingProfileOwnership contractBillingTrace taxAndUsageAuthorization mspPermission readAuthorizationCoverage.contract permissionCoverage.contract
+```
+
+All 105 tests across eight suites passed, including both F012 principals, all four T017 ownership cases, and both coverage contracts (`draft-repair/project-auth-regressions.log`). Both principal tests compare the entire project row after denied assignment and denied clearing.
+
+Billing and incremental server typechecks passed with `NODE_OPTIONS=--max-old-space-size=15000`. The server check used `--incremental --tsBuildInfoFile .next-draft-billing/server-project-auth.tsbuildinfo`. The clean billing build and `node --no-experimental-strip-types --test scripts/tests/billing-membership-build-runtime.test.mjs` passed. These logs start with `project-auth-` in the repair evidence directory.

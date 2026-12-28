@@ -5,6 +5,11 @@ import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { createContractLineApiUser, createSeatClient, ensureFixtureTenant } from '../../../../test-utils/perSeatFixtures';
 import { createBillingProfile, createTicket } from '../../../../test-utils/billingProfileTestHelpers';
+import { createContact, createUser } from '../../../../test-utils/testDataFactory';
+import { hasPermission } from '@alga-psa/authorization/rbac';
+import {
+  createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule,
+} from '@alga-psa/authorization/bundles/service';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { ProjectModel } from '@alga-psa/projects/models';
 
@@ -32,6 +37,17 @@ let activeProfile: string;
 let archivedProfile: string;
 let foreignProfile: string;
 let directAssignmentStatus: string;
+
+async function createAssignmentProject(billingProfileId: string | null) {
+  const projectId = randomUUID();
+  const project = () => db('projects').where({ tenant: tenantId, project_id: projectId });
+  await project().insert({
+    tenant: tenantId, project_id: projectId, project_name: 'Direct profile assignment',
+    project_number: projectId, wbs_code: projectId, status: directAssignmentStatus, client_id: clientId,
+    billing_profile_id: billingProfileId,
+  });
+  return { projectId, project };
+}
 
 beforeAll(async () => {
   wireLocalTestDbEnv();
@@ -191,13 +207,7 @@ describe('work item billing profile ownership', () => {
     { assignment: 'clear', error: null },
   ] as const)('T017 direct project assignment: $assignment', async ({ assignment, error }) => {
     const { assignProjectBillingProfile } = await import('@alga-psa/billing/actions/billingProfileActions');
-    const projectId = randomUUID();
-    const project = () => db('projects').where({ tenant: tenantId, project_id: projectId });
-    await project().insert({
-      tenant: tenantId, project_id: projectId, project_name: 'Direct profile assignment',
-      project_number: projectId, wbs_code: projectId, status: directAssignmentStatus, client_id: clientId,
-      billing_profile_id: assignment === 'active' ? null : activeProfile,
-    });
+    const { projectId, project } = await createAssignmentProject(assignment === 'active' ? null : activeProfile);
     const before = await project().first();
     const billingProfileId = { archived: archivedProfile, foreign: foreignProfile, active: activeProfile, clear: null }[assignment];
     const result = assignProjectBillingProfile({ projectId, billingProfileId });
@@ -209,4 +219,54 @@ describe('work item billing profile ownership', () => {
       expect(await project().first('billing_profile_id')).toEqual({ billing_profile_id: billingProfileId });
     }
   });
+
+  it.each(['portal Admin', 'MSP outside client update scope'] as const)(
+    'F012 denies profile assignment and clearing to a %s',
+    async (principal) => {
+      const { assignProjectBillingProfile } = await import('@alga-psa/billing/actions/billingProfileActions');
+      const originalUser = testAuth.user;
+      const isPortal = principal === 'portal Admin';
+      let userId: string;
+      if (isPortal) {
+        const contactId = await createContact(db, tenantId, clientId, {
+          fullName: 'Portal billing administrator', email: `portal-${randomUUID()}@example.com`,
+        });
+        userId = await createUser(db, tenantId, { user_type: 'client', contact_id: contactId });
+        const roleId = randomUUID();
+        const permissionId = randomUUID();
+        await db('roles').insert({ tenant: tenantId, role_id: roleId, role_name: 'Admin', msp: false, client: true });
+        await db('permissions').insert({
+          tenant: tenantId, permission_id: permissionId, resource: 'billing', action: 'update', msp: false, client: true,
+        });
+        await db('role_permissions').insert({ tenant: tenantId, role_id: roleId, permission_id: permissionId });
+        await db('user_roles').insert({ tenant: tenantId, user_id: userId, role_id: roleId });
+      } else {
+        userId = await createUser(db, tenantId);
+        const { role_id } = await db('user_roles').where({ tenant: tenantId, user_id: originalUser.user_id }).first('role_id');
+        await db('user_roles').insert({ tenant: tenantId, user_id: userId, role_id });
+        const actor = { tenant: tenantId, actorUserId: originalUser.user_id };
+        const { bundleId, revisionId } = await createAuthorizationBundle(db, { ...actor, name: 'Client update scope' });
+        await upsertBundleRule(db, {
+          ...actor, bundleId, revisionId, resourceType: 'client', action: 'update', templateKey: 'client_portfolio',
+        });
+        await publishBundleRevision(db, { ...actor, bundleId, revisionId });
+        await db('user_client_portfolios').insert({ tenant: tenantId, user_id: userId, client_id: otherClientId });
+        await createBundleAssignment(db, { ...actor, bundleId, targetType: 'user', targetId: userId });
+      }
+
+      testAuth.user = { ...originalUser, user_id: userId, user_type: isPortal ? 'client' : 'internal' };
+      try {
+        expect(await hasPermission(testAuth.user, 'billing', 'update', db)).toBe(true);
+        for (const billingProfileId of [activeProfile, null]) {
+          const { projectId, project } = await createAssignmentProject(billingProfileId === null ? activeProfile : null);
+          const before = await project().first();
+          await expect.soft(assignProjectBillingProfile({ projectId, billingProfileId }))
+            .rejects.toThrow(isPortal ? /billing update required/ : /access to this client/);
+          expect.soft(await project().first()).toEqual(before);
+        }
+      } finally {
+        testAuth.user = originalUser;
+      }
+    },
+  );
 });
