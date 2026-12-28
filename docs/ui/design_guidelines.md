@@ -166,6 +166,17 @@ subject inside a section, under a line; directly at the top of a section it has 
 - **Narrow windows.** A group is never wider than a 390 px window. A `grid` names its columns at
   every width (`grid-cols-1 sm:grid-cols-2`), because a grid without them is as wide as its
   longest label. A plain `Table` stands in an `overflow-x-auto` block; `DataTable` does this itself.
+- **`badges`** puts the state of a group ("Connected", "Default") beside its title.
+- **A place to choose a provider** (accounting, RMM, telephony) is a list on the page, not a group:
+  `ProviderList` and `ProviderListRow` from `@alga-psa/ui/components/ProviderList`, one row per
+  provider with its `ProviderMark`, name, one sentence, its `ProviderState` and one button. The
+  mark is a round colour with letters or an icon; in a long list it is found faster than a name.
+  Never give each provider a `SettingsSection`. Two providers that will stay two stand side by side
+  with `layout="cards"`. An opened provider replaces the list: `ProviderHeader` shows the way back,
+  the mark, the name and the state, each once, and the provider's groups follow. Its first group is
+  titled "Overview" or "Connection", never with the name again.
+- **Every group has a description**, also while it loads: what the group is for, or what a change
+  in it does.
 - **`SettingsFacts` and `SettingsFact`** show a read-only label and value.
 - **`tone="danger"`** marks a group that deletes or disconnects something.
 
