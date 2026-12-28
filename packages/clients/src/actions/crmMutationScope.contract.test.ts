@@ -17,6 +17,8 @@ const gateNames = new Set([
   'setClientContactsInactiveAs',
   'authorizeClientContactLifecycle',
   'resolveContactAndVerifyPermission',
+  'authorizeGroupRecordWrite',
+  'authorizeMembershipWrite',
 ]);
 
 const gatedActions: Record<string, readonly string[]> = {
@@ -93,10 +95,14 @@ const gatedActions: Record<string, readonly string[]> = {
     'updateContactsForClient',
     'createClientContact',
     'updateContactPortalAdminStatus',
-    'createClientPortalVisibilityGroupForContact',
-    'updateClientPortalVisibilityGroupForContact',
-    'deleteClientPortalVisibilityGroupForContact',
-    'assignClientPortalVisibilityGroupToContact',
+    'setContactGroupsForContact',
+  ],
+  'contactGroupActions.ts': [
+    'createClientContactGroup',
+    'updateClientContactGroup',
+    'deleteClientContactGroup',
+    'addContactToGroup',
+    'removeContactFromGroup',
   ],
   'contact-actions/contactNoteActions.ts': [
     'saveContactNote',
@@ -218,11 +224,14 @@ const nonMutatingActions: Record<string, readonly string[]> = {
     'getContactByEmail',
     'getUserByContactId',
     'getClientPortalVisibilityGroupsForContact',
-    'getContactLocationCount',
+    'getContactClientChangeImpact',
     'getContactReportCount',
-    'getClientPortalVisibilityBoardsByClient',
-    'getClientPortalVisibilityGroupById',
-    'getClientPortalVisibilityGroupAssignmentForContact',
+    'getContactGroupIdsForContact',
+  ],
+  'contactGroupActions.ts': [
+    'listClientContactGroups',
+    'getClientContactGroupOptions',
+    'getContactGroupDeleteImpact',
   ],
   'contact-actions/contactBentoActions.ts': [
     'getContactTicketsSummary',
@@ -519,6 +528,14 @@ it('T005 classifies every action export and checks the write gates and exception
   for (const [file, actions] of Object.entries(gatedActions)) {
     for (const action of actions) expect(seen.has(`${file}:${action}`)).toBe(true);
   }
+
+  // The group actions reach the shared authorizer through local helpers; pin both links.
+  const groupFile = join(actionRoot, 'contactGroupActions.ts');
+  const groupSource = ts.createSourceFile(groupFile, sources.get(groupFile)!, ts.ScriptTarget.Latest, true);
+  const helper = (name: string) => groupSource.statements
+    .find((node) => ts.isFunctionDeclaration(node) && node.name?.text === name)!;
+  expect(calls('authorizeRecordMutation')(helper('authorizeGroupRecordWrite'))).toBe(true);
+  expect(calls('authorizeGroupRecordWrite')(helper('authorizeMembershipWrite'))).toBe(true);
 
   const importer = resolve(actionRoot, '../lib/recordsImport/clientRowImporter.ts');
   const source = ts.createSourceFile(importer, readFileSync(importer, 'utf8'), ts.ScriptTarget.Latest, true);

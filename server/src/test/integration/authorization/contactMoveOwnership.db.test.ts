@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
+import { updateContactAs } from '@alga-psa/shared/models/contactMutationCommands';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
@@ -192,6 +193,64 @@ describe('contact ownership on the migrated schema', () => {
         && !declared.has(reference) && !enterpriseWorkflowHistory.has(reference));
     expect(unknown).toEqual([]);
   });
+
+  it('T029 accounts for every foreign key to contacts in the schema', async () => {
+    const blocking = new Set([
+      ...CONTACT_MOVE_DIRECT_REFERENCES.map(([table]) => table),
+      ...CONTACT_MOVE_PARENT_REFERENCES.map(([table]) => table),
+      'project_task_comments', 'acceptance_requests',
+    ]);
+    // Removed or cleared by ContactModel.updateContact in the move transaction.
+    const cleanedOnMove = ['client_invoice_copy_recipients', 'client_portal_visibility_group_contacts',
+      'contact_locations', 'contacts'];
+    // Belongs to the person, or is a record of what already happened: not owned by the contact's client.
+    const notClientOwned = ['acceptance_decisions', 'contact_additional_email_addresses', 'contact_phone_numbers',
+      'marketing_contact_state', 'marketing_sequence_enrollments', 'marketing_suppressions', 'portal_invitations', 'users'];
+    const { rows } = await db.raw(`
+      SELECT DISTINCT conrelid::regclass::text AS name FROM pg_constraint
+       WHERE contype = 'f' AND confrelid = 'public.contacts'::regclass ORDER BY 1
+    `);
+    expect(rows.map((row: { name: string }) => row.name)
+      .filter((name: string) => !blocking.has(name) && !cleanedOnMove.includes(name) && !notClientOwned.includes(name)))
+      .toEqual([]);
+  });
+
+  async function joinGroup({ insert }: Awaited<ReturnType<typeof setup>>) {
+    const group_id = randomUUID();
+    await insert('client_portal_visibility_groups', { group_id, client_id: source, name: 'Source approvers' });
+    await insert('client_portal_visibility_group_contacts', { group_id, contact_name_id: contactId });
+    return group_id;
+  }
+  const moveAs = (trx: Knex.Transaction) => updateContactAs(trx, {
+    tenant: fixture.tenant, user: { user_id: fixture.userId, user_type: 'internal' } as never, contactId,
+    source: 'rest_api', destination: { clientId: target }, updatedFieldKeys: ['client_id'],
+    prepare: () => ({ client_id: target }),
+  });
+
+  it('T029 a move leaves the old client\'s contact groups and audits who moved the contact', async () =>
+    isolated(async (trx) => {
+      const context = await setup(trx);
+      const groupId = await joinGroup(context);
+      await expect(moveAs(trx)).resolves.toMatchObject({ client_id: target, removedGroups: [{ group_id: groupId }] });
+      await expect(trx('client_portal_visibility_group_contacts').where({ tenant: context.tenant })).resolves.toEqual([]);
+      const audit = await trx('audit_logs')
+        .where({ tenant: context.tenant, operation: 'contact_group_removed_on_client_change', record_id: contactId })
+        .first();
+      expect(audit.user_id).toBe(context.userId);
+      expect(audit.details).toMatchObject({ source: 'rest_api', previous_client_id: source, new_client_id: target });
+    }),
+  );
+
+  it('T029 a refused move leaves the contact groups untouched', async () =>
+    isolated(async (trx) => {
+      const context = await setup(trx);
+      const groupId = await joinGroup(context);
+      await context.insert('tickets', { ticket_number: 'Move-blocker', client_id: source, contact_name_id: contactId });
+      await expect(moveAs(trx)).rejects.toThrow('still referenced by client records');
+      await expect(trx('client_portal_visibility_group_contacts').where({ tenant: context.tenant }).pluck('group_id'))
+        .resolves.toEqual([groupId]);
+    }),
+  );
 
   it('T016 allows a move with only contact-owned avatar references', async () => isolated(async (trx) => {
     const { insert, userId, tenant } = await setup(trx);

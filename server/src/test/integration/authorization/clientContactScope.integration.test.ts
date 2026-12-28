@@ -79,7 +79,7 @@ import { getClientById, getAllClients, getContactsByClient, getAllContacts, sear
   from '../../../../../packages/clients/src/actions/queryActions';
 import { getAllClientsPaginated, getAllClientIds } from '../../../../../packages/clients/src/actions/clientActions';
 import { searchClientsForPicker } from '../../../../../packages/clients/src/actions/clientPickerActions';
-import { getContactByContactNameId, getContactByEmail, getContactsEligibleForInvitation }
+import { getContactByContactNameId, getContactByEmail, getContactsEligibleForInvitation, setContactGroupsForContact }
   from '../../../../../packages/clients/src/actions/contact-actions/contactActions';
 
 import { createClient, updateClient, deleteClient, deactivateClientContacts,
@@ -993,6 +993,73 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
         }
       }
     });
+
+    it('T031 gates every contact group write on update of the owning client and contact', async () => {
+      // Client a is writable, client b only readable, client c hidden: a read check alone would admit b.
+      const userId = await createUser(db, tenant, { user_type: 'internal', first_name: 'Ola', last_name: 'OneClient' });
+      const bundle = await createAuthorizationBundle(db, { tenant, name: `writes-one-client-${mark}`, actorUserId: adminId });
+      for (const resourceType of ['client', 'contact']) {
+        for (const [action, selectedClientIds] of [['read', [clients.a, clients.b]], ['update', [clients.a]]] as const) {
+          await upsertBundleRule(db, {
+            tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, resourceType, action,
+            templateKey: 'selected_clients', config: { selectedClientIds: [...selectedClientIds] }, actorUserId: adminId,
+          });
+        }
+      }
+      await publishBundleRevision(db as any, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: adminId });
+      await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: userId, actorUserId: adminId });
+
+      const groups = { a: uuidv4(), b: uuidv4(), c: uuidv4(), bSpare: uuidv4(), cSpare: uuidv4() };
+      await db('client_portal_visibility_groups').insert(Object.entries(groups).map(([key, group_id]) => ({
+        tenant, group_id, client_id: clients[key[0] as keyof typeof clients], name: `T031 ${key} ${mark}`,
+      })));
+      await setContactGroups(db, tenant, contacts.b1, groups.b);
+      await setContactGroups(db, tenant, contacts.c1, groups.c);
+      // Tests run in random order and others list the groups of these clients.
+      onTestFinished(async () => {
+        for (const contactId of [contacts.a1, contacts.b1, contacts.c1]) await setContactGroups(db, tenant, contactId);
+        await db('client_portal_visibility_groups').where({ tenant }).whereLike('name', `T031%${mark}`).del();
+      });
+      const groupRows = async () => ({
+        groups: await db('client_portal_visibility_groups').where({ tenant }).whereLike('name', `T031%${mark}`)
+          .orderBy('name').select('group_id', 'name'),
+        memberships: await db('client_portal_visibility_group_contacts').where({ tenant })
+          .whereIn('contact_name_id', [contacts.b1, contacts.c1]).orderBy('contact_name_id').select('group_id', 'contact_name_id'),
+      });
+      const before = await groupRows();
+      const noContact = { actionError: 'Contact not found' };
+      const noGroup = { messageKey: 'msp/contacts:errors.contact.groupNotFound' };
+      const noClient = { messageKey: 'msp/contacts:errors.contact.clientInvalid' };
+
+      asUser(userId);
+      for (const key of ['b', 'c'] as const) {
+        const contactId = contacts[`${key}1`];
+        const spare = groups[`${key}Spare`];
+        expect(await setContactGroupsForContact(contactId, [spare])).toMatchObject(noContact);
+        expect(await setContactGroupsForContact(contactId, [])).toMatchObject(noContact);
+        expect(await contactGroups.createClientContactGroup(clients[key], { name: `T031 new ${mark}` })).toMatchObject(noClient);
+        expect(await contactGroups.updateClientContactGroup(groups[key], { name: 'Renamed' })).toMatchObject(noGroup);
+        expect(await contactGroups.deleteClientContactGroup(spare, { confirmed: true })).toMatchObject(noGroup);
+        expect(await contactGroups.addContactToGroup(spare, contactId)).toMatchObject(noGroup);
+        expect(await contactGroups.removeContactFromGroup(groups[key], contactId)).toMatchObject(noGroup);
+      }
+      expect(await groupRows()).toEqual(before);
+
+      const memberships = () => db('client_portal_visibility_group_contacts')
+        .where({ tenant, contact_name_id: contacts.a1 }).pluck('group_id');
+      expect(await setContactGroupsForContact(contacts.a1, [groups.a])).toBeUndefined();
+      expect(await memberships()).toEqual([groups.a]);
+      expect(await setContactGroupsForContact(contacts.a1, [])).toBeUndefined();
+      expect(await memberships()).toEqual([]);
+      const created = await contactGroups.createClientContactGroup(clients.a, { name: `T031 new ${mark}` }) as { group_id: string };
+      expect(await contactGroups.updateClientContactGroup(created.group_id, { name: `T031 renamed ${mark}` }))
+        .toEqual({ group_id: created.group_id });
+      expect(await contactGroups.addContactToGroup(created.group_id, contacts.a1)).toEqual({ ok: true });
+      expect(await memberships()).toEqual([created.group_id]);
+      expect(await contactGroups.removeContactFromGroup(created.group_id, contacts.a1)).toEqual({ ok: true });
+      expect(await memberships()).toEqual([]);
+      expect(await contactGroups.deleteClientContactGroup(created.group_id, { confirmed: true })).toEqual({ ok: true });
+    }, HOOK_TIMEOUT);
 
     it('T007 and T008 conceal hidden contacts and require a readable destination on move', async () => {
       asUser(restrictedId);
