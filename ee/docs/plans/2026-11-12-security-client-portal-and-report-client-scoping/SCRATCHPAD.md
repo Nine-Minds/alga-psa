@@ -147,3 +147,63 @@ Baseline: `ecd1fe7b1aa18183c29be6270870e53da6ee5051`. The workspace plan revisio
 - CSAT invitations and responses declare both ticket and project resources. Each linked subject contributes its scope to the survey root. Project-linked rows require `project:read` and use the canonical project SQL adapter. Nullable subject predicates preserve eligible surveys without the corresponding link.
 - The project predicate runs before detail selection, invitation and response aggregation, and technician lookup or filtering. Both scheduled CSAT reports use the same resource declarations and refuse tenant-wide delivery when the project's read scope narrows the owner or recipient, including when the project grant is absent.
 - PostgreSQL verification passed all 23 report/export integration tests. The new cases exercised a real project-only bundle with open client access, an absent project grant, eligible ticket responses, both invitation and response aggregates, technician filters and options, and scheduled access for both CSAT reports. The 758 reporting and survey regressions, full server typecheck and Citus SQL guard passed.
+
+### PR #5156 report authorization repair
+
+- Ghost Usage requires both `inventory:read` and `ticket:read` in the shared catalog. The live action retains the canonical ticket predicate on the funnel, candidates and worklist. Ghost Usage, SLA breach details and Ticket Aging use the same per-ticket decision and field projection before creating their response DTOs. Ghost Usage also removes the free-text AI reason on redacted tickets because it can quote hidden information. The CSV builder reads those projected rows. SLA breach aggregates still refuse ticket redaction policies, since the aggregate query groups and counts unprojected fields.
+- Raw Profitability reads invoice and ledger facts, agreements, labor, and ticket and project records. The unrestricted-only gate now checks billing, contracts, time-entry, ticket and project scope as well as client scope. Spend applies billing and contract scope to the selected client before the totals or charge detail query. The scheduled owner check and independent recipient qualification consume the same catalog declaration for the chosen client. A tenant-wide Ghost Usage or Profitability schedule requires unrestricted scope for each principal.
+- The 11 new report-scope cases reproduced on `80d9f4a575` against disposable PostgreSQL. The cases cover a missing ticket grant, ticket field projection, billing-only scope, and separate scheduled owner and recipient checks.
+
+#### Contract-line dashboard role evidence
+
+In a PSA workspace, open **Clients > client details > Billing dashboard**. The route loads the client through `getClientById`, and the client screen loads contacts for the selected client. `ClientDetails.tsx` includes the Billing dashboard tab on PSA and excludes it on AlgaDesk. The tab has no additional role gate. Each section in `ClientContractLineDashboard.tsx` calls its own reporting action and handles a returned permission refusal.
+
+The table reflects the PSA role identities in `server/migrations/utils/permissions/roleGrants.cjs`, the current grants in `catalog.cjs` in the same directory, and the developer seed in `server/seeds/dev/46_roles.cjs`. The test loads the grants from PostgreSQL through the production RBAC implementation.
+
+| PSA staff role | Client and contact read | Hours by service type (`time_entry:read`) | Remaining bucket units, usage metrics, recent invoices (`billing:read`) |
+| --- | --- | --- | --- |
+| Admin | Yes | Yes | Yes |
+| Finance | Yes | Yes | Yes |
+| Project Manager | Yes | Yes | Yes |
+| Technician | Yes | Yes | No |
+| Dispatcher | Yes | Yes | No |
+| Manager (legacy or dev-seeded) | Yes | Yes | No |
+
+The named test in `server/src/test/integration/remainingBucketUnits.integration.test.ts` creates a disposable PSA tenant, seeds the existing role identities, and applies the permission catalog with `syncPermissionCatalog`. It assigns one MSP role per test principal. The only authentication substitution supplies the current test user, while permission lookup and the client and report queries run against real tables. The populated client has a 60-minute billable ticket entry, a 600-minute retainer with 240 used and 60 rolled over, 7 units of service usage, and invoice `STAFF-INV-1`. The window is March 2026 and the bucket is read as of March 15. Finance and Project Manager both received the client and all four sections, including 420 remaining minutes. Technician, Dispatcher, and Manager received the client and hours with three billing refusals. Removing the Finance role's existing time-entry read grant in the disposable tenant refused hours while leaving the other three sections readable. All 8 tests in the file passed.
+
+Run from the repository root using the workspace PostgreSQL service. The role suite creates and drops its own randomly named fixture database.
+
+```bash
+(
+  cd server
+  export CI=1 DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER_ADMIN=postgres DB_USER_SERVER=app_user
+  export DB_PASSWORD_ADMIN="$(cat ../secrets/postgres_password)"
+  export DB_PASSWORD_SERVER="$(cat ../secrets/db_password_server)"
+  ../node_modules/.bin/vitest run --maxWorkers=1 --no-file-parallelism --coverage.enabled=false \
+    src/test/integration/remainingBucketUnits.integration.test.ts
+)
+```
+
+For visual review in a separately authorized review session, use the seeded Finance or Project Manager staff login in a PSA workspace with an active contract and current bucket period. Seed a billable time entry and nonzero service usage inside the chosen date range, and a recent invoice on that client. Confirm all four sections as that staff user. Repeat as a Technician on the same client to check the hours result and the three billing refusals. The dev user-role seed maps `queenhearts` to Finance, `madhatter` to Project Manager and `scarecrow` and `tinman` to Technician.
+
+#### Repair verification
+
+- PostgreSQL coverage uses disposable test databases. The workspace DB runner passed 17 tests across Ghost Usage, warranty aging, and scheduled PDF/CSV delivery. Profitability passed 14 populated report tests and Spend by billing profile passed 5 totals, drill-down, comparison and permission tests. The Citus SQL guard passed. The PostgreSQL fixture did not load Citus.
+- The workspace server was running at intake. The existing user source-reconciliation timer briefly restarted it after the first stop. The user timer and reconciliation service were stopped and the card's dev-server service suspended. The app remained stopped after that intervention. No application or review server was launched for verification.
+- The repaired CE report/export and SLA breach suites passed all 46 tests. The CE+EE schema run passed all 34 report/export, 53 appointment and 22 quote-link cases. The quote-decision suite passed all 18 cases on a separate CE+EE run with `--testTimeout=60000`. One quote eligibility test had reached the 20-second deadline in the concurrent run.
+- The AR aging and two client-picker database suites passed all 46 cases in their combined run. The unit and component selection passed 1,290 tests in 115 files, including catalog enforcement, schedule access and actions, the schedule send handler and adapters, portal visibility and billing, and the contract-line dashboard component. The read-authorization coverage contract passed 5 tests in a separate run.
+- For the integration results, use the environment in the role test command above and set `TEST_DB_NAME` to a dedicated test database. Run `vitest run --maxWorkers=1 --no-file-parallelism --coverage.enabled=false` with the files below, relative to `server/`. For the CE+EE pass, point `TEST_MIGRATIONS_DIR` at the merged CE and EE migrations directory.
+  - `src/test/integration/authorization/reportsExportsClientScope.integration.test.ts`
+  - `src/test/integration/reports/slaBreachRateReport.integration.test.ts`
+  - `src/test/integration/billing/profitabilityReporting.integration.test.ts`
+  - `src/test/integration/billing/billingProfileSpendReport.integration.test.ts`
+  - `src/test/integration/quoteDecisionService.integration.test.ts`
+  - `src/test/integration/quoteLinkDecision.integration.test.ts`
+  - `src/test/integration/appointmentRequests.integration.test.ts`
+  - `src/test/integration/clientPickerPerfE.readShapes.integration.test.ts`
+  - `src/test/integration/clientPickerPerfE.listLogos.integration.test.ts`
+  - `src/test/integration/reports/arAgingReport.integration.test.ts`
+- For the workspace DB results, add `--config vitest.workspace-db.config.ts`, export `REQUIRE_DB=1`, and set `TEST_DB_NAME` and `DB_NAME_SERVER` to the same disposable name containing a `test` segment. Select `../packages/inventory/src/lib/ghostUsage.db.test.ts`, `../packages/reporting/src/actions/assetReportActions.db.test.ts`, and `src/test/integration/reportScheduleDelivery.db.test.ts`.
+- In the isolated build checkout, `npm run build:assemblyscript` and `NX_DAEMON=false NX_LOAD_DOT_ENV_FILES=false npx nx build-deps server --parallel=2` passed. Nx completed 74 tasks, including 19 cached tasks. `NODE_OPTIONS=--max-old-space-size=18432 npm run typecheck` passed from `server/`.
+- The first isolated Enterprise webpack run exhausted the build worker's 18 GiB Node heap. The typecheck used that same heap size successfully. The production build was retried with a 24 GiB Node heap.
+- The second run also failed during V8 young-object promotion. The third run set a 16 MiB semi-space size and collected build traces in a separate worker. A startup probe confirmed a 24,624 MiB heap limit in the webpack worker.
