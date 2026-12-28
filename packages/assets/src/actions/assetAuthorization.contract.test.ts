@@ -100,6 +100,7 @@ describe('asset authorization kernel contracts', () => {
     expect(assignment).toContain('authorizeAssetLinkedRecord');
     expect(assignment).toContain("assetAction: 'update'");
     expect(assignment).toContain("entityAction: 'update'");
+    expect(assignment).toMatch(/authorizeAssetLinkedRecord\([\s\S]*?await setPrimaryTicketAssignee\(/);
   });
 
   it('returns read denials as permission errors instead of letting them escape the action catch', () => {

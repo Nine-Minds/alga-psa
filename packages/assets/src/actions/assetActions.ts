@@ -2363,6 +2363,58 @@ async function getOccurrenceForMutation(
     return occurrence;
 }
 
+interface MaintenanceOccurrenceQueryRow {
+    tenant: string;
+    occurrence_id: string;
+    schedule_id: string;
+    asset_id: string;
+    due_date: Date;
+    status: AssetMaintenanceOccurrenceStatus;
+    ticket_id: string | null;
+    history_id: string | null;
+    skip_reason: string | null;
+    closed_at: Date | null;
+    closed_by: string | null;
+    created_at: Date;
+    updated_at: Date;
+    schedule_name: string;
+    maintenance_type: NonNullable<AssetMaintenanceOccurrence['maintenance_type']>;
+    frequency: NonNullable<AssetMaintenanceOccurrence['frequency']>;
+    frequency_interval: number;
+    schedule_config: Record<string, unknown>;
+    last_maintenance: Date | null;
+    asset_name: string;
+    asset_type: string;
+    asset_tag: string;
+    asset_location: string | null;
+    client_id: string;
+    client_name: string | null;
+    linked_ticket_id: string | null;
+    ticket_title: string | null;
+    ticket_number: string | null;
+    ticket_closed: boolean | null;
+    ticket_assigned_to: string | null;
+    ticket_assigned_team_id: string | null;
+    ticket_entered_by: string | null;
+    ticket_client_id: string | null;
+    ticket_board_id: string | null;
+    ticket_contact_name_id: string | null;
+    ticket_billing_profile_id: string | null;
+    ticket_attributes: Record<string, unknown> | null;
+    ticket_assignee_first_name: string | null;
+    ticket_assignee_last_name: string | null;
+    schedule_created_by_first_name: string | null;
+    schedule_created_by_last_name: string | null;
+    performed_at: Date | null;
+    performed_by: string | null;
+    completion_notes: string | null;
+    maintenance_data: Record<string, unknown> | null;
+    performed_by_first_name: string | null;
+    performed_by_last_name: string | null;
+    closed_by_first_name: string | null;
+    closed_by_last_name: string | null;
+}
+
 /** The queue and aggregates are computed over the same authorized occurrences. */
 async function loadVisibleMaintenanceOccurrences(
     trx: Knex.Transaction,
@@ -2372,7 +2424,7 @@ async function loadVisibleMaintenanceOccurrences(
 ): Promise<AssetMaintenanceOccurrence[]> {
     const db = tenantDb(trx, tenant);
     const query = tenantScopedTable(trx, 'asset_maintenance_occurrences as o', tenant)
-        .select(
+        .select<MaintenanceOccurrenceQueryRow[]>(
             'o.*',
             's.schedule_name',
             's.maintenance_type',
@@ -2456,7 +2508,7 @@ async function loadVisibleMaintenanceOccurrences(
                 attributes: ticket_attributes,
             }));
         }
-        const decision = decisions.get(linked_ticket_id);
+        const decision = linked_ticket_id ? decisions.get(linked_ticket_id) : undefined;
         const ticket = decision && projectReadableRecord('ticket', {
             ticket_id: linked_ticket_id, title: ticket_title, ticket_number,
             is_closed: ticket_closed, assigned_to: ticket_assigned_to,

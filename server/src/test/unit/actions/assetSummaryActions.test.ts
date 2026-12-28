@@ -18,11 +18,14 @@ const TEST_ASSET_ID = 'asset-123';
 // Faithful withAuth/withTransaction. The shared setup.ts withAuth mock never
 // throws and resolves tenant from db context; here we drive the tenant directly
 // from the (mocked) authenticated user so the auth-boundary behavior is exact.
-const { mockGetCurrentUser } = vi.hoisted(() => ({ mockGetCurrentUser: vi.fn() }));
+const { mockGetCurrentUser, hasPermission } = vi.hoisted(() => ({
+  mockGetCurrentUser: vi.fn(),
+  hasPermission: vi.fn(),
+}));
 
 vi.mock('@alga-psa/auth', () => ({
   getCurrentUser: mockGetCurrentUser,
-  hasPermission: vi.fn().mockResolvedValue(true),
+  hasPermission,
   withAuth: (handler: (...args: any[]) => any) => async (...args: any[]) => {
     const user = await mockGetCurrentUser();
     if (!user) {
@@ -31,6 +34,8 @@ vi.mock('@alga-psa/auth', () => ({
     return handler(user, { tenant: user.tenant }, ...args);
   },
 }));
+
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission }));
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(),
@@ -88,7 +93,10 @@ function createKnexMock(tableConfig: Record<string, { first?: unknown; rows?: un
       limit: vi.fn(() => builder),
       offset: vi.fn(() => builder),
       clone: vi.fn(() => builder),
-      modify: vi.fn(() => builder),
+      modify: vi.fn((callback: (query: typeof builder, ...args: unknown[]) => void, ...args: unknown[]) => {
+        callback(builder, ...args);
+        return builder;
+      }),
       first: vi.fn().mockResolvedValue(cfg.first ?? null),
       // Make the builder awaitable as a list query.
       then: (resolve: (value: unknown) => unknown) => Promise.resolve(rows).then(resolve),
@@ -121,6 +129,7 @@ function mockAssetMetrics(asset: Record<string, unknown>) {
 describe('Asset Summary Actions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    hasPermission.mockImplementation(async (_user, resource, action) => resource === 'asset' && action === 'read');
     mockGetCurrentUser.mockResolvedValue({
       user_id: '00000000-0000-0000-0000-000000000001',
       tenant: TEST_TENANT,
@@ -140,6 +149,16 @@ describe('Asset Summary Actions', () => {
       await expect(
         getAssetSummaryMetrics(TEST_ASSET_ID)
       ).rejects.toThrow();
+    });
+
+    it('denies callers without asset:read before querying metric sources', async () => {
+      const knex = mockAssetMetrics({ asset_type: 'workstation', agent_status: 'online' });
+      hasPermission.mockResolvedValue(false);
+
+      expect(await getAssetSummaryMetrics(TEST_ASSET_ID)).toEqual({
+        permissionError: 'Permission denied: Cannot read assets',
+      });
+      expect(knex).not.toHaveBeenCalled();
     });
 
     it('should throw error when asset not found', async () => {

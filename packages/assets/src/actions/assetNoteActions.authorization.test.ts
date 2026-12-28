@@ -23,9 +23,12 @@ vi.mock('@alga-psa/db', () => ({
     const query: any = {
       where(criteria: Record<string, unknown>) { where = criteria; rows = rows.filter((row) => Object.entries(criteria).every(([k, v]) => row[k] === v)); return query; },
       whereIn(column: string, values: unknown[]) { rows = rows.filter((row) => values.includes(row[column])); return query; },
-      // These fixtures have no asset associations, so their ordering is immaterial.
       forUpdate() { return query; },
-      modify(fn: (builder: any) => void) { fn(query); return query; },
+      modify<Args extends unknown[]>(fn: (builder: any, ...args: Args) => void, ...args: Args) {
+        fn(query, ...args);
+        return query;
+      },
+      // These fixtures have no asset associations, so their ordering is immaterial.
       orderBy(_column: string, _direction?: 'asc' | 'desc') { return query; },
       select(...selected: string[]) { columns = selected; return query; },
       first() { return Promise.resolve(project(rows[0])); },

@@ -26,9 +26,8 @@ vi.mock('@alga-psa/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/auth')>();
   return {
     ...actual,
-    hasPermission: vi.fn().mockResolvedValue(true),
     withAuth: (action: any) => async (...args: unknown[]) => action(
-      { user_id: actionAuth.userId },
+      { user_id: actionAuth.userId, tenant: actionAuth.tenant, user_type: 'internal' },
       { tenant: actionAuth.tenant },
       ...args,
     ),
@@ -170,7 +169,7 @@ function serviceContext(fx: Fixture, userId = fx.userId) {
   return {
     tenant: fx.tenantId,
     userId,
-    user: { user_id: userId, user_type: 'internal' },
+    user: { user_id: userId, tenant: fx.tenantId, user_type: 'internal' },
     db,
   } as any;
 }
@@ -190,11 +189,32 @@ async function cleanupTenant(tenant: string): Promise<void> {
     'statuses',
     'assets',
     'clients',
+    'user_roles',
+    'role_permissions',
+    'roles',
+    'permissions',
     'users',
   ]) {
     await del(name);
   }
   await unscoped('tenants').where({ tenant }).del().catch(() => undefined);
+}
+
+async function grantMaintenancePermissions(fx: Fixture, ticketAction?: 'read' | 'update') {
+  const tenant = fx.tenantId;
+  const roleId = randomUUID();
+  await table(tenant, 'roles').insert({ tenant, role_id: roleId, role_name: 'Maintenance technician', msp: true, client: false });
+  await table(tenant, 'user_roles').insert({ tenant, role_id: roleId, user_id: fx.userId });
+  const grants = [
+    { resource: 'asset', action: 'read' },
+    { resource: 'asset', action: 'update' },
+    ...(ticketAction ? [{ resource: 'ticket', action: ticketAction }] : []),
+  ];
+  for (const grant of grants) {
+    const [{ permission_id }] = await table(tenant, 'permissions')
+      .insert({ tenant, ...grant, msp: true, client: false }).returning('permission_id');
+    await table(tenant, 'role_permissions').insert({ tenant, role_id: roleId, permission_id });
+  }
 }
 
 async function seedTicketStatus(tenant: string, isClosed: boolean): Promise<string> {
@@ -423,6 +443,7 @@ describe('AssetService REST repairs (integration)', () => {
     expect(history[0].description).toBe('Blew out dust');
     expect(history[0].performed_by).toBe(fx.userId);
 
+    await grantMaintenancePermissions(fx);
     actionAuth.tenant = fx.tenantId;
     actionAuth.userId = fx.userId;
     const report = await getAssetMaintenanceReport(fx.assetId);
@@ -453,6 +474,7 @@ describe('AssetService REST repairs (integration)', () => {
 
   it('links a Quick Add ticket atomically when its asset association already exists and the callback retries', async () => {
     const fx = await seedFixture();
+    await grantMaintenancePermissions(fx, 'update');
     const ticketId = randomUUID();
     await table(fx.tenantId, 'tickets').insert({
       tenant: fx.tenantId,
@@ -491,6 +513,7 @@ describe('AssetService REST repairs (integration)', () => {
 
   it('counts a distinct open maintenance ticket after its occurrence is completed, excluding other tenants and closed tickets', async () => {
     const fx = await seedFixture();
+    await grantMaintenancePermissions(fx, 'read');
     const openStatusId = await seedTicketStatus(fx.tenantId, false);
     const ticketId = randomUUID();
     await table(fx.tenantId, 'tickets').insert({
