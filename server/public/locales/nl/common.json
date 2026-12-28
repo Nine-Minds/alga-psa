@@ -2147,6 +2147,11 @@
     "empty": "Geen categorieën voor e-mailmeldingen beschikbaar."
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Kolommen",
+      "moveUp": "Verplaats {{column}} omhoog",
+      "moveDown": "Verplaats {{column}} omlaag"
+    },
     "defaultView": "Standaardweergave",
     "unsavedChanges": "Deze weergave heeft niet-opgeslagen wijzigingen",
     "searchPlaceholder": "Weergaven zoeken",

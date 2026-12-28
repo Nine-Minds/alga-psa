@@ -2147,6 +2147,11 @@
     "empty": "No email notification categories available."
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Columns",
+      "moveUp": "Move {{column}} up",
+      "moveDown": "Move {{column}} down"
+    },
     "defaultView": "Default view",
     "unsavedChanges": "This view has unsaved changes",
     "searchPlaceholder": "Search views",

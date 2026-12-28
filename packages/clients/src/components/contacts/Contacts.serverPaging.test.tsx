@@ -167,6 +167,23 @@ describe('Contacts — server paging with the real DataTable', () => {
       new Promise((resolve) => setTimeout(() => resolve(pageOf(q.page)), 20)));
   });
 
+  it('renders the seeded view columns on first paint and updates the table when a view is applied', () => {
+    render(<Contacts initialContacts={people.slice(0, 10)} initialPage={{
+      ...initialPage,
+      live: {
+        ...initialPage.live,
+        columnOrder: ['email', 'full_name'],
+        columnVisibility: { created_at: false },
+      },
+    }} />);
+    const headings = () => screen.getAllByRole('columnheader').map((header) => header.textContent?.replace(/[↑↓]$/, ''));
+    expect(headings()).toEqual(['Email', 'Name', 'Phone number', 'Location', 'Client', 'Tags', 'Actions']);
+
+    const { adapter, live, onApply } = hoisted.useListViews.mock.lastCall![0];
+    act(() => onApply(adapter.apply({ columns: { order: ['client_name'], visibility: { email: false } } }, live)));
+    expect(headings()).toEqual(['Client', 'Name', 'Created', 'Phone number', 'Location', 'Tags', 'Actions']);
+  });
+
   it('moves to page 2 and stays there once its rows arrive', async () => {
     render(<Contacts initialContacts={people.slice(0, 10)} initialPage={initialPage} />);
     expect(shown()[0]).toBe('Person 01');

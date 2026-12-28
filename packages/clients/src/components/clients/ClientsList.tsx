@@ -18,6 +18,7 @@ import { FormFieldComponent, ButtonComponent } from '@alga-psa/ui/ui-reflection/
 import { CommonActions } from '@alga-psa/ui/ui-reflection/actionBuilders';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
+import { OPTIONAL_CLIENT_COLUMNS, type ListColumnPreferences } from '../../lib/clientListColumns';
 
 
 interface ClientsListProps {
@@ -41,6 +42,7 @@ interface ClientsListProps {
     onSortChange?: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
     columnSizing?: Record<string, number>;
     onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
+    tableColumns: ListColumnPreferences;
 }
 
 // Component for client selection checkbox
@@ -145,6 +147,7 @@ const ClientsList = ({
   onSortChange,
   columnSizing,
   onColumnSizingChange,
+  tableColumns,
 }: ClientsListProps) => {
   const router = useRouter(); // Get router instance
   const { t } = useTranslation('msp/clients');
@@ -294,6 +297,13 @@ const ClientsList = ({
                 );
             },
         },
+        ...OPTIONAL_CLIENT_COLUMNS.map(({ id, labelKey, label }): ColumnDefinition<IClientWithLocation> => ({
+            title: t(labelKey, { defaultValue: label }),
+            dataIndex: id,
+            width: '12%',
+            sortable: false,
+            render: (value: string | null | undefined) => value || t('common.states.na', { defaultValue: 'N/A' }),
+        })),
         {
             title: t('clientsList.actions', { defaultValue: 'Actions' }),
             dataIndex: 'actions',
@@ -373,6 +383,7 @@ const ClientsList = ({
                 onSortChange={onSortChange}
                 columnSizing={columnSizing}
                 onColumnSizingChange={onColumnSizingChange}
+                {...tableColumns}
             />
         </div>
     );
