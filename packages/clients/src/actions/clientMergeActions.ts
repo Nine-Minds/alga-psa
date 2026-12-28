@@ -1,8 +1,8 @@
 'use server'
 
 import { Knex } from 'knex';
-import { createAssetReadContext, type AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import type { AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
+import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { getApiKeyUserOverride, withAuth } from '@alga-psa/auth';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientMergedPayload } from '@alga-psa/workflow-streams';
@@ -13,6 +13,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { assertMspPermission, getAnalyticsAsync } from '../lib/authHelpers';
+import { CLIENT_MERGE_RMM_DENIED, canMergeClientRmmRecords } from '../lib/clientMergeRmmAuthorization';
 import {
   ClientMergeBlockedError,
   applyExternalRemaps,
@@ -73,40 +74,15 @@ async function assertCanMerge(user: any): Promise<void> {
   await assertMspPermission(user, 'client', 'delete', 'Permission denied: Cannot merge clients');
 }
 
-/** A bulk merge cannot apply per-device scope to a partial RMM organization. */
 async function assertCanMergeRmmRecords(
   trx: Knex.Transaction,
   tenant: string,
   user: AssetAuthUser,
   sourceClientId: string
 ): Promise<void> {
-  const db = tenantDb(trx, tenant);
-  const mappings = await db.table('rmm_organization_mappings')
-    .where({ client_id: sourceClientId }).select('integration_id');
-  const device = await db.table('assets').where({ client_id: sourceClientId })
-    .whereNotNull('rmm_provider').first('asset_id');
-  if (!mappings.length && !device) return;
-
-  const message = 'Permission denied: Cannot merge RMM records';
-  await assertMspPermission(user as any, 'system_settings', 'update', message);
-  await assertMspPermission(user as any, 'asset', 'read', message);
-  await assertMspPermission(user as any, 'asset', 'update', message);
   const apiKeyId = (getApiKeyUserOverride() as AssetAuthUser | undefined)?.apiKeyId ?? user.apiKeyId;
-  const { subject, authorizationKernel, requestCache } = await createAssetReadContext(trx, tenant, { ...user, apiKeyId });
-  const resources = [
-    { type: 'client', action: 'read' },
-    { type: 'client', action: 'update' },
-    { type: 'client', action: 'delete' },
-    { type: 'asset', action: 'read' },
-    { type: 'asset', action: 'update' },
-    { type: 'rmm_integration', action: 'update' },
-    ...mappings.map(({ integration_id }) => ({ type: 'rmm_integration', action: 'update', id: integration_id })),
-  ];
-  for (const resource of resources) {
-    const decision = await authorizationKernel.authorizeResource({
-      subject, resource, record: { clientId: null }, requestCache, knex: trx,
-    });
-    if (!decision.allowed) throw new Error(message);
+  if (!await canMergeClientRmmRecords(trx, tenant, { ...user, apiKeyId }, sourceClientId)) {
+    throw new Error(CLIENT_MERGE_RMM_DENIED);
   }
 }
 
