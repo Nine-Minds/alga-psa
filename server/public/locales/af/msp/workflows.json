@@ -2735,6 +2735,8 @@
     "moreWarnings": "Bykomende waarskuwings: {{count}}"
   },
   "inputMappingEditor": {
+    "tagLoadFailed": "Kon nie etikette laai nie.",
+    "unavailableTag": "Onbeskikbare etiket",
     "tagTargetMismatch": "Verwyder die betrokke etikette en voeg hulle weer by om definisies vir die huidige teikentipes te kies.",
     "empty": "Hierdie aksie het geen invoervelde nie.",
     "browseSources": "Blaai stap vir stap",

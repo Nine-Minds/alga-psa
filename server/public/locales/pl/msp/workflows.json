@@ -2857,6 +2857,8 @@
     "moreWarnings": "+{{count}} więcej ostrzeżeń"
   },
   "inputMappingEditor": {
+    "tagLoadFailed": "Nie udało się wczytać tagów.",
+    "unavailableTag": "Niedostępny tag",
     "tagTargetMismatch": "Usuń i ponownie dodaj odpowiednie tagi, aby wybrać definicje dla bieżących typów docelowych.",
     "empty": "Ta akcja nie ma pól wejściowych.",
     "browseSources": "Przeglądaj źródła",

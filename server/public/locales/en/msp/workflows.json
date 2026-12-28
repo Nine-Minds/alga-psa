@@ -2735,6 +2735,8 @@
     "moreWarnings": "+{{count}} more warnings"
   },
   "inputMappingEditor": {
+    "tagLoadFailed": "Could not load tags.",
+    "unavailableTag": "Unavailable tag",
     "tagTargetMismatch": "Remove and re-add the affected tags to select definitions for the current target type(s).",
     "empty": "This action has no input fields.",
     "browseSources": "Browse step by step",

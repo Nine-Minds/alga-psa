@@ -2857,6 +2857,8 @@
     "moreWarnings": "+{{count}} advertencias más"
   },
   "inputMappingEditor": {
+    "tagLoadFailed": "No se pudieron cargar las etiquetas.",
+    "unavailableTag": "Etiqueta no disponible",
     "tagTargetMismatch": "Quita y vuelve a añadir las etiquetas afectadas para seleccionar definiciones para los tipos de destino actuales.",
     "empty": "Esta acción no tiene campos de entrada.",
     "browseSources": "Explorar orígenes",
