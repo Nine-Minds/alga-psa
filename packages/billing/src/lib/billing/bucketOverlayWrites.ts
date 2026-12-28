@@ -4,7 +4,7 @@ import { tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
 import type { BucketOverlayInput } from '../../actions/bucketOverlayActions';
 import { assertContractLineHasNoPrepaidBlock } from '../../services/prepaidBlockConfigService';
-import { authorizeMembershipWrite } from './contractLineMembership';
+import { authorizeConfigurationUpsert, findLiveBucketOverlayMember } from './contractLineMembership';
 
 export async function upsertBucketOverlayInTransaction(
   trx: Knex.Transaction,
@@ -16,11 +16,15 @@ export async function upsertBucketOverlayInTransaction(
   quantity?: number | null,
   customRate?: number | null
 ): Promise<string> {
-  await authorizeMembershipWrite(trx, tenant, user, contractLineId, serviceId, 'live');
+  await authorizeConfigurationUpsert(trx, tenant, user, contractLineId, {
+    serviceId,
+    bucketOverlay: true,
+    mergeLiveMembership: true,
+  });
   return writeBucketOverlayInTransaction(trx, tenant, contractLineId, serviceId, overlay, quantity, customRate);
 }
 
-/** Write the overlay after its caller authorizes the membership or configuration under lock. */
+/** Write the overlay after its caller authorizes the configuration and any membership merge under lock. */
 export async function writeBucketOverlayInTransaction(
   trx: Knex.Transaction,
   tenant: string,
@@ -43,9 +47,7 @@ export async function writeBucketOverlayInTransaction(
 
   // Refusal path: if this service already belongs to a multi-member pool,
   // writing an overlay here would silently split the pool.
-  const member = await db.table('contract_line_bucket_services')
-    .where({ tenant, contract_line_id: contractLineId, service_id: serviceId })
-    .first<{ bucket_id: string }>('bucket_id');
+  const member = await findLiveBucketOverlayMember(trx, tenant, contractLineId, serviceId);
 
   if (member?.bucket_id) {
     const memberCountRow = await db.table('contract_line_bucket_services')

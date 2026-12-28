@@ -468,16 +468,31 @@ async function authorizeLockedMembershipWrite(
   return state;
 }
 
+export function findLiveBucketOverlayMember(
+  trx: Knex.Transaction,
+  tenant: string,
+  contractLineId: string,
+  serviceId: string,
+) {
+  return tenantScopedTable(trx, tenant, 'contract_line_bucket_services')
+    .where({ contract_line_id: contractLineId, service_id: serviceId })
+    .first<{ bucket_id: string }>('bucket_id');
+}
+
 /** Classify the stored configuration in the same transaction as the upsert. */
 export async function authorizeConfigurationUpsert(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
   contractLineId: string,
-  lookup: { serviceId: string; bucketOverlay?: boolean } | { configId: string },
+  lookup:
+    | { serviceId: string; bucketOverlay?: boolean }
+    | { serviceId: string; bucketOverlay: true; mergeLiveMembership: true }
+    | { configId: string },
 ) {
   assertMspBillingPrincipal(user, tenant);
-  const target = await lockContractLineOwner(trx, tenant, contractLineId, 'configId' in lookup ? 'live' : 'auto');
+  const liveOnly = 'configId' in lookup || 'mergeLiveMembership' in lookup;
+  const target = await lockContractLineOwner(trx, tenant, contractLineId, liveOnly ? 'live' : 'auto');
   if (target.kind === 'live') await assertContractLineClientScope(trx, tenant, user, contractLineId);
   const db = tenantDb(trx, tenant);
   let existing;
@@ -487,8 +502,7 @@ export async function authorizeConfigurationUpsert(
     if (!base) throw new Error('Service configuration not found.');
     existing = await db.table('user_type_rates').where({ config_id: lookup.configId }).first();
   } else if (lookup.bucketOverlay && target.kind === 'live') {
-    existing = await db.table('contract_line_bucket_services')
-      .where({ contract_line_id: contractLineId, service_id: lookup.serviceId }).first();
+    existing = await findLiveBucketOverlayMember(trx, tenant, contractLineId, lookup.serviceId);
   } else if (target.kind === 'template') {
     const configurations = db.table('contract_template_line_service_configuration as cfg')
       .where({ 'cfg.template_line_id': contractLineId, 'cfg.service_id': lookup.serviceId });
@@ -500,9 +514,22 @@ export async function authorizeConfigurationUpsert(
     existing = await db.table('contract_line_service_configuration')
       .where({ contract_line_id: contractLineId, service_id: lookup.serviceId }).first('config_id');
   }
-  await assertMspContractBillingPermission(
-    user, tenant, existing ? 'update' : 'create', 'save contract line service configuration', trx,
-  );
+  const action = existing ? 'update' : 'create';
+  const context = 'mergeLiveMembership' in lookup
+    ? `save bucket overlays without billing:${action}`
+    : 'save contract line service configuration';
+  await assertMspContractBillingPermission(user, tenant, action, context, trx);
+  // Only overlay creation can merge quantity and custom rate into a member.
+  // The create grant already covers inserting a missing membership.
+  if (!existing && 'mergeLiveMembership' in lookup) {
+    const membership = await db.table('contract_line_services')
+      .where({ contract_line_id: contractLineId, service_id: lookup.serviceId }).first('service_id');
+    if (membership) {
+      await assertMspContractBillingPermission(
+        user, tenant, 'update', 'modify contract line service membership without billing:update', trx,
+      );
+    }
+  }
   return target;
 }
 

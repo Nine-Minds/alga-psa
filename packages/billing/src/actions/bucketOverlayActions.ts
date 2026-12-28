@@ -196,10 +196,6 @@ export const upsertBucketOverlay = withAuth(async (
   const { knex } = await createTenantKnex();
 
   await withTransaction(knex, async (trx) => {
-    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update', trx)) {
-      throw new Error('Permission denied: Cannot update bucket overlays');
-    }
-
     await upsertBucketOverlayInTransaction(
       trx,
       tenant,

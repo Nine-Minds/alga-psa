@@ -19,6 +19,7 @@ const guards = new Set([
   'assertMspContractBillingPermission', 'assertContractLineMutationAuthorized',
   'assertContractLineMutationById', 'authorizeConfigurationUpsert', 'contractAuthoringRefusal',
   'addServiceToContractLineInTransaction', 'applyContractLineServiceMembershipChangesInTransaction',
+  'upsertBucketOverlayInTransaction',
 ]);
 
 function actionDeclarations(family: string) {
