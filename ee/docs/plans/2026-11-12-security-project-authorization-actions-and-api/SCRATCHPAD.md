@@ -457,3 +457,80 @@ At `81a31851cf`, all four waiting writers changed persisted rows after the origi
 These writers and task status edits now resolve the owner, authorize the locked project, and lock and recheck the phase and task before any dependent write. Batch reorder validates every task before renumbering any of them. Team removal computes whether to clear the primary agent from the locked task. The PostgreSQL controls include a concurrent primary-agent change on an in-scope task, a partially moved batch, and a status change. The suite observes each writer waiting on an independent PostgreSQL connection and verifies task and resource rows after commit.
 
 The mutation, search-redaction and deletion suites passed 135 PostgreSQL tests in each of two final runs. The five REST authorization and projection files passed 352 tests. The projects action, model and library suites passed 822 tests. The projects package build and typecheck and the full server typecheck passed. The disposable PostgreSQL database was dropped and the app remained stopped for this follow-up.
+
+### Projected project search latency repair
+
+F010 and T010 cover this round. Benchmarked revisions were stored-vector `0b01336f9631253be710c2fae29dff06ec2d156f`, projected `b9ea911ea9d9c74b491d083ef62af0a6bb152cbb`, and final repair `01796ae988459e23e6a9804cd8fc478fe64fa0d7`. The app was stopped for the serial quiet runs. An earlier projected run overlapped an external app restart and is saved as `projected-contended.json`.
+
+Each run used the same benchmark harness, 2,500 projects, 10,000 index entries, and the same selected-client rule with project and task description masks. PostgreSQL 15.19 reported identical index definitions, extension versions, migration counts, planner and JIT settings across the three isolated databases. Nested loops and JIT were enabled. The rare and mixed plans did not invoke JIT. Every query ran one warmup and three measured repetitions. The harness supplies coarse RBAC and the caller at the action boundary, then runs real subject, bundle and record evaluation.
+
+| Query | Results | Stored-vector action ms | Projected action ms | Repaired action ms |
+| --- | ---: | ---: | ---: | ---: |
+| `commonamber` | 625 | **2756.5** (2756.5, 2749.1, 2770.2) | **1923.1** (1923.1, 1878.7, 2047.9) | **279.4** (285.9, 279.4, 265.3) |
+| `rarezircon` | 1 | **94.1** (92.4, 94.1, 94.8) | **213.4** (230.8, 201.9, 213.4) | **165.8** (165.8, 166.7, 162.8) |
+| `nevermatchingtoken` | 0 | **91.8** (89.7, 91.8, 95.6) | **103.0** (107.8, 103.0, 99.8) | **98.4** (98.4, 97.9, 107.5) |
+| `"search performance fixture"` | 1,250 | **10936.5** (10936.5, 10783.5, 10987.6) | **7020.7** (7020.7, 7049.7, 6868.9) | **381.9** (386.4, 376.8, 381.9) |
+| `commonamber -hiddenamber` | 625 | **2890.4** (2961.6, 2890.4, 2774.6) | **6672.4** (6966.5, 6565.0, 6672.4) | **390.6** (397.7, 367.7, 390.6) |
+| `-hiddenamber` | 1,250 | **11415.2** (10687.2, 11929.1, 11415.2) | **6787.8** (6748.3, 7309.8, 6787.8) | **386.7** (387.4, 382.8, 386.7) |
+
+The action columns show the median followed by the three samples in run order.
+
+| Query | Stored-vector SQL ms | Projected candidate + match SQL ms | Repaired candidate + match SQL ms | Projected/repair decisions |
+| --- | ---: | ---: | ---: | ---: |
+| `commonamber` | 1278.7 | 85.5 + 189.1 | 75.0 + 158.2 | 625 / 625 |
+| `rarezircon` | 86.1 | 90.8 + 97.5 | 89.8 + 45.2 | 1 / 1 |
+| `nevermatchingtoken` | 85.4 | 105.2 | 93.8 | 0 / 0 |
+| `"search performance fixture"` | 4919.2 | 45.8 + 279.2 | 42.0 + 248.5 | 2,500 / 2,500 |
+| `commonamber -hiddenamber` | 1317.4 | 44.7 + 334.6 | 41.6 + 243.4 | 2,500 / 2,500 |
+| `-hiddenamber` | 4894.6 | 48.2 + 269.7 | 44.1 + 239.5 | 2,500 / 2,500 |
+
+The SQL columns are per-statement medians from separate replays. Baseline SQL returned 625, 1, 0, 2,500, 625, and 2,500 distinct candidate IDs in the displayed order. The projected traces evaluated every loaded candidate ID. Phrase and exclusion queries continued to admit 2,500 candidates and allowed 1,250 before visible-content matching.
+
+| Mixed-query action stage | Projected ms | Repaired ms |
+| --- | ---: | ---: |
+| Candidate SQL | 49.0 | 50.4 |
+| Project loading | 10.7 | 17.8 |
+| Subject and kernel setup | 4.4 | 2.9 |
+| Record decisions | 6312.5 | 53.2 |
+| Field projection | 8.1 | 4.8 |
+| Comment admission | 1.7 | 2.5 |
+| Projected SQL | 350.5 | 237.7 |
+| Session recheck | 0.0 | 0.0 |
+| Result processing | 0.6 | 1.0 |
+
+The separate action traces time stages at their call sites and count Knex query events from the nested action transaction. The remaining time includes coarse permission stubs, transaction overhead, and SQL preparation. Subject setup issued one query each for roles, teams, reports, and the tenant policy probe. The decision stage then queried roles, teams, published assignments, and rules 2,500 times each. The cache stored only finished results, so every concurrent decision launched its own lookup. After the repair, each of those four queries runs once per request. Comment admission made one seat lookup on both revisions. This fixture has no active tracked comment session, so the post-match check took under 0.1 ms. The tracked-session redaction test covers the live recheck.
+
+The projected authorization sweep took 6,661.6, 74.7 and 43.4 ms. It kept one decider across repetitions, so only the first sample included the concurrent cache misses. Every action creates a fresh decider and incurred that first-load cost. Repaired sweep samples were 110.4, 81.9 and 48.4 ms. The repaired cache shares pending loads by the existing keys, propagates rejection to waiting decisions, and evicts the pending entry so a subsequent lookup can retry. Resolved role and bundle inputs are request-local. Record scope and field masking still apply individually. Locking bundle reads continue to bypass the cache.
+
+For `rarezircon`, the stored-vector index scan visited 10,000 rows, passed four into the joins, and used 2,743 shared buffer hits in the full plan. It matched the stored vector directly. The projected candidate lookup passed the same four rows and found one owner, but performed 2,499 correlated project-number index probes. The projected match passed all 10,000 index rows into left joins, then discarded 9,996 at the owner filter and accounted for 102,518 shared buffer hits. The repair scans tenant-scoped project numbers once as a membership subquery. Candidate lookup hits fell from 10,019 to 2,651. The projected index scan removes 7,497 irrelevant direct-owner rows before child joins. It passes 2,503 rows, including comment entries whose owners still require task and phase resolution. The subsequent owner filter removes 2,499 rows, and comment eligibility removes one of the four remaining rows. The match plan used 35,045 shared buffer hits and still rebuilds vectors from visible sources. It adds about 72 ms end to end versus stored-vector search on this fixture, largely from the second statement's live ownership joins and projected match. Absolute timings are synthetic warm-cache samples on this workspace.
+
+For positive identifier searches, the candidate-number lookup is scoped to the same tenant as the index. The early final-stage filter uses the same UUID owner mapping as the source joins. It only admits direct owners already allowed by the kernel. Comment ownership, native audience admission and the final session check use their existing paths. Phrases and exclusions still use PostgreSQL's parsed query to select the broad candidate path. Final matching uses projected vectors, titles, subtitles and numbers. The PostgreSQL regression covers a masked and an unmasked project with the same phrase and exclusion term in one call, plus a denied project and a reversed phrase. The first repair passed the performance fixture but failed this regression. PostgreSQL assigned 0.571 trigram similarity to the visible title and the full phrase-plus-exclusion query, so the fuzzy fallback bypassed the visible exclusion. The final repair uses full-text matching alone for explicit quotes and parsed NOT. Unquoted project number prefixes retain their text fallback, including hyphenated identifiers that PostgreSQL parses as adjacent tokens.
+
+Use the baseline worktree procedure above and in `docs/evidence/project-search-performance-2026-11-23/README.md`. For the old checkout, mirror external dependencies from the current `node_modules` and reproduce relative workspace links under the detached checkout, including the `@alga-psa` and `@product` scopes. A root symlink into the current checkout can import current production workspace code. Only the benchmark harness is copied. Point `TEST_MIGRATIONS_DIR` at the current CE migration directory on the baseline. The older runner also needs `DB_HOST=127.0.0.1`, `DB_PORT=5432`, `DB_USER_ADMIN=postgres`, `DB_USER_SERVER=app_user`, and the matching `DB_PASSWORD_ADMIN` and `DB_PASSWORD_SERVER` values loaded from the workspace secret files. Keep their values out of shell output. In each checkout run the stored-vector comparison command above with `REVIEW_VARIANT=stored_vector`, `projected`, or `repaired`.
+
+The Seattle evidence directory is `~/review-evidence/f9ada66a-c007-4c21-9617-8016036ec639/search-latency/`. The three benchmark JSON reports contain action and SQL samples, complete execution plans, and the database and policy metadata. The `*-stages.json` files contain in-action stage times, candidate counts, decisions, and query counts. `profile-instrumentation.py` reproduces the temporary action marks and Knex observer in a disposable run with the same fixture. Profile timings are separate from the warmup and three-sample comparison. Apply the instrumentation from the checkout root and restore it after profiling. Review the timing comparison and masked phrase/exclusion cases first.
+
+Verification commands from the repository root:
+
+```sh
+TEST_DB_PORT=5432 TEST_DB_NAME=project_search_verified_test \
+  node scripts/run-workspace-db-tests.mjs projectActions.searchRedaction.db.test.ts \
+    projectMutationRedaction.db.test.ts projectDeletionForeignKey.db.test.ts \
+    taskDescriptionUploads.db.test.ts stagingTaskDelete.db.test.ts coManagedSeatSharedProjects.db.test.ts
+npm -w packages/projects exec -- vitest run
+npm -w packages/authorization run test
+npm -w server exec -- vitest run restReadRedaction.test.ts apiProjectRedactionResponses.test.ts \
+  apiProjectChildRedactionResponses.test.ts projectAuthorizationParity.contract.test.ts \
+  authorizationKernel.test.ts projectTaskDescriptionReplacement.test.ts \
+  projectCompletionWriters.contract.test.ts projectTemplatesApiKeyRoutes.test.ts
+for workspace in authorization projects; do
+  npm -w "packages/$workspace" run typecheck && npm -w "packages/$workspace" run build || exit 1
+done
+NODE_OPTIONS=--max-old-space-size=23000 npm -w server run typecheck
+USE_PREBUILT=true EDITION=community NEXT_PUBLIC_EDITION=community \
+  NEXT_DIST_DIR=.next-project-search-validation npm -w server run build:turbo
+```
+
+The six PostgreSQL suites passed 326 tests, including 28 search redaction cases. Projects passed 1,249 tests, shared authorization passed 380, and the REST shard passed 392. Both package builds and typechecks and the final server typecheck passed. Standalone CE Turbopack tracing failed at `packages/jobs/src/lib/migrations/conversionWorker.ts` with EACCES enumerating `secrets/tenants`. Secret permissions were preserved. The isolated build output was removed. The final timed benchmark used clean tracked production files with only the untracked CE build output present.
+
+The benchmark checkout and the six disposable databases created for this round were removed. The app was stopped during quiet verification. An automatic source reconcile started its own builds after the initial measures, so it was held temporarily while verification completed. No application start, mode switch, managed rebuild request, browser test, or deployment was performed by this repair.
