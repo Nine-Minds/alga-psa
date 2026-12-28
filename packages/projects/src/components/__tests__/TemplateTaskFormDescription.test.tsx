@@ -59,14 +59,14 @@ describe('template task description clearing', () => {
     const view = render(<TemplateTaskForm {...props} />);
     if (kind === 'image') expect(screen.getByAltText('Saved screenshot')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Remove description' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Update Task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update task' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
     const saved = onSave.mock.calls[0][0];
     expect(saved).toMatchObject({ description: null, description_rich_text: null });
     view.unmount();
     render(<TemplateTaskForm {...props} task={{ ...task, ...saved }} />);
     expect(screen.queryByAltText('Saved screenshot')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Update Task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update task' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
     expect(onSave.mock.calls[1][0]).toMatchObject({ description: null, description_rich_text: null });
   });

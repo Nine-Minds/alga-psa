@@ -10,7 +10,7 @@ const LazyEntraIntegrationPage = React.lazy(() =>
 );
 
 /** The Entra surface's own route body: guided setup, then the ops console. */
-export const EntraIntegrationPage = (props: { canUseCipp?: boolean }): React.JSX.Element => {
+export const EntraIntegrationPage = (props: { canUseCipp?: boolean; back?: React.ReactNode }): React.JSX.Element => {
   const { t } = useTranslation('msp/integrations');
 
   return (

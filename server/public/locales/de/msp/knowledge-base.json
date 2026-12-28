@@ -13,7 +13,8 @@
     "feedback": {
       "loadError": "Artikel konnten nicht geladen werden",
       "createError": "Artikel konnte nicht erstellt werden",
-      "userLoadError": "Benutzer konnte nicht geladen werden. Die Artikelbearbeitung ist nicht verfügbar."
+      "userLoadError": "Benutzer konnte nicht geladen werden. Die Artikelbearbeitung ist nicht verfügbar.",
+      "categoryLoadError": "Kategorien konnten nicht geladen werden"
     },
     "newArticleTitle": "Neuer Artikel"
   },
@@ -142,9 +143,7 @@
       "publish": "Veröffentlichen",
       "archive": "Archivieren",
       "saveMetadata": "Metadaten speichern",
-      "saving": "Speichern...",
-      "delete": "Endgültig löschen",
-      "saveContent": "Speichern"
+      "delete": "Endgültig löschen"
     },
     "feedback": {
       "permissionDenied": "Zugriff verweigert",
@@ -159,7 +158,10 @@
       "submitForReviewSuccess": "Artikel zur Überprüfung eingereicht",
       "archiveSuccess": "Artikel archiviert",
       "deleteError": "Artikel konnte nicht gelöscht werden",
-      "deleteSuccess": "Artikel endgültig gelöscht"
+      "deleteSuccess": "Artikel endgültig gelöscht",
+      "snapshotSyncFailed": "Snapshot-Synchronisierung fehlgeschlagen",
+      "contentSaveSuccess": "Artikelinhalt gespeichert",
+      "contentSaveError": "Artikelinhalt konnte nicht gespeichert werden"
     },
     "badges": {
       "reviewOverdue": "Überprüfung überfällig"

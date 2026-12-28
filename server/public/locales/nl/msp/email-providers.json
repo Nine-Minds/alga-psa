@@ -153,7 +153,7 @@
       "testConnection": "Verbinding testen",
       "refreshWatch": "Vernieuw Pub/Sub en kijk",
       "retryRenewal": "Probeer de verlenging opnieuw",
-      "runDiagnostics": "Voer Microsoft 365 Diagnostics uit",
+      "runDiagnostics": "Voer Microsoft 365 diagnostics uit",
       "reconnectOauth": "Maak opnieuw verbinding met OAuth",
       "resyncing": "Opnieuw synchroniseren…",
       "resyncMailbox": "Postbus opnieuw synchroniseren",
@@ -240,7 +240,6 @@
         "arcSealed": "Alga controleert de ARC-zegels van het bericht zelf. Een opgegeven gateway wordt alleen vertrouwd als het zegel geldig is, het ondertekeningsdomein van het zegel de authserv-id van de gateway of een bovenliggend domein daarvan is, en de gateway een uitgelijnde SPF- of DKIM-pass meldt.",
         "mtaArcPass": "Alga controleert het ARC-zegel niet zelf. Het vertrouwt erop dat uw ontvangende mailserver arc=pass meldt. Een opgegeven gateway wordt alleen vertrouwd als het ondertekeningsdomein van het zegel zijn authserv-id of een bovenliggend domein daarvan is, en hij een uitgelijnde SPF- of DKIM-pass meldt."
       },
-      "save": "Opslaan",
       "saved": "Instellingen voor vertrouwde gateway opgeslagen",
       "saveFailed": "Instellingen voor vertrouwde gateway konden niet worden opgeslagen"
     }
@@ -249,7 +248,6 @@
     "common": {
       "actions": {
         "cancel": "Annuleren",
-        "saving": "Opslaan...",
         "updateProvider": "Aanbieder bijwerken",
         "addProvider": "Aanbieder toevoegen",
         "createProvider": "Aanbieder maken",
@@ -339,7 +337,8 @@
         "pendingConsentEmpty": "Uw Microsoft-app wacht op goedkeuring van een Microsoft 365-beheerder. Zodra deze bij Aanbieders is goedgekeurd, komt u terug om u aan te melden.",
         "pendingConsentHint": "Uw eigen Microsoft-app wacht nog op goedkeuring van een Microsoft 365-beheerder.",
         "ownAppPrompt": "Liever aanmelden met uw eigen Microsoft-app?",
-        "ownAppSetupLink": "Instellen bij Aanbieders"
+        "ownAppSetupLink": "Instellen bij Aanbieders",
+        "loadFailed": "Kan de Microsoft-app-opties niet laden"
       }
     },
     "gmail": {
@@ -436,7 +435,7 @@
         "passwordOption": "Wachtwoord",
         "oauth2Option": "OAuth2 (XOAUTH2)",
         "username": "Gebruikersnaam",
-        "password": "Wachtwoord / App-wachtwoord",
+        "password": "Wachtwoord / app-wachtwoord",
         "passwordHelp": "Wachtwoorden worden veilig opgeslagen en worden niet weergegeven. Laat dit leeg om het bestaande wachtwoord te behouden.",
         "oauthStatus": "OAuth-status",
         "connected": "Aangesloten",
@@ -499,7 +498,7 @@
       },
       "board": {
         "label": "Bord *",
-        "placeholder": "Selecteer Bord"
+        "placeholder": "Selecteer bord"
       },
       "status": {
         "label": "Status *",
@@ -513,7 +512,7 @@
       },
       "client": {
         "label": "Klant *",
-        "placeholder": "Selecteer Klant",
+        "placeholder": "Selecteer klant",
         "help": "Vereist: gebruikt als verzamelpunt als er geen klant uit de e-mail kan worden gematcht."
       },
       "category": {
@@ -572,7 +571,7 @@
       "allowStarttls": "Sta STARTTLS-upgrade toe",
       "authenticationType": "Authenticatietype",
       "username": "Gebruikersnaam",
-      "passwordLabel": "Wachtwoord / App-wachtwoord",
+      "passwordLabel": "Wachtwoord / app-wachtwoord",
       "authorizeUrl": "Autoriseer URL",
       "tokenUrl": "Token-URL",
       "oauthClientId": "OAuth-client-ID",
@@ -615,7 +614,6 @@
     },
     "actions": {
       "cancel": "Annuleren",
-      "saving": "Opslaan...",
       "updateProvider": "Aanbieder bijwerken",
       "createProvider": "Aanbieder maken"
     },
@@ -695,7 +693,6 @@
       "addProvider": "Aanbieder toevoegen",
       "manageDefaults": "Standaardinstellingen beheren",
       "refreshList": "Lijst vernieuwen",
-      "cancel": "Annuleren",
       "completeSetupSuffix": "& Installatie voltooien",
       "settingUp": "Microsoft 365-integratie instellen..."
     },
@@ -840,7 +837,6 @@
           "verifyCert": "Servercertificaat verifiëren",
           "verifyCertHint": "Schakel dit alleen uit voor een vertrouwde relay op uw eigen netwerk met een zelfondertekend certificaat."
         },
-        "savingButton": "Opslaan…",
         "saveButton": "SMTP-instellingen opslaan",
         "test": {
           "title": "Uitgaande e-mail testen",
@@ -875,7 +871,6 @@
         "warningTitle": "Let op",
         "errorTitle": "Corrigeer het afzenderadres",
         "clearButton": "Afzenderadres wissen",
-        "savingButton": "Opslaan…",
         "saveButton": "Afzenderadres opslaan"
       },
       "microsoft": {
@@ -1060,7 +1055,6 @@
       "onNoMatch": "Als geen klant overeenkomt",
       "pattern": "Patroon (capturegroep 1 is de klantnaam)",
       "regexPlaceholder": "Reguliere expressie",
-      "saving": "Opslaan…",
       "startDelimiter": "Beginscheidingsteken",
       "update": "Regel bijwerken",
       "valuePlaceholder": "Waarde",
@@ -1130,7 +1124,8 @@
       "to": "Aan",
       "contactEmail": "e-mailadres contact",
       "deviceName": "apparaatnaam",
-      "ambiguous": "{{target}} komt overeen bij {{count}} klanten — niet toegewezen"
+      "ambiguous": "{{target}} komt overeen bij {{count}} klanten — niet toegewezen",
+      "subjectPlaceholder": "Kritieke waarschuwing (Acme Corp) - EDR-detectie"
     }
   },
   "errors": {
@@ -1242,6 +1237,7 @@
     "reasons": {
       "unauthorized_thread_header_sender": "Afzender staat niet op het ticket",
       "reply_outside_sender_audience": "Antwoord buiten het publiek van de melding",
+      "reply_to_named_conversation": "Antwoord op een benoemd gesprek",
       "co_managed_token_refused": "Co-managed antwoordlink geweigerd",
       "co_managed_token_unserved": "Co-managed thread hier niet geaccepteerd",
       "co_managed_sender_unauthenticated": "Co-managed afzender niet geverifieerd"

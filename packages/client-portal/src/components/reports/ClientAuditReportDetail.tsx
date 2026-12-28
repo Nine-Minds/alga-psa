@@ -218,11 +218,11 @@ export function ClientAuditReportDetail({
 
   if (missing) {
     return (
-      <div className="space-y-4">
+      <div className="flex items-start gap-3">
         <BackNav id={`${id}-back-button`} href="/client-portal/reports/audits" backTo="siteAudits" />
         <div
           id={`${id}-unavailable`}
-          className="rounded-md border border-[rgb(var(--color-border-200))] py-10 text-center"
+          className="min-w-0 flex-1 rounded-md border border-[rgb(var(--color-border-200))] py-10 text-center"
         >
           <p className="text-sm text-[rgb(var(--color-text-600))]">
             {t('reports.audits.unavailable', { defaultValue: 'This site audit is no longer available.' })}
@@ -258,12 +258,14 @@ export function ClientAuditReportDetail({
 
   return (
     <div id={id} className="space-y-4">
-      <BackNav id={`${id}-list-button`} href="/client-portal/reports/audits" backTo="siteAudits" />
-      <div>
-        <p className="text-sm font-medium text-[rgb(var(--color-text-900))]">{location}</p>
-        <p className="text-sm text-[rgb(var(--color-text-500))]">
-          {t('reports.audits.auditedOn', { defaultValue: 'Audited {{date}}', date: auditDate })}
-        </p>
+      <div className="flex items-center gap-3">
+        <BackNav id={`${id}-list-button`} href="/client-portal/reports/audits" backTo="siteAudits" />
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-[rgb(var(--color-text-900))]">{location}</p>
+          <p className="text-sm text-[rgb(var(--color-text-500))]">
+            {t('reports.audits.auditedOn', { defaultValue: 'Audited {{date}}', date: auditDate })}
+          </p>
+        </div>
       </div>
 
       <PortalReportMetrics metrics={metrics} />

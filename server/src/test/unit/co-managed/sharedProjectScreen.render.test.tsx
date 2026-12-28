@@ -162,14 +162,14 @@ describe('shared project screen renders through the real provider stack', () => 
     expect(noCustomerIdReachedTags()).toEqual([]);
   });
 
-  it('a view-only project renders no editable control, no Update, no Assign to me and no draggable card', async () => {
+  it('a view-only project renders no editable control, no Save changes, no Assign to me and no draggable card', async () => {
     h.read = { ...readModel(), canCollaborate: false };
     h.search = `taskId=${TASK_ID}`;
     await renderRoute();
     expect(await screen.findByDisplayValue('Patch servers', {}, { timeout: 8000 })).toBeInTheDocument();
     const dialog = await screen.findByRole('dialog');
     await screen.findByText(/Assigned to QA Tester/);
-    expect(screen.queryByRole('button', { name: /^(update|save)$/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(update|save|save changes|(common:)?actions\.saveChanges)$/i })).toBeNull();
     expect(document.getElementById('save-button')).toBeNull();
     expect(screen.queryByText('Assign to me')).toBeNull();
     const enabled = Array.from(dialog.querySelectorAll<HTMLElement>('input, textarea, select, button[role="combobox"]'))

@@ -29,9 +29,10 @@ export default function ProjectDetailsContainer({ project }: ProjectDetailsConta
 
   return (
     <div className="w-full">
-      <BackNav id="back-to-projects-button" onBack={handleBack} backTo="projects" className="mb-4" />
-
-      <ProjectDetailView project={project} />
+      <ProjectDetailView
+        project={project}
+        back={<BackNav id="back-to-projects-button" onBack={handleBack} backTo="projects" />}
+      />
     </div>
   );
 }

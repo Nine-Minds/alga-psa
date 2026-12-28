@@ -233,14 +233,20 @@ describe('Entra user filter PostgreSQL integration', () => {
     const personDryRun = await executeEntraSync({ tenantId: state.tenant, clientId, managedTenantId, users: [personMailbox], dryRun: true });
     expect(personDryRun.counters.updated).toBe(0);
     await executeEntraSync({ tenantId: state.tenant, clientId, managedTenantId, users: [personMailbox] });
-    expect(await state.trx('contacts').where({ tenant: state.tenant, contact_name_id: personContact.contact_name_id }).first()).toMatchObject({ is_inactive: true, entra_sync_status_reason: 'disabled_upstream', contact_kind: 'shared_mailbox' });
+    expect(await state.trx('contacts').where({ tenant: state.tenant, contact_name_id: personContact.contact_name_id }).first()).toMatchObject({ is_inactive: true, entra_sync_status_reason: 'disabled_upstream', contact_kind: 'person' });
+    // Second unchanged sync must still keep the protected person contact inactive.
+    await executeEntraSync({ tenantId: state.tenant, clientId, managedTenantId, users: [personMailbox] });
+    expect(await state.trx('contacts').where({ tenant: state.tenant, contact_name_id: personContact.contact_name_id }).first()).toMatchObject({ is_inactive: true, entra_sync_status_reason: 'disabled_upstream', contact_kind: 'person' });
 
     const legacyMailbox = buildUser('disabled-legacy-shared', { accountEnabled: false, mailboxKind: 'shared' });
     const legacyContact = await ContactModel.createContact({ full_name: 'Legacy stays inactive', email: 'legacy-old-address@example.test', client_id: clientId, is_inactive: true }, state.tenant, state.trx);
     await state.trx('contacts').where({ tenant: state.tenant, contact_name_id: legacyContact.contact_name_id }).update({ contact_kind: null, entra_sync_status: 'inactive', entra_sync_status_reason: 'disabled_upstream' });
     await state.trx('entra_contact_links').insert({ tenant: state.tenant, contact_name_id: legacyContact.contact_name_id, client_id: clientId, entra_tenant_id: entraTenantId, entra_object_id: legacyMailbox.entraObjectId, link_status: 'inactive', is_active: false });
     await executeEntraSync({ tenantId: state.tenant, clientId, managedTenantId, users: [legacyMailbox] });
-    expect(await state.trx('contacts').where({ tenant: state.tenant, contact_name_id: legacyContact.contact_name_id }).first()).toMatchObject({ is_inactive: true, entra_sync_status_reason: 'disabled_upstream', contact_kind: 'shared_mailbox' });
+    expect(await state.trx('contacts').where({ tenant: state.tenant, contact_name_id: legacyContact.contact_name_id }).first()).toMatchObject({ is_inactive: true, entra_sync_status_reason: 'disabled_upstream', contact_kind: null });
+    // Second unchanged sync must still keep the legacy-null contact inactive.
+    await executeEntraSync({ tenantId: state.tenant, clientId, managedTenantId, users: [legacyMailbox] });
+    expect(await state.trx('contacts').where({ tenant: state.tenant, contact_name_id: legacyContact.contact_name_id }).first()).toMatchObject({ is_inactive: true, entra_sync_status_reason: 'disabled_upstream', contact_kind: null });
   });
 
   it('scopes both contact joins by tenant when contact IDs collide', async () => {
@@ -278,7 +284,9 @@ describe('Entra user filter PostgreSQL integration', () => {
     await state.trx('entra_contact_links').insert({ tenant: state.tenant, contact_name_id: contact.contact_name_id, client_id: clientId, entra_tenant_id: entraTenantId, entra_object_id: 'excluded-active', link_status: 'active', is_active: true });
 
     const identity = { entraTenantId, entraObjectId: 'excluded-active' };
-    expect(await selectDeactivatableExcludedEntraIdentities(state.tenant, clientId, [identity])).toEqual([{ identity, linkedContactCount: 1 }]);
+    expect(await selectDeactivatableExcludedEntraIdentities(state.tenant, clientId, [identity])).toEqual([
+      { identity, linkedContactCount: 1, contactNameIds: [contact.contact_name_id] },
+    ]);
 
     const result = await executeEntraSync({
       tenantId: state.tenant, clientId, managedTenantId,

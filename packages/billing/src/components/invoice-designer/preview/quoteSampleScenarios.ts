@@ -246,7 +246,7 @@ const enrichQuoteScenario = (scenario: QuotePreviewSampleScenario): QuotePreview
 export const QUOTE_PREVIEW_SAMPLE_SCENARIOS: QuotePreviewSampleScenario[] = [
   enrichQuoteScenario({
     id: 'sample-simple-quote',
-    label: 'Simple Quote',
+    label: 'Simple quote',
     description: 'Small services quote with straightforward recurring items.',
     data: {
       ...createBaseQuote(),
@@ -299,7 +299,7 @@ export const QUOTE_PREVIEW_SAMPLE_SCENARIOS: QuotePreviewSampleScenario[] = [
   }),
   enrichQuoteScenario({
     id: 'sample-phased-quote',
-    label: 'Phased Project',
+    label: 'Phased project',
     description: 'Multi-phase project quote with optional add-ons and discounts.',
     data: {
       ...createBaseQuote(),
@@ -432,7 +432,7 @@ export const QUOTE_PREVIEW_SAMPLE_SCENARIOS: QuotePreviewSampleScenario[] = [
   }),
   enrichQuoteScenario({
     id: 'sample-large-quote',
-    label: 'Large Enterprise',
+    label: 'Large enterprise',
     description: 'High line count quote for enterprise deployment.',
     data: {
       ...createBaseQuote(),

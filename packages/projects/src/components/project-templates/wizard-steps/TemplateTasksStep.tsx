@@ -239,7 +239,7 @@ export function TemplateTasksStep({
 
       {/* Phase Selector */}
       <div>
-        <Label>{t('templates.wizard.tasks.selectPhase', 'Select Phase')}</Label>
+        <Label>{t('templates.wizard.tasks.selectPhase', 'Select phase')}</Label>
         <CustomSelect
           value={selectedPhaseId || ''}
           onValueChange={setSelectedPhaseId}
@@ -262,7 +262,7 @@ export function TemplateTasksStep({
             </p>
             <Button id="add-first-task" onClick={addTask}>
               <Plus className="w-4 h-4 mr-2" />
-              {t('templates.wizard.tasks.addFirstTask', 'Add First Task')}
+              {t('templates.wizard.tasks.addFirstTask', 'Add first task')}
             </Button>
           </div>
         ) : (
@@ -279,7 +279,7 @@ export function TemplateTasksStep({
                     {editingTaskId === task.temp_id ? (
                       <div className="space-y-3">
                         <div>
-                          <Label>{t('templates.wizard.tasks.taskName', 'Task Name *')}</Label>
+                          <Label>{t('templates.wizard.tasks.taskName', 'Task name *')}</Label>
                           <Input
                             value={task.task_name}
                             onChange={(e) =>
@@ -326,7 +326,7 @@ export function TemplateTasksStep({
 
                         <div className="grid grid-cols-3 gap-3">
                           <div>
-                            <Label>{t('templates.wizard.tasks.estimatedHours', 'Estimated Hours')}</Label>
+                            <Label>{t('templates.wizard.tasks.estimatedHours', 'Estimated hours')}</Label>
                             <Input
                               type="number"
                               min="0"
@@ -379,7 +379,7 @@ export function TemplateTasksStep({
 
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <Label>{t('templates.wizard.tasks.taskType', 'Task Type')}</Label>
+                            <Label>{t('templates.wizard.tasks.taskType', 'Task type')}</Label>
                             <CustomSelect
                               value={task.task_type_key || 'task'}
                               onValueChange={(value) =>
@@ -412,7 +412,7 @@ export function TemplateTasksStep({
 
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <Label>{t('templates.wizard.tasks.assignedTo', 'Assigned To')}</Label>
+                            <Label>{t('templates.wizard.tasks.assignedTo', 'Assigned to')}</Label>
                             <UserAndTeamPicker
                               label=""
                               value={task.assigned_to || ''}
@@ -435,7 +435,7 @@ export function TemplateTasksStep({
                           </div>
 
                           <div>
-                            <Label>{t('templates.wizard.tasks.additionalAgents', 'Additional Agents')}</Label>
+                            <Label>{t('templates.wizard.tasks.additionalAgents', 'Additional agents')}</Label>
                               <MultiUserPicker
                                 values={task.additional_agents || []}
                                 onValuesChange={(values) =>
@@ -448,7 +448,7 @@ export function TemplateTasksStep({
                         </div>
 
                         <div>
-                          <Label>{t('templates.wizard.tasks.statusColumn', 'Status Column')}</Label>
+                          <Label>{t('templates.wizard.tasks.statusColumn', 'Status column')}</Label>
                           <CustomSelect
                             value={task.template_status_mapping_id || ''}
                             onValueChange={(value) =>
@@ -639,7 +639,7 @@ export function TemplateTasksStep({
               className="w-full"
             >
               <Plus className="w-4 h-4 mr-2" />
-              {t('templates.wizard.tasks.addTaskToPhase', 'Add Task to {{phaseName}}', {
+              {t('templates.wizard.tasks.addTaskToPhase', 'Add task to {{phaseName}}', {
                 phaseName: selectedPhase?.phase_name || '',
               })}
             </Button>

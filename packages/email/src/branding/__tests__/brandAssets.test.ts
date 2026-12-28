@@ -311,10 +311,13 @@ describe('stripBrandAttribution', () => {
     }
   });
 
-  it('removes a localized attribution and its slogan as one unit', () => {
-    const footer = stockFooterRow('Drivs av AlgaPSA &middot; För samspelta team');
-
-    expect(stripBrandAttribution(`<table>${footer}</table>`)).toBe('<table></table>');
+  it.each([
+    'Drivs av AlgaPSA &middot; För samspelta team',
+    'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  ])('removes the localized footer %s as one unit', (attribution) => {
+    const footer = `<table>${stockFooterRow(attribution)}</table>`;
+    expect(containsBrandAttribution(footer)).toBe(true);
+    expect(stripBrandAttribution(footer)).toBe('<table></table>');
   });
 
   it('removes the trailing attribution from the default copyright footer', () => {

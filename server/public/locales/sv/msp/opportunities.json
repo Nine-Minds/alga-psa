@@ -3,9 +3,7 @@
     "back": "Tillbaka",
     "cancel": "Avbryt",
     "delete": "Radera",
-    "edit": "Redigera",
-    "save": "Spara",
-    "saveChanges": "Spara ändringar"
+    "edit": "Redigera"
   },
   "opportunities": {
     "board": {
@@ -585,7 +583,6 @@
       "sourcesLoading": "Läser in källor…",
       "addSource": "Lägg till en källa",
       "noSourcesAvailable": "Inga fler interaktioner eller dokument på den här affären",
-      "save": "Spara",
       "editEvidence": "Redigera underlag",
       "addEvidence": "Lägg till underlag"
     }

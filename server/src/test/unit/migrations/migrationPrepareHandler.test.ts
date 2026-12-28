@@ -19,6 +19,7 @@ const hoisted = vi.hoisted(() => ({
   deferred: [] as Array<[string, Record<string, unknown>, Date]>,
   runConversionTask: vi.fn(),
   stage: vi.fn(),
+  review: vi.fn(),
   uploadStream: vi.fn(async (..._args: unknown[]) => ({ file_id: 'package-file-1' })),
   workDirectories: [] as string[],
 }));
@@ -26,6 +27,15 @@ const hoisted = vi.hoisted(() => ({
 vi.mock('@alga-psa/jobs/lib/migrations/MigrationStager', () => ({ MigrationStager: class {
   stage = hoisted.stage;
 } }));
+
+// A whole-tenant import against a real database is `tenantImport.db.test.ts`.
+vi.mock('@alga-psa/jobs/lib/migrations/tenantImportReview', () => ({
+  loadReview: vi.fn(), reviewTenantImport: hoisted.review,
+  saveReport: vi.fn(async (_knex: unknown, _tenant: string, _job: string, report_type: string, summary: unknown) => { hoisted.reports.push({ report_type, summary }); }),
+}));
+vi.mock('@alga-psa/jobs/lib/migrations/tenantImportAdmission', () => ({ beginTenantImport: vi.fn() }));
+vi.mock('@alga-psa/jobs/lib/migrations/transferTicketReferences', () => ({ configureTicketReferences: vi.fn() }));
+vi.mock('@alga-psa/jobs/lib/migrations/apply/MigrationPlanner', () => ({ MigrationPlanner: class {} }));
 
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -452,7 +462,8 @@ describe('migration_prepare', () => {
     });
   });
 
-  it('retains a validated tenant transfer for an operator without staging into the uploader tenant', async () => {
+  it.each([['ready', 'transfer_review'], ['not_fresh', 'transfer_review'], ['blocked', 'blocked']])('leaves a whole tenant whose review is %s to its admin, unstaged and never as a failure', async (state, jobState) => {
+    hoisted.review.mockResolvedValue({ state, gaps: [], counts: {} });
     hoisted.job = {
       migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
       source_file_id: CONNECTWISE_IDS[0], source_file_name: 'export.amp',
@@ -472,7 +483,8 @@ describe('migration_prepare', () => {
       rowCounts: { ...VALID_VALIDATION.rowCounts, workspaces: 1 },
     }));
     await runPrepare();
-    expect(hoisted.job).toMatchObject({ failure_code: 'transfer_handoff', package_sha256: 'a'.repeat(64) });
+    expect(hoisted.job).toMatchObject({ state: jobState, failure_code: null, entity_type: 'workspaces', package_sha256: 'a'.repeat(64) });
+    expect(hoisted.reports).toContainEqual({ report_type: 'transfer_review', summary: expect.objectContaining({ state }) });
     expect(hoisted.stage).not.toHaveBeenCalled();
   });
 
@@ -557,6 +569,44 @@ describe('migration_prepare', () => {
     hoisted.job.state = 'failed';
     await runPrepare();
     expect(hoisted.runConversionTask.mock.calls[1][0].namespace).toBe(first.namespace);
+  });
+
+  it('converts by the mapping stored with the job, on every attempt', async () => {
+    const columnMapping = { 'Spalte 1': 'full_name', 'Spalte 2': 'email' };
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: null, source_file_name: 'people.csv',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'generic', source_account_key: null, entity_type: 'contacts', column_mapping: columnMapping,
+    };
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    await runPrepare();
+    hoisted.job.state = 'failed';
+    await runPrepare();
+    // A job without one leaves the columns to the converter.
+    hoisted.job.state = 'failed';
+    hoisted.job.column_mapping = null;
+    await runPrepare();
+    const tasks = hoisted.runConversionTask.mock.calls.map(([task]) => task);
+    expect(tasks.slice(0, 2).map((task) => task.mapping)).toEqual([columnMapping, columnMapping]);
+    expect(tasks[2]).not.toHaveProperty('mapping');
+  });
+
+  it('still reads a workbook as one when the attempt after the conversion failed', async () => {
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: null, source_file_name: 'people.xlsx',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'generic', source_account_key: null, entity_type: 'contacts', column_mapping: { Firma: 'client_name' },
+    };
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    for (const name of ['people.xlsx', 'people.xlsx.amp', 'people.xlsx.amp.amp']) {
+      // A finished conversion leaves the name of its package on the job.
+      Object.assign(hoisted.job, { state: 'failed', source_file_name: name });
+      await runPrepare();
+    }
+    expect(hoisted.runConversionTask.mock.calls.map(([task]) => task.inputPath.split('/').at(-1)))
+      .toEqual(['source.xlsx', 'source.xlsx', 'source.xlsx']);
   });
 
   it('converts an uploaded Snipe-IT feed set with tenant defaultCurrency and uploads Snipe-IT.amp', async () => {

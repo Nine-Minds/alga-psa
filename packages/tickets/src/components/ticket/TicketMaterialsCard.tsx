@@ -401,7 +401,7 @@ export default function TicketMaterialsCard({
         count={materials.length}
         addButton={clientId && !showAddForm && !readOnly ? {
           id: `${id}-add-btn`,
-          label: t('materials.addMaterial', 'Add Material'),
+          label: t('materials.addMaterial', 'Add material'),
           onClick: () => setShowAddForm(true),
         } : undefined}
       >
@@ -450,7 +450,7 @@ export default function TicketMaterialsCard({
                     {t('materials.noPricesConfigured', 'No prices configured for this product')}
                   </div>
                 ) : productPrices.length === 1 ? (
-                  <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+                  <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
                     {money(productPrices[0].rate, productPrices[0].currency_code)}
                   </div>
                 ) : (
@@ -468,7 +468,7 @@ export default function TicketMaterialsCard({
             {selectedProductId && (
               <div className="space-y-2">
                 <Label>{t('materials.catalogUnitCost', 'Catalog unit cost')}</Label>
-                <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+                <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
                   {selectedCatalogCost
                     ? money(selectedCatalogCost.cost, selectedCatalogCost.currency)
                     : t('materials.costNotConfigured', 'Not configured')}
@@ -492,7 +492,7 @@ export default function TicketMaterialsCard({
               </div>
               <div className="space-y-2">
                 <Label>{t('materials.total', 'Total')}</Label>
-                <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+                <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
                   {selectedPrice
                     ? money(selectedPrice.rate * quantity, selectedPrice.currency_code)
                     : '-'}
@@ -580,7 +580,7 @@ export default function TicketMaterialsCard({
                     {t('materials.adding', 'Adding...')}
                   </>
                 ) : (
-                  t('materials.addMaterial', 'Add Material')
+                  t('materials.addMaterial', 'Add material')
                 )}
               </Button>
             </div>
@@ -601,7 +601,7 @@ export default function TicketMaterialsCard({
           <TicketChargeTable itemLabel={t('materials.product', 'Product')} money={money}
             rows={materials.map((material) => ({
               id: material.ticket_material_id,
-              name: `${material.service_name || t('materials.unknownProduct', 'Unknown Product')}${material.sku ? ` (${material.sku})` : ''}`,
+              name: `${material.service_name || t('materials.unknownProduct', 'Unknown product')}${material.sku ? ` (${material.sku})` : ''}`,
               description: material.description, quantity: material.quantity, rate: material.rate,
               currency: material.currency_code || currencyCode, billed: material.is_billed,
               actions: !material.is_billed && !readOnly ? <>

@@ -20,7 +20,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 }));
 
 const translations: Record<string, string> = {
-  'conversation.unknownUser': 'Unknown User',
+  'conversation.unknownUser': 'Unknown user',
   'conversation.cc': 'Cc',
   'conversation.bcc': 'Bcc',
 };
@@ -136,6 +136,23 @@ describe('CommentItem one-off Cc/Bcc lines', () => {
     const lines = document.querySelector('[data-automation-id="comment-1-email-recipients"]')!;
     expect(lines.textContent).toContain('Cc: Jane Doe');
     expect(lines.textContent).not.toContain('Bcc');
+  });
+
+  it('shows who a reply sent from the connected mailbox went to', () => {
+    renderComment(
+      buildComment({
+        user_id: AGENT_USER_ID,
+        author_type: 'internal',
+        is_internal: true,
+        metadata: {
+          email: { fromAddress: 'agent.sender@example.com' },
+          mailboxOwnerReply: { alreadyDelivered: ['agent.sender@example.com', 'customer@example.org'] },
+        },
+      } as Partial<IComment>)
+    );
+
+    const lines = document.querySelector('[data-automation-id="comment-1-email-recipients"]');
+    expect(lines?.textContent).toBe('Sent to: customer@example.org');
   });
 
   it('T059: a comment without email_recipients renders no recipient lines', () => {

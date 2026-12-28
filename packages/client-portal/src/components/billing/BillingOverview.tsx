@@ -13,6 +13,7 @@ import {
   getClientQuotes,
   getClientExternalCreditNotice,
   getCurrentUsage,
+  type CurrentUsageService,
   getClientPortalAutopayProfile,
   getClientPortalAlgaPayOverviewAction,
   type ClientQuoteListItem,
@@ -32,7 +33,6 @@ import { format, subDays } from 'date-fns';
 import {
   IClientContractLine,
   IBucketUsage,
-  IService
 } from '@alga-psa/types';
 import { getInvoiceForRendering } from '@alga-psa/billing/actions/invoiceQueries';
 import type { InvoiceViewModel } from '@alga-psa/types';
@@ -156,7 +156,7 @@ export default function BillingOverview() {
   const [contractLine, setContractLine] = useState<IClientContractLine | null>(null);
   const [invoices, setInvoices] = useState<InvoiceViewModel[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const [usage, setUsage] = useState<{ bucketUsage: IBucketUsage | null; services: IService[] }>({
+  const [usage, setUsage] = useState<{ bucketUsage: IBucketUsage | null; services: CurrentUsageService[] }>({
     bucketUsage: null,
     services: []
   });
@@ -623,7 +623,7 @@ export default function BillingOverview() {
       // Add Hours by Service tab
       tabsArray.push({
         id: 'hours-by-service',
-        label: t('tabs.hoursByService', 'Hours by Service'),
+        label: t('tabs.hoursByService', 'Hours by service'),
         content: (
           <div id="hours-service-tab">
             <HoursByServiceTab
@@ -641,7 +641,7 @@ export default function BillingOverview() {
       // Add Usage Metrics tab
       tabsArray.push({
         id: 'usage-metrics',
-        label: t('tabs.usageMetrics', 'Usage Metrics'),
+        label: t('tabs.usageMetrics', 'Usage metrics'),
         content: (
           <div id="usage-metrics-tab">
             <UsageMetricsTab

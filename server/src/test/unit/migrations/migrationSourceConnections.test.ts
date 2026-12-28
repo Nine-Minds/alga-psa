@@ -58,7 +58,10 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: vi.fn(async () => ({ knex: { fn: { now: () => 'now()' }, raw: (sql: string) => sql } })),
+  createTenantKnex: vi.fn(async () => {
+    const knex = { fn: { now: () => 'now()' }, raw: (sql: string) => sql, transaction: async (work: (trx: unknown) => unknown) => work(knex) };
+    return { knex };
+  }),
   runWithTenant: vi.fn(async (_tenant: string, fn: () => unknown) => fn()),
   tenantDb: (...args: unknown[]) => {
     hoisted.tenantDb(...args);
@@ -91,6 +94,7 @@ vi.mock('@alga-psa/db', () => ({
           whereIn: (column: string, values: unknown[]) => { state.whereIn = [column, values]; return builder; },
           whereNotNull: (column: string) => { state.notNull = column; return builder; },
           whereNull: () => builder,
+          forShare: () => builder,
           orderBy: () => builder,
           limit: () => builder,
           distinct: () => builder,

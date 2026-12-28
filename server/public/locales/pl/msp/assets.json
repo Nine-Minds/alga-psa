@@ -13,8 +13,6 @@
       "refresh": "Odśwież",
       "remove": "Usuń",
       "retry": "Spróbuj ponownie",
-      "save": "Zapisz",
-      "saving": "Zapisywanie...",
       "search": "Szukaj",
       "select": "Wybierz",
       "update": "Aktualizuj",
@@ -117,8 +115,8 @@
     "description": "Opakowanie pulpitu nawigacyjnego zasobów najwyższego poziomu, które renderuje środowisko zasobów klienta"
   },
   "assetDashboardClient": {
-    "title": "Klient panelu zasobów",
-    "description": "Główna strona listy zasobów z filtrami, widokami tabeli i siatki, działaniami zbiorczymi i przepływami szuflad",
+    "title": "Obszar roboczy zasobów",
+    "description": "Pracuj na dużą skalę dzięki filtrom, zapisanym widokom i działaniom zbiorczym.",
     "reflection": {
       "label": "Panel zasobów"
     },
@@ -255,13 +253,6 @@
       "client": "Klient: {{value}}",
       "agent": "Agent monitorujący: {{value}}",
       "sourceId": "Identyfikator źródłowy: {{value}}"
-    },
-    "types": {
-      "workstation": "Stacja robocza",
-      "server": "Serwer",
-      "network_device": "Urządzenie sieciowe",
-      "mobile_device": "Urządzenie mobilne",
-      "printer": "Drukarka"
     },
     "columns": {
       "select": "wybierz",
@@ -692,7 +683,6 @@
     "actions": {
       "viewClient": "Zobacz klienta",
       "manageClientLocations": "Zarządzaj lokalizacjami klientów",
-      "saveChanges": "Zapisz zmiany",
       "createVendor": "Utwórz dostawcę",
       "clearHolder": "Wyczyść posiadacza"
     },
@@ -846,12 +836,12 @@
     },
     "securityStatuses": {
       "secure": "Bezpieczny",
-      "missingPatches": "{{count}} Brakujące poprawki",
+      "missingPatches": "{{count}} brakujące poprawki",
       "critical": "Krytyczny",
       "unknown": "Nieznany"
     },
     "openTickets": {
-      "active": "[{{count}} Aktywnych]"
+      "active": "[{{count}} aktywnych]"
     },
     "warrantyStatuses": {
       "expiresIn": "Wygasa za {{count}} dni",
@@ -934,7 +924,6 @@
       "addTitle": "Dodaj łącze dostępu zdalnego",
       "editTitle": "Edytuj łącze dostępu zdalnego",
       "cancel": "Anuluj",
-      "save": "Zapisz",
       "label": "Etykieta przycisku",
       "template": "Szablon adresu URL",
       "ninjaExample": "Przykład pulpitu urządzenia NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Zastąp app w hoście swoim regionem NinjaOne: app, eu, ca, oc lub us2.",
@@ -1035,13 +1024,6 @@
       "assetTag": "Etykieta zasobu",
       "type": "Typ",
       "status": "Status"
-    },
-    "assetTypes": {
-      "workstation": "Stacja robocza",
-      "server": "Serwer",
-      "network_device": "Urządzenie sieciowe",
-      "mobile_device": "Urządzenie mobilne",
-      "printer": "Drukarka"
     },
     "relationshipTypes": {
       "affected": "Dotknięty",
@@ -1268,7 +1250,7 @@
     "values": {
       "unknownCpu": "Nieznany procesor",
       "unknown": "Nieznany",
-      "unifiedMemory": "{{size}}GB Pamięci zunifikowanej",
+      "unifiedMemory": "{{size}}GB pamięci zunifikowanej",
       "memoryUsed": " ({{size}}GB używane)",
       "freeStorage": "{{size}} GB wolnego miejsca",
       "totalStorage": "{{size}} GB"
@@ -1282,7 +1264,7 @@
   },
   "rmmVitalsPanel": {
     "title": "Parametry RMM i łączność",
-    "description": "Panel RMM Vitals zawierający informacje o pulsie, monitorowaniu i stanie punktów końcowych",
+    "description": "Panel RMM vitals zawierający informacje o pulsie, monitorowaniu i stanie punktów końcowych",
     "actions": {
       "refresh": "Odśwież"
     },
@@ -1297,7 +1279,8 @@
       "taniumCriticality": "Krytyczność Tanium"
     },
     "values": {
-      "never": "Nigdy"
+      "never": "Nigdy",
+      "unknown": "Nieznany"
     },
     "empty": {
       "title": "Najważniejsze elementy RMM",
@@ -1433,10 +1416,14 @@
       "noneScheduled": "Brak zaplanowanych"
     },
     "actions": {
-      "scheduleMaintenance": "Zaplanuj konserwację"
+      "scheduleMaintenance": "Zaplanuj konserwację",
+      "pause": "Wstrzymaj plan konserwacji",
+      "reactivate": "Aktywuj ponownie plan konserwacji"
     },
     "errors": {
-      "deleteFailed": "Nie udało się usunąć harmonogramu konserwacji"
+      "deleteFailed": "Nie udało się usunąć harmonogramu konserwacji",
+      "noOpenOccurrence": "Nie znaleziono otwartego wystąpienia konserwacji dla tego harmonogramu",
+      "completeFailed": "Nie udało się ukończyć konserwacji"
     },
     "table": {
       "scheduleName": "Nazwa harmonogramu",
@@ -1571,6 +1558,11 @@
       "overdue": "{{count}} dn. po terminie",
       "dueToday": "termin dzisiaj",
       "inDays": "za {{count}} dn."
+    },
+    "statuses": {
+      "completed": "Ukończone",
+      "skipped": "Pominięte",
+      "cancelled": "Anulowane"
     },
     "actions": {
       "cancel": "Anuluj",
@@ -1719,7 +1711,13 @@
     "errors": {
       "performedDateRequired": "Wymagana jest data wykonania.",
       "completeFailed": "Nie udało się ukończyć konserwacji."
-    }
+    },
+    "nextDue": "Od tej daty ukończenia następny termin przesuwa się na {{date}}.",
+    "nextDueUnavailable": "Nie można obliczyć następnego terminu na podstawie tej daty ukończenia.",
+    "complete": "Ukończ",
+    "performedDate": "Data wykonania",
+    "checklist": "Lista kontrolna",
+    "notes": "Notatki"
   },
   "relatedAssetsTab": {
     "title": "Powiązane zasoby ({{count}})",
@@ -1828,8 +1826,6 @@
     "dialog": {
       "addTitle": "Dodaj oprogramowanie",
       "editTitle": "Edytuj oprogramowanie",
-      "cancel": "Anuluj",
-      "save": "Zapisz",
       "clear": "Wyczyść",
       "clearHint": "Puste pole usuwa zapisaną wartość dla tego urządzenia.",
       "installDatePlaceholder": "Wybierz datę",
@@ -1873,7 +1869,30 @@
     },
     "activeAlerts": "Aktywne alerty",
     "acknowledge": "Potwierdź",
-    "createTicket": "Utwórz zgłoszenie"
+    "createTicket": "Utwórz zgłoszenie",
+    "loading": "Ładowanie alertów...",
+    "empty": "Brak aktywnych alertów",
+    "acknowledged": "Potwierdzony",
+    "ticketCreated": "Utworzono zgłoszenie",
+    "severities": {
+      "critical": "Krytyczny",
+      "major": "Wysoki",
+      "moderate": "Średni",
+      "minor": "Niski",
+      "none": "Brak"
+    },
+    "activityTypes": {
+      "condition": "Alert warunku",
+      "deviceOffline": "Urządzenie offline",
+      "monitor": "Alert monitora",
+      "dattoAlert": "Alert Datto",
+      "tacticalRmmAlert": "Alert Tactical RMM",
+      "levelAlert": "Alert z Level.io",
+      "endpointOffline": "Punkt końcowy offline",
+      "rebootRequired": "Wymagany restart",
+      "missingCriticalUpdates": "Brakujące aktualizacje krytyczne",
+      "criticalVulnerabilities": "Podatności krytyczne"
+    }
   },
   "actions": {
     "print": "Drukuj",
@@ -1973,7 +1992,8 @@
     "owner": "Właściciel",
     "ownerMsp": "MSP",
     "physicalLocation": "Lokalizacja fizyczna",
-    "inCustody": "W przechowaniu"
+    "inCustody": "W przechowaniu",
+    "diskFree": "{{free}} GB wolne z {{total}} GB"
   },
   "assetTimeline": {
     "title": "Oś czasu",
@@ -2326,7 +2346,6 @@
     },
     "actions": {
       "cancel": "Anuluj",
-      "saving": "Zapisywanie...",
       "move": "Przenieś",
       "handOff": "Przekaż",
       "ship": "Wyślij do dostawcy",
@@ -2366,8 +2385,7 @@
       "collectedBy": "Odebrał(a) (opcjonalnie)"
     },
     "edit": {
-      "title": "Edytuj szczegóły przechowania",
-      "submit": "Zapisz"
+      "title": "Edytuj szczegóły przechowania"
     },
     "open": {
       "title": "Przyjmij na przechowanie",
@@ -2683,8 +2701,6 @@
       "title": "Edytuj oczekiwany zwrot",
       "dateLabel": "Oczekiwana data zwrotu",
       "heldBy": "Posiadacz:",
-      "submit": "Zapisz",
-      "submitting": "Zapisywanie...",
       "success": "Oczekiwana data zwrotu została zaktualizowana",
       "errors": {
         "dateRequired": "Wybierz oczekiwaną datę zwrotu.",
@@ -2800,7 +2816,6 @@
       "notePlaceholder": "Jak posiadacz zaakceptował? Na przykład ustnie na miejscu.",
       "noteRequired": "Wpisz notatkę wyjaśniającą, jak posiadacz zaakceptował.",
       "markAcceptedSubmit": "Oznacz jako zaakceptowane",
-      "markAcceptedSubmitting": "Zapisywanie...",
       "markAcceptedSuccess": "Wydanie oznaczono jako zaakceptowane",
       "markAcceptedFailed": "Nie udało się oznaczyć wydania jako zaakceptowanego."
     }
@@ -2933,8 +2948,6 @@
       "createTitle": "Utwórz licencję",
       "editTitle": "Edytuj licencję",
       "create": "Utwórz licencję",
-      "save": "Zapisz zmiany",
-      "saving": "Zapisywanie...",
       "name": "Nazwa licencji",
       "client": "Klient",
       "clientPlaceholder": "Wewnętrzna MSP (brak klienta)",

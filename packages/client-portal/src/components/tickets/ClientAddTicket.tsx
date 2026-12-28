@@ -574,10 +574,10 @@ export function ClientAddTicket({
       isOpen
       onClose={() => descriptionUploadSession.setShowDraftCancelDialog(false)}
       onConfirm={descriptionUploadSession.deleteTrackedDraftClipboardImages}
-      title={t('conversation.clipboardDraftCancelTitle', 'Pasted Images Detected')}
+      title={t('conversation.clipboardDraftCancelTitle', 'Pasted images detected')}
       message={t('quickAdd.clipboardDraftMessage', 'This quick-add description includes pasted images that have not been attached to a saved ticket yet. Continue editing, or delete the staged images and close?')}
-      confirmLabel={t('conversation.deleteUploadedImages', 'Delete Images')}
-      cancelLabel={t('quickAdd.continueEditing', 'Continue Editing')}
+      confirmLabel={t('conversation.deleteUploadedImages', 'Delete images')}
+      cancelLabel={t('quickAdd.continueEditing', 'Continue editing')}
       isConfirming={descriptionUploadSession.isDeletingDraftImages}
     />
     )}

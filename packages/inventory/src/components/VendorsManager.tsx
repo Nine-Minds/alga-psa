@@ -3,10 +3,12 @@
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { toast } from 'react-hot-toast';
@@ -155,7 +157,7 @@ export function VendorsManager({
     { title: t('vendors.columns.vendor', 'Vendor'), dataIndex: 'vendor_name' },
     { title: t('vendors.columns.contact', 'Contact'), dataIndex: 'contact_name', render: (v: any) => v || t('common.emptyValue', '—') },
     { title: t('vendors.columns.email', 'Email'), dataIndex: 'email', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('vendors.columns.paymentTerms', 'Payment Terms'), dataIndex: 'payment_terms', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('vendors.columns.paymentTerms', 'Payment terms'), dataIndex: 'payment_terms', render: (v: any) => v || t('common.emptyValue', '—') },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'is_active',
@@ -197,12 +199,14 @@ export function VendorsManager({
 
   return (
     <div className="p-6 space-y-4" id="vendors-page">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('vendors.title', 'Vendors')}</h1>
-        <Button id="vendors-add-button" onClick={openCreate}>
-          {t('vendors.addVendor', 'Add Vendor')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('vendors.title', 'Vendors')}
+        actions={
+          <Button id="vendors-add-button" onClick={openCreate}>
+            {t('vendors.addVendor', 'Add vendor')}
+          </Button>
+        }
+      />
 
       <DataTable id="vendors-table" data={vendors} columns={columns} onRowClick={openEdit} />
 
@@ -215,7 +219,7 @@ export function VendorsManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={editing ? t('vendors.editVendor', 'Edit Vendor') : t('vendors.addVendor', 'Add Vendor')}
+        title={editing ? t('vendors.editVendor', 'Edit vendor') : t('vendors.addVendor', 'Add vendor')}
         id="vendor-dialog"
       >
         <div className="space-y-4 p-1">
@@ -256,14 +260,14 @@ export function VendorsManager({
             value={form.account_number}
             onChange={(e) => setForm({ ...form, account_number: e.target.value })}
           />
-          <div className="flex justify-end gap-2 pt-2">
-            <Button id="vendor-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="vendor-save" onClick={save} disabled={saving}>
-              {saving ? t('common.saving', 'Saving…') : t('common.save', 'Save')}
-            </Button>
-          </div>
+          <FormActions
+            id="vendor"
+            mode={editing ? 'edit' : 'create'}
+            isSaving={saving}
+            onCancel={() => setDialogOpen(false)}
+            onSave={save}
+            className="pt-2"
+          />
         </div>
       </Dialog>
 

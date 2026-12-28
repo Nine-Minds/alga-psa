@@ -50,6 +50,7 @@ export async function retainCoManagedWorkflowTicketAuthority(trx: Knex.Transacti
     : field === 'assignment' ? ['assignment', 'assigned_to', 'assigned_team_id', 'ticket_resources']
     : field === 'status_id' ? ['status_id', 'status', 'statuses', 'is_closed', 'closed_at', 'closed_by', 'response_state']
     : field === 'contact_id' || field === 'contact_name_id' ? ['contact_id', 'contact_name_id', 'contact_name', 'requester', 'contact', 'contacts', 'contacts.contact_name_id']
+    : field === 'contact_group_id' ? ['contact_group_id', 'contact_group_name', 'client_portal_visibility_groups.name']
     : field === 'entered_at' || field === 'created_at' ? ['entered_at', 'created_at']
     : field === 'description' ? ['description', 'attributes.description']
     : field === 'comments' ? ['comments', 'conversation', 'note', 'markdown_content']

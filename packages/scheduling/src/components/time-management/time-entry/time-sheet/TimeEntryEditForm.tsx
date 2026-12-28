@@ -8,6 +8,7 @@ import { BillingAttributionInspector } from '@alga-psa/ui/components/BillingAttr
 import { formatISO, parseISO, setHours, setMinutes, setSeconds } from 'date-fns';
 import { IService } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -42,7 +43,7 @@ const SHEET_STATUS_FALLBACKS: Record<string, string> = {
   DRAFT: 'Draft',
   SUBMITTED: 'Submitted',
   APPROVED: 'Approved',
-  CHANGES_REQUESTED: 'Changes Requested',
+  CHANGES_REQUESTED: 'Changes requested',
 };
 
 const parseDateOnlyLocal = (value: string): Date => {
@@ -597,7 +598,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
               variant="destructive"
               disabled={!isEditable}
             >
-              {t('timeEntryForm.labels.deleteTimeEntry', { defaultValue: 'Delete Time Entry' })}
+              {t('timeEntryForm.labels.deleteTimeEntry', { defaultValue: 'Delete time entry' })}
             </Button>
           </div>
         </div>
@@ -797,7 +798,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-1.5">
           <label className="block text-sm font-medium text-gray-700">
-            {t('timeEntryForm.labels.startTime', { defaultValue: 'Start Time' })}
+            {t('timeEntryForm.labels.startTime', { defaultValue: 'Start time' })}
           </label>
           <TimePicker
             id={`${id}-start-time-${index}`}
@@ -813,7 +814,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
         </div>
         <div className="space-y-1.5">
           <label className="block text-sm font-medium text-gray-700">
-            {t('timeEntryForm.labels.endTime', { defaultValue: 'End Time' })}
+            {t('timeEntryForm.labels.endTime', { defaultValue: 'End time' })}
           </label>
           <TimePicker
             id={`${id}-end-time-${index}`}
@@ -896,20 +897,14 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       {/* Only show save button for multi-entry editing (when onSave is provided) */}
       {isEditable && onSave && (
         <div className="flex justify-end border-t border-gray-200 pt-4">
-          <div className="flex flex-col items-end gap-2">
-            <Button
-              id={`${id}-save-entry-${index}-btn`}
-              onClick={handleSave}
-              variant="default"
-              size="default"
-              className="w-32"
-              disabled={disableSave}
-            >
-              {isSaving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('common.actions.saveGeneric', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id={`${id}-entry-${index}`}
+            saveId={`${id}-save-entry-${index}-btn`}
+            mode={entry?.entry_id && !isNewEntry ? 'edit' : 'create'}
+            isSaving={isSaving}
+            saveDisabled={disableSave}
+            onSave={handleSave}
+          />
         </div>
       )}
     </div>

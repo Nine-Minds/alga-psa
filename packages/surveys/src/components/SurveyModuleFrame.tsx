@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useMemo } from 'react';
 import { BarChart3 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 
 type SurveyModuleFrameProps = {
   children: React.ReactNode;
@@ -38,23 +39,19 @@ export default function SurveyModuleFrame({ children }: SurveyModuleFrameProps) 
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col space-y-6 pb-12">
-      <header className="flex flex-col gap-4 rounded-xl bg-white p-6 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold text-gray-900">
-              {t('moduleFrame.title', { defaultValue: 'Customer Satisfaction Surveys' })}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {t('moduleFrame.description', {
-                defaultValue: 'Monitor response quality, analyse satisfaction trends, and follow up on feedback.',
-              })}
-            </p>
-          </div>
-          <div className="hidden items-center rounded-full bg-primary-50 px-4 py-2 text-primary-600 sm:flex">
-            <BarChart3 className="mr-2 h-4 w-4" />
-            {t('moduleFrame.badge', { defaultValue: 'Satisfaction Insights' })}
-          </div>
-        </div>
+      <div className="flex flex-col gap-4 rounded-xl bg-white p-6 shadow-sm">
+        <PageHeader
+          title={t('moduleFrame.title', { defaultValue: 'Customer satisfaction surveys' })}
+          subtitle={t('moduleFrame.description', {
+            defaultValue: 'Monitor response quality, analyse satisfaction trends, and follow up on feedback.',
+          })}
+          actions={
+            <div className="hidden items-center rounded-full bg-primary-50 px-4 py-2 text-primary-600 sm:flex">
+              <BarChart3 className="mr-2 h-4 w-4" />
+              {t('moduleFrame.badge', { defaultValue: 'Satisfaction insights' })}
+            </div>
+          }
+        />
 
         <nav className="flex flex-wrap items-center gap-2">
           {menuItems.map((item) => {
@@ -75,7 +72,7 @@ export default function SurveyModuleFrame({ children }: SurveyModuleFrameProps) 
             );
           })}
         </nav>
-      </header>
+      </div>
 
       <section>{children}</section>
     </div>

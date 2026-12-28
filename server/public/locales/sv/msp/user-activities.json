@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Uppdatera",
-      "print": "Skriv ut"
+      "print": "Skriv ut",
+      "loadingMore": "Läser in…",
+      "loadMoreSchedule": "Läs in fler schemalagda aktiviteter"
     },
     "viewSwitcher": {
       "flat": "Ogrupperad",
@@ -112,10 +114,7 @@
     "documentTitleEdit": "Redigera dokument",
     "documentTitleViewer": "Dokumentvisare",
     "actions": {
-      "edit": "Redigera",
-      "cancel": "Avbryt",
-      "save": "Spara",
-      "saving": "Sparar…"
+      "edit": "Redigera"
     },
     "menu": {
       "openMenu": "Öppna meny",
@@ -157,7 +156,8 @@
     "contact": "Kontakt",
     "linkedQuotes": "Länkade offerter",
     "openOpportunity": "Öppna affärsmöjlighet",
-    "opportunityNotFound": "Affärsmöjligheten hittades inte."
+    "opportunityNotFound": "Affärsmöjligheten hittades inte.",
+    "scheduleEntrySearchTruncated": "Kalenderresultaten är ofullständiga. Öppna kalendern för att hitta den här posten."
   },
   "groupedView": {
     "addGroup": "Lägg till grupp",

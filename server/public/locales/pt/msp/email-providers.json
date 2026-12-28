@@ -240,7 +240,6 @@
         "arcSealed": "O Alga verifica por conta própria os selos ARC da mensagem. Um gateway listado só é confiável quando o selo é verificado, o domínio de assinatura do selo é o authserv-id do gateway ou um domínio pai dele, e o gateway informa um SPF ou DKIM alinhado aprovado.",
         "mtaArcPass": "O Alga não verifica o selo ARC por conta própria. Ele depende de o servidor de e-mail receptor informar arc=pass. Um gateway listado só é confiável quando o domínio de assinatura do selo é o seu authserv-id ou um domínio pai dele, e ele informa um SPF ou DKIM alinhado aprovado."
       },
-      "save": "Salvar",
       "saved": "Configurações do gateway confiável salvas",
       "saveFailed": "Não foi possível salvar as configurações do gateway confiável"
     }
@@ -249,7 +248,6 @@
     "common": {
       "actions": {
         "cancel": "Cancelar",
-        "saving": "Salvando...",
         "updateProvider": "Provedor de atualização",
         "addProvider": "Adicionar provedor",
         "createProvider": "Criar provedor",
@@ -297,7 +295,7 @@
         "emailAddress": "Endereço de email"
       },
       "basic": {
-        "title": "Configuração Básica",
+        "title": "Configuração básica",
         "description": "Configurações básicas para seu provedor de email do Microsoft 365",
         "providerNameLabel": "Nome da configuração *",
         "providerNamePlaceholder": "por exemplo, caixa de correio de suporte (interna)",
@@ -339,7 +337,8 @@
         "pendingConsentEmpty": "Seu aplicativo da Microsoft está aguardando aprovação de um administrador do Microsoft 365. Depois de aprovado em Provedores, volte para entrar.",
         "pendingConsentHint": "Seu próprio aplicativo da Microsoft ainda aguarda aprovação de um administrador do Microsoft 365.",
         "ownAppPrompt": "Prefere entrar com seu próprio aplicativo da Microsoft?",
-        "ownAppSetupLink": "Configurá-lo em Provedores"
+        "ownAppSetupLink": "Configurá-lo em Provedores",
+        "loadFailed": "Falha ao carregar as opções de aplicativo da Microsoft"
       }
     },
     "gmail": {
@@ -365,7 +364,7 @@
         "gmailAddress": "Endereço do Gmail"
       },
       "basic": {
-        "title": "Configuração Básica",
+        "title": "Configuração básica",
         "description": "Configurações básicas do seu provedor de e-mail do Gmail",
         "providerNameLabel": "Nome da configuração *",
         "providerNamePlaceholder": "por exemplo, suporte ao Gmail (interno)",
@@ -615,7 +614,6 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saving": "Salvando...",
       "updateProvider": "Provedor de atualização",
       "createProvider": "Criar provedor"
     },
@@ -695,7 +693,6 @@
       "addProvider": "Adicionar provedor",
       "manageDefaults": "Gerenciar padrões",
       "refreshList": "Atualizar lista",
-      "cancel": "Cancelar",
       "completeSetupSuffix": "& Configuração completa",
       "settingUp": "Configurando a integração do Microsoft 365..."
     },
@@ -791,7 +788,7 @@
       "verificationRecheckScheduled": "Nova verificação de verificação agendada",
       "refreshStatusFailed": "Falha ao atualizar o status do domínio",
       "domainRemovalScheduled": "Remoção de domínio agendada",
-      "domainRemovalScheduledWithClear": "Remoção de domínio agendada e emissão de tickets Do endereço apagado",
+      "domainRemovalScheduledWithClear": "Remoção de domínio agendada e emissão de tickets do endereço apagado",
       "removeDomainFailed": "Falha ao remover o domínio",
       "testOutboundFailed": "Falha ao testar o e-mail de saída",
       "senderSettingsUpdated": "Identidades dos remetentes atualizadas."
@@ -814,7 +811,7 @@
       "smtpDescription": "Os e-mails são enviados através do seu próprio servidor SMTP.",
       "smtpLabel": "SMTP",
       "upgradeNotice": "Os domínios de e-mail gerenciados não estão disponíveis no seu plano atual. Atualize para usar a infraestrutura de saída gerenciada da Nine Minds com domínios personalizados.",
-      "domainsTitle": "Domínios Gerenciados",
+      "domainsTitle": "Domínios gerenciados",
       "domainsDescription": "Adicione um domínio personalizado e siga as instruções de DNS para verificar a propriedade.",
       "domainLabel": "Domínio",
       "domainPlaceholder": "exemplo.com",
@@ -840,7 +837,6 @@
           "verifyCert": "Verificar o certificado do servidor",
           "verifyCertHint": "Desative isto apenas para um relay confiável na sua própria rede que use um certificado autoassinado."
         },
-        "savingButton": "Salvando...",
         "saveButton": "Salvar configurações SMTP",
         "test": {
           "title": "Testar e-mail de saída",
@@ -875,7 +871,6 @@
         "warningTitle": "Atenção",
         "errorTitle": "Corrigir o endereço de origem",
         "clearButton": "Limpar do endereço",
-        "savingButton": "Salvando...",
         "saveButton": "Salvar do endereço"
       },
       "microsoft": {
@@ -1060,7 +1055,6 @@
       "onNoMatch": "Se nenhum cliente corresponder",
       "pattern": "Padrão (o grupo de captura 1 é o nome do cliente)",
       "regexPlaceholder": "Expressão regular",
-      "saving": "Salvando…",
       "startDelimiter": "Iniciar delimitador",
       "update": "Atualizar regra",
       "valuePlaceholder": "Valor",
@@ -1130,7 +1124,8 @@
       "to": "Para",
       "contactEmail": "e-mail do contato",
       "deviceName": "nome do dispositivo",
-      "ambiguous": "{{target}} corresponde a {{count}} clientes — não atribuído"
+      "ambiguous": "{{target}} corresponde a {{count}} clientes — não atribuído",
+      "subjectPlaceholder": "Alerta crítico (Acme Corp) - Detecção de EDR"
     }
   },
   "errors": {
@@ -1242,6 +1237,7 @@
     "reasons": {
       "unauthorized_thread_header_sender": "O remetente não está no ticket",
       "reply_outside_sender_audience": "Resposta fora do público da notificação",
+      "reply_to_named_conversation": "Resposta a uma conversa nomeada",
       "co_managed_token_refused": "Link de resposta de cogestão recusado",
       "co_managed_token_unserved": "Conversa de cogestão não aceita aqui",
       "co_managed_sender_unauthenticated": "Remetente de cogestão não verificado"

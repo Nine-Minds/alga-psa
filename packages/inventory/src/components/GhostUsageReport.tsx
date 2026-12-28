@@ -15,6 +15,7 @@ import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHe
 import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { toast } from 'react-hot-toast';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -457,20 +458,18 @@ export function GhostUsageReport({
   return (
     <div className={hosted ? 'space-y-5' : 'p-6 space-y-5'} id="ghost-usage-page">
       {hosted ? null : (
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('ghostUsage.title', 'Ghost Usage')}</h1>
-          <p className="text-sm text-gray-500">
-            {t('ghostUsage.subtitle', 'Closed hardware tickets with no recorded parts — work the shop may have eaten.')}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <PrintButton id="ghost-usage-print" variant="outline" disabled={!report || loading} />
-          <Button id="ghost-usage-refresh" variant="outline" onClick={refresh} disabled={loading}>
-            {loading ? t('common.refreshing', 'Refreshing…') : t('common.refresh', 'Refresh')}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={t('ghostUsage.title', 'Ghost usage')}
+        subtitle={t('ghostUsage.subtitle', 'Closed hardware tickets with no recorded parts — work the shop may have eaten.')}
+        actions={
+          <>
+            <PrintButton id="ghost-usage-print" variant="outline" disabled={!report || loading} />
+            <Button id="ghost-usage-refresh" variant="outline" onClick={refresh} disabled={loading}>
+              {loading ? t('common.refreshing', 'Refreshing…') : t('common.refresh', 'Refresh')}
+            </Button>
+          </>
+        }
+      />
       )}
 
       <div className="flex items-end gap-3 flex-wrap">
@@ -594,7 +593,7 @@ export function GhostUsageReport({
 
           <div className="app-print-root app-print-only" id="ghost-usage-print-region">
             <PrintableDetailHeader
-              title={t('ghostUsage.title', 'Ghost Usage')}
+              title={t('ghostUsage.title', 'Ghost usage')}
               subtitle={t('ghostUsage.subtitle', 'Closed hardware tickets with no recorded parts — work the shop may have eaten.')}
               fields={[
                 { label: t('common.from', 'From'), value: from || t('common.allTime', 'All time') },

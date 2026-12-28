@@ -214,7 +214,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
   // Define columns for the DataTable
   const columns = [
     {
-      title: t('columns.amountAvailable', { defaultValue: 'Amount Available' }),
+      title: t('columns.amountAvailable', { defaultValue: 'Amount available' }),
       dataIndex: 'remaining_amount',
       render: (value: number, record: ICreditTracking) =>
         money(protectedListing ? wholeMinorUnits(value) : value, record.currency_code || currencyCode)
@@ -266,7 +266,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
   return (
     <Card className="w-full max-w-lg">
       <CardHeader>
-        <CardTitle>{t('application.title', { defaultValue: 'Apply Credit' })}</CardTitle>
+        <CardTitle>{t('application.title', { defaultValue: 'Apply credit' })}</CardTitle>
         <CardDescription>
           {invoiceId
             ? t('application.applyToInvoice', { defaultValue: 'Apply available credits to this invoice' })
@@ -290,7 +290,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
           <div className="space-y-4">
             <div className="flex justify-between text-sm">
               <span className="font-medium">
-                {t('application.totalAvailableCredit', { defaultValue: 'Total Available Credit:' })}
+                {t('application.totalAvailableCredit', { defaultValue: 'Total available credit:' })}
               </span>
               <span>{money(spendableTotal ?? availableCredits.reduce((sum, credit) => sum + credit.remaining_amount, 0),
                 currencyCode || availableCredits[0]?.currency_code)}</span>
@@ -299,7 +299,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
             {invoiceAmount > 0 && (
               <div className="flex justify-between text-sm">
                 <span className="font-medium">
-                  {t('application.invoiceAmount', { defaultValue: 'Invoice Amount:' })}
+                  {t('application.invoiceAmount', { defaultValue: 'Invoice amount:' })}
                 </span>
                 <span>{money(invoiceAmount, currencyCode)}</span>
               </div>
@@ -307,7 +307,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
             
             <div className="space-y-2">
               <Label htmlFor="credit-select">
-                {t('application.selectCreditToApply', { defaultValue: 'Select Credit to Apply' })}
+                {t('application.selectCreditToApply', { defaultValue: 'Select credit to apply' })}
               </Label>
               <DataTable
                 id="credit-application-table"
@@ -324,7 +324,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
             
             <div className="space-y-2">
               <Label htmlFor="amount-input">
-                {t('application.amountToApply', { defaultValue: 'Amount to Apply' })}
+                {t('application.amountToApply', { defaultValue: 'Amount to apply' })}
               </Label>
               <Input
                 id="amount-input"
@@ -373,7 +373,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
         >
           {applying
             ? t('actions.applying', { defaultValue: 'Applying...' })
-            : t('actions.applyCredit', { defaultValue: 'Apply Credit' })}
+            : t('actions.applyCredit', { defaultValue: 'Apply credit' })}
         </Button>
       </CardFooter>
     </Card>

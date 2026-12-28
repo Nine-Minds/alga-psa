@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock(import('@alga-psa/billing/services/directCollectionState'), async (importOriginal) => ({
+  ...await importOriginal(),
+  hasGuardedActiveDirectCheckout: async () => false,
+}));
+
 const stripeCharge = vi.fn();
+const isAlgaPayFlagEnabled = vi.fn();
 const retrieveAttemptPaymentIntent = vi.fn();
 const recordAutoPaySuccess = vi.fn();
 const expireActiveLinksForInvoice = vi.fn();
@@ -12,9 +18,17 @@ const buildDurablePaymentUrl = vi.fn();
 const buildPortalInvoiceUrl = vi.fn();
 const currentPaymentMethod = { payment_method_id: 'pm-new', external_payment_method_id: 'stripe-pm-new', external_customer_id: 'cus-1' };
 
+vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', async (importOriginal) => ({
+  ...await importOriginal(),
+  isAlgaPayFlagEnabled: (...args: unknown[]) => isAlgaPayFlagEnabled(...args),
+}));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(),
   tenantDb: vi.fn((knex: any) => ({ table: (name: string) => knex.table(name) })),
+  algapayTables: (knex: any) => ({
+    invoiceDelegations: () => knex.table('algapay_invoice_delegations'),
+    billingProfileAuthorizations: () => knex.table('algapay_billing_profile_authorizations'),
+  }),
 }));
 vi.mock('../../../lib/payments/PaymentService', () => ({ PaymentService: { create: vi.fn(async () => ({ recordAutoPaySuccess, expireActiveLinksForInvoice, getOrCreatePaymentLink, getPaymentSettings })) } }));
 vi.mock('../../../lib/payments/StripePaymentProvider', () => ({ createStripePaymentProvider: vi.fn(() => ({ chargeSavedPaymentMethod: stripeCharge, retrieveAttemptPaymentIntent })) }));
@@ -27,6 +41,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn()
 
 import { getConnection } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import type { PaymentWebhookEvent } from '@alga-psa/types';
 import { AutopayService } from '../../../lib/payments/AutopayService';
 
 function makeKnex(updatedAt = new Date(), invoiceStatus = 'sent') {
@@ -65,6 +80,7 @@ function makeKnex(updatedAt = new Date(), invoiceStatus = 'sent') {
 describe('AutopayService single-attempt executor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    isAlgaPayFlagEnabled.mockResolvedValue(false);
     const { knex } = makeKnex();
     vi.mocked(getConnection).mockResolvedValue(knex);
     stripeCharge.mockResolvedValue({ status: 'succeeded', paymentIntentId: 'pi-1' });
@@ -94,6 +110,57 @@ describe('AutopayService single-attempt executor', () => {
     expect(recordAutoPaySuccess).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps a processing debit held after a replay and an inconclusive intent lookup', async () => {
+    isAlgaPayFlagEnabled.mockResolvedValue(true);
+    const { knex, attempt, updates } = makeKnex();
+    Object.assign(attempt, { payment_intent_id: 'pi-1' });
+    vi.mocked(getConnection).mockResolvedValue(knex);
+    const service = await AutopayService.create('tenant-1');
+
+    await expect(service.executeAttempt('attempt-1')).resolves.toMatchObject({ status: 'processing' });
+    await expect(service.reconcileAttempt('attempt-1', true)).resolves.toMatchObject({ status: 'unresolved' });
+    expect(retrieveAttemptPaymentIntent).toHaveBeenCalledWith('attempt-1', 'pi-1');
+    expect(stripeCharge).not.toHaveBeenCalled();
+    expect(updates).toHaveLength(0);
+  });
+
+  it('releases a processing debit only when the provider confirms the failed intent', async () => {
+    isAlgaPayFlagEnabled.mockResolvedValue(true);
+    const { knex, updates } = makeKnex();
+    vi.mocked(getConnection).mockResolvedValue(knex);
+    const service = await AutopayService.create('tenant-1');
+    const event: PaymentWebhookEvent = {
+      eventId: 'evt-failed', provider: 'stripe', eventType: 'payment_intent.payment_failed',
+      payload: {}, status: 'failed', autopayAttemptId: 'attempt-1', paymentIntentId: 'pi-1',
+    };
+    retrieveAttemptPaymentIntent.mockResolvedValueOnce({ status: 'succeeded', id: 'pi-1' });
+    await service.handleProviderEvent(event);
+    expect(updates).toHaveLength(0);
+
+    retrieveAttemptPaymentIntent.mockResolvedValueOnce({ status: 'requires_payment_method', id: 'pi-1' });
+    await service.handleProviderEvent(event);
+    expect(updates).toContainEqual(expect.objectContaining({
+      table: 'invoice_autopay_attempts', values: expect.objectContaining({ status: 'failed' }),
+    }));
+  });
+
+  it.each([true, false])('reconciles failed local posting with AlgaPay enabled=%s', async (enabled) => {
+    isAlgaPayFlagEnabled.mockResolvedValue(enabled);
+    const { knex, updates } = makeKnex();
+    vi.mocked(getConnection).mockResolvedValue(knex);
+    retrieveAttemptPaymentIntent.mockResolvedValue({ id: 'pi-1', status: 'succeeded', amount_received: 5000 });
+    recordAutoPaySuccess.mockResolvedValueOnce({ success: false, error: 'Posting unavailable' });
+    const service = await AutopayService.create('tenant-1');
+
+    if (enabled) {
+      await expect(service.reconcileAttempt('attempt-1')).rejects.toThrow('Posting unavailable');
+      expect(updates).toHaveLength(0);
+    }
+    await expect(service.reconcileAttempt('attempt-1')).resolves.toEqual({ status: 'succeeded' });
+    expect(updates).toMatchObject([{ values: { status: 'succeeded', payment_intent_id: 'pi-1' } }]);
+    expect(stripeCharge).not.toHaveBeenCalled();
+  });
+
   it('looks up an old processing attempt instead of issuing a new Stripe charge', async () => {
     const { knex } = makeKnex(new Date(Date.now() - 25 * 60 * 60 * 1000));
     vi.mocked(getConnection).mockResolvedValue(knex);
@@ -119,6 +186,8 @@ describe('AutopayService single-attempt executor', () => {
     expect(sendEmail).toHaveBeenCalledTimes(1);
     const email = sendEmail.mock.calls[0][0];
     expect(email.html).toContain('/pay/TOKEN');
+    // A payment link is for the payer alone: invoice copy recipients never get this notice.
+    expect(email).not.toHaveProperty('cc');
     expect(email.text).toContain('https://app.example.test/pay/TOKEN');
     expect(email.html + email.text).not.toContain('stripe.com');
   });
@@ -187,5 +256,33 @@ describe('AutopayService single-attempt executor', () => {
     await service.executeAttempt('attempt-1');
     expect(updates.find((u) => u.table === 'payment_methods')).toBeUndefined();
     expect(publishWorkflowEvent).toHaveBeenCalled();
+  });
+});
+
+describe('AutopayService profile overview', () => {
+  const overviewFor = async (user: Record<string, unknown> | undefined) => {
+    const rows: Record<string, any> = {
+      client_billing_profiles: { client_id: 'client-1' },
+      billing_profile_autopay: { is_enabled: true, authorized_by_user_id: 'user-1' },
+      users: user,
+    };
+    const table = (name: string) => {
+      const query: any = {
+        where: () => query,
+        orderBy: () => query,
+        select: async () => [],
+        limit: async () => [],
+        first: async () => rows[name],
+      };
+      return query;
+    };
+    vi.mocked(getConnection).mockResolvedValue({ table } as any);
+    const service = await AutopayService.create('tenant-1');
+    return (await service.getProfileOverview('profile-1')) as any;
+  };
+
+  it('leaves an authorizer without a name or record unnamed, so the screen can translate it', async () => {
+    expect((await overviewFor(undefined)).enrollment.authorized_by_display_name).toBeNull();
+    expect((await overviewFor({ email: 'ada@example.test' })).enrollment.authorized_by_display_name).toBe('ada@example.test');
   });
 });

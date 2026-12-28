@@ -328,7 +328,7 @@ export function ClientEquipmentPage() {
                 disabled={submitting || (deciding.decision === 'accepted' && signerName.trim().length === 0)}
               >
                 {submitting
-                  ? t('equipment.dialog.saving', 'Saving…')
+                  ? t('common:actions.saving')
                   : deciding.decision === 'accepted'
                     ? t('equipment.dialog.confirmAccept', 'Accept equipment')
                     : t('equipment.dialog.confirmDecline', 'Decline equipment')}

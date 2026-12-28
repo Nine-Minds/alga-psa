@@ -240,7 +240,6 @@
         "arcSealed": "Alga kontroleer self die boodskap se ARC-seëls. 'n Gelyste poort word slegs vertrou wanneer die seël geverifieer word, die seël se ondertekeningsdomein die poort se authserv-id of 'n ouerdomein daarvan is, en die poort 'n belynde SPF- of DKIM-slaag rapporteer.",
         "mtaArcPass": "Alga kontroleer nie self die ARC-seël nie. Dit steun daarop dat u ontvangende posbediener arc=pass rapporteer. 'n Gelyste poort word slegs vertrou wanneer die seël se ondertekeningsdomein sy authserv-id of 'n ouerdomein daarvan is, en dit 'n belynde SPF- of DKIM-slaag rapporteer."
       },
-      "save": "Stoor",
       "saved": "Instellings vir vertroude poort gestoor",
       "saveFailed": "Kon nie instellings vir vertroude poort stoor nie"
     }
@@ -249,7 +248,6 @@
     "common": {
       "actions": {
         "cancel": "Kanselleer",
-        "saving": "Word gestoor...",
         "updateProvider": "Werk verskaffer by",
         "addProvider": "Voeg verskaffer by",
         "createProvider": "Skep verskaffer",
@@ -331,7 +329,8 @@
         "pendingConsentEmpty": "U Microsoft-toepassing wag op goedkeuring deur ’n Microsoft 365-administrateur. Keer hierheen terug om aan te meld sodra die toepassing onder “Verskaffers” goedgekeur is.",
         "pendingConsentHint": "U eie Microsoft-toepassing wag nog op goedkeuring deur ’n Microsoft 365-administrateur.",
         "ownAppPrompt": "Wil u eerder met u eie Microsoft-toepassing aanmeld?",
-        "ownAppSetupLink": "Stel dit onder “Verskaffers” op"
+        "ownAppSetupLink": "Stel dit onder “Verskaffers” op",
+        "loadFailed": "Die Microsoft-toepassingsopsies kon nie gelaai word nie."
       },
       "advanced": {
         "title": "Gevorderde instellings",
@@ -615,7 +614,6 @@
     },
     "actions": {
       "cancel": "Kanselleer",
-      "saving": "Word gestoor...",
       "updateProvider": "Werk verskaffer by",
       "createProvider": "Skep verskaffer"
     },
@@ -695,7 +693,6 @@
       "addProvider": "Voeg verskaffer by",
       "manageDefaults": "Bestuur verstekinstellings",
       "refreshList": "Verfris lys",
-      "cancel": "Kanselleer",
       "completeSetupSuffix": "en voltooi opstelling",
       "settingUp": "Integrasie met Microsoft 365 word opgestel..."
     },
@@ -841,7 +838,6 @@
           "verifyCert": "Verifieer bedienersertifikaat",
           "verifyCertHint": "Deaktiveer dit slegs vir ’n vertroude herleibediener op u eie netwerk wat ’n selfondertekende sertifikaat gebruik."
         },
-        "savingButton": "Word gestoor...",
         "saveButton": "Stoor SMTP-instellings",
         "test": {
           "title": "Toets uitgaande e-pos",
@@ -875,7 +871,6 @@
         "warningTitle": "Let wel",
         "errorTitle": "Stel die afstuuradres reg",
         "clearButton": "Vee afstuuradres uit",
-        "savingButton": "Word gestoor...",
         "saveButton": "Stoor afstuuradres"
       },
       "microsoft": {
@@ -1060,7 +1055,6 @@
       "onNoMatch": "As geen kliënt ooreenstem nie",
       "pattern": "Patroon (vasleggingsgroep 1 bevat die kliëntnaam)",
       "regexPlaceholder": "Regulêre uitdrukking",
-      "saving": "Word gestoor…",
       "startDelimiter": "Beginskeidingsteken",
       "update": "Werk reël by",
       "valuePlaceholder": "Waarde",
@@ -1130,7 +1124,8 @@
       "to": "Aan",
       "contactEmail": "kontakpersoon se e-posadres",
       "deviceName": "toestelnaam",
-      "ambiguous": "Die soektog volgens {{target}} het {{count}} kliënte opgelewer. Geen kliënt is toegewys nie."
+      "ambiguous": "Die soektog volgens {{target}} het {{count}} kliënte opgelewer. Geen kliënt is toegewys nie.",
+      "subjectPlaceholder": "Kritieke waarskuwing (Acme Corp) - EDR-opsporing"
     }
   },
   "errors": {
@@ -1242,6 +1237,7 @@
     "reasons": {
       "unauthorized_thread_header_sender": "Die afsender mag nie op hierdie ondersteuningskaartjie antwoord nie.",
       "reply_outside_sender_audience": "Die antwoord kom van iemand wat nie onder die ontvangers van die kennisgewing was nie.",
+      "reply_to_named_conversation": "Antwoord op 'n benoemde gesprek",
       "co_managed_token_refused": "Gesamentlike bestuur – antwoordskakel geweier",
       "co_managed_token_unserved": "Gesamentlike bestuur – gesprek word nie hier aanvaar nie",
       "co_managed_sender_unauthenticated": "Gesamentlike bestuur – afsender nie geverifieer nie"

@@ -38,7 +38,10 @@ import {
   scheduleRecurringUnitPricingRevision,
 } from '@alga-psa/billing/actions/contractLineUnitPricingActions';
 import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
-import { setUsageMeasurementMode } from '@alga-psa/billing/actions/contractLineSemanticsActions';
+import { getNextContractServiceBoundary, setUsageMeasurementMode } from '@alga-psa/billing/actions/contractLineSemanticsActions';
+import { deleteDraftInvoice } from '@alga-psa/billing/actions/invoiceModification';
+import { ContractLineServiceConfigurationService } from '@alga-psa/billing/services/contractLineServiceConfigurationService';
+import { rejectBilledSeatBoundary, scheduleRecurringUnitRevisionInTransaction } from '@alga-psa/billing/lib/billing/seatRevisions';
 import { v4 as uuidv4 } from 'uuid';
 import { TextEncoder as NodeTextEncoder } from 'util';
 import { TestContext } from '../../../../../test-utils/testContext';
@@ -1714,6 +1717,299 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         effective_period_start: '2023-02-01'
       });
       expect('actionError' in (nextBoundary as object)).toBe(false);
+    });
+
+    describe('periods released by deleting their draft invoice', () => {
+      const seatPeriod = (contractLineId: string, start: string) => context.db('recurring_service_periods')
+        .where({ tenant: context.tenantId, obligation_id: contractLineId, service_period_start: start })
+        .whereNotIn('lifecycle_state', ['superseded', 'archived'])
+        .first();
+
+      async function generateThenDeleteDraft(contractLineId: string, billingCycleId: string, periodStart: string) {
+        const draft = unwrapInvoiceResult(await generateInvoiceForCycle(billingCycleId));
+        expect(await seatPeriod(contractLineId, periodStart)).toMatchObject({ lifecycle_state: 'billed', invoice_id: draft.invoice_id });
+        expect(await deleteDraftInvoice(draft.invoice_id)).toEqual({ success: true });
+        expect(await seatPeriod(contractLineId, periodStart)).toMatchObject({ lifecycle_state: 'locked', invoice_id: null });
+        return draft;
+      }
+
+      const scheduleStandard = (
+        setup: Awaited<ReturnType<typeof setupSeatLine>>,
+        change: Partial<Parameters<typeof scheduleRecurringUnitPricingRevision>[0]>,
+      ) => scheduleRecurringUnitPricingRevision({
+        contract_line_id: setup.contractLineId,
+        service_id: setup.standard.serviceId,
+        config_id: setup.standard.configId,
+        quantity: 10,
+        unit_rate_cents: 10000,
+        price_policy: 'override',
+        effective_period_start: '2023-01-01',
+        ...change,
+      });
+
+      const readStandard = (setup: Awaited<ReturnType<typeof setupSeatLine>>, periodStart: string) =>
+        getEffectiveRecurringUnitPricing({
+          contract_line_id: setup.contractLineId,
+          service_id: setup.standard.serviceId,
+          config_id: setup.standard.configId,
+          service_period_start: periodStart,
+        });
+
+      it.each([
+        ['quantity', { quantity: 12 }, 209000],
+        ['price', { unit_rate_cents: 11000 }, 199000],
+      ] as const)('regenerates the same period with a corrected %s', async (_kind, change, expectedSubtotal) => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        const draft = await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+        expect(draft.subtotal).toBe(189000);
+
+        expect(await scheduleStandard(setup, change)).toHaveProperty('revision_id');
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(expectedSubtotal);
+
+        // Back on an invoice, the period is protected again.
+        expect(await scheduleStandard(setup, { quantity: 15, expected_version: 1 })).toHaveProperty('actionError');
+      });
+
+      it('accepts a mid-period quantity change inside the released period', async () => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+
+        expect(await scheduleStandard(setup, {
+          quantity: 12,
+          allow_mid_period: true,
+          mid_period_effective_date: '2023-01-16',
+          effective_period_start: '2023-02-01',
+        })).toHaveProperty('revision_id');
+        // 2 × $100 × 16/31 on top of the January standing amount.
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(189000 + 10323);
+      });
+
+      it.each([
+        ['correcting the mid-period quantity', { quantity: 13, allow_mid_period: true, mid_period_effective_date: '2023-01-16' }, 'pending', 15484],
+        ['returning to a boundary-only change', { quantity: 13 }, 'cancelled', 0],
+      ] as const)('frees a mid-period change settled on the deleted draft: %s', async (_name, change, status, trueUp) => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        expect(await scheduleStandard(setup, {
+          quantity: 12, allow_mid_period: true, mid_period_effective_date: '2023-01-16', effective_period_start: '2023-02-01',
+        })).toHaveProperty('revision_id');
+        const draft = await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+        expect(draft.subtotal).toBe(189000 + 10323);
+
+        expect(await scheduleStandard(setup, {
+          ...change, effective_period_start: '2023-02-01', expected_version: 1,
+        })).toMatchObject({ quantity: 13, version: 2 });
+        const adjustments = await context.db('contract_recurring_unit_adjustments')
+          .where({ tenant: context.tenantId, contract_line_id: setup.contractLineId });
+        expect(adjustments).toHaveLength(1);
+        expect(adjustments[0]).toMatchObject({ status, settled_invoice_id: null, settled_charge_id: null, settled_at: null });
+
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(189000 + trueUp);
+      });
+
+      it.each([
+        ['the starting quantity', { quantity: 11, effective_period_start: '2023-01-01', expected_version: null }, 199000 + 5162],
+        ['the starting quantity to the mid-period quantity', { quantity: 12, effective_period_start: '2023-01-01', expected_version: null }, 209000],
+        ['the starting price', { quantity: 10, unit_rate_cents: 11000, effective_period_start: '2023-01-01', expected_version: null }, 199000 + 11355],
+        ['the mid-period quantity', {
+          quantity: 13, allow_mid_period: true, mid_period_effective_date: '2023-01-16',
+          effective_period_start: '2023-02-01', expected_version: 1,
+        }, 189000 + 15484],
+      ] as const)('previews the invoice that generation will create after correcting %s', async (_name, change, expectedAfter) => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        expect(await scheduleStandard(setup, {
+          quantity: 12, allow_mid_period: true, mid_period_effective_date: '2023-01-16', effective_period_start: '2023-02-01',
+        })).toHaveProperty('revision_id');
+        const draft = await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+
+        const impact = await previewRecurringRevisionInvoiceImpact({
+          contract_line_id: setup.contractLineId, service_id: setup.standard.serviceId, config_id: setup.standard.configId,
+          unit_rate_cents: 10000, price_policy: 'override', ...change,
+        });
+        if (!impact.success) throw new Error(impact.error);
+        expect(impact.before.subtotal).toBe(draft.subtotal);
+        expect(impact.after.subtotal).toBe(expectedAfter);
+
+        expect(await scheduleStandard(setup, change)).toHaveProperty('revision_id');
+        const preview = await previewInvoice(setup.billingCycleId);
+        expect(preview.success && preview.data.subtotal).toBe(expectedAfter);
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(expectedAfter);
+      });
+
+      it('keeps the mid-period quantity through repeated corrections of the starting quantity', async () => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        expect(await scheduleStandard(setup, {
+          quantity: 12, allow_mid_period: true, mid_period_effective_date: '2023-01-16', effective_period_start: '2023-02-01',
+        })).toHaveProperty('revision_id');
+        await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+
+        const trueUp = async () => {
+          const rows = await context.db('contract_recurring_unit_adjustments')
+            .where({ tenant: context.tenantId, contract_line_id: setup.contractLineId });
+          expect(rows).toHaveLength(1);
+          return [rows[0].status, rows[0].previous_quantity, rows[0].new_quantity, Number(rows[0].amount_cents)];
+        };
+        // 12 from 16 January is what was entered; only the start moves.
+        expect(await scheduleStandard(setup, { quantity: 12 })).toHaveProperty('revision_id');
+        expect(await trueUp()).toEqual(['cancelled', 12, 12, 0]);
+        expect(await scheduleStandard(setup, { quantity: 14, expected_version: 1 })).toHaveProperty('revision_id');
+        expect(await trueUp()).toEqual(['pending', 14, 12, -10323]);
+        expect(await scheduleStandard(setup, { quantity: 9, expected_version: 2 })).toHaveProperty('revision_id');
+        expect(await trueUp()).toEqual(['pending', 9, 12, 15484]);
+
+        // A cancelled mid-period change stays cancelled when the start moves.
+        expect(await scheduleStandard(setup, {
+          quantity: 12, effective_period_start: '2023-02-01', expected_version: 1,
+        })).toHaveProperty('revision_id');
+        expect(await scheduleStandard(setup, { quantity: 8, expected_version: 3 })).toHaveProperty('revision_id');
+        expect((await trueUp())[0]).toBe('cancelled');
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(169000);
+      });
+
+      it('reprices dated segments, including a return to the old starting quantity', async () => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        expect(await context.db.transaction((trx) => scheduleRecurringUnitRevisionInTransaction({
+          trx, tenant: context.tenantId, userId: null,
+          contractLineId: setup.contractLineId, serviceId: setup.standard.serviceId, configId: setup.standard.configId,
+          kind: 'service', quantity: 10, pricePolicy: 'override', unitRateCents: 10000,
+          effectivePeriodStart: '2023-02-01', allowMidPeriod: true, expectedVersion: null,
+          midPeriodSegments: [
+            { segmentStart: '2023-01-01', segmentEnd: '2023-01-11', quantity: 10 },
+            { segmentStart: '2023-01-11', segmentEnd: '2023-01-21', quantity: 12 },
+            { segmentStart: '2023-01-21', segmentEnd: '2023-02-01', quantity: 10 },
+          ],
+        }))).toMatchObject({ ok: true });
+        const draft = await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+        expect(draft.subtotal).toBe(189000 + 6452);
+
+        // 11 for the month, +1 for 10/31 days, then -1 for 11/31 days.
+        expect(await scheduleStandard(setup, { quantity: 11 })).toHaveProperty('revision_id');
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(199000 + 3226 - 3549);
+      });
+
+      it.each([
+        ['the scheduler', (setup: Awaited<ReturnType<typeof setupSeatLine>>) =>
+          scheduleStandard(setup, { quantity: 11, effective_period_start: '2023-02-01' })],
+        ['the configuration service', (setup: Awaited<ReturnType<typeof setupSeatLine>>) =>
+          new ContractLineServiceConfigurationService(context.db, context.tenantId).updateConfiguration(
+            setup.standard.configId, { quantity: 11 }, { effective_period_start: '2023-02-01' } as any,
+          )],
+      ] as const)('reprices a later true-up already on an editable draft through %s', async (_name, correctFebruary) => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        await setupInvoiceCycle(2023, 3, 1);
+        expect(await scheduleStandard(setup, {
+          quantity: 12, allow_mid_period: true, mid_period_effective_date: '2023-02-15', effective_period_start: '2023-03-01',
+        })).toHaveProperty('revision_id');
+        // The January draft is the earliest eligible invoice, so it carries the February true-up.
+        const draft = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(draft.subtotal).toBe(189000 + 10000);
+
+        const result = await correctFebruary(setup);
+        expect(result).not.toHaveProperty('actionError');
+        const updated = await context.db('invoices').where({ tenant: context.tenantId, invoice_id: draft.invoice_id }).first();
+        expect(Number(updated.subtotal)).toBe(189000 + 5000);
+      });
+
+      it('frees dated segments settled on the deleted draft', async () => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        const scheduleSegments = (middle: number, last: number, expectedVersion: number | null) =>
+          context.db.transaction((trx) => scheduleRecurringUnitRevisionInTransaction({
+            trx, tenant: context.tenantId, userId: null,
+            contractLineId: setup.contractLineId, serviceId: setup.standard.serviceId, configId: setup.standard.configId,
+            kind: 'service', quantity: last, pricePolicy: 'override', unitRateCents: 10000,
+            effectivePeriodStart: '2023-02-01', allowMidPeriod: true, expectedVersion,
+            midPeriodSegments: [
+              { segmentStart: '2023-01-01', segmentEnd: '2023-01-11', quantity: 10 },
+              { segmentStart: '2023-01-11', segmentEnd: '2023-01-21', quantity: middle },
+              { segmentStart: '2023-01-21', segmentEnd: '2023-02-01', quantity: last },
+            ],
+          }));
+        expect(await scheduleSegments(12, 14, null)).toMatchObject({ ok: true });
+        // 2 × $100 × 10/31 and 4 × $100 × 11/31, rounded up.
+        const draft = await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+        expect(draft.subtotal).toBe(189000 + 6452 + 14194);
+
+        // One segment is corrected in place, the other is no longer needed.
+        expect(await scheduleSegments(13, 10, 1)).toMatchObject({ ok: true, settledInvoiceId: null, settledInvoiceIds: [] });
+        const segments = await context.db('contract_recurring_unit_adjustment_segments')
+          .where({ tenant: context.tenantId, contract_line_id: setup.contractLineId })
+          .orderBy('mid_period_effective_date');
+        expect(segments.map((row) => [row.status, row.settled_invoice_id])).toEqual([['pending', null], ['cancelled', null]]);
+
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(189000 + 9678);
+      });
+
+      it('does not block an earlier period that was never invoiced', async () => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        const marchCycle = await setupInvoiceCycle(2023, 3, 1);
+        await generateThenDeleteDraft(setup.contractLineId, marchCycle, '2023-02-01');
+
+        expect(await scheduleStandard(setup, { quantity: 12 })).toHaveProperty('revision_id');
+      });
+
+      it('suggests the first open period after the last invoiced one', async () => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        const january = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        unwrapInvoiceResult(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 3, 1)));
+        expect(await deleteDraftInvoice(january.invoice_id)).toEqual({ success: true });
+
+        // January is open but sits before the invoiced February.
+        expect(await scheduleStandard(setup, { quantity: 12 })).toHaveProperty('actionError');
+        const suggested = await getNextContractServiceBoundary(setup.contractLineId);
+        expect(suggested).toBe('2023-03-01');
+        expect(await scheduleStandard(setup, { quantity: 12, effective_period_start: '2023-03-01' })).toHaveProperty('revision_id');
+      });
+
+      it('reports protection from the current covering period, ignoring superseded copies', async () => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        const draft = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        const { record_id: _recordId, ...billed } = await seatPeriod(setup.contractLineId, '2023-01-01');
+        await context.db('recurring_service_periods').insert({
+          ...billed,
+          revision: Number(billed.revision) + 1,
+          lifecycle_state: 'superseded',
+          service_period_end: '2023-04-01',
+          invoice_id: null,
+          invoice_charge_id: null,
+          invoice_charge_detail_id: null,
+          invoice_linked_at: null,
+        });
+
+        expect(await readStandard(setup, '2023-01-01')).toMatchObject({
+          periodProtected: true, protectedLifecycle: 'billed', coveredEnd: '2023-02-01',
+        });
+        expect(await deleteDraftInvoice(draft.invoice_id)).toEqual({ success: true });
+        expect(await readStandard(setup, '2023-01-01')).toMatchObject({
+          periodProtected: false, coveredEnd: '2023-02-01',
+        });
+      });
+
+      it.each([
+        ['billed', true],
+        ['locked', false],
+      ] as const)('boundary guard for an unlinked %s period refuses: %s', async (lifecycleState, refused) => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        // No invoice charge details here, so only the lifecycle rule can refuse.
+        const updated = await context.db('recurring_service_periods')
+          .where({ tenant: context.tenantId, obligation_id: setup.contractLineId, service_period_start: '2023-01-01' })
+          .update({ lifecycle_state: lifecycleState });
+        expect(updated).toBe(1);
+
+        for (const clientContractId of [undefined, setup.clientContractId]) {
+          const result = await context.db.transaction((trx) => rejectBilledSeatBoundary({
+            trx, tenant: context.tenantId, contractLineId: setup.contractLineId,
+            effectivePeriodStart: '2023-01-01', clientContractId,
+          }));
+          if (refused) expect(result).toContain('already-billed');
+          else expect(result).toBeNull();
+        }
+      });
     });
 
     it('zero agreed quantity bills zero, never a fallback to one', async () => {

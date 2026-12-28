@@ -33,7 +33,7 @@ export interface EntraManagedTenantRef {
   clientPortalEntraProvisioningModeOverride?: 'inherit' | 'disabled' | 'built_in' | 'workflow_managed';
   clientPortalEntraProvisioningMode?: 'disabled' | 'built_in' | 'workflow_managed';
   clientPortalEntitlementGroupId?: string | null;
-  clientPortalEntitlementMembershipMode?: 'transitive';
+  clientPortalEntitlementMembershipMode?: 'direct' | 'transitive';
   clientPortalDefaultRoleNameOverride?: string | null;
   clientPortalDefaultRoleName?: string | null;
   clientPortalWorkflowTarget?: string | null;
@@ -178,6 +178,8 @@ export interface SyncTenantUsersActivityInput {
   mapping: EntraManagedTenantRef;
   /** A preflight: classify every identity, write nothing. Defaults to false. */
   dryRun?: boolean;
+  /** Optional override for snapshot freshness age window (defaults to DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS). */
+  maxSnapshotAgeMs?: number | null;
 }
 
 export interface SyncManagedDirectoryActivityInput {
@@ -194,6 +196,8 @@ export interface SyncManagedDirectoryActivityInput {
   targetClientId?: string;
   /** A preflight: classify every identity, write nothing. Defaults to false. */
   dryRun?: boolean;
+  /** Optional override for snapshot freshness age window (defaults to DEFAULT_ENTRA_MAX_SNAPSHOT_AGE_MS). */
+  maxSnapshotAgeMs?: number | null;
 }
 
 export interface SyncManagedDirectoryActivityOutput {

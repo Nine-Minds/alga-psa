@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Guardar configuración",
-      "saving": "Guardando...",
       "reset": "Restablecer",
       "refresh": "Actualizar",
       "close": "Cerrar",
@@ -170,7 +168,8 @@
         "label": "Buzón de envío",
         "placeholder": "Seleccione un buzón de Microsoft 365 conectado",
         "none": "Primero agregue y autorice un proveedor de Microsoft 365 en la pestaña Correo entrante.",
-        "help": "Los mensajes se envían como este buzón mediante Microsoft Graph y se guardan en Elementos enviados. Vuelva a conectar los buzones existentes para conceder Mail.Send."
+        "help": "Los mensajes se envían como este buzón mediante Microsoft Graph y se guardan en Elementos enviados. Vuelva a conectar los buzones existentes para conceder Mail.Send.",
+        "loadFailed": "No se pudieron cargar los buzones de Microsoft 365"
       }
     },
     "domains": {
@@ -273,6 +272,11 @@
         "saveFailed": "No se pudo añadir el remitente. Compruebe la dirección e inténtelo de nuevo.",
         "duplicateRoute": "Esta ruta de remitente ya existe.",
         "saveRoutingFailed": "No se pudo guardar la ruta del remitente. Inténtelo de nuevo."
+      },
+      "status": {
+        "unverified": "Sin verificar",
+        "verified": "Verificado",
+        "failed": "Fallido"
       }
     }
   },
@@ -379,7 +383,8 @@
       "clientPortfolio": "registros del portafolio de clientes del principal",
       "selectedClients": "registros en los ámbitos de cliente seleccionados",
       "sameTeam": "registros propiedad del mismo equipo",
-      "selectedBoards": "registros en los tableros seleccionados"
+      "selectedBoards": "registros en los tableros seleccionados",
+      "sameVisibilityGroup": "registros de contactos que comparten un grupo de contactos con quien consulta"
     },
     "constraintSummaries": {
       "notSelfApprover": "bloquea la autoaprobación",
@@ -398,7 +403,6 @@
       "description": "La gestión avanzada de paquetes de autorización está disponible en el nivel Pro. Actualice para gestionar paquetes de restricción reutilizables."
     },
     "hero": {
-      "badge": "Espacio de trabajo Pro",
       "title": "Paquetes de autorización",
       "subtitle": "Gestione la restricción de acceso Pro con revisiones en borrador, asignaciones acotadas y simulación segura desde un único centro de control.",
       "newBundle": "Nuevo paquete",
@@ -424,7 +428,6 @@
       }
     },
     "library": {
-      "eyebrow": "Biblioteca",
       "title": "Biblioteca de paquetes de autorización",
       "description": "Explore el estado de los paquetes, gestione cambios de ciclo de vida y abra un espacio de trabajo enfocado para un paquete a la vez.",
       "searchPlaceholder": "Buscar paquetes por nombre o descripción",
@@ -561,8 +564,7 @@
       "groupEmpty": "No hay asignaciones de {{target}}.",
       "statusActions": {
         "disable": "Deshabilitar",
-        "enable": "Habilitar",
-        "saving": "Guardando..."
+        "enable": "Habilitar"
       },
       "statusLabels": {
         "active": "activa",
@@ -644,6 +646,7 @@
         "unsupportedAction": "El simulador admite comprobaciones de Leer, Crear, Actualizar, Eliminar y Aprobar. Elija una de esas acciones e inténtelo de nuevo.",
         "unsupportedResource": "Este tipo de registro aún no está disponible en el simulador. Elija un tipo de registro compatible y vuelva a intentarlo.",
         "clientTicketNotSupported": "Las comprobaciones de tickets para usuarios cliente aún no están disponibles en el simulador porque la visibilidad del tablero de tickets no está incluida. Pruebe con un usuario interno o verifique el acceso de tickets de cliente en la aplicación.",
+        "serviceRequestNotSupported": "Las comprobaciones de solicitudes de servicio aún no están disponibles en el simulador porque no se tienen en cuenta los grupos de contactos ni las líneas jerárquicas. Verifique el acceso en el portal del cliente.",
         "syntheticRecordRequired": "Este tipo de registro no tiene registros almacenados para elegir. Use un escenario de registro sintético e inténtelo de nuevo."
       },
       "saveBaseline": "No se pudo cambiar si el paquete es cerrado."
@@ -659,7 +662,8 @@
       "client": "Clientes",
       "contact": "Contactos",
       "interaction": "Interacciones",
-      "schedule_entry": "Entradas de agenda"
+      "schedule_entry": "Entradas de agenda",
+      "service_request_submission": "Solicitudes de servicio"
     },
     "actions": {
       "read": "Leer",
@@ -676,7 +680,6 @@
       "empty": "Sin clientes. A un usuario con la cartera vacía se le deniega todo lo que cubre una regla de cartera de clientes.",
       "removeClient": "Quitar {{client}}",
       "save": "Guardar cartera",
-      "saving": "Guardando...",
       "saved": "Cartera de clientes guardada.",
       "errors": {
         "load": "No se pudo cargar la cartera de clientes.",
@@ -700,7 +703,7 @@
       "endDate": "Fecha de fin",
       "status": "Estado",
       "recipient": "Destinatario",
-      "recipientPlaceholder": "Buscar Email…",
+      "recipientPlaceholder": "Buscar email…",
       "ticket": "Ticket",
       "ticketPlaceholder": "Ticket #…",
       "statusOptions": {
@@ -858,7 +861,8 @@
           "pass": "Correcto",
           "warn": "Advertencia",
           "fail": "Fallo",
-          "skip": "Omitido"
+          "skip": "Omitido",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Edición, nivel y disponibilidad del acceso",
@@ -936,8 +940,9 @@
             "other": "Otro"
           },
           "details": {
-            "completed": "Completado",
-            "latestSyncFailure": "Último error de sincronización"
+            "latestSyncFailure": "Último error de sincronización",
+            "completeYes": "Completado: sí",
+            "completeNo": "Completado: no"
           },
           "columns": {
             "client": "Cliente",
@@ -948,7 +953,8 @@
             "details": "Detalles"
           },
           "complete": "Completado",
-          "partial": "Parcial"
+          "partial": "Parcial",
+          "partialRun": "(parcial)"
         },
         "remedies": {
           "connectEntra": "Conecte Microsoft Entra desde Configuración > Integraciones > Entra.",
@@ -1002,6 +1008,11 @@
           "schedulePaused": "La sincronización automática está habilitada, pero la programación de Temporal está pausada; no se iniciarán ejecuciones.",
           "temporalWorkerUnknown": "Temporal es accesible, pero no hay datos de los procesos que consultan la cola; no se pudo confirmar su disponibilidad.",
           "managedTenantConsentMissing": "Microsoft aceptó el inicio de sesión, pero denegó la lista de inquilinos administrados. Un administrador global debe conceder consentimiento para los permisos solicitados."
+        },
+        "connectionStatuses": {
+          "connected": "Conectado",
+          "disconnected": "Desconectado",
+          "validation_failed": "Error de validación"
         }
       }
     }

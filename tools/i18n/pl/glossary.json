@@ -2216,6 +2216,9 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "AlgaPay",
+      "Teams app ID URI",
+      "Teams application ID URI",
       "true",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
@@ -2344,7 +2347,7 @@
       "Teams Phone",
       "Test",
       "token",
-      "Try/Catch",
+      "Try/catch",
       "TTL:",
       "URL",
       "UUID",
@@ -2382,11 +2385,19 @@
       "{{devices}}; {{contacts}}.",
       "Segment",
       "Action1",
+      "Salesbuildr",
       "Region",
       "Region: {{region}}",
       "{{kilobytes}} KB",
       "SHA-256",
-      "Format"
+      "Format",
+      "SKU: {{sku}}",
+      "Link",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "Agenda",
+      "Afrikaans"
     ],
     "caseInsensitive": [
       "api",

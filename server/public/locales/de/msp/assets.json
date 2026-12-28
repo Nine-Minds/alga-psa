@@ -13,8 +13,6 @@
       "refresh": "Aktualisieren",
       "remove": "Entfernen",
       "retry": "Wiederholen",
-      "save": "Speichern",
-      "saving": "Speichern...",
       "search": "Suchen",
       "select": "Auswählen",
       "update": "Aktualisieren",
@@ -117,8 +115,8 @@
     "description": "Asset-Dashboard-Wrapper der obersten Ebene, der das Client-Asset-Erlebnis wiedergibt"
   },
   "assetDashboardClient": {
-    "title": "Asset Dashboard-Client",
-    "description": "Hauptseite der Asset-Liste mit Filtern, Tabellen- und Rasteransichten, Massenaktionen und Schubladenabläufen",
+    "title": "Asset-Arbeitsbereich",
+    "description": "Arbeiten Sie auch bei großen Beständen effizient – mit Filtern, gespeicherten Ansichten und Massenaktionen.",
     "reflection": {
       "label": "Asset-Dashboard"
     },
@@ -255,13 +253,6 @@
       "client": "Kunde: {{value}}",
       "agent": "Agent: {{value}}",
       "sourceId": "Quell-ID: {{value}}"
-    },
-    "types": {
-      "workstation": "Arbeitsplatz",
-      "server": "Server",
-      "network_device": "Netzwerkgerät",
-      "mobile_device": "Mobilgerät",
-      "printer": "Drucker"
     },
     "columns": {
       "select": "wählen",
@@ -692,7 +683,6 @@
     "actions": {
       "viewClient": "Kunden ansehen",
       "manageClientLocations": "Kundenstandorte verwalten",
-      "saveChanges": "Änderungen speichern",
       "createVendor": "Lieferant anlegen",
       "clearHolder": "Halter entfernen"
     },
@@ -934,7 +924,6 @@
       "addTitle": "Fernzugriffslink hinzufügen",
       "editTitle": "Fernzugriffslink bearbeiten",
       "cancel": "Abbrechen",
-      "save": "Speichern",
       "label": "Schaltflächenbeschriftung",
       "template": "URL-Vorlage",
       "ninjaExample": "Beispiel für das NinjaOne-Geräte-Dashboard: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Ersetzen Sie app im Host durch Ihre NinjaOne-Region: app, eu, ca, oc oder us2.",
@@ -1035,13 +1024,6 @@
       "assetTag": "Asset-Tag",
       "type": "Typ",
       "status": "Status"
-    },
-    "assetTypes": {
-      "workstation": "Arbeitsplatz",
-      "server": "Server",
-      "network_device": "Netzwerkgerät",
-      "mobile_device": "Mobilgerät",
-      "printer": "Drucker"
     },
     "relationshipTypes": {
       "affected": "Betroffen",
@@ -1297,7 +1279,8 @@
       "taniumCriticality": "Tanium-Kritikalität"
     },
     "values": {
-      "never": "Nie"
+      "never": "Nie",
+      "unknown": "Unbekannt"
     },
     "empty": {
       "title": "RMM Vitalwerte",
@@ -1433,10 +1416,14 @@
       "noneScheduled": "Keine geplant"
     },
     "actions": {
-      "scheduleMaintenance": "Wartung planen"
+      "scheduleMaintenance": "Wartung planen",
+      "pause": "Wartungsplan pausieren",
+      "reactivate": "Wartungsplan reaktivieren"
     },
     "errors": {
-      "deleteFailed": "Der Wartungsplan konnte nicht gelöscht werden"
+      "deleteFailed": "Der Wartungsplan konnte nicht gelöscht werden",
+      "noOpenOccurrence": "Für diesen Plan wurde kein offener Wartungstermin gefunden",
+      "completeFailed": "Wartung konnte nicht abgeschlossen werden"
     },
     "table": {
       "scheduleName": "Zeitplanname",
@@ -1571,6 +1558,11 @@
       "overdue": "{{count}} T. überfällig",
       "dueToday": "heute fällig",
       "inDays": "in {{count}} T."
+    },
+    "statuses": {
+      "completed": "Abgeschlossen",
+      "skipped": "Übersprungen",
+      "cancelled": "Abgebrochen"
     },
     "actions": {
       "cancel": "Abbrechen",
@@ -1717,7 +1709,13 @@
     "errors": {
       "performedDateRequired": "Ein Durchführungsdatum ist erforderlich.",
       "completeFailed": "Die Wartung konnte nicht abgeschlossen werden."
-    }
+    },
+    "nextDue": "Die nächste Fälligkeit verschiebt sich ab diesem Abschlussdatum auf den {{date}}.",
+    "nextDueUnavailable": "Die nächste Fälligkeit kann ab diesem Abschlussdatum nicht ermittelt werden.",
+    "complete": "Abschließen",
+    "performedDate": "Durchführungsdatum",
+    "checklist": "Checkliste",
+    "notes": "Notizen"
   },
   "relatedAssetsTab": {
     "title": "Zugehörige Assets ({{count}})",
@@ -1826,8 +1824,6 @@
     "dialog": {
       "addTitle": "Software hinzufügen",
       "editTitle": "Software bearbeiten",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
       "clear": "Leeren",
       "clearHint": "Ein leeres Feld löscht den gespeicherten Wert für dieses Gerät.",
       "installDatePlaceholder": "Datum auswählen",
@@ -1871,7 +1867,30 @@
     },
     "activeAlerts": "Aktive Warnungen",
     "acknowledge": "Bestätigen",
-    "createTicket": "Ticket erstellen"
+    "createTicket": "Ticket erstellen",
+    "loading": "Alarme werden geladen...",
+    "empty": "Keine aktiven Alarme",
+    "acknowledged": "Bestätigt",
+    "ticketCreated": "Ticket erstellt",
+    "severities": {
+      "critical": "Kritisch",
+      "major": "Schwerwiegend",
+      "moderate": "Mittel",
+      "minor": "Gering",
+      "none": "Keiner"
+    },
+    "activityTypes": {
+      "condition": "Zustandswarnung",
+      "deviceOffline": "Gerät offline",
+      "monitor": "Überwachungswarnung",
+      "dattoAlert": "Datto-Warnung",
+      "tacticalRmmAlert": "Tactical-RMM-Warnung",
+      "levelAlert": "Warnung von Level.io",
+      "endpointOffline": "Endpunkt offline",
+      "rebootRequired": "Neustart erforderlich",
+      "missingCriticalUpdates": "Fehlende kritische Updates",
+      "criticalVulnerabilities": "Kritische Schwachstellen"
+    }
   },
   "actions": {
     "print": "Drucken",
@@ -1971,7 +1990,8 @@
     "owner": "Eigentümer",
     "ownerMsp": "MSP",
     "physicalLocation": "Physischer Standort",
-    "inCustody": "In Verwahrung"
+    "inCustody": "In Verwahrung",
+    "diskFree": "{{free}} GB von {{total}} GB frei"
   },
   "assetTimeline": {
     "title": "Verlauf",
@@ -2322,7 +2342,6 @@
     },
     "actions": {
       "cancel": "Abbrechen",
-      "saving": "Speichern...",
       "move": "Verschieben",
       "handOff": "Übergeben",
       "ship": "An Lieferanten versenden",
@@ -2362,8 +2381,7 @@
       "collectedBy": "Abgeholt von (optional)"
     },
     "edit": {
-      "title": "Verwahrungsdetails bearbeiten",
-      "submit": "Speichern"
+      "title": "Verwahrungsdetails bearbeiten"
     },
     "open": {
       "title": "In Verwahrung nehmen",
@@ -2675,8 +2693,6 @@
       "title": "Erwartete Rückgabe bearbeiten",
       "dateLabel": "Erwartetes Rückgabedatum",
       "heldBy": "Gehalten von:",
-      "submit": "Speichern",
-      "submitting": "Wird gespeichert...",
       "success": "Erwartetes Rückgabedatum aktualisiert",
       "errors": {
         "dateRequired": "Wählen Sie ein erwartetes Rückgabedatum.",
@@ -2792,7 +2808,6 @@
       "notePlaceholder": "Wie hat der Inhaber angenommen? Zum Beispiel mündlich vor Ort.",
       "noteRequired": "Geben Sie eine Notiz ein, wie der Inhaber angenommen hat.",
       "markAcceptedSubmit": "Als angenommen markieren",
-      "markAcceptedSubmitting": "Wird gespeichert...",
       "markAcceptedSuccess": "Ausgabe als angenommen markiert",
       "markAcceptedFailed": "Die Ausgabe konnte nicht als angenommen markiert werden."
     }
@@ -2925,8 +2940,6 @@
       "createTitle": "Lizenz erstellen",
       "editTitle": "Lizenz bearbeiten",
       "create": "Lizenz erstellen",
-      "save": "Änderungen speichern",
-      "saving": "Wird gespeichert...",
       "name": "Lizenzname",
       "client": "Kunde",
       "clientPlaceholder": "MSP-intern (kein Kunde)",

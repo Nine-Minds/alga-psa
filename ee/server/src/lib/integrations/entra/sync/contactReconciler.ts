@@ -15,8 +15,14 @@ import {
   upsertEntraContactLinkActive,
   type EntraContactLinkWriteGuard,
 } from './contactLinkRepository';
+import {
+  acquireEntraIdentityTransitionLock,
+  isKnexTransaction,
+  lockAndValidateManagedDirectoryMappings,
+} from './transitionCommitGuards';
 import type { EntraSyncUser } from './types';
 import { buildContactFieldSyncPatch, buildEntraContactPhoneNumbers } from './contactFieldSync';
+import { canReactivateEntraContactOnSync } from './contactTransitionHistory';
 
 export interface EntraLinkedContactResult {
   action: 'linked';
@@ -214,13 +220,25 @@ async function upsertContactLink(
     );
   }
 
+  let shouldPromoteSharedMailboxKind = false;
+  if (user.mailboxKind === 'shared') {
+    const currentContact = await tenantDb(trx, tenantId)
+      .table('contacts')
+      .where({
+        contact_name_id: contactNameId,
+        client_id: clientId,
+      })
+      .first(['is_inactive']);
+    shouldPromoteSharedMailboxKind = Boolean(currentContact && !currentContact.is_inactive);
+  }
+
   await tenantDb(trx, tenantId).table('contacts')
     .where({
       contact_name_id: contactNameId,
       client_id: clientId,
     })
     .update({
-      ...(user.mailboxKind === 'shared' ? { contact_kind: 'shared_mailbox' } : {}),
+      ...(shouldPromoteSharedMailboxKind ? { contact_kind: 'shared_mailbox' } : {}),
       entra_object_id: user.entraObjectId,
       entra_sync_source: 'entra_sync',
       last_entra_sync_at: now,
@@ -328,8 +346,22 @@ export async function linkExistingMatchedContact(
 
   const result = await runWithTenant(tenantId, async () => {
     const { knex } = await createTenantKnex();
-    return withTransaction(knex, async (trx) =>
-      trackContactUpdates(
+    return withTransaction(knex, async (trx) => {
+      // Strict total lock order: Steps 1 & 2 (directory + sorted mappings) before Step 3 (advisory lock).
+      if (isKnexTransaction(trx) || linkGuard?.expectedSiblingMappings !== undefined) {
+        await lockAndValidateManagedDirectoryMappings(trx, {
+          tenantId,
+          managedTenantId: linkGuard?.managedTenantId,
+          entraTenantId: user.entraTenantId,
+          expectedSiblingMappings: linkGuard?.expectedSiblingMappings,
+        });
+      }
+      await acquireEntraIdentityTransitionLock(trx, {
+        tenantId,
+        entraTenantId: user.entraTenantId,
+        entraObjectId: user.entraObjectId,
+      });
+      return trackContactUpdates(
         trx,
         tenantId,
         [matchedContact.contactNameId],
@@ -354,8 +386,8 @@ export async function linkExistingMatchedContact(
           );
           return { fieldsUpdated: changed, recovered };
         }
-      )
-    );
+      );
+    });
   });
 
   return {
@@ -375,27 +407,60 @@ export async function reactivateExcludedEntraContact(
   tenantId: string,
   clientId: string,
   contactNameId: string,
-  dryRun: boolean
+  dryRun: boolean,
+  user: Pick<EntraSyncUser, 'accountEnabled' | 'mailboxKind'>
 ): Promise<boolean> {
   const scopedClientId = requireClientId(clientId, 'reactivate an excluded Entra contact');
+  const filterWhere = {
+    contact_name_id: contactNameId,
+    client_id: scopedClientId,
+    is_inactive: true,
+    entra_sync_status_reason: 'excluded_by_filter',
+  };
+  const selectColumns = [
+    'contact_name_id',
+    'client_id',
+    'is_inactive',
+    'entra_sync_status_reason',
+    'contact_kind',
+  ];
   return runWithTenant(tenantId, async () => {
     const { knex } = await createTenantKnex();
-    const db = tenantDb(knex, tenantId);
-    const query = db.table('contacts').where({
-      contact_name_id: contactNameId,
-      client_id: scopedClientId,
-      entra_sync_status_reason: 'excluded_by_filter',
-    });
-    if (dryRun) return Boolean(await query.first('contact_name_id'));
+    if (dryRun) {
+      const contact = await tenantDb(knex, tenantId)
+        .table('contacts')
+        .where(filterWhere)
+        .first(selectColumns);
+      if (!contact) return false;
+      return canReactivateEntraContactOnSync(
+        {
+          isInactive: Boolean(contact.is_inactive),
+          entraSyncStatusReason: contact.entra_sync_status_reason ?? null,
+          contactKind: contact.contact_kind ?? null,
+        },
+        user
+      );
+    }
     return withTransaction(knex, (trx) =>
       trackContactUpdates(trx, tenantId, [contactNameId], ['is_inactive'], async () => {
-        const changed = await tenantDb(trx, tenantId)
+        const db = tenantDb(trx, tenantId);
+        const contact = await db.table('contacts').where(filterWhere).first(selectColumns);
+        if (
+          !contact ||
+          !canReactivateEntraContactOnSync(
+            {
+              isInactive: Boolean(contact.is_inactive),
+              entraSyncStatusReason: contact.entra_sync_status_reason ?? null,
+              contactKind: contact.contact_kind ?? null,
+            },
+            user
+          )
+        ) {
+          return false;
+        }
+        const changed = await db
           .table('contacts')
-          .where({
-            contact_name_id: contactNameId,
-            client_id: scopedClientId,
-            entra_sync_status_reason: 'excluded_by_filter',
-          })
+          .where(filterWhere)
           .update({
             is_inactive: false,
             entra_account_enabled: true,
@@ -487,6 +552,20 @@ export async function createContactForEntraUser(
     const normalizedEmail = email.trim().toLowerCase();
 
     return withTransaction(knex, async (trx) => {
+      // Strict total lock order: Steps 1 & 2 (directory + sorted mappings) before Step 3 (advisory lock).
+      if (isKnexTransaction(trx) || linkGuard?.expectedSiblingMappings !== undefined) {
+        await lockAndValidateManagedDirectoryMappings(trx, {
+          tenantId,
+          managedTenantId: linkGuard?.managedTenantId,
+          entraTenantId: user.entraTenantId,
+          expectedSiblingMappings: linkGuard?.expectedSiblingMappings,
+        });
+      }
+      await acquireEntraIdentityTransitionLock(trx, {
+        tenantId,
+        entraTenantId: user.entraTenantId,
+        entraObjectId: user.entraObjectId,
+      });
       const linkedContactId = await findExistingLinkedContactId(trx, tenantId, scopedClientId, user);
       if (linkedContactId) {
         const { fieldsUpdated, recovered } = await trackContactUpdates(
@@ -634,6 +713,15 @@ export async function reconcileEntraUserToContact(
     expectedMappingRevision: input.expectedMappingRevision,
     expectedPriorClientId: input.expectedPriorClientId,
     expectedPriorContactNameId: input.expectedPriorContactNameId,
+    expectedPriorLinkId: input.expectedPriorLinkId,
+    expectedPriorIsActive: input.expectedPriorIsActive,
+    expectedPriorLinkStatus: input.expectedPriorLinkStatus,
+    expectedSiblingMappings: input.expectedSiblingMappings,
+    snapshotFreshness: input.snapshotFreshness,
+    transitionKind: input.transitionKind,
+    effectRegistry: input.effectRegistry,
+    syncRunId: input.syncRunId,
+    checkPendingEffects: input.checkPendingEffects,
   };
 
   const existingLinked = await findExistingLinkedContactForClient(

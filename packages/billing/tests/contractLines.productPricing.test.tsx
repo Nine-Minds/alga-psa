@@ -469,7 +469,7 @@ describe('Contract Lines recurring product pricing', () => {
       await openEdit();
       await waitFor(() => expect(document.getElementById('rate-config-catalog')).not.toBeNull());
 
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
       await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
       const submittedMember = actionMocks.saveContractLineEdit.mock.calls[0][1].members.find(
@@ -497,7 +497,7 @@ describe('Contract Lines recurring product pricing', () => {
 
       fireEvent.change(rateInput, { target: { value: '45.00' } });
       expect(rateInput.value).toBe('45.00');
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
       await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
       const submittedMember = actionMocks.saveContractLineEdit.mock.calls[0][1].members.find(
@@ -525,7 +525,7 @@ describe('Contract Lines recurring product pricing', () => {
 
       fireEvent.change(rateInput, { target: { value: '0.00' } });
       expect(rateInput.value).toBe('0.00');
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
       await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
       const submittedMember = actionMocks.saveContractLineEdit.mock.calls[0][1].members.find(
@@ -554,7 +554,7 @@ describe('Contract Lines recurring product pricing', () => {
 
       fireEvent.change(rateInput, { target: { value: '' } });
       expect(rateInput.value).toBe('');
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
       await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
       const submittedMember = actionMocks.saveContractLineEdit.mock.calls[0][1].members.find(

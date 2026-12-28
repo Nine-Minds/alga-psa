@@ -19,7 +19,6 @@
       "requestChanges": "Demander des modifications",
       "resend": "Renvoyer",
       "revise": "Réviser",
-      "save": "Sauvegarder",
       "saveQuote": "Enregistrer le devis",
       "saveTemplate": "Enregistrer le modèle",
       "send": "Envoyer",
@@ -55,7 +54,7 @@
       "client": "Client",
       "contact": "Contact",
       "currency": "Devise",
-      "description": "Description/Portée",
+      "description": "Description/portée",
       "discounts": "Réductions",
       "lineItems": "Éléments de campagne",
       "poNumber": "Numéro de bon de commande",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Générateur...",
       "loading": "Chargement...",
-      "saving": "Économie...",
       "sending": "Envoi..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "File d'attente d'approbation",
       "closed": "Fermé ({{count}})",
       "sent": "Envoyé ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Actif",
+      "sent": "Envoyé",
+      "closed": "Fermé"
     },
     "filters": {
       "allClients": "Tous les clients",
@@ -140,7 +143,6 @@
       "convertToInvoice": "Convertir en facture",
       "createNewRevision": "Créer une nouvelle révision",
       "sendQuote": "Envoyer un devis",
-      "saving": "Enregistrement…",
       "saveTemplate": "Enregistrer le modèle",
       "saveQuote": "Enregistrer le devis",
       "requestApproval": "Demander l'approbation",
@@ -246,7 +248,8 @@
       "save": "Échec de l'enregistrement du devis",
       "saveFailed": "Échec de l'enregistrement du devis",
       "workflowAction": "Échec de {{action}}",
-      "removeItem": "Impossible de supprimer l'élément du devis"
+      "removeItem": "Impossible de supprimer l'élément du devis",
+      "loadSenders": "Impossible de charger les adresses d’expéditeur."
     },
     "loading": "Chargement du formulaire de devis...",
     "notices": {
@@ -267,7 +270,8 @@
     "validation": {
       "clientRequired": "Le client est requis",
       "titleRequired": "Le titre est requis sauf si vous créez à partir d'un modèle",
-      "priceRequired": "Saisissez un prix explicite pour {{item}} dans la devise du devis avant l’enregistrement. Saisissez 0 si zéro est intentionnel."
+      "priceRequired": "Saisissez un prix explicite pour {{item}} dans la devise du devis avant l’enregistrement. Saisissez 0 si zéro est intentionnel.",
+      "unnamedItem": "cet article"
     },
     "header": {
       "editTemplate": "Modifier le modèle de devis",
@@ -278,10 +282,8 @@
       "quoteTotalLabel": "Total du devis"
     },
     "breadcrumb": {
-      "billing": "Facturation",
-      "quoteTemplates": "Modèles de devis",
-      "quotes": "Devis",
-      "newQuote": "Nouveau devis"
+      "newQuote": "Nouveau devis",
+      "newQuoteTemplate": "Nouveau modèle de devis"
     },
     "subtitle": {
       "template": "Modèle · {{description}}",
@@ -303,7 +305,7 @@
       "title": "Essentiels",
       "subtitle": "Affiché au client sur le document du devis.",
       "titleField": "Titre",
-      "descriptionField": "Description / Portée",
+      "descriptionField": "Description / portée",
       "descriptionHelp": "Un court paragraphe qui apparaît juste sous le titre du PDF.",
       "client": "Client",
       "clientPlaceholder": "Sélectionner un client",
@@ -362,8 +364,12 @@
     },
     "footer": {
       "savedAgo": "Modifications enregistrées · {{ago}}",
-      "saving": "Enregistrement…",
-      "unsaved": "Modifications non enregistrées"
+      "unsaved": "Modifications non enregistrées",
+      "justNow": "à l'instant",
+      "minutesAgo_one": "il y a {{count}} min",
+      "minutesAgo_other": "il y a {{count}} min",
+      "hoursAgo_one": "il y a {{count}} h",
+      "hoursAgo_other": "il y a {{count}} h"
     },
     "sidebar": {
       "quoteTotal": "Total du devis",
@@ -514,6 +520,37 @@
         "description": "Devis consulté via un lien e-mail",
         "descriptionWithRecipient": "Devis consulté par {{email}} via un lien e-mail",
         "type": "Consulté via un lien e-mail"
+      },
+      "types": {
+        "created": "Créé",
+        "updated": "Mis à jour",
+        "createdRevision": "Révision créée",
+        "createdFromQuote": "Créé à partir d’un devis",
+        "duplicated": "Dupliqué",
+        "statusChanged": "Statut modifié",
+        "superseded": "Remplacé",
+        "sent": "Envoyé",
+        "resent": "Renvoyé",
+        "reminderSent": "Rappel envoyé",
+        "approvalSubmitted": "Soumis pour approbation",
+        "approved": "Approuvé",
+        "changesRequested": "Modifications demandées",
+        "accepted": "Accepté",
+        "rejected": "Refusé",
+        "cancelled": "Annulé",
+        "expired": "Expiré",
+        "converted": "Converti",
+        "convertedToContract": "Converti en contrat",
+        "convertedToInvoice": "Converti en facture",
+        "convertedToSalesOrder": "Converti en commande client",
+        "convertedInvoiceDeleted": "Facture convertie supprimée",
+        "addedAsMaterials": "Ajouté en tant que matériaux",
+        "signerConfirmationClaimed": "Confirmation au signataire en cours",
+        "signerConfirmationSent": "Confirmation envoyée au signataire",
+        "signerConfirmationFailed": "Échec de la confirmation au signataire",
+        "imagesLeftOut": "Images omises",
+        "viewed": "Consulté",
+        "contractDeleted": "Contrat converti supprimé"
       }
     }
   },
@@ -527,7 +564,7 @@
       "remove": "Retirer"
     },
     "billingMethods": {
-      "fixed": "Fixé",
+      "fixed": "Fixe",
       "hourly": "Horaire",
       "perUnit": "Par unité",
       "usage": "Basé sur l'utilisation"
@@ -548,13 +585,15 @@
       "itemCountOther": "Articles {{count}}",
       "noPriceInCurrency": "Pas de prix en {{currencyCode}}",
       "optional": "Facultatif",
-      "phaseSection": "Phase / Section",
+      "phaseSection": "Phase / section",
       "preselected": "Présélectionné",
       "recurring": "Récurrent",
       "service": "service",
       "setPrice": "Fixer le prix",
       "taxable": "Imposable",
-      "ungroupedItems": "Éléments non regroupés"
+      "ungroupedItems": "Éléments non regroupés",
+      "itemCount_one": "{{count}} article",
+      "itemCount_other": "{{count}} articles"
     },
     "placeholders": {
       "phaseSection": "par ex. Découverte, déploiement, en cours",
@@ -582,7 +621,7 @@
         "specificService": "sur un service spécifique"
       },
       "types": {
-        "fixed": "Fixé",
+        "fixed": "Fixe",
         "percentage": "Pourcentage"
       }
     },
@@ -680,7 +719,7 @@
       "billedViaSalesOrder": "Facturé depuis la commande client {{soNumber}} à l'exécution",
       "converted": "Converti",
       "discount": "Rabais",
-      "fixed": "fixé",
+      "fixed": "fixe",
       "monthlyTotal": "Total mensuel après rabais",
       "notConverted": "Non converti"
     },
@@ -859,7 +898,16 @@
       "shape": "Forme",
       "renderFailed": "Échec du rendu.",
       "shapeFailed": "Échec de la mise en forme.",
-      "shapingFailed": "La mise en forme a échoué."
+      "shapingFailed": "La mise en forme a échoué.",
+      "severities": {
+        "error": "Erreur"
+      },
+      "statuses": {
+        "idle": "En attente",
+        "running": "En cours",
+        "success": "Succès",
+        "error": "Erreur"
+      }
     },
     "tabs": {
       "code": "Code",

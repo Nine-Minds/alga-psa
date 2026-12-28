@@ -37,6 +37,15 @@ describe('client ticket response allowlists', () => {
     }
   });
 
+  it('names the contact group without its id', () => {
+    const shared = { ...row, contact_group_id: 'group-id', contact_group_name: 'Finance', shared_with_my_groups: true };
+    for (const project of [projectClientTicketList, projectClientTicketDetail]) {
+      expect(project(shared)).toMatchObject({ contact_group_name: 'Finance', shared_with_my_groups: true });
+      expect(project(shared)).not.toHaveProperty('contact_group_id');
+      expect(project(row)).toMatchObject({ contact_group_name: null, shared_with_my_groups: false });
+    }
+  });
+
   it('omits attributes from list responses entirely', () => {
     expect(projectClientTicketList(row)).not.toHaveProperty('attributes');
   });

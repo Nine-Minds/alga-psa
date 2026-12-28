@@ -197,7 +197,7 @@ const WeeklyScheduleEvent: React.FC<WeeklyScheduleEventProps> = ({
               e.stopPropagation();
               onDeleteEvent(event);
             }}
-            title={t('weeklyEvent.actions.delete', { defaultValue: 'Delete Entry' })}
+            title={t('weeklyEvent.actions.delete', { defaultValue: 'Delete entry' })}
             onMouseDown={(e) => e.stopPropagation()}
           >
             <Trash className={`${compactClasses.button} pointer-events-none`} />

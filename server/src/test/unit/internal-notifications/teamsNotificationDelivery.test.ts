@@ -113,6 +113,8 @@ vi.mock('@alga-psa/db', () => ({
     tenantWhereColumn: (q: any) => q,
   }),
   createTenantKnex: async () => ({ knex: hoisted.knexMock }),
+  getConnection: async () => hoisted.knexMock,
+  isTenantSuspended: async () => false,
 }));
 
 vi.mock('@alga-psa/core/features', () => ({

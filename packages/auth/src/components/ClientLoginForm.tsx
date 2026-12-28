@@ -40,7 +40,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
   const updateForm = useRegisterUIComponent<FormComponent>({
     id: 'client-login-form',
     type: 'form',
-    label: 'Client Login'
+    label: 'Client login'
   });
 
   // Register email field as child of form
@@ -69,7 +69,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
   const updateSignInButton = useRegisterUIComponent<ButtonComponent>({
     id: 'client-sign-in-button',
     type: 'button',
-    label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign In'),
+    label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign in'),
     disabled: isLoading,
     parentId: 'client-login-form'
   });
@@ -81,7 +81,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
     updateEmailField({ value: email });
     updatePasswordField({ value: password });
     updateSignInButton({ 
-      label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign In'),
+      label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign in'),
       disabled: isLoading 
     });
   }, [email, password, isLoading, updateEmailField, updatePasswordField, updateSignInButton]);
@@ -267,7 +267,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
         className="w-full"
         disabled={isLoading || (captcha.required && !!captcha.config?.siteKey && !captcha.token)}
       >
-        {isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign In')}
+        {isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign in')}
       </Button>
 
       {(tenantSlug || portalDomain) ? (

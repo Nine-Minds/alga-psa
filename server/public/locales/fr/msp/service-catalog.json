@@ -264,7 +264,6 @@
     },
     "actions": {
       "cancel": "Annuler",
-      "saving": "Économie...",
       "save": "Enregistrer la configuration"
     },
     "title": "Configuration des services",
@@ -393,7 +392,6 @@
       "unlimited": "Illimité"
     },
     "actions": {
-      "saving": "Économie...",
       "addTier": "Ajouter un niveau",
       "save": "Enregistrer les niveaux de tarifs"
     },
@@ -428,7 +426,6 @@
       "save": "Échec de l'enregistrement des paramètres fiscaux"
     },
     "actions": {
-      "saving": "Économie...",
       "save": "Enregistrer les paramètres fiscaux"
     },
     "title": "Paramètres fiscaux",

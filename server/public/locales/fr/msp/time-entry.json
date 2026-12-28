@@ -7,9 +7,6 @@
   "common": {
     "actions": {
       "view": "Voir",
-      "save": "Enregistrer l'entrée",
-      "saveGeneric": "Enregistrer",
-      "saving": "Enregistrement...",
       "cancel": "Annuler",
       "reset": "Réinitialiser",
       "delete": "Supprimer",
@@ -321,7 +318,10 @@
     },
     "reverseApproval": {
       "reason": "Approbation annulée par le responsable",
-      "error": "Échec de l'annulation de l'approbation: {{error}}"
+      "error": "Échec de l'annulation de l'approbation: {{error}}",
+      "unknownError": "Erreur inconnue",
+      "confirmNamed": "Voulez-vous vraiment annuler l’approbation de cette feuille de temps pour {{name}} ?",
+      "confirm": "Voulez-vous vraiment annuler l’approbation de cette feuille de temps ?"
     },
     "bulk": {
       "actionBar": {
@@ -582,6 +582,17 @@
     "reflectionLabel": "Gestion des feuilles de temps",
     "delegationDisabledPrefix": "La saisie de temps déléguée est actuellement désactivée. Activez l’indicateur de fonctionnalité",
     "delegationDisabledSuffix": "pour modifier les feuilles de temps des autres utilisateurs."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Échec de l’enregistrement de l’entrée de temps. Veuillez réessayer.",
+    "deleteFailed": "Échec de la suppression de l’entrée de temps. Veuillez réessayer.",
+    "addTitle": "Ajouter une entrée de temps pour {{name}}",
+    "editTitle": "Modifier l’entrée de temps de {{name}}",
+    "viewTitle": "Voir l’entrée de temps de {{name}}",
+    "deleteConfirm": "Voulez-vous vraiment supprimer cette entrée de temps ?",
+    "discardTitle": "Abandonner les modifications",
+    "discardConfirm": "Vous avez des modifications non enregistrées. Voulez-vous vraiment les abandonner ?",
+    "discard": "Abandonner"
   },
   "stopwatch": {
     "pausedNotice_one": "{{active}} suivi en {{count}} segment (pause : {{paused}})",

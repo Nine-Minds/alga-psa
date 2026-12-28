@@ -143,7 +143,7 @@ export function BucketOverlayFields({
         <div className="flex items-center gap-2">
           <Label className="font-medium flex items-center gap-1">
             <Coins className="h-4 w-4 text-primary-500" />
-            {t('bucketOverlay.overageRateLabel', { defaultValue: 'Overage Rate' })}
+            {t('bucketOverlay.overageRateLabel', { defaultValue: 'Overage rate' })}
             <span className="text-xs text-muted-foreground">
               / {mode === 'hours'
                 ? t('bucketOverlay.units.hour', { defaultValue: 'hour' })

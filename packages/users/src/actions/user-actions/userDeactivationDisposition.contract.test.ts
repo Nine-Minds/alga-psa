@@ -36,7 +36,7 @@ describe("deactivateUserWithDisposition contract", () => {
     );
     const taskPrepare = section.indexOf("prepareTaskResourceReassignment(");
     const taskUpdate = section.search(
-      /\.table\("project_tasks"\)[\s\S]*?\.where\(\{ task_id: task\.task_id \}\)[\s\S]*?\.update\(update\)/,
+      /applySystemTaskPatch\([\s\S]*?\{ taskId: task\.task_id \}[\s\S]*?assigned_to: nextAssignee/,
     );
 
     expect(ticketPrepare).toBeGreaterThan(-1);

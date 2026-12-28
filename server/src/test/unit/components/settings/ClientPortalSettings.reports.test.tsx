@@ -14,7 +14,10 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: Record<string, unknown>) => (options?.defaultValue as string) ?? key;
-  return { useTranslation: () => ({ t }) };
+  return {
+    useTranslation: () => ({ t }),
+    useFormatters: () => ({ formatCalendarDate: (date: string) => date }),
+  };
 });
 vi.mock('@/context/TierContext', () => ({ useTier: () => ({ hasFeature: () => state.tierAllowed }) }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

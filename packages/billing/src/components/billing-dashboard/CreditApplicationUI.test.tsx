@@ -47,8 +47,8 @@ function openDialog(invoiceAmount: number | undefined, onApplyCredit = vi.fn().m
   );
 }
 
-const amountInput = () => screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Amount to Apply' });
-const submit = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Apply Credit' });
+const amountInput = () => screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Amount to apply' });
+const submit = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Apply credit' });
 
 describe('Apply Credit spendability', () => {
   beforeEach(() => {
@@ -115,7 +115,7 @@ describe('Apply Credit spendability', () => {
       ], 1000));
     });
     const initial = openDialog(10000, onApplied);
-    await screen.findByText('Total Available Credit:');
+    await screen.findByText('Total available credit:');
     expect(amountInput().valueAsNumber).toBe(5000);
     expect(screen.queryByText('C$60.00')).toBeTruthy();
     fireEvent.click(submit());
@@ -124,7 +124,7 @@ describe('Apply Credit spendability', () => {
 
     initial.unmount();
     openDialog(5000, onApplied);
-    await screen.findByText('Total Available Credit:');
+    await screen.findByText('Total available credit:');
     expect(screen.queryAllByText('C$10.00')).toHaveLength(2);
     expect(screen.queryByText(/NaN|\$0\.01/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
@@ -199,9 +199,9 @@ describe('Apply Credit spendability', () => {
     });
     const onApplied = vi.fn().mockResolvedValue(undefined);
     openDialog(10000, onApplied);
-    await screen.findByText('Total Available Credit:');
+    await screen.findByText('Total available credit:');
 
-    expect(screen.getByText('Invoice Amount:').parentElement?.textContent).toBe('Invoice Amount:C$100.00');
+    expect(screen.getByText('Invoice amount:').parentElement?.textContent).toBe('Invoice amount:C$100.00');
     expect(amountInput().valueAsNumber).toBe(4000);
     expect(amountInput().max).toBe('4000');
     fireEvent.change(amountInput(), { target: { value: '4001' } });
@@ -218,9 +218,9 @@ describe('Apply Credit spendability', () => {
     });
     const onApplied = vi.fn().mockResolvedValue(undefined);
     openDialog(10000, onApplied);
-    await screen.findByText('Total Available Credit:');
+    await screen.findByText('Total available credit:');
 
-    expect(screen.getByText('Invoice Amount:').parentElement?.textContent).toBe('Invoice Amount:C$100.00');
+    expect(screen.getByText('Invoice amount:').parentElement?.textContent).toBe('Invoice amount:C$100.00');
     expect(amountInput().valueAsNumber).toBe(0);
     expect(amountInput().disabled).toBe(true);
     expect(submit().disabled).toBe(true);
@@ -235,9 +235,9 @@ describe('Apply Credit spendability', () => {
       remainingInvoiceAmount: 4000,
     });
     openDialog(invoiceAmount);
-    await screen.findByText('Total Available Credit:');
+    await screen.findByText('Total available credit:');
 
-    expect(screen.queryByText('Invoice Amount:')).toBeNull();
+    expect(screen.queryByText('Invoice amount:')).toBeNull();
   });
 
   it('caps defaults and reselection at invoice headroom and blocks invalid input', async () => {
@@ -246,7 +246,7 @@ describe('Apply Credit spendability', () => {
       remainingInvoiceAmount: 625,
     });
     openDialog(5000);
-    await screen.findByText('Total Available Credit:');
+    await screen.findByText('Total available credit:');
     expect(amountInput().valueAsNumber).toBe(625);
     fireEvent.click(screen.getByRole('button', { name: 'Select' }));
     expect(amountInput().valueAsNumber).toBe(625);

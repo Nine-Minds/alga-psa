@@ -16,6 +16,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -526,35 +527,37 @@ export function StockOverview({
 
   return (
     <div className="p-6 space-y-4" id="stock-overview-page">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('stock.title', 'Stock')}</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
+      <PageHeader
+        title={t('stock.title', 'Stock')}
+        subtitle={
+          <>
             {products.length === 1
               ? t('stock.summary.productOne', '{{n}} product', { n: products.length })
               : t('stock.summary.productMany', '{{n}} products', { n: products.length })}
             {outCount > 0 && <span className="text-red-600 font-medium">{t('stock.summary.outSuffix', ' · {{n}} out', { n: outCount })}</span>}
             {lowCount > 0 && <span className="text-amber-600 font-medium">{t('stock.summary.lowSuffix', ' · {{n}} low', { n: lowCount })}</span>}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {/* Day-one migration path (Sam review P1): opening balances from CSV as real receipts. */}
-          <ImportOpeningBalances onApplied={reload} defaultCurrencyCode={defaultCurrencyCode} />
-          {/* Repair path for cache drift (F028): recompute on-hand + reserved/held from
-              the ledger, unit statuses, and open SO reservations. */}
-          <Button
-            id="stock-overview-rebuild-button"
-            variant="outline"
-            disabled={rebuilding}
-            onClick={rebuildCaches}
-          >
-            {rebuilding ? t('stock.rebuild.inProgress', 'Rebuilding…') : t('stock.rebuild.button', 'Rebuild stock caches')}
-          </Button>
-          <Button id="stock-overview-add-button" onClick={() => openReceive()}>
-            {t('stock.receiveStock', 'Receive stock')}
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+        actions={
+          <>
+            {/* Day-one migration path (Sam review P1): opening balances from CSV as real receipts. */}
+            <ImportOpeningBalances onApplied={reload} defaultCurrencyCode={defaultCurrencyCode} />
+            {/* Repair path for cache drift (F028): recompute on-hand + reserved/held from
+                the ledger, unit statuses, and open SO reservations. */}
+            <Button
+              id="stock-overview-rebuild-button"
+              variant="outline"
+              disabled={rebuilding}
+              onClick={rebuildCaches}
+            >
+              {rebuilding ? t('stock.rebuild.inProgress', 'Rebuilding…') : t('stock.rebuild.button', 'Rebuild stock caches')}
+            </Button>
+            <Button id="stock-overview-add-button" onClick={() => openReceive()}>
+              {t('stock.receiveStock', 'Receive stock')}
+            </Button>
+          </>
+        }
+      />
 
       {products.length > 0 && (
         <div className="flex items-center gap-3">

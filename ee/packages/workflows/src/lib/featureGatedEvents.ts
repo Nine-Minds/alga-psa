@@ -4,6 +4,44 @@ import {
   type FeatureFlagContext,
 } from '@alga-psa/core/features';
 
+import { isTicketConversationsOpen } from '@alga-psa/conversations/server';
+import { getWorkflowEventSchemaRef } from '@alga-psa/event-schemas';
+
+const conversationEvent = 'TICKET_CONVERSATION_MESSAGE_ADDED';
+const conversationSchemaRef = getWorkflowEventSchemaRef(conversationEvent);
+
+async function canSeeConversationEvent(tenantId: string | undefined): Promise<boolean> {
+  return Boolean(tenantId && (
+    await isTicketConversationsOpen(tenantId, 'start') ||
+    await isTicketConversationsOpen(tenantId, 'serve')
+  ));
+}
+
+export async function getHiddenConversationWorkflowEventNames(tenantId: string | null | undefined): Promise<string[]> {
+  return await canSeeConversationEvent(tenantId ?? undefined) ? [] : [conversationEvent];
+}
+
+export async function isConversationWorkflowContractVisible(
+  tenantId: string | null | undefined,
+  eventNames: readonly unknown[],
+  schemaRefs: readonly unknown[],
+): Promise<boolean> {
+  return (!eventNames.includes(conversationEvent) &&
+    !schemaRefs.some((ref) => typeof ref === 'string' && ref.trim() === conversationSchemaRef)) ||
+    canSeeConversationEvent(tenantId ?? undefined);
+}
+
+export async function isConversationWorkflowSchemaVisible(schemaRef: string, tenantId: string | undefined): Promise<boolean> {
+  return isConversationWorkflowContractVisible(tenantId, [], [schemaRef]);
+}
+
+export async function filterConversationWorkflowSchemaRefs(refs: readonly string[], tenantId: string | undefined): Promise<string[]> {
+  if (refs.includes(conversationSchemaRef) && !await canSeeConversationEvent(tenantId)) {
+    return refs.filter((ref) => ref !== conversationSchemaRef);
+  }
+  return [...refs];
+}
+
 export const MARKETPLACE_CORE_FEATURE_FLAG = 'marketplace-core' as const;
 
 export const MARKETPLACE_GATED_WORKFLOW_EVENT_TYPES = [
@@ -104,8 +142,13 @@ export async function getHiddenWorkflowEventTypes(
   context: FeatureFlagContext = {},
   env: NodeJS.ProcessEnv = process.env
 ): Promise<ReadonlySet<string>> {
-  const enabled = await isMarketplaceCoreWorkflowFlagEnabled(context, env);
-  return enabled ? new Set<string>() : MARKETPLACE_GATED_EVENT_SET;
+  const [marketplaceVisible, conversationVisible] = await Promise.all([
+    isMarketplaceCoreWorkflowFlagEnabled(context, env),
+    canSeeConversationEvent(context.tenantId),
+  ]);
+  const hidden = new Set<string>(marketplaceVisible ? [] : MARKETPLACE_GATED_EVENT_SET);
+  if (!conversationVisible) hidden.add(conversationEvent);
+  return hidden;
 }
 
 export async function isWorkflowEventVisibleForTenant(
@@ -113,6 +156,9 @@ export async function isWorkflowEventVisibleForTenant(
   context: FeatureFlagContext = {},
   env: NodeJS.ProcessEnv = process.env
 ): Promise<boolean> {
+  if (eventType === conversationEvent) {
+    return canSeeConversationEvent(context.tenantId);
+  }
   if (!isMarketplaceGatedWorkflowEventType(eventType)) {
     return true;
   }
@@ -126,21 +172,15 @@ export async function filterVisibleWorkflowEvents<
   context: FeatureFlagContext = {},
   env: NodeJS.ProcessEnv = process.env
 ): Promise<T[]> {
-  if (
-    !events.some(
-      (entry) =>
-        typeof entry.event_type === 'string' &&
-        isMarketplaceGatedWorkflowEventType(entry.event_type)
-    )
-  ) {
-    return [...events];
-  }
-  const hidden = await getHiddenWorkflowEventTypes(context, env);
-  if (hidden.size === 0) {
-    return [...events];
-  }
-  return events.filter(
-    (entry) => typeof entry.event_type !== 'string' || !hidden.has(entry.event_type)
+  const [hideMarketplace, hideConversation] = await Promise.all([
+    events.some((entry) => isMarketplaceGatedWorkflowEventType(entry.event_type ?? '')) &&
+      !await isMarketplaceCoreWorkflowFlagEnabled(context, env),
+    events.some((entry) => entry.event_type === conversationEvent) &&
+      !await canSeeConversationEvent(context.tenantId),
+  ]);
+  return events.filter((entry) =>
+    !(hideMarketplace && isMarketplaceGatedWorkflowEventType(entry.event_type ?? '')) &&
+    !(hideConversation && entry.event_type === conversationEvent)
   );
 }
 
@@ -149,12 +189,9 @@ export async function filterVisibleWorkflowSchemaRefs(
   context: FeatureFlagContext = {},
   env: NodeJS.ProcessEnv = process.env
 ): Promise<string[]> {
-  if (!refs.some((ref) => isMarketplaceGatedPayloadSchemaRef(ref))) {
-    return [...refs];
+  const visible = await filterConversationWorkflowSchemaRefs(refs, context.tenantId);
+  if (visible.some(isMarketplaceGatedPayloadSchemaRef) && !await isMarketplaceCoreWorkflowFlagEnabled(context, env)) {
+    return visible.filter((ref) => !isMarketplaceGatedPayloadSchemaRef(ref));
   }
-  const enabled = await isMarketplaceCoreWorkflowFlagEnabled(context, env);
-  if (enabled) {
-    return [...refs];
-  }
-  return refs.filter((ref) => !isMarketplaceGatedPayloadSchemaRef(ref));
+  return visible;
 }

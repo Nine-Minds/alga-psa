@@ -7,9 +7,6 @@
   "common": {
     "actions": {
       "view": "Anzeigen",
-      "save": "Eintrag speichern",
-      "saveGeneric": "Speichern",
-      "saving": "Wird gespeichert...",
       "cancel": "Abbrechen",
       "reset": "Zurücksetzen",
       "delete": "Löschen",
@@ -321,7 +318,10 @@
     },
     "reverseApproval": {
       "reason": "Genehmigung durch Manager rückgängig gemacht",
-      "error": "Rückgängigmachung der Genehmigung fehlgeschlagen: {{error}}"
+      "error": "Rückgängigmachung der Genehmigung fehlgeschlagen: {{error}}",
+      "unknownError": "Unbekannter Fehler",
+      "confirmNamed": "Möchten Sie die Genehmigung dieses Stundenzettels für {{name}} wirklich zurücknehmen?",
+      "confirm": "Möchten Sie die Genehmigung dieses Stundenzettels wirklich zurücknehmen?"
     },
     "bulk": {
       "actionBar": {
@@ -582,6 +582,17 @@
     "reflectionLabel": "Stundenzettelverwaltung",
     "delegationDisabledPrefix": "Die delegierte Zeiterfassung ist derzeit deaktiviert. Aktivieren Sie das Feature-Flag",
     "delegationDisabledSuffix": "um die Stundenzettel anderer Benutzer zu bearbeiten."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Zeiteintrag konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+    "deleteFailed": "Zeiteintrag konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
+    "addTitle": "Neuen Zeiteintrag für {{name}} hinzufügen",
+    "editTitle": "Zeiteintrag für {{name}} bearbeiten",
+    "viewTitle": "Zeiteintrag für {{name}} anzeigen",
+    "deleteConfirm": "Möchten Sie diesen Zeiteintrag wirklich löschen?",
+    "discardTitle": "Änderungen verwerfen",
+    "discardConfirm": "Sie haben ungespeicherte Änderungen. Möchten Sie sie wirklich verwerfen?",
+    "discard": "Verwerfen"
   },
   "stopwatch": {
     "pausedNotice_one": "{{active}} in {{count}} Abschnitt erfasst (pausiert {{paused}})",

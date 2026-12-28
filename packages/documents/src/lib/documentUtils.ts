@@ -1,3 +1,8 @@
+export function formatEntityTypeLabel(entityType: string): string {
+  const label = entityType.replace(/_/g, ' ');
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 /**
  * Gets the share URL for a given token.
  * This is a pure utility (not a server action), so it lives here.

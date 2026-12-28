@@ -194,7 +194,7 @@ describe('planDirectorySyncTransitions (S6 — F021, F029)', () => {
         isActive: true,
         linkStatus: 'active',
       },
-      // Cross-client prior owner (S6 preserves A's link and does NOT transfer in S6)
+      // Cross-client prior owner (S7 emits explicit transfer transition)
       {
         linkId: 'l-cross',
         contactNameId: 'c-cross',
@@ -204,11 +204,22 @@ describe('planDirectorySyncTransitions (S6 — F021, F029)', () => {
         isActive: true,
         linkStatus: 'active',
       },
+      // Inactive prior link in destination client (S7 emits explicit return transition)
+      {
+        linkId: 'l-return',
+        contactNameId: 'c-return',
+        clientId: 'client-a',
+        entraTenantId: 'entra-dir-1',
+        entraObjectId: 'u-return',
+        isActive: false,
+        linkStatus: 'inactive',
+      },
     ];
 
     const users = [
       makeUser('u-join-a', { email: 'join@alpha.test', userPrincipalName: 'join@alpha.test' }),
       makeUser('u-same', { email: 'same@alpha.test', userPrincipalName: 'same@alpha.test' }),
+      makeUser('u-return', { email: 'return@alpha.test', userPrincipalName: 'return@alpha.test' }),
       makeUser('u-excl-a', { email: 'guest@alpha.test', userPrincipalName: 'guest@alpha.test', userType: 'Guest' }),
       makeUser('u-excl-b', { email: 'leftgroup@other.test', userPrincipalName: 'leftgroup@other.test' }),
       makeUser('u-disabled', { email: 'dis@alpha.test', userPrincipalName: 'dis@alpha.test', accountEnabled: false }),
@@ -273,9 +284,25 @@ describe('planDirectorySyncTransitions (S6 — F021, F029)', () => {
       priorOwner: expect.objectContaining({ clientId: 'client-a' }),
     });
     expect(byId.get('u-cross')).toMatchObject({
-      kind: 'join',
+      kind: 'transfer',
+      fromClientId: 'client-a',
+      fromContactNameId: 'c-cross',
+      fromLinkId: 'l-cross',
+      fromMappingId: 'map-client-a',
+      fromMappingRevision: 1,
+      deactivateSourceContact: true,
+      toClientId: 'client-b',
+      toMappingId: 'map-client-b',
+      toMappingRevision: 1,
       targetClientId: 'client-b',
-      priorOwner: expect.objectContaining({ clientId: 'client-a' }),
+      priorOwner: expect.objectContaining({ clientId: 'client-a', isActive: true }),
+    });
+    expect(byId.get('u-return')).toMatchObject({
+      kind: 'return',
+      targetClientId: 'client-a',
+      targetMappingId: 'map-client-a',
+      targetMappingRevision: 1,
+      priorLink: expect.objectContaining({ linkId: 'l-return', contactNameId: 'c-return', isActive: false }),
     });
     expect(byId.get('u-unowned')).toMatchObject({ kind: 'unassigned', targetClientId: null });
 
@@ -284,13 +311,23 @@ describe('planDirectorySyncTransitions (S6 — F021, F029)', () => {
     const sliceB = plan.clientSlicesById['client-b'];
 
     expect(sliceA.users.map((u) => u.entraObjectId)).toEqual(['u-join-a', 'u-same']);
+    expect(sliceA.returnTransitions.map((t) => t.identity.entraObjectId)).toEqual(['u-return']);
+    expect(sliceA.transfersOut.map((t) => t.identity.entraObjectId)).toEqual(['u-cross']);
     expect(sliceA.excludedIdentities.map((e) => e.entraObjectId)).toEqual(['u-excl-a']);
+    expect(sliceA.exclusionTransitions.map((e) => e.identity.entraObjectId)).toEqual(['u-excl-a']);
     expect(sliceA.disabledIdentities.map((d) => d.entraObjectId)).toEqual(['u-disabled']);
     expect(sliceA.deletedIdentities).toEqual([]);
     expect(sliceA.heldConflicts.map((c) => c.entraObjectId)).toEqual(['u-conflict']);
 
-    expect(sliceB.users.map((u) => u.entraObjectId)).toEqual(['u-cross']);
+    expect(sliceB.users).toEqual([]);
+    expect(sliceB.transfersIn.map((t) => t.identity.entraObjectId)).toEqual(['u-cross']);
     expect(sliceB.excludedIdentities).toEqual([]); // explicit false honored!
+    expect(sliceB.exclusionTransitions).toEqual([
+      expect.objectContaining({
+        identity: expect.objectContaining({ entraObjectId: 'u-excl-b' }),
+        deactivateExcludedContacts: false,
+      }),
+    ]);
     expect(sliceB.disabledIdentities).toEqual([]);
     expect(sliceB.deletedIdentities.map((d) => d.entraObjectId)).toEqual(['u-deleted']);
     expect(sliceB.heldConflicts.map((c) => c.entraObjectId)).toEqual(['u-conflict']);
