@@ -130,7 +130,10 @@ async function editableFields(context: CoManagedSharedWorkContext, readContext: 
   const settings = await tenantDb(context.trx, context.resource.tenant).table('ticket_bundle_settings')
     .where('master_ticket_id', context.resource.id).forShare().first('mode');
   // The editable fields are the intersection of the read and update decisions.
-  return fields.filter(field => !hidden(context, field) && !hidden(readContext, field) &&
+  // A category change clears the subcategory, so category also needs a visible subcategory. The rule
+  // must not depend on the ticket's data, which would reveal whether a hidden subcategory exists.
+  const visible = (field: keyof typeof fieldSources) => !hidden(context, field) && !hidden(readContext, field);
+  return fields.filter(field => visible(field) && (field !== 'category_id' || visible('subcategory_id')) &&
     (!['status_id', 'priority_id'].includes(field) || (!row.master_ticket_id && settings?.mode !== 'sync_updates')));
 }
 async function readEditor(context: CoManagedSharedWorkContext, editable: CoManagedTicketEditField[] = []): Promise<CoManagedTicketEditorState> {

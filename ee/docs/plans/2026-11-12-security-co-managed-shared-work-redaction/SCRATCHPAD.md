@@ -193,3 +193,11 @@ The full Enterprise webpack build passed for the source in `3015b31677` with the
 ```sh
 EDITION=enterprise NEXT_PUBLIC_EDITION=enterprise NEXT_TELEMETRY_DISABLED=1 NEXT_BUILD_CPUS=2 NODE_OPTIONS=--max-old-space-size=18432 npm -w server run build:enterprise
 ```
+
+## Category under a hidden subcategory
+
+A category change clears the subcategory, so `editableFields` now offers `category_id` only when `subcategory_id` is visible in both the read and update contexts. The editor, option search, closure preflight and save all use that function. The rule does not depend on the ticket's data, which would reveal whether a hidden subcategory exists. Under the restriction, a same-value or standard-equivalent category submission is now refused like any other frozen field. `toAuthorizedNativePatch` keeps its guard beside the write. If the policy is tightened while a ticket is open, the save is refused with the generic message until reload.
+
+The Grid (Bento) category picker also disables when `subcategory_id` is frozen (from `4074601c06`, on main). Shared tickets never make `subcategory_id` editable, so that picker stays disabled on a shared ticket with or without a restriction. This repair does not change it.
+
+Checks: the shared-edit suite (12) and ITIL co-managed edit suite (3) with `DB_PORT=5432`, the data-source (11) and Entry gating (7) unit tests, and the co-managed package (819 passed, 4 skipped). The three policy cases failed before the fix. The Enterprise build was not rerun.

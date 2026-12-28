@@ -162,13 +162,15 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
     expect(mspScreen.canEscalate).toBe(false);
   });
 
-  async function sharedSaveSource(target = resource()) {
+  /** `loadFrom` differs from `target` only when the target is deliberately not loadable. */
+  async function sharedSaveSource(target = resource(), loadFrom = target) {
     holder.actor = tech;
     holder.user = { user_id: tech.userId, tenant: msp, user_type: 'internal', roles: [] };
     const { checkSharedTicketClosureAction, saveSharedTicketEditAction } = await import('@/lib/actions/coManagedTicketEditActions');
     const { createCoManagedSharedTicketDataSource } = await import('@/lib/co-managed/sharedTicketDataSource');
-    const editor = await getCoManagedTicketEditor(db, tech, resource());
-    return createCoManagedSharedTicketDataSource({ ...(await screen(tech)).summary, resource: target }, '/back', {
+    const editor = await getCoManagedTicketEditor(db, tech, loadFrom);
+    const { summary } = await getCoManagedTicketScreen(db, tech, loadFrom);
+    return createCoManagedSharedTicketDataSource({ ...summary, resource: target }, '/back', {
       edit: {
         editableFields: editor.editableFields,
         baselines: editor.values,
@@ -231,7 +233,7 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
     expect(await source.closeRules.checkTicketClosure(ticketId, openStatus, { assigned_to: tech.userId })).toEqual(denied);
     expect(await source.closeRules.checkTicketClosure(randomUUID(), progressStatus)).toEqual(denied);
     for (const target of [{ ...resource(), id: randomUUID() }, { ...resource(), relationshipId: randomUUID() }]) {
-      expect(await (await sharedSaveSource(target)).closeRules.checkTicketClosure(target.id, progressStatus)).toEqual(denied);
+      expect(await (await sharedSaveSource(target, resource())).closeRules.checkTicketClosure(target.id, progressStatus)).toEqual(denied);
     }
   });
 
@@ -289,7 +291,7 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
     }
   });
 
-  it.each(['update', 'read', 'relationship'])('denies implicit subcategory clearing under a %s redaction', async policy => {
+  it.each(['update', 'read', 'relationship'])('makes category read-only and denies implicit subcategory clearing under a %s redaction', async policy => {
     const { board_id, client_id, priority_id } = await db('tickets').where({ tenant: customer, ticket_id: ticketId })
       .first('board_id', 'client_id', 'priority_id');
     const [id, category, subcategory, nextCategory, standardId, retainedCategory] = Array.from({ length: 6 }, () => randomUUID());
@@ -337,30 +339,49 @@ describeDb('co-managed screen state and shared edit on real Postgres', { shuffle
         expect(context.readRedactedFields).toEqual(policy === 'update' ? [] : subcategoryRedaction);
         expect(context.updateRedactedFields).toEqual(policy === 'read' ? [] : subcategoryRedaction);
       });
+      const editor = await getCoManagedTicketEditor(db, tech, target);
+      expect.soft(editor.editableFields).not.toContain('category_id');
+      expect.soft(source.screen.frozenFields).toContain('category_id');
+      // The readable category stays on screen; nothing discloses the subcategory under it.
+      expect(editor.values.category_id).toBe(category);
+      expect(editor.selectedOptions.category_id).toEqual({ id: category, name: 'Computers' });
+      expect(JSON.stringify(editor)).not.toContain(subcategory);
+      expect(JSON.stringify(editor)).not.toContain('Laptops');
+
       const request = { operationId: randomUUID(), expected: { category_id: category, status_id: openStatus },
         patch: { category_id: nextCategory, status_id: closedStatus } };
       const preflight = await source.closeRules.checkTicketClosure(id, closedStatus, { category_id: nextCategory });
       expect.soft(preflight).toMatchObject({ wouldClose: true, allowed: false, canOverride: false });
-      expect.soft(await saveSharedTicketEditAction(target, request)).toEqual({ ok: false, code: 'forbidden' });
-      expect.soft(await ticket.clone().first()).toEqual(before);
-      expect(await db('co_management_command_receipts').where({ tenant: customer, operation_id: request.operationId }).first()).toBeUndefined();
+      // A frozen field is refused even when it would resolve to the current value.
+      expect.soft(await source.closeRules.checkTicketClosure(id, closedStatus, { category_id: retainedCategory }))
+        .toMatchObject({ wouldClose: true, allowed: false, canOverride: false });
+      const refused = [request, ...[null, retainedCategory].map(category_id => (
+        { operationId: randomUUID(), expected: { category_id: category }, patch: { category_id } }))];
+      for (const attempt of refused) {
+        expect.soft(await saveSharedTicketEditAction(target, attempt)).toEqual({ ok: false, code: 'forbidden' });
+        expect.soft(await ticket.clone().first()).toEqual(before);
+        expect.soft(await db('co_management_command_receipts').where({ tenant: customer, operation_id: attempt.operationId }).first()).toBeUndefined();
+      }
 
-      expect(await saveSharedTicketEditAction(target, { operationId: randomUUID(),
-        expected: { title: 'Shared classification' }, patch: { title: 'Retitled' },
-      })).toMatchObject({ ok: true });
-      // The retained standard ID resolves to the existing board copy, so there is no implicit clear.
-      expect(await source.closeRules.checkTicketClosure(id, closedStatus, { category_id: retainedCategory }))
-        .toMatchObject({ wouldClose: true, allowed: true });
-      expect(await saveSharedTicketEditAction(target, { operationId: randomUUID(),
-        expected: { category_id: category }, patch: { category_id: retainedCategory },
-      })).toMatchObject({ ok: true });
+      expect(await source.ticket.updateTicketWithCache(id, { title: 'Retitled' })).toBe('success');
       expect(await ticket.clone().first('category_id', 'subcategory_id', 'title'))
         .toEqual({ category_id: category, subcategory_id: subcategory, title: 'Retitled' });
 
       await clearPolicy();
-      expect(await source.closeRules.checkTicketClosure(id, closedStatus, { category_id: nextCategory }))
+      const reloaded = await sharedSaveSource(target);
+      expect((await getCoManagedTicketEditor(db, tech, target)).editableFields).toContain('category_id');
+      expect(reloaded.screen.frozenFields).not.toContain('category_id');
+      // The retained standard ID resolves to the existing board copy, so there is no implicit clear.
+      expect(await reloaded.closeRules.checkTicketClosure(id, closedStatus, { category_id: retainedCategory }))
         .toMatchObject({ wouldClose: true, allowed: true });
-      expect(await saveSharedTicketEditAction(target, request)).toMatchObject({ ok: true });
+      expect(await saveSharedTicketEditAction(target, { operationId: randomUUID(),
+        expected: { category_id: category }, patch: { category_id: retainedCategory },
+      })).toMatchObject({ ok: true });
+      expect(await ticket.clone().first('category_id', 'subcategory_id'))
+        .toEqual({ category_id: category, subcategory_id: subcategory });
+      expect(await reloaded.closeRules.checkTicketClosure(id, closedStatus, { category_id: nextCategory }))
+        .toMatchObject({ wouldClose: true, allowed: true });
+      expect(await reloaded.ticket.updateTicketWithCache(id, { category_id: nextCategory, status_id: closedStatus })).toBe('success');
       expect(await ticket.clone().first('category_id', 'subcategory_id', 'status_id'))
         .toEqual({ category_id: nextCategory, subcategory_id: null, status_id: closedStatus });
     } finally {
