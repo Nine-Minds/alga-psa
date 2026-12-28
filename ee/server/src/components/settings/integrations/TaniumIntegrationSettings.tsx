@@ -303,6 +303,7 @@ export default function TaniumIntegrationSettings() {
     {
       title: t('integrations.rmm.tanium.mappings.mappedClient'),
       dataIndex: 'client_id',
+      keep: 1,
       sortable: false,
       render: (_v, mapping) => (
         <ClientPicker
@@ -321,6 +322,7 @@ export default function TaniumIntegrationSettings() {
     {
       title: t('integrations.rmm.tanium.mappings.defaultContact'),
       dataIndex: 'default_contact_id',
+      keep: 4,
       sortable: false,
       render: (_v, mapping) => (
         <ContactPicker
@@ -339,6 +341,7 @@ export default function TaniumIntegrationSettings() {
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      keep: 3,
       sortable: false,
       render: (_v, mapping) => (
         <CustomSelect
@@ -354,6 +357,7 @@ export default function TaniumIntegrationSettings() {
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      keep: 5,
       sortable: false,
       render: (_v, mapping) => (
         <RmmOrganizationBillingProfileSelect
@@ -367,6 +371,7 @@ export default function TaniumIntegrationSettings() {
     {
       title: t('integrations.rmm.tanium.mappings.autoSync'),
       dataIndex: 'auto_sync_assets',
+      keep: 2,
       sortable: false,
       render: (_v, mapping) => (
         mapping.auto_sync_assets

@@ -191,17 +191,20 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'mode',
+      keep: 3,
       render: (_v, item) => modeLabel(item.mode),
     },
     {
       title: t('integrations.rmm.unifi.credentials.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 1,
       sortable: false,
       render: (_v, item) => statusBadge(item.status),
     },
     {
       title: t('integrations.rmm.unifi.credentials.columns.consoles', { defaultValue: 'Consoles reached' }),
       dataIndex: 'consoles',
+      keep: 4,
       sortable: false,
       render: (_v, item) =>
         item.consoles.length > 0 ? (
@@ -215,12 +218,14 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.lastError', { defaultValue: 'Last error' }),
       dataIndex: 'lastError',
+      keep: 2,
       sortable: false,
       render: (_v, item) => item.lastError ?? <span className="text-muted-foreground">—</span>,
     },
     {
       title: t('integrations.rmm.unifi.credentials.columns.lastChecked', { defaultValue: 'Last checked' }),
       dataIndex: 'lastCheckedAt',
+      keep: 5,
       sortable: false,
       render: (_v, item) =>
         item.lastCheckedAt ? (
@@ -232,6 +237,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'credentialId',
+      keep: 'always',
       sortable: false,
       width: '1%',
       render: (_v, item) => (

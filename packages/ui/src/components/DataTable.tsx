@@ -30,11 +30,14 @@ import { applyColumnVisibilityAndOrder } from './dataTableColumnState';
 import { ReflectionContainer } from '../ui-reflection/ReflectionContainer';
 import { cn } from '../lib/utils';
 import Pagination from './Pagination';
-import { Alert, AlertDescription } from './Alert';
+import { Button } from './Button';
 import { Tooltip } from './Tooltip';
 import { useTranslation } from '../lib/i18n/client';
 import { useDataTablePageSizePreference } from './DataTablePreferences';
 import { usePersistedTableState } from './usePersistedTableState';
+
+// A header cell narrower than this has no room for its label beside the hidden-columns button.
+const MIN_LABELLED_HEADER_WIDTH = 96;
 
 const DEFAULT_ITEMS_PER_PAGE_VALUES = ['10', '25', '50', '100'];
 
@@ -533,22 +536,46 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     []
   );
 
-  // Recalculate which columns fit the container (see computeColumnFit for the algorithm).
-  // `showAllColumns` bypasses this and renders everything with horizontal scroll.
+  // Which columns fit the container (see computeColumnFit for the algorithm). Null until the
+  // table is measured, e.g. while it is rendered inside a hidden tab.
+  const actionsTitle = t('common.actions', 'Actions');
+  const columnFit = useMemo(
+    () => containerWidth
+      ? computeColumnFit(columns, containerWidth, columnLayout, { actionTitles: actionsTitle ? [actionsTitle] : [] })
+      : null,
+    [columns, containerWidth, columnLayout, actionsTitle]
+  );
+
+  // `showAllColumns` bypasses the fit and renders everything with horizontal scroll.
   useEffect(() => {
     if (showAllColumns) {
       setVisibleColumnIds(columns.map(col => getColumnId(col)));
       setFittedSizeOverrides({});
       return;
     }
-    // Not measured yet (e.g. rendered inside a hidden tab) — keep the current set until the
-    // ResizeObserver reports a real width.
-    if (!containerWidth) return;
+    // Not measured yet — keep the current set until the ResizeObserver reports a real width.
+    if (!columnFit) return;
 
-    const { visibleColumnIds: fittedColumnIds, sizeOverrides } = computeColumnFit(columns, containerWidth, columnLayout);
-    setFittedSizeOverrides(sizeOverrides);
-    setVisibleColumnIds(fittedColumnIds);
-  }, [columns, showAllColumns, containerWidth, columnLayout]);
+    setFittedSizeOverrides(columnFit.sizeOverrides);
+    setVisibleColumnIds(columnFit.visibleColumnIds);
+  }, [columns, showAllColumns, columnFit]);
+
+  // The hidden-columns button stands in the header row, and only while columns do not fit.
+  const hiddenColumnCount = columnFit?.hiddenCount ?? 0;
+  const hasColumnsToggle = hiddenColumnCount > 0;
+  const columnsStatus = !hasColumnsToggle
+    ? ''
+    : showAllColumns
+      ? t('dataTable.showingAllColumns', 'Showing all columns; scroll horizontally to see them.')
+      : t('dataTable.columnsHidden', {
+        count: hiddenColumnCount,
+        defaultValue: hiddenColumnCount === 1
+          ? '{{count}} column hidden.'
+          : '{{count}} columns hidden.',
+      });
+  const columnsToggleLabel = `${columnsStatus} ${showAllColumns
+    ? t('dataTable.showLess', 'Show less')
+    : t('dataTable.showAll', 'Show all')}`;
 
   // Memoize the initial column configuration to prevent loops
   const columnConfig = useMemo(() => {
@@ -841,47 +868,27 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
 
   return (
     <div
-      className="datatable-container overflow-hidden rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated"
+      className="datatable-container relative overflow-hidden rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated"
       data-automation-id={id}
       ref={tableContainerRef}
     >
-        {showAllColumns ? (
-          <Alert variant="info" className="rounded-none border-x-0 border-t-0">
-            <AlertDescription className="flex items-center text-sm">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-              {t('dataTable.showingAllColumns', 'Showing all columns; scroll horizontally to see them.')}{' '}
-              <button
-                type="button"
-                onClick={() => setShowAllColumns(false)}
-                className="ml-1 font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-2 hover:opacity-80 focus:outline-none"
+        <div role="status" aria-live="polite" className="sr-only">{columnsStatus}</div>
+        {hasColumnsToggle && (
+          // One pixel shorter than the header row, so the line under the row stays whole.
+          <div className="absolute right-0 top-0 z-20 flex h-[calc(2rem-1px)] w-12 items-center justify-center bg-[rgb(var(--color-table-row-alt))]">
+            <Tooltip content={columnsToggleLabel}>
+              <Button
+                id={`${id ?? generatedTableId}-columns-toggle`}
+                variant="ghost"
+                size="xs"
+                label={columnsToggleLabel}
+                aria-label={columnsToggleLabel}
+                onClick={() => setShowAllColumns(!showAllColumns)}
               >
-                {t('dataTable.showLess', 'Show less')}
-              </button>
-            </AlertDescription>
-          </Alert>
-        ) : visibleColumnIds.length < columns.length && (
-          <Alert variant="info" className="rounded-none border-x-0 border-t-0">
-            <AlertDescription className="flex items-center text-sm">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-              {t('dataTable.columnsHidden', {
-                count: columns.length - visibleColumnIds.length,
-                defaultValue: columns.length - visibleColumnIds.length === 1
-                  ? '{{count}} column hidden.'
-                  : '{{count}} columns hidden.',
-              })}{' '}
-              <button
-                type="button"
-                onClick={() => setShowAllColumns(true)}
-                className="ml-1 font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-2 hover:opacity-80 focus:outline-none"
-              >
-                {t('dataTable.showAll', 'Show all')}
-              </button>
-            </AlertDescription>
-          </Alert>
+                {`${showAllColumns ? '−' : '+'}${hiddenColumnCount}`}
+              </Button>
+            </Tooltip>
+          </div>
         )}
         <div className="overflow-x-auto supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:rgb(var(--color-border-300))_transparent] supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgb(var(--color-border-300)/0.65)] [&::-webkit-scrollbar-thumb:hover]:bg-[rgb(var(--color-border-400)/0.8)]">
           <table
@@ -899,6 +906,8 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                   });
                   const isSortable = header.column.getCanSort();
                   const headerTitle = typeof colDef?.title === 'string' ? colDef.title : undefined;
+                  // The last header cell makes room for the hidden-columns button.
+                  const besideToggle = hasColumnsToggle && headerIndex === headerGroup.headers.length - 1;
                   return (
                     <th
                       key={`header_${columnId}_${headerIndex}`}
@@ -924,7 +933,8 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                           : colDef?.headerClassName?.includes('text-right')
                             ? 'text-right'
                             : 'text-left',
-                        colDef?.headerClassName ?? ''
+                        colDef?.headerClassName ?? '',
+                        besideToggle && 'last:pr-12'
                       )}
                       style={{ width: header.getSize() }}
                     >
@@ -936,6 +946,8 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                         <div
                           className={cn(
                             'flex min-w-0 items-center gap-1.5',
+                            // Zero intrinsic width: the label must not widen the column.
+                            besideToggle && (header.getSize() < MIN_LABELLED_HEADER_WIDTH ? 'sr-only' : 'w-0 min-w-full'),
                             colDef?.headerClassName?.includes('text-center') && 'justify-center',
                             colDef?.headerClassName?.includes('text-right') && 'justify-end'
                           )}

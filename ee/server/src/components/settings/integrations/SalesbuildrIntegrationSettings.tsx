@@ -139,21 +139,21 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
       render: (_value, row) => t(`integrations.salesbuildr.phases.${row.phase}`),
     },
     {
-      title: t('integrations.salesbuildr.status.columns.result'), dataIndex: 'outcome', sortable: false,
+      title: t('integrations.salesbuildr.status.columns.result'), dataIndex: 'outcome', keep: 1, sortable: false,
       render: (_value, row) => (
         <Badge variant={row.outcome === 'failed' ? 'error' : row.outcome === 'ok' ? 'success' : 'secondary'}>
           {t(`integrations.salesbuildr.status.outcomes.${row.outcome}`)}
         </Badge>
       ),
     },
-    { title: t('integrations.salesbuildr.status.columns.checked'), dataIndex: 'checked', sortable: false },
-    { title: t('integrations.salesbuildr.status.columns.sent'), dataIndex: 'pushed', sortable: false },
+    { title: t('integrations.salesbuildr.status.columns.checked'), dataIndex: 'checked', keep: 5, sortable: false },
+    { title: t('integrations.salesbuildr.status.columns.sent'), dataIndex: 'pushed', keep: 3, sortable: false },
     {
-      title: t('integrations.salesbuildr.status.columns.attention'), dataIndex: 'failed', sortable: false,
+      title: t('integrations.salesbuildr.status.columns.attention'), dataIndex: 'failed', keep: 2, sortable: false,
       render: (_value, row) => row.failed + row.issues,
     },
-    { title: t('integrations.salesbuildr.status.columns.conflicts'), dataIndex: 'conflicts', sortable: false, render: (_value, row) => row.conflicts ?? 0 },
-    { title: t('integrations.salesbuildr.status.columns.finished'), dataIndex: 'at', sortable: false, render: (_value, row) => when(row.at) },
+    { title: t('integrations.salesbuildr.status.columns.conflicts'), dataIndex: 'conflicts', keep: 4, sortable: false, render: (_value, row) => row.conflicts ?? 0 },
+    { title: t('integrations.salesbuildr.status.columns.finished'), dataIndex: 'at', keep: 6, sortable: false, render: (_value, row) => when(row.at) },
   ];
 
   return (

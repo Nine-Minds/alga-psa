@@ -1244,6 +1244,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                   {
                     title: '',
                     dataIndex: 'status',
+                    keep: 1,
                     render: (value: boolean) =>
                       value ? (
                         <div className="flex justify-center">
@@ -1259,12 +1260,13 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                         </div>
                       ),
                   },
-                  { title: t('importDialog.preview.columns.row', { defaultValue: 'Row' }), dataIndex: 'rowNumber' },
-                  { title: t('fields.title', { defaultValue: 'Title' }), dataIndex: 'title' },
-                  { title: t('fields.client', { defaultValue: 'Client' }), dataIndex: 'client' },
+                  { title: t('importDialog.preview.columns.row', { defaultValue: 'Row' }), dataIndex: 'rowNumber', keep: 4 },
+                  { title: t('fields.title', { defaultValue: 'Title' }), dataIndex: 'title', keep: 'always' },
+                  { title: t('fields.client', { defaultValue: 'Client' }), dataIndex: 'client', keep: 3 },
                   {
                     title: t('importDialog.preview.columns.issues', { defaultValue: 'Issues' }),
                     dataIndex: 'issues',
+                    keep: 2,
                     width: '35%',
                     render: (_value: unknown, record: Record<string, unknown>) => {
                       const recordErrors = (record.errors || []) as string[];

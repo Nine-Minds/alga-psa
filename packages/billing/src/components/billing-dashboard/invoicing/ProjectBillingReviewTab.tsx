@@ -313,6 +313,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
         </div>
       ),
       dataIndex: ['entry', 'schedule_entry_id'],
+      keep: 'always',
       width: '50px',
       render: (_, record) => (
         <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
@@ -335,6 +336,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
     {
       title: t('projectBilling.columns.project', { defaultValue: 'Project' }),
       dataIndex: 'project_name',
+      keep: 'always',
       render: (_, record) => (
         <Link
           id={`project-billing-project-link-${record.entry.schedule_entry_id}`}
@@ -351,6 +353,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
     {
       title: t('projectBilling.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      keep: 2,
       // Explicit render (same value DataTable would derive): the ee/server
       // typecheck runs with strictNullChecks off, where the render-less
       // element matches neither ColumnDefinition variant (`render?: never`).
@@ -359,27 +362,32 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
     {
       title: t('projectBilling.columns.description', { defaultValue: 'Description' }),
       dataIndex: ['entry', 'description'],
+      keep: 3,
       render: (_, record) => record.entry.description,
     },
     {
       title: t('projectBilling.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: ['entry', 'computed_amount'],
+      keep: 1,
       render: (_, record) => money(record.entry.computed_amount, record.currency ?? undefined),
     },
     {
       title: t('projectBilling.columns.trigger', { defaultValue: 'Trigger' }),
       dataIndex: ['entry', 'trigger_type'],
+      keep: 5,
       render: (_, record) => triggerLabel(record),
     },
     {
       title: t('projectBilling.columns.daysWaiting', { defaultValue: 'Days waiting' }),
       dataIndex: 'days_waiting',
+      keep: 4,
       render: (_, record) => record.days_waiting,
     },
     {
       title: t('projectBilling.columns.actions', { defaultValue: 'Actions' }),
       id: 'actions',
       dataIndex: ['entry', 'schedule_entry_id'],
+      keep: 'always',
       sortable: false,
       width: '5%',
       render: (_, record) => (

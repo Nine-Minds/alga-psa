@@ -297,12 +297,14 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
       {
         title: t('assetAudits.items.columns.type', { defaultValue: 'Type' }),
         dataIndex: 'asset_type',
+        keep: 4,
         minWidth: '110px',
         render: (value: unknown) => typeLabel(value as string | null),
       },
       {
         title: t('assetAudits.items.columns.serial', { defaultValue: 'Serial / tag' }),
         dataIndex: 'serial_number',
+        keep: 2,
         minWidth: '120px',
         render: (_value: unknown, row: AssetAuditItemRecord) => (
           <span className="font-mono text-xs">
@@ -313,6 +315,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
       {
         title: t('assetAudits.items.columns.result', { defaultValue: 'Result' }),
         dataIndex: 'result',
+        keep: 1,
         minWidth: '104px',
         render: (value: unknown) => (
           <BentoChip tone={auditResultTone(value as AssetAuditItemResult)}>
@@ -323,24 +326,28 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
       {
         title: t('assetAudits.items.columns.method', { defaultValue: 'Method' }),
         dataIndex: 'method',
+        keep: 5,
         minWidth: '96px',
         render: (value: unknown) => auditMethodLabel(t, value as string | null),
       },
       {
         title: t('assetAudits.items.columns.markedBy', { defaultValue: 'Marked by' }),
         dataIndex: 'marked_by_name',
+        keep: 3,
         minWidth: '120px',
         render: (value: unknown) => (value as string) || '—',
       },
       {
         title: t('assetAudits.items.columns.markedAt', { defaultValue: 'Marked at' }),
         dataIndex: 'marked_at',
+        keep: 6,
         minWidth: '130px',
         render: (value: unknown) => formatAuditDateTime(value as string | null, i18n?.language),
       },
       {
         title: t('assetAudits.items.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'asset_id',
+        keep: 'always',
         sortable: false,
         width: '18%',
         minWidth: '180px',

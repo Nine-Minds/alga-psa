@@ -78,16 +78,19 @@ const TicketEmailNotifications: React.FC<TicketEmailNotificationsProps> = ({
       {
         title: t('emailNotifications.recipient', 'Recipient'),
         dataIndex: 'recipient',
+        keep: 1,
         render: (value) => String(value || '—'),
       },
       {
         title: t('emailNotifications.subject', 'Subject'),
         dataIndex: 'subject',
+        keep: 3,
         render: (value) => String(value || '—'),
       },
       {
         title: t('emailNotifications.status', 'Status'),
         dataIndex: 'status',
+        keep: 2,
         render: (value) => {
           const v = String(value || '').toLowerCase();
           const isFailed = v === 'failed';
@@ -104,6 +107,7 @@ const TicketEmailNotifications: React.FC<TicketEmailNotificationsProps> = ({
       {
         title: t('emailNotifications.error', 'Error'),
         dataIndex: 'error_message',
+        keep: 4,
         render: (value, record) => {
           if (record.status !== 'failed') return '—';
           return String(value || t('emailNotifications.unknownError', 'Unknown error'));

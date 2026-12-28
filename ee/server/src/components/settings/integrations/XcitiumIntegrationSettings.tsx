@@ -84,7 +84,7 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
     },
     {
       title: t('integrations.rmm.xcitium.clientColumn', { defaultValue: 'Alga client' }),
-      dataIndex: 'client_id', sortable: false,
+      dataIndex: 'client_id', keep: 1, sortable: false,
       render: (_value, mapping) => <ClientPicker id={`xcitium-client-${mapping.mapping_id}`} searchClients={searchClientsForPicker}
         selectedClientId={mapping.client_id} disabled={busy} fitContent triggerVariant="outline" triggerSize="sm" className="min-w-[220px]"
         placeholder={t('integrations.rmm.xcitium.selectClient', { defaultValue: 'Select client' })}
@@ -96,7 +96,7 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
     },
     {
       title: t('integrations.rmm.xcitium.ownerColumn', { defaultValue: 'Match owner to contact' }),
-      dataIndex: 'contact_assignment_mode', sortable: false,
+      dataIndex: 'contact_assignment_mode', keep: 2, sortable: false,
       render: (_value, mapping) => <Switch id={`xcitium-owner-${mapping.mapping_id}`}
         checked={mapping.contact_assignment_mode === 'auto'} disabled={busy || !mapping.client_id}
         onCheckedChange={checked => void saveMapping(mapping, mapping.client_id, checked)}
@@ -105,11 +105,12 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
     {
       title: t('integrations.rmm.xcitium.lastImport', { defaultValue: 'Last import' }),
       dataIndex: 'last_synced_at',
+      keep: 3,
       render: value => value ? new Date(String(value)).toLocaleString() : t('integrations.rmm.xcitium.never', { defaultValue: 'Never' }),
     },
     {
       title: t('integrations.rmm.xcitium.actionsColumn', { defaultValue: 'Actions' }),
-      dataIndex: 'mapping_id', sortable: false,
+      dataIndex: 'mapping_id', keep: 'always', sortable: false,
       render: (_value, mapping) => <Button id={`xcitium-sync-${mapping.mapping_id}`} type="button" variant="outline" size="sm"
         disabled={!canReadApi} onClick={() => {
           setError(null); setMessage(null); setImportMapping(mapping);

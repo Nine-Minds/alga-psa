@@ -893,6 +893,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     {
       title: projectListT('columns.number', 'Number'),
       dataIndex: 'project_number',
+      keep: 5,
       width: '8%',
       render: (text: string, record: IProject) => {
         return record.project_id
@@ -903,12 +904,14 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     {
       title: projectListT('columns.projectName', 'Project name'),
       dataIndex: 'project_name',
+      keep: 'always',
       width: '15%',
       render: (_text: string, record: IProject) => <ProjectListProjectName project={record} fallback={projectListT('projectNameRedacted', 'Project name hidden')} />,
     },
     {
       title: projectListT('columns.client', 'Client'),
       dataIndex: 'client_id',
+      keep: 1,
       width: '12%',
       render: (value, record) => {
         if (!value || !record.client_name) return <ClientNameCell clientName={null} />;
@@ -931,12 +934,14 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     {
       title: projectListT('columns.contact', 'Contact'),
       dataIndex: 'contact_name',
+      keep: 7,
       width: '10%',
       render: (name: string | null) => name || projectListT('noContact', 'No contact'),
     },
     {
       title: projectListT('columns.status', 'Status'),
       dataIndex: 'status_name',
+      keep: 2,
       width: '8%',
       render: (_: string | null, record: IProject) => (
         <div className="inline-flex items-center px-2.5 py-0.5 text-sm text-gray-800">
@@ -947,18 +952,21 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     {
       title: projectListT('columns.deadline', 'Deadline'),
       dataIndex: 'end_date',
+      keep: 3,
       width: '8%',
       render: (value: unknown) => formatDisplayDate(value),
     },
     {
       title: projectListT('columns.created', 'Created'),
       dataIndex: 'created_at',
+      keep: 8,
       width: '8%',
       render: (value: unknown) => formatDisplayDate(value),
     },
     {
       title: projectListT('columns.projectManager', 'Project manager'),
       dataIndex: 'assigned_to',
+      keep: 4,
       width: '12%',
       render: (userId: string | null, record: IProject) => {
         if (!userId) return projectListT('unassigned', 'Unassigned');
@@ -969,6 +977,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     {
       title: projectListT('columns.tags', 'Tags'),
       dataIndex: 'tags',
+      keep: 6,
       width: '14%',
       render: (value: string, record: IProject) => {
         if (!record.project_id) return null;

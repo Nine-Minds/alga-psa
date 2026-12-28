@@ -178,6 +178,7 @@ const ClientsList = ({
                 </div>
             ),
             dataIndex: 'checkbox',
+            keep: 'always',
             width: '5%',
             sortable: false,
             render: (value: string, record: IClient) => {
@@ -202,6 +203,7 @@ const ClientsList = ({
         {
             title: t('clientsList.name', { defaultValue: 'Name' }),
             dataIndex: 'client_name',
+            keep: 'always',
             width: '22%',
             render: (text: string, record: IClient) => (
                 <div className="flex items-center">
@@ -222,6 +224,7 @@ const ClientsList = ({
         {
             title: t('clientsList.created', { defaultValue: 'Created' }),
             dataIndex: 'created_at',
+            keep: 7,
             width: '12%',
             render: (text: string | null, record: IClient) => {
                 if (!record.created_at) return t('common.states.na', { defaultValue: 'N/A' });
@@ -231,6 +234,7 @@ const ClientsList = ({
         {
             title: t('clientsList.type', { defaultValue: 'Type' }),
             dataIndex: 'client_type',
+            keep: 5,
             width: '8%',
             render: (text: string | null, record: IClient) => record.client_type
                 ? t(`clientsPage.clientTypes.${record.client_type}`, { defaultValue: record.client_type })
@@ -239,6 +243,7 @@ const ClientsList = ({
         {
             title: t('clientsList.phone', { defaultValue: 'Phone' }),
             dataIndex: 'phone_no',
+            keep: 1,
             width: '10%',
             render: (text: string | null, record: IClientWithLocation) => (
                 <PhoneText
@@ -252,6 +257,7 @@ const ClientsList = ({
         {
             title: t('clientsList.address', { defaultValue: 'Address' }),
             dataIndex: 'address',
+            keep: 4,
             width: '15%',
             render: (text: string | null, record: IClient) => {
                 const client = record as any;
@@ -268,6 +274,7 @@ const ClientsList = ({
         {
             title: t('clientsList.accountManager', { defaultValue: 'Account manager' }),
             dataIndex: 'account_manager_full_name',
+            keep: 2,
             width: '8%',
             render: (text: string | undefined, record: IClient) =>
                 <span className="break-words" title={record.account_manager_full_name ?? ''}>{record.account_manager_full_name || t('common.states.na', { defaultValue: 'N/A' })}</span>,
@@ -275,6 +282,7 @@ const ClientsList = ({
         {
             title: t('clientsList.url', { defaultValue: 'URL' }),
             dataIndex: 'url',
+            keep: 6,
             width: '8%',
             render: (text: string | null, record: IClient) => (
                 record.url && record.url.trim() !== '' ? (
@@ -287,6 +295,7 @@ const ClientsList = ({
         {
             title: t('clientsList.tags', { defaultValue: 'Tags' }),
             dataIndex: 'tags',
+            keep: 3,
             width: '17%',
             render: (value: string, record: IClient) => {
                 if (!record.client_id || !onTagsChange) return null;
@@ -310,6 +319,7 @@ const ClientsList = ({
         {
             title: t('clientsList.actions', { defaultValue: 'Actions' }),
             dataIndex: 'actions',
+            keep: 'always',
             width: '5%',
             render: (value: string, record: IClient) => (
                 // Wrap DropdownMenu in a div and stop propagation on its click

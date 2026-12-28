@@ -407,6 +407,7 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('fields.board', 'Board'),
       dataIndex: 'board_id',
+      keep: 1,
       minWidth: '150px',
       render: (value: string) => {
         const board = boards.find(ch => ch.board_id === value);
@@ -416,6 +417,7 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('settings.categories.orderColumn', 'Order'),
       dataIndex: 'display_order',
+      keep: 2,
       minWidth: '110px',
       render: (value: number, record: ITicketCategory) => {
         if (!record.parent_category) {
@@ -443,6 +445,7 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('settings.display.columns.actions', 'Actions'),
       dataIndex: 'category_id',
+      keep: 'always',
       width: '10%',
       minWidth: '90px',
       render: (value: string, record: ITicketCategory) => (

@@ -129,7 +129,7 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
     },
     {
       title: t('integrations.rmm.action1.clientColumn', { defaultValue: 'Alga client' }),
-      dataIndex: 'client_id', sortable: false,
+      dataIndex: 'client_id', keep: 1, sortable: false,
       render: (_value, mapping) => <ClientPicker id={`action1-client-${mapping.mapping_id}`} searchClients={searchClientsForPicker}
         selectedClientId={mapping.client_id} disabled={busy} fitContent triggerVariant="outline" triggerSize="sm" className="min-w-[220px]"
         placeholder={t('integrations.rmm.action1.selectClient', { defaultValue: 'Select client' })}
@@ -141,7 +141,7 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
     },
     {
       title: t('integrations.rmm.action1.userColumn', { defaultValue: 'Match user to contact' }),
-      dataIndex: 'contact_assignment_mode', sortable: false,
+      dataIndex: 'contact_assignment_mode', keep: 2, sortable: false,
       render: (_value, mapping) => <Switch id={`action1-user-${mapping.mapping_id}`}
         checked={mapping.contact_assignment_mode === 'auto'} disabled={busy || !mapping.client_id}
         onCheckedChange={checked => void saveMapping(mapping, mapping.client_id, checked)}
@@ -150,6 +150,7 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
     {
       title: t('integrations.rmm.action1.lastSync', { defaultValue: 'Last sync' }),
       dataIndex: 'last_synced_at',
+      keep: 3,
       render: value => value ? new Date(String(value)).toLocaleString() : t('integrations.rmm.action1.never', { defaultValue: 'Never' }),
     },
   ];

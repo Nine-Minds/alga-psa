@@ -446,6 +446,7 @@ function InternalNotificationCategoriesContent({
     {
       title: t('notifications.internalCategoriesUi.columns.description', 'Description'),
       dataIndex: 'description',
+      keep: 4,
       minWidth: '140px',
       render: (value: string | null) => (
         <span className="text-gray-600">{value || '-'}</span>
@@ -454,6 +455,7 @@ function InternalNotificationCategoriesContent({
     {
       title: t('notifications.internalCategoriesUi.columns.enabled', 'Enabled'),
       dataIndex: 'is_enabled',
+      keep: 1,
       minWidth: '84px',
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
@@ -487,6 +489,7 @@ function InternalNotificationCategoriesContent({
     {
       title: t('notifications.internalCategoriesUi.columns.defaultForUsers', 'Default for users'),
       dataIndex: 'is_default_enabled',
+      keep: 3,
       minWidth: '104px',
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
@@ -520,6 +523,7 @@ function InternalNotificationCategoriesContent({
     {
       title: t('notifications.internalCategoriesUi.columns.actions', 'Actions'),
       dataIndex: 'id',
+      keep: 'always',
       minWidth: '80px',
       width: '10%',
       render: (value: string, record: NotificationRow) => {
@@ -613,6 +617,7 @@ function InternalNotificationCategoriesContent({
   const priorityColumn: ColumnDefinition<NotificationRow> = {
     title: t('notifications.internalCategoriesUi.columns.priority', 'Priority'),
     dataIndex: 'id',
+    keep: 2,
     width: '18%',
     minWidth: '150px',
     render: (_value: string, record: NotificationRow) => {

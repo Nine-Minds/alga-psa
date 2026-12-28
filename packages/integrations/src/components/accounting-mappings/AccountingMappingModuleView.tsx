@@ -292,6 +292,7 @@ export function AccountingMappingModuleView({
       {
         title: module.labels.externalColumn,
         dataIndex: 'externalName',
+        keep: 1,
         render: (_value: unknown, record: DisplayMapping) => {
           const name =
             record.externalName ?? record.external_entity_id ??
@@ -318,6 +319,7 @@ export function AccountingMappingModuleView({
       ...(module.metadata?.fields ?? []).map((field) => ({
         title: field.columnLabel ?? field.label,
         dataIndex: `metadata.${field.key}`,
+        keep: 2,
         render: (_value: unknown, record: DisplayMapping) => {
           const value = (record.metadata as Record<string, unknown> | null | undefined)?.[field.key];
           return typeof value === 'string' && value.trim()
@@ -328,6 +330,7 @@ export function AccountingMappingModuleView({
       {
         title: t('integrations.accounting.moduleView.actionsColumn', { defaultValue: 'Actions' }),
         dataIndex: 'id',
+        keep: 'always',
         sortable: false,
         width: '1%',
         render: (_value: unknown, record: DisplayMapping) => {

@@ -173,7 +173,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       ),
     },
     {
-      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', keep: 1, sortable: false,
       render: (_value, row) => {
         if (row.status === 'proposed') {
           return (
@@ -202,7 +202,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', keep: 2, sortable: false,
       render: (_value, row) => {
         const reason = problem(row);
         return (
@@ -221,7 +221,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', keep: 'always', sortable: false,
       render: (_value, row) => (
         <div className="flex flex-wrap gap-1">
           {row.conflict && !row.conflict.applying && (

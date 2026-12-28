@@ -429,16 +429,19 @@ export function AnswerMappingSection({
     {
       title: t('editor.answerMapping.columns.destination'),
       dataIndex: 'destinationKind',
+      keep: 2,
       render: (value: string) => kindLabel(value),
     },
     {
       title: t('editor.answerMapping.columns.field'),
       dataIndex: 'targetFieldKey',
+      keep: 1,
       render: (value: string, record) => fieldLabel(record.destinationKind, value),
     },
     {
       title: t('editor.answerMapping.columns.selector'),
       dataIndex: 'ruleId',
+      keep: 3,
       sortable: false,
       render: (_value: string, record) => selectorSummary(record),
     },

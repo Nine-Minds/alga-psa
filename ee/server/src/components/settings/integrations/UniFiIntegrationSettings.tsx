@@ -293,6 +293,7 @@ export default function UniFiIntegrationSettings() {
     {
       title: t('integrations.rmm.unifi.mappings.reachedBy', { defaultValue: 'Reached by' }),
       dataIndex: 'metadata',
+      keep: 3,
       sortable: false,
       render: (_v, mapping) => {
         const hostName = mapping.metadata?.hostName;
@@ -303,6 +304,7 @@ export default function UniFiIntegrationSettings() {
     {
       title: t('integrations.rmm.unifi.mappings.mappedClient', { defaultValue: 'Mapped client' }),
       dataIndex: 'client_id',
+      keep: 1,
       sortable: false,
       render: (_v, mapping) => (
         <ClientPicker
@@ -321,6 +323,7 @@ export default function UniFiIntegrationSettings() {
     {
       title: t('integrations.rmm.unifi.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      keep: 4,
       sortable: false,
       render: (_v, mapping) => (
         <ContactPicker
@@ -338,6 +341,7 @@ export default function UniFiIntegrationSettings() {
     {
       title: t('integrations.rmm.unifi.mappings.autoSync', { defaultValue: 'Auto sync' }),
       dataIndex: 'auto_sync_assets',
+      keep: 2,
       sortable: false,
       render: (_v, mapping) => (
         mapping.auto_sync_assets

@@ -320,6 +320,43 @@ are in `@alga-psa/ui/components/ListToolbar`.
 Heading, live line, sentence, density and phone rules were decided with the operator on
 2026-12-27.
 
+### Tables: which columns stay
+
+When a `DataTable` is too narrow for all its columns, it hides some. `keep` in the column
+definition says which.
+
+```tsx
+const columns: ColumnDefinition<Invoice>[] = [
+  { title: t('number'), dataIndex: 'invoice_number' },               // first data column: never hidden
+  { title: t('date'), dataIndex: 'invoice_date', keep: 3 },          // leaves first
+  { title: t('status'), dataIndex: 'status', keep: 2 },
+  { title: t('amount'), dataIndex: 'total_amount', keep: 1 },        // stays longest
+  { title: t('actions'), dataIndex: 'invoice_id', keep: 'always', render: … },
+];
+```
+
+- **Never hidden:** `keep: 'always'`. Mark the column that names the record when it isn't the first
+  one, the row actions, and any other column a person works in: a checkbox, a switch, a "Details"
+  button.
+- **Order of the rest:** a number, 1 stays longest. Ask what the table is opened for. The answer to
+  that question gets 1, and what the record page also shows leaves first. Position and width play
+  no part.
+- **Every new table** with two or more columns that can hide gives them numbers.
+- **Without a mark**, the checkbox column (`selection`, `checkbox` or `select`), the first data
+  column and a last column of row actions stay. The others leave from the right. Row actions are
+  recognised by the id `actions` or `action`, or by the word "Actions" in the current language. A
+  title that is an icon, empty or worded differently is not, so mark that column.
+- **An order a person chose** wins over the numbers. The ticket list drops them when the columns
+  were arranged in the View menu, so the rightmost leaves first.
+- **Too narrow even for those that never hide:** they shrink to their minimum, then the table
+  scrolls sideways. A px width on the last column is kept, because its buttons need the room.
+
+**The hidden-columns button** ("+6") stands at the right end of the header row, and only while
+columns do not fit. Its tooltip and accessible name give the full sentence. A click shows every
+column with a sideways scroll, and the button reads "−6". The choice is remembered per table `id`.
+Never give this notice a row of its own. In a last column under 96 px the header word gives way to
+the button and stays readable for screen readers.
+
 ## Page chrome
 
 Page chrome is the frame around a screen's content: the back control, the page

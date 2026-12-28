@@ -82,9 +82,9 @@ export default function CoManagedDelegatedAdministration({ relationshipId, onCha
   const columns: ColumnDefinition<Grant>[] = [
     { title: t('coManaged.delegation.technician', { defaultValue: 'Technician' }), dataIndex: 'principalName', sortable: false,
       render: (_v, row) => 'principalName' in row ? row.principalName : '—' },
-    { title: t('coManaged.delegation.operation', { defaultValue: 'Can edit' }), dataIndex: 'operation', sortable: false,
+    { title: t('coManaged.delegation.operation', { defaultValue: 'Can edit' }), dataIndex: 'operation', keep: 2, sortable: false,
       render: (_v, row) => operationName(row.operation as Operation) },
-    { title: t('coManaged.delegation.target', { defaultValue: 'Record' }), dataIndex: 'targetId', id: 'label', sortable: false,
+    { title: t('coManaged.delegation.target', { defaultValue: 'Record' }), dataIndex: 'targetId', keep: 1, id: 'label', sortable: false,
       render: (_v, row) => row.available && 'label' in row ? row.label : t('coManaged.delegation.unavailable', { defaultValue: 'No longer available' }) },
     { title: t('coManaged.delegation.actions', { defaultValue: 'Actions' }), dataIndex: 'grantId', id: 'actions', sortable: false,
       render: (_v, row) => screen?.side === 'customer'

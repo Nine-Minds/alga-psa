@@ -295,12 +295,14 @@ export default function AdminApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.description'),
       dataIndex: 'description',
+      keep: 1,
       width: '20%',
       minWidth: '140px',
     },
     {
       title: t('security.apiKeys.list.columns.created'),
       dataIndex: 'created_at',
+      keep: 6,
       width: '15%',
       minWidth: '110px',
       render: (value: Date) => formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }),
@@ -308,6 +310,7 @@ export default function AdminApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.lastUsed'),
       dataIndex: 'last_used_at',
+      keep: 4,
       width: '15%',
       minWidth: '110px',
       render: (value: Date | null) => value ? formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : t('security.apiKeys.list.never'),
@@ -315,6 +318,7 @@ export default function AdminApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.expires'),
       dataIndex: 'expires_at',
+      keep: 3,
       width: '15%',
       minWidth: '110px',
       render: (value: Date | null) => value ? formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : t('security.apiKeys.list.never'),
@@ -322,6 +326,7 @@ export default function AdminApiKeysSetup() {
     {
       title: t('security.apiKeys.rateLimit.columnTitle'),
       dataIndex: 'api_key_id',
+      keep: 5,
       width: '25%',
       minWidth: '230px',
       render: (_: string, record: AdminApiKey) => {
@@ -441,6 +446,7 @@ export default function AdminApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.status'),
       dataIndex: 'active',
+      keep: 2,
       width: '10%',
       minWidth: '96px',
       render: (value: boolean) => (

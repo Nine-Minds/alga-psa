@@ -651,12 +651,14 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.primaryDomain'),
       dataIndex: 'primaryDomain',
+      keep: 7,
       width: '150px',
       render: (_value, row) => row.primaryDomain || '—',
     },
     {
       title: t('integrations.entra.tenantMapping.columns.status'),
       dataIndex: 'state',
+      keep: 2,
       width: '120px',
       render: (_value, row) => {
         const state = row.isSkipped ? 'skipped' : row.state;
@@ -682,6 +684,7 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.suggestedClient'),
       dataIndex: 'candidates',
+      keep: 3,
       width: '190px',
       sortable: false,
       render: (_value, row) => {
@@ -703,6 +706,7 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.selectClient'),
       dataIndex: 'selectedClientId',
+      keep: 1,
       width: '230px',
       sortable: false,
       render: (_value, row) => {
@@ -749,6 +753,7 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.portalAccessGroup'),
       dataIndex: 'selectedEntitlementGroupId',
+      keep: 4,
       width: '220px',
       sortable: false,
       render: (_value, row) => {
@@ -800,6 +805,7 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.provisioningModeOverride'),
       dataIndex: 'selectedProvisioningMode',
+      keep: 5,
       width: '200px',
       sortable: false,
       render: (_value, row) => (
@@ -833,6 +839,7 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.defaultRole'),
       dataIndex: 'selectedDefaultRoleName',
+      keep: 6,
       width: '160px',
       sortable: false,
       render: (_value, row) => (
@@ -849,6 +856,7 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.actions'),
       dataIndex: 'managedTenantId',
+      keep: 'always',
       width: sharedDirectoryWrites ? '260px' : '176px',
       sortable: false,
       render: (_value, row) => {

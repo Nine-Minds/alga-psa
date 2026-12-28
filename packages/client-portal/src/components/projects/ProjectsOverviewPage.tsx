@@ -45,6 +45,7 @@ export default function ProjectsOverviewPage() {
     {
       title: t('fields.projectNumber'),
       dataIndex: 'project_number',
+      keep: 4,
       width: '10%',
       render: (value, record) => (
         <Link
@@ -59,6 +60,7 @@ export default function ProjectsOverviewPage() {
     {
       title: t('fields.projectName'),
       dataIndex: 'project_name',
+      keep: 'always',
       width: '35%',
       render: (value, record) => (
         <Link
@@ -73,6 +75,7 @@ export default function ProjectsOverviewPage() {
     {
       title: t('fields.status'),
       dataIndex: 'status_name',
+      keep: 1,
       width: '15%',
       render: (value) => (
         <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
@@ -83,18 +86,21 @@ export default function ProjectsOverviewPage() {
     {
       title: t('fields.startDate'),
       dataIndex: 'start_date',
+      keep: 3,
       width: '15%',
       render: (value) => value ? formatDateOnly(new Date(value)) : t('projectList.notAvailable', { defaultValue: 'N/A' })
     },
     {
       title: t('fields.endDate'),
       dataIndex: 'end_date',
+      keep: 2,
       width: '15%',
       render: (value) => value ? formatDateOnly(new Date(value)) : t('projectList.notAvailable', { defaultValue: 'N/A' })
     },
     {
       title: t('details'),
       dataIndex: 'project_id',
+      keep: 'always',
       width: '10%',
       render: (_, record) => {
         return (

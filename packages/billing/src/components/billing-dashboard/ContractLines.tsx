@@ -279,16 +279,19 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.columns.billingFrequency', { defaultValue: 'Billing frequency' }),
       dataIndex: 'billing_frequency',
+      keep: 2,
       render: (value) => formatBillingFrequency(value),
     },
     {
       title: t('list.columns.contractLineType', { defaultValue: 'Contract line type' }),
       dataIndex: 'contract_line_type',
+      keep: 1,
       render: (value) => formatContractLineType(value),
     },
     {
       title: t('list.columns.isCustom', { defaultValue: 'Is custom' }),
       dataIndex: 'is_custom',
+      keep: 3,
       render: (value) => value
         ? t('common.labels.yes', { defaultValue: 'Yes' })
         : t('common.labels.no', { defaultValue: 'No' }),
@@ -296,6 +299,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'contract_line_id',
+      keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -353,6 +357,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.planServices.columns.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      keep: 1,
       render: (value, record) => (
           <Input
             type="number"
@@ -368,6 +373,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
       title: t('list.planServices.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }),
       id: 'unit_of_measure',
       dataIndex: 'service_id',
+      keep: 3,
       sortable: false,
       render: (value) => {
         const service = initialServices.find(s => s.service_id === value);
@@ -387,6 +393,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.planServices.columns.customRate', { defaultValue: 'Custom rate' }),
       dataIndex: 'custom_rate',
+      keep: 2,
       render: (value, record) => (
         <Input
           type="number"

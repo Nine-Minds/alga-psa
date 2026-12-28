@@ -265,20 +265,24 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
     {
       title: t('common.columns.sequence', { defaultValue: 'Seq' }),
       dataIndex: 'sequence',
+      keep: 4,
       width: '60px',
     },
     {
       title: t('common.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
+      keep: 'always',
     },
     {
       title: t('common.columns.rate', { defaultValue: 'Rate' }),
       dataIndex: 'rate',
+      keep: 1,
       render: (value: number) => `${value}%`,
     },
     {
       title: t('tax.components.fields.compound.label', { defaultValue: 'Compound tax' }),
       dataIndex: 'is_compound',
+      keep: 2,
       render: (value: boolean) => (
         <Badge variant={value ? 'default' : 'outline'}>
           {value
@@ -290,6 +294,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
     {
       title: t('common.columns.dateRange', { defaultValue: 'Date range' }),
       dataIndex: 'start_date',
+      keep: 3,
       render: (_: any, component: ITaxComponent) => {
         if (!component.start_date && !component.end_date) {
           return t('tax.components.dateRange.always', { defaultValue: 'Always' });

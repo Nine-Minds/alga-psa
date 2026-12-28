@@ -460,7 +460,9 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
         </div>
       ),
       dataIndex: 'invoice_id',
+      keep: 'always',
       width: '50px',
+      minWidth: '50px',
       render: (_, record) => (
         <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
           <Checkbox
@@ -482,14 +484,17 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
     {
       title: t('draftsTab.columns.invoiceNumber', { defaultValue: 'Invoice number' }),
       dataIndex: 'invoice_number',
+      keep: 'always',
     },
     {
       title: t('draftsTab.columns.client', { defaultValue: 'Client' }),
       dataIndex: ['client', 'name'],
+      keep: 1,
     },
     {
       title: t('draftsTab.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      keep: 2,
       // Totals are minor units; the exponent is the currency's (USD 2, JPY 0), so this
       // column agrees with the rendered invoice instead of assuming a fixed divisor.
       render: (value, record) => formatCurrencyFromMinorUnits(Number(value), locale, record.currencyCode || 'USD'),
@@ -497,16 +502,19 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
     {
       title: t('draftsTab.columns.invoiceDate', { defaultValue: 'Invoice date' }),
       dataIndex: 'invoice_date',
+      keep: 5,
       render: (value) => formatDate(toPlainDate(value).toString()),
     },
     {
       title: t('draftsTab.columns.dueDate', { defaultValue: 'Due date' }),
       dataIndex: 'due_date',
+      keep: 4,
       render: (value) => value ? formatDate(toPlainDate(value).toString()) : '',
     },
     {
       title: t('draftsTab.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 3,
       render: () => (
         <Badge variant="warning">
           {t('draftsTab.status.draft', { defaultValue: 'Draft' })}
@@ -517,6 +525,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       title: <InvoiceSyncColumnHeader statuses={syncStatuses} tab="draftsTab" />,
       id: 'quickbooks_sync',
       dataIndex: 'invoice_id' as const,
+      keep: 6,
       sortable: false,
       render: (_: unknown, record: DbInvoiceViewModel) => {
         const syncStatus = syncStatuses[record.invoice_id];
@@ -528,6 +537,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       title: t('draftsTab.columns.actions', { defaultValue: 'Actions' }),
       id: 'actions',
       dataIndex: 'invoice_id',
+      keep: 'always',
       sortable: false,
       width: '5%',
       render: (_, record) => (

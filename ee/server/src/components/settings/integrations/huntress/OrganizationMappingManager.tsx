@@ -193,6 +193,7 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.client', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id',
+      keep: 1,
       sortable: false,
       render: (_v, mapping) => (
         <ClientPicker
@@ -212,6 +213,7 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      keep: 4,
       sortable: false,
       render: (_v, mapping) => (
         <CustomSelect
@@ -227,6 +229,7 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      keep: 6,
       sortable: false,
       render: (_v, mapping) => (
         <RmmOrganizationBillingProfileSelect
@@ -240,6 +243,7 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      keep: 5,
       sortable: false,
       render: (_v, mapping) => (
         <ContactPicker
@@ -267,6 +271,7 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.createTickets', { defaultValue: 'Create tickets' }),
       dataIndex: 'auto_create_tickets',
+      keep: 2,
       sortable: false,
       render: (_v, mapping) => (
         <input
@@ -280,6 +285,7 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'mapping_id',
+      keep: 3,
       sortable: false,
       render: (_v, mapping) =>
         mapping.client_id ? (

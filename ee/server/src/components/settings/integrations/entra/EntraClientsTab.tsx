@@ -377,6 +377,7 @@ export function EntraClientsTab({
     {
       title: t('integrations.entra.console.clients.columns.users'),
       dataIndex: 'userCount',
+      keep: 3,
       width: '96px',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -398,6 +399,7 @@ export function EntraClientsTab({
     {
       title: t('integrations.entra.console.clients.columns.lastSync'),
       dataIndex: 'lastSyncedAt',
+      keep: 2,
       width: '140px',
       render: (_value, mapping) =>
         // The badge beside this already says "Never synced"; repeating it here
@@ -411,6 +413,7 @@ export function EntraClientsTab({
     {
       title: t('integrations.entra.console.lastRun.columns.result'),
       dataIndex: 'lastRunStatus',
+      keep: 1,
       width: '130px',
       render: (_value, mapping) => {
         const health = entraClientHealth(mapping);
@@ -424,6 +427,7 @@ export function EntraClientsTab({
     {
       title: t('integrations.entra.tenantMapping.columns.actions'),
       dataIndex: 'managedTenantId',
+      keep: 'always',
       width: sharedDirectoryWrites ? '310px' : '250px',
       sortable: false,
       headerClassName: 'sr-only',
