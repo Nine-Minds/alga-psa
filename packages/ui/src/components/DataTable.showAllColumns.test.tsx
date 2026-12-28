@@ -103,6 +103,7 @@ describe('DataTable "Show all" persistence', () => {
   });
 
   it('puts the control in the header row instead of a row above the table', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600);
     render(ui());
     const button = toggle('Show all');
     expect(button.textContent).toBe('+2');
@@ -112,7 +113,16 @@ describe('DataTable "Show all" persistence', () => {
     expect(document.querySelector('[role="alert"]')).toBeNull();
     // Still a tab stop, and the last label makes room for it.
     expect(button.tabIndex).toBe(0);
-    expect(document.querySelector('thead th:last-child')?.className).toContain('last:pr-12');
+    expect(document.querySelector('thead th:last-child')?.className).toContain('last:pr-14');
+  });
+
+  it('points right to show the columns and left to fold them, on a fill that is always there', () => {
+    render(ui());
+    expect(toggle('Show all').querySelector('svg')?.getAttribute('class')).toContain('lucide-arrow-right');
+    expect(toggle('Show all').className).toMatch(/(^|\s)bg-\[rgb\(var\(--color-primary-500\)/);
+    fireEvent.click(toggle('Show all'));
+    expect(toggle('Show less').querySelector('svg')?.getAttribute('class')).toContain('lucide-arrow-left');
+    expect(toggle('Show less').className).toMatch(/(^|\s)bg-\[rgb\(var\(--color-primary-500\)/);
   });
 
   it('names the state on the button and announces the change', () => {
@@ -143,5 +153,7 @@ describe('DataTable "Show all" persistence', () => {
     const last = document.querySelector('thead th:last-child');
     expect(last?.textContent?.trim()).toBe('Actions');
     expect(last?.querySelector('.sr-only')).not.toBeNull();
+    // No room is kept for a label that is not drawn: it would widen the column.
+    expect(last?.className).not.toContain('last:pr-14');
   });
 });

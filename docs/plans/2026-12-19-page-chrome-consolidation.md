@@ -1025,7 +1025,8 @@ The proof screens and why:
 
 Visible changes on every table:
 
-- The strip "6 columns hidden. Show all" is gone. The button "+6" in the header row replaces it.
+- The strip "6 columns hidden. Show all" is gone. The button "+6 →" in the header row replaces it, on a
+  pale purple fill like the strip had.
 - After "Show all", a table that has room for all its columns shows no notice. Before, the strip stayed.
 - Columns that hide are no longer the ones without a set width, but the ones the order names.
 - Row actions stay in every language. On about 90 tables, by a text scan, they stayed only in English.

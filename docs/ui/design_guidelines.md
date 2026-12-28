@@ -362,10 +362,11 @@ const columns: ColumnDefinition<Invoice>[] = [
 - **Too narrow even for those that never hide:** they shrink to their minimum, then the table
   scrolls sideways. A px width on the last column is kept, because its buttons need the room.
 
-**The hidden-columns button** ("+6") stands at the right end of the header row, and only while
-columns do not fit. Its tooltip and accessible name give the full sentence. A click shows every
-column with a sideways scroll, and the button reads "−6". The choice is remembered per table `id`.
-Never give this notice a row of its own. In a last column under 96 px the header word gives way to
+**The hidden-columns button** ("+6 →") stands at the right end of the header row, and only while
+columns do not fit. It is a `soft` button: the pale purple fill is always there, not only on hover.
+Its tooltip and accessible name give the full sentence. A click shows every column with a sideways
+scroll, and the button reads "−6 ←". The choice is remembered per table `id`.
+Never give this notice a row of its own. In a last column under 104 px the header word gives way to
 the button and stays readable for screen readers.
 
 ## Page chrome

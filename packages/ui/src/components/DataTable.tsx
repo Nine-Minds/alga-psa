@@ -17,6 +17,7 @@ import {
   SortingFn,
   SortingState,
 } from '@tanstack/react-table';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { ColumnDefinition, DataTableProps } from '@alga-psa/types';
 import {
   ColumnLayoutContext,
@@ -37,7 +38,7 @@ import { useDataTablePageSizePreference } from './DataTablePreferences';
 import { usePersistedTableState } from './usePersistedTableState';
 
 // A header cell narrower than this has no room for its label beside the hidden-columns button.
-const MIN_LABELLED_HEADER_WIDTH = 96;
+const MIN_LABELLED_HEADER_WIDTH = 104;
 
 const DEFAULT_ITEMS_PER_PAGE_VALUES = ['10', '25', '50', '100'];
 
@@ -573,6 +574,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
           ? '{{count}} column hidden.'
           : '{{count}} columns hidden.',
       });
+  const ColumnsToggleArrow = showAllColumns ? ArrowLeft : ArrowRight;
   const columnsToggleLabel = `${columnsStatus} ${showAllColumns
     ? t('dataTable.showLess', 'Show less')
     : t('dataTable.showAll', 'Show all')}`;
@@ -875,17 +877,18 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
         <div role="status" aria-live="polite" className="sr-only">{columnsStatus}</div>
         {hasColumnsToggle && (
           // One pixel shorter than the header row, so the line under the row stays whole.
-          <div className="absolute right-0 top-0 z-20 flex h-[calc(2rem-1px)] w-12 items-center justify-center bg-[rgb(var(--color-table-row-alt))]">
+          <div className="absolute right-0 top-0 z-20 flex h-[calc(2rem-1px)] w-14 items-center justify-center bg-[rgb(var(--color-table-row-alt))]">
             <Tooltip content={columnsToggleLabel}>
               <Button
                 id={`${id ?? generatedTableId}-columns-toggle`}
-                variant="ghost"
+                variant="soft"
                 size="xs"
                 label={columnsToggleLabel}
                 aria-label={columnsToggleLabel}
                 onClick={() => setShowAllColumns(!showAllColumns)}
               >
                 {`${showAllColumns ? '−' : '+'}${hiddenColumnCount}`}
+                <ColumnsToggleArrow className="ml-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
               </Button>
             </Tooltip>
           </div>
@@ -908,6 +911,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                   const headerTitle = typeof colDef?.title === 'string' ? colDef.title : undefined;
                   // The last header cell makes room for the hidden-columns button.
                   const besideToggle = hasColumnsToggle && headerIndex === headerGroup.headers.length - 1;
+                  const labelBesideToggle = besideToggle && header.getSize() >= MIN_LABELLED_HEADER_WIDTH;
                   return (
                     <th
                       key={`header_${columnId}_${headerIndex}`}
@@ -934,7 +938,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                             ? 'text-right'
                             : 'text-left',
                         colDef?.headerClassName ?? '',
-                        besideToggle && 'last:pr-12'
+                        labelBesideToggle && 'last:pr-14'
                       )}
                       style={{ width: header.getSize() }}
                     >
@@ -947,7 +951,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                           className={cn(
                             'flex min-w-0 items-center gap-1.5',
                             // Zero intrinsic width: the label must not widen the column.
-                            besideToggle && (header.getSize() < MIN_LABELLED_HEADER_WIDTH ? 'sr-only' : 'w-0 min-w-full'),
+                            besideToggle && (labelBesideToggle ? 'w-0 min-w-full' : 'sr-only'),
                             colDef?.headerClassName?.includes('text-center') && 'justify-center',
                             colDef?.headerClassName?.includes('text-right') && 'justify-end'
                           )}
