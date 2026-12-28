@@ -581,6 +581,7 @@
       "bulkFinalizeFailed": "Kan de geselecteerde facturen niet finaliseren. Probeer het opnieuw.",
       "pdfFailed": "Kan geen PDF genereren. Probeer het opnieuw.",
       "reverseFailed": "Kan conceptfactuur(en) niet terugboeken. Probeer het opnieuw.",
+      "reverseInvoiceFailed": "Kan conceptfactuur {{invoiceNumber}} niet terugboeken. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} factuur is overgeslagen omdat deze wacht op het importeren van de externe belasting. Importeer de belasting uit uw boekhoudsysteem, of schakel deze over naar interne belasting, en finaliseer deze daarna afzonderlijk.",
       "bulkFinalizePendingTax_other": "{{count}} facturen zijn overgeslagen omdat ze wachten op het importeren van de externe belasting. Importeer de belasting uit uw boekhoudsysteem, of schakel ze over naar interne belasting, en finaliseer ze daarna afzonderlijk.",
       "bulkFinalizeSkipped_one": "{{count}} factuur kon niet worden gefinaliseerd en is overgeslagen.",

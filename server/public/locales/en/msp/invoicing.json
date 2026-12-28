@@ -581,6 +581,7 @@
       "bulkFinalizeFailed": "Failed to finalize selected invoices. Please try again.",
       "pdfFailed": "Failed to generate PDF. Please try again.",
       "reverseFailed": "Failed to reverse draft invoice(s). Please try again.",
+      "reverseInvoiceFailed": "Could not reverse {{invoiceNumber}}. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} invoice was skipped because it is awaiting external tax import. Import the tax from your accounting system, or switch it to internal tax, then finalize it individually.",
       "bulkFinalizePendingTax_other": "{{count}} invoices were skipped because they are awaiting external tax import. Import the tax from your accounting system, or switch them to internal tax, then finalize them individually.",
       "bulkFinalizeSkipped_one": "{{count}} invoice could not be finalized and was skipped.",

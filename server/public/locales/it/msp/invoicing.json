@@ -581,6 +581,7 @@
       "bulkFinalizeFailed": "Impossibile finalizzare le fatture selezionate. Per favore riprova.",
       "pdfFailed": "Impossibile generare il PDF. Per favore riprova.",
       "reverseFailed": "Impossibile stornare le bozze di fattura/e. Per favore riprova.",
+      "reverseInvoiceFailed": "Impossibile stornare la bozza {{invoiceNumber}}. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} fattura è stata saltata perché è in attesa dell'importazione dell'imposta esterna. Importa l'imposta dal tuo sistema contabile, oppure passala all'imposta interna, quindi finalizzala singolarmente.",
       "bulkFinalizePendingTax_other": "{{count}} fatture sono state saltate perché sono in attesa dell'importazione dell'imposta esterna. Importa l'imposta dal tuo sistema contabile, oppure passale all'imposta interna, quindi finalizzale singolarmente.",
       "bulkFinalizeSkipped_one": "Impossibile finalizzare {{count}} fattura ed è stata saltata.",

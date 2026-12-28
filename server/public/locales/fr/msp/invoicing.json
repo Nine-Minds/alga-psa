@@ -581,6 +581,7 @@
       "bulkFinalizeFailed": "Échec de la finalisation des factures sélectionnées. Veuillez réessayer.",
       "pdfFailed": "Échec de la génération du PDF. Veuillez réessayer.",
       "reverseFailed": "Échec de l'annulation des ébauches de facture(s). Veuillez réessayer.",
+      "reverseInvoiceFailed": "Impossible d’annuler le brouillon {{invoiceNumber}}. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} facture a été ignorée car elle est en attente de l'import de la taxe externe. Importez la taxe depuis votre système comptable, ou basculez-la en taxe interne, puis finalisez-la individuellement.",
       "bulkFinalizePendingTax_other": "{{count}} factures ont été ignorées car elles sont en attente de l'import de la taxe externe. Importez la taxe depuis votre système comptable, ou basculez-les en taxe interne, puis finalisez-les individuellement.",
       "bulkFinalizeSkipped_one": "{{count}} facture n'a pas pu être finalisée et a été ignorée.",

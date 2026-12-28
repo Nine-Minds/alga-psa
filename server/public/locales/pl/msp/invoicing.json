@@ -603,6 +603,7 @@
       "bulkFinalizeFailed": "Nie udało się sfinalizować wybranych faktur. Spróbuj ponownie.",
       "pdfFailed": "Nie udało się wygenerować pliku PDF. Spróbuj ponownie.",
       "reverseFailed": "Nie udało się wycofać wersji roboczej faktury. Spróbuj ponownie.",
+      "reverseInvoiceFailed": "Nie udało się wycofać wersji roboczej faktury {{invoiceNumber}}. {{reason}}",
       "bulkFinalizePendingTax_one": "Pominięto {{count}} fakturę, ponieważ oczekuje na import podatku zewnętrznego. Zaimportuj podatek ze swojego systemu księgowego lub przełącz ją na podatek wewnętrzny, a następnie sfinalizuj ją pojedynczo.",
       "bulkFinalizePendingTax_other": "Pominięto {{count}} faktur(y), ponieważ oczekują na import podatku zewnętrznego. Zaimportuj podatek ze swojego systemu księgowego lub przełącz je na podatek wewnętrzny, a następnie sfinalizuj je pojedynczo.",
       "bulkFinalizeSkipped_one": "Nie udało się sfinalizować {{count}} faktury i została pominięta.",

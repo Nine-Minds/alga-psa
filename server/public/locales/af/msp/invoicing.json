@@ -581,6 +581,7 @@
       "bulkFinalizeFailed": "Die gekose fakture kon nie gefinaliseer word nie. Probeer weer.",
       "pdfFailed": "Die PDF kon nie gegenereer word nie. Probeer weer.",
       "reverseFailed": "Die gekose konsepfakture kon nie omgekeer word nie. Probeer weer.",
+      "reverseInvoiceFailed": "Kon {{invoiceNumber}} nie omkeer nie. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} faktuur is oorgeslaan omdat die eksterne belasting nog ingevoer moet word. Voer die belasting uit u rekeningkundige stelsel in of skakel die faktuur oor na interne belasting. Finaliseer dit dan afsonderlik.",
       "bulkFinalizePendingTax_other": "{{count}} fakture is oorgeslaan omdat die eksterne belasting nog ingevoer moet word. Voer die belasting uit u rekeningkundige stelsel in of skakel die fakture oor na interne belasting. Finaliseer hulle dan afsonderlik.",
       "bulkFinalizeSkipped_one": "{{count}} faktuur kon nie gefinaliseer word nie en is oorgeslaan.",

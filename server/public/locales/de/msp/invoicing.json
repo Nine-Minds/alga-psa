@@ -581,6 +581,7 @@
       "bulkFinalizeFailed": "Ausgewählte Rechnungen konnten nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
       "pdfFailed": "PDF konnte nicht generiert werden. Bitte versuchen Sie es erneut.",
       "reverseFailed": "Rechnungsentwürfe konnten nicht storniert werden. Bitte versuchen Sie es erneut.",
+      "reverseInvoiceFailed": "Rechnungsentwurf {{invoiceNumber}} konnte nicht rückgängig gemacht werden. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} Rechnung wurde übersprungen, da sie auf den Import der externen Steuer wartet. Importieren Sie die Steuer aus Ihrem Buchhaltungssystem oder wechseln Sie zur internen Steuer und schließen Sie sie dann einzeln ab.",
       "bulkFinalizePendingTax_other": "{{count}} Rechnungen wurden übersprungen, da sie auf den Import der externen Steuer warten. Importieren Sie die Steuer aus Ihrem Buchhaltungssystem oder wechseln Sie zur internen Steuer und schließen Sie sie dann einzeln ab.",
       "bulkFinalizeSkipped_one": "{{count}} Rechnung konnte nicht abgeschlossen werden und wurde übersprungen.",

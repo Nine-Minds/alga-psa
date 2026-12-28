@@ -581,6 +581,7 @@
       "bulkFinalizeFailed": "Det gick inte att fastställa de markerade fakturorna. Försök igen.",
       "pdfFailed": "Det gick inte att skapa PDF-filen. Försök igen.",
       "reverseFailed": "Det gick inte att återföra fakturautkasten. Försök igen.",
+      "reverseInvoiceFailed": "Det gick inte att återföra fakturautkastet {{invoiceNumber}}. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} faktura hoppades över eftersom den väntar på import av extern skatt. Importera skatten från ditt bokföringssystem eller byt till intern skatt och fastställ sedan fakturan individuellt.",
       "bulkFinalizePendingTax_other": "{{count}} fakturor hoppades över eftersom de väntar på import av extern skatt. Importera skatten från ditt bokföringssystem eller byt till intern skatt och fastställ sedan fakturorna individuellt.",
       "bulkFinalizeSkipped_one": "{{count}} faktura kunde inte fastställas och hoppades över.",
