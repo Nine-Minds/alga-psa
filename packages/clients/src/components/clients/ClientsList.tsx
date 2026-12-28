@@ -24,6 +24,7 @@ interface ClientsListProps {
     selectedClients: string[];
     filteredClients: IClient[];
     setSelectedClients: (clients: string[]) => void;
+    onSelectAll: () => void;
     handleEditClient: (clientId: string) => void;
     handleDeleteClient: (client: IClient) => void;
     onQuickView?: (client: IClient) => void;
@@ -128,6 +129,7 @@ const ClientsList = ({
   selectedClients,
   filteredClients,
   setSelectedClients,
+  onSelectAll,
   handleEditClient,
   handleDeleteClient,
   onQuickView,
@@ -148,6 +150,7 @@ const ClientsList = ({
 }: ClientsListProps) => {
   const router = useRouter(); // Get router instance
   const { t } = useTranslation('msp/clients');
+  const { t: tCommon } = useTranslation('common');
   const { formatDate } = useFormatters();
   const selectedClientSet = React.useMemo(() => new Set(selectedClients), [selectedClients]);
   const rangeSelect = useRangeSelection<IClient>({
@@ -164,9 +167,19 @@ const ClientsList = ({
 
     const columns: ColumnDefinition<IClientWithLocation>[] = [
         {
-            title: '',
+            title: (
+                <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
+                  <Checkbox
+                    id="select-all-clients"
+                    checked={selectedClients.length > 0}
+                    onChange={onSelectAll}
+                    aria-label={tCommon('common.selectAll', { defaultValue: 'Select all' })}
+                  />
+                </div>
+            ),
             dataIndex: 'checkbox',
             width: '5%',
+            sortable: false,
             render: (value: string, record: IClient) => {
                 const isChecked = rangeSelect.isSelected(record.client_id);
                 return (

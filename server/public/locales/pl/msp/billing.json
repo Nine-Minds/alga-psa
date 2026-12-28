@@ -30,7 +30,6 @@
       "description": "Nasz ulepszony system rozliczeniowy jest obecnie w fazie beta. Mogą wystąpić problemy lub niekompletne funkcje. Dziękujemy za cierpliwość w dalszym ulepszaniu naszej usługi."
     },
     "errorPrefix": "Błąd:",
-    "quoteTemplatesHeading": "Szablony ofert",
     "tabs": {
       "quotes": "Oferty",
       "quoteLayouts": "Układy ofert",
@@ -143,7 +142,6 @@
     "bucketHoursOverview": "Przegląd pakietu godzin",
     "bucketLoadError": "Nie udało się wczytać sald pakietów godzin. Spróbuj ponownie, aby zobaczyć aktualne salda.",
     "retryBucketBalances": "Wczytaj ponownie salda pakietów godzin",
-    "usageRecords": "Zapisy użytkowania",
     "actions": {
       "addUsage": "Dodaj użycie",
       "updateUsage": "Aktualizuj użycie",
@@ -396,7 +394,6 @@
     }
   },
   "accountingExports": {
-    "title": "Eksport księgowy",
     "description": "Twórz partie eksportu, sprawdzaj mapowania i dostarczaj pliki do ręcznego importu do swojego systemu księgowego.",
     "table": {
       "batch": "Seria",
@@ -842,11 +839,6 @@
     "more": "oraz {{count}} więcej"
   },
   "payments": {
-    "header": {
-      "title": "Płatności AlgaPay",
-      "description": "Monitoruj pobrania, wypłaty, stan synchronizacji i konflikty do weryfikacji oraz zarządzaj połączeniem sprzedawcy AlgaPay.",
-      "staffDescription": "Monitoruj pobrania, wypłaty, stan synchronizacji i konflikty uzgodnienia AlgaPay."
-    },
     "tabs": {
       "collections": "Pobrania",
       "payouts": "Wypłaty",
@@ -1524,7 +1516,6 @@
       "unmappedSubjects": "Niezmapowane / niejednoznaczne pozycje",
       "expectedUnusedCapacity": "Oczekiwana niewykorzystana pojemność"
     },
-    "title": "Kolejka problemów rozliczeniowych marketplace",
     "varianceCodes": {
       "expected_pool_residual": "Oczekiwana pozostałość w puli",
       "expected_contracted_commitment": "Oczekiwane zobowiązanie umowne",

@@ -6,7 +6,13 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { listCoManagedAssignedTasksAction, listCoManagedSharedProjectsAction } from '@/lib/actions/coManagedProjectTaskActions';
@@ -84,30 +90,38 @@ export default function CoManagedProjectTaskQueue() {
     { value: 'any', label: t('coManaged.sharedTasks.filterAny', { defaultValue: 'All shared tasks' }) },
   ];
 
-  return <div id="co-managed-shared-tasks" className="min-w-0 space-y-6">
-    <PageHeader
+  return <ListPage id="co-managed-shared-tasks">
+    <ListPageHeading
       title={t('coManaged.sharedTasks.heading', { defaultValue: 'Shared tasks' })}
       subtitle={t('coManaged.sharedTasks.description', { defaultValue: 'Tasks on projects your co-managed customers have shared with you.' })}
     />
-    {error && <Alert variant="destructive"><AlertDescription id="co-managed-shared-tasks-error">
+    {error && <Alert variant="destructive" className="mb-block"><AlertDescription id="co-managed-shared-tasks-error">
       {t('coManaged.sharedTasks.loadError', { defaultValue: 'Could not load shared tasks.' })}</AlertDescription></Alert>}
-    <section className="space-y-3">
-      <div className="max-w-xs">
-        <CustomSelect id="co-managed-shared-tasks-filter" label={t('coManaged.sharedTasks.filter', { defaultValue: 'Show' })} value={assigned}
-          options={filterOptions} onValueChange={value => setAssigned(value as Assigned)} />
-      </div>
-      {!tasks && !error && <p role="status">{t('coManaged.loading')}</p>}
-      {tasks && tasks.length === 0 && <p id="co-managed-shared-tasks-empty">{t('coManaged.sharedTasks.empty', { defaultValue: 'No shared tasks match right now.' })}</p>}
-      {tasks && tasks.length > 0 && <DataTable id="co-managed-shared-tasks-table" data={tasks} columns={taskColumns} pagination={false} />}
-      {taskNext && <Button id="co-managed-shared-tasks-more" variant="outline" size="sm" onClick={() => void loadTasks(taskNext)}>
-        {t('coManaged.sharedTasks.loadMore', { defaultValue: 'Load more' })}</Button>}
-    </section>
-    <section className="space-y-3">
-      <h2 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">{t('coManaged.sharedTasks.projects', { defaultValue: 'Shared projects' })}</h2>
-      {projects && projects.length === 0 && <p id="co-managed-shared-projects-empty">{t('coManaged.sharedTasks.noProjects', { defaultValue: 'No projects are shared with you right now.' })}</p>}
-      {projects && projects.length > 0 && <DataTable id="co-managed-shared-projects-table" data={projects} columns={projectColumns} pagination={false} />}
-      {projectNext && <Button id="co-managed-shared-projects-more" variant="outline" size="sm" onClick={moreProjects}>
-        {t('coManaged.sharedTasks.loadMore', { defaultValue: 'Load more' })}</Button>}
-    </section>
-  </div>;
+    <ListCard className="mb-block">
+      <ListToolbarSurface>
+        <div className="max-w-xs">
+          <CustomSelect id="co-managed-shared-tasks-filter" label={t('coManaged.sharedTasks.filter', { defaultValue: 'Show' })} value={assigned}
+            options={filterOptions} onValueChange={value => setAssigned(value as Assigned)} />
+        </div>
+      </ListToolbarSurface>
+      <ListCardBody>
+        {!tasks && !error && <p role="status">{t('coManaged.loading')}</p>}
+        {tasks && tasks.length === 0 && <p id="co-managed-shared-tasks-empty">{t('coManaged.sharedTasks.empty', { defaultValue: 'No shared tasks match right now.' })}</p>}
+        {tasks && tasks.length > 0 && <DataTable id="co-managed-shared-tasks-table" data={tasks} columns={taskColumns} pagination={false} />}
+        {taskNext && <Button id="co-managed-shared-tasks-more" variant="outline" size="sm" onClick={() => void loadTasks(taskNext)}>
+          {t('coManaged.sharedTasks.loadMore', { defaultValue: 'Load more' })}</Button>}
+      </ListCardBody>
+    </ListCard>
+    <ListCard>
+      <ListToolbarSurface>
+        <h2 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">{t('coManaged.sharedTasks.projects', { defaultValue: 'Shared projects' })}</h2>
+      </ListToolbarSurface>
+      <ListCardBody>
+        {projects && projects.length === 0 && <p id="co-managed-shared-projects-empty">{t('coManaged.sharedTasks.noProjects', { defaultValue: 'No projects are shared with you right now.' })}</p>}
+        {projects && projects.length > 0 && <DataTable id="co-managed-shared-projects-table" data={projects} columns={projectColumns} pagination={false} />}
+        {projectNext && <Button id="co-managed-shared-projects-more" variant="outline" size="sm" onClick={moreProjects}>
+          {t('coManaged.sharedTasks.loadMore', { defaultValue: 'Load more' })}</Button>}
+      </ListCardBody>
+    </ListCard>
+  </ListPage>;
 }

@@ -523,7 +523,6 @@
         "selectTypePlaceholder": "Välj typ"
       }
     },
-    "heading": "Förinställningar för avtalsrader",
     "loading": "Läser in förinställningar för avtalsrader",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Avtalsradsförinställningen har raderats"

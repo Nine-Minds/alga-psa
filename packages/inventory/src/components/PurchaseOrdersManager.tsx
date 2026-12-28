@@ -29,7 +29,14 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { PoLandedCostDialog } from './PoLandedCostDialog';
 import type {
   ColumnDefinition,
@@ -636,10 +643,10 @@ export function PurchaseOrdersManager({
   };
 
   return (
-    <div className="p-6 space-y-4" id="purchase-orders-page">
-      <PageHeader
+    <ListPage edge="shell" id="purchase-orders-page">
+      <ListPageHeading
         title={t('purchaseOrders.title', 'Purchase orders')}
-        subtitle={!loadFailed && (
+        summary={!loadFailed && (
           <>
             {pos.length === 1
               ? t('purchaseOrders.count', '{{count}} purchase order', { count: pos.length })
@@ -661,75 +668,80 @@ export function PurchaseOrdersManager({
         }
       />
 
-      {!loadFailed && pos.length > 0 && (
-        <div className="flex items-center gap-3">
-          <div className="w-72">
-            <SearchInput
-              id="purchase-orders-search"
-              placeholder={t('purchaseOrders.searchPlaceholder', 'Search PO number or vendor')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onClear={() => setSearch('')}
+      <ListCard>
+        {!loadFailed && pos.length > 0 && (
+          <ListToolbarSurface>
+            <ListToolbarRow>
+              <div className="w-72">
+                <SearchInput
+                  id="purchase-orders-search"
+                  placeholder={t('purchaseOrders.searchPlaceholder', 'Search PO number or vendor')}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onClear={() => setSearch('')}
+                />
+              </div>
+              <div className="w-48">
+                <CustomSelect
+                  id="purchase-orders-status-filter"
+                  value={statusFilter}
+                  options={STATUS_FILTER_OPTIONS}
+                  onValueChange={setStatusFilter}
+                  placeholder={t('purchaseOrders.status.allStatuses', 'All statuses')}
+                />
+              </div>
+              <div className="w-56">
+                <CustomSelect
+                  id="purchase-orders-vendor-filter"
+                  value={vendorFilter}
+                  options={vendorFilterOptions}
+                  onValueChange={setVendorFilter}
+                  placeholder={t('purchaseOrders.allVendors', 'All vendors')}
+                />
+              </div>
+              {filtersActive && (
+                <span className="text-sm text-gray-500">
+                  {t('purchaseOrders.filteredCount', '{{filtered}} of {{total}}', { filtered: filtered.length, total: pos.length })}
+                </span>
+              )}
+            </ListToolbarRow>
+          </ListToolbarSurface>
+        )}
+        <ListCardBody className={!loadFailed && pos.length > 0 ? undefined : 'pt-list-y'}>
+          {loadFailed ? (
+            <EmptyState
+              title={t('purchaseOrders.loadErrorTitle', "Couldn't load purchase orders")}
+              description={loadErrorMessage ?? t('purchaseOrders.loadErrorDescription', 'Something went wrong loading this page. Try again.')}
+              action={
+                <Button id="purchase-orders-retry" onClick={reload}>
+                  {t('common.retry', 'Retry')}
+                </Button>
+              }
             />
-          </div>
-          <div className="w-48">
-            <CustomSelect
-              id="purchase-orders-status-filter"
-              value={statusFilter}
-              options={STATUS_FILTER_OPTIONS}
-              onValueChange={setStatusFilter}
-              placeholder={t('purchaseOrders.status.allStatuses', 'All statuses')}
+          ) : pos.length === 0 ? (
+            <EmptyState
+              title={t('purchaseOrders.emptyTitle', 'No purchase orders yet')}
+              description={t('purchaseOrders.emptyDescription', "Create a purchase order to track what's on order from your vendors.")}
+              action={
+                <Button id="purchase-orders-empty-add" onClick={openCreate}>
+                  {t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
+                </Button>
+              }
             />
-          </div>
-          <div className="w-56">
-            <CustomSelect
-              id="purchase-orders-vendor-filter"
-              value={vendorFilter}
-              options={vendorFilterOptions}
-              onValueChange={setVendorFilter}
-              placeholder={t('purchaseOrders.allVendors', 'All vendors')}
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              title={t('purchaseOrders.noMatchTitle', 'No purchase orders match')}
+              action={
+                <Button id="purchase-orders-clear-filters" variant="link" onClick={clearFilters}>
+                  {t('purchaseOrders.clearFilters', 'Clear filters')}
+                </Button>
+              }
             />
-          </div>
-          {filtersActive && (
-            <span className="text-sm text-gray-500">
-              {t('purchaseOrders.filteredCount', '{{filtered}} of {{total}}', { filtered: filtered.length, total: pos.length })}
-            </span>
+          ) : (
+            <DataTable id="purchase-orders-table" data={filtered} columns={columns} />
           )}
-        </div>
-      )}
-
-      {loadFailed ? (
-        <EmptyState
-          title={t('purchaseOrders.loadErrorTitle', "Couldn't load purchase orders")}
-          description={loadErrorMessage ?? t('purchaseOrders.loadErrorDescription', 'Something went wrong loading this page. Try again.')}
-          action={
-            <Button id="purchase-orders-retry" onClick={reload}>
-              {t('common.retry', 'Retry')}
-            </Button>
-          }
-        />
-      ) : pos.length === 0 ? (
-        <EmptyState
-          title={t('purchaseOrders.emptyTitle', 'No purchase orders yet')}
-          description={t('purchaseOrders.emptyDescription', "Create a purchase order to track what's on order from your vendors.")}
-          action={
-            <Button id="purchase-orders-empty-add" onClick={openCreate}>
-              {t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
-            </Button>
-          }
-        />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          title={t('purchaseOrders.noMatchTitle', 'No purchase orders match')}
-          action={
-            <Button id="purchase-orders-clear-filters" variant="link" onClick={clearFilters}>
-              {t('purchaseOrders.clearFilters', 'Clear filters')}
-            </Button>
-          }
-        />
-      ) : (
-        <DataTable id="purchase-orders-table" data={filtered} columns={columns} />
-      )}
+        </ListCardBody>
+      </ListCard>
 
       <Dialog
         isOpen={dialogOpen}
@@ -1011,6 +1023,6 @@ export function PurchaseOrdersManager({
           setPendingCancel(null);
         }}
       />
-    </div>
+    </ListPage>
   );
 }

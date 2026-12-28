@@ -682,7 +682,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Återkommande tjänsteperioder",
     "description": "Granska täckningsperioder för återkommande fakturor för en kundavtalsrad, felsök varför arbete ska eller inte ska faktureras och granska faktureringshistorik länkad till fakturans detaljrader.",
     "fields": {
       "scheduleSelect": "Välj schema",
@@ -828,8 +827,6 @@
     }
   },
   "billingCycles": {
-    "title": "Faktureringscykler",
-    "tooltip": "Konfigurera kundernas faktureringsscheman och förhandsgranska de faktureringsperioder som de skapar för återkommande tjänster som följer kundens intervall.",
     "description": "Kundernas faktureringsscheman definierar faktureringsperioder för återkommande rader som faktureras enligt kundens faktureringsschema. Rader som följer avtalets årsdag kan ha egna intervall och förhandsgranskas inte här.",
     "searchPlaceholder": "Sök kunder…",
     "dateRange": "Faktureringscykelns datumintervall",
@@ -1150,7 +1147,6 @@
     }
   },
   "templates": {
-    "title": "Fakturalayouter",
     "columns": {
       "templateName": "Mallnamn",
       "type": "Typ",
@@ -1474,7 +1470,6 @@
     }
   },
   "hub": {
-    "title": "Fakturor",
     "tabs": {
       "generate": "Skapa",
       "drafts": "Utkast",
@@ -3690,7 +3685,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Dokument",
     "title": "Layouter: {{type}}",
-    "description": "Utforma layouterna som används för PDF-filer och förhandsgranskningar av dokumenttypen {{type}}.",
     "availableLayouts": "Tillgängliga layouter",
     "actions": {
       "newLayout": "Ny layout",

@@ -694,11 +694,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Pannello di controllo dei workflow",
-      "controlPanelDescription": "Gestisci pianificazioni, esecuzioni, eventi e il catalogo degli eventi.",
       "designerTitle": "Designer dei workflow",
       "designerDescription": "Crea e mantieni le automazioni dei workflow.",
-      "editorTitle": "Editor dei workflow",
-      "editorDescription": "Scegli un workflow da modificare o creane uno nuovo."
+      "editorTitle": "Editor dei workflow"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +707,14 @@
         "deadLetter": "Dead letter"
       },
       "quota": {
-        "consumedLabel": "Consumate",
         "consumedUnit": "consumate",
         "loading": "Caricamento...",
         "planLimit": "Limite {{limit}}",
-        "remainingLabel": "Rimanenti",
         "remainingUnit": "rimanenti",
         "resetsOn": "Si azzera il {{date}}",
         "title": "Azioni del workflow",
         "unavailable": "Non disponibile",
         "unlimitedPlan": "Piano illimitato",
-        "unlimitedRemaining": "Illimitate",
         "unlimited": "Illimitato"
       }
     },
@@ -3297,9 +3292,7 @@
       "entityName": "pianificazione"
     },
     "heading": {
-      "reflectionLabel": "Pianificazioni di workflow",
-      "title": "Pianificazioni",
-      "description": "Gestisci le pianificazioni di workflow riutilizzabili e i relativi payload salvati."
+      "reflectionLabel": "Pianificazioni di workflow"
     },
     "actions": {
       "new": "Nuova pianificazione",

@@ -16,6 +16,8 @@ import { MoreVertical, Edit, Copy, Trash2 } from 'lucide-react';
 import type { ColumnDefinition, IQuoteListItem } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { ListPage } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import { listQuotes, deleteQuote } from '../../../actions/quoteActions';
 
 interface QuoteTemplatesListProps {
@@ -164,29 +166,29 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          {t('quoteTemplates.description', {
-            defaultValue: 'Quote templates let you save reusable sets of line items, terms, and notes. Select a template when creating a new quote to start with prefilled data.',
-          })}
-        </p>
-        {onNewTemplate && (
+    <ListPage edge="shell">
+      {onNewTemplate && (
+        <PageHeaderActions>
           <Button id="quote-templates-new" onClick={onNewTemplate}>
             {t('common.actions.newTemplate', { defaultValue: 'New template' })}
           </Button>
-        )}
-      </div>
+        </PageHeaderActions>
+      )}
+      <p className="mb-head text-sm text-muted-foreground">
+        {t('quoteTemplates.description', {
+          defaultValue: 'Quote templates let you save reusable sets of line items, terms, and notes. Select a template when creating a new quote to start with prefilled data.',
+        })}
+      </p>
 
       {error && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="mb-block">
           <AlertTitle>{t('quoteTemplates.title', { defaultValue: 'Templates' })}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {templates.length === 0 ? (
-        <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+        <div className="rounded-md border border-dashed border-border p-card text-center text-sm text-muted-foreground">
           {t('quoteTemplates.empty.inline', {
             defaultValue: 'No quote templates yet. Create a template by clicking "Save as template" from any quote\'s detail view.',
           })}
@@ -214,7 +216,7 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
         cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         isConfirming={isDeleting}
       />
-    </div>
+    </ListPage>
   );
 };
 
