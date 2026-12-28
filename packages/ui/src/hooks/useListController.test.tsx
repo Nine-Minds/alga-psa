@@ -96,6 +96,17 @@ describe('state and address', () => {
     expect(window.location.search).toBe('?status=all&since=2026-02-03&sort=name&direction=desc&pageSize=25');
   });
 
+  it('tells the filters of a reset and of a saved view, so that they drop waiting input', () => {
+    const { result } = renderHook(useList);
+    const count = () => result.current.filters[0].resetCount;
+    act(() => result.current.setFilter('status', 'all'));
+    expect(count()).toBe(0);
+    act(() => result.current.reset());
+    expect(count()).toBe(1);
+    act(() => result.current.applyView({}));
+    expect(count()).toBe(2);
+  });
+
   it('opens as the address says, beside parameters of the page', () => {
     goTo('/msp/items?tab=all&status=inactive&tags=a&tags=b&page=2');
     const { result } = renderHook(useList);

@@ -25,6 +25,8 @@ export interface ListFilterControlProps<V> {
   name: string;
   value: V;
   onChange: (value: V) => void;
+  /** Changes when the whole list is reset. A control that holds input back drops it then. */
+  resetCount?: number;
 }
 
 export interface ListFilterText {
@@ -59,6 +61,7 @@ export interface BoundListFilter {
   active: boolean;
   onChange: (value: any) => void;
   clear: () => void;
+  resetCount?: number;
 }
 
 export function isListFilterActive<V>(filter: ListFilter<string, V>, value: V): boolean {
@@ -119,8 +122,21 @@ export function dateFilter<const K extends string>({ key, name }: { key: K; name
   };
 }
 
-function TextFilterControl({ id, name, value, onChange }: ListFilterControlProps<string>) {
+function TextFilterControl({ id, name, value, onChange, resetCount }: ListFilterControlProps<string>) {
   const { draft, setDraft, flush } = useDebouncedSearchField(value, onChange);
+
+  // Reset clears text that is still waiting. `value` does not change then, so it cannot tell.
+  React.useEffect(() => {
+    setDraft(value);
+    // Only a reset counts: a new `value` must not replace what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetCount]);
+
+  // The control goes away when the panel closes and when the filters move between row and panel.
+  const latestFlush = React.useRef(flush);
+  latestFlush.current = flush;
+  React.useEffect(() => () => latestFlush.current(), []);
+
   return (
     <Input
       id={id}
@@ -129,6 +145,7 @@ function TextFilterControl({ id, name, value, onChange }: ListFilterControlProps
       value={draft}
       onChange={(event) => setDraft(event.target.value)}
       onKeyDown={(event) => { if (event.key === 'Enter') flush(); }}
+      onBlur={flush}
       className="w-full min-w-0"
     />
   );
@@ -200,10 +217,10 @@ function ListFilterTexts({ texts }: { texts: readonly string[] }) {
 }
 
 /** One filter control. Only its texts set the width, so the control can change without moving a neighbour. */
-export function ListFilterCell({ filter, id, value, onChange }: BoundListFilter) {
+export function ListFilterCell({ filter, id, value, onChange, resetCount }: BoundListFilter) {
   return (
     <div role="group" aria-label={filter.name} title={filter.name} data-list-filter={filter.key} className={CELL}>
-      <div className="w-0 min-w-full">{filter.render({ id, name: filter.name, value, onChange })}</div>
+      <div className="w-0 min-w-full">{filter.render({ id, name: filter.name, value, onChange, resetCount })}</div>
       <ListFilterTexts texts={filter.texts} />
     </div>
   );

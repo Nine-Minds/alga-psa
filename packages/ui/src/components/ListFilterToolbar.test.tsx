@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listFiltersFit } from './listFilterFit';
 import { ListFilterToolbar } from './ListFilterToolbar';
-import { dateFilter, isListFilterActive, selectFilter, tagsFilter, textFilter, type BoundListFilter, type ListFilter } from './ListFilters';
+import { dateFilter, isListFilterActive, ListFilterCell, selectFilter, tagsFilter, textFilter, type BoundListFilter, type ListFilter } from './ListFilters';
 
 let rowWidth = 0;
 let startWidth = 0;
@@ -163,6 +163,72 @@ describe('filter controls', () => {
     expect(screen.getByRole('combobox')).toHaveTextContent('All states');
     expect(isListFilterActive(state, 'all')).toBe(true);
     expect(isListFilterActive(state, 'active')).toBe(false);
+  });
+
+  describe('a text filter', () => {
+    const number = textFilter({ key: 'number', name: 'Ticket number' });
+    const field = () => screen.getByRole('textbox', { name: 'Ticket number' });
+    const type = (value: string) => fireEvent.change(field(), { target: { value } });
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('applies text that is still waiting when the user leaves it or it goes away', () => {
+      const filter = bind(number, '');
+      const { unmount } = render(<ListFilterCell {...filter} />);
+      type('100');
+      expect(filter.onChange).not.toHaveBeenCalled();
+      fireEvent.blur(field());
+      expect(filter.onChange).toHaveBeenLastCalledWith('100');
+      type('1002');
+      unmount();
+      expect(filter.onChange).toHaveBeenLastCalledWith('1002');
+      expect(filter.onChange).toHaveBeenCalledTimes(2);
+    });
+
+    it('applies nothing when nothing was typed', () => {
+      const filter = bind(number, '1002');
+      const { unmount } = render(<ListFilterCell {...filter} />);
+      fireEvent.blur(field());
+      unmount();
+      expect(filter.onChange).not.toHaveBeenCalled();
+    });
+
+    it('drops text that is still waiting on Reset', () => {
+      const filter = bind(number, '');
+      const { rerender, unmount } = render(<ListFilterCell {...filter} resetCount={0} />);
+      type('1002');
+      rerender(<ListFilterCell {...filter} resetCount={1} />);
+      expect(field()).toHaveValue('');
+      act(() => { vi.advanceTimersByTime(1000); });
+      unmount();
+      expect(filter.onChange).not.toHaveBeenCalled();
+    });
+
+    it('keeps its text when the filters move behind the button', () => {
+      const List = () => {
+        const [value, setValue] = React.useState('');
+        return (
+          <ListFilterToolbar
+            controller={{
+              id: 'list',
+              search: { placeholder: 'Search items', draft: '', setDraft: vi.fn(), flush: vi.fn() },
+              filters: [{ ...bind(number, value), onChange: setValue }],
+              isFiltered: value !== '',
+              reset: vi.fn(),
+            }}
+          />
+        );
+      };
+      rowWidth = 900;
+      render(<List />);
+      type('1002');
+      rowWidth = 500;
+      act(() => remeasure());
+      expect(screen.getByText('Ticket number: 1002')).toBeInTheDocument();
+      expect(toggle()).toHaveTextContent('Filters1');
+      fireEvent.click(toggle()!);
+      expect(field()).toHaveValue('1002');
+    });
   });
 
   it('counts chosen tags beside the name', () => {

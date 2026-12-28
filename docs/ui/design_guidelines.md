@@ -543,6 +543,7 @@ filters once and gives them to `useListController`; `ListFilterToolbar` draws th
 `DataTable` shows the rows.
 
 **Search** is the first field, on the left of the toolbar. It applies itself as you type.
+A `textFilter` does too, and at once when the user leaves the field or its panel closes.
 
 **Filters** all stand in the row, next to search, or all behind a Filters button. As long
 as search, every filter and the view controls fit on one line, the filters stand in the

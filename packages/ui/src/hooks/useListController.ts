@@ -169,6 +169,8 @@ export function useListController<const F extends readonly ListFilter[], Row ext
   const [state, setState] = useState(() =>
     address ? readListAddress(new URLSearchParams(addressText), params, baseline, addressOptions) : baseline);
 
+  const [resetCount, setResetCount] = useState(0);
+
   // Set while a record opens: the list is still mounted then, and a late write would replace its address.
   const leaving = useRef(false);
   const change = (update: (previous: State) => Partial<State>) => {
@@ -311,6 +313,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
       active: isListFilterActive(filter, state.values[key]),
       onChange: (value) => setValue(key, value),
       clear: () => setValue(key, filter.defaultValue),
+      resetCount,
     };
   });
 
@@ -323,6 +326,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
     isFiltered: state.search !== '' || bound.some((filter) => filter.active),
     reset: () => {
       setDraft('');
+      setResetCount((count) => count + 1);
       change(() => ({ search: '', values: defaultValues }));
     },
     query,
@@ -332,6 +336,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
       pendingParams.current = extra;
       const next = presetState(preset);
       setDraft('');
+      setResetCount((count) => count + 1);
       setBaseline(next);
       change(() => ({ search: next.search, values: next.values, sort: next.sort }));
     },
