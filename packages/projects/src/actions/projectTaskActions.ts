@@ -43,24 +43,28 @@ import { localizeActionError, withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { validateArray, validateData } from '@alga-psa/validation';
 import { createTenantKnex, tenantDb, withTransaction, registerAfterCommit } from '@alga-psa/db';
-import { omit } from 'lodash';
 import { getScopedProjectStatusMappings, ProjectStatusMappingDetails } from '../lib/projectStatusMappingUtils';
 import {
     createTaskInputSchema,
     updateTaskSchema,
     createChecklistItemSchema,
+    saveChecklistItemSchema,
     updateChecklistItemSchema,
     updateTaskDependencySchema,
 } from '../schemas/project.schemas';
 import { OrderingService } from '../lib/orderingUtils';
 import {
+    addProjectTaskChecklistItems,
     assignProjectTask,
     createProjectTask,
+    deleteProjectTaskChecklistItem,
     deleteProjectTasks,
     moveProjectTaskStatus,
     moveProjectTaskToPhase,
     reorderProjectTask,
     reorderProjectTasksByWbs,
+    saveProjectTaskChecklist,
+    updateProjectTaskChecklistItem,
     type NewProjectTask,
     type ProjectTaskActor,
 } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
@@ -97,6 +101,7 @@ export type ProjectTaskActionError = ActionMessageError | ActionPermissionError;
 const EXPECTED_PROJECT_TASK_ERROR_PREFIXES = [
     'All tasks must be in the same phase',
     'Cannot delete task:',
+    'Checklist item not found',
     'Current phase of original task not found',
     'Current phase not found',
     'Current status mapping not found',
@@ -757,7 +762,7 @@ export const updateTaskWithChecklist = withAuth(async (
             const validatedTaskData = validateData(updateTaskSchema, taskUpdateData);
             const validatedChecklistItems = checklist_items === undefined
                 ? undefined
-                : validateArray(createChecklistItemSchema, checklist_items);
+                : validateArray(saveChecklistItemSchema, checklist_items);
             const existingChecklistItems = validatedChecklistItems === undefined
                 ? []
                 : await ProjectTaskModel.getChecklistItems(trx, tenant, taskId);
@@ -776,11 +781,7 @@ export const updateTaskWithChecklist = withAuth(async (
                 await associateCopiedTaskDescriptionImages(trx, tenant, user, taskId, updatedTask, 'task', existingTask, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
             }
             if (validatedChecklistItems) {
-                await ProjectTaskModel.deleteChecklistItems(trx, tenant, taskId);
-
-                for (const item of validatedChecklistItems) {
-                    await ProjectTaskModel.addChecklistItem(trx, tenant, taskId, item as Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>);
-                }
+                await saveProjectTaskChecklist(trx, tenant, taskActor(user), { taskId, items: validatedChecklistItems });
             }
 
             const finalTask = await ProjectTaskModel.getTaskById(trx, tenant, taskId);
@@ -842,9 +843,7 @@ export const addTaskToPhase = withAuth(async (
             if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, newTask.task_id, newTask, () => resolveMeetingDocumentBrowserActor(user, tenant));
             await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTask, undefined, undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
 
-            for (const item of validatedChecklistItems) {
-                await ProjectTaskModel.addChecklistItem(trx, tenant, newTask.task_id, item as Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>);
-            }
+            await addProjectTaskChecklistItems(trx, tenant, taskActor(user), { taskId: newTask.task_id, items: validatedChecklistItems });
 
             const taskWithChecklist = await ProjectTaskModel.getTaskById(trx, tenant, newTask.task_id);
             return taskWithChecklist;
@@ -964,7 +963,8 @@ export const addChecklistItemToTask = withAuth(async (
             ]);
             await lockTaskPhases(trx, tenant, [{ phaseId: task.phase_id, projectId }]);
             await lockTaskInPhase(trx, tenant, taskId, task.phase_id);
-            return await ProjectTaskModel.addChecklistItem(trx, tenant, taskId, validatedData as Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>);
+            const [item] = await addProjectTaskChecklistItems(trx, tenant, taskActor(user), { taskId, items: [validatedData] });
+            return item;
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
@@ -993,26 +993,22 @@ export const updateChecklistItem = withAuth(async (
             const source = item && await getTenantTask(trx, tenant, item.task_id);
             const projectId = source && await resolveProjectIdForPhase(trx, tenant, source.phase_id);
             if (!source || !projectId) throw new Error('Project not found for checklist item');
-            const target = typeof validatedData.task_id === 'string'
-                ? await getTenantTask(trx, tenant, validatedData.task_id) : source;
-            const targetProjectId = target && await resolveProjectIdForPhase(trx, tenant, target.phase_id);
-            if (!target || !targetProjectId) throw new Error('Project not found for checklist item task');
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId, targetProjectId], [
+            // An item never changes task: the schema drops a submitted task_id and the writer has no
+            // such column, so the owning task's project is the only one written and authorized.
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
                 { resource: 'task_checklist_items', fields: Object.keys(validatedData) },
             ]);
-            await lockTaskPhases(trx, tenant, [
-                { phaseId: source.phase_id, projectId },
-                { phaseId: target.phase_id, projectId: targetProjectId },
-            ]);
-            const tasks = new Map([[source.task_id, source.phase_id], [target.task_id, target.phase_id]]);
-            for (const [taskId, phaseId] of [...tasks].sort(([a], [b]) => a.localeCompare(b))) {
-                await lockTaskInPhase(trx, tenant, taskId, phaseId);
-            }
+            await lockTaskPhases(trx, tenant, [{ phaseId: source.phase_id, projectId }]);
+            await lockTaskInPhase(trx, tenant, source.task_id, source.phase_id);
             const lockedItem = await tenantScopedTable(trx, 'task_checklist_items', tenant)
                 .where({ checklist_item_id: checklistItemId, task_id: source.task_id })
                 .forUpdate().first('checklist_item_id');
             if (!lockedItem) throw new Error('Checklist item not found');
-            return await ProjectTaskModel.updateChecklistItem(trx, tenant, checklistItemId, validatedData);
+            return await updateProjectTaskChecklistItem(trx, tenant, taskActor(user), {
+                taskId: source.task_id,
+                itemId: checklistItemId,
+                patch: validatedData,
+            });
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
@@ -1047,7 +1043,7 @@ export const deleteChecklistItem = withAuth(async (
                 .where({ checklist_item_id: checklistItemId, task_id: source.task_id })
                 .forUpdate().first('checklist_item_id');
             if (!lockedItem) throw new Error('Checklist item not found');
-            await ProjectTaskModel.deleteChecklistItem(trx, tenant, checklistItemId);
+            await deleteProjectTaskChecklistItem(trx, tenant, taskActor(user), { taskId: source.task_id, itemId: checklistItemId });
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
@@ -2315,11 +2311,7 @@ export const duplicateTaskToPhase = withAuth(async (
             // Duplicate Checklist Items
             if (options?.duplicateChecklist) {
                 const originalChecklistItems = await ProjectTaskModel.getChecklistItems(trx, tenant, originalTaskId);
-                for (const item of originalChecklistItems) {
-                    // Omit IDs, task_id, timestamps, tenant
-                    const newItemData = omit(item, ['checklist_item_id', 'task_id', 'created_at', 'updated_at', 'tenant']);
-                    await ProjectTaskModel.addChecklistItem(trx, tenant, newTask.task_id, newItemData);
-                }
+                await addProjectTaskChecklistItems(trx, tenant, taskActor(user), { taskId: newTask.task_id, items: originalChecklistItems });
             }
 
             // Duplicate Additional Assignees (Task Resources)

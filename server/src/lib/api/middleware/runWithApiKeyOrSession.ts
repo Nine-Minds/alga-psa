@@ -2,7 +2,9 @@ import type { NextRequest } from 'next/server';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { runWithApiKeyUser } from '@alga-psa/auth';
 import { assertApiKeyProductAccess } from './apiProductAccess';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 import { authenticateApiKeyRequest } from './apiAuthMiddleware';
+import { apiWriteOrigin } from './apiWriteOrigin';
 
 /**
  * Bridge API-key auth into `withAuth`-wrapped server actions.
@@ -19,5 +21,5 @@ export async function runWithApiKeyOrSession<T>(req: NextRequest | Request, fn: 
   const apiRequest = await authenticateApiKeyRequest(req as NextRequest);
   await assertApiKeyProductAccess(apiRequest.context!.tenant, req.url);
   const user = apiRequest.context!.user as unknown as IUserWithRoles;
-  return runWithApiKeyUser(user, fn);
+  return runWithWriteOrigin(apiWriteOrigin(apiRequest.context!), () => runWithApiKeyUser(user, fn));
 }

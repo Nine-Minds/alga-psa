@@ -7,29 +7,19 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { toast } from 'react-hot-toast';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import type { AutopayOverview, AutopayOverviewResult } from '@alga-psa/types';
 import { getClientAutopaySettings, setClientAutopay, startClientAutopaySetup } from '../../actions/clientBillingProfileActions';
 
-interface AutopayOverview {
-  enabled: boolean;
-  consentText: string;
-  consentTextVersion: string;
-  enrollment: null | { is_enabled: boolean; payment_method_id: string; authorized_at: string; authorization_source: string; authorized_by_user_id: string | null };
-  methods: Array<{ payment_method_id: string; brand: string | null; last4: string; exp_month: string; exp_year: string; status: string }>;
-  chargeableMethods: Array<{ payment_method_id: string; brand: string | null; last4: string; exp_month: string; exp_year: string; status: string }>;
-  attempts: Array<{ attempt_id: string; attempt_number: number; status: string; scheduled_for: string; failure_code?: string | null; failure_message?: string | null }>;
-}
-
-const isActionError = (value: unknown) => isActionMessageError(value) || isActionPermissionError(value);
 // LEVERAGE: pattern autopay-default-method — keep stale enrollment ids out of the chargeable card picker.
 const defaultChargeableMethod = (enrollmentMethodId: string | undefined, chargeableMethods: AutopayOverview['chargeableMethods']) =>
   chargeableMethods.find((method) => method.payment_method_id === enrollmentMethodId)?.payment_method_id
     ?? chargeableMethods[0]?.payment_method_id
     ?? '';
 
-export function ClientAutopaySettings({ clientId, billingProfileId, profileName, initialOverview }: { clientId: string; billingProfileId: string; profileName: string; initialOverview?: unknown }) {
+export function ClientAutopaySettings({ clientId, billingProfileId, profileName, initialOverview }: { clientId: string; billingProfileId: string; profileName: string; initialOverview?: AutopayOverviewResult }) {
   const { t } = useTranslation('msp/clients');
   const { formatDate } = useFormatters();
   const [overview, setOverview] = useState<AutopayOverview | null>(null);
@@ -38,42 +28,50 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
   const [busy, setBusy] = useState(false);
   const [setupUrl, setSetupUrl] = useState<string | null>(null);
 
-  const reload = useCallback(async () => {
+  const applyOverview = useCallback((result: AutopayOverviewResult) => {
+    const value = result.enabled ? result : null;
+    setOverview(value);
+    setMethodId(defaultChargeableMethod(value?.enrollment?.payment_method_id ?? undefined, value?.chargeableMethods ?? []));
+  }, []);
+
+  const loadError = t('clientAutopay.loadError', { defaultValue: 'Could not load auto-pay settings. Please try again.' });
+  const reload = useCallback(async (isActive: () => boolean = () => true) => {
     try {
       const result = await getClientAutopaySettings(clientId, billingProfileId);
-      if (isActionError(result)) throw new Error(getErrorMessage(result));
-      const value = result as unknown as AutopayOverview | null;
-      setOverview(value);
-      setMethodId(defaultChargeableMethod(value?.enrollment?.payment_method_id, value?.chargeableMethods ?? []));
+      if (!isActive()) return;
+      if (isActionMessageError(result) || isActionPermissionError(result)) {
+        handleError(result, loadError);
+        return;
+      }
+      applyOverview(result);
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      if (isActive()) handleError(error, loadError);
     }
-  }, [clientId, billingProfileId]);
+  }, [applyOverview, clientId, billingProfileId, loadError]);
 
-  // The billing-setup bundle may already carry the overview; only the first
-  // load per profile is served from it, later refreshes refetch.
-  const initialOverviewRef = React.useRef(initialOverview as AutopayOverview | null | undefined);
   useEffect(() => {
-    const initial = initialOverviewRef.current;
-    if (initial !== undefined && initial !== null) {
-      initialOverviewRef.current = undefined;
-      setOverview(initial);
-      setMethodId(defaultChargeableMethod(initial.enrollment?.payment_method_id, initial.chargeableMethods ?? []));
+    if (initialOverview !== undefined) {
+      applyOverview(initialOverview);
       return;
     }
-    void reload();
-  }, [reload]);
+    let active = true;
+    void reload(() => active);
+    return () => { active = false; };
+  }, [applyOverview, initialOverview, reload]);
 
   const changeEnrollment = async (enabled: boolean) => {
     setBusy(true);
     try {
       const result = await setClientAutopay({ clientId, billingProfileId, paymentMethodId: methodId, enabled, consentTextVersion: overview?.consentTextVersion ?? '1', clientAuthorized: enabled ? attested : undefined });
-      if (isActionError(result)) throw new Error(getErrorMessage(result));
+      if (isActionMessageError(result) || isActionPermissionError(result)) {
+        handleError(result);
+        return;
+      }
       toast.success(enabled ? t('clientAutopay.enabled', { defaultValue: 'Auto-pay enabled' }) : t('clientAutopay.disabled', { defaultValue: 'Auto-pay disabled' }));
       setAttested(false);
       await reload();
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      handleError(error, t('clientAutopay.updateError', { defaultValue: 'Could not update auto-pay settings. Please try again.' }));
     } finally {
       setBusy(false);
     }
@@ -83,8 +81,11 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
     setBusy(true);
     try {
       const result = await startClientAutopaySetup(clientId, billingProfileId);
-      if (isActionError(result)) throw new Error(getErrorMessage(result));
-      if (!result?.url) throw new Error(t('clientAutopay.setupLinkFailed', { defaultValue: 'Unable to create setup link' }));
+      if (isActionMessageError(result) || isActionPermissionError(result)) {
+        handleError(result);
+        return;
+      }
+      if (!result?.url) throw new Error('Card setup did not return a URL');
       try {
         if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
         await navigator.clipboard.writeText(result.url);
@@ -93,7 +94,7 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
         setSetupUrl(result.url);
       }
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      handleError(error, t('clientAutopay.setupLinkFailed', { defaultValue: 'Unable to create setup link' }));
     } finally {
       setBusy(false);
     }
@@ -123,6 +124,7 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
     active: t('clientAutopay.cardStatus.active', { defaultValue: 'Active' }),
   };
   const authorizationSource = overview.enrollment?.authorization_source ?? '';
+  const authorizedAt = overview.enrollment?.authorized_at;
   const cardAuthorization = <>
     <CustomSelect id={`msp-autopay-card-${billingProfileId}`} value={methodId} onValueChange={setMethodId} options={overview.chargeableMethods.map((method) => ({ value: method.payment_method_id, label: `${method.brand ?? cardLabel} •••• ${method.last4} (${method.exp_month}/${method.exp_year}) · ${cardStatuses[method.status] ?? method.status}` }))} />
     <p className="text-sm text-muted-foreground">{overview.consentText}</p>
@@ -134,7 +136,7 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
     <CardContent className="space-y-3">
       {enrolled ? <>
         <p className="text-sm">{t('clientAutopay.active', { defaultValue: 'Enabled' })}: {overview.methods.find((method) => method.payment_method_id === overview.enrollment?.payment_method_id)?.brand ?? cardLabel} •••• {overview.methods.find((method) => method.payment_method_id === overview.enrollment?.payment_method_id)?.last4}</p>
-        <p className="text-xs text-muted-foreground">{t('clientAutopay.authorization', { source: authorizationSources[authorizationSource] ?? authorizationSource, user: (overview.enrollment as typeof overview.enrollment & { authorized_by_display_name?: string } | null)?.authorized_by_display_name ?? t('clientAutopay.unknownUser', { defaultValue: 'Unknown user' }), date: formatDate(overview.enrollment!.authorized_at, { dateStyle: 'medium', timeStyle: 'short' }), defaultValue: 'Authorized by {{user}} on {{date}} ({{source}})' })}</p>
+        <p className="text-xs text-muted-foreground">{t('clientAutopay.authorization', { source: authorizationSources[authorizationSource] ?? authorizationSource, user: overview.enrollment?.authorized_by_display_name ?? t('clientAutopay.unknownUser', { defaultValue: 'Unknown user' }), date: authorizedAt ? formatDate(authorizedAt, { dateStyle: 'medium', timeStyle: 'short' }) : '', defaultValue: 'Authorized by {{user}} on {{date}} ({{source}})' })}</p>
         {canChangeCard && <>
           {cardAuthorization}
           <Button id={`msp-change-autopay-card-${billingProfileId}`} disabled={busy || !selectedMethod || methodId === enrolledMethodId || !attested} onClick={() => void changeEnrollment(true)}>{t('clientAutopay.changeCard', { defaultValue: 'Use this card for auto-pay' })}</Button>

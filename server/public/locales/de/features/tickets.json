@@ -170,6 +170,9 @@
     "allStatuses": "Alle Status",
     "allClients": "Alle Kunden",
     "unknownClient": "Unbekannter Kunde",
+    "unknownContactGroup": "Unbekannte Gruppe",
+    "allTickets": "Alle Tickets",
+    "sharedWithMyGroups": "Mit meinen Gruppen geteilt",
     "allOpen": "Alle offenen Tickets",
     "allClosed": "Alle geschlossenen Tickets",
     "allPriorities": "Alle Prioritäten",
@@ -274,6 +277,7 @@
     "requester": "Anfragende Person",
     "client": "Unternehmen",
     "contact": "Kontakt",
+    "contactGroup": "Kontaktgruppe",
     "dueDate": "Fälligkeitsdatum",
     "resolution": "Lösung",
     "timeSpent": "Aufgewendete Zeit",
@@ -315,6 +319,7 @@
     "tags": "Tags",
     "sla": "SLA",
     "updated": "Aktualisiert",
+    "sharedWith": "Geteilt mit",
     "updatedAtBy": "Aktualisiert {{time}} von {{name}}",
     "byName": "von {{name}}",
     "openInNewTab": "In neuem Tab öffnen",
@@ -442,6 +447,8 @@
     "updateContactFailed": "Kontakt konnte nicht aktualisiert werden",
     "updateClientFailed": "Kunde konnte nicht aktualisiert werden",
     "updateLocationFailed": "Standort konnte nicht aktualisiert werden",
+    "contactGroupUpdated": "Kontaktgruppe aktualisiert",
+    "updateContactGroupFailed": "Kontaktgruppe konnte nicht aktualisiert werden",
     "deleteCommentFailed": "Kommentar konnte nicht gelöscht werden",
     "pastedImagesDeleted_one": "{{count}} eingefügtes Bild gelöscht.",
     "pastedImagesDeleted_other": "{{count}} eingefügte Bilder gelöscht.",
@@ -1257,6 +1264,7 @@
     "changeContactTitle": "Ticketkontakt ändern?",
     "removeContactTitle": "Ticketkontakt entfernen?",
     "changeContactPrompt": "Kontakt, Bearbeiter und Beobachter werden über diese Änderung informiert, sofern Sie ihre Benachrichtigungen nicht ausschalten.",
+    "changeContactPromptWithGroup": "Kontakt, Kontaktgruppe, Bearbeiter und Beobachter werden über diese Änderung informiert, sofern Sie ihre Benachrichtigungen nicht ausschalten.",
     "changeContact": "Kontakt ändern",
     "removeContact": "Kontakt entfernen"
   },
@@ -1320,6 +1328,7 @@
   "settings": {
     "categories": {
       "title": "Kategorien",
+      "sectionDescription": "Ordnen Sie die Tickets eines Boards nach Thema. Jede Kategorie gehört zu einem Board und kann Unterkategorien haben.",
       "allBoards": "Alle Boards",
       "filterByBoard": "Nach Board filtern",
       "addCategory": "Kategorie hinzufügen",
@@ -1706,6 +1715,7 @@
       "ticketResourceNotFound": "Ticket-Ressource nicht gefunden. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "agentAlreadyAssigned": "Dieser Benutzer ist bereits als zusätzlicher Bearbeiter zugewiesen.",
       "teamNotFound": "Team nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "contactGroupUnavailable": "Diese Kontaktgruppe ist für den Kunden des Tickets nicht verfügbar. Wählen Sie eine andere Gruppe.",
       "teamLeadNotFound": "Das ausgewählte Team hat keine Teamleitung. Wählen Sie ein anderes Team oder legen Sie zuerst eine Teamleitung fest.",
       "commentNotFound": "Kommentar nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "boardNotFound": "Board nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -2322,6 +2332,7 @@
         "client": "kunde",
         "contact_name": "kontakt",
         "contact": "kontakt",
+        "contact_group": "Kontaktgruppe",
         "due_date": "fälligkeitsdatum",
         "response_state": "antwortstatus",
         "closed_at": "abschlussdatum",
@@ -3302,6 +3313,7 @@
       "subcategory": "Unterkategorie",
       "client": "Kunde",
       "contact": "Kontakt",
+      "contactGroup": "Kontaktgruppe",
       "dueDate": "Fälligkeitsdatum",
       "responseState": "Antwortstatus",
       "closedAt": "Geschlossen am",
@@ -3356,7 +3368,16 @@
       "externalLinkAdded": "{{actor}} hat {{reference}} verknüpft",
       "externalLinkUpdated": "{{actor}} hat die Verknüpfung zu {{reference}} aktualisiert",
       "externalLinkRemoved": "{{actor}} hat die Verknüpfung zu {{reference}} entfernt",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Kontaktgruppe {{group}} benachrichtigt: {{count}} Mitglied",
+      "contactGroupNotified_few": "Kontaktgruppe {{group}} benachrichtigt: {{count}} Mitglieder",
+      "contactGroupNotified_many": "Kontaktgruppe {{group}} benachrichtigt: {{count}} Mitglieder",
+      "contactGroupNotified_other": "Kontaktgruppe {{group}} benachrichtigt: {{count}} Mitglieder",
+      "contactGroupNotifiedPartly_one": "Kontaktgruppe {{group}} benachrichtigt: {{notified}} von {{count}} Mitglied",
+      "contactGroupNotifiedPartly_few": "Kontaktgruppe {{group}} benachrichtigt: {{notified}} von {{count}} Mitgliedern",
+      "contactGroupNotifiedPartly_many": "Kontaktgruppe {{group}} benachrichtigt: {{notified}} von {{count}} Mitgliedern",
+      "contactGroupNotifiedPartly_other": "Kontaktgruppe {{group}} benachrichtigt: {{notified}} von {{count}} Mitgliedern",
+      "contactGroupNotifiedNobody": "Niemand in der Kontaktgruppe {{group}} wurde benachrichtigt: Kein aktives Mitglied hat eine E-Mail-Adresse"
     },
     "comment": {
       "added": "Kommentar hinzugefügt",
@@ -3391,7 +3412,8 @@
         "duplicatedFrom": "Duplikat von",
         "duplicatedTo": "Dupliziert als",
         "bundleReopened": "Bündel wieder geöffnet",
-        "bundleStatusPropagated": "Bündelstatus übertragen"
+        "bundleStatusPropagated": "Bündelstatus übertragen",
+        "contactGroupNotified": "Kontaktgruppe benachrichtigt"
       },
       "sources": {
         "all": "Alle Quellen",
@@ -3538,6 +3560,19 @@
       "codeEmailBody": "Ihr Code zum Herunterladen des Anhangs lautet {{code}}. Er läuft in zehn Minuten ab. Falls Sie ihn nicht angefordert haben, ignorieren Sie diese E-Mail."
     }
   },
+  "contactGroup": {
+    "none": "Keine",
+    "sharedWithGroup": "Geteilt mit {{group}}",
+    "optionWithCount_one": "{{name}} ({{count}} Mitglied)",
+    "optionWithCount_few": "{{name}} ({{count}} Mitglieder)",
+    "optionWithCount_many": "{{name}} ({{count}} Mitglieder)",
+    "optionWithCount_other": "{{name}} ({{count}} Mitglieder)",
+    "nobodyNotified": "Niemand wird benachrichtigt",
+    "portalBlocked_one": "{{count}} Mitglied kann dieses Ticket im Portal nicht öffnen",
+    "portalBlocked_few": "{{count}} Mitglieder können dieses Ticket im Portal nicht öffnen",
+    "portalBlocked_many": "{{count}} Mitglieder können dieses Ticket im Portal nicht öffnen",
+    "portalBlocked_other": "{{count}} Mitglieder können dieses Ticket im Portal nicht öffnen"
+  },
   "assetTypes": {
     "workstation": "Arbeitsplatz",
     "server": "Server",
@@ -3545,5 +3580,43 @@
     "mobileDevice": "Mobilgerät",
     "printer": "Drucker",
     "unknown": "Sonstiges"
+  },
+  "navigator": {
+    "unread_one": "{{count}} ungelesen",
+    "unread_other": "{{count}} ungelesen",
+    "draft": "Entwurf",
+    "done": "Erledigt",
+    "follow": "Folgen",
+    "unfollow": "Nicht mehr folgen",
+    "markDone": "Als erledigt markieren",
+    "reopen": "Wieder öffnen",
+    "attentionFailed": "Die Konversation konnte nicht aktualisiert werden. Versuchen Sie es erneut.",
+    "openEmailWarning_one": "{{count}} E-Mail-Konversation zu diesem Ticket ist noch offen.",
+    "openEmailWarning_other": "{{count}} E-Mail-Konversationen zu diesem Ticket sind noch offen.",
+    "label": "Unterhaltungen",
+    "ticket": "Ticket",
+    "newConversation": "Neue Unterhaltung",
+    "name": "Name",
+    "audience": "Zielgruppe",
+    "privateAudience": "Ihre Organisation",
+    "sharedAudience": "Ihre Organisation und die Kunden-IT",
+    "kind": {
+      "internal": "Intern",
+      "email": "E-Mail",
+      "other": "Anderer Typ"
+    },
+    "create": "Erstellen",
+    "creating": "Wird erstellt…",
+    "invalidName": "Geben Sie einen Namen mit 1 bis {{max}} Zeichen ein.",
+    "createFailed": "Die Unterhaltung konnte nicht erstellt werden. Versuchen Sie es erneut.",
+    "loading": "Unterhaltungen werden geladen…",
+    "listFailed": "Unterhaltungen konnten nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "audiencesFailed": "Verfügbare Zielgruppen konnten nicht geladen werden.",
+    "loadingMessages": "Nachrichten werden geladen…",
+    "noMessages": "Noch keine Nachrichten.",
+    "readFailed": "Diese Unterhaltung ist nicht verfügbar.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}"
   }
 }

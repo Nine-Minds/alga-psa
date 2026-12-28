@@ -1,4 +1,4 @@
-export { importOrderedQuote, type OrderedQuoteImportContext } from './orderedQuoteImportService';
+export { importOrderedQuote, orderedQuotePermissions, type OrderedQuoteImportContext } from './orderedQuoteImportService';
 export { createOrderedQuoteImportAuthorizer } from './authorizer';
 export { loadQuoteExternalSource } from './mappingRepository';
 export {
@@ -7,6 +7,7 @@ export {
   OrderedQuoteImportError,
   type ImportedMaterial,
   type ImportedProduct,
+  type ImportStepCode,
   type ImportStepName,
   type ImportStepOutcome,
   type ImportStepStatus,

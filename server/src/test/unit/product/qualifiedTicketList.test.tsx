@@ -40,8 +40,9 @@ vi.mock('@alga-psa/ui/components/ShareActionsMenu', () => ({
   ShareActionsMenu: ({ actions }: any) => <div>{actions.map((a: any) => <button key={a.id} id={a.id} disabled={a.disabled} onClick={a.onSelect}>{a.label}</button>)}</div>,
 }));
 vi.mock('@alga-psa/ui/components/ListToolbar', () => ({
-  LIST_FILTER_DENSITY_PRESETS: [{ filterPadding: '' }],
+  ListPage: ({ children, ...props }: any) => <div {...props}>{children}</div>,
   ListCard: ({ children }: any) => <div>{children}</div>,
+  ListCardBody: ({ children }: any) => <div>{children}</div>,
   ListPageHeading: ({ title, actions }: any) => <header><h1>{title}</h1>{actions}</header>,
   ListToolbarRow: ({ children }: any) => <div>{children}</div>,
   ListToolbarSurface: ({ children }: any) => <div>{children}</div>,

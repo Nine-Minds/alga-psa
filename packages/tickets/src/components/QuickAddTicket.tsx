@@ -16,7 +16,7 @@ import { addTicket, updateTicket } from '../actions/ticketActions';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 import { searchUsersForMentions } from '@alga-psa/user-composition/actions/searchUsersForMentions';
-import { getContactsByClient, getClientLocations, getContactEffectiveLocation, getClientById } from '../actions/clientLookupActions';
+import { getContactsByClient, getClientLocations, getContactEffectiveLocation, getClientById, listTicketContactGroupOptions } from '../actions/clientLookupActions';
 import { getTicketFormData } from '../actions/ticketFormActions';
 import { getTicketDuplicateSource } from '../actions/ticketActions';
 import { getTicketTemplateForCreate, listTicketTemplatesForCreate } from '../actions/ticketTemplateActions';
@@ -29,6 +29,7 @@ import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicke
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { searchClientsForPicker } from '../actions/clientLookupActions';
 import { CategoryPicker } from './CategoryPicker';
+import { TicketContactGroupField } from './ticket/TicketContactGroupField';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
@@ -274,6 +275,7 @@ export function QuickAddTicket({
   // Name of the selected client, used for the {{client}} template title token (no full client list is loaded).
   const [selectedClientName, setSelectedClientName] = useState<string | null>(prefilledClient?.name ?? null);
   const [contactId, setContactId] = useState(prefilledContact?.id || null);
+  const [contactGroup, setContactGroup] = useState<{ id: string; name: string | null } | null>(null);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const latestClientSelectionRef = useRef<string | null>(null);
@@ -741,6 +743,7 @@ export function QuickAddTicket({
     // Assets are picked from the client's own list, so the previous client's selection no longer applies.
     setExtraAssetIds([]);
     setContactId(null);
+    setContactGroup(null);
     setPendingDefaultContactId(null);
     // The location belongs to the client that was selected before.
     applyLocation(null, null);
@@ -848,6 +851,7 @@ export function QuickAddTicket({
     setSelectedClientName(source.client.name || null);
     setSelectedClientType((source.client.type as 'company' | 'individual' | null) ?? null);
     setContactId(source.contact?.id ?? null);
+    setContactGroup(source.contact_group);
     // A duplicate carries the original's location deliberately; treat it as a hand-picked value.
     applyLocation(source.location_id ?? null, source.location_id ? 'user' : null);
     setAssignedTo(source.assigned_to ?? '');
@@ -1072,6 +1076,7 @@ export function QuickAddTicket({
     setClientId(prefilledClient?.id || '');
     setSelectedClientName(prefilledClient?.name ?? null);
     setContactId(prefilledContact?.id || null);
+    setContactGroup(null);
     // Nobody has said anything about the location yet, so the next contact may fill it again.
     applyLocation(null, null);
     setContactLocationIds([]);
@@ -1345,6 +1350,10 @@ export function QuickAddTicket({
 
       if (contactId) {
         formData.append('contact_name_id', contactId);
+      }
+
+      if (contactGroup) {
+        formData.append('contact_group_id', contactGroup.id);
       }
 
       if (locationId) {
@@ -1806,6 +1815,18 @@ export function QuickAddTicket({
                       onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
                     />
                   )}
+                  <TicketContactGroupField
+                    id={`${id}-contact-group`}
+                    clientId={clientId}
+                    boardId={boardId}
+                    value={contactGroup?.id}
+                    valueName={contactGroup?.name}
+                    onChange={(groupId) => {
+                      setContactGroup(groupId ? { id: groupId, name: null } : null);
+                      clearErrorIfSubmitted();
+                    }}
+                    loadOptions={listTicketContactGroupOptions}
+                  />
                   {clientId && (
                     <CustomSelect
                       id={`${id}-location`}

@@ -12,6 +12,15 @@ vi.mock('@/lib/api/middleware/withApiKeyRouteAuth', () => ({
   withApiKeyRouteAuth: (handler: unknown) => handler,
 }));
 
+// The routes ask for a billing permission; granting it is not what these tests are about.
+vi.mock('@/lib/api/middleware/apiContextPermission', () => ({
+  hasApiContextPermission: vi.fn(async () => true),
+}));
+vi.mock('@/lib/db/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/db/db')>()),
+  getConnection: vi.fn(async () => db),
+}));
+
 // The route/controller layer creates its own service instances, so point the
 // inherited `getKnex()` at the test database and run the service's own
 // `withTransaction` on a real transaction.
@@ -68,7 +77,7 @@ async function cleanupTenant(id: string): Promise<void> {
 }
 
 function contextFor(id: string) {
-  return { tenant: id, userId: uuidv4() };
+  return { tenant: id, userId: uuidv4(), user: { user_id: uuidv4() } };
 }
 
 function makeRequest(url: string, method: string, body?: unknown, context?: { tenant: string; userId: string }) {

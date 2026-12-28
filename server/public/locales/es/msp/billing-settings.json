@@ -668,7 +668,6 @@
     "loading": "Cargando configuración de pago..."
   },
   "serviceCategories": {
-    "title": "Categorías de servicio",
     "description": "Agrupaciones opcionales para sus productos. Las categorías controlan la columna y el filtro Categoría en la pestaña Productos, y son distintas de los Tipos de servicio, que son obligatorios y se usan en informes y registro de tiempo.",
     "dialog": {
       "addTitle": "Agregar categoría de servicio",
@@ -733,8 +732,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Tipos de servicios personalizados",
-    "description": "Administre los tipos de servicios personalizados de su organización.",
     "loading": "Cargando tipos de servicios...",
     "dialog": {
       "addTitle": "Agregar tipo de servicio personalizado",
@@ -946,7 +943,6 @@
     }
   },
   "products": {
-    "title": "Productos",
     "loading": "Cargando productos",
     "thisProduct": "este producto",
     "actions": {

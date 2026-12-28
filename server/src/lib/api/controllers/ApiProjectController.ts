@@ -35,9 +35,7 @@ import {
 } from '../../services/apiKeyServiceForApi';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
 } from '../../db/db';
@@ -413,7 +411,7 @@ export class ApiProjectController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.list || 'read');
 
           let validatedQuery = {};
@@ -475,7 +473,7 @@ export class ApiProjectController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
           const id = await this.extractIdFromPath(apiRequest);
           const project = await this.assertProjectReadAllowed(apiRequest, id);
@@ -511,7 +509,7 @@ export class ApiProjectController extends ApiBaseController {
         await this.checkPermission(apiRequest, 'read');
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
 
           // Validate query
           let validatedQuery;
@@ -561,7 +559,7 @@ export class ApiProjectController extends ApiBaseController {
         await this.checkPermission(apiRequest, 'read');
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
 
           const knex = await getConnection(apiRequest.context!.tenant);
           const authorizedProjects = await this.listAllAuthorizedProjects(apiRequest, knex);
@@ -588,7 +586,7 @@ export class ApiProjectController extends ApiBaseController {
         await this.checkPermission(apiRequest, 'read');
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
 
           // Validate query
           let validatedQuery;
@@ -690,7 +688,7 @@ export class ApiProjectController extends ApiBaseController {
         const projectId = pathParts[projectsIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -766,7 +764,7 @@ export class ApiProjectController extends ApiBaseController {
         const projectsIndex = pathParts.findIndex(part => part === 'projects');
         const projectId = pathParts[projectsIndex + 1];
 
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
           apiAuthContext, 'project', 'read', knex);
@@ -842,7 +840,7 @@ export class ApiProjectController extends ApiBaseController {
         const projectId = pathParts[projectsIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -1070,7 +1068,7 @@ export class ApiProjectController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           const knex = await getConnection(apiRequest.context.tenant);
           await this.checkPermission(apiRequest, 'read');
           if (!(await hasApiContextPermission(
@@ -1267,7 +1265,7 @@ export class ApiProjectController extends ApiBaseController {
         await this.assertProductApiAccess(apiRequest as AuthenticatedApiRequest);
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -1339,7 +1337,7 @@ export class ApiProjectController extends ApiBaseController {
         await this.assertProductApiAccess(apiRequest as AuthenticatedApiRequest);
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -1411,7 +1409,7 @@ export class ApiProjectController extends ApiBaseController {
         await this.assertProductApiAccess(apiRequest as AuthenticatedApiRequest);
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -1489,7 +1487,7 @@ export class ApiProjectController extends ApiBaseController {
         const projectId = pathParts[projectsIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -1566,7 +1564,7 @@ export class ApiProjectController extends ApiBaseController {
         const projectId = pathParts[projectsIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -1646,7 +1644,7 @@ export class ApiProjectController extends ApiBaseController {
         const phaseId = pathParts[pathParts.length - 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -1730,7 +1728,7 @@ export class ApiProjectController extends ApiBaseController {
         const phaseId = pathParts[pathParts.length - 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -1807,7 +1805,7 @@ export class ApiProjectController extends ApiBaseController {
         const phaseId = pathParts[phasesIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -1891,7 +1889,7 @@ export class ApiProjectController extends ApiBaseController {
         const phaseId = pathParts[phasesIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -1985,7 +1983,7 @@ export class ApiProjectController extends ApiBaseController {
         const taskId = pathParts[pathParts.length - 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -2071,7 +2069,7 @@ export class ApiProjectController extends ApiBaseController {
         const taskId = pathParts[pathParts.length - 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -2169,7 +2167,7 @@ export class ApiProjectController extends ApiBaseController {
         const taskId = pathParts[pathParts.length - 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -2246,7 +2244,7 @@ export class ApiProjectController extends ApiBaseController {
         const taskId = pathParts[tasksIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -2279,7 +2277,7 @@ export class ApiProjectController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const id = (await this.extractIdFromPath(apiRequest)).toLowerCase();
@@ -2305,7 +2303,7 @@ export class ApiProjectController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.delete || 'delete');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -2379,7 +2377,7 @@ export class ApiProjectController extends ApiBaseController {
         const taskId = pathParts[tasksIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -2427,7 +2425,7 @@ export class ApiProjectController extends ApiBaseController {
   }
 
   /** Same auth and task-access checks as the checklist create route. */
-  private async authenticateChecklistWrite(req: NextRequest): Promise<{ apiRequest: AuthenticatedApiRequest; tenantId: string; knex: Knex }> {
+  private async authenticateChecklistWrite(req: NextRequest): Promise<{ apiRequest: AuthenticatedApiRequest; knex: Knex }> {
     const apiKey = req.headers.get('x-api-key');
     if (!apiKey) {
       throw new UnauthorizedError('API key required');
@@ -2462,7 +2460,7 @@ export class ApiProjectController extends ApiBaseController {
     if (!hasAccess) {
       throw new ForbiddenError('Permission denied: Cannot update project');
     }
-    return { apiRequest: apiRequest as AuthenticatedApiRequest, tenantId: tenantId!, knex };
+    return { apiRequest: apiRequest as AuthenticatedApiRequest, knex };
   }
 
   /**
@@ -2472,9 +2470,9 @@ export class ApiProjectController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const { taskId, checklistItemId } = this.checklistPathIds(req);
-        const { apiRequest, tenantId, knex } = await this.authenticateChecklistWrite(req);
+        const { apiRequest, knex } = await this.authenticateChecklistWrite(req);
 
-        return await runWithTenant(tenantId, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           const projectGate = await this.assertTaskProjectAllowed(apiRequest, taskId, knex);
 
           let data;
@@ -2503,9 +2501,9 @@ export class ApiProjectController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const { taskId, checklistItemId } = this.checklistPathIds(req);
-        const { apiRequest, tenantId, knex } = await this.authenticateChecklistWrite(req);
+        const { apiRequest, knex } = await this.authenticateChecklistWrite(req);
 
-        return await runWithTenant(tenantId, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.assertTaskProjectAllowed(apiRequest, taskId, knex);
           await this.projectService.deleteChecklistItem(taskId, checklistItemId, apiRequest.context!);
           return new NextResponse(null, { status: 204 });
@@ -2537,7 +2535,7 @@ export class ApiProjectController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
 
           const { projectId } = this.materialPathIds(req);
@@ -2601,7 +2599,7 @@ export class ApiProjectController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const { projectId, materialId } = this.materialPathIds(req);

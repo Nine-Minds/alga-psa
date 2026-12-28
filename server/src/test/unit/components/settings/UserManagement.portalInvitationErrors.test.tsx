@@ -28,6 +28,9 @@ vi.mock('@alga-psa/users/actions/user-actions/userActions', () => ({ addUser: vi
 vi.mock('@alga-psa/users/actions/user-actions/userInvitationActions', () => ({
   sendUserInvitation: vi.fn(), getUserInvitations: vi.fn(async () => []), revokeUserInvitation: vi.fn(),
 }));
+vi.mock('@alga-psa/client-portal/actions/client-portal-actions/clientPortalFeatureSettingsActions', () => ({
+  getClientPortalFeatureSettings: vi.fn(async () => ({ invitationValidityDays: 7 })), updateClientPortalFeatureSettings: vi.fn(),
+}));
 vi.mock('@alga-psa/clients/actions/queryActions', () => ({
   getContactsByClient: vi.fn(async () => [contact]), getAllContacts: vi.fn(async () => [contact]),
 }));

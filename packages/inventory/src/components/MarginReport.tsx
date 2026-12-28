@@ -12,7 +12,13 @@ import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { toast } from 'react-hot-toast';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -86,20 +92,20 @@ function MarginReportBody({
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4" id="margin-report-totals">
-        <div className="rounded border p-3">
+      <div className="mb-block grid grid-cols-2 gap-block md:grid-cols-4" id="margin-report-totals">
+        <div className="rounded border p-tile">
           <div className="text-xs text-gray-500">{t('margin.metrics.revenue', 'Revenue')}</div>
           <div className="text-xl font-semibold tabular-nums">{money(report.total_revenue_cents)}</div>
         </div>
-        <div className="rounded border p-3">
+        <div className="rounded border p-tile">
           <div className="text-xs text-gray-500">{t('margin.metrics.cogs', 'COGS')}</div>
           <div className="text-xl font-semibold tabular-nums">{money(report.total_cogs_cents)}</div>
         </div>
-        <div className="rounded border p-3">
+        <div className="rounded border p-tile">
           <div className="text-xs text-gray-500">{t('margin.metrics.margin', 'Margin')}</div>
           <div className="text-xl font-semibold tabular-nums">{money(report.total_margin_cents)}</div>
         </div>
-        <div className="rounded border p-3">
+        <div className="rounded border p-tile">
           <div className="text-xs text-gray-500">{t('margin.metrics.marginPct', 'Margin %')}</div>
           <div className="text-xl font-semibold tabular-nums">{pct(t, report.total_margin_pct)}</div>
         </div>
@@ -190,16 +196,16 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
 
   if (noAccess) {
     return (
-      <div className={hosted ? '' : 'p-6'} id="margin-report-page">
+      <div id="margin-report-page">
         <InventoryReportNoAccess id="margin-report-no-access" message={noAccess} />
       </div>
     );
   }
 
   return (
-    <div className={hosted ? 'space-y-5' : 'p-6 space-y-5'} id="margin-report-page">
+    <ListPage edge="shell" id="margin-report-page">
       {hosted ? null : (
-      <PageHeader
+      <ListPageHeading
         title={t('margin.title', 'Margin report')}
         subtitle={t('margin.subtitle', 'Revenue, cost of goods sold, and margin per product from fulfilled sales orders.')}
         actions={
@@ -214,19 +220,23 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
       )}
 
       {hosted ? null : (
-      <div className="flex items-end gap-3 flex-wrap">
-        <div>
-          <Label className="block mb-1" htmlFor="margin-report-from">{t('common.from', 'From')}</Label>
-          <DatePicker id="margin-report-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
-        </div>
-        <div>
-          <Label className="block mb-1" htmlFor="margin-report-to">{t('common.to', 'To')}</Label>
-          <DatePicker id="margin-report-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
-        </div>
-        <Button id="margin-report-run" onClick={run} disabled={loading}>
-          {loading ? t('common.running', 'Running…') : t('common.runReport', 'Run report')}
-        </Button>
-      </div>
+        <ListCard className="mb-block">
+          <ListToolbarSurface>
+            <ListToolbarRow className="items-end">
+              <div>
+                <Label className="block mb-label" htmlFor="margin-report-from">{t('common.from', 'From')}</Label>
+                <DatePicker id="margin-report-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
+              </div>
+              <div>
+                <Label className="block mb-label" htmlFor="margin-report-to">{t('common.to', 'To')}</Label>
+                <DatePicker id="margin-report-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
+              </div>
+              <Button id="margin-report-run" onClick={run} disabled={loading}>
+                {loading ? t('common.running', 'Running…') : t('common.runReport', 'Run report')}
+              </Button>
+            </ListToolbarRow>
+          </ListToolbarSurface>
+        </ListCard>
       )}
 
       {report ? (
@@ -241,6 +251,6 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
       ) : (
         <p className="text-sm text-gray-500">{t('margin.empty', 'No sales-driven margin in this window.')}</p>
       )}
-    </div>
+    </ListPage>
   );
 }

@@ -76,6 +76,7 @@ export default defineConfig({
       'src/components/billing-dashboard/ManualInvoices.delegatedTaxLabel.test.tsx',
       'src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx',
       'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx',
+      'src/components/billing-dashboard/CreditApplicationUI.test.tsx',
       // Every surface that reads a document shows it as the pages it prints as.
       'src/components/billing-dashboard/TemplateRenderer.paginated.test.tsx',
       'src/components/billing-dashboard/quotes/QuotePreviewPanel.pages.test.tsx',

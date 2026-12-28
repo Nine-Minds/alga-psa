@@ -42,7 +42,8 @@
   "myRequests": {
     "title": "Mina förfrågningar",
     "browseServices": "Bläddra bland tjänster",
-    "empty": "Du har inte skickat in några tjänsteförfrågningar än.",
+    "empty": "Inga tjänsteförfrågningar att visa.",
+    "unnamedRequest": "Namnlös förfrågan",
     "columns": {
       "request": "Förfrågan",
       "submitted": "Inskickad",

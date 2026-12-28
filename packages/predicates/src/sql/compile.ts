@@ -6,7 +6,7 @@ import {
   tenantColumnOf,
   validateClause,
 } from '../querySchema';
-import type { Attribute, QuerySchema, Relation, SetAttribute, SqlFragment } from '../querySchema';
+import type { Attribute, QuerySchema, SetAttribute, SqlFragment } from '../querySchema';
 import { COMPLEMENTS, isPredicateGroup } from '../types';
 import type { PredicateClause, PredicateGroup, PredicateLiteral, PredicateNode, PredicateOperator } from '../types';
 
@@ -190,16 +190,27 @@ class Compiler {
     const resolved = resolvePath(this.schema, clause.path);
     if (!resolved) throw new PredicateSchemaError(`Unknown path ${clause.path}`, 'unknown_path', clause.path);
 
+    const tenant = tenantColumnOf(this.schema);
     // Walk relation hops, collecting the correlated chain.
-    const chain: Array<{ relation: Relation; alias: string; conditions: SqlFragment[] }> = [];
+    const chain: Array<{ from: SqlFragment; conditions: SqlFragment[] }> = [];
     let parentAlias = rootAlias;
     for (const relation of resolved.hops) {
       const alias = this.nextAlias();
+      const { through } = relation;
+      const linkAlias = through ? this.nextAlias() : alias;
       chain.push({
-        relation,
-        alias,
+        from: through
+          ? {
+              sql: '?? AS ?? JOIN ?? AS ?? ON ?? = ?? AND ?? = ??',
+              bindings: [
+                through.table, linkAlias, relation.table, alias,
+                `${alias}.${tenant}`, `${linkAlias}.${tenant}`, `${alias}.${relation.foreign}`, `${linkAlias}.${through.foreign}`,
+              ],
+            }
+          : { sql: '?? AS ??', bindings: [relation.table, alias] },
         conditions: [
-          ...this.correlation(alias, parentAlias, relation.foreign, relation.local),
+          ...(through && this.options.tenant !== undefined ? this.constantFilters(alias, { [tenant]: this.options.tenant }) : []),
+          ...this.correlation(linkAlias, parentAlias, through ? through.local : relation.foreign, relation.local),
           ...(relation.correlate ?? []).map(({ local, foreign }) => ({ sql: '?? = ??', bindings: [`${alias}.${foreign}`, `${parentAlias}.${local}`] })),
           ...this.constantFilters(alias, relation.where),
         ],
@@ -224,11 +235,11 @@ class Compiler {
     // Wrap innermost-out: EXISTS (hop N ... AND leaf), nested through every hop.
     let inner = leaf;
     for (let index = chain.length - 1; index >= 0; index -= 1) {
-      const { relation, alias, conditions } = chain[index];
+      const { from, conditions } = chain[index];
       const where = and([...conditions, inner]);
       inner = {
-        sql: `EXISTS (SELECT 1 FROM ?? AS ?? WHERE ${where.sql})`,
-        bindings: [relation.table, alias, ...where.bindings],
+        sql: `EXISTS (SELECT 1 FROM ${from.sql} WHERE ${where.sql})`,
+        bindings: [...from.bindings, ...where.bindings],
       };
     }
     return inner;

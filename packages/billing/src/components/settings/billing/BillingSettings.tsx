@@ -278,7 +278,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
             title={t('general.invoiceNumbering.title', { defaultValue: 'Invoice numbering' })}
             description={t('general.invoiceNumbering.description', { defaultValue: 'Customize how invoice numbers are generated and displayed.' })}
           >
-            <NumberingSettings entityType="INVOICE" />
+            <NumberingSettings entityType="INVOICE" fieldsOnly />
           </CollapsibleNumberingCard>
 
           <CollapsibleNumberingCard
@@ -287,7 +287,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
             title={t('general.creditNoteNumbering.title', { defaultValue: 'Credit note numbering' })}
             description={t('general.creditNoteNumbering.description', { defaultValue: 'Customize how credit note numbers are generated and displayed.' })}
           >
-            <NumberingSettings entityType="CREDIT_NOTE" />
+            <NumberingSettings entityType="CREDIT_NOTE" fieldsOnly />
           </CollapsibleNumberingCard>
 
           <CollapsibleNumberingCard
@@ -296,7 +296,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
             title={t('quoting.quoteNumbering.title', { defaultValue: 'Quote numbering' })}
             description={t('quoting.quoteNumbering.description', { defaultValue: 'Customize how quote numbers are generated and displayed.' })}
           >
-            <NumberingSettings entityType="QUOTE" />
+            <NumberingSettings entityType="QUOTE" fieldsOnly />
           </CollapsibleNumberingCard>
 
           <CollapsibleNumberingCard
@@ -305,7 +305,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
             title={t('quoting.salesOrderNumbering.title', { defaultValue: 'Sales order numbering' })}
             description={t('quoting.salesOrderNumbering.description', { defaultValue: 'Customize how sales order numbers are generated and displayed.' })}
           >
-            <NumberingSettings entityType="SALES_ORDER" />
+            <NumberingSettings entityType="SALES_ORDER" fieldsOnly />
           </CollapsibleNumberingCard>
         </SettingsSections>
       ),
