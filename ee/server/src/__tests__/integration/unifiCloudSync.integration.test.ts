@@ -4,17 +4,19 @@ import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import type { Knex } from 'knex';
+import { NextRequest } from 'next/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDbConnection } from '@main-test-utils/dbConfig';
+import { POST } from '../../../../../server/src/app/api/v1/integrations/rmm/[provider]/sync/route';
 import {
   credentialApiKeySecretName,
   LEGACY_API_KEY_SECRET,
 } from '../../lib/integrations/unifi/credentials/credentialStore';
-import { uniFiDeviceSyncStrategy } from '../../lib/integrations/unifi/sync/deviceSyncStrategy';
 import { runUniFiFullSync, runUniFiScopeSync } from '../../lib/integrations/unifi/sync/syncEngine';
 import { createUniFiClient } from '../../lib/integrations/unifi/unifiApiClient';
 
 const fixture = vi.hoisted(() => ({
+  tenant: '',
   trx: undefined as Knex.Transaction | undefined,
   secrets: new Map<string, string>(),
   publishEvent: vi.fn(async (_event: Record<string, unknown>) => undefined),
@@ -38,6 +40,30 @@ vi.mock('@alga-psa/core/secrets', async (importOriginal) => ({
 vi.mock('@alga-psa/workflow-streams', () => ({
   getRedisStreamClient: () => ({ publishEvent: fixture.publishEvent }),
 }));
+
+// Authenticate a synthetic PSA caller and share the fixture transaction with
+// the route. The trigger, UniFi strategy, engine and API error handler stay real.
+vi.mock('server/src/lib/services/apiKeyServiceForApi', () => ({
+  ApiKeyServiceForApi: { validateApiKeyAnyTenant: async () => ({ tenant: fixture.tenant, user_id: 'fixture-user' }) },
+}));
+vi.mock('@alga-psa/users/actions', () => ({
+  findUserByIdForApi: async () => ({ tenant: fixture.tenant, user_id: 'fixture-user', user_type: 'internal' }),
+}));
+vi.mock('server/src/lib/api/rateLimit/enforce', () => ({ enforceApiRateLimit: async () => null }));
+vi.mock('server/src/lib/productAccess', () => ({ getTenantProduct: async () => 'psa' }));
+vi.mock('@alga-psa/licensing/lifecycle', () => ({ isCoManagedAwaitingAcceptanceLazily: async () => false }));
+vi.mock('server/src/lib/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@/lib/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../../server/src/lib/db')>()),
+  createTenantKnex: async () => ({ knex: fixture.trx, tenant: fixture.tenant }),
+}));
+vi.mock('@alga-psa/jobs/handlers/rmmAlertPollingHandlers', async () => {
+  const { uniFiDeviceSyncStrategy } = await import('../../lib/integrations/unifi/sync/deviceSyncStrategy');
+  return {
+    ensureRmmDeviceSyncStrategies: async () => undefined,
+    getRmmDeviceSyncStrategy: () => uniFiDeviceSyncStrategy,
+  };
+});
 
 const HOSTS = {
   independent: 'host-indep-emerald',
@@ -95,8 +121,8 @@ async function fullSync() {
   return runUniFiFullSync(args, { knex: trx, client: await createUniFiClient(args.tenant) });
 }
 
-async function mapDiscoveredSites() {
-  for (const scope of Object.values(SCOPES)) {
+async function mapDiscoveredSites(scopes = Object.values(SCOPES)) {
+  for (const scope of scopes) {
     const clientId = randomUUID();
     await trx('clients').insert({ tenant: args.tenant, client_id: clientId, client_name: scope });
     await trx('rmm_organization_mappings').where({ tenant: args.tenant, external_organization_id: scope })
@@ -112,6 +138,34 @@ function assets() {
 
 function integration() {
   return trx('rmm_integrations').where({ tenant: args.tenant }).first();
+}
+
+async function triggerSync(syncType: 'full' | 'incremental' = 'full') {
+  const response = await POST(
+    new NextRequest('http://localhost/api/v1/integrations/rmm/unifi/sync', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': 'fixture-psa-key' },
+      body: JSON.stringify({ syncType }),
+    }),
+    { params: Promise.resolve({ provider: 'unifi' }) },
+  );
+  const result = { status: response.status, body: await response.json() };
+  recordEvidence('response', result);
+  return result;
+}
+
+function recordEvidence(label: string, value: unknown) {
+  if (process.env.UNIFI_SYNC_TEST_EVIDENCE === '1') {
+    console.info(`[UniFi test evidence] ${JSON.stringify({ label, value })}`);
+  }
+}
+
+async function snapshot(label: string) {
+  const { last_sync_at, last_full_sync_at, last_incremental_sync_at, sync_status } = await integration();
+  const inventory = await assets();
+  const timestamps = { last_sync_at, last_full_sync_at, last_incremental_sync_at };
+  recordEvidence(label, { inventory, timestamps, sync_status });
+  return { inventory, timestamps };
 }
 
 describe('UniFi Site Manager over HTTP', () => {
@@ -152,6 +206,7 @@ describe('UniFi Site Manager over HTTP', () => {
     fixture.secrets.clear();
     fixture.publishEvent.mockClear();
     args = { tenant: randomUUID(), integrationId: randomUUID() };
+    fixture.tenant = args.tenant;
     fixture.trx = trx = await db!.transaction();
     await trx.raw("select set_config('app.current_tenant', ?, true)", [args.tenant]);
     await trx('tenants').insert({ tenant: args.tenant, client_name: 'UniFi Cloud Test', email: `${args.tenant}@example.test` });
@@ -159,6 +214,66 @@ describe('UniFi Site Manager over HTTP', () => {
       tenant: args.tenant, integration_id: args.integrationId,
       provider: 'unifi', is_active: true, settings: { connectionMode: 'site_manager' },
     });
+  });
+
+  it('returns 401 when the last active key is rejected and another key already requires reconnect', async () => {
+    const active = await addKey('independent');
+    const parked = await addKey('north');
+    await scopeSync();
+    await mapDiscoveredSites([SCOPES.independent]);
+    expect(await triggerSync()).toMatchObject({ status: 200, body: { data: { devicesProcessed: 2 } } });
+    const before = await snapshot('before last active key rejection');
+    const credentials = () => trx('unifi_credentials').where({ tenant: args.tenant });
+    await credentials().where({ credential_id: parked }).update({ status: 'reconnect_required' });
+    await simulate('key', { key: 'independent', revoked: true });
+    fixture.publishEvent.mockClear();
+
+    expect(await triggerSync('incremental')).toEqual({
+      status: 401,
+      body: {
+        error: {
+          code: 'UNKNOWN_ERROR',
+          message: 'UniFi rejected the API key. Create a new key and reconnect the integration.',
+        },
+      },
+    });
+    const requests = await simulate('log');
+    recordEvidence('rejected key HTTP exchanges', requests);
+    expect(requests).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: 'independent', path: expect.stringContaining('/devices?'), status: 401 }),
+    ]));
+    expect(await credentials().where({ credential_id: active }).first()).toMatchObject({ status: 'reconnect_required' });
+    expect(await snapshot('after last active key rejection')).toEqual(before);
+    expect(await integration()).toMatchObject({
+      sync_status: 'error',
+      settings: { reconnectRequired: true },
+    });
+    expect(fixture.publishEvent.mock.calls.map(([event]) => event.event_type)).toEqual(['RMM_SYNC_STARTED', 'RMM_SYNC_FAILED']);
+  });
+
+  it('syncs a mapped console through an active alternate after the first key is rejected', async () => {
+    const rejected = await addKey('independent');
+    const alternate = await addKey('north');
+    await scopeSync();
+    await mapDiscoveredSites([SCOPES.north]);
+    const requestsBefore = (await simulate('log')).length;
+    await simulate('key', { key: 'independent', revoked: true });
+
+    expect(await triggerSync()).toMatchObject({
+      status: 200,
+      body: { data: { provider: 'unifi', syncType: 'full', devicesProcessed: 2 } },
+    });
+    const requests = (await simulate('log')).slice(requestsBefore);
+    recordEvidence('alternate key HTTP exchanges', requests);
+    expect(requests.slice(0, 2)).toMatchObject([
+      { key: 'independent', path: expect.stringContaining('/devices?'), status: 401 },
+      { key: 'north', path: expect.stringContaining('/devices?'), status: 200 },
+    ]);
+    expect((await snapshot('after alternate key sync')).inventory.map((row) => row.rmm_device_id))
+      .toEqual(['sm-gk-gw', 'sm-gk-sw']);
+    const credentials = () => trx('unifi_credentials').where({ tenant: args.tenant });
+    expect(await credentials().where({ credential_id: rejected }).first()).toMatchObject({ status: 'reconnect_required' });
+    expect(await credentials().where({ credential_id: alternate }).first()).toMatchObject({ status: 'active' });
   });
 
   afterEach(async () => {
@@ -198,7 +313,7 @@ describe('UniFi Site Manager over HTTP', () => {
       .toMatchObject({ state: 'routed', credential_id: north });
     await mapDiscoveredSites();
     expect(await fullSync()).toMatchObject({ success: true, items_created: 5, items_failed: 0 });
-    const original = await assets();
+    const original = (await snapshot('initial full scan')).inventory;
     const mappings = await trx('rmm_organization_mappings').where({ tenant: args.tenant });
     const expectedDevices = [
       ['sm-ec-ap', SCOPES.independent], ['sm-ec-gw', SCOPES.independent],
@@ -210,12 +325,24 @@ describe('UniFi Site Manager over HTTP', () => {
     })));
     await simulate('device', { hostId: HOSTS.north, siteId: 'site-gk-001', id: 'sm-gk-sw', state: 'OFFLINE' });
     // Even a future cursor must re-read every mapped site.
-    await expect(uniFiDeviceSyncStrategy.syncDevicesIncremental({
-      tenantId: args.tenant, integrationId: args.integrationId, since: new Date('2100-01-01'),
-    })).resolves.toEqual({ devicesProcessed: 5 });
-    expect(await assets()).toEqual(original.map((row) => row.rmm_device_id === 'sm-gk-sw' ? { ...row, agent_status: 'offline' } : row));
+    const future = new Date('2100-01-01');
+    await trx('rmm_integrations').where({ tenant: args.tenant }).update({ last_incremental_sync_at: future });
+    const repeated = await triggerSync('incremental');
+    expect(repeated).toEqual({
+      status: 200,
+      body: {
+        data: {
+          provider: 'unifi', syncType: 'incremental', devicesProcessed: 5,
+          startedAt: expect.any(String), finishedAt: expect.any(String),
+        },
+      },
+    });
+    const after = await snapshot('repeated full scan with a future cursor');
+    expect(after.inventory).toEqual(original.map((row) => row.rmm_device_id === 'sm-gk-sw' ? { ...row, agent_status: 'offline' } : row));
+    expect(after.timestamps.last_incremental_sync_at).toEqual(new Date(repeated.body.data.startedAt));
     expect(await integration()).toMatchObject({ sync_status: 'completed', last_full_sync_at: expect.any(Date) });
     const log = await simulate('log');
+    recordEvidence('site and device discovery HTTP exchanges', log);
     const northSites = log.filter((row: { path: string }) => row.path.includes(`/${HOSTS.north}/`) && row.path.includes('/sites?'));
     expect(northSites.slice(0, 2)).toMatchObject([{ key: 'independent', status: 403 }, { key: 'north', status: 200 }]);
     expect(log).toEqual(expect.arrayContaining([expect.objectContaining({ path: expect.stringContaining('nextToken=1'), status: 200 })]));
@@ -227,11 +354,8 @@ describe('UniFi Site Manager over HTTP', () => {
     await addKey('south');
     await scopeSync();
     await mapDiscoveredSites();
-    expect(await fullSync()).toMatchObject({ success: true, items_created: 5 });
-    const before = await assets();
+    expect(await triggerSync()).toMatchObject({ status: 200, body: { data: { devicesProcessed: 5 } } });
     const mappings = await trx('rmm_organization_mappings').where({ tenant: args.tenant }).orderBy('mapping_id').pluck('mapping_id');
-    await trx('rmm_integrations').where({ tenant: args.tenant }).update({ last_full_sync_at: new Date('2000-01-01') });
-
     await simulate('deny', { hostId: HOSTS.south, denied: true });
     await simulate('deny', { hostId: HOSTS.north, denied: true, deviceOffset: 1 });
     expect(await scopeSync()).toMatchObject({
@@ -239,19 +363,32 @@ describe('UniFi Site Manager over HTTP', () => {
       unreachableConsoles: [expect.objectContaining({ hostId: HOSTS.south })],
     });
     expect(await trx('rmm_organization_mappings').where({ tenant: args.tenant }).orderBy('mapping_id').pluck('mapping_id')).toEqual(mappings);
+    const before = await snapshot('before console and later-page denial');
     await simulate('device', { hostId: HOSTS.independent, siteId: 'site-ec-001', id: 'sm-ec-ap', state: 'OFFLINE' });
-    expect(await fullSync()).toMatchObject({ success: false, items_updated: 2, items_failed: 2 });
-    expect(await assets()).toEqual(before.map((row) => row.rmm_device_id === 'sm-ec-ap' ? { ...row, agent_status: 'offline' } : row));
-    expect(await integration()).toMatchObject({ sync_status: 'error', last_full_sync_at: new Date('2000-01-01') });
-    expect(await simulate('log')).toEqual(expect.arrayContaining([
+    const requestsBefore = (await simulate('log')).length;
+    expect(await triggerSync('incremental')).toEqual({
+      status: 500,
+      body: { error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' } },
+    });
+    const partial = await snapshot('after partial sync');
+    expect(partial.inventory).toEqual(before.inventory.map((row) => row.rmm_device_id === 'sm-ec-ap' ? { ...row, agent_status: 'offline' } : row));
+    expect(partial.timestamps.last_full_sync_at).toEqual(before.timestamps.last_full_sync_at);
+    expect(partial.timestamps.last_incremental_sync_at).toEqual(before.timestamps.last_incremental_sync_at);
+    expect(await integration()).toMatchObject({ sync_status: 'error' });
+    const requests = (await simulate('log')).slice(requestsBefore);
+    recordEvidence('partial sync HTTP exchanges', requests);
+    expect(requests).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: 'north', path: expect.stringContaining('/devices?offset=0'), status: 200 }),
       expect.objectContaining({ key: 'north', path: expect.stringContaining('/devices?offset=1'), status: 403 }),
       expect.objectContaining({ key: 'south', path: expect.stringContaining(`/${HOSTS.south}/`), status: 403 }),
     ]));
-    const retained = await assets();
     await simulate('deny', { hostId: HOSTS.independent, denied: true });
     fixture.publishEvent.mockClear();
-    await expect(fullSync()).rejects.toMatchObject({ kind: 'console_forbidden', status: 403 });
-    expect(await assets()).toEqual(retained);
+    expect(await triggerSync()).toEqual({
+      status: 403,
+      body: { error: { code: 'UNKNOWN_ERROR', message: expect.stringContaining('UniFi denied device discovery for every mapped site') } },
+    });
+    expect(await snapshot('after total denial')).toEqual(partial);
     expect(fixture.publishEvent.mock.calls.map(([event]) => event.event_type)).toEqual(['RMM_SYNC_STARTED', 'RMM_SYNC_FAILED']);
   });
 

@@ -359,13 +359,13 @@ export class UniFiFleetClient implements UniFiClientSurface {
 
     if (transient) throw transient;
 
+    if (locals.length === 0 && authFailed.length > 0 && authFailed.length === candidates.length) {
+      // Every active candidate was rejected. Already parked keys were never candidates.
+      throw new UniFiApiError('UniFi rejected the API key. Create a new key and reconnect the integration.', 'auth', 401);
+    }
     const parkedKeys = state.credentials.filter(
       (credential) => credential.mode === 'site_manager' && credential.status === 'reconnect_required'
     );
-    if (locals.length === 0 && authFailed.length > 0 && authFailed.length === candidates.length && parkedKeys.length === authFailed.length) {
-      // Every key the tenant has was rejected: same outcome as a single dead key today.
-      throw new UniFiApiError('UniFi rejected the API key. Create a new key and reconnect the integration.', 'auth', 401);
-    }
     if (locals.length > 0 && authFailed.length > 0) {
       throw new UniFiApiError(
         'UniFi rejected the API key. Create a new key and reconnect the integration.',
