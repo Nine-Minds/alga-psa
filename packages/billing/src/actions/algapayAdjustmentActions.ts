@@ -19,7 +19,7 @@ import {
 import {
   calculateSettlementCapacity, inspectAlgaPayAdjustmentSettlements,
 } from '../services/algapay/adjustmentQuote';
-import { quoteAlgaPayAdjustmentForInput } from '../services/algapay/adjustmentQuoteForInput';
+import { quoteAlgaPayAdjustmentForInput, type CashEligibilityError } from '../services/algapay/adjustmentQuoteForInput';
 import { submitAlgaPayAdjustment } from '../services/algapay/adjustmentSubmission';
 import { AdjustmentQuoteError, sumMinor, type AdjustmentQuoteState } from '../services/algapay/adjustmentQuoteCalculation';
 
@@ -27,7 +27,22 @@ const keys = 'msp/billing:payments.adjustments';
 const denied = () => permissionError('You do not have permission for this AlgaPay adjustment.', `${keys}.permissionDenied`);
 const inaccessible = () => actionError('This AlgaPay settlement is unavailable or needs review.', `${keys}.sourceUnavailable`);
 const disabled = () => actionError('AlgaPay adjustments are disabled for this account.', `${keys}.disabled`);
-const cashUnavailable = () => actionError('This AlgaPay settlement cannot be refunded right now.', `${keys}.cashUnavailable`);
+const openDispute = () => actionError('Resolve the open AlgaPay dispute before making an adjustment.', `${keys}.openDispute`);
+const cashErrors = {
+  pending_ach: ['pendingAch', 'Wait for the ACH payment to settle before reviewing adjustment options.'],
+  ach_service_confirmation: ['achServiceConfirmation', 'Refunding ACH payments requires confirmation of support from AlgaPay.'],
+  unsupported_cash_method: ['unsupportedCashMethod', 'Verify the original payment method. Cash refunds require a settled card payment.'],
+  refund_connection_unavailable: ['refundConnectionUnavailable', 'Restore the AlgaPay merchant connection before requesting a refund.'],
+  refunds_disabled: ['refundsDisabled', 'Enable refunds on the AlgaPay merchant connection before requesting a refund.'],
+  missing_refund_grant: ['missingRefundGrant', 'Reauthorize the AlgaPay connection with refund permission before requesting a refund.'],
+  refund_writer_unavailable: ['refundWriterUnavailable', 'Reconcile the AlgaPay connection and invoice delegation with the active writer before requesting a refund.'],
+  invalid_refund_payload: ['invalidRefundPayload', 'Review the original payment reference and refund details before trying again.'],
+} satisfies Record<CashEligibilityError, [string, string]>;
+
+function cashUnavailable(code: CashEligibilityError) {
+  const [messageKey, message] = cashErrors[code];
+  return actionError(message, `${keys}.${messageKey}`);
+}
 const invalid = () => actionError('Check the adjustment details and provide a valid reason when requesting a quote.', `${keys}.invalidInput`);
 
 function publicSource(source: AdjustmentQuoteState['source']) {
@@ -129,7 +144,7 @@ export const quoteAlgaPayAdjustmentAction = withAdjustmentAdmission(
   adjustmentQuoteInput,
   async (trx, tenant, input, invoice) => {
     const result = await quoteAlgaPayAdjustmentForInput(trx, tenant, input, invoice.currency_code);
-    if (result.kind === 'cash_unavailable') return cashUnavailable();
+    if (result.kind === 'cash_unavailable') return cashUnavailable(result.code);
     if (result.kind === 'needs_resolution') {
       const error = actionError(
         'Resolve the adjustment item, revenue and tax mappings before quoting.', `${keys}.mappingRequired`,
@@ -138,6 +153,7 @@ export const quoteAlgaPayAdjustmentAction = withAdjustmentAdmission(
     }
     if (result.kind === 'invalid') return invalid();
     if (result.kind === 'unavailable') {
+      if (result.code === 'open_dispute') return openDispute();
       return result.code === 'capacity_exceeded'
         ? actionError('Reduce the adjustment to the remaining eligible amount.', `${keys}.capacityExceeded`)
         : inaccessible();
@@ -168,13 +184,14 @@ export const submitAlgaPayAdjustmentAction = withAuth(async (
       case 'disabled': return disabled();
       case 'source_unavailable': return inaccessible();
       case 'invalid_input': return invalidSubmission();
-      case 'cash_unavailable': return cashUnavailable();
+      case 'open_dispute': return openDispute();
       case 'mapping_required':
         return actionError('Resolve the adjustment item, revenue and tax mappings before quoting.', `${keys}.mappingRequired`);
       case 'stale_quote':
         return actionError('The adjustment quote has changed. Refresh it and review the updated amounts.', `${keys}.staleQuote`);
       case 'submission_conflict':
         return actionError('This submission key was already used for a different adjustment.', `${keys}.submissionConflict`);
+      default: return cashUnavailable(result.code);
     }
   } catch {
     // Database diagnostics can include payment identifiers and untrusted text.

@@ -16,7 +16,7 @@ import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuth
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import Comment from '@alga-psa/tickets/models/comment';
 import { createComment } from '@alga-psa/tickets/actions/comment-actions/commentActions';
-import { addClientTicketComment } from '@alga-psa/client-portal/actions/client-portal-actions/client-tickets';
+import { addClientTicketComment, deleteClientTicketComment, updateClientTicketComment } from '@alga-psa/client-portal/actions/client-portal-actions/client-tickets';
 import { createCommentFromEmail } from '@alga-psa/shared/workflow/actions/emailWorkflowActions';
 import { processInboundEmailInApp } from '@alga-psa/shared/services/email/processInboundEmailInApp';
 import { TicketService } from '@/lib/api/services/TicketService';
@@ -280,6 +280,30 @@ describe('T005', { shuffle: false }, () => {
     });
   });
 
+  it('keeps direct-ID edits on the legacy REST and portal paths in the main stream', async () => {
+    const ticket = await seedTicket();
+    const named = await seedThread(ticket, { named: true, internal: true });
+    const main = await seedThread(ticket);
+    const editViaRest = (id: string) => runWithTenant(tenant, () => new TicketService().updateComment(
+      ticket.ticketId, id, { comment_text: 'Edited through REST' }, { tenant, userId: agentId } as any,
+    ));
+    await expect(editViaRest(named.commentId)).rejects.toMatchObject({ statusCode: 404, message: 'Comment not found' });
+    expect(await editViaRest(main.commentId)).toMatchObject({ note: 'Edited through REST' });
+    expect(await db('comments').where({ tenant, comment_id: named.commentId }).first('note')).toEqual({ note: BLOCKS });
+
+    // Even a public-flagged legacy row cannot bypass the named-thread exclusion.
+    await db('comments').where({ tenant, comment_id: named.commentId })
+      .update({ user_id: clientUserId, author_type: 'client', is_internal: false });
+    session.user = await userRow(clientUserId);
+    await runWithTenant(tenant, async () => {
+      expect(JSON.stringify(await updateClientTicketComment(named.commentId, { note: 'Edited through portal' })))
+        .toContain('Comment not found or not authorized to edit');
+      expect(JSON.stringify(await deleteClientTicketComment(named.commentId)))
+        .toContain('Comment not found or not authorized to delete');
+    });
+    expect(await db('comments').where({ tenant, comment_id: named.commentId }).first('note')).toEqual({ note: BLOCKS });
+  });
+
   describe('main-stream replies are unchanged', () => {
     /**
      * Statement counts measured on the base commit (6d471ce40d) with this same suite. The two
@@ -444,6 +468,24 @@ describe('T005', { shuffle: false }, () => {
       const main = await sharedThread(false);
       const written = await reply(main);
       expect(await db('comments').where({ tenant: msp, comment_id: written.commentId }).first()).toMatchObject({ parent_comment_id: main.commentId });
+    });
+
+    it('refuses named-thread targets in legacy co-managed mutation and disclosure', async () => {
+      const named = await sharedThread(true);
+      const reference = { storeTenant: msp, threadId: named.threadId };
+      const actor = { kind: 'session' as const, tenant: msp, userId: techId, sessionId: randomUUID() };
+      const resource = { kind: 'ticket' as const, tenant: msp, id: ticketId, relationshipId };
+      const { mutateCoManagedTicketComment, previewCoManagedThreadDisclosure } = await import('@alga-psa/co-managed');
+      const apply = vi.fn();
+      const before = await sharedState();
+      await expect(mutateCoManagedTicketComment(db, actor, resource, {
+        operationId: randomUUID(), kind: 'delete', comment: { ...reference, commentId: named.commentId }, expectedUpdatedAt: null,
+      }, apply)).rejects.toMatchObject({ code: 'CO_MANAGED_SHARED_WORK_FORBIDDEN' });
+      expect(apply).not.toHaveBeenCalled();
+      await expect(previewCoManagedThreadDisclosure(db, actor, resource, reference)).rejects.toMatchObject({
+        code: 'CO_MANAGED_SHARED_WORK_FORBIDDEN',
+      });
+      expect(await sharedState()).toEqual(before);
     });
 
     it('an admitted reply token pointing at a named thread is quarantined; a main-stream one is written', async () => {

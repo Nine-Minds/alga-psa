@@ -31,6 +31,10 @@ export async function deleteTicketChildRecords(
 ): Promise<void> {
   await deleteEntityTags(trx, ticketId, 'ticket');
 
+  await tenantScopedTable(trx, 'conversation_drafts', tenant)
+    .where({ owner_type: 'ticket', owner_id: ticketId })
+    .delete();
+
   await tenantScopedTable(trx, 'conversation_message_publications', tenant)
     .where({ owner_type: 'ticket', owner_id: ticketId })
     .delete();

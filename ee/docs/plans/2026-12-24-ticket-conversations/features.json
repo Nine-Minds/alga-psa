@@ -165,7 +165,7 @@
     "id": "F019",
     "area": "Internal",
     "description": "Authorized users can edit, delete and react to messages in a named conversation under today's comment rules",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -201,7 +201,7 @@
     "id": "F023",
     "area": "Drafts",
     "description": "A named conversation draft saves automatically and is visible only to its author",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -219,7 +219,7 @@
     "id": "F025",
     "area": "Drafts",
     "description": "Publishing consumes the exact draft revision once, and a retry returns the original result",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -228,7 +228,7 @@
     "id": "F026",
     "area": "Drafts",
     "description": "A late autosave cannot restore a discarded or published draft",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -309,7 +309,7 @@
     "id": "F035",
     "area": "Workflow",
     "description": "Every published named-conversation message emits a catalogued workflow event without its name or body",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -318,7 +318,7 @@
     "id": "F036",
     "area": "Workflow",
     "description": "A workflow can filter that event by kind, direction, audience and author type",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
