@@ -285,3 +285,63 @@ The final run passed all 55 tests. The six T004 cases passed with an image-only 
 The historical guide at `http://100.126.162.126:8095/index.html` and its `walkthrough.webm`, `walkthrough.vtt`, `consent.webm` and `consent.vtt` returned HTTP 200. The HTML pins `19776499a9`. Use those artifacts as historical context for that revision. Prepare Human Review should pin the repaired PR head in the new guide, run the matrix above and capture updated evidence, starting with document classification, the retirement-failure replay and the successful transient rename retry. Include ordinary saved-rule editing and matching plus save/load behavior for unsupported legacy patterns. Leave the human approval gate in place. Browser walkthroughs, live deployed behavior on the repaired head and attachment to the review step remain unverified here.
 
 The application server container retained its original ID, start time and restart count. The optional review application was left alone. The workspace source timer was stopped before committing. Seattle still started image reconciliation independently of the timer after the code commits. The reconciliation was cancelled during the image build, before replacing any app container. A runtime systemd drop-in now skips reconciliation while `$XDG_RUNTIME_DIR/alga-5122-review-hold` exists. When a workspace rebuild is authorized, Prepare Human Review can remove that marker and `$XDG_RUNTIME_DIR/systemd/user/alga-workspace-source.service.d/90-review-hold.conf`, reload the user daemon and start the source timer.
+
+## Long SVG compatibility follow-up for PR #5122
+
+Baseline `efe30e39720eb6e11b0eeae916221a5330287186`. SVG repair and regression coverage `d5d3b67488f2427a30d41be2092d206739fc3481`. Pin the refreshed guide to the published PR head that includes this record. The existing HTML guide and recordings for `efe30e3972` are historical evidence. All five plan files remain tracked. The implementation and test ledgers still contain 19 implemented features and 16 implemented test records.
+
+### Review the long SVG cases first
+
+T004 calls `StorageService.uploadFile` with real entity-logo options and a restrictive `image/*` upload policy. The two synthetic long SVGs use an XML declaration and a long preceding comment, or a long quoted attribute in the opening tag. Each puts the end of the root opening tag past byte 4,100. The red run at the baseline, with the new integration cases applied, passed 20 cases and failed exactly two. Local completion rejected both long SVGs with `UPLOAD_CONTENT_TYPE_REJECTED` and “File content is not SVG.” MinIO accepted both fixtures.
+
+There are two checks to observe. The MIME sniffer receives at most 4,100 bytes. The SVG parser requires a complete opening tag with an SVG root. When the staged local prefix ends before the parser can decide, local completion continues that same UTF-8 decoder and Saxes parser from the remaining staged bytes. It stops on a root decision, invalid XML or the existing 5 MiB entity-image ceiling. This adds no whole-file buffer. Local validation still runs before the atomic rename. MinIO uses the entity-image content check before the write begins. A filename, MIME declaration or incomplete opening tag supplies no proof of an SVG root.
+
+- Both providers preserve the exact bytes and persist `image/svg+xml` for the two long fixtures and ordinary SVGs with and without an XML declaration. The test downloads the object, compares it byte for byte and queries `external_files`. It also checks the S3 object Content-Type in the MinIO lane.
+- The crop case produces a 256 × 256 WebP from the long-preamble SVG. A genuine PNG logo remains a PNG and persists its canonical MIME. HTML with and without a crop, an incomplete long root, an invalid SVG namespace and PNG declared as JPEG all return the content-type rejection. The tests compare object listings and file rows before and after each rejection.
+- A direct local-provider T004 case splits a UTF-8 code point across the prefix boundary. It proves that valid staged bytes publish and an incomplete staged root leaves neither a published object nor a staging session. Both calls to the actual MIME sniffer receive exactly 4,100 bytes. T002 also observes the sniffer directly for a 16 MiB single chunk, a short input and an empty input, and compares the forwarded bytes.
+- T003 exercises staged validation and isolated cleanup, last-sibling deletion, both post-publication cleanup failure paths and transient final rename retry. It checks that rejected part writes and completion preserve the published bytes and that retry succeeds after the transient rename failure.
+- The six document-action T004 guards still compare detected PNG MIME and original bytes, and assert zero object, file and document deltas for HTML and executable bytes declared as PNG. They use the same PostgreSQL and provider lanes.
+
+### Repeat the isolated checks
+
+Use the PostgreSQL 16 pgvector and MinIO images and the fixture environment in the preceding runbook. This run used standalone disposable `pgvector/pgvector:pg16` and `bitnamilegacy/minio:2025.4.22` containers bound to loopback ports 55422 and 59422. The test DB used local trust auth, a fresh test database name and the harness's migrations and seed fixtures. MinIO used a dedicated bucket created by the harness and matching fixture credentials on the server and client. The local provider wrote to the harness's temporary directory. Set `SECRET_READ_CHAIN=env` and `SECRET_WRITE_PROVIDER=env` as above.
+
+Run the red command in an isolated checkout of the baseline with only the new `documentUploadSessions.integration.test.ts` changes applied from the SVG repair commit. Run the green command with the repaired source.
+
+```sh
+cd server
+../node_modules/.bin/vitest run src/test/integration/documentUploadSessions.integration.test.ts \
+  -t 'entity image' --maxWorkers=1
+ALGA_UPLOAD_MEMORY_REPORT=/tmp/svg-upload-memory.json \
+  ../node_modules/.bin/vitest run src/test/integration/documentUploadSessions.integration.test.ts \
+  src/test/integration/documentUploadSessions.memory.integration.test.ts --maxWorkers=1
+```
+
+| Fresh check | Result |
+| --- | --- |
+| Full PostgreSQL integration command above | 77 passed. Includes 22 entity-image cases, 6 document-action classification cases, 48 resumable cases and the 256 MiB MinIO memory guard at 4.6 MiB RSS growth against a 100 MiB ceiling. |
+| `npm -w @alga-psa/storage test` | 116 passed in 14 files. Includes multipart copy accounting, exact sniff input, local staged SVG validation and T014 artifact provenance. |
+| `npm -w @alga-psa/storage test -- tests/streamIngest.test.ts -t T003` | All 4 lifecycle cases passed. |
+| `npm -w @alga-psa/documents test` | 290 passed in 48 files. |
+| `cd server && SKIP_DB_TESTS=1 ../node_modules/.bin/vitest run src/test/unit/documentActions.upload.test.ts src/test/unit/api/ticketDocumentUpload.service.test.ts src/test/unit/api/ticketDocumentsUpload.contract.test.ts src/test/unit/documentUploadHandlers.bodyLimit.test.ts src/test/unit/documentUploadHandlers.rateLimit.test.ts src/test/unit/rmmalerts/ruleEvaluator.test.ts src/test/unit/rmmalerts/contracts.schema.test.ts src/test/unit/storage/artifactMimePin.test.ts src/test/unit/api/atomicRateLimitCallers.test.ts --maxWorkers=2` | 99 passed in 9 files, including 56 RMM cases and the audited limiter caller guard. |
+| `npm run build -w @alga-psa/storage -w @alga-psa/documents` and `npm run typecheck -w @alga-psa/storage -w @alga-psa/documents` | Both builds and both typechecks passed. |
+| Server and focused test TypeScript commands from the preceding runbook | Passed. The server check reused the incremental cache and a 12 GiB V8 heap ceiling. The focused test project includes both expanded suites and the T014 compiler assertions. |
+| `git diff --name-only -z efe30e3972 d5d3b67488 -- '*.ts' \| xargs -0 env NODE_OPTIONS=--max-old-space-size=8192 ./node_modules/.bin/eslint --format json` | 0 errors and 60 warnings across the changed files. |
+| `git diff --check efe30e3972` and `git diff --cached --check` | Passed. |
+
+### Whole-plan evidence and running application checks
+
+The preceding ten-finding matrix and F011–F019 paragraphs are the index for the full plan. Use these revision pins when reproducing it.
+
+| Findings and additions | Evidence for the current review |
+| --- | --- |
+| F001 multipart copy, F002 sniffing, F003 staging, F004 MIME and F018 artifact provenance | Fresh T001–T004 and T014 evidence above. Use the matrix's pinned `80138041d4` references for the pre-existing main upload protections. |
+| F005 atomic rate enforcement and F015 caller audit | Fresh T015 caller guard. Inherited T005/T006 live Redis burst, actual override and failure-policy checks in the matrix. |
+| F006 license verification | Inherited T007 pre-parse cap, invalid-token cache exclusion, valid-token TTL and capacity coverage in the matrix. |
+| F007 metadata reads, F008 authenticated resolution, F016 durable eviction and F017 source throttling | Inherited T008 decoded-byte and deadline checks and T009 PostgreSQL/Citus plus real Redis checks. The matrix pins signed-out behavior, capacity and active grants. |
+| F009 saved rules and F019 shared matcher | Fresh T010/T016 ordinary saved-rule matching and editing, unsupported-pattern rejection on save and warning with fallthrough on load. The matrix retains the inherited audit and emitted Temporal matcher check. |
+| F010 gateway, F011 shared reader, F012 scheduled invocation, F013 Rust runner and F014 sibling consumers | Inherited T011–T013 response, deadline and cancellation evidence and sibling backend tests in the matrix. The matrix includes pinned reachability evidence for the streaming static asset route. |
+
+Inherited evidence applies to code and dependencies present at the baseline. The SVG repair touches the local staged-file MIME decision and the shared helper it uses. It moves the existing image ceiling to a shared constant and adds test coverage. Earlier rate limiter, license, OAuth, regex, response and runner checks are identified as inherited where they were not rerun.
+
+Prepare Human Review owns the refreshed HTML guide and the running application checks. Once authorized to reconcile Seattle to the published head, verify the active web bundle revision and capture the real logo upload flows first. Compare retrieval bytes and MIME for both long fixtures, show the crop output and confirm invalid input leaves the existing image intact. Then cover ordinary document upload and retrieval, saved-rule editing and matching, signed-out versus authenticated OAuth consent, and the resource-limit and failure-policy checks in the matrix. The existing review URL and its revision-specific historical copy were preserved. This step ran no application or browser checks. The temporary Seattle source reconciliation hold was restored to prevent a commit-triggered build. The marker and user systemd drop-in paths, and the procedure to remove the hold when application verification is authorized, are in the preceding handoff.
