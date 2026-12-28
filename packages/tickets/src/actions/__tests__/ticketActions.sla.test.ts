@@ -152,6 +152,7 @@ function createMockTrx(ticket: Record<string, any> | null) {
       whereIn: vi.fn().mockReturnThis(),
       andWhere: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
+      forUpdate: vi.fn().mockReturnThis(),
       first: vi.fn(async () => table === 'tickets' ? currentTicket : null),
       pluck: vi.fn().mockResolvedValue([]),
       update: vi.fn().mockResolvedValue(1),

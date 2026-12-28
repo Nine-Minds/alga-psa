@@ -94,7 +94,7 @@
   {
     "id": "T011",
     "description": "REST: list, read, create and post succeed for an authorized key and answer 404 when the capability is closed",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F022"
     ]

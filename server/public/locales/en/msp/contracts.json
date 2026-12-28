@@ -1880,7 +1880,8 @@
       "hint": "Charges from this contract are billed to this profile unless a line overrides it."
     },
     "billingTiming": {
-      "label": "Billing timing"
+      "label": "Billing timing",
+      "templateHelp": "Each line keeps the billing timing set in the template. You can review it in {{templateLines}} and {{reviewCreate}}."
     }
   },
   "wizardFixed": {

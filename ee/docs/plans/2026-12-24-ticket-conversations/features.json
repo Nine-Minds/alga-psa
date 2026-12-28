@@ -192,7 +192,7 @@
     "id": "F022",
     "area": "Internal",
     "description": "Conversations can be listed, read, created and posted to through the REST API",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 10"
     ]
@@ -453,7 +453,7 @@
     "id": "F051",
     "area": "Email send",
     "description": "Pro: a technician can create an email conversation with a mailbox that can receive replies",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -498,7 +498,7 @@
     "id": "F056",
     "area": "Email send",
     "description": "Pro: correspondents never become contacts, users, watchers or portal users",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]

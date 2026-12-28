@@ -1880,7 +1880,8 @@
       "hint": "Os encargos deste contrato são faturados neste perfil, salvo se uma linha o substituir."
     },
     "billingTiming": {
-      "label": "Momento de faturamento"
+      "label": "Momento de faturamento",
+      "templateHelp": "Cada linha mantém o momento do faturamento definido no modelo. Você pode conferi-lo em “{{templateLines}}” e “{{reviewCreate}}”."
     }
   },
   "wizardFixed": {
