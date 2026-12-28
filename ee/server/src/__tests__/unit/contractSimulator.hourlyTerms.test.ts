@@ -251,6 +251,12 @@ const billedShape = (charges: Awaited<ReturnType<typeof simulatedHourlyCharge>>[
   }));
 
 describe("simulated hourly minimum / rounding", () => {
+  it("bills 8.05 hours across four entries as 8.75 hours at 15-minute rounding", async () => {
+    const line = scenarioLine({ minimum_billable_time: 0, round_up_to_nearest: 15 });
+    const { charges } = await simulatedHourlyCharge(line, { flat: 8.05, entries_per_period: 4 });
+    expect(charges.map((charge) => charge.workItemSnapshot?.billedMinutes)).toEqual([135, 135, 135, 120]);
+  });
+
   it("applies minimums per nonempty split when the requested count exceeds worked minutes", async () => {
     const line = scenarioLine({ minimum_billable_time: 15, round_up_to_nearest: 0 });
     const { charges } = await simulatedHourlyCharge(line, { flat: 2.5 / 60, entries_per_period: 10 });

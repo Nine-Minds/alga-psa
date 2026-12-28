@@ -86,6 +86,37 @@ export function computeWeightedMinutesFromShare(
   ], memberMultiplier, afterHoursMultiplier).weightedMinutes;
 }
 
+/** Classify a span and apportion its billable minutes by schedule overlap. */
+export function allocateBillableMinutes(
+  input: WeightedBurnInput,
+  schedule: BusinessHoursScheduleInput | null,
+): Array<BusinessHourSegment & BurnPortion> {
+  const { startTime, endTime, billableDuration } = input;
+
+  let baseSegments: BusinessHourSegment[];
+  if (schedule) {
+    baseSegments = segmentSpanByBusinessHours(schedule, startTime, endTime);
+  } else {
+    baseSegments = [{ start: startTime, end: endTime, isBusinessHours: true }];
+  }
+
+  const wallClockMs = Math.max(0, endTime.getTime() - startTime.getTime());
+
+  return baseSegments.map((segment) => {
+    let billableMinutes: number;
+    if (wallClockMs === 0) {
+      // Zero-length span: attribute the entire billable duration to the single
+      // segment (classified by startTime).
+      billableMinutes = billableDuration;
+    } else {
+      const segmentMs = Math.max(0, segment.end.getTime() - segment.start.getTime());
+      billableMinutes = billableDuration * (segmentMs / wallClockMs);
+    }
+
+    return { ...segment, billableMinutes };
+  });
+}
+
 /**
  * Compute weighted burn minutes for one draw.
  *
@@ -111,31 +142,7 @@ export function computeWeightedMinutes(
   memberMultiplier: number,
   afterHoursRule: AfterHoursRule | null
 ): WeightedBurnResult {
-  const { startTime, endTime, billableDuration } = input;
-
-  let baseSegments: BusinessHourSegment[];
-  if (afterHoursRule) {
-    baseSegments = segmentSpanByBusinessHours(afterHoursRule.schedule, startTime, endTime);
-  } else {
-    baseSegments = [{ start: startTime, end: endTime, isBusinessHours: true }];
-  }
-
-  const wallClockMs = Math.max(0, endTime.getTime() - startTime.getTime());
-
-  const portions = baseSegments.map((segment) => {
-    let billableMinutes: number;
-    if (wallClockMs === 0) {
-      // Zero-length span: attribute the entire billable duration to the single
-      // segment (classified by startTime).
-      billableMinutes = billableDuration;
-    } else {
-      const segmentMs = Math.max(0, segment.end.getTime() - segment.start.getTime());
-      billableMinutes = billableDuration * (segmentMs / wallClockMs);
-    }
-
-    return { ...segment, billableMinutes };
-  });
-
+  const portions = allocateBillableMinutes(input, afterHoursRule?.schedule ?? null);
   return weightPortions(portions, memberMultiplier, afterHoursRule?.multiplier ?? null);
 }
 

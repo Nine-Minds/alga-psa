@@ -12,10 +12,8 @@ import type {
 import { tenantDb } from "@alga-psa/db";
 import { toISODate, toPlainDate } from "@alga-psa/core";
 import { loadPoolBusinessHoursSchedule } from "@alga-psa/shared/billingClients/bucketUsageService";
-import {
-  segmentSpanByBusinessHours,
-  type BusinessHoursScheduleInput,
-} from "@alga-psa/shared/lib/businessHours/businessHoursSegmentation";
+import { allocateBillableMinutes } from "@alga-psa/shared/billingClients/weightedBurn";
+import type { BusinessHoursScheduleInput } from "@alga-psa/shared/lib/businessHours/businessHoursSegmentation";
 import { hasAfterHoursRule, scenarioPoolForService } from "./scenarioPools";
 import { assumptionKey } from "./syntheticActivity";
 import {
@@ -218,7 +216,7 @@ export function buildReplayActivityIndexer(
 
 function durationMinutes(row: HistoricalTimeActivityRow): number {
   const persisted = Number(row.billable_duration ?? 0);
-  if (Number.isFinite(persisted) && persisted > 0) return persisted;
+  if (row.billable_duration != null && Number.isFinite(persisted) && persisted >= 0) return persisted;
   if (row.start_time && row.end_time) {
     return Math.max(
       0,
@@ -247,7 +245,7 @@ export function aggregateActivityAssumptions(input: {
       ? replayIndexer.indexFor(line, date)
       : periodIndexForDate(periods, date);
   const values = new Map<string, number[]>();
-  const shapes = new Map<string, { entries: number; worked: number; afterHours: number }>();
+  const shapes = new Map<string, { entries: number; classifiedMinutes: number; afterHoursMinutes: number }>();
   const add = (key: string, periodIndex: number, value: number) => {
     if (periodIndex < 0 || !Number.isFinite(value)) return;
     const perPeriod = values.get(key) ?? Array(periods.length).fill(0);
@@ -266,6 +264,7 @@ export function aggregateActivityAssumptions(input: {
     const key = assumptionKey(line.key, row.service_id);
     const index = indexOf(line, row.entry_date);
     const minutes = durationMinutes(row);
+    if (row.billable_duration != null && Number(row.billable_duration) === 0) continue;
     add(key, index, minutes / 60);
     if (index < 0 || !Number.isFinite(minutes) || minutes <= 0) continue;
     if (!line.services.some((service) =>
@@ -274,7 +273,7 @@ export function aggregateActivityAssumptions(input: {
         service.configuration.configuration_type === "Bucket")
     )) continue;
 
-    const shape = shapes.get(key) ?? { entries: 0, worked: 0, afterHours: 0 };
+    const shape = shapes.get(key) ?? { entries: 0, classifiedMinutes: 0, afterHoursMinutes: 0 };
     shape.entries += 1;
     shapes.set(key, shape);
     const pool = scenarioPoolForService(line, row.service_id);
@@ -282,12 +281,14 @@ export function aggregateActivityAssumptions(input: {
     if (!schedule || !row.start_time || !row.end_time) continue;
     const start = new Date(row.start_time);
     const end = new Date(row.end_time);
-    if (!(end.getTime() > start.getTime())) continue;
-    shape.worked += end.getTime() - start.getTime();
-    for (const segment of segmentSpanByBusinessHours(schedule, start, end)) {
-      if (!segment.isBusinessHours) {
-        shape.afterHours += segment.end.getTime() - segment.start.getTime();
-      }
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) continue;
+    const portions = allocateBillableMinutes(
+      { startTime: start, endTime: end, billableDuration: minutes },
+      schedule,
+    );
+    for (const portion of portions) {
+      shape.classifiedMinutes += portion.billableMinutes;
+      if (!portion.isBusinessHours) shape.afterHoursMinutes += portion.billableMinutes;
     }
   }
   for (const row of usageRows) {
@@ -323,8 +324,8 @@ export function aggregateActivityAssumptions(input: {
           };
     if (shape) {
       assumptions[key].entries_per_period = Math.max(1, Math.round(shape.entries / periods.length));
-      if (shape.worked > 0) {
-        assumptions[key].after_hours_percent = 100 * (shape.afterHours / shape.worked);
+      if (shape.classifiedMinutes > 0) {
+        assumptions[key].after_hours_percent = 100 * (shape.afterHoursMinutes / shape.classifiedMinutes);
       }
     }
   }

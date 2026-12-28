@@ -734,6 +734,50 @@ describe('historical activity assumptions', () => {
     expect(assumptions['second-hourly-line:shared-service']).toBeUndefined();
   });
 
+  it('prefills after-hours share from apportioned billable minutes and excludes explicit zeroes', () => {
+    const line = {
+      ...scenario.lines[0],
+      pools: [{
+        pool_id: 'support-pool',
+        pool_name: 'Support',
+        covers_all_services: true,
+        total_minutes: 600,
+        billing_period: 'monthly',
+        overage_rate: 15000,
+        allow_rollover: false,
+        after_hours_multiplier: 2,
+        business_hours_schedule_id: 'support-hours',
+        members: [],
+      }],
+    };
+    const row = {
+      contract_line_id: 'hourly-origin',
+      service_id: 'shared-service',
+      entry_date: '2026-06-15',
+    };
+    const assumptions = aggregateActivityAssumptions({
+      scenario: { ...scenario, lines: [line, scenario.lines[1]] },
+      periods: [{ start: '2026-06-01', endExclusive: '2026-07-01' }],
+      mode: 'average',
+      schedules: new Map([['support-hours', {
+        timezone: 'UTC',
+        is_24x7: false,
+        entries: [{ day_of_week: 1, start_time: '09:00', end_time: '17:00', is_enabled: true }],
+        holidays: [],
+      }]]),
+      timeRows: [
+        { ...row, start_time: '2026-06-15T16:00:00Z', end_time: '2026-06-15T18:00:00Z', billable_duration: 60 },
+        { ...row, start_time: '2026-06-15T10:00:00Z', end_time: '2026-06-15T11:00:00Z' },
+        { ...row, start_time: '2026-06-15T18:00:00Z', end_time: '2026-06-15T19:00:00Z', billable_duration: '0' },
+        { ...row, contract_line_id: 'second-hourly-origin', start_time: '2026-06-15T18:00:00Z', end_time: '2026-06-15T19:00:00Z', billable_duration: 0 },
+      ],
+      usageRows: [],
+    });
+    expect(assumptions).toEqual({
+      'hourly-line:shared-service': { flat: 2, entries_per_period: 2, after_hours_percent: 25 },
+    });
+  });
+
   it('keeps average mode on the window the work falls in', () => {
     const assumptions = aggregateActivityAssumptions({
       scenario,

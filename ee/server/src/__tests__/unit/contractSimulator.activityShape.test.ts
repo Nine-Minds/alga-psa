@@ -16,6 +16,14 @@ describe("synthetic activity shape", () => {
     expect(entries.reduce((total, value) => total + value, 0)).toBe(minutes);
   });
 
+  it("normalizes only whole-minute floating-point noise on explicit splits", () => {
+    const minutes = 8.05 * 60;
+    expect(splitAssumedMinutes(minutes, 4)).toEqual([121, 121, 121, 120]);
+    expect(splitAssumedMinutes(483 - Number.EPSILON * 256, 4)).toEqual([121, 121, 121, 120]);
+    expect(splitAssumedMinutes(minutes)).toEqual([minutes]);
+    expect(splitAssumedMinutes(483.000001, 4)).toEqual([121, 121, 121, 120.000001]);
+  });
+
   it("accepts omitted values, both percentage endpoints and fractional percentages", () => {
     expect(hasValidActivityShape({ flat: 1 })).toBe(true);
     for (const value of [0, 33.33, 100]) {

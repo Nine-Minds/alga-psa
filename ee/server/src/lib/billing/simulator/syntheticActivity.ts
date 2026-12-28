@@ -55,6 +55,11 @@ export function resolveAssumedQuantity(
 export function splitAssumedMinutes(minutes: number, entries?: number): number[] {
   if (!(minutes > 0)) return [];
   if (entries === undefined) return [minutes];
+  // Converting hours to minutes can leave a whole-minute value one floating-point step away.
+  const nearest = Math.round(minutes);
+  if (nearest > 0 && Math.abs(minutes - nearest) <= Number.EPSILON * nearest) {
+    minutes = nearest;
+  }
   const count = Math.min(entries, Math.max(1, Math.floor(minutes)));
   const whole = Math.floor(minutes);
   const base = Math.floor(whole / count);
