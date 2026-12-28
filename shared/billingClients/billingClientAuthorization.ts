@@ -11,8 +11,11 @@ export async function requireBillingClient(
   clientId: string,
   resource: 'billing' | 'client',
   action: 'read' | 'create' | 'update' | 'delete',
+  allowTestBypass = true,
 ) {
-  await assertMspResourcePermission(user, tenant, resource, action, `Permission denied: ${resource} ${action} required`, trx);
+  await assertMspResourcePermission(
+    user, tenant, resource, action, `Permission denied: ${resource} ${action} required`, trx, allowTestBypass,
+  );
   const query = await scopedBillingClientQuery(trx, tenant, user, clientId, action);
   const client = await (action === 'read' ? query.row : query.row.forUpdate()).first();
   if (!client) {

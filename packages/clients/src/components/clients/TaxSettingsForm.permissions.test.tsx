@@ -141,6 +141,52 @@ describe('T010 client tax controls', () => {
     expect(props.onTaxRateCreated).not.toHaveBeenCalled();
   });
 
+  const existingRate = {
+    tenant: 'tenant', tax_rate_id: 'existing', region_code: 'TEST', tax_percentage: 5,
+    description: 'Existing default', start_date: '2026-01-01',
+  };
+  const defaultRateProps = () => ({
+    clientId: 'client',
+    clientTaxRate: { tenant: 'tenant', client_id: 'client', tax_rate_id: existingRate.tax_rate_id, is_default: true },
+    taxRates: [existingRate],
+    onAssignDefault: vi.fn(), onChangeDefault: vi.fn(), onTaxRateCreated: vi.fn(),
+  });
+
+  it('creates a tenant rate without changing an existing client default', async () => {
+    state.canCreateTaxRate = true;
+    state.createRate.mockResolvedValue({ tax_rate_id: 'new-rate' });
+    const props = defaultRateProps();
+    render(<ClientTaxRates {...props} />);
+
+    expect(screen.getByRole('button', { name: 'Change' })).toBeDisabled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Create new tax rate' }));
+    await waitFor(() => expect(screen.getByLabelText('Tax region *')).toHaveTextContent('Test'));
+    fireEvent.change(screen.getByLabelText('Tax region *'), { target: { value: 'TEST' } });
+    fireEvent.change(screen.getByLabelText('Percentage (%) *'), { target: { value: '7' } });
+    fireEvent.submit(document.getElementById('tax-rate-percentage')!.closest('form')!);
+
+    await waitFor(() => expect(props.onTaxRateCreated).toHaveBeenCalledOnce());
+    expect(state.createRate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      region_code: 'TEST', tax_percentage: 7,
+    }));
+    expect(screen.getByRole('button', { name: 'Change' })).toBeDisabled();
+    expect(screen.getByText('Existing default')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Assign default rate' })).not.toBeInTheDocument();
+    expect(props.onAssignDefault).not.toHaveBeenCalled();
+    expect(props.onChangeDefault).not.toHaveBeenCalled();
+  });
+
+  it('allows a client editor to assign a default without rate creation permission', async () => {
+    state.canUpdateClient = true;
+    const props = { ...defaultRateProps(), clientTaxRate: null };
+    render(<ClientTaxRates {...props} />);
+    expect(await screen.findByRole('button', { name: 'Create new tax rate' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: existingRate.tax_rate_id } });
+    fireEvent.click(screen.getByRole('button', { name: 'Assign default rate' }));
+    await waitFor(() => expect(props.onAssignDefault).toHaveBeenCalledExactlyOnceWith(existingRate.tax_rate_id));
+    expect(state.createRate).not.toHaveBeenCalled();
+  });
+
   it('gates schedule editing and manual cycles independently and surfaces a cycle denial', async () => {
     const schedule = <ClientBillingSchedule clientId="client" initialConfig={{
       billingCycle: 'monthly', cadenceContext: CLIENT_CADENCE_SCHEDULE_CONTEXT, anchor: { dayOfMonth: 1 },

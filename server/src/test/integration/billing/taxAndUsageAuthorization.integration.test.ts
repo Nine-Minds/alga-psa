@@ -57,6 +57,7 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', async (original) => 
 });
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
+import { addClientTaxRate, removeClientTaxRate, updateDefaultClientTaxRate } from '../../../../../packages/clients/src/actions/clientTaxRateActions';
 import * as helpers from '../../../../../packages/clients/src/lib/billingHelpers';
 import * as tax from '@alga-psa/billing/actions/taxSettingsActions';
 import * as rates from '@alga-psa/billing/actions/taxRateActions';
@@ -323,6 +324,46 @@ describe('billing mutation authorization', () => {
     await expect(clientMutations[0]()).resolves.toMatchObject({ is_reverse_charge_applicable: true });
     actor.grants = ['client:update'];
     await expect(clientMutations[2]()).resolves.toMatchObject({ is_tax_exempt: false });
+  });
+
+  it('keeps client default assignment behind client update permission and scope', async () => {
+    const targetClient = randomUUID();
+    await db('clients').insert({
+      tenant: actor.tenant, client_id: targetClient, client_name: 'Client default assignment test',
+    });
+    const region_code = 'TEST-CLIENT-DEFAULT';
+    await db('tax_regions').insert({ tenant: actor.tenant, region_code, region_name: 'Client default test' });
+    const firstRate = randomUUID();
+    const secondRate = randomUUID();
+    await db('tax_rates').insert([firstRate, secondRate].map(tax_rate_id => ({
+      tenant: actor.tenant, ...newRate(), region_code, tax_rate_id,
+    })));
+    const assign = () => addClientTaxRate({ client_id: targetClient, tax_rate_id: firstRate });
+    const change = () => updateDefaultClientTaxRate(targetClient, secondRate);
+    const remove = () => removeClientTaxRate(targetClient, firstRate);
+    const read = () => snapshot(['client_tax_rates']);
+
+    actor.grants = ['tax_configuration:create'];
+    vi.stubEnv('E2E_AUTH_BYPASS', 'true');
+    const empty = await read();
+    await expect(assign()).resolves.toHaveProperty('permissionError');
+    expect(await read()).toEqual(empty);
+    vi.stubEnv('E2E_AUTH_BYPASS', 'false');
+
+    actor.grants = ['client:update'];
+    await expect(assign()).resolves.toMatchObject({ tax_rate_id: firstRate, is_default: true });
+    const before = await read();
+    actor.updateClientScope = otherClientId;
+    for (const write of [assign, change, remove]) {
+      await expect(write()).resolves.toHaveProperty('permissionError');
+      expect(await read()).toEqual(before);
+    }
+
+    actor.updateClientScope = targetClient;
+    await expect(change()).resolves.toMatchObject({ tax_rate_id: secondRate, is_default: true });
+    await expect(remove()).resolves.toEqual({ success: true });
+    expect(await table('client_tax_rates').where({ client_id: targetClient }).select('tax_rate_id', 'is_default'))
+      .toEqual([{ tax_rate_id: secondRate, is_default: true }]);
   });
 
   it('T018 audits exemption changes from both paths and writes nothing on denial', async () => {

@@ -12,6 +12,7 @@ import ContractLineFixedConfig from '../models/contractLineFixedConfig'; // Adde
 import { withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { assertMspResourcePermission } from '@alga-psa/authorization/rbac';
 import { getAnalyticsAsync } from '../lib/authHelpers';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
@@ -244,9 +245,9 @@ export const updateContractLine = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'update', trx)) {
-                throw new Error('Permission denied: Cannot update contract lines');
-            }
+            await assertMspResourcePermission(
+                user, tenant, 'billing', 'update', 'Permission denied: Cannot update contract lines', trx, false,
+            );
 
             const target = await lockMembershipTarget(trx, tenant, planId, mode);
             if (target.kind === 'live') await assertContractLineClientScope(trx, tenant, user, planId);

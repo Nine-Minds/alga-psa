@@ -12,7 +12,10 @@ export type ContractLineServiceConfigActionError = ActionMessageError | ActionPe
 
 export function contractLineServiceConfigActionErrorFrom(error: unknown): ContractLineServiceConfigActionError | null {
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message, getActionErrorMessageKey(error));
+    const messageKey = error.message === 'Permission denied: billing create required'
+      ? 'msp/billing:errors.permissions.billingCreate'
+      : getActionErrorMessageKey(error);
+    return permissionError(error.message, messageKey);
   }
 
   if (isRecurringUnitRevisionError(error)) {

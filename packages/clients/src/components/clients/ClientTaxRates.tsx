@@ -151,10 +151,6 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                                 disabled={isSavingChange}
                             />
                             <div className="flex justify-end gap-2">
-                                {/* Removed DrawerTrigger wrapper */}
-                                <Button id="create-new-tax-rate-button-editing" variant="outline" size="sm" disabled={!canCreateTaxRate} onClick={() => setIsCreateDrawerOpen(true)}>
-                                    {t('clientTaxRates.createNewRate', { defaultValue: 'Create new tax rate' })}
-                                </Button>
                                 <Button id="cancel-change-tax-rate-button" variant="ghost" size="sm" onClick={() => setIsEditing(false)} disabled={isSavingChange}>
                                     {t('clientTaxRates.cancel', { defaultValue: 'Cancel' })}
                                 </Button>
@@ -208,12 +204,13 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                                 {isAssigning ? t('clientTaxRates.assigning', { defaultValue: 'Assigning...' }) : t('clientTaxRates.assignDefaultRate', { defaultValue: 'Assign default rate' })}
                             </Button>
                         </div>
-                        <div className="flex justify-start">
-                             {/* Removed DrawerTrigger wrapper */}
-                            <Button id="create-new-tax-rate-button-assigning" variant="outline" size="sm" disabled={!canCreateTaxRate} onClick={() => setIsCreateDrawerOpen(true)}>
-                                {t('clientTaxRates.createNewRate', { defaultValue: 'Create new tax rate' })}
-                            </Button>
-                        </div>
+                    </div>
+                )}
+                {!isLoadingTaxRegions && !errorTaxRegions && (
+                    <div className="mt-4">
+                        <Button id="create-new-tax-rate-button" variant="outline" size="sm" disabled={!canCreateTaxRate} onClick={() => setIsCreateDrawerOpen(true)}>
+                            {t('clientTaxRates.createNewRate', { defaultValue: 'Create new tax rate' })}
+                        </Button>
                     </div>
                 )}
             </CardContent>

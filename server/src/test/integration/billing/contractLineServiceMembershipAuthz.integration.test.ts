@@ -48,7 +48,7 @@ vi.mock('server/src/lib/tenant', () => ({
   getTenantFromHeaders: vi.fn(() => tenantId ?? null),
 }));
 
-type TestUser = { user_id: string; tenant: string; user_type: string; roles: unknown[]; perms: Set<string> };
+type TestUser = { user_id: string; tenant: string; user_type: 'internal' | 'client'; roles: unknown[]; perms?: Set<string> };
 const authRef: { user: TestUser | null; tenant: string } = { user: null, tenant: '' };
 
 const asUser = (perms: string[]): TestUser => ({
@@ -63,7 +63,10 @@ vi.mock('@alga-psa/authorization/rbac', async (original) => {
   const real = await original<typeof import('@alga-psa/authorization/rbac')>();
   return {
     ...real,
-    assertMspResourcePermission: async (user: TestUser, tenant: string, resource: string, action: string, message: string) => {
+    assertMspResourcePermission: async (user: TestUser, tenant: string, resource: string, action: string, message: string, trx?: Knex.Transaction, allowTestBypass?: boolean) => {
+      if (!user.perms && user.user_id === authRef.user?.user_id && !authRef.user?.perms) {
+        return real.assertMspResourcePermission(user, tenant, resource, action, message, trx, allowTestBypass);
+      }
       const grants = user.perms ?? (user.user_id === authRef.user?.user_id ? authRef.user?.perms : undefined);
       if (user.tenant !== tenant || user.user_type !== 'internal' || !grants?.has(`${resource}:${action}`)) {
         throw new real.MspPermissionError(message);
@@ -941,6 +944,89 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     }
   }, 60_000);
 
+  async function createConfigurationPrincipals() {
+    const { createUser } = await import('../../../../test-utils/testDataFactory');
+    const createPrincipal = async (tenant: string, user_type: 'client' | 'internal', grants: string[]) => {
+      const dbForTenant = tenantDb(db, tenant);
+      const userId = await createUser(db, tenant, { user_type });
+      const roleId = uuidv4();
+      const client = user_type === 'client';
+      await dbForTenant.table('roles').insert({
+        tenant, role_id: roleId, role_name: `Configuration ${roleId}`, client, msp: !client,
+      });
+      for (const action of grants) {
+        const permission = await dbForTenant.table('permissions').where({ resource: 'billing', action }).first('permission_id');
+        const permissionId = permission?.permission_id ?? uuidv4();
+        if (!permission) {
+          await dbForTenant.table('permissions').insert({
+            tenant, permission_id: permissionId, resource: 'billing', action, client: true, msp: true,
+          });
+        }
+        await dbForTenant.table('role_permissions').insert({ tenant, role_id: roleId, permission_id: permissionId });
+      }
+      await dbForTenant.table('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
+      const { user_id } = await dbForTenant.table('users').where({ user_id: userId }).first('user_id');
+      return { tenant, user_id, user_type, roles: [] };
+    };
+    return {
+      portal: await createPrincipal(tenantId, 'client', ['create', 'update']),
+      unprivileged: await createPrincipal(tenantId, 'internal', ['read']),
+      foreign: await createPrincipal(otherTenantId, 'internal', ['create', 'update']),
+      authorized: await createPrincipal(tenantId, 'internal', ['create', 'update']),
+    };
+  }
+
+  let configurationPrincipals: Awaited<ReturnType<typeof createConfigurationPrincipals>>;
+
+  async function checkConfigurationAuthorization(
+    permission: 'create' | 'update',
+    write: (mode: 'auto' | 'template', amount: number) => Promise<unknown>,
+    snapshot: (mode: 'auto' | 'template') => Promise<unknown>,
+  ) {
+    configurationPrincipals ??= await createConfigurationPrincipals();
+    const { hasPermission: persistedPermission } = await vi.importActual<typeof import('@alga-psa/authorization/rbac')>(
+      '@alga-psa/authorization/rbac',
+    );
+    const { hasPermission } = await import('@alga-psa/auth/rbac');
+    const mockedPermission = vi.mocked(hasPermission);
+    const mockImplementation = mockedPermission.getMockImplementation()!;
+    const previous = authRef.user;
+    const bypass = process.env.E2E_AUTH_BYPASS;
+    delete process.env.E2E_AUTH_BYPASS;
+    mockedPermission.mockImplementation((user, resource, action, trx) =>
+      (user as TestUser).perms ? mockImplementation(user, resource, action, trx)
+        : persistedPermission(user, resource, action, trx ?? db),
+    );
+    const both = () => Promise.all([snapshot('auto'), snapshot('template')]);
+    try {
+      for (const [principal, user] of Object.entries(configurationPrincipals)) {
+        authRef.user = user;
+        const hasGrant = principal !== 'unprivileged';
+        expect(await persistedPermission(user, 'billing', permission, db)).toBe(hasGrant);
+        if (principal === 'authorized') continue;
+        for (const mode of ['auto', 'template'] as const) {
+          const before = await both();
+          const result = await write(mode, 5000);
+          expect.soft(permissionDenied(result), `${principal} on ${mode}`).toMatch(/^Permission denied:/);
+          expect.soft(await both(), `${principal} on ${mode}`).toEqual(before);
+        }
+      }
+
+      authRef.user = configurationPrincipals.authorized;
+      for (const [selected, unselected] of [['auto', 'template'], ['template', 'auto']] as const) {
+        const before = await snapshot(unselected);
+        const selectedBefore = await snapshot(selected);
+        expect(permissionDenied(await write(selected, 6000))).toBeUndefined();
+        expect(await snapshot(selected)).not.toEqual(selectedBefore);
+        expect(await snapshot(unselected)).toEqual(before);
+      }
+    } finally {
+      authRef.user = previous;
+      if (bypass !== undefined) process.env.E2E_AUTH_BYPASS = bypass;
+      mockedPermission.mockImplementation(mockImplementation);
+    }
+  }
+
   it('saves line settings on the parent selected by the read', async () => {
     const { getContractLineById, updateContractLine } = await import('@alga-psa/billing/actions/contractLineAction');
     const { updateContractLineRate } = await import('@alga-psa/billing/actions/contractActions');
@@ -972,6 +1058,10 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
       expect(await updateContractLineRate(templateBefore.template_id, lineId, 4200)).toBeUndefined();
       expect(Number((await template()).custom_rate)).toBe(4200);
       expect(await live()).toEqual(liveAfter);
+
+      await checkConfigurationAuthorization('update', (mode, amount) => updateContractLine(lineId, {
+        invoice_line_subtitle: `Scoped settings update ${amount}`,
+      }, mode), mode => mode === 'auto' ? live() : template());
     }));
   }, 60_000);
 
@@ -1048,6 +1138,37 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
           expect(Number((await templateSettings()).overage_rate)).toBe(4000);
         }
         expect(kind === 'Bucket' ? await livePool() : await liveSettings()).toEqual(liveAfter);
+
+        const write = (mode: 'auto' | 'template', amount: number) => {
+          if (kind === 'Hourly') {
+            return actions.upsertPlanServiceHourlyConfiguration(lineId, serviceId, { hourly_rate: amount }, mode);
+          }
+          if (kind === 'Usage') {
+            return actions.upsertPlanServiceConfiguration({ contractLineId: lineId, serviceId, base_rate: amount }, mode);
+          }
+          return actions.upsertPlanServiceBucketConfigurationAction(lineId, serviceId, {
+            total_minutes: 240, overage_rate: amount, billing_period: 'monthly',
+          }, mode);
+        };
+
+        await checkConfigurationAuthorization('create', write, mode => mode === 'template'
+          ? Promise.all([
+            t('contract_template_lines').where({ template_line_id: lineId }).first(),
+            templateConfig(lineId, serviceId),
+            templateSettings(),
+            t('contract_template_line_services').where({ template_line_id: lineId, service_id: serviceId }).first(),
+          ])
+          : Promise.all([
+            t('contract_lines').where({ contract_line_id: lineId }).first(),
+            liveConfig(lineId, serviceId),
+            kind === 'Bucket' ? livePool() : liveSettings(),
+            t('contract_line_services').where({ contract_line_id: lineId, service_id: serviceId }).first(),
+            kind === 'Bucket'
+              ? t('contract_line_bucket_services').where({ contract_line_id: lineId, service_id: serviceId }).first()
+              : kind === 'Hourly'
+                ? t('user_type_rates').where({ config_id: liveId }).orderBy('rate_id')
+                : t('contract_line_service_rate_tiers').where({ config_id: liveId }).orderBy('min_quantity'),
+          ]));
       }));
     }, 60_000,
   );

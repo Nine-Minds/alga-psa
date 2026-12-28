@@ -22,6 +22,7 @@ import {
 } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { assertMspResourcePermission } from '@alga-psa/authorization/rbac';
 import {
   actionError,
   permissionError,
@@ -273,12 +274,12 @@ export const upsertPlanServiceHourlyConfiguration = withAuth(async (
   mode: MembershipTargetMode = 'auto',
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
-      return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
-    }
     const { knex } = await createTenantKnex();
     if (!tenant) throw new Error('tenant context not found');
     return await withTransaction(knex, async (trx) => {
+      await assertMspResourcePermission(
+        user, tenant, 'billing', 'create', 'Permission denied: billing create required', trx, false,
+      );
       const target = await lockMembershipTarget(trx, tenant, contractLineId, mode);
       if (target.kind === 'live') {
         await assertContractLineClientScope(trx, tenant, user, contractLineId);
@@ -306,9 +307,6 @@ export const upsertPlanServiceBucketConfigurationAction = withAuth(async (
   mode: MembershipTargetMode = 'auto',
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
-      return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
-    }
     const { knex } = await createTenantKnex();
     if (!tenant) {
       throw new Error('tenant context not found');
@@ -323,6 +321,9 @@ export const upsertPlanServiceBucketConfigurationAction = withAuth(async (
       return actionError('Missing required bucket overlay fields.', 'msp/contract-lines:errors.configuration.bucketOverlayFieldsMissing');
     }
     return await withTransaction(knex, async (trx) => {
+      await assertMspResourcePermission(
+        user, tenant, 'billing', 'create', 'Permission denied: billing create required', trx, false,
+      );
       const target = await lockMembershipTarget(trx, tenant, contractLineId, mode);
       if (target.kind === 'template') {
         const service = new ContractLineServiceConfigurationService(trx, tenant);
@@ -395,9 +396,6 @@ export const upsertPlanServiceConfiguration = withAuth(async (
   mode: MembershipTargetMode = 'auto',
 ) => {
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
-      return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
-    }
     const { knex } = await createTenantKnex();
     if (!tenant) {
       throw new Error('tenant context not found');
@@ -422,6 +420,9 @@ export const upsertPlanServiceConfiguration = withAuth(async (
     // half-saved under the old mode), and a failure after the transition
     // rolls the mode back too — no partial pricing writes in either order.
     return await knex.transaction(async (trx) => {
+      await assertMspResourcePermission(
+        user, tenant, 'billing', 'create', 'Permission denied: billing create required', trx, false,
+      );
       const target = await lockMembershipTarget(trx, tenant, payload.contractLineId, mode);
       const txService = new ContractLineServiceConfigurationService(trx, tenant);
       if (target.kind === 'template') {
