@@ -177,6 +177,8 @@ export const NAMED_PERMISSION_GATES: ReadonlySet<string> = new Set([
   'withPermission', 'withAuthorizedAssetGroup',
   // Checks service:update before permitting catalog cost fields in the response.
   'catalogCostPolicyForUser',
+  // Checks MSP service:read and inventory:read before material catalog and stock-unit reads.
+  'canReadMaterialCatalog',
 ]);
 
 export function isPermissionCheck(name: string): boolean {
