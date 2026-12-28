@@ -98,6 +98,10 @@
       "import": "./src/lib/clientBillingProjection.ts",
       "types": "./src/lib/clientBillingProjection.ts"
     },
+    "./lib/catalogCostPolicy": {
+      "import": "./src/lib/catalogCostPolicy.ts",
+      "types": "./src/lib/catalogCostPolicy.ts"
+    },
     "./lib/commercialAccess": {
       "import": "./src/lib/commercialAccess.ts",
       "types": "./src/lib/commercialAccess.ts"
@@ -129,6 +133,10 @@
     "./lib/sso/linkStateCookie": {
       "import": "./src/lib/sso/linkStateCookie.ts",
       "types": "./src/lib/sso/linkStateCookie.ts"
+    },
+    "./lib/sso/microsoftOAuthLinkIdentity": {
+      "import": "./src/lib/sso/microsoftOAuthLinkIdentity.ts",
+      "types": "./src/lib/sso/microsoftOAuthLinkIdentity.ts"
     },
     "./lib/signInUserResolution": {
       "import": "./src/lib/signInUserResolution.ts",

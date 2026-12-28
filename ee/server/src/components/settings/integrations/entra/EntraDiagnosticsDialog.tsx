@@ -44,6 +44,8 @@ interface EntraDiagnosticsDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigate?: (tab: string) => void;
+  /** Destinations supported by the host surface. The console supports all tabs. */
+  navigationDestinations?: readonly string[];
 }
 
 const CONFIRM_THRESHOLD = 20;
@@ -114,9 +116,11 @@ export function EntraDiagnosticsDialog({
   isOpen,
   onClose,
   onNavigate,
+  navigationDestinations,
 }: EntraDiagnosticsDialogProps) {
   const { t } = useTranslation('msp/admin');
   const { t: tCommon } = useTranslation('common');
+  const { t: tIntegrations } = useTranslation('msp/integrations');
   const [report, setReport] = React.useState<EntraDiagnosticsReport | null>(null);
   const [readiness, setReadiness] = React.useState<EntraDiagnosticsReadiness | null>(null);
   const [loading, setLoading] = React.useState(false);
@@ -155,6 +159,10 @@ export function EntraDiagnosticsDialog({
     },
     [t]
   );
+
+  const canShowAction = (action: DiagnosticsRecommendation['action']) =>
+    action && (action.kind !== 'navigate'
+      || (onNavigate && (!navigationDestinations || navigationDestinations.includes(action.payload))));
 
   const stepTitle = React.useCallback(
     (step: EntraDiagnosticsStep) =>
@@ -288,7 +296,9 @@ export function EntraDiagnosticsDialog({
         } while (continuation);
       } catch (e: any) {
         if (runTokenRef.current === token) {
-          setClientError(e?.message || 'Client diagnostics failed');
+          setClientError(e?.message || t('integrations.entra.diagnostics.errors.clientFailed', {
+            defaultValue: 'Client diagnostics failed',
+          }));
           setClientResults([...accumulated]);
         }
       } finally {
@@ -412,7 +422,7 @@ export function EntraDiagnosticsDialog({
       width: '92px',
       render: (value, record) => (
         <span className="flex flex-col gap-1">
-          <Badge variant={statusVariant(value as any)}>{String(value)}</Badge>
+          <Badge variant={statusVariant(value as any)}>{t(`integrations.entra.diagnostics.statuses.${value}`, { defaultValue: String(value) })}</Badge>
           {!record.isComplete && <Badge variant="warning">{t('integrations.entra.diagnostics.clients.partial')}</Badge>}
         </span>
       ),
@@ -535,8 +545,16 @@ export function EntraDiagnosticsDialog({
 
             <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
               {[
-                ['connectionType', report.summary.connectionType ?? '—'],
-                ['status', report.summary.connectionStatus ?? '—'],
+                ['connectionType', report.summary.connectionType
+                  ? tIntegrations(`integrations.entra.settings.connection.types.${report.summary.connectionType}`, {
+                      defaultValue: report.summary.connectionType,
+                    })
+                  : '—'],
+                ['status', report.summary.connectionStatus
+                  ? t(`integrations.entra.diagnostics.connectionStatuses.${report.summary.connectionStatus}`, {
+                      defaultValue: report.summary.connectionStatus,
+                    })
+                  : '—'],
                 ['mappedClients', report.summary.mappedClientCount ?? '—'],
                 ['managedTenants', report.summary.managedTenantCount ?? '—'],
               ].map(([key, value]) => (
@@ -565,11 +583,11 @@ export function EntraDiagnosticsDialog({
                           size="sm"
                           variant={rec.severity === 'fail' ? 'error' : rec.severity === 'warn' ? 'warning' : 'secondary'}
                         >
-                          {rec.severity}
+                          {t(`integrations.entra.diagnostics.statuses.${rec.severity}`, { defaultValue: rec.severity })}
                         </Badge>{' '}
                         {remedyText(rec)}
                       </span>
-                      {rec.action && (
+                      {rec.action && canShowAction(rec.action) && (
                         <Button
                           id={`entra-diag-rec-${rec.code}`}
                           type="button"
@@ -749,7 +767,9 @@ export function EntraDiagnosticsDialog({
                   <span className="text-xs text-muted-foreground" id="entra-diag-client-run-window">
                     {clientRunStartedAt}
                     {clientRunCompletedAt ? ` → ${clientRunCompletedAt}` : ' …'}
-                    {!clientRunComplete && clientProgress ? ' (partial)' : ''}
+                    {!clientRunComplete && clientProgress
+                      ? ` ${t('integrations.entra.diagnostics.clients.partialRun', { defaultValue: '(partial)' })}`
+                      : ''}
                   </span>
                 )}
               </div>
@@ -809,7 +829,7 @@ export function EntraDiagnosticsDialog({
                   {clientRecommendations.map((rec, index) => (
                     <li key={`${rec.code}-${index}`}>
                       {remedyText(rec)}{' '}
-                      {rec.action && (
+                      {rec.action && canShowAction(rec.action) && (
                         <span className="inline-flex gap-1">
                         <Button id={`entra-diag-client-rec-${index}`} size="sm" variant="outline"
                           onClick={() => {
@@ -838,10 +858,9 @@ export function EntraDiagnosticsDialog({
                   expandedRowRender={(record) => expandedClients.has(record.clientId) ? (
                     <div className="space-y-2 p-2 text-xs">
                       <div className="text-muted-foreground">
-                        {t('integrations.entra.diagnostics.clients.details.completed', {
-                          defaultValue: 'Complete',
-                        })}
-                        : {record.isComplete ? 'yes' : 'no'}
+                        {record.isComplete
+                          ? t('integrations.entra.diagnostics.clients.details.completeYes', { defaultValue: 'Complete: yes' })
+                          : t('integrations.entra.diagnostics.clients.details.completeNo', { defaultValue: 'Complete: no' })}
                       </div>
                       {latestFailuresByClient.get(record.clientId) && (
                         <div className="rounded bg-muted p-2">
@@ -858,7 +877,7 @@ export function EntraDiagnosticsDialog({
                       )}
                       {record.steps.map(step => (
                         <details key={step.id} className="rounded border p-2">
-                          <summary className="cursor-pointer">{stepTitle(step)} <Badge variant={statusVariant(step.status)}>{step.status}</Badge></summary>
+                          <summary className="cursor-pointer">{stepTitle(step)} <Badge variant={statusVariant(step.status)}>{t(`integrations.entra.diagnostics.statuses.${step.status}`, { defaultValue: step.status })}</Badge></summary>
                           {step.error?.message && <p className="my-2">{step.error.message}</p>}
                           {step.recommendations?.map((rec, index) => <p key={index} className="my-2">{remedyText(rec)}</p>)}
                           <pre className="overflow-auto rounded bg-muted p-2">{JSON.stringify({ data: step.data, http: step.http, error: step.error }, null, 2)}</pre>

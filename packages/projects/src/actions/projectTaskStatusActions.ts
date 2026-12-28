@@ -3,6 +3,7 @@
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { remapProjectTaskStatuses } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { DeletionValidationResult, IProject, IProjectStatusMapping, IStatus } from '@alga-psa/types';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -352,7 +353,7 @@ export const addStatusToProject = withAuth(async (
       // dropped from the phase's columns. If the phase already has scoped
       // mappings (or the project has no defaults) this is a no-op.
       if (phaseId) {
-        await ProjectModel.copyProjectStatusMappingsToPhase(trx, tenant, projectId, phaseId);
+        await ProjectModel.copyProjectStatusMappingsToPhase(trx, tenant, projectId, phaseId, { userId: user.user_id });
       }
 
       // Get next display_order
@@ -567,7 +568,7 @@ export const copyProjectStatusesToPhase = withAuth(async (
       // Clone project defaults into the phase and remap existing phase tasks by
       // stable semantic identity (never nullable status_id alone, which
       // collapsed every standard mapping onto the first clone).
-      return await ProjectModel.copyProjectStatusMappingsToPhase(trx, tenant, projectId, phaseId);
+      return await ProjectModel.copyProjectStatusMappingsToPhase(trx, tenant, projectId, phaseId, { userId: user.user_id });
     });
   } catch (error) {
     const expected = projectTaskStatusActionErrorFrom(error);
@@ -616,8 +617,7 @@ export const removePhaseStatuses = withAuth(async (
       throw new Error('Cannot remove phase statuses without project default statuses');
     }
 
-    // Group phase mappings by their replacement target to batch updates
-    const updatesByReplacement = new Map<string, string[]>();
+    const replacements = new Map<string, string>();
     for (const phaseMapping of phaseMappings) {
       const replacementMapping = resolveReplacementStatusMapping(phaseMapping, defaultMappings);
 
@@ -625,18 +625,10 @@ export const removePhaseStatuses = withAuth(async (
         throw new Error('Phase task status removal could not resolve a replacement status mapping.');
       }
 
-      const existing = updatesByReplacement.get(replacementMapping.project_status_mapping_id) || [];
-      existing.push(phaseMapping.project_status_mapping_id);
-      updatesByReplacement.set(replacementMapping.project_status_mapping_id, existing);
+      replacements.set(phaseMapping.project_status_mapping_id, replacementMapping.project_status_mapping_id);
     }
 
-    // Batch update: one UPDATE per replacement target
-    for (const [replacementId, oldIds] of updatesByReplacement) {
-      await tenantScopedTable(trx, 'project_tasks', tenant)
-        .where({ phase_id: phaseId })
-        .whereIn('project_status_mapping_id', oldIds)
-        .update({ project_status_mapping_id: replacementId });
-    }
+    await remapProjectTaskStatuses(trx, tenant, { userId: user.user_id }, { phaseId }, replacements);
 
       await tenantScopedTable(trx, 'project_status_mappings', tenant)
         .where({ phase_id: phaseId })
@@ -776,9 +768,7 @@ export const deleteProjectStatusMapping = withAuth(async (
         throw new Error('Project task status not found in the same project and phase scope');
       }
       if (moveTasksToMappingId === mappingId) throw new Error('Cannot delete status by moving tasks to itself');
-      await tenantScopedTable(trx, 'project_tasks', tenant)
-        .where({ project_status_mapping_id: mappingId })
-        .update({ project_status_mapping_id: moveTasksToMappingId });
+      await remapProjectTaskStatuses(trx, tenant, { userId: user.user_id }, {}, new Map([[mappingId, moveTasksToMappingId]]));
     } else {
       // Check for orphaned tasks
       const taskCount = await tenantScopedTable(trx, 'project_tasks', tenant)

@@ -1,0 +1,53 @@
+name: salesbuildr-ordered-quote
+description: >-
+  A customer orders in Salesbuildr. Assumes AlgaPSA is connected and has a
+  client "Wonderland Tea Company" and a product with SKU DOCK-1, so both link
+  on the first sync. Sets up a deal in stage Proposal, one that starts in
+  Salesbuildr, and an approved quote with hardware, a one-time fee and a
+  monthly line. Then add the webhook with the address and header from the
+  Salesbuildr settings (action set-webhook) and order quote quo-tea-party
+  (action order-quote). Without a webhook the next scheduled sync finds the
+  order.
+steps:
+  - reset: salesbuildr
+  - action: salesbuildr/clear-records
+  - seed: salesbuildr/category
+    params: { id: cat-hardware, name: Hardware }
+  - seed: salesbuildr/pipeline-stage
+    params: { id: stg-qualification, name: Qualification }
+  - seed: salesbuildr/pipeline-stage
+    params: { id: stg-proposal, name: Proposal }
+  - seed: salesbuildr/pipeline-stage
+    params: { id: stg-negotiation, name: Negotiation }
+  - seed: salesbuildr/company
+    params: { id: com-wonderland, name: Wonderland Tea Company, type: customer }
+  - seed: salesbuildr/contact
+    params: { id: con-hatter, firstName: Mad, lastName: Hatter, email: hatter@wonderland.test, companyId: com-wonderland }
+  - seed: salesbuildr/product
+    params: { id: pro-dock, name: Docking station, mpn: DOCK-1, categoryId: cat-hardware, price: 180, cost: 120, listed: true }
+  - seed: salesbuildr/product
+    params: { id: pro-care, name: Teapot care, mpn: CARE-1, categoryId: cat-hardware, price: 45, cost: 20, term: month, listed: true }
+  - seed: salesbuildr/opportunity
+    params:
+      id: opp-tea-party
+      name: Tea party refresh
+      companyId: com-wonderland
+      contactId: con-hatter
+      pipelineStageId: stg-proposal
+      onetimeRevenue: 890
+      monthlyRevenue: 45
+  - seed: salesbuildr/opportunity
+    params: { id: opp-croquet, name: Croquet lawn wifi, companyId: com-wonderland, pipelineStageId: stg-negotiation, onetimeRevenue: 900 }
+  - seed: salesbuildr/quote
+    params:
+      id: quo-tea-party
+      number: Q-1001
+      title: Tea party refresh
+      companyId: com-wonderland
+      contactId: con-hatter
+      opportunityId: opp-tea-party
+      poNumber: PO-77
+      items:
+        - { productId: pro-dock, quantity: 3 }
+        - { name: On-site installation, price: 350, cost: 200, quantity: 1 }
+        - { productId: pro-care, quantity: 1 }

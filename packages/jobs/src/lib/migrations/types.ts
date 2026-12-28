@@ -373,6 +373,8 @@ export interface TenantImportScope extends TransferScope {
   admission: 'tenant_admin';
   /** Everything the admin accepted doing without, who accepted it and when. */
   gaps: TransferGap[];
+  /** The records here the admin agreed to have replaced. The import writes over no other product, vendor or stock location. */
+  replaces?: TenantImportReplacements;
   admittedBy: string;
   admittedAt: string;
 }
@@ -458,6 +460,15 @@ export interface ReviewedRole {
   side: 'staff' | 'client_portal';
 }
 
+/** Products, vendors and stock locations of this tenant that the import would change, by both names. */
+export interface TenantImportReplacements {
+  /** Each becomes the packaged record: all its fields, and what was set up for a product. `code` is what two products share. */
+  records: Array<{ entity: 'services' | 'suppliers' | 'inventory_locations'; id: string; name: string; packageRecordId: string; incoming: string;
+    code?: 'sku' | 'barcode'; value?: string }>;
+  /** Products that stay as they are but give this code up to the packaged product. */
+  codes: Array<{ id: string; name: string; code: 'sku' | 'barcode'; value: string; incoming: string }>;
+}
+
 /** `transfer_review`: what an admin reads before a whole-tenant import starts. */
 export interface TenantImportReview {
   state: 'ready' | 'not_fresh' | 'blocked';
@@ -481,8 +492,61 @@ export interface TenantImportReview {
   };
   /** Records that will exist twice under one name. */
   duplicates: NamedRecords[];
+  /** Active workflows of this tenant that start from a date a record carries. Absent when there are none. */
+  reminders?: string[];
+  /** Absent when nothing here is written over. */
+  replaces?: TenantImportReplacements;
+  /** The list grew after the admin had agreed to it, so the start was withdrawn. */
+  replacesChanged?: true;
   /** Roles of this tenant whose permissions become the source's. Reviews stored earlier hold them as text. */
   rolesChanging: Array<ReviewedRole | string>;
+}
+
+/** What stock, orders, bills and materials add up to, as restored; the source adds up to the same. Money is in minor units. */
+export interface CommerceTotals {
+  stock: {
+    onHand: string; reserved: string; held: string;
+    /** Levels that disagree with the movement history. They are copied, not repaired, so both numbers are the same. */
+    levelsOffLedger: { source: number; restored: number };
+  };
+  money: Record<string, {
+    ordered: string; received: string; landedCosts: string;
+    /** Vendor bills, without the void ones. */
+    billed: string;
+    sold: string; soldInvoiced: string; materialsBilled: string; materialsUnbilled: string;
+  }>;
+}
+
+/** Bucket and prepaid hours, usage totals and discounts, as restored; the source has the same. Hours are in minutes. */
+export interface ContractUsageTotals {
+  buckets: {
+    used: string; overage: string; rolledOver: string;
+    /** Periods whose minutes differ from their own time entries. They are copied, not recalculated. */
+    periodsOffHistory: number;
+  };
+  prepaid: {
+    /** Without voided blocks. */
+    purchased: string;
+    /** On blocks that can still be used. */
+    remaining: string;
+    /** Blocks that fall due after the import. */
+    scheduled: number;
+  };
+  usage: { recorded: string; billed: string };
+  discounts: number;
+}
+
+/** Templates and presets, as restored. What is incomplete here is so at the source as well. */
+export interface ContractTemplateTotals {
+  /** By state: published, draft or archived. */
+  templates: Record<string, number>;
+  presets: number;
+  /** Client contracts that still name their template. */
+  contracts: number;
+  /** Further currencies that lack an amount a contract in them needs. */
+  incompleteCurrencies: number;
+  /** Default discounts for a line or service that was deleted. */
+  brokenDiscounts: number;
 }
 
 /** `transfer` on a tenant admin's import: what was restored, and everything that was not. */
@@ -491,6 +555,12 @@ export interface TenantImportReport {
   packageId: string;
   counts: Record<string, number>;
   currencies: Record<string, { total: string; tax: string; paid: string; appliedCredit: string; outstanding: string }>;
+  /** Absent when the package has none of these records. */
+  commerce?: CommerceTotals;
+  /** Absent when the package has none of these records. */
+  contractUsage?: ContractUsageTotals;
+  /** Absent when the package has neither templates nor presets. */
+  contractTemplates?: ContractTemplateTotals;
   /** Something was left out. The import is never called complete. */
   partial: boolean;
   gaps: TransferGap[];
@@ -819,12 +889,16 @@ export const CATALOG_PRICE_OUTCOMES: readonly CatalogPriceOutcome[] = [
 /** One row of the price preview. Item ids never appear here; the UI shows names. */
 export interface CatalogPricePlanRow {
   packageRecordId: string;
-  /** 1-based data row of the upload. */
+  /** Row of the uploaded file, as a spreadsheet counts it: the header row is 1. */
   sourceRow: number;
   outcome: CatalogPriceOutcome;
   /** Block code when the row will not be imported (`CATALOG_PRICE_DUPLICATE_ROW`, ...). */
   code: string | null;
   message: string | null;
+  /** The price as typed when it can mean two amounts, so that the browser can say so in the user's language. */
+  ambiguousPrice?: string;
+  /** The cost as typed when it cannot be used: a new item is then created without a cost. */
+  refusedCost?: { text: string; reason: string };
   itemName: string | null;
   itemKind: 'product' | 'service' | null;
   currency: string | null;

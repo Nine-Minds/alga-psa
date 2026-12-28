@@ -414,7 +414,7 @@
       "taxRate": {
         "label": "Stawka podatku",
         "placeholderLoading": "Ładowanie stawek...",
-        "placeholder": "Wybierz Stawkę podatku",
+        "placeholder": "Wybierz stawkę podatku",
         "help": "Wybierz opcję „Niepodlegające opodatkowaniu”, jeśli ta usługa nie powinna być opodatkowana."
       }
     },

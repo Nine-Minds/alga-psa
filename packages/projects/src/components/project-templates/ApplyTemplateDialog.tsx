@@ -234,7 +234,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
       >
         {loading
           ? t('templates.apply.creating', 'Creating...')
-          : t('templates.apply.create', 'Create Project')}
+          : t('templates.apply.create', 'Create project')}
       </Button>
     </div>
   );
@@ -244,7 +244,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
     <Dialog
       isOpen={open}
       onClose={onClose}
-      title={t('templates.apply.title', 'Create Project from Template')}
+      title={t('templates.apply.title', 'Create project from template')}
       className="max-w-3xl"
       disableFocusTrap
       footer={footer}
@@ -296,7 +296,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
 
           <div>
             <label className="block text-sm font-medium mb-2">
-              {t('templates.apply.projectNameLabel', 'Project Name *')}
+              {t('templates.apply.projectNameLabel', 'Project name *')}
             </label>
             <Input
               id="apply-template-project-name"
@@ -337,7 +337,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                 value: s.status_id,
                 label: s.name
               }))}
-              placeholder={t('templates.apply.statusPlaceholder', 'Select Status')}
+              placeholder={t('templates.apply.statusPlaceholder', 'Select status')}
               onAddNew={() => setShowQuickAddStatus(true)}
               addNewLabel={t('templates.apply.addStatus', 'Add new status')}
               className={hasAttemptedSubmit && !formData.status_id ? 'ring-1 ring-red-500' : ''}
@@ -346,7 +346,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
 
           <div>
             <label className="block text-sm font-medium mb-2">
-              {t('templates.apply.startDateLabel', 'Start Date (Optional)')}
+              {t('templates.apply.startDateLabel', 'Start date (optional)')}
             </label>
             <DatePicker
               id="apply-template-start-date"
@@ -360,33 +360,33 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
           {/* Customization Options Section */}
           <div className="border-t pt-6">
             <h3 className="text-lg font-semibold mb-4">
-              {t('templates.apply.customizationOptions', 'Customization Options')}
+              {t('templates.apply.customizationOptions', 'Customization options')}
             </h3>
 
             <div className="space-y-4">
               {/* Copy Options */}
               <div>
                 <Label className="block text-sm font-medium mb-3">
-                  {t('templates.apply.elementsToCopy', 'Template Elements to Copy')}
+                  {t('templates.apply.elementsToCopy', 'Template elements to copy')}
                 </Label>
                 <div className="space-y-2 ml-2">
                   <Checkbox
                     id="copy-phases-checkbox"
-                    label={t('templates.apply.copyPhases', 'Copy Phases')}
+                    label={t('templates.apply.copyPhases', 'Copy phases')}
                     checked={options.copyPhases}
                     onChange={(e) => setOptions({ ...options, copyPhases: e.target.checked })}
                     containerClassName="mb-2"
                   />
                   <Checkbox
                     id="copy-statuses-checkbox"
-                    label={t('templates.apply.copyStatuses', 'Copy Statuses')}
+                    label={t('templates.apply.copyStatuses', 'Copy statuses')}
                     checked={options.copyStatuses}
                     onChange={(e) => setOptions({ ...options, copyStatuses: e.target.checked })}
                     containerClassName="mb-2"
                   />
                   <Checkbox
                     id="copy-tasks-checkbox"
-                    label={t('templates.apply.copyTasks', 'Copy Tasks')}
+                    label={t('templates.apply.copyTasks', 'Copy tasks')}
                     checked={options.copyTasks}
                     onChange={(e) => {
                       setOptions({
@@ -402,7 +402,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                   />
                   <Checkbox
                     id="copy-dependencies-checkbox"
-                    label={t('templates.apply.copyDependencies', 'Copy Dependencies')}
+                    label={t('templates.apply.copyDependencies', 'Copy dependencies')}
                     checked={options.copyDependencies}
                     disabled={!options.copyTasks}
                     onChange={(e) => setOptions({ ...options, copyDependencies: e.target.checked })}
@@ -410,7 +410,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                   />
                   <Checkbox
                     id="copy-checklists-checkbox"
-                    label={t('templates.apply.copyChecklists', 'Copy Checklists')}
+                    label={t('templates.apply.copyChecklists', 'Copy checklists')}
                     checked={options.copyChecklists}
                     disabled={!options.copyTasks}
                     onChange={(e) => setOptions({ ...options, copyChecklists: e.target.checked })}
@@ -418,7 +418,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                   />
                   <Checkbox
                     id="copy-services-checkbox"
-                    label={t('templates.apply.copyTaskServices', 'Copy Task Services')}
+                    label={t('templates.apply.copyTaskServices', 'Copy task services')}
                     checked={options.copyServices}
                     disabled={!options.copyTasks}
                     onChange={(e) => setOptions({ ...options, copyServices: e.target.checked })}
@@ -430,7 +430,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
               {/* Assignment Options */}
               <div>
                 <Label className="block text-sm font-medium mb-3">
-                  {t('templates.apply.taskAssignments', 'Task Assignments')}
+                  {t('templates.apply.taskAssignments', 'Task assignments')}
                 </Label>
                 <RadioGroup
                   id="task-assignment-option"

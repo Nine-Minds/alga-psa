@@ -241,6 +241,29 @@ export default function TaskForm({
   };
   const [checklistItems, setChecklistItems] = useState<Omit<ITaskChecklistItem, 'tenant'>[]>(task?.checklist_items || []);
   const [isEditingChecklist, setIsEditingChecklist] = useState(false);
+  // The rows of the last checklist save, kept so a retry can tell which of its new rows were stored.
+  const sentChecklistRef = useRef<typeof checklistItems>([]);
+  /**
+   * A save can commit and still leave the form open. Give the rows it stored
+   * their stored ids, or the next save would delete and re-create those items.
+   */
+  const checklistForSave = async (savedTaskId: string | undefined) => {
+    let items = checklistItems;
+    const sentIds = new Set(sentChecklistRef.current.map(item => item.checklist_item_id));
+    const sentNew = sentChecklistRef.current.filter(item => item.checklist_item_id.startsWith('temp-'));
+    if (savedTaskId && sentNew.length > 0) {
+      const stored = await projectSource.tasks.checklist(savedTaskId);
+      if (isReturnedActionError(stored)) throw new Error(getErrorMessage(stored));
+      // A new row is stored with the order and name it was sent with, whatever the form shows by now.
+      const storedIds = new Map(sentNew.map(item => [item.checklist_item_id, stored.find(row =>
+        !sentIds.has(row.checklist_item_id) && row.order_number === item.order_number && row.item_name === item.item_name
+      )?.checklist_item_id]));
+      items = items.map(item => ({ ...item, checklist_item_id: storedIds.get(item.checklist_item_id) ?? item.checklist_item_id }));
+      setChecklistItems(items);
+    }
+    sentChecklistRef.current = items;
+    return items;
+  };
   const [assignedUser, setAssignedUser] = useState<string | null>(task?.assigned_to ?? prefillData?.assigned_to ?? null);
   const [assignedTeamId, setAssignedTeamId] = useState<string | null>(task?.assigned_team_id ?? null);
   const [teamAvatarUrl, setTeamAvatarUrl] = useState<string | null>(null);
@@ -448,7 +471,7 @@ export default function TaskForm({
         project_id: phase.project_id,
         phase_id: phase.phase_id,
         bill_under_project: true,
-        status_name: ticket.status_name || 'New',
+        status_name: ticket.status_name || t('taskTicketLinks.defaultNewStatus', 'New'),
         is_closed: ticket.is_closed ?? ticket.closed_at != null
       };
       // Use the ref to inject the link into TaskTicketLinks' internal state,
@@ -798,6 +821,7 @@ export default function TaskForm({
           setSelectedStatusId(movedTask.project_status_mapping_id);
         }
 
+        const checklistToSave = await checklistForSave(movedTask.task_id);
         // Update task with all fields preserved
         const taskData: Partial<IProjectTask> = {
           task_name: taskName,
@@ -807,7 +831,7 @@ export default function TaskForm({
           estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
           start_date: startDate || null,
           due_date: dueDate || null,
-          checklist_items: checklistItems,
+          checklist_items: checklistToSave,
           phase_id: selectedPhaseId,
           project_status_mapping_id: movedTask.project_status_mapping_id, // Always use the mapping from moveTaskToPhase
           task_type_key: selectedTaskType
@@ -1116,6 +1140,7 @@ export default function TaskForm({
           }
         }
 
+        const checklistToSave = await checklistForSave(taskToUpdate.task_id);
         // Always update the task data (whether moved or not)
         const taskData: Partial<IProjectTask> = {
           task_name: taskName,
@@ -1126,7 +1151,7 @@ export default function TaskForm({
           start_date: startDate || null,
           due_date: dueDate || null,
           priority_id: selectedPriorityId,
-          checklist_items: checklistItems,
+          checklist_items: checklistToSave,
           project_status_mapping_id: statusChanged ? taskToUpdate.project_status_mapping_id : task.project_status_mapping_id,
           task_type_key: selectedTaskType,
           order_key: task.order_key, // Always preserve the original order_key
@@ -1174,10 +1199,11 @@ export default function TaskForm({
           service_id: selectedServiceId
         };
 
+        const checklistToSave = await checklistForSave(recoveredTask?.task_id);
         // Create the task first
         resultTask = recoveredTask
-          ? await updateTaskWithChecklist(recoveredTask.task_id, { ...taskData, wbs_code: recoveredTask.wbs_code, checklist_items: checklistItems }, ...descriptionUploads.saveArgs())
-          : await addTaskToPhase(phase.phase_id, taskData, checklistItems, ...descriptionUploads.saveArgs());
+          ? await updateTaskWithChecklist(recoveredTask.task_id, { ...taskData, wbs_code: recoveredTask.wbs_code, checklist_items: checklistToSave }, ...descriptionUploads.saveArgs())
+          : await addTaskToPhase(phase.phase_id, taskData, checklistToSave, ...descriptionUploads.saveArgs());
         if (isReturnedActionError(resultTask)) {
           toast.error(getErrorMessage(resultTask));
           return;
@@ -1890,7 +1916,7 @@ export default function TaskForm({
                 if (textContent) return textContent;
               }
             }
-            return taskFormT('unknownPhase', 'Unknown Phase');
+            return taskFormT('unknownPhase', 'Unknown phase');
           }
           if (opt.children) {
             const found = findPhaseName(opt.children, id);
@@ -1899,7 +1925,7 @@ export default function TaskForm({
         }
         return undefined;
       };
-      const targetPhaseName = findPhaseName(projectTreeOptions, targetPhaseId) || taskFormT('unknownPhase', 'Unknown Phase');
+      const targetPhaseName = findPhaseName(projectTreeOptions, targetPhaseId) || taskFormT('unknownPhase', 'Unknown phase');
 
       // Prepare details for the confirmation dialog
       const details = {
@@ -1933,7 +1959,7 @@ export default function TaskForm({
       disabled={isSubmitting || !task?.task_id}
     >
       <Clock className="h-4 w-4 mr-2" />
-      {taskFormT('addTimeEntry', 'Add Time Entry')}
+      {taskFormT('addTimeEntry', 'Add time entry')}
     </Button>
   );
 
@@ -2066,7 +2092,7 @@ export default function TaskForm({
           <div>
             <div className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-2">
-                <label className="block text-sm font-medium text-gray-700">{taskFormT('taskNameLabel', 'Task Name *')}</label>
+                <label className="block text-sm font-medium text-gray-700">{taskFormT('taskNameLabel', 'Task name *')}</label>
                 {mode === 'edit' && task?.task_id && activityCrossFeature?.renderActivityGroupControl
                   ? activityCrossFeature.renderActivityGroupControl({
                       id: 'task-form-activity-group',
@@ -2179,7 +2205,7 @@ export default function TaskForm({
           <div className="grid grid-cols-2 gap-4">
             {/* Row 1: Task Type and Priority */}
             {fieldGate('task_type_key', <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('taskTypeLabel', 'Task Type')}</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('taskTypeLabel', 'Task type')}</label>
               {sharedMode && frozen('task_type_key') ? (
                 // Not an admitted field: shown as text, never as a select that looks editable (and never as an empty placeholder).
                 <div id="task-type-readonly" className="p-2 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md text-[rgb(var(--color-text-700))]">
@@ -2255,12 +2281,12 @@ export default function TaskForm({
 
             {/* Row 3: Start Date and Due Date */}
             {fieldGate('start_date', <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('startDateLabel', 'Start Date')}</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('startDateLabel', 'Start date')}</label>
               <DatePicker
                 value={startDate}
                 onChange={setStartDate}
                 id="task-start-date-picker"
-                label={taskFormT('taskStartDateLabel', 'Task Start Date')}
+                label={taskFormT('taskStartDateLabel', 'Task start date')}
                 placeholder={taskFormT('startDatePlaceholder', 'Select start date')}
                 maxDate={dueDate}
                 clearable
@@ -2268,12 +2294,12 @@ export default function TaskForm({
               />
             </div>)}
             {fieldGate('due_date', <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('dueDateLabel', 'Due Date')}</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('dueDateLabel', 'Due date')}</label>
               <DatePicker
                 value={dueDate}
                 onChange={setDueDate}
                 id="task-due-date-picker"
-                label={taskFormT('taskDueDateLabel', 'Task Due Date')}
+                label={taskFormT('taskDueDateLabel', 'Task due date')}
                 placeholder={taskFormT('dueDatePlaceholder', 'Select due date')}
                 required={true}
                 disabled={isSubmitting || frozen('due_date')}
@@ -2283,7 +2309,7 @@ export default function TaskForm({
             {/* Row 4: Estimated Hours and Actual Hours */}
             {fieldGate('estimated_hours', <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                {taskFormT('estimatedHoursLabel', 'Estimated Hours')}
+                {taskFormT('estimatedHoursLabel', 'Estimated hours')}
               </label>
               <Input
                 id="task-estimated-hours-input"
@@ -2298,7 +2324,7 @@ export default function TaskForm({
             </div>)}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                {taskFormT('actualHoursLabel', 'Actual Hours')}
+                {taskFormT('actualHoursLabel', 'Actual hours')}
               </label>
               <div
                 id="task-actual-hours-display"
@@ -2313,7 +2339,7 @@ export default function TaskForm({
             {/* Read-only metadata stays out of the field grid. */}
             {mode === 'edit' && task?.created_at && (
               <p id="task-created-at" className="col-span-2 -mt-2 text-xs text-[rgb(var(--color-text-500))]">
-                {taskFormT('createdAtLabel', 'Created At')}:{' '}
+                {taskFormT('createdAtLabel', 'Created at')}:{' '}
                 {formatDate(new Date(task.created_at), {
                   month: 'short',
                   day: 'numeric',
@@ -2328,7 +2354,7 @@ export default function TaskForm({
               <div className="grid grid-cols-2 gap-4">
                 {/* Shared mode: the assignee is the MSP reference row, shown and changed in the aside. A native picker here would read "Not assigned" beside "Assigned to <name>". */}
                 {!sharedMode && fieldGate('assigned_to', <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('assignedToLabel', 'Assigned To')}</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('assignedToLabel', 'Assigned to')}</label>
                   <UserAndTeamPicker
                     label=""
                     value={assignedUser ?? ''}
@@ -2376,14 +2402,14 @@ export default function TaskForm({
                   })()}
                 </div>)}
                 {!sharedMode && fieldGate('resources', <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('additionalAgentsLabel', 'Additional Agents')}</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{taskFormT('additionalAgentsLabel', 'Additional agents')}</label>
                   <MultiUserAndTeamPicker
                     id="task-additional-agents"
                     values={([...taskResources, ...tempTaskResources]).map(r => r.additional_user_id)}
                     getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
                     getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
                     teams={teams}
-                    teamSectionLabel={taskFormT('addTeamMembers', 'Add Team Members')}
+                    teamSectionLabel={taskFormT('addTeamMembers', 'Add team members')}
                     onTeamValuesChange={(selectedTeamIds) => {
                       // Selecting a team here drops its members (including the
                       // lead) onto the task as additional agents and leaves the
@@ -2765,8 +2791,8 @@ export default function TaskForm({
           onClose={handleCancelClick}
           className="max-w-3xl"
           title={mode === 'create'
-            ? taskFormT('addTitle', 'Add New Task')
-            : taskFormT('editTitle', 'Edit Task')}
+            ? taskFormT('addTitle', 'Add new task')
+            : taskFormT('editTitle', 'Edit task')}
           disableFocusTrap
           footer={renderActionButtons(true)}
         >
@@ -2782,8 +2808,8 @@ export default function TaskForm({
         onClose={handleCancelDismiss}
         onConfirm={handleCancelConfirm}
         title={mode === 'create'
-          ? taskFormT('cancelCreateTitle', 'Cancel Task Creation')
-          : taskFormT('cancelEditTitle', 'Cancel Edit')}
+          ? taskFormT('cancelCreateTitle', 'Cancel task creation')
+          : taskFormT('cancelEditTitle', 'Cancel edit')}
         message={taskFormT('cancelMessage', 'Are you sure you want to cancel? Any unsaved changes will be lost.')}
         confirmLabel={taskFormT('discardChanges', 'Discard changes')}
         cancelLabel={taskFormT('continueEditing', 'Continue editing')}
@@ -2810,7 +2836,7 @@ export default function TaskForm({
         onClose={() => setShowDocumentCleanupConfirm(false)}
         onConfirm={handleDocumentCleanupDelete}
         onCancel={handleDocumentCleanupKeep}
-        title={taskFormT('keepUploadedDocumentsTitle', 'Keep Uploaded Documents?')}
+        title={taskFormT('keepUploadedDocumentsTitle', 'Keep uploaded documents?')}
         message={(() => {
           const allDocs = mode === 'create' ? pendingDocuments : sessionAddedDocuments;
           // Only show uploaded and created documents - linked docs don't need cleanup
@@ -2860,7 +2886,7 @@ export default function TaskForm({
         onClose={() => setShowTicketCleanupConfirm(false)}
         onConfirm={handleTicketCleanupDelete}
         onCancel={handleTicketCleanupKeep}
-        title={taskFormT('keepCreatedTicketsTitle', 'Keep Created Tickets?')}
+        title={taskFormT('keepCreatedTicketsTitle', 'Keep created tickets?')}
         message={(() => {
           return (
             <div>
@@ -2894,7 +2920,7 @@ export default function TaskForm({
         onClose={handleDeleteDismiss}
         onConfirm={handleDeleteConfirm}
         isConfirming={isSubmitting || descriptionUploads.isDeletingDraftImages}
-        title={taskFormT('deletingTitle', 'Delete Task')}
+        title={taskFormT('deletingTitle', 'Delete task')}
         message={taskFormT('deleteMessage', 'Are you sure you want to delete task "{{taskName}}"? This action cannot be undone.', {
           taskName,
         })}
@@ -2910,7 +2936,7 @@ export default function TaskForm({
             setSelectedPhase(phase);
           }}
           onConfirm={handleMoveConfirm}
-          title={taskFormT('movingTitle', 'Move Task')}
+          title={taskFormT('movingTitle', 'Move task')}
           message={taskFormT('moveMessage', 'Are you sure you want to move task "{{taskName}}" to phase "{{phaseName}}"?', {
             taskName,
             phaseName: selectedPhase.phase_name,
@@ -2968,7 +2994,7 @@ export default function TaskForm({
         isOpen={showDependencyConfirmation}
         onClose={handleDependencyCancel}
         onConfirm={handleDependencyConfirm}
-        title={taskFormT('unsavedTitle', 'Unsaved Changes')}
+        title={taskFormT('unsavedTitle', 'Unsaved changes')}
         message={taskFormT('dependencyUnsavedMessage', 'You have a dependency selected but not yet added. Click the purple + button to add it, or discard the selection and save.')}
         confirmLabel={taskFormT('discardChanges', 'Discard changes')}
         cancelLabel={taskFormT('continueEditing', 'Continue editing')}

@@ -198,7 +198,7 @@ describe('expanded invoice adjustment global save', () => {
     const authError = { success: false, code: 'UNAUTHENTICATED', params: {}, message: 'Authentication required', error: 'Authentication required' };
     mocks.lineItems.mockResolvedValueOnce(authError).mockResolvedValueOnce(invoice.invoice_charges);
     renderDraft();
-    expect(await screen.findByText(/session expired while loading invoice details/i)).toBeTruthy();
+    expect(await screen.findByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
     await fillCharge('Keep this after read retry');
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.lineItems).toHaveBeenCalledTimes(1);
@@ -206,7 +206,7 @@ describe('expanded invoice adjustment global save', () => {
     await waitFor(() => expect(mocks.lineItems).toHaveBeenCalledTimes(2));
     expect(mocks.update).not.toHaveBeenCalled();
     expect((document.getElementById('description-input') as HTMLInputElement).value).toBe('Keep this after read retry');
-    expect(screen.queryByText(/session expired while loading invoice details/i)).toBeNull();
+    expect(screen.queryByText(/session expired while loading invoice adjustments/i)).toBeNull();
   });
 
   it('adopts the recovered revision when the initial snapshot auth read never established a baseline', async () => {
@@ -216,13 +216,13 @@ describe('expanded invoice adjustment global save', () => {
       .mockResolvedValueOnce({ ...invoice, draft_adjustment_revision: 8, subtotal: 405000, total_amount: 405000 });
     mocks.update.mockResolvedValue({ ...invoice, draft_adjustment_revision: 9, total_amount: 420000, invoice_charges: invoice.invoice_charges });
     renderDraft({ ...invoice, draft_adjustment_revision: 7 });
-    expect(await screen.findByText(/session expired while loading invoice details/i)).toBeTruthy();
+    expect(await screen.findByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
     await fillCharge('Keep edit through initial read recovery');
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
     await waitFor(() => expect(mocks.snapshot).toHaveBeenCalledTimes(2));
     expect((document.getElementById('description-input') as HTMLInputElement).value).toBe('Keep edit through initial read recovery');
-    expect(screen.queryByText(/session expired while loading invoice details/i)).toBeNull();
+    expect(screen.queryByText(/session expired while loading invoice adjustments/i)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
@@ -248,13 +248,13 @@ describe('expanded invoice adjustment global save', () => {
         .mockResolvedValue(recovered);
       mocks.update.mockResolvedValue({ ...recovered, draft_adjustment_revision: 9 });
       renderDraft({ ...invoice, invoice_charges: [...invoice.invoice_charges, oldCharge, deletedCharge] });
-      expect(await screen.findByText(/session expired while loading invoice details/i)).toBeTruthy();
+      expect(await screen.findByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
       expect(document.getElementById('item-existing-manual')).toBeNull();
       expect(document.getElementById('item-deleted-manual')).toBeNull();
       await fillCharge('Addition during recovery');
       if (draftState === 'collapsed') fireEvent.click(document.getElementById('collapse-line-item-button')!);
       fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
-      await waitFor(() => expect(screen.queryByText(/session expired while loading invoice details/i)).toBeNull());
+      await waitFor(() => expect(screen.queryByText(/session expired while loading invoice adjustments/i)).toBeNull());
       fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
       await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
       const [, changes, submission] = mocks.update.mock.calls[0];
@@ -276,10 +276,10 @@ describe('expanded invoice adjustment global save', () => {
       ? { success: false, code: 'STALE_ADJUSTMENT_REVISION', message: 'Concurrent invoice change' }
       : { ...invoice, draft_adjustment_revision: 9 });
     renderDraft();
-    expect(await screen.findByText(/session expired while loading invoice details/i)).toBeTruthy();
+    expect(await screen.findByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
     await fillCharge('Keep conflicting addition');
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
-    await waitFor(() => expect(screen.queryByText(/session expired while loading invoice details/i)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/session expired while loading invoice adjustments/i)).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     expect(await screen.findByText('Concurrent invoice change')).toBeTruthy();
     expect(mocks.update).toHaveBeenCalledTimes(1);
@@ -292,11 +292,11 @@ describe('expanded invoice adjustment global save', () => {
       .mockResolvedValueOnce({ success: false, code: 'UNAUTHENTICATED', params: {}, message: 'Authentication required', error: 'Authentication required' })
       .mockResolvedValueOnce({ permissionError: 'Permission denied: billing read required' });
     renderDraft();
-    expect(await screen.findByText(/session expired while loading invoice details/i)).toBeTruthy();
+    expect(await screen.findByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
     await fillCharge('Keep edit after denied retry');
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
     expect(await screen.findByText('Permission denied: billing read required')).toBeTruthy();
-    expect(screen.queryByText(/session expired while loading invoice details/i)).toBeNull();
+    expect(screen.queryByText(/session expired while loading invoice adjustments/i)).toBeNull();
     expect((document.getElementById('description-input') as HTMLInputElement).value).toBe('Keep edit after denied retry');
     expect(mocks.update).not.toHaveBeenCalled();
   });
@@ -308,7 +308,7 @@ describe('expanded invoice adjustment global save', () => {
     expireRead();
     mocks.lineItems.mockResolvedValue(invoice.invoice_charges);
     renderDraft();
-    expect(await screen.findByText(/session expired while loading invoice details/i)).toBeTruthy();
+    expect(await screen.findByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
     await fillCharge('Keep attribution edit');
     expect(mocks.update).not.toHaveBeenCalled();
 
@@ -317,7 +317,7 @@ describe('expanded invoice adjustment global save', () => {
     await waitFor(() => expect(mocks.profiles).toHaveBeenCalledTimes(2));
     expect((document.getElementById('description-input') as HTMLInputElement).value).toBe('Keep attribution edit');
     expect(mocks.update).not.toHaveBeenCalled();
-    expect(screen.queryByText(/session expired while loading invoice details/i)).toBeNull();
+    expect(screen.queryByText(/session expired while loading invoice adjustments/i)).toBeNull();
   });
 
   it.each(['detail-first', 'attribution-first'] as const)(
@@ -341,7 +341,7 @@ describe('expanded invoice adjustment global save', () => {
         .mockResolvedValue(persistedItems);
       mocks.update.mockResolvedValue(expired);
       renderDraft({ ...invoice, invoice_charges: persistedItems });
-      expect(await screen.findByText(/session expired while loading invoice details/i)).toBeTruthy();
+      expect(await screen.findByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
       await fillCharge('Collapsed attribution draft');
       fireEvent.click(document.getElementById('collapse-line-item-button')!);
       fireEvent.click(document.getElementById('item-recovery-remove')!);
@@ -357,7 +357,7 @@ describe('expanded invoice adjustment global save', () => {
         await act(async () => { resolveDetails(persistedItems); });
         await act(async () => { resolveLocations(expired); });
       }
-      expect(screen.getByText(/session expired while loading invoice details/i)).toBeTruthy();
+      expect(screen.getByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
       expect(screen.getByText('Collapsed attribution draft')).toBeTruthy();
 
       await act(async () => {
@@ -365,7 +365,7 @@ describe('expanded invoice adjustment global save', () => {
       });
       expect(mocks.lineItems).toHaveBeenCalledTimes(3);
       expect(mocks.locations).toHaveBeenCalledTimes(3);
-      expect(screen.queryByText(/session expired while loading invoice details/i)).toBeNull();
+      expect(screen.queryByText(/session expired while loading invoice adjustments/i)).toBeNull();
       expect(screen.getByText('Collapsed attribution draft')).toBeTruthy();
       expect(screen.queryByText('Remove during recovery')).toBeNull();
       expect(mocks.update).not.toHaveBeenCalled();

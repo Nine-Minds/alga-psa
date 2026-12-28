@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import Drawer from './Drawer';
 import { PageHeader } from './PageHeader';
-import { usePageCrumb, useRecordCrumb } from './RecordCrumb';
+import { TabCrumb, usePageCrumb, useRecordCrumb } from './RecordCrumb';
 
 afterEach(cleanup);
 
@@ -16,16 +16,16 @@ const follows = (first: Element, second: Element) =>
   Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 function TopBar() {
-  const { record, title } = usePageCrumb();
-  return <output>{JSON.stringify({ record, title })}</output>;
+  return <output>{JSON.stringify(usePageCrumb())}</output>;
 }
-const topBar = () => JSON.parse(screen.getByRole('status').textContent!);
+const topBar = () => JSON.parse(document.querySelector('output')!.textContent!);
+const nothing = { record: null, under: null, title: null, tab: null };
 
 describe('PageHeader', () => {
   it('renders back, title, badges, subtitle and actions in reading order', () => {
     render(
       <PageHeader
-        back={<button>Back to Licenses</button>}
+        back={<button>Back to licenses</button>}
         title="Office suite"
         badges={<span data-testid="badge">Active</span>}
         subtitle="Contoso"
@@ -36,7 +36,7 @@ describe('PageHeader', () => {
     expect(screen.getAllByRole('heading')).toHaveLength(1);
 
     const order = [
-      screen.getByRole('button', { name: 'Back to Licenses' }),
+      screen.getByRole('button', { name: 'Back to licenses' }),
       heading,
       screen.getByTestId('badge'),
       screen.getByText('Contoso'),
@@ -106,18 +106,18 @@ describe('the name in the top bar', () => {
 
   it('is the text title, with no change on the page', () => {
     const { rerender } = render(<><TopBar /><PageHeader title="LAPTOP-7" /></>);
-    expect(topBar()).toEqual({ record: null, title: 'LAPTOP-7' });
+    expect(topBar()).toEqual({ ...nothing, title: 'LAPTOP-7' });
     rerender(<><TopBar /><PageHeader title="LAPTOP-8" /></>);
     expect(topBar().title).toBe('LAPTOP-8');
     rerender(<TopBar />);
-    expect(topBar()).toEqual({ record: null, title: null });
+    expect(topBar()).toEqual(nothing);
   });
 
   it('comes from crumb when the title is not plain text', () => {
     const { rerender } = render(<><TopBar /><PageHeader title={<em>Activity</em>} /></>);
-    expect(topBar()).toEqual({ record: null, title: null });
+    expect(topBar()).toEqual(nothing);
     rerender(<><TopBar /><PageHeader title={<em>Activity</em>} crumb="Alice" /></>);
-    expect(topBar()).toEqual({ record: 'Alice', title: null });
+    expect(topBar()).toEqual({ ...nothing, record: 'Alice' });
   });
 
   it('follows the open record and clears when the page is left', () => {
@@ -131,6 +131,26 @@ describe('the name in the top bar', () => {
     expect(topBar().record).toBeNull();
   });
 
+  it('names the list a record belongs to, only while that record is the open one', () => {
+    const under = '/msp/workflow-control?section=runs';
+    const { rerender } = render(<><TopBar /><PageHeader title="Run Studio" crumb="Triage run" crumbUnder={under} /></>);
+    expect(topBar()).toEqual({ ...nothing, record: 'Triage run', under, title: 'Run Studio' });
+    rerender(<><TopBar /><PageHeader title="Run Studio" crumb="Triage run" crumbUnder={under} /><Record name="Alice" /></>);
+    expect(topBar()).toEqual({ ...nothing, record: 'Alice', title: 'Run Studio' });
+  });
+
+  it('follows the open tab, takes plain text only, and clears when the page is left', () => {
+    const { rerender } = render(<><TopBar /><TabCrumb label="Roles" /></>);
+    expect(topBar()).toEqual({ ...nothing, tab: 'Roles' });
+    rerender(<><TopBar /><TabCrumb label="Sessions" /></>);
+    expect(topBar().tab).toBe('Sessions');
+    rerender(<><TopBar /><TabCrumb label={<em>Sessions</em>} /></>);
+    expect(topBar()).toEqual(nothing);
+    rerender(<><TopBar /><TabCrumb label="Sessions" /></>);
+    rerender(<TopBar />);
+    expect(topBar()).toEqual(nothing);
+  });
+
   it('stays with the page while a drawer shows another record', () => {
     render(
       <>
@@ -139,10 +159,11 @@ describe('the name in the top bar', () => {
         <Drawer isOpen onClose={() => {}}>
           <Record name="Alice" />
           <PageHeader title="Alice in the drawer" crumb="Alice" />
+          <TabCrumb label="Notes" />
         </Drawer>
       </>,
     );
     expect(screen.getByText('Alice in the drawer')).toBeInTheDocument();
-    expect(JSON.parse(document.querySelector('output')!.textContent!)).toEqual({ record: '#TIC001047', title: null });
+    expect(topBar()).toEqual({ ...nothing, record: '#TIC001047' });
   });
 });

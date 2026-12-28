@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
+import type { TFunction } from 'i18next';
 import { AlertTriangle, CheckCircle2, Eye, RefreshCw, Save, ShieldCheck } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -52,6 +53,164 @@ export interface ContractItemMarketplacePanelProps {
 const NONE_VALUE = '__none__';
 const isReturnedError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
+
+// Stored codes stay untouched; an unknown code is shown as it is.
+function quantityAuthorityLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'cost_only':
+      return t('marketplaceBinding.quantityAuthority.cost_only', { defaultValue: 'Cost only' });
+    case 'contracted':
+      return t('marketplaceBinding.quantityAuthority.contracted', { defaultValue: 'Contracted' });
+    case 'procured':
+      return t('marketplaceBinding.quantityAuthority.procured', { defaultValue: 'Procured' });
+    case 'assigned':
+      return t('marketplaceBinding.quantityAuthority.assigned', { defaultValue: 'Assigned' });
+    default:
+      return value;
+  }
+}
+
+function costSourceLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'provider_api':
+      return t('marketplaceBinding.costSources.provider_api', { defaultValue: 'Provider API' });
+    case 'csv_import':
+      return t('marketplaceBinding.costSources.csv_import', { defaultValue: 'CSV import' });
+    case 'statement':
+      return t('marketplaceBinding.costSources.statement', { defaultValue: 'Statement' });
+    case 'manual':
+      return t('marketplaceBinding.costSources.manual', { defaultValue: 'Manual' });
+    default:
+      return value;
+  }
+}
+
+function precedenceLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'contract_item_fixed':
+      return t('marketplaceBinding.precedence.contract_item_fixed', {
+        defaultValue: 'Contract item fixed rate',
+      });
+    case 'contract_item_override':
+      return t('marketplaceBinding.precedence.contract_item_override', {
+        defaultValue: 'Contract item policy override',
+      });
+    case 'product_policy':
+      return t('marketplaceBinding.precedence.product_policy', { defaultValue: 'Product policy' });
+    case 'catalog_default':
+      return t('marketplaceBinding.precedence.catalog_default', { defaultValue: 'Catalogue default' });
+    default:
+      return value;
+  }
+}
+
+function outcomeLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'in_sync':
+      return t('marketplaceBinding.outcomes.in_sync', { defaultValue: 'In sync' });
+    case 'expected_unused_capacity':
+      return t('marketplaceBinding.outcomes.expected_unused_capacity', {
+        defaultValue: 'Expected unused capacity',
+      });
+    case 'actionable_variance':
+      return t('marketplaceBinding.outcomes.actionable_variance', {
+        defaultValue: 'Actionable variance',
+      });
+    default:
+      return value;
+  }
+}
+
+function previewStatusLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'ready':
+      return t('marketplaceBinding.previewStatus.ready', { defaultValue: 'Ready' });
+    case 'already_applied':
+      return t('marketplaceBinding.previewStatus.already_applied', { defaultValue: 'Already applied' });
+    case 'noop_fixed':
+      return t('marketplaceBinding.previewStatus.noop_fixed', {
+        defaultValue: 'No change (fixed rate)',
+      });
+    case 'noop_no_policy':
+      return t('marketplaceBinding.previewStatus.noop_no_policy', {
+        defaultValue: 'No change (no policy)',
+      });
+    case 'noop_inherited_product_policy':
+      return t('marketplaceBinding.previewStatus.noop_inherited_product_policy', {
+        defaultValue: 'No change (product policy)',
+      });
+    case 'blocked':
+      return t('marketplaceBinding.previewStatus.blocked', { defaultValue: 'Blocked' });
+    default:
+      return value;
+  }
+}
+
+function reviewIssueLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'missing_cost':
+      return t('marketplaceBinding.reviewIssueCodes.missing_cost', { defaultValue: 'Missing cost' });
+    case 'unit_mismatch':
+      return t('marketplaceBinding.reviewIssueCodes.unit_mismatch', { defaultValue: 'Unit mismatch' });
+    case 'currency_mismatch':
+      return t('marketplaceBinding.reviewIssueCodes.currency_mismatch', {
+        defaultValue: 'Currency mismatch',
+      });
+    case 'invalid_margin':
+      return t('marketplaceBinding.reviewIssueCodes.invalid_margin', { defaultValue: 'Invalid margin' });
+    case 'ambiguous_authority':
+      return t('marketplaceBinding.reviewIssueCodes.ambiguous_authority', {
+        defaultValue: 'Ambiguous authority',
+      });
+    case 'competing_price_book':
+      return t('marketplaceBinding.reviewIssueCodes.competing_price_book', {
+        defaultValue: 'Competing price book',
+      });
+    case 'pending_manual_revision':
+      return t('marketplaceBinding.reviewIssueCodes.pending_manual_revision', {
+        defaultValue: 'Pending manual revision',
+      });
+    case 'concurrent_policy_edit':
+      return t('marketplaceBinding.reviewIssueCodes.concurrent_policy_edit', {
+        defaultValue: 'Concurrent policy edit',
+      });
+    case 'billed_period_protected':
+      return t('marketplaceBinding.reviewIssueCodes.billed_period_protected', {
+        defaultValue: 'Billed period protected',
+      });
+    case 'shared_template_conflict':
+      return t('marketplaceBinding.reviewIssueCodes.shared_template_conflict', {
+        defaultValue: 'Shared template conflict',
+      });
+    case 'unauthorized_auto_apply':
+      return t('marketplaceBinding.reviewIssueCodes.unauthorized_auto_apply', {
+        defaultValue: 'Unauthorized automatic repricing',
+      });
+    case 'ineligible_target':
+      return t('marketplaceBinding.reviewIssueCodes.ineligible_target', {
+        defaultValue: 'Ineligible target',
+      });
+    default:
+      return value;
+  }
+}
+
+function policyRateLabel(t: TFunction, pricingMode: string | null | undefined, rate: string): string {
+  switch (pricingMode) {
+    case 'markup':
+      return t('marketplaceBinding.pricingSection.policyRate.markup', {
+        defaultValue: 'Markup {{rate}}',
+        rate,
+      });
+    case 'target_margin':
+      return t('marketplaceBinding.pricingSection.policyRate.targetMargin', {
+        defaultValue: 'Target margin {{rate}}',
+        rate,
+      });
+    default:
+      return [pricingMode, rate].filter(Boolean).join(' ');
+  }
+}
 
 /**
  * Client-contract-scoped marketplace binding, pricing policy control, and
@@ -363,11 +522,18 @@ export default function ContractItemMarketplacePanel({
   if (error || !ctx) {
     return (
       <Alert id={`contract-marketplace-error-${idScope}`} variant="destructive">
-        <AlertDescription>{error ?? 'Unable to load contract marketplace controls.'}</AlertDescription>
+        <AlertDescription>
+          {error ?? t('marketplaceBinding.errors.loadFailed', {
+            defaultValue: 'Unable to load contract marketplace controls.',
+          })}
+        </AlertDescription>
       </Alert>
     );
   }
 
+  const applyLabel = t('marketplaceBinding.previewSection.apply', {
+    defaultValue: 'Activate & apply to eligible period',
+  });
   const eligibleSubjects = ctx.availableSubjectMappings.filter((s) =>
     quantityAuthority === 'assigned' ? s.subjectFamily === 'pool' : true
   );
@@ -381,7 +547,7 @@ export default function ContractItemMarketplacePanel({
         <div>
           <h4 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
             {t('marketplaceBinding.title', {
-              defaultValue: 'Marketplace Quantity Binding & Pricing Rules',
+              defaultValue: 'Marketplace quantity binding & pricing rules',
             })}
           </h4>
           <p className="text-xs text-[rgb(var(--color-text-600))]">
@@ -408,10 +574,12 @@ export default function ContractItemMarketplacePanel({
       <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-700))]">
-            {t('marketplaceBinding.quantitySection.title', { defaultValue: '1. Quantity Authority Binding' })}
+            {t('marketplaceBinding.quantitySection.title', { defaultValue: '1. Quantity authority binding' })}
           </span>
           {ctx.activeBinding ? (
-            <Badge variant="info">{ctx.activeBinding.quantityAuthority}</Badge>
+            <Badge variant="info">
+              {quantityAuthorityLabel(t, ctx.activeBinding.quantityAuthority)}
+            </Badge>
           ) : (
             <Badge variant="default-muted">
               {t('marketplaceBinding.quantitySection.unbound', { defaultValue: 'Not bound' })}
@@ -435,10 +603,30 @@ export default function ContractItemMarketplacePanel({
               }}
               disabled={disabled || busy}
               options={[
-                { value: 'cost_only', label: 'Cost only (fixed bundle attribution)' },
-                { value: 'contracted', label: 'Contracted quantity' },
-                { value: 'procured', label: 'Procured subscription quantity' },
-                { value: 'assigned', label: 'Assigned pool seats' },
+                {
+                  value: 'cost_only',
+                  label: t('marketplaceBinding.quantitySection.authorityOptions.costOnly', {
+                    defaultValue: 'Cost only (fixed bundle attribution)',
+                  }),
+                },
+                {
+                  value: 'contracted',
+                  label: t('marketplaceBinding.quantitySection.authorityOptions.contracted', {
+                    defaultValue: 'Contracted quantity',
+                  }),
+                },
+                {
+                  value: 'procured',
+                  label: t('marketplaceBinding.quantitySection.authorityOptions.procured', {
+                    defaultValue: 'Procured subscription quantity',
+                  }),
+                },
+                {
+                  value: 'assigned',
+                  label: t('marketplaceBinding.quantitySection.authorityOptions.assigned', {
+                    defaultValue: 'Assigned pool seats',
+                  }),
+                },
               ]}
             />
           </div>
@@ -459,8 +647,10 @@ export default function ContractItemMarketplacePanel({
                   value: NONE_VALUE,
                   label:
                     quantityAuthority === 'procured' || quantityAuthority === 'assigned'
-                      ? 'Select required subject...'
-                      : 'None',
+                      ? t('marketplaceBinding.quantitySection.subjectRequired', {
+                        defaultValue: 'Select required subject...',
+                      })
+                      : t('marketplaceBinding.quantitySection.subjectNone', { defaultValue: 'None' }),
                 },
                 ...eligibleSubjects.map((s) => ({
                   value: s.subjectMappingId,
@@ -482,7 +672,12 @@ export default function ContractItemMarketplacePanel({
               onValueChange={setBindingOfferId}
               disabled={disabled || busy}
               options={[
-                { value: NONE_VALUE, label: 'Auto / inherit from product' },
+                {
+                  value: NONE_VALUE,
+                  label: t('marketplaceBinding.quantitySection.offerAuto', {
+                    defaultValue: 'Auto / inherit from product',
+                  }),
+                },
                 ...ctx.availableSupplierOffers.map((o) => ({
                   value: o.supplierOfferId,
                   label: o.label,
@@ -580,10 +775,12 @@ export default function ContractItemMarketplacePanel({
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-700))]">
             {t('marketplaceBinding.pricingSection.title', {
-              defaultValue: '2. Pricing Policy Control (Independent of Quantity)',
+              defaultValue: '2. Pricing policy control (independent of quantity)',
             })}
           </span>
-          <Badge variant="secondary">{ctx.pricingControl.precedenceSource}</Badge>
+          <Badge variant="secondary">
+            {precedenceLabel(t, ctx.pricingControl.precedenceSource)}
+          </Badge>
         </div>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -602,11 +799,26 @@ export default function ContractItemMarketplacePanel({
                 {
                   value: 'inherit_product',
                   label: ctx.pricingControl.inheritedProductPolicyName
-                    ? `Inherit product policy (${ctx.pricingControl.inheritedProductPolicyName})`
-                    : 'Inherit product policy / catalogue default',
+                    ? t('marketplaceBinding.pricingSection.modeOptions.inheritNamed', {
+                      defaultValue: 'Inherit product policy ({{policy}})',
+                      policy: ctx.pricingControl.inheritedProductPolicyName,
+                    })
+                    : t('marketplaceBinding.pricingSection.modeOptions.inherit', {
+                      defaultValue: 'Inherit product policy / catalogue default',
+                    }),
                 },
-                { value: 'contract_policy', label: 'Contract-item pricing policy override' },
-                { value: 'fixed_rate', label: 'Fixed-rate agreement override' },
+                {
+                  value: 'contract_policy',
+                  label: t('marketplaceBinding.pricingSection.modeOptions.contractPolicy', {
+                    defaultValue: 'Contract-item pricing policy override',
+                  }),
+                },
+                {
+                  value: 'fixed_rate',
+                  label: t('marketplaceBinding.pricingSection.modeOptions.fixedRate', {
+                    defaultValue: 'Fixed-rate agreement override',
+                  }),
+                },
               ]}
             />
           </div>
@@ -623,10 +835,15 @@ export default function ContractItemMarketplacePanel({
                   onValueChange={setPolicyId}
                   disabled={disabled || busy}
                   options={[
-                    { value: NONE_VALUE, label: 'Select policy...' },
+                    {
+                      value: NONE_VALUE,
+                      label: t('marketplaceBinding.pricingSection.selectPolicy', {
+                        defaultValue: 'Select policy...',
+                      }),
+                    },
                     ...ctx.availablePolicies.map((p) => ({
                       value: p.policyId,
-                      label: `${p.displayName}${p.rateDecimal ? ` (${p.pricingMode} ${formatRatePercent(p.rateDecimal)})` : ''}`,
+                      label: `${p.displayName}${p.rateDecimal ? ` (${policyRateLabel(t, p.pricingMode, formatRatePercent(p.rateDecimal))})` : ''}`,
                     })),
                   ]}
                 />
@@ -644,9 +861,24 @@ export default function ContractItemMarketplacePanel({
                   onValueChange={setRepricingTimingOverride}
                   disabled={disabled || busy}
                   options={[
-                    { value: NONE_VALUE, label: 'Use policy default' },
-                    { value: 'next_service_period_boundary', label: 'Next service period boundary' },
-                    { value: 'renewal_only', label: 'Renewal only' },
+                    {
+                      value: NONE_VALUE,
+                      label: t('marketplaceBinding.pricingSection.timingOptions.policyDefault', {
+                        defaultValue: 'Use policy default',
+                      }),
+                    },
+                    {
+                      value: 'next_service_period_boundary',
+                      label: t('marketplaceBinding.pricingSection.timingOptions.nextBoundary', {
+                        defaultValue: 'Next service period boundary',
+                      }),
+                    },
+                    {
+                      value: 'renewal_only',
+                      label: t('marketplaceBinding.pricingSection.timingOptions.renewalOnly', {
+                        defaultValue: 'Renewal only',
+                      }),
+                    },
                   ]}
                 />
               </div>
@@ -663,7 +895,12 @@ export default function ContractItemMarketplacePanel({
                   onValueChange={setPricingOfferId}
                   disabled={disabled || busy}
                   options={[
-                    { value: NONE_VALUE, label: 'Auto / inherit from product' },
+                    {
+                      value: NONE_VALUE,
+                      label: t('marketplaceBinding.quantitySection.offerAuto', {
+                        defaultValue: 'Auto / inherit from product',
+                      }),
+                    },
                     ...ctx.availableSupplierOffers.map((o) => ({
                       value: o.supplierOfferId,
                       label: o.label,
@@ -684,11 +921,16 @@ export default function ContractItemMarketplacePanel({
                   onValueChange={setPricingCostAuthority}
                   disabled={disabled || busy}
                   options={[
-                    { value: NONE_VALUE, label: 'Use offer / policy default' },
-                    { value: 'provider_api', label: 'Provider API' },
-                    { value: 'csv_import', label: 'CSV Import' },
-                    { value: 'statement', label: 'Statement' },
-                    { value: 'manual', label: 'Manual' },
+                    {
+                      value: NONE_VALUE,
+                      label: t('marketplaceBinding.pricingSection.costAuthorityDefault', {
+                        defaultValue: 'Use offer / policy default',
+                      }),
+                    },
+                    { value: 'provider_api', label: costSourceLabel(t, 'provider_api') },
+                    { value: 'csv_import', label: costSourceLabel(t, 'csv_import') },
+                    { value: 'statement', label: costSourceLabel(t, 'statement') },
+                    { value: 'manual', label: costSourceLabel(t, 'manual') },
                   ]}
                 />
               </div>
@@ -800,7 +1042,7 @@ export default function ContractItemMarketplacePanel({
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[rgb(var(--color-text-900))]">
                     {t('marketplaceBinding.previewSection.quantityHeading', {
-                      defaultValue: 'Quantity Reconciliation',
+                      defaultValue: 'Quantity reconciliation',
                     })}
                   </span>
                   {preview.reconciliation ? (
@@ -814,26 +1056,33 @@ export default function ContractItemMarketplacePanel({
                       }
                     >
                       {preview.reconciliation.holdDecision.isHeld
-                        ? 'Held'
-                        : preview.reconciliation.outcomeCategory}
+                        ? t('marketplaceBinding.previewSection.held', { defaultValue: 'Held' })
+                        : outcomeLabel(t, preview.reconciliation.outcomeCategory)}
                     </Badge>
                   ) : (
-                    <Badge variant="default-muted">Unbound</Badge>
+                    <Badge variant="default-muted">
+                      {t('marketplaceBinding.quantitySection.unbound', { defaultValue: 'Not bound' })}
+                    </Badge>
                   )}
                 </div>
 
                 {preview.reconciliation ? (
                   <div className="space-y-1">
                     <div>
-                      Authority: <strong>{preview.reconciliation.quantityAuthority}</strong> (
-                      {preview.reconciliation.unitOfMeasure})
+                      {t('marketplaceBinding.previewSection.authority', { defaultValue: 'Authority:' })}{' '}
+                      <strong>
+                        {quantityAuthorityLabel(t, preview.reconciliation.quantityAuthority)}
+                      </strong>{' '}
+                      ({preview.reconciliation.unitOfMeasure})
                     </div>
                     <div>
-                      Contracted:{' '}
+                      {t('marketplaceBinding.previewSection.contracted', {
+                        defaultValue: 'Contracted:',
+                      })}{' '}
                       <strong className="tabular-nums">
                         {formatQuantityDecimal(preview.reconciliation.contractedQuantity)}
                       </strong>{' '}
-                      → Proposed:{' '}
+                      → {t('marketplaceBinding.previewSection.proposed', { defaultValue: 'Proposed:' })}{' '}
                       <strong className="tabular-nums">
                         {formatQuantityDecimal(preview.reconciliation.proposedQuantity)}
                       </strong>
@@ -848,7 +1097,11 @@ export default function ContractItemMarketplacePanel({
                         <AlertDescription className="min-w-0 space-y-1 break-words text-xs">
                           <div className="flex items-center gap-1 font-medium">
                             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                            <span>Billing hold active for this item</span>
+                            <span>
+                              {t('marketplaceBinding.previewSection.holdActive', {
+                                defaultValue: 'Billing hold active for this item',
+                              })}
+                            </span>
                           </div>
                           <ul className="list-disc space-y-0.5 pl-4">
                             {preview.reconciliation.holdDecision.holdReasons.map((r, i) => (
@@ -859,23 +1112,26 @@ export default function ContractItemMarketplacePanel({
                           </ul>
                           {preview.reconciliation.lastGoodEvidence.quantity && (
                             <div className="pt-1 text-[rgb(var(--color-text-700))]">
-                              Last-good quantity evidence:{' '}
+                              {t('marketplaceBinding.previewSection.lastGoodQuantity', {
+                                defaultValue: 'Last-good quantity evidence:',
+                              })}{' '}
                               <strong>
                                 {formatQuantityDecimal(
                                   preview.reconciliation.lastGoodEvidence.quantity.quantity
                                 )}{' '}
                                 {preview.reconciliation.lastGoodEvidence.quantity.unit}
                               </strong>{' '}
-                              (observed{' '}
-                              {formatIsoDateShort(
-                                preview.reconciliation.lastGoodEvidence.quantity.observedAt
-                              )}
-                              )
+                              {t('marketplaceBinding.previewSection.observedOn', {
+                                defaultValue: '(observed {{date}})',
+                                date: formatIsoDateShort(preview.reconciliation.lastGoodEvidence.quantity.observedAt),
+                              })}
                             </div>
                           )}
                           {preview.reconciliation.lastGoodEvidence.price && (
                             <div className="text-[rgb(var(--color-text-700))]">
-                              Last-good price evidence:{' '}
+                              {t('marketplaceBinding.previewSection.lastGoodPrice', {
+                                defaultValue: 'Last-good price evidence:',
+                              })}{' '}
                               <strong>
                                 {preview.reconciliation.lastGoodEvidence.price.sellUnitRateMinorUnits != null &&
                                 preview.reconciliation.lastGoodEvidence.price.currencyCode
@@ -894,7 +1150,9 @@ export default function ContractItemMarketplacePanel({
                   </div>
                 ) : (
                   <p className="text-[rgb(var(--color-text-500))]">
-                    No active quantity-authority binding configured yet; standing contracted quantity applies.
+                    {t('marketplaceBinding.previewSection.noBinding', {
+                      defaultValue: 'No active quantity-authority binding configured yet; standing contracted quantity applies.',
+                    })}
                   </p>
                 )}
               </div>
@@ -904,7 +1162,7 @@ export default function ContractItemMarketplacePanel({
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[rgb(var(--color-text-900))]">
                     {t('marketplaceBinding.previewSection.pricingHeading', {
-                      defaultValue: 'Unit Price Impact',
+                      defaultValue: 'Unit price impact',
                     })}
                   </span>
                   <Badge
@@ -917,23 +1175,29 @@ export default function ContractItemMarketplacePanel({
                           : 'info'
                     }
                   >
-                    {preview.pricingPreview.status}
+                    {previewStatusLabel(t, preview.pricingPreview.status)}
                   </Badge>
                 </div>
 
                 <div className="space-y-1">
                   <div>
-                    Eligible period:{' '}
+                    {t('marketplaceBinding.previewSection.eligiblePeriod', {
+                      defaultValue: 'Eligible period:',
+                    })}{' '}
                     <strong>
                       {preview.servicePeriodStart} – {preview.servicePeriodEnd}
                     </strong>
                   </div>
                   <div>
-                    Effective pricing date:{' '}
+                    {t('marketplaceBinding.previewSection.effectiveDate', {
+                      defaultValue: 'Effective pricing date:',
+                    })}{' '}
                     <strong>{formatIsoDateShort(preview.pricingPreview.resolvedEffectiveDate)}</strong>
                   </div>
                   <div>
-                    Current unit sell price:{' '}
+                    {t('marketplaceBinding.previewSection.currentPrice', {
+                      defaultValue: 'Current unit sell price:',
+                    })}{' '}
                     <strong className="tabular-nums">
                       {preview.pricingPreview.currentUnitRateMinorUnits !== null
                         ? format.money(
@@ -942,7 +1206,7 @@ export default function ContractItemMarketplacePanel({
                           )
                         : '—'}
                     </strong>{' '}
-                    → Proposed:{' '}
+                    → {t('marketplaceBinding.previewSection.proposed', { defaultValue: 'Proposed:' })}{' '}
                     <strong className="tabular-nums">
                       {preview.pricingPreview.sellUnitRateMinorUnits !== null &&
                       preview.pricingPreview.currencyCode
@@ -955,16 +1219,25 @@ export default function ContractItemMarketplacePanel({
                   </div>
                   {preview.pricingPreview.evaluation && (
                     <div className="break-words text-[rgb(var(--color-text-600))]">
-                      Precedence: {preview.pricingPreview.evaluation.precedenceSource}
+                      {t('marketplaceBinding.previewSection.precedence', {
+                        defaultValue: 'Precedence: {{source}}',
+                        source: precedenceLabel(t, preview.pricingPreview.evaluation.precedenceSource),
+                      })}
                       {preview.pricingPreview.evaluation.costBasis && (
                         <>
-                          {' · '}Wholesale cost:{' '}
-                          {formatDecimalMoney(
-                            format,
-                            preview.pricingPreview.evaluation.costBasis.costEntry.unit_cost,
-                            preview.pricingPreview.evaluation.costBasis.costEntry.currency_code
-                          )}{' '}
-                          ({preview.pricingPreview.evaluation.costBasis.governingSource})
+                          {' · '}
+                          {t('marketplaceBinding.previewSection.wholesaleCost', {
+                            defaultValue: 'Wholesale cost: {{cost}} ({{source}})',
+                            cost: formatDecimalMoney(
+                              format,
+                              preview.pricingPreview.evaluation.costBasis.costEntry.unit_cost,
+                              preview.pricingPreview.evaluation.costBasis.costEntry.currency_code
+                            ),
+                            source: costSourceLabel(
+                              t,
+                              preview.pricingPreview.evaluation.costBasis.governingSource
+                            ),
+                          })}
                         </>
                       )}
                     </div>
@@ -977,7 +1250,7 @@ export default function ContractItemMarketplacePanel({
                       <ul className="list-disc pl-4">
                         {preview.pricingPreview.issues.map((issue, idx) => (
                           <li key={`${issue.issueCode}-${idx}`}>
-                            <strong>{issue.issueCode}:</strong> {issue.summary}
+                            <strong>{reviewIssueLabel(t, issue.issueCode)}:</strong> {issue.summary}
                           </li>
                         ))}
                       </ul>
@@ -992,12 +1265,21 @@ export default function ContractItemMarketplacePanel({
                 {preview.pricingPreview.status === 'already_applied' ? (
                   <>
                     <CheckCircle2 className="h-4 w-4 text-success" />
-                    <span>Already applied for this eligible period (re-applying is a safe no-op).</span>
+                    <span>
+                      {t('marketplaceBinding.previewSection.alreadyApplied', {
+                        defaultValue: 'Already applied for this eligible period (re-applying is a safe no-op).',
+                      })}
+                    </span>
                   </>
                 ) : (
                   <>
                     <ShieldCheck className="h-4 w-4" />
-                    <span>Preview only — no billing revisions are written until you click Apply.</span>
+                    <span>
+                      {t('marketplaceBinding.previewSection.previewOnly', {
+                        defaultValue: 'Preview only — no billing revisions are written until you click "{{action}}".',
+                        action: applyLabel,
+                      })}
+                    </span>
                   </>
                 )}
               </div>
@@ -1010,9 +1292,7 @@ export default function ContractItemMarketplacePanel({
                   disabled={disabled || busy}
                   onClick={() => void handleApply()}
                 >
-                  {t('marketplaceBinding.previewSection.apply', {
-                    defaultValue: 'Activate & Apply to Eligible Period',
-                  })}
+                  {applyLabel}
                 </Button>
               )}
             </div>

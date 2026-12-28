@@ -2,6 +2,7 @@
 
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { removeInvoiceCopyRecipientsForClient } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { CLIENT_BILLING_PERMISSION, canReadClientBilling, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
@@ -1149,7 +1150,7 @@ export const validateClientDeletion = withAuth(async (
     return {
       canDelete: false,
       code: 'IS_DEFAULT',
-      message: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+      message: 'Cannot delete the default client. Please set another client as default in General settings first.',
       dependencies: [],
       alternatives: []
     };
@@ -1181,11 +1182,11 @@ function tailorClientDeleteAlternatives(
       return [
         {
           action: 'deactivate_client_only',
-          label: 'Client Only',
+          label: 'Client only',
           description: 'Deactivate the client but leave its contacts active.',
           warning: alt.warning
         },
-        { ...alt, label: 'Client & Contacts' }
+        { ...alt, label: 'Client & contacts' }
       ];
     }
     return [alt];
@@ -1245,7 +1246,7 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
         success: false,
         canDelete: false,
         code: 'IS_DEFAULT',
-        message: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+        message: 'Cannot delete the default client. Please set another client as default in General settings first.',
         dependencies: [],
         alternatives: []
       };
@@ -1318,6 +1319,8 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
       await tenantScopedTable(trx, 'rmm_maintenance_windows', tenantId)
         .where({ client_id: clientId })
         .delete();
+
+      await removeInvoiceCopyRecipientsForClient(trx, tenantId, clientId);
 
       const deletedBillingProfiles = await tenantScopedTable(trx, 'client_billing_profiles', tenantId)
         .where({ client_id: clientId })

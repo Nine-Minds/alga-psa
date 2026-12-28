@@ -18,6 +18,7 @@ import { parseClientCsvBoolean } from '../clientCsvFields';
 import { queueClientLocationCreated, queueClientLocationUpdated } from '../clientLocationEvents';
 import { CLIENT_SINCE_FORMAT_MESSAGE, toClientSinceDate } from '../clientSince';
 import { InvalidClientTypeError, normalizeClientType } from '../normalizeClientType';
+import { createCountryFinder, type Country } from './countryCell';
 import {
   TAGS_NOT_PERMITTED,
   TAGS_NOT_SAVED,
@@ -29,7 +30,6 @@ import {
 } from '@alga-psa/shared/lib/recordsImport/rowAccess';
 
 type Row = Record<string, any>;
-type Country = { code: string; name: string };
 
 const message = (key: string, text: string, params?: RecordsImportMessage['params']): RecordsImportMessage => ({
   text,
@@ -56,7 +56,7 @@ async function loadLookups(knex: Knex, tenant: string) {
     currencyCode: billingSettings?.default_currency_code || 'USD',
     terms,
     byCode,
-    byName: new Map(countries.map((country) => [country.name.trim().toLowerCase(), country])),
+    findCountry: createCountryFinder(countries),
     // A row that names no country adopts the tenant's own country, and only then US.
     fallbackCountry: (tenantCountry ? byCode.get(tenantCountry.code.toUpperCase()) : undefined) ?? byCode.get('US'),
   };
@@ -68,7 +68,7 @@ function resolveCountry(row: Row, lookups: Lookups): Country {
   const code = String(row.country_code ?? '').trim();
   const name = String(row.country ?? '').trim();
   const country = (code ? lookups.byCode.get(code.toUpperCase()) : undefined)
-    ?? (name ? lookups.byName.get(name.toLowerCase()) : undefined)
+    ?? (name ? lookups.findCountry(name) : undefined)
     ?? (!code && !name ? lookups.fallbackCountry : undefined);
   return country ?? fail('unknownCountry', `Unknown country: ${code || name}`, { value: code || name });
 }

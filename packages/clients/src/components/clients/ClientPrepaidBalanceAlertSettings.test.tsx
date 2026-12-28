@@ -68,7 +68,7 @@ describe('ClientPrepaidBalanceAlertSettings', () => {
   it('initializes the credit currency from the client default when no policy exists', async () => {
     render(<ClientPrepaidBalanceAlertSettings clientId="c1" defaultCurrencyCode="EUR" />);
     await waitFor(() => expect(getSettingsMock).toHaveBeenCalledWith('c1'));
-    expect(screen.getByText('Prepaid Balance Alerts')).toBeDefined();
+    expect(screen.getByText('Prepaid balance alerts')).toBeDefined();
     // Credit and bucket controls start off; client opt-in is disabled.
     // findBy*: the mock having been called does not mean its resolved value
     // has committed to the DOM yet, so sync getBy* races on slow runners.

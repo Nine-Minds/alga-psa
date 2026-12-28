@@ -12,13 +12,13 @@ describe('ClientContractsTab upcoming renewals widget', () => {
     expect(source).toContain('data-testid="client-contracts-upcoming-renewals-tabs"');
     expect(source).toContain('data-testid="client-contracts-tab-trigger"');
     expect(source).toContain('data-testid="upcoming-renewals-tab-trigger"');
-    expect(source).toContain("defaultValue: 'Upcoming Renewals ({{count}})',");
+    expect(source).toContain("defaultValue: 'Upcoming renewals ({{count}})',");
     expect(source).toContain('count: totalUpcomingRenewals,');
   });
 
   it('renders an Upcoming Renewals summary widget in the upcoming renewals tab', () => {
     expect(source).toContain("data-testid=\"upcoming-renewals-widget\"");
-    expect(source).toContain('Upcoming Renewals');
+    expect(source).toContain('Upcoming renewals');
     expect(source).toContain('Contracts with renewal decisions due within the selected window.');
     expect(source).toContain("import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';");
     expect(source).toContain('const renewalBucketOptions: SelectOption[] = [');

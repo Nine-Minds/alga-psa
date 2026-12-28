@@ -320,7 +320,7 @@
         "technician": "Técnico",
         "engineer": "ingeniero",
         "consultant": "Consultor",
-        "project_manager": "Gerente de Proyecto",
+        "project_manager": "Gerente de proyecto",
         "admin": "Administrador"
       },
       "actions": {

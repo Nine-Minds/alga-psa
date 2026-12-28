@@ -57,7 +57,7 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: (...args: any[]) => unknown) =>
     (...args: any[]) =>
-      fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      fn({ user_id: 'user-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
@@ -148,7 +148,7 @@ describe('sibling service catalog readers: authorization and cost masking', () =
     expect(service.service_name).toBe('Router');
     expect(service.cost).toBeNull();
     expect(service.cost_currency).toBeNull();
-    expect(hasPermission).toHaveBeenCalledWith(expect.anything(), 'service', 'update');
+    expect(hasPermission).toHaveBeenCalledWith(expect.anything(), 'service', 'update', undefined);
   });
 
   it.each(readers)('%s returns real cost and cost_currency with service:update', async (_name, read) => {

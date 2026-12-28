@@ -104,7 +104,7 @@ export function ServiceUsageConfigForm({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                     <Label htmlFor={`usage-contract-line-base-rate-${serviceId}`} className="inline-flex items-center">
-                        {t('forms.usageConfig.labels.defaultRatePerUnit', { defaultValue: 'Default Rate per Unit' })} { !isTiered && <span className="text-destructive">*</span>}
+                        {t('forms.usageConfig.labels.defaultRatePerUnit', { defaultValue: 'Default rate per unit' })} { !isTiered && <span className="text-destructive">*</span>}
                         <Tooltip content={t('forms.usageConfig.tooltips.defaultRatePerUnit', {
                             defaultValue: 'Rate per unit (used if tiered pricing is off).',
                         })}>
@@ -143,7 +143,7 @@ export function ServiceUsageConfigForm({
                 </div>
                 <div>
                     <Label htmlFor={`usage-contract-line-unit-of-measure-${serviceId}`} className="inline-flex items-center">
-                        {t('forms.usageConfig.labels.unitOfMeasure', { defaultValue: 'Unit of Measure' })} <span className="text-destructive">*</span>
+                        {t('forms.usageConfig.labels.unitOfMeasure', { defaultValue: 'Unit of measure' })} <span className="text-destructive">*</span>
                         <Tooltip content={t('forms.usageConfig.tooltips.unitOfMeasure', {
                             defaultValue: 'e.g., GB, User, Device.',
                         })}>
@@ -166,7 +166,7 @@ export function ServiceUsageConfigForm({
                 </div>
                 <div>
                     <Label htmlFor={`minimum-usage-${serviceId}`} className="inline-flex items-center">
-                        {t('forms.usageConfig.labels.minimumUsage', { defaultValue: 'Minimum Usage' })}
+                        {t('forms.usageConfig.labels.minimumUsage', { defaultValue: 'Minimum usage' })}
                         <Tooltip content={t('forms.usageConfig.tooltips.minimumUsage', {
                             defaultValue: 'Minimum billable units per period.',
                         })}>
@@ -202,7 +202,7 @@ export function ServiceUsageConfigForm({
                     />
                     <Label htmlFor={`enable-tiered-pricing-${serviceId}`} className="cursor-pointer">
                         {t('forms.usageConfig.labels.enableTieredPricing', {
-                            defaultValue: 'Enable Tiered Pricing for {{serviceName}}',
+                            defaultValue: 'Enable tiered pricing for {{serviceName}}',
                             serviceName,
                         })}
                     </Label>

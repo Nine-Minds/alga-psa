@@ -75,7 +75,7 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
   });
   const columns: ColumnDefinition<Mapping>[] = [
     {
-      title: t('integrations.rmm.xcitium.companyColumn', { defaultValue: 'Xcitium Company' }),
+      title: t('integrations.rmm.xcitium.companyColumn', { defaultValue: 'Xcitium company' }),
       dataIndex: 'external_organization_name',
       render: (_value, mapping) => <div className="min-w-0">
         <div className="text-sm font-medium">{mapping.external_organization_name || mapping.external_organization_id}</div>
@@ -83,7 +83,7 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
       </div>,
     },
     {
-      title: t('integrations.rmm.xcitium.clientColumn', { defaultValue: 'Alga Client' }),
+      title: t('integrations.rmm.xcitium.clientColumn', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id', sortable: false,
       render: (_value, mapping) => <ClientPicker id={`xcitium-client-${mapping.mapping_id}`} searchClients={searchClientsForPicker}
         selectedClientId={mapping.client_id} disabled={busy} fitContent triggerVariant="outline" triggerSize="sm" className="min-w-[220px]"
@@ -95,7 +95,7 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
         }} />,
     },
     {
-      title: t('integrations.rmm.xcitium.ownerColumn', { defaultValue: 'Match Owner to Contact' }),
+      title: t('integrations.rmm.xcitium.ownerColumn', { defaultValue: 'Match owner to contact' }),
       dataIndex: 'contact_assignment_mode', sortable: false,
       render: (_value, mapping) => <Switch id={`xcitium-owner-${mapping.mapping_id}`}
         checked={mapping.contact_assignment_mode === 'auto'} disabled={busy || !mapping.client_id}
@@ -103,7 +103,7 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
         aria-label={t('integrations.rmm.xcitium.ownerForCompany', { defaultValue: 'Match owners to contacts for {{company}}', company: mapping.external_organization_name })} />,
     },
     {
-      title: t('integrations.rmm.xcitium.lastImport', { defaultValue: 'Last Import' }),
+      title: t('integrations.rmm.xcitium.lastImport', { defaultValue: 'Last import' }),
       dataIndex: 'last_synced_at',
       render: value => value ? new Date(String(value)).toLocaleString() : t('integrations.rmm.xcitium.never', { defaultValue: 'Never' }),
     },
@@ -173,13 +173,13 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
         <div className="rounded-md border bg-background p-4 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
-              <h3 className="text-sm font-medium">{t('integrations.rmm.xcitium.companies', { defaultValue: 'Company Mapping' })}</h3>
+              <h3 className="text-sm font-medium">{t('integrations.rmm.xcitium.companies', { defaultValue: 'Company mapping' })}</h3>
               <p className="text-xs text-muted-foreground">{t('integrations.rmm.xcitium.mappingDescription', { defaultValue: 'Map each Xcitium company to an existing or new Alga client, then select devices to import.' })}</p>
             </div>
             <Button id="xcitium-discover" type="button" variant="outline" size="sm" disabled={!canReadApi} onClick={() => void perform(syncXcitiumCompanies,
               data => t('integrations.rmm.xcitium.discovered', { defaultValue: '{{count}} companies discovered. Map a client before importing devices.', defaultValue_one: '{{count}} company discovered. Map a client before importing devices.', count: data.companies }))}>
               <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />
-              {t('integrations.rmm.xcitium.discover', { defaultValue: 'Sync Companies' })}
+              {t('integrations.rmm.xcitium.discover', { defaultValue: 'Sync companies' })}
             </Button>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -195,7 +195,7 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
               ]} />
           </div>
           {!settings ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.loading', { defaultValue: 'Loading companies…' })}</p>
-            : mappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.emptyCompanies', { defaultValue: 'No companies found. Click Sync Companies to load them from Xcitium.' })}</p>
+            : mappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.emptyCompanies', { defaultValue: 'No companies found. Click Sync companies to load them from Xcitium.' })}</p>
             : filteredMappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.noMatches', { defaultValue: 'No companies match your search or filter.' })}</p>
             : <DataTable id="xcitium-company-mappings" data={filteredMappings} columns={columns} pagination pageSize={10} currentPage={page} onPageChange={setPage} />}
           <p className="text-xs text-muted-foreground">{t('integrations.rmm.xcitium.ownerHelp', { defaultValue: 'Match the Xcitium enrollment owner’s email to an existing Alga contact. This is not the Windows logged-in user. Leave off if owners are admin accounts; manual assignments are preserved.' })}</p>
@@ -205,7 +205,7 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
     </Card>
     {settings?.hasToken && settings.isActive && <RmmDeviceSyncSettings provider="xcitium" onSaved={() => void load()} />}
     {settings?.hasToken && settings.isActive && settings.integrationId && <>
-      <Alert><AlertDescription>{t('integrations.rmm.xcitium.monitorAlertsHelp', { defaultValue: 'Monitor alerts: turn on Alert Polling below to check the Xcitium monitors of imported devices. A triggered monitor becomes an alert, your alert rules decide whether it opens a ticket, and the alert resolves when Xcitium reports the monitor has recovered. Each check makes one request to Xcitium per imported device. Antivirus and EDR detections are not included.' })}</AlertDescription></Alert>
+      <Alert><AlertDescription>{t('integrations.rmm.xcitium.monitorAlertsHelp', { defaultValue: 'Monitor alerts: turn on Alert polling below to check the Xcitium monitors of imported devices. A triggered monitor becomes an alert, your alert rules decide whether it opens a ticket, and the alert resolves when Xcitium reports the monitor has recovered. Each check makes one request to Xcitium per imported device. Antivirus and EDR detections are not included.' })}</AlertDescription></Alert>
       <RmmAlertAutomationSettings integrationId={settings.integrationId} provider="xcitium" />
     </>}
     {importMapping && <XcitiumDeviceBrowser key={importMapping.mapping_id} mapping={importMapping}

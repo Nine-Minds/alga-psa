@@ -7,6 +7,7 @@ import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 import { useTranslation } from '../lib/i18n/client';
+import { cn } from '../lib/utils';
 
 interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'onChange'> {
   /** Unique identifier for UI reflection system */
@@ -91,11 +92,11 @@ export function SearchInput({
   const hasValue = value !== undefined && value !== null && value !== '';
 
   return (
-    <div className={`relative p-0.5 ${containerClassName ?? ''}`}>
+    <div className={cn('relative p-0.5', containerClassName)}>
       <input
         {...textProps}
         type="text"
-        className={`border border-border focus:border-transparent focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-8 py-2 outline-none bg-white dark:bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] placeholder:text-[rgb(var(--color-text-400))] ${className ?? ''}`}
+        className={`border border-border focus:border-transparent focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] rounded-md h-control pl-10 pr-8 outline-none bg-white dark:bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] placeholder:text-[rgb(var(--color-text-400))] ${className ?? ''}`}
         value={value}
         onChange={handleChange}
         ref={ref}

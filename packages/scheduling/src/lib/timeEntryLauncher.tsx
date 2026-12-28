@@ -194,7 +194,7 @@ export async function launchTimeEntryForWorkItem({ openDrawer, closeDrawer, cont
       launchBlockedToast(
         launchMessage(
           'noPeriods',
-          'No time periods are set up yet, so time can’t be entered. Ask an administrator to create time periods under Settings → Time Entry.',
+          'No time periods are set up yet, so time can’t be entered. Ask an administrator to create time periods under Settings → Time entry.',
         ),
       );
       return;

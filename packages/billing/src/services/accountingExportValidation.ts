@@ -654,7 +654,7 @@ export class AccountingExportValidation {
             batch_id: batchId,
             line_id: line.line_id,
             code: 'invalid_tax_mapping',
-            message: `Tax region ${charge.tax_region} is mapped to QuickBooks tax code "${mappedName}", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax Codes.`,
+            message: `Tax region ${charge.tax_region} is mapped to QuickBooks tax code "${mappedName}", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax codes.`,
             metadata: mergeErrorMetadata(line, {
               tax_region: charge.tax_region,
               external_entity_id: resolvedTaxMapping.external_entity_id,

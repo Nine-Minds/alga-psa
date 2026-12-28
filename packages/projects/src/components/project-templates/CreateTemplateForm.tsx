@@ -71,12 +71,12 @@ export default function CreateTemplateForm({ projects, categories }: CreateTempl
 
   return (
     <div className="p-6 max-w-2xl mx-auto">
-      <PageHeader className="mb-6" title={t('templates.create.title', 'Create Template from Project')} />
+      <PageHeader className="mb-6" title={t('templates.create.title', 'Create template from project')} />
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
           <label className="block text-sm font-medium mb-2">
-            {t('templates.create.sourceProjectLabel', 'Source Project *')}
+            {t('templates.create.sourceProjectLabel', 'Source project *')}
           </label>
           <CustomSelect
             id="source-project"
@@ -92,7 +92,7 @@ export default function CreateTemplateForm({ projects, categories }: CreateTempl
 
         <div>
           <label className="block text-sm font-medium mb-2">
-            {t('templates.create.templateNameLabel', 'Template Name *')}
+            {t('templates.create.templateNameLabel', 'Template name *')}
           </label>
           <Input
             id="template-name"
@@ -123,7 +123,7 @@ export default function CreateTemplateForm({ projects, categories }: CreateTempl
             id="template-category"
             value={formData.category}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, category: e.target.value })}
-            placeholder={t('templates.create.categoryPlaceholder', 'e.g., Software Development, Network Setup')}
+            placeholder={t('templates.create.categoryPlaceholder', 'e.g., Software development, Network setup')}
             list="category-suggestions"
           />
           <datalist id="category-suggestions">
@@ -141,7 +141,7 @@ export default function CreateTemplateForm({ projects, categories }: CreateTempl
           >
             {loading
               ? t('templates.create.creating', 'Creating...')
-              : t('templates.create.create', 'Create Template')}
+              : t('templates.create.create', 'Create template')}
           </Button>
           <Button
             id="cancel-create-template"

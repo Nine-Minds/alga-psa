@@ -8,7 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.userActivities.title', { defaultValue: 'User Activities' }),
+    title: t('msp.userActivities.title', { defaultValue: 'User activities' }),
   };
 }
 

@@ -164,7 +164,7 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
     <div id={`${idPrefix}-panel`} className="mt-3 space-y-3 rounded-md border border-[rgb(var(--color-border-200))] bg-card p-3">
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-sm font-semibold">
-          {t('prepaidBlock.heading', { defaultValue: 'Prepaid Block' })}
+          {t('prepaidBlock.heading', { defaultValue: 'Prepaid block' })}
         </h4>
         {!isReadOnly && !editing && config && (
           <div className="flex gap-2">

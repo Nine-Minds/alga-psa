@@ -61,6 +61,7 @@ describe('Invoicing locale smoke', () => {
       'recordPayment',
       'invoicePayments',
       'draftInvoicePayments',
+      'algapay',
     ]);
   });
 

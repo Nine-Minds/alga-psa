@@ -1,0 +1,138 @@
+'use server';
+
+import { withAuth } from '@alga-psa/auth';
+import { getConnection } from '@alga-psa/db';
+import {
+  acknowledgeConversationMessages, countOpenEmailConversations, getConversationKind, INTERNAL_CONVERSATION_KIND,
+  isConversationError, isTicketConversationsOpen, listConversationAttention, listConversations, publishConversationMessage,
+  resolveConversationAccess, setConversationFollowing, setConversationStatus,
+  type Conversation, type ConversationAttention, type ConversationAudience, type ConversationErrorCode,
+  type ConversationMessagePublication, type ConversationStatus, type PostConversationMessageInput,
+  type ReplyToConversationMessageInput,
+} from '@alga-psa/conversations/server';
+import { hasLiveTicketSeatArrangement } from '../lib/conversations/seatEligibility';
+import {
+  createInternalTicketConversation, readTicketConversation, ticketConversationOwner,
+  type CreateTicketConversationInput, type TicketConversationDetail,
+} from '../lib/conversations/ticketConversations';
+
+export type {
+  CreateTicketConversationInput, TicketConversationDetail, TicketConversationMessage,
+} from '../lib/conversations/ticketConversations';
+
+export type CreateTicketConversationResult =
+  | { ok: true; conversation: Conversation }
+  | { ok: false; code: ConversationErrorCode };
+
+export type TicketConversationPublicationResult =
+  | { ok: true; publication: ConversationMessagePublication }
+  | { ok: false; code: ConversationErrorCode };
+
+async function publishTicketConversationMessage(
+  tenant: string, userId: string, ticketId: string, conversationId: string,
+  input: PostConversationMessageInput, parentCommentId: string | null,
+): Promise<TicketConversationPublicationResult> {
+  try {
+    const db = await getConnection(tenant);
+    const publication = await publishConversationMessage(
+      db, { tenant, userId }, ticketConversationOwner(tenant, ticketId), conversationId, input, parentCommentId,
+    );
+    return { ok: true, publication };
+  } catch (error) {
+    if (isConversationError(error)) return { ok: false, code: error.code };
+    throw error;
+  }
+}
+
+export const postTicketConversationMessage = withAuth(async (
+  user, { tenant }, ticketId: string, conversationId: string, input: PostConversationMessageInput,
+): Promise<TicketConversationPublicationResult> =>
+  publishTicketConversationMessage(tenant, user.user_id, ticketId, conversationId, input, null));
+
+export const replyToTicketConversationMessage = withAuth(async (
+  user, { tenant }, ticketId: string, conversationId: string, input: ReplyToConversationMessageInput,
+): Promise<TicketConversationPublicationResult> =>
+  publishTicketConversationMessage(tenant, user.user_id, ticketId, conversationId, input, input?.parentCommentId ?? ''));
+
+export const getTicketConversationCreationAudiences = withAuth(async (
+  user, { tenant }, ticketId: string,
+): Promise<ConversationAudience[]> => {
+  if (!await isTicketConversationsOpen(tenant, 'start')) return [];
+  const db = await getConnection(tenant);
+  const owner = ticketConversationOwner(tenant, ticketId);
+  const access = await resolveConversationAccess(owner, { tenant, userId: user.user_id }, { db });
+  if (access.status !== 'allowed' || !access.canWrite) return [];
+
+  const kind = getConversationKind(INTERNAL_CONVERSATION_KIND.kind);
+  const audiences = access.audiences.filter((audience) => kind?.audiences.includes(audience));
+  if (audiences.includes('shared_it') && !await hasLiveTicketSeatArrangement(db, owner, access.ownerClientId)) {
+    return audiences.filter((audience) => audience !== 'shared_it');
+  }
+  return audiences;
+});
+
+export const createTicketConversation = withAuth(async (
+  user, { tenant }, ticketId: string, input: CreateTicketConversationInput,
+): Promise<CreateTicketConversationResult> => {
+  const owner = ticketConversationOwner(tenant, ticketId);
+  const actor = { tenant, userId: user.user_id };
+  try {
+    const db = await getConnection(tenant);
+    const conversation = await createInternalTicketConversation(db, actor, owner, input);
+    return { ok: true, conversation };
+  } catch (error) {
+    if (isConversationError(error)) return { ok: false, code: error.code };
+    throw error;
+  }
+});
+
+export const listTicketConversations = withAuth(async (user, { tenant }, ticketId: string): Promise<Conversation[]> => {
+  return listConversations(await getConnection(tenant), { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId));
+});
+
+export const getTicketConversation = withAuth(async (
+  user, { tenant }, ticketId: string, conversationId: string,
+): Promise<TicketConversationDetail | null> => {
+  const db = await getConnection(tenant);
+  return readTicketConversation(db, { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId), conversationId);
+});
+
+export type TicketConversationAttentionResult = { ok: true } | { ok: false; code: ConversationErrorCode };
+
+async function attentionResult(write: () => Promise<unknown>): Promise<TicketConversationAttentionResult> {
+  try {
+    await write();
+    return { ok: true };
+  } catch (error) {
+    if (isConversationError(error)) return { ok: false, code: error.code };
+    throw error;
+  }
+}
+
+export const getTicketConversationAttention = withAuth(async (
+  user, { tenant }, ticketId: string,
+): Promise<ConversationAttention[]> =>
+  listConversationAttention(await getConnection(tenant), { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId)));
+
+export const acknowledgeTicketConversationMessages = withAuth(async (
+  user, { tenant }, ticketId: string, conversationId: string, commentIds: string[],
+): Promise<TicketConversationAttentionResult> =>
+  attentionResult(async () => acknowledgeConversationMessages(await getConnection(tenant),
+    { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId), conversationId, commentIds)));
+
+export const setTicketConversationFollowing = withAuth(async (
+  user, { tenant }, ticketId: string, conversationId: string, following: boolean,
+): Promise<TicketConversationAttentionResult> =>
+  attentionResult(async () => setConversationFollowing(await getConnection(tenant),
+    { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId), conversationId, following)));
+
+export const setTicketConversationStatus = withAuth(async (
+  user, { tenant }, ticketId: string, conversationId: string, status: ConversationStatus,
+): Promise<TicketConversationAttentionResult> =>
+  attentionResult(async () => setConversationStatus(await getConnection(tenant),
+    { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId), conversationId, status)));
+
+export const countOpenTicketEmailConversations = withAuth(async (
+  user, { tenant }, ticketId: string,
+): Promise<number> =>
+  countOpenEmailConversations(await getConnection(tenant), { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId)));

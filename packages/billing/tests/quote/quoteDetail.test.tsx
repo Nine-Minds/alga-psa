@@ -175,6 +175,7 @@ describe('QuoteDetail accepted optional item review state', () => {
         {
           quote_item_id: 'item-selected',
           description: 'Optional security bundle',
+          phase: 'Design',
           quantity: 1,
           unit_price: 5000,
           total_price: 5000,
@@ -233,13 +234,17 @@ describe('QuoteDetail accepted optional item review state', () => {
 
     await waitFor(() => expect(getQuoteMock).toHaveBeenCalledWith('quote-accepted-1'));
 
-    expect(await screen.findByText('Client Configuration Submitted')).toBeTruthy();
+    expect(await screen.findByText('Client configuration submitted')).toBeTruthy();
     expect(screen.getByText('Review the optional line items below before converting this quote. Selected items are marked as included, and declined items are highlighted for follow-up.')).toBeTruthy();
     expect(screen.getByText('Client selected this optional item')).toBeTruthy();
     expect(screen.getByText('Client declined this optional item')).toBeTruthy();
     expect(screen.getByText('Optional security bundle')).toBeTruthy();
+    expect(screen.getByText(/ • Phase: Design • Optional$/)).toBeTruthy();
     expect(screen.getByText('Optional onboarding workshop')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Revise' })).toBeTruthy();
+    // Stored codes are shown through their labels.
+    expect(screen.getAllByText('Fixed')).toHaveLength(3);
+    expect(screen.getByText(/ • Recurring \(Monthly\)$/)).toBeTruthy();
   });
 
   it.each(['rejected', 'expired', 'cancelled'] as const)(
@@ -299,8 +304,8 @@ describe('QuoteDetail accepted optional item review state', () => {
 
     await waitFor(() => expect(getQuoteMock).toHaveBeenCalledWith('quote-converted-1'));
 
-    expect(await screen.findByText('Open Converted Contract')).toBeTruthy();
-    expect(screen.getByText('Open Converted Invoice')).toBeTruthy();
+    expect(await screen.findByText('Open converted contract')).toBeTruthy();
+    expect(screen.getByText('Open converted invoice')).toBeTruthy();
   });
 
   it('conversion dialog offers only the actions the preview allows, with sales order as the default path', async () => {
@@ -321,14 +326,14 @@ describe('QuoteDetail accepted optional item review state', () => {
     (await screen.findByText('Convert to…')).click();
     await waitFor(() => expect(getQuoteConversionPreviewMock).toHaveBeenCalled());
 
-    expect(await screen.findByText('Create Sales Order')).toBeTruthy();
-    expect(screen.getByText('Create Draft Contract')).toBeTruthy();
+    expect(await screen.findByText('Create sales order')).toBeTruthy();
+    expect(screen.getByText('Create draft contract')).toBeTruthy();
     // Invoice competes with the sales-order path for the same product lines,
     // so it renders as the secondary (outline) action.
-    const invoiceButton = screen.getByText('Create Draft Invoice').closest('button');
+    const invoiceButton = screen.getByText('Create draft invoice').closest('button');
     expect(invoiceButton?.getAttribute('variant')).toBe('outline');
     // "Create Both Records" is gone: it created two records without saying which.
-    expect(screen.queryByText('Create Both Records')).toBeNull();
+    expect(screen.queryByText('Create both records')).toBeNull();
   });
 
   it('conversion dialog hides Create Sales Order once a sales order exists', async () => {
@@ -349,10 +354,10 @@ describe('QuoteDetail accepted optional item review state', () => {
     (await screen.findByText('Convert to…')).click();
     await waitFor(() => expect(getQuoteConversionPreviewMock).toHaveBeenCalled());
 
-    expect(await screen.findByText('On Sales Order SO00001')).toBeTruthy();
-    expect(screen.queryByText('Create Sales Order')).toBeNull();
-    expect(screen.queryByText('Create Draft Invoice')).toBeNull();
-    expect(screen.getByText('Create Draft Contract')).toBeTruthy();
+    expect(await screen.findByText('On sales order SO00001')).toBeTruthy();
+    expect(screen.queryByText('Create sales order')).toBeNull();
+    expect(screen.queryByText('Create draft invoice')).toBeNull();
+    expect(screen.getByText('Create draft contract')).toBeTruthy();
   });
 
   it('T010: quote detail formats minor-unit summary amounts at one-hundredth magnitude', async () => {
@@ -453,7 +458,7 @@ describe('QuoteDetail approval + mark-accepted workflow', () => {
     requestQuoteApprovalChangesMock.mockResolvedValue({ ...buildQuote('draft') });
     await renderDetail('pending_approval', { approvalRequired: true, currentUserIsSoleApprover: false });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Request Changes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Request changes' }));
     const confirmButton = document.getElementById('quote-approval-confirm') as HTMLButtonElement;
     expect(confirmButton).toBeTruthy();
     expect(confirmButton.disabled).toBe(true);
@@ -470,7 +475,7 @@ describe('QuoteDetail approval + mark-accepted workflow', () => {
     requestQuoteApprovalChangesMock.mockResolvedValue({ permissionError: 'Permission denied: Cannot approve quotes' });
     await renderDetail('pending_approval', { approvalRequired: true, currentUserIsSoleApprover: false });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Request Changes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Request changes' }));
     fireEvent.change(await screen.findByPlaceholderText('Describe the changes needed...'), { target: { value: 'x' } });
     fireEvent.click(document.getElementById('quote-approval-confirm') as HTMLButtonElement);
 

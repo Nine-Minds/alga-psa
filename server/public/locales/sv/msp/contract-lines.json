@@ -696,7 +696,10 @@
         "defaultConfigType": "Förvald",
         "standard": "Standard",
         "custom": "Anpassad",
-        "unreviewed": "Ej granskad"
+        "unreviewed": "Ej granskad",
+        "fixed": "Fast",
+        "hourly": "Per timme",
+        "usage": "Förbrukning"
       },
       "billingMethod": {
         "fixed": "Fast pris",

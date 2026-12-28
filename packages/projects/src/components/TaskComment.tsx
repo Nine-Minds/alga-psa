@@ -312,7 +312,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
               {...withDataAutomationId({ id: `${commentId}-content` })}
               className="mt-1 text-sm text-gray-500 opacity-70"
             >
-              [deleted]
+              {taskT('comments.deletedPlaceholder', '[deleted]')}
             </div>
           ) : isEditing ? (
             <div className="mt-2">
@@ -374,7 +374,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
           await handleDelete();
           setIsDeleteDialogOpen(false);
         }}
-        title={t('common.deleteComment', 'Delete Comment')}
+        title={t('common.deleteComment', 'Delete comment')}
         message={t('common.deleteCommentConfirmation', 'Are you sure you want to delete this comment? This action cannot be undone.')}
         confirmLabel={t('common.delete', 'Delete')}
         cancelLabel={t('common.cancel', 'Cancel')}

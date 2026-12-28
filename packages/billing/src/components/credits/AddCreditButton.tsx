@@ -98,13 +98,13 @@ export default function AddCreditButton() {
         variant="default"
         onClick={() => setIsAddCreditModalOpen(true)}
       >
-        {t('actions.addCredit', { defaultValue: 'Add Credit' })}
+        {t('actions.addCredit', { defaultValue: 'Add credit' })}
       </Button>
 
       <Dialog
         isOpen={isAddCreditModalOpen}
         onClose={handleClose}
-        title={t('actions.addCredit', { defaultValue: 'Add Credit' })}
+        title={t('actions.addCredit', { defaultValue: 'Add credit' })}
       >
         <DialogContent>
           <div className="py-4 space-y-4">
@@ -166,7 +166,7 @@ export default function AddCreditButton() {
               <div className="mt-1">
                 <DatePicker
                   id="add-credit-expiration-date"
-                  label={t('addCredit.fields.expirationDate', { defaultValue: 'Expiration Date (optional)' })}
+                  label={t('addCredit.fields.expirationDate', { defaultValue: 'Expiration date (optional)' })}
                   placeholder={t('addCredit.placeholders.expirationDate', { defaultValue: 'Select expiration date' })}
                   clearable
                   value={expirationDate}
@@ -198,7 +198,7 @@ export default function AddCreditButton() {
           >
             {isSubmitting
               ? t('addCredit.submitting', { defaultValue: 'Adding...' })
-              : t('actions.addCredit', { defaultValue: 'Add Credit' })}
+              : t('actions.addCredit', { defaultValue: 'Add credit' })}
           </Button>
         </DialogFooter>
       </Dialog>

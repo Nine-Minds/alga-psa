@@ -214,7 +214,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="google-gmail-client-id">{t('integrations.google.settings.oauth.gmailClientId', { defaultValue: 'Google OAuth Client ID for staff sign-in and Gmail' })}</Label>
+                    <Label htmlFor="google-gmail-client-id">{t('integrations.google.settings.oauth.gmailClientId', { defaultValue: 'Google OAuth client ID for staff sign-in and Gmail' })}</Label>
                     <Input
                       id="google-gmail-client-id"
                       name="google-oauth-client-id"
@@ -231,7 +231,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="google-gmail-client-secret">{t('integrations.google.settings.oauth.gmailClientSecret', { defaultValue: 'Google OAuth Client Secret for staff sign-in and Gmail' })}</Label>
+                    <Label htmlFor="google-gmail-client-secret">{t('integrations.google.settings.oauth.gmailClientSecret', { defaultValue: 'Google OAuth client secret for staff sign-in and Gmail' })}</Label>
                     <Input
                       id="google-gmail-client-secret"
                       name="google-oauth-client-secret"
@@ -248,7 +248,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                   {!useSameForCalendar && (
                     <>
                       <div className="space-y-2">
-                        <Label htmlFor="google-calendar-client-id">{t('integrations.google.settings.oauth.calendarClientId', { defaultValue: 'Calendar OAuth Client ID' })}</Label>
+                        <Label htmlFor="google-calendar-client-id">{t('integrations.google.settings.oauth.calendarClientId', { defaultValue: 'Calendar OAuth client ID' })}</Label>
                         <Input
                           id="google-calendar-client-id"
                           name="google-calendar-oauth-client-id"
@@ -262,7 +262,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="google-calendar-client-secret">{t('integrations.google.settings.oauth.calendarClientSecret', { defaultValue: 'Calendar OAuth Client Secret' })}</Label>
+                        <Label htmlFor="google-calendar-client-secret">{t('integrations.google.settings.oauth.calendarClientSecret', { defaultValue: 'Calendar OAuth client secret' })}</Label>
                         <Input
                           id="google-calendar-client-secret"
                           name="google-calendar-oauth-client-secret"
