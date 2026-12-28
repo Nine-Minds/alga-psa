@@ -83,7 +83,13 @@ export async function setClientContactsInactiveAs(
   });
   const db = tenantDb(trx, tenant);
   const contacts = db.table('contacts').where({ client_id: clientId }).orderBy('contact_name_id');
-  if (!command.includeAlreadyInactive) contacts.where({ is_inactive: !inactive });
+  if (!command.includeAlreadyInactive) {
+    if (inactive) {
+      contacts.where((active) => active.where({ is_inactive: false }).orWhereNull('is_inactive'));
+    } else {
+      contacts.where({ is_inactive: true });
+    }
+  }
   const changed: string[] = [];
   const lockedIds: string[] = [];
   for (const { contact_name_id } of await contacts.select('contact_name_id')) {

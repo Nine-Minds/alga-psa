@@ -709,9 +709,11 @@ describe('T019: REST and MCP return only in-scope records', () => {
     const context = { tenant, userId: narrowed.userId, apiKeyId: narrowed.apiKeyId };
     const sql: Array<{ sql: string; bindings: unknown[] }> = [];
     const capture = (query: typeof sql[number]) => sql.push(query);
+    let contactQueryStart = 0;
     db.on('query', capture);
     try {
       const clients = await new ClientService().list({ page: 1, limit: 100 }, context);
+      contactQueryStart = sql.length;
       const contacts = await svc.list({ page: 1, limit: 100 }, context);
       const lists = sql.filter(({ sql }) => /from "(clients|contacts)" as "c"/.test(sql));
       expect(lists.filter(({ sql }) => /count\(/i.test(sql))).toHaveLength(2);
@@ -745,10 +747,31 @@ describe('T019: REST and MCP return only in-scope records', () => {
       expect(query.sql).toMatch(/"client_id" in \(/);
       expect(query.bindings).toContain(ids.A.client);
     }
-    const hydration = sql.filter(({ sql }) => !/from "contacts" as "c"/.test(sql) && /from "(contact_phone_numbers|contact_locations|contact_additional_email_addresses|tag_mappings|document_associations)"/.test(sql));
-    expect(hydration.length).toBeGreaterThan(0);
-    for (const query of hydration) {
-      for (const id of ids.B.contacts) expect(query.bindings).not.toContain(id);
+    const authorizedIds = new Set(await clientAIds('contacts', 'contact_name_id'));
+    const hydrationColumns = {
+      contact_phone_numbers: 'contact_name_id',
+      contact_locations: 'contact_name_id',
+      contact_additional_email_addresses: 'contact_name_id',
+      tag_mappings: 'tagged_id',
+      document_associations: 'entity_id',
+    };
+    for (const [table, column] of Object.entries(hydrationColumns)) {
+      const queries = sql.slice(contactQueryStart).filter(({ sql }) =>
+        !/from "contacts" as "c"/.test(sql) && sql.includes(`from "${table}"`),
+      );
+      expect(queries.length, `T027 must capture ${table} hydration`).toBeGreaterThan(0);
+      const idPredicate = new RegExp(
+        String.raw`\b(?:where|and)\s+(?:"\w+"\.)?"${column}"\s+(?:in\s*\((\$\d+(?:\s*,\s*\$\d+)*)\)|=\s*(\$\d+))`,
+        'i',
+      );
+      for (const query of queries) {
+        const match = query.sql.match(idPredicate);
+        expect(match, `T027 ${table} hydration must filter by ${column}`).not.toBeNull();
+        for (const placeholder of (match![1] ?? match![2]).matchAll(/\$(\d+)/g)) {
+          expect(authorizedIds, `T027 ${table} hydration bound an unauthorized ID`)
+            .toContain(query.bindings[Number(placeholder[1]) - 1]);
+        }
+      }
     }
   });
 

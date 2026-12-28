@@ -552,6 +552,38 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       }
     });
 
+    it.each([
+      ['deactivateClientContacts', deactivateClientContacts, false],
+      ['markClientInactiveWithContacts', markClientInactiveWithContacts, true],
+    ] as const)('T013 %s deactivates contacts with a NULL lifecycle flag', async (_name, deactivate, archivesClient) => {
+      asUser(restrictedId);
+      const contactId = uuidv4();
+      await insertClient(tenant, lifecycleClient, 'Disposable lifecycle client');
+      await insertContact(tenant, contactId, 'Legacy active contact', lifecycleClient, `${contactId}@example.test`);
+      const contact = () => db('contacts').where({ tenant, contact_name_id: contactId });
+      await contact().update({ is_inactive: null });
+      const userId = await createUser(db, tenant, { user_type: 'client', contact_id: contactId, is_inactive: false });
+      const portalUser = () => db('users').where({ tenant, user_id: userId });
+      try {
+        expect(await reactivateClientContacts(lifecycleClient)).toMatchObject({ success: true, contactsReactivated: 0 });
+        await expect(contact().first()).resolves.toMatchObject({ is_inactive: null });
+
+        expect(await deactivate(lifecycleClient)).toMatchObject({ success: true, contactsDeactivated: 1 });
+        await expect(contact().first()).resolves.toMatchObject({ is_inactive: true });
+        await expect(portalUser().first()).resolves.toMatchObject({ is_inactive: true });
+        await expect(db('clients').where({ tenant, client_id: lifecycleClient }).first())
+          .resolves.toMatchObject({ is_inactive: archivesClient });
+
+        expect(await reactivateClientContacts(lifecycleClient)).toMatchObject({ success: true, contactsReactivated: 1 });
+        await expect(contact().first()).resolves.toMatchObject({ is_inactive: false });
+        await expect(portalUser().first()).resolves.toMatchObject({ is_inactive: false });
+      } finally {
+        await portalUser().del();
+        await contact().del();
+        await db('clients').where({ tenant, client_id: lifecycleClient }).del();
+      }
+    });
+
     it('T025 denies every location mutation outside scope and accepts the same operations in scope', async () => {
       asUser(restrictedId);
       const input = { location_name: 'Scope test location', address_line1: '1 Main St', city: 'Town',

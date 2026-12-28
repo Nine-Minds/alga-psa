@@ -112,7 +112,7 @@
   },
   {
     "id": "T013",
-    "description": "REST integration: PUT /api/v1/contacts/{id} with is_inactive=true sets all linked client users inactive in the same transaction, and a previously issued portal session / client-document file request for that user is rejected immediately; the web-action and bulk client-deactivation paths behave identically.",
+    "description": "REST integration: PUT /api/v1/contacts/{id} with is_inactive=true sets all linked client users inactive in the same transaction, and a previously issued portal session / client-document file request for that user is rejected immediately; the web-action and bulk client-deactivation paths behave identically. In PostgreSQL, both bulk entry points deactivate contacts with a NULL lifecycle flag and their linked portal users. Explicit reactivation selects only inactive contacts.",
     "implemented": true,
     "featureIds": [
       "F009",
@@ -246,7 +246,7 @@
   },
   {
     "id": "T027",
-    "description": "Mutation-style guard for the REST list seam: with SQL capture on ClientService.list and ContactService.list (and contact hydration, detail, search), assert the narrowing predicate from createClientScopeContext/subjectFromServiceContext is present on both the data query and the count query for a restricted principal, and absent only on the unscoped fast path. As the check that the guard bites, run it once with the narrowing stubbed to a no-op and confirm it fails (record the result in SCRATCHPAD.md). Closes the 'fails without the fix' requirement for F007/F008, which already pass on main.",
+    "description": "Mutation-style guard for the REST list seam: with SQL capture on ClientService.list and ContactService.list (and contact hydration, detail, search), assert the narrowing predicate from createClientScopeContext/subjectFromServiceContext is present on both the data query and the count query for a restricted principal, and absent only on the unscoped fast path. Assert that each contact hydration query has a contact ID predicate with only authorized ID bindings. Confirm that stubbing out root narrowing and removing a hydration predicate each fail the guard. Record both results in SCRATCHPAD.md. Closes the 'fails without the fix' requirement for F007/F008, which already pass on main.",
     "implemented": true,
     "featureIds": [
       "F007",
