@@ -165,7 +165,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "Crea voce ad hoc"
+      "createAdHocEntry": "Aggiungi voce ad hoc"
     },
     "placeholders": {
       "search": "Cerca elementi di lavoro...",

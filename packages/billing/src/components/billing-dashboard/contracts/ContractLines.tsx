@@ -26,10 +26,11 @@ const ContractItemMarketplacePanel = dynamic(
 );
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Plus, ChevronDown, ChevronUp, Trash2, Package, Edit, Check, X, Loader2, MapPin, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronUp, Trash2, Package, Edit, Check, X, Loader2, MapPin, RotateCcw } from 'lucide-react';
 import { IContract, IContractLineServiceRateTier } from '@alga-psa/types';
 import { UsageServiceConfigPanel } from '../service-configurations/UsageServiceConfigPanel';
 import { getNextContractServiceBoundary } from '@alga-psa/billing/actions/contractLineSemanticsActions';
@@ -1418,23 +1419,19 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                 className="w-[220px]"
               />
             )}
-            <Button
+            <CreateButton
               id="add-contract-line-from-preset-btn"
               variant="outline"
               onClick={() => setShowAddDialog(true)}
               disabled={isReadOnly}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('contractLines.actions.addFromPresets', { defaultValue: 'Add from presets' })}
-            </Button>
-            <Button
+              label={t('contractLines.actions.addFromPresets', { defaultValue: 'Add from presets' })}
+            />
+            <CreateButton
               id="create-custom-contract-line-btn"
               onClick={() => setShowCreateCustomDialog(true)}
               disabled={isReadOnly}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('contractLines.actions.createCustom', { defaultValue: 'Create custom' })}
-            </Button>
+              label={t('contractLines.actions.createCustom', { defaultValue: 'Add custom line' })}
+            />
           </div>
         </div>
 
@@ -2296,17 +2293,15 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                 })}
                               </h4>
                               {editingLineId === line.contract_line_id && !pricingOnly && (
-                                <Button
+                                <CreateButton
                                   id={`add-service-${line.contract_line_id}`}
                                   type="button"
                                   size="sm"
                                   variant="outline"
                                   onClick={() => setShowServiceSelectionDialog(true)}
                                   disabled={isSavingLine}
-                                >
-                                  <Plus className="mr-1 h-4 w-4" />
-                                  {t('createCustomLine.addItem', { defaultValue: 'Add item' })}
-                                </Button>
+                                  label={t('createCustomLine.addItem', { defaultValue: 'Add item' })}
+                                />
                               )}
                             </div>
                             {services.filter(s => s.configuration.configuration_type !== 'Bucket').length === 0 ? (

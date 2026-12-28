@@ -1201,7 +1201,7 @@
       "setDefault": "Establecer como predeterminado",
       "delete": "Eliminar",
       "openMenu": "Abrir menú",
-      "create": "Crear nuevo diseño"
+      "create": "Nuevo diseño"
     },
     "loading": "Cargando diseños de factura",
     "values": {
@@ -3460,10 +3460,10 @@
       "pipeline": {
         "title": "Secuencia de transformaciones",
         "description": "Las operaciones se ejecutan de arriba abajo.",
-        "addFilter": "+ Filtro",
-        "addSort": "+ Orden",
-        "addGroup": "+ Grupo",
-        "addAggregate": "+ Agregación",
+        "addFilter": "Agregar filtro",
+        "addSort": "Agregar orden",
+        "addGroup": "Agregar grupo",
+        "addAggregate": "Agregar agregación",
         "empty": "Agregue operaciones para crear la secuencia de transformaciones.",
         "moveUp": "Mover {{operation}} hacia arriba",
         "moveDown": "Mover {{operation}} hacia abajo",
@@ -3482,13 +3482,13 @@
         "sortKey": "Clave de orden {{index}}",
         "remove": "Quitar",
         "direction": "Dirección",
-        "addSortKey": "+ Clave de orden",
+        "addSortKey": "Agregar clave de orden",
         "groupField": "Campo de agrupación",
         "groupLabel": "Etiqueta (opcional)",
         "aggregation": "Agregación {{index}}",
         "outputId": "ID de salida",
         "operation": "Operación",
-        "addAggregation": "+ Agregación"
+        "addAggregation": "Agregar agregación"
       },
       "output": {
         "title": "Vista previa de salida",
@@ -3598,7 +3598,7 @@
       },
       "columns": {
         "title": "Columnas de la tabla",
-        "add": "+ Columna",
+        "add": "Agregar columna",
         "quickAdd": "Adición rápida:",
         "newColumnHeader": "Nueva columna",
         "empty": "No hay columnas definidas. Agregue al menos una columna.",
@@ -3612,13 +3612,13 @@
         "type": "Tipo",
         "width": "Ancho",
         "stackedLines": "Líneas apiladas",
-        "addLine": "+ Línea",
+        "addLine": "Agregar línea",
         "clearLines": "Línea única",
         "stackedLinesHint": "Cada línea no vacía se muestra en su propia fila. Cuando todas las líneas están vacías, se muestra la clave de vinculación de la columna indicada arriba.",
         "removeLine": "Quitar la línea {{index}}",
         "valueLabels": "Texto de los valores",
-        "addKnownValues": "+ Valores conocidos",
-        "addValueLabel": "+ Valor",
+        "addKnownValues": "Agregar valores conocidos",
+        "addValueLabel": "Agregar valor",
         "valueLabelsHint": "Elija las palabras que se imprimen para un valor, por ejemplo true → Incluido. Una etiqueta vacía no imprime nada.",
         "valueLabelKey": "Valor",
         "valueLabelKeyPlaceholder": "true",

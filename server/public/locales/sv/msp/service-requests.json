@@ -3,7 +3,7 @@
     "title": "Tjänsteförfrågningar",
     "showArchived": "Visa arkiverade",
     "showArchivedWithCount": "Visa arkiverade ({{count}})",
-    "createBlank": "Skapa tom definition",
+    "createBlank": "Ny servicebegäran",
     "startFromExample": "Utgå från exempel",
     "loading": "Läser in tjänsteförfrågningar…",
     "columns": {

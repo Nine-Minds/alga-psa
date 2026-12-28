@@ -459,7 +459,7 @@
   },
   "list": {
     "actions": {
-      "addContractLine": "Dodaj linię kontraktu"
+      "addContractLine": "Nowa linia kontraktu"
     },
     "columns": {
       "actions": "Działania",
@@ -504,7 +504,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Dodaj ustawienie wstępne linii kontraktu"
+      "addContractLinePreset": "Nowe ustawienie wstępne linii kontraktu"
     },
     "columns": {
       "actions": "Działania",

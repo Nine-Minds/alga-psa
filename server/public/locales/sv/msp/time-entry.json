@@ -165,7 +165,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "Skapa ad hoc-post"
+      "createAdHocEntry": "Lägg till ad hoc-post"
     },
     "placeholders": {
       "search": "Sök arbetsposter…",

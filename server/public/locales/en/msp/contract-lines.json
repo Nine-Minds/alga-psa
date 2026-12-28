@@ -459,7 +459,7 @@
   },
   "list": {
     "actions": {
-      "addContractLine": "Add contract line"
+      "addContractLine": "New contract line"
     },
     "columns": {
       "actions": "Actions",
@@ -504,7 +504,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Add contract line preset"
+      "addContractLinePreset": "New contract line preset"
     },
     "columns": {
       "actions": "Actions",

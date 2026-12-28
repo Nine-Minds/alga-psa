@@ -342,7 +342,7 @@
         "editTitle": "Edit tax region"
       },
       "actions": {
-        "add": "Add tax region",
+        "add": "New tax region",
         "edit": "Edit",
         "activate": "Activate",
         "deactivate": "Deactivate"
@@ -690,7 +690,7 @@
       }
     },
     "actions": {
-      "add": "Add service category",
+      "add": "New service category",
       "importFromStandard": "Import from standard categories",
       "create": "Create",
       "update": "Update"
@@ -759,7 +759,7 @@
       }
     },
     "actions": {
-      "add": "Add custom type",
+      "add": "New service type",
       "importFromStandard": "Import from standard service types",
       "close": "Close"
     },
@@ -876,7 +876,7 @@
     "actions": {
       "edit": "Edit",
       "delete": "Delete",
-      "addCurrency": "+ Add currency",
+      "addCurrency": "Add currency",
       "remove": "Remove",
       "cancel": "Cancel"
     },
@@ -946,7 +946,7 @@
     "loading": "Loading products",
     "thisProduct": "this product",
     "actions": {
-      "add": "Add product",
+      "add": "New product",
       "search": "Search",
       "edit": "Edit",
       "restore": "Restore",
@@ -1026,8 +1026,8 @@
       "title": "Add new service"
     },
     "actions": {
-      "trigger": "Add service",
-      "addCurrency": "+ Add currency",
+      "trigger": "New service",
+      "addCurrency": "Add currency",
       "remove": "Remove",
       "cancel": "Cancel",
       "save": "Save service"
@@ -1117,7 +1117,7 @@
       "editTitle": "Edit product"
     },
     "actions": {
-      "addCurrency": "+ Add currency",
+      "addCurrency": "Add currency",
       "remove": "Remove",
       "cancel": "Cancel",
       "create": "Create"
@@ -1773,7 +1773,7 @@
     },
     "actions": {
       "setDefault": "Set default",
-      "addRate": "Add rate",
+      "addRate": "New cost rate",
       "addUserRate": "Add user rate",
       "edit": "Edit",
       "delete": "Delete",

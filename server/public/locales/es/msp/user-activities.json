@@ -67,7 +67,7 @@
     },
     "adHoc": {
       "addPlaceholder": "Añadir actividad",
-      "addButton": "Añadir",
+      "addButton": "Agregar actividad",
       "markDone": "Marcar como hecho",
       "markNotDone": "Marcar como no hecho",
       "convertToTicket": "Convertir en ticket",
@@ -160,7 +160,7 @@
     "scheduleEntrySearchTruncated": "Los resultados del calendario están incompletos. Abra el calendario para encontrar esta entrada."
   },
   "groupedView": {
-    "addGroup": "Añadir grupo",
+    "addGroup": "Agregar grupo",
     "groupNamePlaceholder": "Nombre del grupo",
     "ariaLabels": {
       "dragToReorder": "Arrastrar para reordenar",

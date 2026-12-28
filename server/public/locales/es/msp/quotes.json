@@ -332,7 +332,7 @@
       "mixBoth": "recurrente y único",
       "mixRecurring": "recurrente",
       "mixOneTime": "único",
-      "addLocation": "+ Añadir ubicación",
+      "addLocation": "Agregar ubicación",
       "fromTemplate": "+ Desde plantilla"
     },
     "locations": {
@@ -640,7 +640,7 @@
       "quoteWideHint": "Los descuentos se aplican a toda la cotización, por lo que no están vinculados a una ubicación.",
       "removeGroup": "Eliminar ubicación",
       "subtotal": "Subtotal de ubicación",
-      "addLocationButton": "+ Añadir ubicación",
+      "addLocationButton": "Agregar ubicación",
       "needMoreLocations": "Este cliente solo tiene una ubicación activa. Añada una segunda ubicación en la configuración del cliente para habilitar cotizaciones multi-sede.",
       "allLocationsInUse": "Todas las ubicaciones activas de este cliente ya tienen un grupo en esta cotización.",
       "emptyGroup": "Aún no hay elementos para esta ubicación."
@@ -798,7 +798,7 @@
       "description": "Utilice Guardar como plantilla a partir de una cotización para crear su primera plantilla reutilizable."
     },
     "actions": {
-      "createQuoteFromTemplate": "Crear cotización a partir de plantilla",
+      "createQuoteFromTemplate": "Nueva cotización a partir de plantilla",
       "delete": "Borrar",
       "editTemplate": "Editar plantilla",
       "templateActions": "Acciones de plantilla"

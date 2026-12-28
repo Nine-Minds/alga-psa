@@ -5,10 +5,11 @@ import { BucketOverlayInput, TemplateWizardData } from '../TemplateWizard';
 import { Label } from '@alga-psa/ui/components/Label';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../../ServiceCatalogPicker';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
-import { BarChart3, Plus, X } from 'lucide-react';
+import { BarChart3, X } from 'lucide-react';
 import { TemplateServicePreviewSection } from '../TemplateServicePreviewSection';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { BucketOverlayFields } from '../../BucketOverlayFields';
@@ -253,16 +254,13 @@ export function TemplateUsageBasedServicesStep({
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="template-usage-add-service"
             type="button"
             variant="secondary"
             onClick={handleAddService}
-            className="inline-flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            {t('templateUsage.actions.addService', { defaultValue: 'Add service' })}
-          </Button>
+            label={t('templateUsage.actions.addService', { defaultValue: 'Add service' })}
+          />
         </div>
       </div>
     </ReflectionContainer>

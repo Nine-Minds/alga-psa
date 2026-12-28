@@ -144,6 +144,7 @@
     "retryBucketBalances": "Recharger les soldes des forfaits",
     "actions": {
       "addUsage": "Ajouter une utilisation",
+      "newUsage": "Nouvel enregistrement d'utilisation",
       "updateUsage": "Mettre à jour l'utilisation",
       "edit": "Modifier",
       "delete": "Supprimer",

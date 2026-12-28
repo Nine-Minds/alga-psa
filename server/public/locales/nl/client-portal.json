@@ -777,6 +777,7 @@
       "title": "Gebruikersbeheer",
       "searchUsers": "Gebruikers zoeken",
       "addNewUser": "Nieuwe gebruiker toevoegen",
+      "newUser": "Nieuwe gebruiker",
       "addUser": "Gebruiker toevoegen",
       "editUser": "Gebruiker bewerken",
       "removeUser": "Gebruiker verwijderen",
@@ -1088,7 +1089,7 @@
     },
     "notAvailable": "N.v.t.",
     "detailsTitle": "Asset-details",
-    "createTicket": "Ticket aanmaken",
+    "createTicket": "Ticket toevoegen",
     "createTicketForDevice": "Maak een ticket voor dit apparaat",
     "rowActionsLabel": "Rijacties",
     "loadFailed": "Kan apparaten niet laden"

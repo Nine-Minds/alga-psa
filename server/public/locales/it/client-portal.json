@@ -102,7 +102,7 @@
     },
     "notAvailable": "N/D",
     "detailsTitle": "Dettagli asset",
-    "createTicket": "Crea ticket",
+    "createTicket": "Aggiungi ticket",
     "createTicketForDevice": "Crea un ticket per questo dispositivo",
     "rowActionsLabel": "Azioni riga",
     "loadFailed": "Impossibile caricare i dispositivi"
@@ -952,6 +952,7 @@
       "title": "Gestione utenti",
       "searchUsers": "Cerca utenti",
       "addNewUser": "Aggiungi nuovo utente",
+      "newUser": "Nuovo utente",
       "addUser": "Aggiungi utente",
       "editUser": "Modifica utente",
       "removeUser": "Rimuovi utente",

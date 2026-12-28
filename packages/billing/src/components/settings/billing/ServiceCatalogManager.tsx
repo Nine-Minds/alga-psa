@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
@@ -1430,7 +1431,7 @@ const ServiceCatalogManager: React.FC = () => {
                     )
                   </span>
                 </label>
-                <Button
+                <CreateButton
                   id="add-currency-btn"
                   type="button"
                   variant="outline"
@@ -1444,9 +1445,8 @@ const ServiceCatalogManager: React.FC = () => {
                     }
                   }}
                   disabled={editingPrices.length >= CURRENCY_OPTIONS.length}
-                >
-                  {t('serviceCatalog.actions.addCurrency', { defaultValue: '+ Add currency' })}
-                </Button>
+                  label={t('serviceCatalog.actions.addCurrency', { defaultValue: 'Add currency' })}
+                />
               </div>
 
               {editingService?.scheduled_prices && editingService.scheduled_prices.length > 0 && (

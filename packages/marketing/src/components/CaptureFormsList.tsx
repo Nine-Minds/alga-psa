@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
@@ -134,16 +135,15 @@ export function CaptureFormsList({
       <ListPageHeading
         title={t('marketing.forms.title', 'Capture forms')}
         actions={
-          <Button
+          <CreateButton
             id="marketing-forms-new"
             type="button"
             onClick={() => {
               setDialogFor(null);
               setDialogOpen(true);
             }}
-          >
-            {t('marketing.forms.new', 'New form')}
-          </Button>
+            label={t('marketing.forms.new', 'New form')}
+          />
         }
       />
 
@@ -156,7 +156,7 @@ export function CaptureFormsList({
             'Public forms turn inbound leads into contacts — and optionally into opportunity suggestions.'
           )}
           action={
-            <Button
+            <CreateButton
               id="marketing-forms-empty-new"
               type="button"
               size="sm"
@@ -164,9 +164,8 @@ export function CaptureFormsList({
                 setDialogFor(null);
                 setDialogOpen(true);
               }}
-            >
-              {t('marketing.forms.new', 'New form')}
-            </Button>
+              label={t('marketing.forms.new', 'New form')}
+            />
           }
         />
       ) : (

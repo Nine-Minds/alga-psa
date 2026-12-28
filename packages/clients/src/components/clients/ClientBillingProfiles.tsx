@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pencil, Plus, Star, Archive, Trash2, RotateCcw, Settings2, Merge } from 'lucide-react';
+import { Pencil, Star, Archive, Trash2, RotateCcw, Settings2, Merge } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import { toast } from 'react-hot-toast';
@@ -391,16 +392,14 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
             }}
             className="max-w-xs"
           />
-          <Button
+          <CreateButton
             id="create-billing-profile-btn"
             type="button"
             variant="secondary"
             disabled={isCreating || !newProfileName.trim()}
             onClick={() => void handleCreate()}
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t('clientBillingProfiles.addButton', { defaultValue: 'Add profile' })}
-          </Button>
+            label={t('clientBillingProfiles.addButton', { defaultValue: 'Add profile' })}
+          />
         </div>
 
         {/* The other way a profile comes into existence: an existing client

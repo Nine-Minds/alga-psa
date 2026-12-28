@@ -3,7 +3,7 @@
     "title": "Serviceaanvragen",
     "showArchived": "Gearchiveerde tonen",
     "showArchivedWithCount": "Gearchiveerde tonen ({{count}})",
-    "createBlank": "Leeg aanmaken",
+    "createBlank": "Nieuwe serviceaanvraag",
     "startFromExample": "Starten vanuit voorbeeld",
     "loading": "Serviceaanvragen laden…",
     "columns": {

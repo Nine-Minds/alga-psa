@@ -6,6 +6,7 @@ import { Archive, FlaskConical, Layers3, type LucideIcon, MoreVertical, Sparkles
 import { Badge } from '@alga-psa/ui/components/Badge';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import ViewSwitcher, { type ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -1190,9 +1191,7 @@ export default function PolicyManagement() {
               />
             )}
             <SettingsRow>
-              <Button id="authorization-bundle-create-button" onClick={() => setIsCreateDialogOpen(true)}>
-                {t('policyManagement.hero.newBundle')}
-              </Button>
+              <CreateButton id="authorization-bundle-create-button" onClick={() => setIsCreateDialogOpen(true)} label={t('policyManagement.hero.newBundle')} />
               <Button
                 id="authorization-bundle-seed-starters-button"
                 variant="outline"
@@ -1569,7 +1568,7 @@ export default function PolicyManagement() {
                                   placeholder={t('policyManagement.editor.scopes.selectClient')}
                                   className="w-full"
                                 />
-                                <Button
+                                <CreateButton
                                   id={`authorization-bundle-add-client-scope-${section.resourceType}`}
                                   variant="outline"
                                   onClick={() => {
@@ -1581,9 +1580,8 @@ export default function PolicyManagement() {
                                       pendingClientId: '',
                                     });
                                   }}
-                                >
-                                  {t('policyManagement.editor.scopes.addClientScope')}
-                                </Button>
+                                  label={t('policyManagement.editor.scopes.addClientScope')}
+                                />
                               </SettingsRow>
                               <div className="flex flex-wrap gap-2">
                                 {draft.selectedClientIds.length === 0 ? (
@@ -1625,7 +1623,7 @@ export default function PolicyManagement() {
                                   onValueChange={(value) => updateRuleDraft(section.resourceType, { pendingBoardId: value })}
                                   placeholder={t('policyManagement.editor.scopes.selectBoard')}
                                 />
-                                <Button
+                                <CreateButton
                                   id={`authorization-bundle-add-board-scope-${section.resourceType}`}
                                   variant="outline"
                                   onClick={() => {
@@ -1637,9 +1635,8 @@ export default function PolicyManagement() {
                                       pendingBoardId: '',
                                     });
                                   }}
-                                >
-                                  {t('policyManagement.editor.scopes.addBoardScope')}
-                                </Button>
+                                  label={t('policyManagement.editor.scopes.addBoardScope')}
+                                />
                               </SettingsRow>
                               <div className="flex flex-wrap gap-2">
                                 {draft.selectedBoardIds.length === 0 ? (

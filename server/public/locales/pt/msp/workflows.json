@@ -3535,7 +3535,6 @@
       "actions": {
         "eventCatalog": "Catálogo de eventos",
         "newWorkflow": "Novo fluxo de trabalho",
-        "createFirst": "Crie seu primeiro fluxo de trabalho",
         "retry": "Tentar novamente",
         "resetFilters": "Reiniciar"
       },

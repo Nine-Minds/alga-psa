@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -155,7 +156,7 @@ export default function PaymentMethodsTab() {
           <span>{method.type === 'credit_card' ? `${method.last4} (${method.expMonth}/${method.expYear})` : method.last4}{method.isDefault ? ` · ${text('labels.defaultTag', '(Default)')}` : ''}</span>
           <div className="flex gap-2">{!method.isDefault && <Button id={`portal-default-card-${method.id}`} variant="outline" size="sm" disabled={busy} onClick={() => void updateMethod(method.id, () => setDefaultPaymentMethod(method.id))}>{text('actions.setDefault', 'Set default')}</Button>}<Button id={`portal-remove-card-${method.id}`} variant="ghost" size="sm" disabled={busy} onClick={() => void updateMethod(method.id, () => removePaymentMethod(method.id))}>{text('actions.remove', 'Remove')}</Button></div>
         </div>)}
-        <Button id={`portal-add-card-${profile.billingProfileId}`} variant="outline" disabled={busy} onClick={() => void addCard(profile.billingProfileId)}>{text('actions.addPaymentMethod', 'Add payment method')}</Button>
+        <CreateButton id={`portal-add-card-${profile.billingProfileId}`} variant="outline" disabled={busy} onClick={() => void addCard(profile.billingProfileId)} label={text('actions.addPaymentMethod', 'Add payment method')} />
         {enrolled ? <><p className="text-sm">{text('autopay.enrolled', 'Auto-pay is enabled.')}</p>{canChangeCard && <>{cardAuthorization}<Button id={`portal-change-autopay-card-${profile.billingProfileId}`} disabled={busy || !selectedChargeable || selected[profile.billingProfileId] === enrolledMethodId || !consented[profile.billingProfileId]} onClick={() => void toggle(profile.billingProfileId, true)}>{text('autopay.changeCard', 'Use this card for auto-pay')}</Button></>}<Button id={`portal-disable-autopay-${profile.billingProfileId}`} variant="outline" disabled={busy} onClick={() => void toggle(profile.billingProfileId, false)}>{text('autopay.disable', 'Turn off auto-pay')}</Button></> : <>
           {info.chargeableMethods.length > 0 && <>{cardAuthorization}<Button id={`portal-enable-autopay-${profile.billingProfileId}`} disabled={busy || !selectedChargeable || !consented[profile.billingProfileId]} onClick={() => void toggle(profile.billingProfileId, true)}>{text('autopay.enable', 'Enable auto-pay')}</Button></>}
           {info.chargeableMethods.length === 0 && <p className="text-sm">{text('autopay.noCards', 'Add a card to enable auto-pay.')}</p>}

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
@@ -663,7 +664,7 @@ const SchemaForm: React.FC<{
               </Button>
             </div>
           ))}
-          <Button
+          <CreateButton
             id={`simulate-form-array-add-${fieldPath || 'root'}`}
             variant="outline"
             size="sm"
@@ -671,9 +672,8 @@ const SchemaForm: React.FC<{
               const next = [...items, buildDefaultValueFromSchema(resolved.items ?? {}, rootSchema)];
               onChange(setDeepValue(value, path, next) as Record<string, unknown>);
             }}
-          >
-            {t('automation.eventsCatalog.simulateDialog.form.addItem', { defaultValue: 'Add item' })}
-          </Button>
+            label={t('automation.eventsCatalog.simulateDialog.form.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
       );
     }

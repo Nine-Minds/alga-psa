@@ -143,7 +143,7 @@
       "openActionsForAsset": "Ações abertas para o ativo {{name}}",
       "viewDetails": "Ver detalhes",
       "editAsset": "Editar recurso",
-      "createTicket": "Criar ticket",
+      "createTicket": "Adicionar ticket",
       "refreshData": "Atualizar dados",
       "fullAdd": "Adição completa"
     },
@@ -508,7 +508,7 @@
     "description": "Cabeçalho cromado para a experiência de detalhes de ativos, incluindo identidade, emblemas e ações de atualização",
     "assetTag": "Etiqueta de ativo: {{tag}}",
     "actions": {
-      "createTicket": "Criar ticket",
+      "createTicket": "Adicionar ticket",
       "menu": "Ações",
       "refreshing": "Refrescante...",
       "refreshData": "Atualizar dados",
@@ -682,7 +682,7 @@
     "actions": {
       "viewClient": "Ver cliente",
       "manageClientLocations": "Gerenciar locais de clientes",
-      "createVendor": "Criar fornecedor",
+      "createVendor": "Novo fornecedor",
       "clearHolder": "Remover responsável"
     },
     "alerts": {
@@ -1038,7 +1038,7 @@
     },
     "defaultTitle": "Problema com {{name}}",
     "actions": {
-      "open": "Criar ticket",
+      "open": "Adicionar ticket",
       "create": "Criar ticket",
       "creating": "Criando..."
     },
@@ -1090,7 +1090,7 @@
     "title": "Adição rápida de ativo",
     "description": "Crie fluxo de ativos rapidamente com campos essenciais para adicionar um novo registro de ativos",
     "actions": {
-      "addAsset": "Adicionar ativo",
+      "addAsset": "Novo ativo",
       "creating": "Criando...",
       "createAsset": "Criar ativo"
     },
@@ -1569,7 +1569,7 @@
       "skip": "Pular",
       "skipTooltip": "Pular com justificativa obrigatória — o plano avança para a próxima ocorrência",
       "complete": "Concluir manutenção",
-      "createTicket": "Criar ticket",
+      "createTicket": "Adicionar ticket",
       "openTicket": "Abrir ticket ↗",
       "pausePlan": "Pausar plano"
     },
@@ -1773,7 +1773,7 @@
     "title": "Histórico de serviço",
     "description": "Guia Histórico de serviços que resume a atividade de manutenção e tickets do ativo",
     "actions": {
-      "createTicket": "Criar ticket"
+      "createTicket": "Adicionar ticket"
     },
     "table": {
       "ticketId": "ID do ticket",
@@ -2235,7 +2235,7 @@
       "kind": "Ciclo de vida"
     },
     "actions": {
-      "add": "Adicionar status",
+      "add": "Novo status",
       "rename": "Renomear",
       "archive": "Arquivar",
       "openMenu": "Abrir menu",
@@ -2598,7 +2598,7 @@
       "empty": "Nenhum ativo nesta visualização.",
       "markPresent": "Marcar como presente",
       "undoMark": "Desfazer",
-      "createTicket": "Criar ticket",
+      "createTicket": "Adicionar ticket",
       "ticketTitle": "Ausente na auditoria no local: {{asset}}",
       "ticketDescription": "Não encontrado durante a auditoria no local iniciada em {{date}}."
     },
@@ -2911,7 +2911,7 @@
       "expiringSoon": "A expirar em breve"
     },
     "actions": {
-      "create": "Criar licença",
+      "create": "Nova licença",
       "edit": "Editar",
       "delete": "Eliminar",
       "cancel": "Cancelar",

@@ -165,7 +165,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "Ad-hoc-Eintrag erstellen"
+      "createAdHocEntry": "Ad-hoc-Eintrag hinzufügen"
     },
     "placeholders": {
       "search": "Arbeitsaufträge suchen...",

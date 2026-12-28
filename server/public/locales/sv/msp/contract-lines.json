@@ -459,7 +459,7 @@
   },
   "list": {
     "actions": {
-      "addContractLine": "Lägg till avtalsrad"
+      "addContractLine": "Ny avtalsrad"
     },
     "columns": {
       "actions": "Åtgärder",
@@ -504,7 +504,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Lägg till förinställning för avtalsrad"
+      "addContractLinePreset": "Ny förinställning för avtalsrad"
     },
     "columns": {
       "actions": "Åtgärder",

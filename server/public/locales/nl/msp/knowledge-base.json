@@ -51,7 +51,6 @@
     "countSummary": "{{count}} artikel(en)",
     "itemLabel": "artikelen",
     "empty": "Geen artikelen gevonden",
-    "createFirst": "Maak uw eerste artikel",
     "table": {
       "title": "Titel",
       "type": "Type",

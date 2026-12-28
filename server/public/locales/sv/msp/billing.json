@@ -144,6 +144,7 @@
     "bucketHoursOverview": "Översikt över timpotter",
     "actions": {
       "addUsage": "Lägg till förbrukning",
+      "newUsage": "Ny förbrukningspost",
       "updateUsage": "Uppdatera förbrukning",
       "edit": "Redigera",
       "delete": "Radera",

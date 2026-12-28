@@ -165,7 +165,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "Create ad-hoc entry"
+      "createAdHocEntry": "Add ad-hoc entry"
     },
     "placeholders": {
       "search": "Search work items...",

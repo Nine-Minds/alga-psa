@@ -102,7 +102,7 @@
     },
     "notAvailable": "N/V",
     "detailsTitle": "Asset-Details",
-    "createTicket": "Ticket erstellen",
+    "createTicket": "Ticket hinzufügen",
     "createTicketForDevice": "Ticket für dieses Gerät erstellen",
     "rowActionsLabel": "Zeilenaktionen",
     "loadFailed": "Geräte konnten nicht geladen werden"
@@ -950,6 +950,7 @@
       "title": "Benutzerverwaltung",
       "searchUsers": "Benutzer suchen",
       "addNewUser": "Neuen Benutzer hinzufügen",
+      "newUser": "Neuer Benutzer",
       "addUser": "Benutzer hinzufügen",
       "editUser": "Benutzer bearbeiten",
       "removeUser": "Benutzer entfernen",

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type { ColumnDefinition, DeletionValidationResult } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge, BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -22,7 +23,6 @@ import {
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import {
-  Plus,
   Play,
   Pause,
   Trash2,
@@ -812,16 +812,14 @@ export default function WorkflowList({
             <Button id="workflow-list-retry-btn" variant="outline" onClick={() => setRefreshKey((v) => v + 1)}>
               {t('automation.workflowList.actions.retry', { defaultValue: 'Retry' })}
             </Button>
-            <Button
+            <CreateButton
               id="workflow-list-create-btn"
               onClick={() => {
                 clearSearchDebounce();
                 onCreateNew?.();
               }}
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              {t('automation.workflowList.actions.newWorkflow', { defaultValue: 'New workflow' })}
-            </Button>
+              label={t('automation.workflowList.actions.newWorkflow', { defaultValue: 'New workflow' })}
+            />
           </div>
         </div>
       </ReflectionContainer>
@@ -877,16 +875,14 @@ export default function WorkflowList({
                 <Zap className="w-4 h-4 mr-2" />
                 {t('automation.workflowList.actions.eventCatalog', { defaultValue: 'Event catalog' })}
               </Button>
-              <Button
+              <CreateButton
                 id="create-first-workflow-btn"
                 onClick={() => {
                   clearSearchDebounce();
                   onCreateNew?.();
                 }}
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                {t('automation.workflowList.actions.createFirst', { defaultValue: 'Create your first workflow' })}
-              </Button>
+                label={t('automation.workflowList.actions.newWorkflow', { defaultValue: 'New workflow' })}
+              />
             </div>
           </div>
         </ListPage>
@@ -922,16 +918,14 @@ export default function WorkflowList({
                 onSelect: handleOpenEventCatalog,
               }]}
               primary={
-                <Button
+                <CreateButton
                   id="create-workflow-btn"
                   onClick={() => {
                     clearSearchDebounce();
                     onCreateNew?.();
                   }}
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  {t('automation.workflowList.actions.newWorkflow', { defaultValue: 'New workflow' })}
-                </Button>
+                  label={t('automation.workflowList.actions.newWorkflow', { defaultValue: 'New workflow' })}
+                />
               }
             />
           }

@@ -34,7 +34,7 @@
     "description": "Main contacts management page with search, filters, list view, and bulk actions",
     "heading": "Contacts",
     "sharedMailbox": "Shared mailbox",
-    "addContact": "+ Add contact",
+    "addContact": "New contact",
     "actions": "Actions",
     "searchPlaceholder": "Search contacts, notes, and interactions",
     "clientFilter": {
@@ -860,9 +860,9 @@
       "phone": "Phone",
       "primaryMeta": "primary",
       "noEmails": "No email addresses",
-      "addEmail": "Add an email",
+      "addEmail": "Add email",
       "noPhones": "No phone numbers",
-      "addPhone": "Add a phone number"
+      "addPhone": "Add phone number"
     },
     "portalChip": {
       "deactivated": "Portal · deactivated",
@@ -890,8 +890,7 @@
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Create ticket",
-      "createFirst": "Create a ticket",
+      "create": "Add ticket",
       "empty": "No tickets yet",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -906,7 +905,6 @@
     "documents": {
       "title": "Documents",
       "add": "Add document",
-      "addFirst": "Add a document",
       "empty": "No documents yet",
       "fallbackTitle": "Document",
       "dialogTitle": "Contact documents"

@@ -367,7 +367,7 @@
         "title": "Configurer des postes récurrents",
         "explanation": "Les postes récurrents facturent quantité × tarif unitaire à chaque période sans enregistrement de consommation ; ils appartiennent donc à une ligne de contrat fixe tarifée en postes/unités récurrents — pas à cette ligne de consommation.",
         "nextStep": "Ouvrez les lignes de contrat, ajoutez (ou ouvrez) une ligne fixe, ajoutez ce service et choisissez « Postes/unités récurrents », puis confirmez la quantité et le tarif unitaire. Le changement prend effet à la prochaine période de service non facturée ; cette ligne de consommation et son historique restent inchangés jusqu'à ce que vous la supprimiez.",
-        "manualHandoff": "Ouvrez Lignes de contrat → Créer une ligne de contrat personnalisée, choisissez Fixe, ajoutez ce service et sélectionnez « Postes/unités récurrents ». Vérifiez la quantité, le tarif unitaire et le calendrier de facturation avant d'enregistrer. Cela crée un engagement récurrent distinct ; ce service de consommation n'est ni converti ni clôturé. Coordonnez son démarrage avec la fin de la facturation de la consommation et vérifiez la consommation restant à facturer avant d'activer les deux pour la même période."
+        "manualHandoff": "Ouvrez Lignes de contrat → Ajouter une ligne personnalisée, choisissez Fixe, ajoutez ce service et sélectionnez « Postes/unités récurrents ». Vérifiez la quantité, le tarif unitaire et le calendrier de facturation avant d'enregistrer. Cela crée un engagement récurrent distinct ; ce service de consommation n'est ni converti ni clôturé. Coordonnez son démarrage avec la fin de la facturation de la consommation et vérifiez la consommation restant à facturer avant d'activer les deux pour la même période."
       },
       "periodCount": {
         "title": "Déclarer un décompte de période",
@@ -601,7 +601,7 @@
     "actions": {
       "addFromPresets": "Ajouter à partir des préréglages",
       "collapseLine": "Replier la ligne de contrat",
-      "createCustom": "Créer personnalisé",
+      "createCustom": "Ajouter une ligne personnalisée",
       "expandLine": "Déplier la ligne de contrat",
       "resetToStandard": "Réinitialiser au standard"
     },
@@ -1136,8 +1136,8 @@
   "contractsList": {
     "actions": {
       "deleting": "Suppression…",
-      "createContract": "Créer un contrat",
-      "createTemplate": "Créer un modèle",
+      "createContract": "Nouveau contrat",
+      "createTemplate": "Nouveau modèle",
       "openMenu": "Ouvrir le menu",
       "quickAdd": "Ajout rapide",
       "resume": "Reprendre",
@@ -1344,7 +1344,7 @@
   },
   "templatesTab": {
     "actions": {
-      "createTemplate": "Créer un modèle",
+      "createTemplate": "Nouveau modèle",
       "delete": "Supprimer",
       "edit": "Modifier"
     },
@@ -1546,7 +1546,6 @@
   },
   "quickStart": {
     "actions": {
-      "createFirstContract": "Créez votre premier contrat",
       "dismiss": "Rejeter",
       "minimize": "Réduire",
       "showGuide": "Afficher le guide"
@@ -2746,16 +2745,16 @@
       "updateSimulation": "Actualiser la simulation"
     },
     "scenario": {
-      "addAdjustment": "+ ajouter un ajustement",
+      "addAdjustment": "Ajouter un ajustement",
       "addBucket": "Ajouter des heures incluses",
       "addCatalogService": "Ajouter un service du catalogue",
       "addCatalogServiceOption": "+ Ajouter un service du catalogue…",
-      "addDiscount": "+ ajouter une remise",
+      "addDiscount": "Ajouter une remise",
       "addIncludedHours": "Ajouter des heures incluses",
       "addIncludedUnits": "Ajouter des unités incluses",
       "addLine": "Ajouter une ligne",
-      "addSchedule": "+ ajouter un barème",
-      "addTier": "+ ajouter un palier",
+      "addSchedule": "Ajouter un barème",
+      "addTier": "Ajouter un palier",
       "adjustments": "Ajustements",
       "advancedChanges": "Modifications avancées du contrat",
       "advancedSummary": "{{schedules}} barèmes · {{discounts}} remises · {{adjustments}} ajustements",
@@ -3270,7 +3269,7 @@
     "serviceItem": "Service {{index}}",
     "overageRate": "Taux horaire",
     "removeService": "Supprimer le service",
-    "addService": "Ajouter un service à cette ligne",
+    "addService": "Ajouter un service",
     "addLine": "Ajouter une ligne de bloc prépayé",
     "validation": {
       "invalidBlock": "Renseignez la taille, le prix et les déclencheurs de chaque ligne de bloc prépayé avant de terminer.",

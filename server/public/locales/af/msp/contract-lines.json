@@ -459,7 +459,7 @@
   },
   "list": {
     "actions": {
-      "addContractLine": "Voeg kontrakreël by"
+      "addContractLine": "Nuwe kontrakreël"
     },
     "columns": {
       "actions": "Aksies",
@@ -504,7 +504,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Voeg voorafinstelling by"
+      "addContractLinePreset": "Nuwe voorafinstelling"
     },
     "columns": {
       "actions": "Aksies",

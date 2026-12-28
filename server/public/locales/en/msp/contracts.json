@@ -367,7 +367,7 @@
         "title": "Set up recurring seats",
         "explanation": "Recurring seats bill quantity × unit rate every period without usage records, so they live on a Fixed contract line priced by recurring seats/units — not on this Usage line.",
         "nextStep": "Go to Contract lines, add (or open) a Fixed line, add this service, and choose “Recurring seats/units”, then confirm the quantity and unit rate. The change takes effect at the next unbilled service period; this Usage line and its history stay as they are until you remove it.",
-        "manualHandoff": "Go to Contract lines → Create custom, choose Fixed, add this service, and select “Recurring seats/units”. Review the quantity, unit rate and billing schedule before saving. This creates a separate recurring commitment; it does not convert or close this Usage service. Coordinate its start with the end of usage billing and review outstanding usage before enabling both for the same period."
+        "manualHandoff": "Go to Contract lines → Add custom line, choose Fixed, add this service, and select “Recurring seats/units”. Review the quantity, unit rate and billing schedule before saving. This creates a separate recurring commitment; it does not convert or close this Usage service. Coordinate its start with the end of usage billing and review outstanding usage before enabling both for the same period."
       },
       "periodCount": {
         "title": "Report a period count",
@@ -601,7 +601,7 @@
     "actions": {
       "addFromPresets": "Add from presets",
       "collapseLine": "Collapse contract line",
-      "createCustom": "Create custom",
+      "createCustom": "Add custom line",
       "expandLine": "Expand contract line",
       "resetToStandard": "Reset to standard"
     },
@@ -1136,8 +1136,8 @@
   "contractsList": {
     "actions": {
       "deleting": "Deleting…",
-      "createContract": "Create contract",
-      "createTemplate": "Create template",
+      "createContract": "New contract",
+      "createTemplate": "New template",
       "openMenu": "Open menu",
       "quickAdd": "Quick add",
       "resume": "Resume",
@@ -1344,7 +1344,7 @@
   },
   "templatesTab": {
     "actions": {
-      "createTemplate": "Create template",
+      "createTemplate": "New template",
       "delete": "Delete",
       "edit": "Edit"
     },
@@ -1546,7 +1546,6 @@
   },
   "quickStart": {
     "actions": {
-      "createFirstContract": "Create your first contract",
       "dismiss": "Dismiss",
       "minimize": "Minimize",
       "showGuide": "Show guide"
@@ -2746,18 +2745,18 @@
       "updateSimulation": "Update simulation"
     },
     "scenario": {
-      "addAdjustment": "+ add adjustment",
+      "addAdjustment": "Add adjustment",
       "advancedChanges": "Advanced contract changes",
       "advancedSummary": "{{schedules}} schedules · {{discounts}} discounts · {{adjustments}} adjustments",
       "addBucket": "Add included hours",
       "addCatalogService": "Add catalog service",
       "addCatalogServiceOption": "+ Add catalog service…",
-      "addDiscount": "+ add discount",
+      "addDiscount": "Add discount",
       "addIncludedHours": "Add included hours",
       "addIncludedUnits": "Add included units",
       "addLine": "Add line",
-      "addSchedule": "+ add schedule",
-      "addTier": "+ add tier",
+      "addSchedule": "Add schedule",
+      "addTier": "Add tier",
       "adjustments": "Adjustments",
       "allocationRate": "Allocation rate",
       "catalogRate": "Catalog rate",
@@ -3270,7 +3269,7 @@
     "serviceItem": "Service {{index}}",
     "overageRate": "Hourly rate",
     "removeService": "Remove service",
-    "addService": "Add service to this line",
+    "addService": "Add service",
     "addLine": "Add prepaid block line",
     "validation": {
       "invalidBlock": "Complete the block size, price and trigger settings for every prepaid block line before finishing.",

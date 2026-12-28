@@ -278,7 +278,7 @@
       "alertUnits": "Um einen Service stattdessen pro Arbeitsplatz oder Einheit abzurechnen, wählen Sie dafür die Preisgestaltung nach wiederkehrender Menge: Er wird in jedem Zeitraum als Menge × Stückpreis abgerechnet und ist nicht Teil des Grundpreises."
     },
     "hourly": {
-      "addHourlyService": "Fügen Sie stündlichen Service hinzu",
+      "addHourlyService": "Stündlichen Service hinzufügen",
       "alertBody": "Diese Dienste werden auf der Grundlage der tatsächlich erfassten Zeit abgerechnet. Jeder Zeiteintrag wird mit dem Stundensatz multipliziert, um den Rechnungsbetrag zu berechnen.",
       "alertTitle": "Was sind Stundendienste?",
       "description": "Konfigurieren Sie Dienste, die basierend auf der erfassten Zeit abgerechnet werden. Perfekt für T&M-Arbeiten (Zeit und Material).",
@@ -459,7 +459,7 @@
   },
   "list": {
     "actions": {
-      "addContractLine": "Vertragszeile hinzufügen"
+      "addContractLine": "Neue Vertragszeile"
     },
     "columns": {
       "actions": "Aktionen",
@@ -504,7 +504,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Vertragszeilenvorgabe hinzufügen"
+      "addContractLinePreset": "Neue Vertragszeilenvorgabe"
     },
     "columns": {
       "actions": "Aktionen",

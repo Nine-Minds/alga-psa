@@ -102,7 +102,7 @@
     },
     "notAvailable": "N/D",
     "detailsTitle": "Détails de l'actif",
-    "createTicket": "Créer un ticket",
+    "createTicket": "Ajouter un ticket",
     "createTicketForDevice": "Créer un ticket pour cet appareil",
     "rowActionsLabel": "Actions de ligne",
     "loadFailed": "Impossible de charger les appareils"
@@ -952,6 +952,7 @@
       "title": "Gestion des utilisateurs",
       "searchUsers": "Rechercher des utilisateurs",
       "addNewUser": "Ajouter un nouvel utilisateur",
+      "newUser": "Nouvel utilisateur",
       "addUser": "Ajouter un utilisateur",
       "editUser": "Modifier l'utilisateur",
       "removeUser": "Retirer l'utilisateur",

@@ -1164,7 +1164,7 @@
       "setDefault": "Imposta come predefinito",
       "delete": "Elimina",
       "openMenu": "Apri il menu",
-      "create": "Crea nuovo layout"
+      "create": "Nuovo layout"
     },
     "loading": "Caricamento dei layout delle fatture",
     "values": {
@@ -3423,10 +3423,10 @@
       "pipeline": {
         "title": "Pipeline di trasformazione",
         "description": "Le operazioni vengono eseguite dall'alto verso il basso.",
-        "addFilter": "+ Filtro",
-        "addSort": "+ Ordinamento",
-        "addGroup": "+ Gruppo",
-        "addAggregate": "+ Aggregazione",
+        "addFilter": "Aggiungi filtro",
+        "addSort": "Aggiungi ordinamento",
+        "addGroup": "Aggiungi gruppo",
+        "addAggregate": "Aggiungi aggregazione",
         "empty": "Aggiungi operazioni per creare la pipeline di trasformazione.",
         "moveUp": "Sposta {{operation}} verso l'alto",
         "moveDown": "Sposta {{operation}} verso il basso",
@@ -3445,13 +3445,13 @@
         "sortKey": "Chiave di ordinamento {{index}}",
         "remove": "Rimuovi",
         "direction": "Direzione",
-        "addSortKey": "+ Chiave di ordinamento",
+        "addSortKey": "Aggiungi chiave di ordinamento",
         "groupField": "Campo di raggruppamento",
         "groupLabel": "Etichetta (facoltativa)",
         "aggregation": "Aggregazione {{index}}",
         "outputId": "ID output",
         "operation": "Operazione",
-        "addAggregation": "+ Aggregazione"
+        "addAggregation": "Aggiungi aggregazione"
       },
       "output": {
         "title": "Anteprima output",
@@ -3561,7 +3561,7 @@
       },
       "columns": {
         "title": "Colonne della tabella",
-        "add": "+ Colonna",
+        "add": "Aggiungi colonna",
         "quickAdd": "Aggiunta rapida:",
         "newColumnHeader": "Nuova colonna",
         "empty": "Nessuna colonna definita. Aggiungi almeno una colonna.",
@@ -3575,13 +3575,13 @@
         "type": "Tipo",
         "width": "Larghezza",
         "stackedLines": "Righe impilate",
-        "addLine": "+ Riga",
+        "addLine": "Aggiungi riga",
         "clearLines": "Riga singola",
         "stackedLinesHint": "Ogni riga non vuota viene visualizzata su una riga propria. Quando tutte le righe sono vuote, viene mostrata la chiave di associazione della colonna indicata sopra.",
         "removeLine": "Rimuovi la riga {{index}}",
         "valueLabels": "Testo dei valori",
-        "addKnownValues": "+ Valori noti",
-        "addValueLabel": "+ Valore",
+        "addKnownValues": "Aggiungi valori noti",
+        "addValueLabel": "Aggiungi valore",
         "valueLabelsHint": "Scegli le parole stampate per un valore, ad esempio true → Incluso. Un’etichetta vuota non stampa nulla.",
         "valueLabelKey": "Valore",
         "valueLabelKeyPlaceholder": "true",

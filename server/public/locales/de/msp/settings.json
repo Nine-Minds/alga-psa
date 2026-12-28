@@ -224,8 +224,8 @@
       "structureDescription": "Visualisieren und verwalten Sie die organisatorische Berichtshierarchie."
     },
     "actions": {
-      "createNewUser": "Neuen Benutzer erstellen",
-      "createNewClientUser": "Neuen Kundenbenutzer erstellen",
+      "createNewUser": "Neuer Benutzer",
+      "createNewClientUser": "Neuer Kundenbenutzer",
       "copyPortalLink": "Portal-Anmeldelink kopieren",
       "copying": "Wird kopiert...",
       "createUser": "Benutzer erstellen",
@@ -489,7 +489,7 @@
     "emptyState": "Bitte wählen Sie ein Team aus, um Mitglieder zu verwalten",
     "list": {
       "title": "Teams",
-      "addNewTeam": "Neues Team hinzufügen",
+      "addNewTeam": "Neues Team",
       "createTeam": "Team erstellen",
       "cancel": "Abbrechen",
       "delete": "Löschen",
@@ -672,7 +672,7 @@
         "hiddenFromPortal": "Im Portal ausgeblendet"
       },
       "actions": {
-        "addBoard": "Board hinzufügen",
+        "addBoard": "Neues Board",
         "importStandard": "Aus Standardboards importieren",
         "edit": "Bearbeiten",
         "delete": "Löschen",
@@ -1164,7 +1164,7 @@
         "projectTask": "Projektaufgabe"
       },
       "actions": {
-        "addPriority": "Priorität hinzufügen",
+        "addPriority": "Neue Priorität",
         "importStandard": "Aus Standardprioritäten importieren",
         "openMenu": "Menü öffnen",
         "edit": "Bearbeiten",
@@ -1235,7 +1235,7 @@
         "inactive": "Inaktiv"
       },
       "actions": {
-        "addTemplate": "Vorlage hinzufügen",
+        "addTemplate": "Neue Vorlage",
         "edit": "Bearbeiten",
         "delete": "Löschen",
         "cancel": "Abbrechen",
@@ -1460,7 +1460,7 @@
         "actions": "Aktionen"
       },
       "actions": {
-        "addType": "Interaktionstyp hinzufügen",
+        "addType": "Neuer Interaktionstyp",
         "importStandard": "Aus Standard-Interaktionstypen importieren",
         "edit": "Bearbeiten",
         "delete": "Löschen",
@@ -1518,7 +1518,7 @@
         "openHelp": "Interaktionen mit diesem Status bleiben offen"
       },
       "actions": {
-        "addStatus": "Status hinzufügen",
+        "addStatus": "Neuer Status",
         "importStandard": "Aus Standard importieren",
         "edit": "Bearbeiten",
         "delete": "Löschen"
@@ -2433,7 +2433,7 @@
       "title": "Abrechnungszeitraum-Einstellungen",
       "description": "Abrechnungszeiträume konfigurieren",
       "loading": "Abrechnungszeitraum-Einstellungen werden geladen...",
-      "addNew": "Neue Abrechnungszeitraum-Einstellung hinzufügen",
+      "addNew": "Neue Abrechnungszeitraum-Einstellung",
       "help": {
         "title": "Abrechnungszeitraum-Einstellungen verstehen",
         "intro": "Sie können mehrere aktive Einstellungen definieren, um komplexe Abrechnungszyklen abzubilden. Der Endtag ist der letzte Tag, der zum Zeitraum gehört.",
@@ -2522,7 +2522,7 @@
       "title": "Zeiträume",
       "description": "Zeiträume für die Zeiterfassung anzeigen und verwalten",
       "loading": "Zeiträume werden geladen ...",
-      "create": "Neuen Zeitraum erstellen",
+      "create": "Neuer Zeitraum",
       "openMenu": "Menü öffnen",
       "columns": {
         "startDate": "Startdatum",
@@ -2573,7 +2573,7 @@
       "title": "Geheimnisse",
       "description": "Verwalten Sie Geheimnisse zur Verwendung in Workflows. Geheimnisse werden verschlüsselt und können mit { $secret: \"SECRET_NAME\" } referenziert werden",
       "search": "Geheimnisse suchen...",
-      "createSecret": "Geheimnis erstellen",
+      "createSecret": "Neues Geheimnis",
       "table": {
         "name": "Name",
         "description": "Beschreibung",
@@ -4550,7 +4550,7 @@
       "required": "Eine Rolle muss Zugriff auf mindestens ein Portal haben"
     },
     "actions": {
-      "addRole": "Rolle hinzufügen",
+      "addRole": "Neue Rolle",
       "createRole": "Rolle erstellen"
     },
     "createDialog": {
@@ -5530,7 +5530,7 @@
         "openMenu": "Menü öffnen",
         "setDefault": "Als Standard festlegen"
       },
-      "addPolicy": "Richtlinie hinzufügen",
+      "addPolicy": "Neue Richtlinie",
       "columns": {
         "actions": "Aktionen",
         "description": "Beschreibung",
@@ -5558,7 +5558,7 @@
         "usageTickets_many": "{{count}} Tickets"
       },
       "description": "SLA-Richtlinien verwalten, die Zielwerte für Reaktions- und Lösungszeiten festlegen",
-      "empty": "Keine SLA-Richtlinien gefunden. Klicken Sie auf \"Richtlinie hinzufügen\", um Ihre erste Richtlinie zu erstellen.",
+      "empty": "Keine SLA-Richtlinien gefunden. Klicken Sie auf \"Neue Richtlinie\", um Ihre erste Richtlinie zu erstellen.",
       "errors": {
         "deleteFailed": "Richtlinie konnte nicht gelöscht werden. Versuchen Sie es erneut.",
         "loadFailed": "SLA-Richtlinien konnten nicht geladen werden. Versuchen Sie es erneut.",
@@ -5632,8 +5632,7 @@
         "update": "Aktualisieren",
         "adding": "Wird hinzugefügt...",
         "createDefault": "Standardzeitplan erstellen",
-        "createCustom": "Benutzerdefinierten Zeitplan erstellen",
-        "addSchedule": "Zeitplan hinzufügen",
+        "addSchedule": "Neuer Zeitplan",
         "addHoliday": "Feiertag hinzufügen"
       },
       "fields": {
@@ -5711,7 +5710,7 @@
         "searchPlaceholder": "Asset-Typen suchen…"
       },
       "actions": {
-        "addType": "Asset-Typ hinzufügen",
+        "addType": "Neuer Asset-Typ",
         "edit": "Bearbeiten",
         "delete": "Löschen",
         "cancel": "Abbrechen",
@@ -5871,7 +5870,7 @@
         "hide": "Manuelle Eingabe ausblenden"
       },
       "actions": {
-        "add": "Agenten hinzufügen",
+        "add": "Neuer Agent",
         "change": "Ändern",
         "connectWith": "Mit {{provider}} verbinden",
         "openMenu": "Agentenaktionen öffnen",

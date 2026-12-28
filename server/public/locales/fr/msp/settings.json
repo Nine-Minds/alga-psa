@@ -224,8 +224,8 @@
       "structureDescription": "Visualisez et gérez la hiérarchie organisationnelle."
     },
     "actions": {
-      "createNewUser": "Créer un nouvel utilisateur",
-      "createNewClientUser": "Créer un nouvel utilisateur client",
+      "createNewUser": "Nouvel utilisateur",
+      "createNewClientUser": "Nouvel utilisateur client",
       "copyPortalLink": "Copier le lien de connexion au portail",
       "copying": "Copie en cours...",
       "createUser": "Créer un utilisateur",
@@ -489,7 +489,7 @@
     "emptyState": "Veuillez sélectionner une équipe pour gérer les membres",
     "list": {
       "title": "Équipes",
-      "addNewTeam": "Ajouter une nouvelle équipe",
+      "addNewTeam": "Nouvelle équipe",
       "createTeam": "Créer une équipe",
       "cancel": "Annuler",
       "delete": "Supprimer",
@@ -672,7 +672,7 @@
         "hiddenFromPortal": "Masqué du portail"
       },
       "actions": {
-        "addBoard": "Ajouter un tableau",
+        "addBoard": "Nouveau tableau",
         "importStandard": "Importer depuis les tableaux standard",
         "edit": "Modifier",
         "delete": "Supprimer",
@@ -1164,7 +1164,7 @@
         "projectTask": "Tâche de projet"
       },
       "actions": {
-        "addPriority": "Ajouter une priorité",
+        "addPriority": "Nouvelle priorité",
         "importStandard": "Importer depuis les priorités standard",
         "openMenu": "Ouvrir le menu",
         "edit": "Modifier",
@@ -1235,7 +1235,7 @@
         "inactive": "Inactif"
       },
       "actions": {
-        "addTemplate": "Ajouter un modèle",
+        "addTemplate": "Nouveau modèle",
         "edit": "Modifier",
         "delete": "Supprimer",
         "cancel": "Annuler",
@@ -1460,7 +1460,7 @@
         "actions": "Actions"
       },
       "actions": {
-        "addType": "Ajouter un type d'interaction",
+        "addType": "Nouveau type d'interaction",
         "importStandard": "Importer depuis les types d'interaction standard",
         "edit": "Modifier",
         "delete": "Supprimer",
@@ -1518,7 +1518,7 @@
         "openHelp": "Les interactions avec ce statut resteront ouvertes"
       },
       "actions": {
-        "addStatus": "Ajouter un statut",
+        "addStatus": "Nouveau statut",
         "importStandard": "Importer depuis les standards",
         "edit": "Modifier",
         "delete": "Supprimer"
@@ -2433,7 +2433,7 @@
       "title": "Paramètres des périodes",
       "description": "Configurez les périodes de facturation",
       "loading": "Chargement des paramètres de période...",
-      "addNew": "Ajouter un paramètre de période",
+      "addNew": "Nouveau paramètre de période",
       "help": {
         "title": "Comprendre les paramètres de période",
         "intro": "Vous pouvez définir plusieurs paramètres actifs pour créer des cycles de facturation complexes. Le jour de fin est le dernier jour inclus dans la période.",
@@ -2522,7 +2522,7 @@
       "title": "Périodes",
       "description": "Consulter et gérer les périodes d’entrée de temps pour le suivi des heures",
       "loading": "Chargement des périodes...",
-      "create": "Créer une période",
+      "create": "Nouvelle période",
       "openMenu": "Ouvrir le menu",
       "columns": {
         "startDate": "Date de début",
@@ -2573,7 +2573,7 @@
       "title": "Secrets d'accès",
       "description": "Gérez les secrets utilisés dans les workflows. Les secrets sont chiffrés et peuvent être référencés en utilisant { $secret: \"SECRET_NAME\" }",
       "search": "Rechercher des secrets...",
-      "createSecret": "Créer un secret",
+      "createSecret": "Nouveau secret",
       "table": {
         "name": "Nom",
         "description": "Description",
@@ -4550,7 +4550,7 @@
       "required": "Un rôle doit avoir accès à au moins un portail"
     },
     "actions": {
-      "addRole": "Ajouter un rôle",
+      "addRole": "Nouveau rôle",
       "createRole": "Créer le rôle"
     },
     "createDialog": {
@@ -5530,7 +5530,7 @@
         "openMenu": "Ouvrir le menu",
         "setDefault": "Définir par défaut"
       },
-      "addPolicy": "Ajouter une politique",
+      "addPolicy": "Nouvelle politique",
       "columns": {
         "actions": "Actions",
         "description": "Description",
@@ -5558,7 +5558,7 @@
         "usageTickets_many": "{{count}} tickets"
       },
       "description": "Gérez les politiques d’accord de niveau de service qui définissent les objectifs de délai de réponse et de résolution",
-      "empty": "Aucune politique SLA trouvée. Cliquez sur \"Ajouter une politique\" pour créer la première.",
+      "empty": "Aucune politique SLA trouvée. Cliquez sur \"Nouvelle politique\" pour créer la première.",
       "errors": {
         "deleteFailed": "Impossible de supprimer la politique. Réessayez.",
         "loadFailed": "Impossible de charger les politiques SLA. Réessayez.",
@@ -5632,8 +5632,7 @@
         "update": "Mettre à jour",
         "adding": "Ajout...",
         "createDefault": "Créer le planning par défaut",
-        "createCustom": "Créer un planning personnalisé",
-        "addSchedule": "Ajouter un planning",
+        "addSchedule": "Nouveau planning",
         "addHoliday": "Ajouter un jour férié"
       },
       "fields": {
@@ -5711,7 +5710,7 @@
         "searchPlaceholder": "Rechercher des types d'actifs…"
       },
       "actions": {
-        "addType": "Ajouter un type d'actif",
+        "addType": "Nouveau type d'actif",
         "edit": "Modifier",
         "delete": "Supprimer",
         "cancel": "Annuler",
@@ -5871,7 +5870,7 @@
         "hide": "Masquer la saisie manuelle"
       },
       "actions": {
-        "add": "Ajouter un agent",
+        "add": "Nouvel agent",
         "change": "Modifier",
         "connectWith": "Se connecter avec {{provider}}",
         "openMenu": "Ouvrir les actions de l'agent",

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import { toast } from 'react-hot-toast';
 import { GripVertical, MoreVertical } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -415,9 +416,7 @@ export default function AssetStatusesManager() {
         />
       )}
       <SettingsRow>
-        <Button id="asset-status-add" onClick={() => openEditor()}>
-          {t('assetStatusSettings.actions.add', { defaultValue: 'Add status' })}
-        </Button>
+        <CreateButton id="asset-status-add" onClick={() => openEditor()} label={t('assetStatusSettings.actions.add', { defaultValue: 'New status' })} />
       </SettingsRow>
 
       <Dialog

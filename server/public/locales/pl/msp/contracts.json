@@ -367,7 +367,7 @@
         "title": "Skonfiguruj cykliczne stanowiska",
         "explanation": "Cykliczne stanowiska fakturują ilość × stawkę jednostkową w każdym okresie bez wpisów zużycia, więc należą do stałej pozycji umowy wycenianej jako cykliczne stanowiska/jednostki — a nie do tej pozycji zużyciowej.",
         "nextStep": "Przejdź do pozycji umowy, dodaj (lub otwórz) pozycję stałą, dodaj tę usługę i wybierz „Cykliczne stanowiska/jednostki”, a następnie potwierdź ilość i stawkę jednostkową. Zmiana obowiązuje od następnego niezafakturowanego okresu usługi; ta pozycja zużyciowa i jej historia pozostają bez zmian, dopóki jej nie usuniesz.",
-        "manualHandoff": "Przejdź do sekcji Linie kontraktowe → Utwórz niestandardowy, wybierz typ Opłata stała, dodaj tę usługę i zaznacz „Cykliczne stanowiska/jednostki”. Przed zapisaniem sprawdź ilość, stawkę jednostkową i harmonogram rozliczeń. Powstaje w ten sposób osobne zobowiązanie cykliczne; nie przekształca ono ani nie zamyka tej usługi zużyciowej. Skoordynuj jego początek z zakończeniem rozliczania zużycia i przejrzyj niezafakturowane zużycie, zanim włączysz oba mechanizmy dla tego samego okresu."
+        "manualHandoff": "Przejdź do sekcji Linie kontraktowe → Dodaj niestandardową linię, wybierz typ Opłata stała, dodaj tę usługę i zaznacz „Cykliczne stanowiska/jednostki”. Przed zapisaniem sprawdź ilość, stawkę jednostkową i harmonogram rozliczeń. Powstaje w ten sposób osobne zobowiązanie cykliczne; nie przekształca ono ani nie zamyka tej usługi zużyciowej. Skoordynuj jego początek z zakończeniem rozliczania zużycia i przejrzyj niezafakturowane zużycie, zanim włączysz oba mechanizmy dla tego samego okresu."
       },
       "periodCount": {
         "title": "Zgłoś liczbę dla okresu",
@@ -601,7 +601,7 @@
     "actions": {
       "addFromPresets": "Dodaj z presetów",
       "collapseLine": "Zwiń linię kontraktową",
-      "createCustom": "Utwórz niestandardowy",
+      "createCustom": "Dodaj niestandardową linię",
       "expandLine": "Rozwiń linię kontraktową",
       "resetToStandard": "Przywróć standard"
     },
@@ -1136,8 +1136,8 @@
   "contractsList": {
     "actions": {
       "deleting": "Usuwanie…",
-      "createContract": "Utwórz umowę",
-      "createTemplate": "Utwórz szablon",
+      "createContract": "Nowa umowa",
+      "createTemplate": "Nowy szablon",
       "openMenu": "Otwórz menu",
       "quickAdd": "Szybkie dodawanie",
       "resume": "Wznów",
@@ -1344,7 +1344,7 @@
   },
   "templatesTab": {
     "actions": {
-      "createTemplate": "Utwórz szablon",
+      "createTemplate": "Nowy szablon",
       "delete": "Usuń",
       "edit": "Edytuj"
     },
@@ -1546,7 +1546,6 @@
   },
   "quickStart": {
     "actions": {
-      "createFirstContract": "Utwórz swoją pierwszą umowę",
       "dismiss": "Odrzuć",
       "minimize": "Minimalizuj",
       "showGuide": "Pokaż przewodnik"
@@ -2760,16 +2759,16 @@
       "updateSimulation": "Zaktualizuj symulację"
     },
     "scenario": {
-      "addAdjustment": "+ dodaj korektę",
+      "addAdjustment": "Dodaj korektę",
       "addBucket": "Dodaj godziny w pakiecie",
       "addCatalogService": "Dodaj usługę z katalogu",
       "addCatalogServiceOption": "+ Dodaj usługę z katalogu…",
-      "addDiscount": "+ dodaj rabat",
+      "addDiscount": "Dodaj rabat",
       "addIncludedHours": "Dodaj godziny w pakiecie",
       "addIncludedUnits": "Dodaj jednostki w pakiecie",
       "addLine": "Dodaj linię",
-      "addSchedule": "+ dodaj harmonogram",
-      "addTier": "+ dodaj próg",
+      "addSchedule": "Dodaj harmonogram",
+      "addTier": "Dodaj próg",
       "adjustments": "Korekty",
       "advancedChanges": "Zaawansowane zmiany w kontrakcie",
       "advancedSummary": "Harmonogramy: {{schedules}} · rabaty: {{discounts}} · korekty: {{adjustments}}",
@@ -3286,7 +3285,7 @@
     "serviceItem": "Usługa {{index}}",
     "overageRate": "Stawka godzinowa",
     "removeService": "Usuń usługę",
-    "addService": "Dodaj usługę do tej pozycji",
+    "addService": "Dodaj usługę",
     "addLine": "Dodaj pozycję bloku przedpłaconego",
     "validation": {
       "invalidBlock": "Uzupełnij rozmiar, cenę i wyzwalacze każdej pozycji bloku przedpłaconego przed zakończeniem.",

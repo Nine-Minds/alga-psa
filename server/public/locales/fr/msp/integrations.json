@@ -1510,7 +1510,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Ajouter une inscription d'application",
+          "addButton": "Nouvelle inscription d'application",
           "bindFailed": "Impossible d'enregistrer l'application Microsoft choisie pour Entra.",
           "emptyBody": "La connexion directe s'appuie sur l'inscription d'application Microsoft de votre propre organisation. Inscrivez une application multilocataire dans votre locataire partenaire, ajoutez l'URI de redirection Entra et accordez le consentement administrateur pour ManagedTenants.Read.All et Directory.Read.All.",
           "label": "Inscription d'application Microsoft",
@@ -4098,7 +4098,7 @@
           "labelPlaceholder": "Par exemple : fabric Acme",
           "keyField": "Clé d’API",
           "addKey": "Ajouter la clé",
-          "addAnother": "Ajouter une autre clé",
+          "addAnother": "Ajouter une clé",
           "cancel": "Annuler",
           "replaceKey": "Remplacer la clé",
           "replaceTitle": "Remplacer la clé : {{label}}",
@@ -4554,7 +4554,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Ajouter",
+          "add": "Ajouter un domaine",
           "refresh": "Actualiser",
           "request": "Demander",
           "resetChallenge": "Réinitialiser le défi",

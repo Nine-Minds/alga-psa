@@ -3,7 +3,7 @@
     "title": "Richieste di servizio",
     "showArchived": "Mostra archiviate",
     "showArchivedWithCount": "Mostra archiviate ({{count}})",
-    "createBlank": "Crea vuota",
+    "createBlank": "Nuova richiesta di servizio",
     "startFromExample": "Parti da un esempio",
     "loading": "Caricamento delle richieste di servizio…",
     "columns": {

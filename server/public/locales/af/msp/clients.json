@@ -49,8 +49,7 @@
     "title": "Kliëntebladsy",
     "description": "Hoofbladsy vir kliëntebestuur met ’n soekfunksie, filters en ’n rooster- of lysaansig van kliënte",
     "searchPlaceholder": "Deursoek kliënte, notas, dokumente en interaksies",
-    "createClient": "Skep kliënt",
-    "createClientShort": "+ Skep kliënt",
+    "newClient": "Nuwe kliënt",
     "allClients": "Alle kliënte",
     "activeClients": "Aktiewe kliënte",
     "inactiveClients": "Onaktiewe kliënte",
@@ -293,6 +292,7 @@
       "deleteForms": "Die groep word uit hierdie diensversoekvorms verwyder:",
       "deleteFormNobody": "{{name}} (word aan niemand meer aangebied nie)",
       "create": "Skep groep",
+      "add": "Voeg groep by",
       "edit": "Wysig",
       "delete": "Skrap",
       "save": "Stoor groep",
@@ -604,7 +604,7 @@
       "unset": "nie ingestel nie"
     },
     "service": {
-      "newTicket": "Nuwe ondersteuningskaartjie",
+      "newTicket": "Voeg ondersteuningskaartjie by",
       "none": "Geen oop ondersteuningskaartjies nie.",
       "oldest": "langste oop",
       "open": "oop ondersteuningskaartjies",
@@ -942,7 +942,7 @@
     "addError": "Die kontrak kon nie by die kliënt gevoeg word nie.",
     "deactivateError": "Die kontrak kon nie gedeaktiveer word nie.",
     "updateError": "Die kontrak kon nie bygewerk word nie.",
-    "createContract": "Skep kontrak",
+    "createContract": "Voeg kontrak by",
     "quickAdd": "Voeg vinnig by",
     "billingProfile": "Faktureringsprofiel",
     "billingProfileUnassigned": "Nie toegewys nie",
@@ -1244,7 +1244,7 @@
   "clientTaxRates": {
     "title": "Kliënt se verstekbelastingtarief",
     "assignDefaultRate": "Wys verstektarief toe",
-    "createNewRate": "Skep nuwe belastingtarief",
+    "createNewRate": "Nuwe belastingtarief",
     "selectAssign": "Kies belastingtarief om toe te wys",
     "selectChange": "Kies nuwe verstektarief",
     "description": "Beskrywing:",
@@ -1450,7 +1450,7 @@
   },
   "serviceCatalog": {
     "title": "Dienskatalogus",
-    "addNewService": "Voeg nuwe diens by",
+    "addNewService": "Nuwe diens",
     "serviceName": "Diensnaam",
     "category": "Kategorie",
     "defaultRate": "Verstektarief",
@@ -1874,6 +1874,7 @@
     },
     "feed": {
       "addInteraction": "Voeg interaksie by",
+      "newInteraction": "Nuwe interaksie",
       "allTypes": "Alle tipes",
       "applyFilters": "Pas filters toe",
       "endDate": "Einddatum",
@@ -2059,6 +2060,7 @@
       },
       "groups": {
         "newGroup": "Nuwe groep",
+        "addGroup": "Voeg groep by",
         "drawerTitle": "Bategroep",
         "name": "Naam",
         "kind": "Soort",

@@ -87,7 +87,7 @@
     },
     "notAvailable": "N/D",
     "detailsTitle": "Detalhes do recurso",
-    "createTicket": "Criar ticket",
+    "createTicket": "Adicionar ticket",
     "createTicketForDevice": "Crie um ticket para este dispositivo",
     "rowActionsLabel": "Ações de linha",
     "loadFailed": "Falha ao carregar os dispositivos"
@@ -937,6 +937,7 @@
       "title": "Gerenciamento de usuários",
       "searchUsers": "Pesquisar usuários",
       "addNewUser": "Adicionar novo usuário",
+      "newUser": "Novo usuário",
       "addUser": "Adicionar usuário",
       "editUser": "Editar usuário",
       "removeUser": "Remover usuário",

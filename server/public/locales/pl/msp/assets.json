@@ -143,7 +143,7 @@
       "openActionsForAsset": "Otwórz działania dla zasobu {{name}}",
       "viewDetails": "Zobacz szczegóły",
       "editAsset": "Edytuj zasób",
-      "createTicket": "Utwórz zgłoszenie",
+      "createTicket": "Dodaj zgłoszenie",
       "refreshData": "Odśwież dane",
       "fullAdd": "Pełne dodawanie"
     },
@@ -508,7 +508,7 @@
     "description": "Chrome nagłówka, aby wyświetlić szczegółowe informacje o zasobach, w tym tożsamość, plakietki i akcje odświeżania",
     "assetTag": "Etykieta zasobu: {{tag}}",
     "actions": {
-      "createTicket": "Utwórz zgłoszenie",
+      "createTicket": "Dodaj zgłoszenie",
       "menu": "Działania",
       "refreshing": "Odświeżanie...",
       "refreshData": "Odśwież dane",
@@ -682,7 +682,7 @@
     "actions": {
       "viewClient": "Zobacz klienta",
       "manageClientLocations": "Zarządzaj lokalizacjami klientów",
-      "createVendor": "Utwórz dostawcę",
+      "createVendor": "Nowy dostawca",
       "clearHolder": "Wyczyść posiadacza"
     },
     "alerts": {
@@ -1038,7 +1038,7 @@
     },
     "defaultTitle": "Problem z {{name}}",
     "actions": {
-      "open": "Utwórz zgłoszenie",
+      "open": "Dodaj zgłoszenie",
       "create": "Utwórz zgłoszenie",
       "creating": "Tworzenie..."
     },
@@ -1090,7 +1090,7 @@
     "title": "Szybkie dodawanie zasobu",
     "description": "Szybko twórz przepływ zasobów za pomocą niezbędnych pól do dodawania nowego rekordu zasobów",
     "actions": {
-      "addAsset": "Dodaj zasób",
+      "addAsset": "Nowy zasób",
       "creating": "Tworzenie...",
       "createAsset": "Utwórz zasób"
     },
@@ -1569,7 +1569,7 @@
       "skip": "Pomiń",
       "skipTooltip": "Pomiń, podając wymagany powód — plan przejdzie do następnego wystąpienia",
       "complete": "Zakończ konserwację",
-      "createTicket": "Utwórz zgłoszenie",
+      "createTicket": "Dodaj zgłoszenie",
       "openTicket": "Otwórz zgłoszenie ↗",
       "pausePlan": "Wstrzymaj plan"
     },
@@ -1775,7 +1775,7 @@
     "title": "Historia serwisowa",
     "description": "Karta historii usług podsumowująca czynności konserwacyjne i zgłoszenia dotyczące zasobu",
     "actions": {
-      "createTicket": "Utwórz zgłoszenie"
+      "createTicket": "Dodaj zgłoszenie"
     },
     "table": {
       "ticketId": "Identyfikator zgłoszenia",
@@ -2237,7 +2237,7 @@
       "kind": "Cykl życia"
     },
     "actions": {
-      "add": "Dodaj status",
+      "add": "Nowy status",
       "rename": "Zmień nazwę",
       "archive": "Archiwizuj",
       "openMenu": "Otwórz menu",
@@ -2606,7 +2606,7 @@
       "empty": "Brak zasobów w tym widoku.",
       "markPresent": "Oznacz jako obecny",
       "undoMark": "Cofnij",
-      "createTicket": "Utwórz zgłoszenie",
+      "createTicket": "Dodaj zgłoszenie",
       "ticketTitle": "Brak podczas audytu lokalizacji: {{asset}}",
       "ticketDescription": "Nie znaleziono podczas audytu lokalizacji rozpoczętego {{date}}."
     },
@@ -2919,7 +2919,7 @@
       "expiringSoon": "Wkrótce wygasa"
     },
     "actions": {
-      "create": "Utwórz licencję",
+      "create": "Nowa licencja",
       "edit": "Edytuj",
       "delete": "Usuń",
       "cancel": "Anuluj",

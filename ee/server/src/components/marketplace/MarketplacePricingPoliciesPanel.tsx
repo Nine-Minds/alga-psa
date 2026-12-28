@@ -3,9 +3,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import type { TFunction } from 'i18next';
-import { Archive, Plus, RefreshCw, Layers } from 'lucide-react';
+import { Archive, RefreshCw } from 'lucide-react';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -410,16 +411,14 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         render: (_: unknown, row) =>
           row.policy.status === 'active' ? (
             <div className="flex items-center gap-2">
-              <Button
+              <CreateButton
                 id={`marketplace-policy-new-version-${row.policy.policyKey}`}
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => openVersionDialog(row)}
-              >
-                <Layers className="mr-1 h-3.5 w-3.5" />
-                {t('marketplace.policies.actions.newVersion', { defaultValue: 'New version' })}
-              </Button>
+                label={t('marketplace.policies.actions.newVersion', { defaultValue: 'New version' })}
+              />
               <Button
                 id={`marketplace-policy-archive-${row.policy.policyKey}`}
                 type="button"
@@ -515,10 +514,12 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       )}
 
       <SettingsRow>
-        <Button id="marketplace-policies-create" type="button" onClick={openCreateDialog}>
-          <Plus className="mr-1.5 h-3.5 w-3.5" />
-          {t('marketplace.policies.actions.new', { defaultValue: 'New pricing policy' })}
-        </Button>
+        <CreateButton
+          id="marketplace-policies-create"
+          type="button"
+          onClick={openCreateDialog}
+          label={t('marketplace.policies.actions.new', { defaultValue: 'New pricing policy' })}
+        />
       </SettingsRow>
 
       <Dialog

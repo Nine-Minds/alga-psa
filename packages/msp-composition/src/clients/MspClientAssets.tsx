@@ -14,6 +14,7 @@ import { AlertTriangle } from 'lucide-react';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { QuickAddAsset } from '@alga-psa/assets/components/QuickAddAsset';
 import { StartAuditDialog } from '@alga-psa/assets/components/audits/StartAuditDialog';
 import { useAssetAuditCapability } from '@alga-psa/assets/components/audits/auditClient';
@@ -497,9 +498,12 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
               {t('clientTabs.assets.views.groups', { defaultValue: 'Groups' })}
             </Button>
             {view === 'groups' ? (
-              <Button id="client-assets-new-group" size="sm" onClick={() => setIsNewGroupOpen(true)}>
-                {t('clientTabs.assets.groups.newGroup', { defaultValue: 'New group' })}
-              </Button>
+              <CreateButton
+                id="client-assets-new-group"
+                size="sm"
+                onClick={() => setIsNewGroupOpen(true)}
+                label={t('clientTabs.assets.groups.addGroup', { defaultValue: 'Add group' })}
+              />
             ) : null}
           </div>
         </div>

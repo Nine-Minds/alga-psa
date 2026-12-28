@@ -170,7 +170,7 @@
     },
     "notAvailable": "N/A",
     "detailsTitle": "Asset details",
-    "createTicket": "Create ticket",
+    "createTicket": "Add ticket",
     "createTicketForDevice": "Create a ticket for this device",
     "rowActionsLabel": "Row actions",
     "loadFailed": "Failed to load devices"
@@ -952,6 +952,7 @@
       "title": "User management",
       "searchUsers": "Search users",
       "addNewUser": "Add new user",
+      "newUser": "New user",
       "addUser": "Add user",
       "editUser": "Edit user",
       "removeUser": "Remove user",

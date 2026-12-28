@@ -11,6 +11,7 @@ import {
   Power,
 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import BackNav from '@alga-psa/ui/components/BackNav';
@@ -182,14 +183,13 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
                   idPrefix="asset-print-label"
                 />
               )}
-              <Button 
+              <CreateButton 
                 id="create-ticket-header-btn"
                 variant="outline"
-                className="bg-white hover:bg-gray-50 text-gray-700 border-gray-300 flex items-center gap-2"
+                className="bg-white hover:bg-gray-50 text-gray-700 border-gray-300"
                 onClick={() => setIsTicketDialogOpen(true)}
-              >
-                {t('assetDetailHeader.actions.createTicket', { defaultValue: 'Create ticket' })}
-              </Button>
+                label={t('assetDetailHeader.actions.createTicket', { defaultValue: 'Add ticket' })}
+              />
               {showActionsMenu && <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button 

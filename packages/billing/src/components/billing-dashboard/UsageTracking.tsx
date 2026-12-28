@@ -8,6 +8,7 @@ import type { IUsagePeriodTotal } from '@alga-psa/types';
 import React, { useState, useEffect, useMemo } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -17,7 +18,7 @@ import { todayUsageDate, usageDateFromStored, usageDateToStored } from '@alga-ps
 import { buildEligibleContractLineOptions } from '@alga-psa/billing/lib/contractLineOptionLabels';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Plus, AlertTriangle, Info, MoreVertical, Package } from 'lucide-react';
+import { AlertTriangle, Info, MoreVertical, Package } from 'lucide-react';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { IUsageRecord, ICreateUsageRecord, IUsageFilter } from '@alga-psa/types';
 import { IService } from '@alga-psa/types';
@@ -605,17 +606,15 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     <ReflectionContainer {...containerProps}>
       <ListPage edge="shell">
         <PageHeaderActions>
-          <Button
+          <CreateButton
             id="add-usage-button"
             onClick={() => {
               resetForm();
               setIsAddModalOpen(true);
             }}
             disabled={isSaving}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t('usage.actions.addUsage', { defaultValue: 'Add usage' })}
-          </Button>
+            label={t('usage.actions.newUsage', { defaultValue: 'New usage record' })}
+          />
         </PageHeaderActions>
         {contextError && <p role="alert">{contextError}</p>}
         {entryContext?.measurement_mode === 'period_total' && initialClientId && initialContractLineId && initialServiceId && initialConfigId && initialPeriodStart && initialPeriodEnd && (

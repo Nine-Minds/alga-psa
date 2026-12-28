@@ -744,7 +744,7 @@
     "downloadToPlay": "Pobierz do odtworzenia",
     "delete": "Usuń",
     "previewUnavailable": "Podgląd niedostępny",
-    "newDocument": "Nowy dokument",
+    "newDocument": "Dodaj dokument",
     "uploadFile": "Prześlij plik",
     "detach": "Odłącz",
     "deletePermanently": "Usuń na stałe",
@@ -1579,13 +1579,12 @@
     "showingOfTotal": "Wyświetlono {{shown}} z {{total}} — wpisz, aby zawęzić",
     "selected": "Wybrano",
     "selectedOption": "Wybrano {{label}}",
-    "useCustomValue": "Użyj \"{{value}}\"",
-    "addNew": "Dodaj nowy"
+    "useCustomValue": "Użyj \"{{value}}\""
   },
   "pickers": {
-    "addNewClient": "Dodaj nowego klienta",
+    "addNewClient": "Nowy klient",
     "clientsSelectedCount": "{{count}} klientów",
-    "addNewContact": "Dodaj nowy kontakt",
+    "addNewContact": "Nowy kontakt",
     "loadingUsers": "Ładowanie użytkowników...",
     "errorLoadingUsers": "Błąd podczas ładowania użytkowników",
     "searchUsers": "Szukaj użytkowników...",
@@ -1639,7 +1638,7 @@
   "serviceTypeSelect": {
     "placeholder": "Wybierz rodzaj usługi...",
     "newNamePlaceholder": "Nazwa nowego rodzaju usługi...",
-    "addNew": "Dodaj nowy rodzaj usługi",
+    "addNew": "Nowy rodzaj usługi",
     "deleteTitle": "Usuń rodzaj usługi",
     "deleteConfirm": "Czy na pewno chcesz usunąć ten rodzaj usługi? Tej operacji nie można cofnąć.",
     "errors": {
@@ -2097,6 +2096,7 @@
     },
     "actions": {
       "removeTag": "Usuń tag {{tag}}",
+      "addTag": "Dodaj tag",
       "saving": "..."
     },
     "errors": {

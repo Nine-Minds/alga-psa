@@ -11,6 +11,7 @@ import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DEFAULT_SENDER_SELECTION } from '@alga-psa/email/senderSelection';
 import { listSelectableSenders } from '@alga-psa/email/senderActions';
@@ -650,9 +651,11 @@ const QuotesTab: React.FC = () => {
   return (
     <ListPage edge="shell">
       <PageHeaderActions>
-        <Button id="quotes-new-quote" onClick={() => router.push('/msp/billing?tab=quotes&quoteId=new')}>
-          {t('common.actions.newQuote', { defaultValue: 'New quote' })}
-        </Button>
+        <CreateButton
+          id="quotes-new-quote"
+          onClick={() => router.push('/msp/billing?tab=quotes&quoteId=new')}
+          label={t('common.actions.newQuote', { defaultValue: 'New quote' })}
+        />
       </PageHeaderActions>
 
       {error && (

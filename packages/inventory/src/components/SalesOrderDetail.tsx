@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
@@ -992,14 +993,13 @@ export function SalesOrderDetail({
                     </div>
                   </div>
                 ))}
-                <Button
+                <CreateButton
                   id="so-dropship-add-serial"
                   variant="outline"
                   size="sm"
                   onClick={() => setSerialRows((rows) => [...rows, { serial_number: '', mac_address: '' }])}
-                >
-                  {t('salesOrders.dropShipDialog.addSerial', 'Add serial')}
-                </Button>
+                  label={t('salesOrders.dropShipDialog.addSerial', 'Add serial')}
+                />
               </div>
             ) : (
               <p className="text-sm text-gray-500">

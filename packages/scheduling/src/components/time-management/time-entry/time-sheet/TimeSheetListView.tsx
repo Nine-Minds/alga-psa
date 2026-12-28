@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import TimeSheetListViewSkeleton from '@alga-psa/ui/components/skeletons/TimeSheetListViewSkeleton';
 import { Plus, ClipboardList, ArrowRight, ChevronDown, ChevronRight, Copy, ExternalLink } from 'lucide-react';
@@ -328,15 +329,13 @@ export function TimeSheetListView({
                         <div className="px-3 py-2 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
                             <div className="flex items-center gap-3">
                                 {isEditable && (
-                                    <Button
+                                    <CreateButton
                                         id="add-work-item-button-list"
                                         variant="dashed"
                                         size="sm"
                                         onClick={() => onAddWorkItem()}
-                                    >
-                                        <Plus className="h-4 w-4 mr-1.5" />
-                                        {t('common.actions.addItem', { defaultValue: 'Add item' })}
-                                    </Button>
+                                        label={t('common.actions.addItem', { defaultValue: 'Add item' })}
+                                    />
                                 )}
                             </div>
                             <div className="flex items-center gap-4 text-sm text-gray-500">

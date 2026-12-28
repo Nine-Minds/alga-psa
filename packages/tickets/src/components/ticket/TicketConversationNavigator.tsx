@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Conversation, ConversationAttention } from '@alga-psa/conversations';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useCapability } from '@alga-psa/ui/hooks/useCapability';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -179,9 +180,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
             }} />
           )}
           {canCreate && (
-            <Button id={`${id}-new`} type="button" variant="outline" onClick={() => setCreating(true)}>
-              {t('navigator.newConversation')}
-            </Button>
+            <CreateButton id={`${id}-new`} type="button" variant="outline" onClick={() => setCreating(true)} label={t('navigator.newConversation')} />
           )}
           {listStatus === 'loading' && <p role="status" className="text-sm text-muted-foreground">{t('navigator.loading')}</p>}
           {listStatus === 'error' && (

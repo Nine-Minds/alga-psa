@@ -925,7 +925,8 @@
     "actions": {
       "addComponent": "Lägg till komponent",
       "createKit": "Skapa paket",
-      "createSalesOrder": "Skapa försäljningsorder",
+      "newKit": "Nytt paket",
+      "createSalesOrder": "Ny försäljningsorder",
       "productSettings": "Öppna produktinställningar",
       "updateQuantity": "Uppdatera antal",
       "viewSalesOrders": "Visa försäljningsorder"
@@ -1122,6 +1123,7 @@
   },
   "locations": {
     "addLocation": "Lägg till plats",
+    "newLocation": "Ny plats",
     "addressLabel": "Adress (valfri)",
     "assignedPlaceholder": "Vem tillhör platsen?",
     "cityPlaceholder": "Ort",
@@ -1271,6 +1273,7 @@
       "submit": "Skicka in"
     },
     "addPurchaseOrder": "Lägg till inköpsorder",
+    "newPurchaseOrder": "Ny inköpsorder",
     "allVendors": "Alla leverantörer",
     "amountOnOrder": "{{amount}} beställt",
     "mixedCurrencyOnOrder": "{{count}} utestående inköpsorder i flera valutor",
@@ -1578,6 +1581,7 @@
       "printLabel": "Skriv ut etikett"
     },
     "addSalesOrder": "Lägg till försäljningsorder",
+    "newSalesOrder": "Ny försäljningsorder",
     "allocationMode": {
       "hard": "Exklusiv",
       "soft": "Preliminär"
@@ -2047,7 +2051,7 @@
       "open": "Öppna",
       "void": "Makulera"
     },
-    "addBill": "Lägg till leverantörsfaktura",
+    "addBill": "Ny leverantörsfaktura",
     "allStatuses": "Alla statusar",
     "billCreated": "Leverantörsfakturan har skapats (utkast).",
     "billLoadError": "Det gick inte att läsa in leverantörsfakturan.",
@@ -2145,6 +2149,7 @@
   },
   "vendors": {
     "addVendor": "Lägg till leverantör",
+    "newVendor": "Ny leverantör",
     "columns": {
       "contact": "Kontakt",
       "email": "E-post",

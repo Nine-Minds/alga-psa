@@ -19,6 +19,7 @@ import { getAllCountries, getTenantDefaultCountry, ICountry } from '@alga-psa/cl
 import { ITaxRegion } from '@alga-psa/types';
 import CountryPicker from '@alga-psa/ui/components/CountryPicker';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { PhoneInput } from '@alga-psa/ui/components/PhoneInput';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
@@ -32,7 +33,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
 import { getClientBillingProfiles } from '../../actions/clientBillingProfileActions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Plus, Edit2, Trash2, MapPin, Star, ChevronDown, ChevronRight, HardDrive } from 'lucide-react';
+import { Edit2, Trash2, MapPin, Star, ChevronDown, ChevronRight, HardDrive } from 'lucide-react';
 import { useOptionalClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -920,17 +921,15 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       <div className="space-y-4">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-medium">{t('clients.locations.listTitle', 'Locations')}</h3>
-          <Button 
+          <CreateButton 
             id="add-client-location-button"
             variant="default"
             data-automation-id="add-client-location-button"
             onClick={handleAddLocation} 
             size="sm"
             disabled={isLocationsLoading}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('clients.locations.buttons.add', 'Add location')}
-          </Button>
+            label={t('clients.locations.buttons.add', 'Add location')}
+          />
         </div>
       </div>
       {/* Location Form Dialog */}

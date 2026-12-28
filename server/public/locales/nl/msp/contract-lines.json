@@ -302,7 +302,7 @@
       "edit": "Contractregelvoorinstelling bewerken"
     },
     "usage": {
-      "addUsageService": "Voeg een op gebruik gebaseerde service toe",
+      "addUsageService": "Op gebruik gebaseerde service toevoegen",
       "alertBody": "Deze services worden gefactureerd op basis van het werkelijke verbruik of de gebruiksstatistieken. Elke verbruikte eenheid wordt vermenigvuldigd met het eenheidstarief om het factuurbedrag te berekenen.",
       "alertTitle": "Wat zijn op gebruik gebaseerde services?",
       "defaultUnit": "eenheid",
@@ -459,7 +459,7 @@
   },
   "list": {
     "actions": {
-      "addContractLine": "Contractregel toevoegen"
+      "addContractLine": "Nieuwe contractregel"
     },
     "columns": {
       "actions": "Acties",
@@ -504,7 +504,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Contractregelvoorinstelling toevoegen"
+      "addContractLinePreset": "Nieuwe contractregelvoorinstelling"
     },
     "columns": {
       "actions": "Acties",

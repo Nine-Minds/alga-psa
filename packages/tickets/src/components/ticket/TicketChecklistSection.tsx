@@ -10,11 +10,11 @@ import {
   ListChecks,
   Loader2,
   MoreVertical,
-  Plus,
   Trash2,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -672,18 +672,15 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
               }
             }}
           />
-          <Button
+          <CreateButton
             id={`${id}-add-item-btn`}
             type="button"
             size="sm"
             variant="default"
             onClick={() => void handleAddItem()}
             disabled={disabled || isAddingItem || !newItemName.trim()}
-            className="flex-shrink-0"
-          >
-            <Plus className="w-4 h-4 mr-1" />
-            {t('checklist.addItem', 'Add')}
-          </Button>
+            label={t('checklist.addItem', 'Add item')}
+          />
         </div>
       </div>
     </ContentCard>

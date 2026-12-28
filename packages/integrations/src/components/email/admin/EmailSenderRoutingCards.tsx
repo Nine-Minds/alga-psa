@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -175,7 +176,7 @@ export function EmailSenderAddressesCard({
         </div>)}
       </div>}
       <SettingsRow>
-        <Button id="email-sender-add-open" onClick={() => setAddOpen(true)}>{t('email.senderIdentities.actions.add', 'Add sender')}</Button>
+        <CreateButton id="email-sender-add-open" onClick={() => setAddOpen(true)} label={t('email.senderIdentities.actions.add', 'Add sender')} />
       </SettingsRow>
       <Dialog id="email-sender-add-dialog" isOpen={addOpen} onClose={() => setAddOpen(false)} title={t('email.senderIdentities.actions.add', 'Add sender')} footer={<div className="flex justify-end gap-2"><Button id="email-sender-add-cancel" variant="outline" onClick={() => setAddOpen(false)}>{t('common.actions.cancel', 'Cancel')}</Button><Button id="email-sender-add" disabled={busy || (transport === 'resend' ? !localPart.trim() || !domain : !emailAddress.trim()) || (transport === 'microsoft' && !microsoftProviderId)} onClick={() => { void addSender().then(success => { if (success) setAddOpen(false); }); }}>{t('email.senderIdentities.actions.add', 'Add sender')}</Button></div>}>
       <DialogContent>

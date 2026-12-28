@@ -3,7 +3,7 @@
     "title": "Service requests",
     "showArchived": "Show archived",
     "showArchivedWithCount": "Show archived ({{count}})",
-    "createBlank": "Create blank",
+    "createBlank": "New service request",
     "startFromExample": "Start from example",
     "loading": "Loading service requests…",
     "columns": {

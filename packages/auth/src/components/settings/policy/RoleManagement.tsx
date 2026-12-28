@@ -4,6 +4,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { createRole, updateRole, deleteRole, getInspectableRoles, getRolePermissions } from '../../../actions/policyActions';
@@ -287,12 +288,11 @@ export default function RoleManagement() {
           pageSize={999}
         />
         <SettingsRow>
-          <Button
+          <CreateButton
             id="create-role-btn"
             onClick={() => setIsCreateDialogOpen(true)}
-          >
-            {t('roleManagement.actions.addRole')}
-          </Button>
+            label={t('roleManagement.actions.addRole')}
+          />
         </SettingsRow>
       </SettingsSection>
 
