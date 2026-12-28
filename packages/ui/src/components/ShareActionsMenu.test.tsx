@@ -1,18 +1,30 @@
 import '@testing-library/jest-dom/vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import en from '../../../../server/public/locales/en/common.json';
-import fr from '../../../../server/public/locales/fr/common.json';
 import { ShareActionsMenu } from './ShareActionsMenu';
 
-let messages: { actions: { moreActions: string } } = en;
+type CommonMessages = { actions: { moreActions?: string } };
+
+function loadCommonMessages(locale: string): CommonMessages {
+  // Read the served catalogs as assets so the UI package graph has no server import.
+  return JSON.parse(readFileSync(
+    resolve(__dirname, '../../../../server/public/locales', locale, 'common.json'),
+    'utf8',
+  ));
+}
+
+const en = loadCommonMessages('en');
+const fr = loadCommonMessages('fr');
+let messages = en;
 
 vi.mock('../lib/i18n/client', () => ({
   useTranslation: (namespace: string) => ({
     t: (key: string, options?: { defaultValue?: string }) =>
       namespace === 'common' && key === 'actions.moreActions'
-        ? messages.actions.moreActions
+        ? messages.actions.moreActions ?? options?.defaultValue ?? key
         : options?.defaultValue ?? key,
   }),
 }));
@@ -34,6 +46,15 @@ describe('ShareActionsMenu', () => {
     expect(trigger.querySelector('svg')).toHaveClass('lucide-ellipsis');
     fireEvent.focus(trigger);
     expect(await screen.findByRole('tooltip')).toHaveTextContent(label);
+  });
+
+  it('keeps the actions discoverable if the translation is unavailable', async () => {
+    messages = { actions: {} };
+    render(<ShareActionsMenu id="list-actions" actions={[]} />);
+
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+    fireEvent.focus(trigger);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('More actions');
   });
 
   it('uses the caller tooltip as the accessible name by default', async () => {
