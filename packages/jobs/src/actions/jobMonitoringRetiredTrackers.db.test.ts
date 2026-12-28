@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import knexFactory, { type Knex } from 'knex';
+import { JobStatus } from '../types/job';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getJobDetailsWithHistory, getQueueMetricsAction } from './job-actions';
 
@@ -21,16 +22,22 @@ vi.mock('../lib/jobService', () => ({
   JobService: { create: () => ({ getJobDetails: () => [{ step_name: 'execution_completed' }] }) },
 }));
 
-const connectionString = process.env.LEGACY_TRACKER_TEST_DATABASE_URL;
-describe.skipIf(!connectionString)('job monitoring retirement marker', () => {
+const connection = process.env.LEGACY_TRACKER_TEST_DATABASE_URL ?? {
+  host: process.env.DB_HOST,
+  port: Number(process.env.DB_PORT),
+  database: process.env.DB_NAME_SERVER,
+  user: process.env.DB_USER_ADMIN,
+  password: process.env.DB_PASSWORD_ADMIN,
+};
+describe('job monitoring retirement marker', () => {
   const schema = `monitor_jobs_${randomUUID().replaceAll('-', '')}`;
   let admin: Knex;
   let db: Knex;
 
   beforeAll(async () => {
-    admin = knexFactory({ client: 'pg', connection: connectionString });
+    admin = knexFactory({ client: 'pg', connection });
     await admin.raw('CREATE SCHEMA ??', [schema]);
-    db = knexFactory({ client: 'pg', connection: connectionString, searchPath: [schema] });
+    db = knexFactory({ client: 'pg', connection, searchPath: [schema] });
     database.knex = db;
     await db.raw(`
       CREATE TABLE jobs (
@@ -88,6 +95,8 @@ describe.skipIf(!connectionString)('job monitoring retirement marker', () => {
 
     const recent = await getJobDetailsWithHistory({ limit: 2 });
     expect(recent.map(({ type }) => type)).toEqual(['ordinary-completed', 'legitimate-recurring']);
+    const completed = await getJobDetailsWithHistory({ state: JobStatus.Completed, limit: 2 });
+    expect(completed.map(({ type }) => type)).toEqual(['ordinary-completed', 'other-retirement-reason']);
     expect(recent[0].details).toEqual([{ step_name: 'execution_completed' }]);
     const next = await getJobDetailsWithHistory({ offset: 2, limit: 3 });
     expect(next.map(({ type }) => type)).toEqual(['other-retirement-reason', 'active-job', 'pending-job']);

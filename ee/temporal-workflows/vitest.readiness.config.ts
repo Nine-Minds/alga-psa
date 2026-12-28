@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     ...base.test,
     globalSetup: [],
+    exclude: [...(base.test?.exclude ?? []), '**/*.db.test.ts', '**/*.live.test.ts'],
     include: [
       'src/__tests__/marketing-worker-registration.test.ts',
       'src/__tests__/worker-registration.test.ts',
