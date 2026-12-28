@@ -373,6 +373,7 @@ describe('Unified invoice credit reversal (void / unfinalize / hard-delete)', ()
       prepayments: [5000],
     });
 
+    const creditBeforeFinalize = await creditTrackingRows(clientId);
     const beforeFinalize = await invoiceRow(invoiceId);
     vi.mocked(hasPermission).mockImplementation(async (_user, resource, action) =>
       resource !== 'invoice' || action !== 'finalize');
@@ -380,6 +381,7 @@ describe('Unified invoice credit reversal (void / unfinalize / hard-delete)', ()
       permissionError: expect.stringContaining('invoice finalize required'),
     });
     expect(await invoiceRow(invoiceId)).toEqual(beforeFinalize);
+    expect(await creditTrackingRows(clientId)).toEqual(creditBeforeFinalize);
     expect(await transactionsOfType(invoiceId, 'credit_application')).toHaveLength(0);
 
     vi.mocked(hasPermission).mockResolvedValue(true);
@@ -396,6 +398,7 @@ describe('Unified invoice credit reversal (void / unfinalize / hard-delete)', ()
       permissionError: expect.stringContaining('invoice finalize required'),
     });
     expect(await invoiceRow(invoiceId)).toEqual(afterFinalize);
+    expect(await creditTrackingRows(clientId)).toEqual(credits);
     expect(await transactionsOfType(invoiceId, 'credit_adjustment')).toHaveLength(0);
 
     vi.mocked(hasPermission).mockResolvedValue(true);

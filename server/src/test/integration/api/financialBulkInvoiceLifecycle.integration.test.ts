@@ -6,6 +6,8 @@ import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { ApiInvoiceController } from '../../../lib/api/controllers/ApiInvoiceController';
 import { InvoiceService } from '../../../lib/api/services/InvoiceService';
 import { TenantEmailService } from '@alga-psa/email';
+import { PDFGenerationService } from '@alga-psa/billing/services';
+import { browserPoolService } from '@alga-psa/billing/services/browserPoolService';
 import { ApiFinancialController } from '../../../lib/api/controllers/ApiFinancialController';
 import { createTestTenant, type TenantTestData } from '../../e2e/helpers/testSetup';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
@@ -62,6 +64,7 @@ describe('bulk invoice controller lifecycle integration', () => {
   }, 240_000);
 
   afterAll(async () => {
+    await browserPoolService.cleanup();
     await db?.destroy();
   });
 
@@ -307,6 +310,7 @@ describe('bulk invoice controller lifecycle integration', () => {
       const send = (id: string) => invoiceController.send()(invoiceRequest(`/${id}/send`, body));
       expect((await send(draftId)).status).toBe(409);
       expect(sendEmail).not.toHaveBeenCalled();
+      expect(await tenantTable(tenant, 'invoice_email_deliveries').where({ invoice_id: draftId })).toEqual([]);
       expect(await tenantTable(tenant, 'invoices').where({ invoice_id: draftId }).first())
         .toMatchObject({ status: 'draft', finalized_at: null });
       const finalized = await tenantTable(tenant, 'invoices').where({ invoice_id: sentId }).first();
@@ -319,6 +323,225 @@ describe('bulk invoice controller lifecycle integration', () => {
       await grant(tenant, 'invoice', 'finalize');
     }
   });
+
+  it('persists partial delivery and retries only recipients confirmed unsent', async () => {
+    const tenant = apiContext.tenant;
+    await grant(tenant, 'invoice', 'send');
+    const invoiceId = await seedInvoice(tenant, primary.client!.clientId, { finalized: true });
+    const recipients = ['first@example.test', 'second@example.test'];
+    const deliveryId = uuidv4();
+    const body = {
+      email_addresses: recipients, include_pdf: false, delivery_id: deliveryId,
+      subject: 'Monthly invoice', message: 'Your invoice is ready.',
+    };
+    const send = () => invoiceController.send()(invoiceRequest(`/${invoiceId}/send`, body));
+    const sendEmail = vi.fn()
+      .mockResolvedValueOnce({ success: true })
+      .mockResolvedValueOnce({ success: false, metadata: { definitelyNotSent: true } })
+      .mockResolvedValue({ success: true });
+    const provider = vi.spyOn(TenantEmailService, 'getInstance').mockReturnValue({ sendEmail } as never);
+    const operation = () => tenantTable(tenant, 'invoice_email_deliveries')
+      .where({ invoice_id: invoiceId, operation_key: deliveryId }).orderBy('recipient');
+    const audits = () => tenantTable(tenant, 'audit_logs').where({ record_id: invoiceId })
+      .whereRaw("details->>'action' = ?", ['invoice.sent']);
+
+    try {
+      const partial = await send();
+      expect(sendEmail.mock.calls.map(([mail]) => mail.to)).toEqual(recipients);
+      expect(await sendEmail.mock.calls[0][0].templateProcessor.process({})).toMatchObject({
+        subject: body.subject, text: body.message,
+      });
+      expect(await audits()).toHaveLength(0);
+      expect(partial.status).toBe(409);
+      expect((await partial.json()).error.details).toMatchObject({
+        delivery_id: deliveryId,
+        delivered: [recipients[0]],
+        outstanding: [recipients[1]],
+        retryable: [recipients[1]],
+      });
+      expect(await operation()).toMatchObject([
+        { recipient: recipients[0], state: 'sent', attempts: 1 },
+        { recipient: recipients[1], state: 'failed', attempts: 1 },
+      ]);
+
+      expect((await send()).status).toBe(200);
+      expect(await operation()).toMatchObject([
+        { recipient: recipients[0], state: 'sent', attempts: 1 },
+        { recipient: recipients[1], state: 'sent', attempts: 2 },
+      ]);
+      expect((await send()).status).toBe(200);
+      expect(sendEmail.mock.calls.map(([mail]) => mail.to)).toEqual([recipients[0], recipients[1], recipients[1]]);
+      expect(await audits()).toHaveLength(1);
+
+      const changedPayload = await invoiceController.send()(invoiceRequest(`/${invoiceId}/send`, {
+        ...body, subject: 'Different subject',
+      }));
+      expect(changedPayload.status).toBe(409);
+      expect(sendEmail).toHaveBeenCalledTimes(3);
+
+      const resendId = uuidv4();
+      const resend = await invoiceController.send()(invoiceRequest(`/${invoiceId}/send`, { ...body, delivery_id: resendId }));
+      expect(resend.status).toBe(200);
+      expect(sendEmail.mock.calls.slice(3).map(([mail]) => mail.to)).toEqual(recipients);
+      expect(await audits()).toHaveLength(2);
+    } finally {
+      provider.mockRestore();
+    }
+  });
+
+  it('retries a complete rejection and reports an ambiguous acceptance without resending it', async () => {
+    const tenant = apiContext.tenant;
+    await grant(tenant, 'invoice', 'send');
+    const invoiceId = await seedInvoice(tenant, primary.client!.clientId, { finalized: true });
+    const recipient = 'recipient@example.test';
+    const send = () => invoiceController.send()(invoiceRequest(`/${invoiceId}/send`, {
+      email_addresses: [recipient], include_pdf: false,
+    }));
+    const sendEmail = vi.fn()
+      .mockResolvedValueOnce({ success: false, metadata: { definitelyNotSent: true } })
+      // Simulate accepted mail followed by a lost acknowledgement.
+      .mockRejectedValueOnce(new Error('Transport closed before acknowledgement'));
+    const provider = vi.spyOn(TenantEmailService, 'getInstance').mockReturnValue({ sendEmail } as never);
+    const delivery = () => tenantTable(tenant, 'invoice_email_deliveries').where({ invoice_id: invoiceId }).first();
+
+    try {
+      const failed = await send();
+      expect(failed.status).toBe(409);
+      expect((await failed.json()).error.details).toMatchObject({
+        delivered: [], outstanding: [recipient], retryable: [recipient], unconfirmed: [],
+      });
+      expect(await delivery()).toMatchObject({ state: 'failed', attempts: 1 });
+
+      const retried = await send();
+      expect(retried.status).toBe(409);
+      expect((await retried.json()).error.details).toMatchObject({
+        delivered: [], outstanding: [recipient], retryable: [], unconfirmed: [recipient],
+      });
+      expect(await delivery()).toMatchObject({ state: 'sending', attempts: 2, requires_reconciliation: true });
+      expect((await send()).status).toBe(409);
+      expect(sendEmail).toHaveBeenCalledTimes(2);
+    } finally {
+      provider.mockRestore();
+    }
+  });
+
+  it('serializes concurrent retries and releases the invoice lock before calling email transport', async () => {
+    const tenant = apiContext.tenant;
+    await grant(tenant, 'invoice', 'send');
+    const invoiceId = await seedInvoice(tenant, primary.client!.clientId, { finalized: true });
+    const body = { email_addresses: ['recipient@example.test'], include_pdf: false };
+    const send = () => invoiceController.send()(invoiceRequest(`/${invoiceId}/send`, body));
+    let enterProvider!: () => void;
+    let releaseProvider!: () => void;
+    const providerEntered = new Promise<void>((resolve) => { enterProvider = resolve; });
+    const providerPaused = new Promise<void>((resolve) => { releaseProvider = resolve; });
+    const sendEmail = vi.fn()
+      .mockResolvedValueOnce({ success: false, metadata: { definitelyNotSent: true } })
+      .mockImplementationOnce(async () => {
+        enterProvider();
+        await providerPaused;
+        return { success: true };
+      });
+    const provider = vi.spyOn(TenantEmailService, 'getInstance').mockReturnValue({ sendEmail } as never);
+    let firstRetry: Promise<Response> | undefined;
+    try {
+      expect((await send()).status).toBe(409);
+      firstRetry = send();
+      await Promise.race([
+        providerEntered,
+        firstRetry.then(() => { throw new Error('Retry ended before invoking the provider'); }),
+      ]);
+      await db.transaction(async (trx) => {
+        const locked = await tenantDb(trx, tenant).table('invoices').where({ invoice_id: invoiceId })
+          .forUpdate().noWait().first();
+        expect(locked?.status).toBe('sent');
+      });
+      const concurrent = await send();
+      expect(concurrent.status).toBe(409);
+      expect((await concurrent.json()).error.details).toMatchObject({ unconfirmed: body.email_addresses });
+      expect(sendEmail).toHaveBeenCalledTimes(2);
+    } finally {
+      releaseProvider();
+      await firstRetry;
+      provider.mockRestore();
+    }
+    expect((await firstRetry)?.status).toBe(200);
+    expect(await tenantTable(tenant, 'invoice_email_deliveries').where({ invoice_id: invoiceId }).first())
+      .toMatchObject({ state: 'sent', attempts: 2, completed_at: expect.any(Date) });
+  });
+
+  it('stops before the next recipient when the invoice is reopened during delivery', async () => {
+    const tenant = apiContext.tenant;
+    await grant(tenant, 'invoice', 'send');
+    const invoiceId = await seedInvoice(tenant, primary.client!.clientId, { finalized: true });
+    const recipients = ['first@example.test', 'second@example.test'];
+    const sendEmail = vi.fn(async () => {
+      await db.transaction(async (trx) => {
+        const invoice = () => tenantDb(trx, tenant).table('invoices').where({ invoice_id: invoiceId });
+        await invoice().forUpdate().noWait().first();
+        await invoice().update({ status: 'draft', finalized_at: null, updated_at: new Date() });
+      });
+      return { success: true };
+    });
+    const provider = vi.spyOn(TenantEmailService, 'getInstance').mockReturnValue({ sendEmail } as never);
+    try {
+      const send = () => invoiceController.send()(invoiceRequest(`/${invoiceId}/send`, {
+        email_addresses: recipients, include_pdf: false,
+      }));
+      const partial = await send();
+      expect(partial.status).toBe(409);
+      expect((await partial.json()).error.details).toMatchObject({
+        delivered: [recipients[0]], outstanding: [recipients[1]],
+      });
+      expect((await send()).status).toBe(409);
+      expect(sendEmail).toHaveBeenCalledOnce();
+      expect(await tenantTable(tenant, 'invoice_email_deliveries').where({ invoice_id: invoiceId }).orderBy('recipient'))
+        .toMatchObject([{ state: 'sent', attempts: 1 }, { state: 'pending', attempts: 0 }]);
+    } finally {
+      provider.mockRestore();
+    }
+  });
+
+  it('attaches the rendered PDF by default and refuses denied or cross-tenant sends', async () => {
+    const tenant = apiContext.tenant;
+    const invoiceId = await seedInvoice(tenant, primary.client!.clientId, { finalized: true });
+    const foreignInvoiceId = await seedInvoice(other.tenant.tenantId, other.client!.clientId, { finalized: true });
+    await grant(tenant, 'invoice', 'send');
+    await revoke('invoice', 'send');
+    const sendEmail = vi.fn(async (_mail: { attachments: { filename: string; contentType: string; content: Buffer }[] }) => ({
+      success: true,
+    }));
+    const provider = vi.spyOn(TenantEmailService, 'getInstance').mockReturnValue({ sendEmail } as never);
+    const generatePdf = vi.spyOn(PDFGenerationService.prototype, 'generatePDF');
+    if (process.env.INVOICE_REAL_PDF_TEST !== '1') {
+      generatePdf.mockResolvedValue(Buffer.from('%PDF-1.7\n% test renderer\n'));
+    }
+    const send = (id: string) => invoiceController.send()(invoiceRequest(`/${id}/send`, {
+      email_addresses: ['recipient@example.test'],
+    }));
+
+    try {
+      expect((await send(invoiceId)).status).toBe(403);
+      expect(await tenantTable(tenant, 'invoice_email_deliveries').where({ invoice_id: invoiceId })).toEqual([]);
+      await grant(tenant, 'invoice', 'send');
+      expect((await send(foreignInvoiceId)).status).toBe(404);
+      expect(sendEmail).not.toHaveBeenCalled();
+      expect(generatePdf).not.toHaveBeenCalled();
+
+      expect((await send(invoiceId)).status).toBe(200);
+      expect(sendEmail).toHaveBeenCalledOnce();
+      expect(generatePdf).toHaveBeenCalledWith({ invoiceId, userId: apiContext.userId });
+      const [attachment] = sendEmail.mock.calls[0][0].attachments;
+      expect(attachment).toMatchObject({ filename: expect.stringMatching(/^Invoice_BULK-.*\.pdf$/), contentType: 'application/pdf' });
+      expect(attachment.content.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+      expect(await tenantTable(tenant, 'invoice_email_deliveries').where({ invoice_id: invoiceId }).first())
+        .toMatchObject({ state: 'sent', attempts: 1, completed_at: expect.any(Date) });
+    } finally {
+      generatePdf.mockRestore();
+      provider.mockRestore();
+      await grant(tenant, 'invoice', 'send');
+    }
+  }, 30_000);
 
   it.each(['send', 'apply_credit'])('rejects placeholder operation %s at controller schema validation', async (operation) => {
     const draftId = await seedInvoice(apiContext.tenant, primary.client!.clientId);

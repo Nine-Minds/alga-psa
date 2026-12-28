@@ -31158,7 +31158,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}/send",
     "displayName": "Send invoice",
     "summary": "Send invoice",
-    "description": "Sends a finalized invoice to the supplied recipients. Drafts must be finalized first.",
+    "description": "Sends a finalized invoice to the supplied recipients. Drafts must be finalized first. Retry with the same recipient list, email options and delivery ID. When delivery_id is omitted, an identical request for the same invoice is treated as a retry. Use a fresh UUID for an intentional resend.",
     "tags": [
       "Invoices"
     ],
@@ -31190,6 +31190,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "requestBodySchema": {
       "type": "object",
       "properties": {
+        "delivery_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Reuse the same ID and email options to retry. Use a fresh UUID for an intentional resend."
+        },
         "email_addresses": {
           "type": "array",
           "items": {

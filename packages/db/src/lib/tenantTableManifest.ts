@@ -579,6 +579,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'opportunities', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' }, references: [{ table: 'opportunity_suggestions', column: 'suggestion_id', onDelete: 'NO ACTION', resolution: 'null-before-delete' }] },
   { table: 'invoice_adjustment_operations', deletion: 'ordered' },
   { table: 'invoice_charges', deletion: 'ordered', clientKeyed: { by: 'parent', chain: [{ column: 'invoice_id', table: 'invoices' }] } },
+  { table: 'invoice_email_deliveries', deletion: 'ordered', clientKeyed: { by: 'parent', chain: [{ column: 'invoice_id', table: 'invoices' }] } },
   { table: 'invoice_annotations', deletion: 'ordered', export: { rank: 18 } },
   { table: 'invoice_time_entries', deletion: 'ordered', export: { rank: 19 } },
   { table: 'invoice_usage_records', deletion: 'ordered' },

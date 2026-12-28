@@ -5,6 +5,10 @@
  */
 
 import { Knex } from 'knex';
+import { claimDelivery, finishDelivery, readDelivery, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
+import {
+  INVOICE_EMAIL_LEDGER, InvoiceDeliveryIncompleteError, invoiceEmailOperation, type InvoiceEmailDeliveryRow,
+} from './invoiceEmailDelivery';
 import { Temporal } from '@js-temporal/polyfill';
 import { v4 as uuidv4 } from 'uuid';
 import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb } from '@alga-psa/db';
@@ -1405,36 +1409,95 @@ export class InvoiceService extends BaseService<IInvoice> {
 
     const { knex } = await this.getKnex();
     const deferredEvents: DeferredEvent[] = [];
+    const operation = invoiceEmailOperation(data);
+    const deliveryRows = (conn: Knex) => tenantDb(conn, context.tenant)
+      .table<InvoiceEmailDeliveryRow>(INVOICE_EMAIL_LEDGER.table).where(operation.key);
+
+    const { invoice, recipients } = await withTransaction(knex, async (trx) => {
+      const invoice = await this.lockInvoiceForSend(trx, data.invoice_id, context);
+      if (!operation.recipients.length) return { invoice, recipients: [] };
+
+      const existing = await deliveryRows(trx);
+      if (existing.some((row) => row.request_fingerprint !== operation.fingerprint)) {
+        throw new ConflictError('This delivery ID was used with different email options. Use a new delivery ID for a new send.');
+      }
+      if (existing.some((row) => row.invoice_finalized_at.getTime() !== new Date(invoice.finalized_at).getTime())) {
+        throw new ConflictError('The invoice was finalized again. Use a new delivery ID to send this version.');
+      }
+      if (!existing.length || existing.some(({ state }) => state === 'pending' || state === 'failed')) {
+        await this.assertInvoiceEmailDeliveryAllowed(trx, invoice, context);
+      }
+      const recipients = existing.length ? existing : await deliveryRows(trx).insert(
+        operation.recipients.map((recipient) => ({
+          tenant: context.tenant,
+          ...operation.key,
+          recipient,
+          request_fingerprint: operation.fingerprint,
+          invoice_finalized_at: invoice.finalized_at,
+        })),
+      ).returning('*');
+      return { invoice, recipients };
+    });
+
+    const outstanding = recipients.filter(({ state }) => state === 'pending' || state === 'failed');
+    let interruption: string | undefined;
+    if (outstanding.length) {
+      const sendEmail = await this.prepareInvoiceEmail(data, invoice, context);
+      // Use submission order while checking the attempt number observed at the start
+      // of this request. A concurrent retry may have already attempted that recipient.
+      for (const recipient of operation.recipients) {
+        const candidate = outstanding.find((row) => row.recipient === recipient);
+        if (!candidate) continue;
+        const key = { ...operation.key, recipient };
+        let claimed: boolean;
+        try {
+          claimed = await withTransaction(knex, async (trx) => {
+            const current = await this.lockInvoiceForSend(trx, data.invoice_id, context);
+            if (new Date(current.updated_at).getTime() !== new Date(invoice.updated_at).getTime() ||
+                new Date(current.finalized_at).getTime() !== new Date(invoice.finalized_at).getTime()) {
+              throw new ConflictError('The invoice changed during delivery. Review it before retrying.');
+            }
+            await this.assertInvoiceEmailDeliveryAllowed(trx, current, context);
+            const row = await readDelivery<InvoiceEmailDeliveryRow>(trx, INVOICE_EMAIL_LEDGER, context.tenant, key);
+            if (row?.attempts !== candidate.attempts) return false;
+            return claimDelivery(trx, INVOICE_EMAIL_LEDGER, context.tenant, key, {
+              request_fingerprint: operation.fingerprint,
+              invoice_finalized_at: current.finalized_at,
+              attempts: 1,
+            });
+          });
+        } catch (error) {
+          if (!(error instanceof ConflictError || error instanceof NotFoundError)) throw error;
+          interruption = error.message;
+          break;
+        }
+        if (!claimed) continue;
+
+        // Commit the claim before calling the provider. If the process or the
+        // result write fails, a retained 'sending' row cannot be reclaimed.
+        let state: DeliveryFinishState = 'sending';
+        try {
+          const result = await sendEmail(recipient);
+          if (result.success && !result.queued) state = 'sent';
+          else if (result.metadata?.definitelyNotSent === true) state = 'failed';
+        } catch {
+          // A thrown transport error may occur after provider acceptance.
+        }
+        await finishDelivery(knex, INVOICE_EMAIL_LEDGER, context.tenant, key, state,
+          state === 'sending' ? { errorCode: 'unknown_outcome' } : undefined);
+      }
+    }
 
     await withTransaction(knex, async (trx) => {
-      const invoice = await tenantDb(trx, context.tenant).table('invoices')
-        .where({ invoice_id: data.invoice_id })
-        .forUpdate()
-        .first();
-
-      if (!invoice) {
-        throw new NotFoundError('Invoice not found');
+      // Serialize the once-per-operation audit and event with other completions.
+      // Actual delivery outcomes remain recorded even if the invoice changed.
+      const rows = await deliveryRows(trx).orderBy('recipient').forUpdate();
+      if (rows.length !== recipients.length) throw new ConflictError('Invoice delivery records are no longer available.');
+      if (rows.some(({ state }) => state !== 'sent')) {
+        throw new InvoiceDeliveryIncompleteError(operation.key.operation_key, rows, interruption);
       }
-
-      if (invoice.status !== 'sent' || !invoice.finalized_at) {
-        throw new ConflictError('Only finalized invoices can be sent. Finalize the invoice first.');
-      }
-
-      if (data.email_addresses?.length) {
-        if (await hasAlgaPayPendingPayment(trx, context.tenant, data.invoice_id)) {
-          throw new ConflictError('A payment is pending settlement on this invoice.');
-        }
-        const delivery = await resolveInvoiceDeliveryPlan({
-          knex: trx, tenant: context.tenant, userId: context.userId, invoice,
-        });
-        if (delivery.active && !delivery.decision.ok) {
-          throw new ConflictError(delivery.decision.message);
-        }
-        if (delivery.active && delivery.decision.ok && delivery.decision.owner === 'algapay') {
-          throw new ConflictError('Send this invoice from the billing dashboard using AlgaPay delivery.');
-        }
-        await this.sendInvoiceEmail(data, invoice, context);
-      }
+      if (rows.some(({ completed_at }) => completed_at)) return;
+      if (rows.length) await deliveryRows(trx).update({ completed_at: new Date() });
 
       const recurringProvenance = await this.getInvoiceRecurringProvenance(trx, context.tenant, data.invoice_id);
 
@@ -1449,7 +1512,8 @@ export class InvoiceService extends BaseService<IInvoice> {
         changedData: { sent_at: new Date() },
         details: {
           action: 'invoice.sent',
-          recipients: data.email_addresses,
+          recipients: operation.recipients,
+          ...(recipients.length ? { delivery_id: operation.key.operation_key } : {}),
           ...(recurringProvenance ? { recurring_provenance: recurringProvenance } : {}),
         }
       });
@@ -1464,8 +1528,8 @@ export class InvoiceService extends BaseService<IInvoice> {
           sentByUserId: context.userId,
           sentAt,
           deliveryMethod: inferInvoiceDeliveryMethod({
-            emailRecipientCount: data.email_addresses?.length,
-            includePdf: data.include_pdf,
+            emailRecipientCount: operation.recipients.length,
+            includePdf: data.include_pdf !== false,
           }),
           recurringProvenance,
         }),
@@ -3199,15 +3263,46 @@ export class InvoiceService extends BaseService<IInvoice> {
     }
   }
 
-  private async sendInvoiceEmail(
+  private async lockInvoiceForSend(trx: Knex.Transaction, invoiceId: string, context: ServiceContext) {
+    const invoice = await tenantDb(trx, context.tenant).table('invoices')
+      .where({ invoice_id: invoiceId })
+      .forUpdate()
+      .first();
+    if (!invoice) throw new NotFoundError('Invoice not found');
+    if (invoice.status !== 'sent' || !invoice.finalized_at) {
+      throw new ConflictError('Only finalized invoices can be sent. Finalize the invoice first.');
+    }
+    return invoice;
+  }
+
+  private async assertInvoiceEmailDeliveryAllowed(
+    trx: Knex.Transaction,
+    invoice: Parameters<typeof resolveInvoiceDeliveryPlan>[0]['invoice'],
+    context: ServiceContext,
+  ) {
+    if (await hasAlgaPayPendingPayment(trx, context.tenant, invoice.invoice_id)) {
+      throw new ConflictError('A payment is pending settlement on this invoice.');
+    }
+    const delivery = await resolveInvoiceDeliveryPlan({
+      knex: trx, tenant: context.tenant, userId: context.userId, invoice,
+    });
+    if (delivery.active && !delivery.decision.ok) {
+      throw new ConflictError(delivery.decision.message);
+    }
+    if (delivery.active && delivery.decision.ok && delivery.decision.owner === 'algapay') {
+      throw new ConflictError('Send this invoice from the billing dashboard using AlgaPay delivery.');
+    }
+  }
+
+  private async prepareInvoiceEmail(
     data: SendInvoice,
     invoice: Pick<IInvoice, 'invoice_id' | 'invoice_number'>,
     context: ServiceContext,
-  ): Promise<void> {
+  ) {
     const { StaticTemplateProcessor, TenantEmailService } = await import('@alga-psa/email');
     const subject = data.subject ?? `Invoice ${invoice.invoice_number}`;
     const message = data.message ?? `Invoice ${invoice.invoice_number}`;
-    const attachments = data.include_pdf ? [{
+    const attachments = data.include_pdf !== false ? [{
       filename: `Invoice_${invoice.invoice_number}.pdf`,
       content: await this.getPdfService(context.tenant).generatePDF({
         invoiceId: invoice.invoice_id,
@@ -3216,18 +3311,17 @@ export class InvoiceService extends BaseService<IInvoice> {
       contentType: 'application/pdf',
     }] : [];
     const email = TenantEmailService.getInstance(context.tenant);
-    for (const recipient of data.email_addresses) {
-      const result = await email.sendEmail({
-        tenantId: context.tenant,
-        mailClass: 'billing',
-        to: recipient,
-        templateProcessor: new StaticTemplateProcessor(subject, '', message),
-        attachments,
-      });
-      if (!result.success) {
-        throw new Error('Invoice delivery failed');
-      }
-    }
+    return (recipient: string) => email.sendEmail({
+      tenantId: context.tenant,
+      mailClass: 'billing',
+      // The delivery ledger owns retry. A queued attachment has no confirmed outcome.
+      rateLimitBehavior: 'fail',
+      entityType: 'invoice',
+      entityId: invoice.invoice_id,
+      to: recipient,
+      templateProcessor: new StaticTemplateProcessor(subject, '', message),
+      attachments,
+    });
   }
 
   private async getStatusStatistics(query: Knex.QueryBuilder, trx: Knex.Transaction): Promise<Record<string, any>> {

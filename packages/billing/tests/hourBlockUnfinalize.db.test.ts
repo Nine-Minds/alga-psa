@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeAll, afterAll, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import type { Knex } from 'knex';
 import knexLib from 'knex';
 import { getAvailableHourBlockMinutes, allocateTimeEntry } from '@alga-psa/shared/billingClients/hourBlockService';
@@ -33,7 +34,7 @@ let tenant: string;
 let userId: string;
 
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId }, { tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, tenant, user_type: 'internal' }, { tenant }, ...args),
   getSession: vi.fn(async () => ({ user: { id: userId } })),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({
@@ -170,6 +171,36 @@ describe.runIf(enabled)('unfinalizeInvoice hour-block lifecycle (Blocker 3)', ()
 
   afterAll(async () => {
     await db.destroy();
+  });
+
+  it('keeps the invoice and its hour block unchanged for an update-only actor', async () => {
+    const { invoiceId, blockId } = await seed({});
+    const invoice = () => db('invoices').where({ tenant, invoice_id: invoiceId });
+    const block = () => db('hour_blocks').where({ tenant, block_id: blockId });
+    try {
+      const { finalizeInvoice, unfinalizeInvoice } = await import('../src/actions/invoiceModification');
+      vi.mocked(hasPermission).mockImplementation(async (_user, resource, action) =>
+        resource === 'invoice' && action === 'update');
+      const finalized = await invoice().first();
+      const active = await block().first();
+      expect(await unfinalizeInvoice(invoiceId)).toMatchObject({ permissionError: expect.stringContaining('invoice finalize required') });
+      expect(await invoice().first()).toEqual(finalized);
+      expect(await block().first()).toEqual(active);
+
+      vi.mocked(hasPermission).mockResolvedValueOnce(true);
+      expect(await unfinalizeInvoice(invoiceId)).toEqual({ success: true });
+      const draft = await invoice().first();
+      const pending = await block().first();
+      expect(draft).toMatchObject({ status: 'draft', finalized_at: null });
+      expect(pending).toMatchObject({ status: 'pending' });
+      expect(await finalizeInvoice(invoiceId)).toMatchObject({ permissionError: expect.stringContaining('invoice finalize required') });
+      expect(await invoice().first()).toEqual(draft);
+      expect(await block().first()).toEqual(pending);
+      expect(await db('hour_block_audit').where({ tenant, block_id: blockId }).pluck('type')).toEqual(['purchase_reversal']);
+    } finally {
+      vi.mocked(hasPermission).mockResolvedValue(true);
+      await cleanup();
+    }
   });
 
   it('unused block: unfinalize returns the block to pending and FIFO burn can no longer select it', async () => {

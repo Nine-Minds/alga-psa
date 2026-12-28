@@ -590,11 +590,13 @@ it('T171: DB-backed monthly client-cadence recurring fixed invoice generation st
   expect(normalizeDateValue(detailRows[0]?.service_period_end)).toBe(currentPeriodEnd);
 }, HOOK_TIMEOUT);
 
-it('T029: billed recurring service periods link back to invoice charge detail rows after client-cadence selector-input invoice creation with null billing_cycle_id', async () => {
+it('T029: billed recurring service periods link back to invoice charge detail rows and client-cadence invoices use the exact window and billing profile', async () => {
   setupCommonMocks({ tenantId, userId: 'client-linkage-user', permissionCheck: () => true });
 
   const {
     contextLike,
+    cycleId,
+    previousPeriodStart,
     currentPeriodStart,
     currentPeriodEnd,
     nextPeriodStart,
@@ -642,9 +644,36 @@ it('T029: billed recurring service periods link back to invoice charge detail ro
     windowStart: currentPeriodStart,
     windowEnd: nextPeriodStart,
   });
+  const cycles = tenantTable(db, tenantId, 'client_billing_cycles');
+  const previousCycle = await cycles.where({ client_id: contextLike.clientId })
+    .whereRaw('period_start_date::date = ?', [previousPeriodStart]).first('billing_cycle_id');
+  expect(previousCycle?.billing_cycle_id).toBeTruthy();
+
+  const otherProfile = uuidv4();
+  await tenantTable(db, tenantId, 'client_billing_profiles').insert({
+    tenant: tenantId, billing_profile_id: otherProfile, client_id: contextLike.clientId, name: 'Other Billing Profile',
+  });
+  const sameWindowOtherProfileCycle = uuidv4();
+  await seedBillingCycle(db, tenantId, {
+    billing_cycle_id: sameWindowOtherProfileCycle,
+    billing_profile_id: otherProfile,
+    client_id: contextLike.clientId,
+    billing_cycle: 'monthly',
+    effective_date: currentPeriodStart,
+    period_start_date: currentPeriodStart,
+    period_end_date: nextPeriodStart,
+  });
+
+  for (const billingCycleId of [previousCycle!.billing_cycle_id, sameWindowOtherProfileCycle]) {
+    expect(await generateInvoiceForSelectionInput(selectorInput, {}, { billingCycleId }))
+      .toMatchObject({ actionError: expect.stringContaining('does not match') });
+  }
+  expect(await tenantTable(db, tenantId, 'invoices').where({ client_id: contextLike.clientId })).toEqual([]);
+
   const generatedInvoice = await generateInvoiceForSelectionInput(selectorInput);
   expect(generatedInvoice).toBeTruthy();
-  expect(generatedInvoice?.billing_cycle_id ?? null).toBeNull();
+  expect(await tenantTable(db, tenantId, 'invoices').where({ invoice_id: generatedInvoice!.invoice_id }).first())
+    .toMatchObject({ billing_cycle_id: cycleId });
 
   const detailRows = await getInvoiceDetailRows(generatedInvoice!.invoice_id);
   expect(detailRows).toHaveLength(1);
@@ -2775,9 +2804,16 @@ it('T-REST-STATUS-1: sendInvoice on a finalized invoice no longer fails on the m
   const { invoiceId } = await insertPlainInvoice(contextLike.clientId);
   await inTenant(() => service.finalizeInvoice({ invoice_id: invoiceId } as any, context));
 
-  await inTenant(() =>
-    service.sendInvoice({ invoice_id: invoiceId, email_addresses: ['billing@example.com'], include_pdf: false } as any, context),
-  );
+  const { TenantEmailService } = await import('@alga-psa/email');
+  const provider = vi.spyOn(TenantEmailService, 'getInstance')
+    .mockReturnValue({ sendEmail: vi.fn().mockResolvedValue({ success: true }) } as never);
+  try {
+    await inTenant(() =>
+      service.sendInvoice({ invoice_id: invoiceId, email_addresses: ['billing@example.test'], include_pdf: false }, context),
+    );
+  } finally {
+    provider.mockRestore();
+  }
   const sent = await tenantTable(db, tenantId, 'invoices').where({ tenant: tenantId, invoice_id: invoiceId }).first();
   expect(sent.status).toBe('sent');
 
@@ -3778,11 +3814,12 @@ it('T345: invoicing a second contract-cadence contract in the same window does n
   expect(billedSecondRecord?.invoice_charge_detail_id ?? null).not.toBeNull();
 }, HOOK_TIMEOUT);
 
-it('T016/T018/T049/T076/T080/T087: recurring client-cadence preview, generation, and history remain functional through service periods with null billing_cycle_id', async () => {
+it('T016/T018/T049/T076/T080/T087: recurring client-cadence preview, generation, and history remain functional without a caller-supplied cycle', async () => {
   setupCommonMocks({ tenantId, userId: 'client-happy-path-user', permissionCheck: () => true });
 
   const {
     contextLike,
+    cycleId,
     currentPeriodStart,
     currentPeriodEnd,
     nextPeriodStart,
@@ -3846,19 +3883,8 @@ it('T016/T018/T049/T076/T080/T087: recurring client-cadence preview, generation,
     ]),
   );
 
-  const clientGenerateQueries: string[] = [];
-  const onClientGenerateQuery = (queryData: { sql?: string }) => {
-    if (typeof queryData.sql === 'string') {
-      clientGenerateQueries.push(queryData.sql);
-    }
-  };
-  db.on('query', onClientGenerateQuery);
   const generatedInvoice = await generateInvoiceForSelectionInput(dueRow!.selectorInput);
-  db.removeListener('query', onClientGenerateQuery);
-  expect(generatedInvoice).toMatchObject({
-    billing_cycle_id: null,
-  });
-  expect(clientGenerateQueries.some((sql) => /client_billing_cycles/i.test(sql))).toBe(false);
+  expect(generatedInvoice).toMatchObject({ billing_cycle_id: cycleId });
 
   const history = await getInvoicedBillingCyclesPaginatedAction({
     page: 1,
@@ -3868,7 +3894,7 @@ it('T016/T018/T049/T076/T080/T087: recurring client-cadence preview, generation,
   const historyRow = history.cycles.find((row) => row.invoiceId === generatedInvoice!.invoice_id);
   expect(historyRow).toMatchObject({
     invoiceId: generatedInvoice!.invoice_id,
-    billingCycleId: null,
+    billingCycleId: cycleId,
     cadenceSource: 'client_schedule',
     executionWindowKind: 'client_cadence_window',
   });

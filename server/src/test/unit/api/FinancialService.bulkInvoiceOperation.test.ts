@@ -192,7 +192,6 @@ describe('FinancialService.bulkInvoiceOperation', () => {
     const controller = new ApiFinancialController();
     const bulkService = vi.spyOn((controller as any).financialService, 'bulkInvoiceOperation');
     const sendInvoice = vi.spyOn(InvoiceService.prototype, 'sendInvoice');
-    const sendInvoiceEmail = vi.spyOn(InvoiceService.prototype as any, 'sendInvoiceEmail');
     vi.spyOn(controller as any, 'authenticate').mockImplementation(async (request: NextRequest) =>
       Object.assign(request, { context: makeContext() })
     );
@@ -216,7 +215,6 @@ describe('FinancialService.bulkInvoiceOperation', () => {
     expect(JSON.stringify(responseBody)).not.toContain('sent');
     expect(bulkService).not.toHaveBeenCalled();
     expect(sendInvoice).not.toHaveBeenCalled();
-    expect(sendInvoiceEmail).not.toHaveBeenCalled();
     expect(mocks.finalizeEngine).not.toHaveBeenCalled();
     expect(mocks.voidCore).not.toHaveBeenCalled();
     expect(state.invoices[DRAFT]).toMatchObject({ status: 'draft', finalized_at: null });

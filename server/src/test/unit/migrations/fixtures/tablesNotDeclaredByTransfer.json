@@ -340,6 +340,7 @@
     "inbound_email_quarantine",
     "inbound_webhook_deliveries",
     "internal_notifications",
+    "invoice_email_deliveries",
     "itil_category_remap",
     "job_details",
     "jobs",

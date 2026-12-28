@@ -12790,6 +12790,11 @@ components:
     InvoiceSendBody:
       type: object
       properties:
+        delivery_id:
+          type: string
+          format: uuid
+          description: Reuse the same ID and email options to retry. Use a fresh UUID for
+            an intentional resend.
         email_addresses:
           type: array
           items:
@@ -67004,7 +67009,10 @@ paths:
     post:
       summary: Send invoice
       description: Sends a finalized invoice to the supplied recipients. Drafts must
-        be finalized first.
+        be finalized first. Retry with the same recipient list, email options
+        and delivery ID. When delivery_id is omitted, an identical request for
+        the same invoice is treated as a retry. Use a fresh UUID for an
+        intentional resend.
       tags:
         - Invoices
       security:
@@ -67091,6 +67099,15 @@ paths:
                 $ref: "#/components/schemas/FinancialInvoiceApiError"
         "404":
           description: Invoice not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinancialInvoiceApiError"
+        "409":
+          description: The invoice is ineligible or delivery is incomplete. For an
+            incomplete delivery, error.details gives delivery_id plus delivered,
+            outstanding, retryable and unconfirmed recipient lists. Unconfirmed
+            recipients require reconciliation before resending.
           content:
             application/json:
               schema:

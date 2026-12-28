@@ -1,4 +1,5 @@
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
+import type { ApiResponseSpec } from '../types';
 import { PREFERRED_PAYMENT_METHODS } from '@alga-psa/shared/billingClients/paymentPreferences';
 import type { InvoiceUpdateField } from '../../schemas/invoiceUpdateFields';
 import { taxRateListQuerySchema, taxRateListResponseSchema } from '../../schemas/financialSchemas';
@@ -404,6 +405,7 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
   const InvoiceSendBody = registry.registerSchema(
     'InvoiceSendBody',
     zOpenApi.object({
+      delivery_id: zOpenApi.string().uuid().optional().describe('Reuse the same ID and email options to retry. Use a fresh UUID for an intentional resend.'),
       email_addresses: zOpenApi.array(zOpenApi.string().email()).min(1),
       subject: zOpenApi.string().optional(),
       message: zOpenApi.string().optional(),
@@ -1303,11 +1305,14 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
     ['post', '/api/v1/invoices/{id}/finalize', 'Finalize invoice', 'Finalizes one invoice. invoice_id is path-derived and merged into finalize schema.', InvoiceFinalizeBody, undefined, 'finalize'],
     ['post', '/api/v1/invoices/{id}/payment', 'Record invoice payment', 'Records payment for one invoice.', InvoicePaymentBody, undefined, 'payment'],
     ['post', '/api/v1/invoices/{id}/reject', 'Reject invoice', 'Rejects one invoice. Optional reason/execution_id come from query string.', undefined, ExecutionIdQuery, 'reject'],
-    ['post', '/api/v1/invoices/{id}/send', 'Send invoice', 'Sends a finalized invoice to the supplied recipients. Drafts must be finalized first.', InvoiceSendBody, undefined, 'send'],
+    ['post', '/api/v1/invoices/{id}/send', 'Send invoice', 'Sends a finalized invoice to the supplied recipients. Drafts must be finalized first. Retry with the same recipient list, email options and delivery ID. When delivery_id is omitted, an identical request for the same invoice is treated as a retry. Use a fresh UUID for an intentional resend.', InvoiceSendBody, undefined, 'send'],
     ['post', '/api/v1/invoices/{id}/tax', 'Calculate invoice tax', 'Calculates tax for invoice context; uses billing permission gate.', InvoiceTaxBody, undefined, 'billing'],
   ];
 
   for (const [method, path, summary, description, bodySchema, querySchema, action] of invoiceActionRoutes) {
+    const deliveryResponses: Record<number, ApiResponseSpec> = action === 'send' ? {
+      409: { description: 'The invoice is ineligible or delivery is incomplete. For an incomplete delivery, error.details gives delivery_id plus delivered, outstanding, retryable and unconfirmed recipient lists. Unconfirmed recipients require reconciliation before resending.', schema: ApiError },
+    } : {};
     registry.registerRoute({
       method: method as 'post',
       path,
@@ -1327,6 +1332,7 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
         401: { description: 'API key missing/invalid.', schema: ApiError },
         403: { description: `invoice:${action} permission denied.`, schema: ApiError },
         404: { description: 'Invoice not found.', schema: ApiError },
+        ...deliveryResponses,
         500: { description: 'Unexpected invoice action failure.', schema: ApiError },
       },
       extensions: { ...commonExtensions, 'x-rbac-resource': 'invoice', 'x-rbac-action': action },
