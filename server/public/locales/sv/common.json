@@ -160,8 +160,7 @@
     "insertField": "Infoga fält",
     "clearSearch": "Rensa sökning",
     "exportCsv": "Exportera CSV",
-    "dismiss": "Stäng",
-    "moreActions": "Fler åtgärder"
+    "dismiss": "Stäng"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",

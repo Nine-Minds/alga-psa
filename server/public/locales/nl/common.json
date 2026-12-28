@@ -160,8 +160,7 @@
     "insertField": "Veld invoegen",
     "clearSearch": "Zoekopdracht wissen",
     "exportCsv": "CSV exporteren",
-    "dismiss": "Sluiten",
-    "moreActions": "Meer acties"
+    "dismiss": "Sluiten"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
