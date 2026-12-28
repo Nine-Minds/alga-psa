@@ -1,8 +1,10 @@
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
 import { ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
-import { ArrowLeft, ChevronLeft } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, Plus, UserPlus } from 'lucide-react';
 
 export function Clean({ t, dateNavigator }) {
   return (
@@ -19,6 +21,11 @@ export function Clean({ t, dateNavigator }) {
       <Button id="previous-period" onClick={dateNavigator.goBack} disabled={!dateNavigator.canGoBack}>
         <ChevronLeft />
       </Button>
+      <CreateButton id="new-ticket" label={t('newTicket')} />
+      <Button id="invite-user"><UserPlus /> {t('invite')}</Button>
+      <DropdownMenuItem><Plus /> {t('newTicket')}</DropdownMenuItem>
+      <Button id="more">{t('more', { defaultValue: '+1 more' })}</Button>
+      <p>+ {t('atGeneration')}</p>
     </>
   );
 }

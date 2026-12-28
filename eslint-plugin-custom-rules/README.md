@@ -35,9 +35,9 @@ Ensures required props are defined in React components.
 
 Prevents imports from legacy extension system paths, enforcing use of v2 APIs.
 
-### `ui-back-nav`, `ui-list-spacing`, `ui-page-heading`, `ui-raw-button`, `ui-settings-group`
+### `ui-back-nav`, `ui-create-button`, `ui-list-spacing`, `ui-page-heading`, `ui-raw-button`, `ui-settings-group`
 
-Stop new hand-made back controls, `<h1>` page titles and raw `<button>` elements in `.tsx` files outside `packages/ui` and `packages/ui-kit`. `ui-settings-group` looks at settings, profile and account screens only and stops hand-made groups there: `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` and `<h3>` instead of `SettingsSection`. `ui-list-spacing` looks at every file that renders `<ListPage>` and counts margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`), instead of the named steps.
+Stop new hand-made back controls, `<h1>` page titles and raw `<button>` elements in `.tsx` files outside `packages/ui` and `packages/ui-kit`. `ui-settings-group` looks at settings, profile and account screens only and stops hand-made groups there: `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` and `<h3>` instead of `SettingsSection`. `ui-list-spacing` looks at every file that renders `<ListPage>` and counts margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`), instead of the named steps. `ui-create-button` counts a button with a hand-placed plus, an icon or a typed `+ `, instead of `CreateButton`; icons like `UserPlus` do not count.
 
 These rules are ratchets. Each counts its occurrences in a file and compares the count with that file's ceiling in `ui-chrome-baseline.json`; a file that is not listed has a ceiling of zero. A count above the ceiling fails, and so does one below it, until the ceiling is lowered:
 
