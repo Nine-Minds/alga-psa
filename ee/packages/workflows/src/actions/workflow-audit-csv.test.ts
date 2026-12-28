@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseCSV } from '@alga-psa/core/csvParser';
 import {
   WORKFLOW_AUDIT_CSV_HEADERS,
   buildCsv,
@@ -22,6 +23,22 @@ const baseEnrichment: WorkflowAuditCsvEnrichment = {
 };
 
 describe('workflowAuditCsv formatter', () => {
+  it.each(['=', '+', '-', '@', '\t', '\r'])('exports a workflow name starting with %j as text', prefix => {
+    const name = `${prefix}Service, "desk"`;
+    const [row] = buildWorkflowAuditCsvRows([{
+      audit_id: 'a-1',
+      timestamp: '2026-04-29T10:00:00.000Z',
+      operation: 'workflow_update',
+      user_id: null,
+      table_name: 'workflow_definitions',
+      record_id: 'wf-1',
+    }], { ...baseEnrichment, context: { ...baseEnrichment.context, workflowName: name } });
+
+    const csv = buildCsv(WORKFLOW_AUDIT_CSV_HEADERS, [WORKFLOW_AUDIT_CSV_HEADERS.map(header => row[header])]);
+    const [headers, data] = parseCSV(csv) as string[][];
+    expect(data[headers.indexOf('workflow_name')]).toBe(`'${name}`);
+  });
+
   it('T001: formats workflow definition audit rows with readable columns and trailing ids', () => {
     const logs: WorkflowAuditCsvLog[] = [
       {

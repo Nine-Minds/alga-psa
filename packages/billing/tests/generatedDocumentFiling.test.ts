@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const TENANT_ID = '22222222-2222-4222-8222-222222222222';
@@ -31,7 +33,10 @@ function makeChain(result: ChainResult) {
     const value = resolve();
     return Array.isArray(value) ? value : [];
   });
+  chain.insert = vi.fn((values: unknown) => documentInsertMock(mockKnex, values));
   chain.update = vi.fn(async (values: any) => {
+    const document = chain.calls.where.find(([filter]: [{ document_id?: string }]) => filter?.document_id)?.[0];
+    if (document) await documentUpdateMock(mockKnex, document.document_id, values);
     chain.calls.update.push(values);
     const value = resolve();
     return Array.isArray(value) ? value.length : 1;
@@ -82,7 +87,10 @@ vi.mock('@alga-psa/db', () => ({
 
 vi.mock('@alga-psa/storage', () => ({
   StorageProviderFactory: {
-    createProvider: async () => ({ upload: (...args: any[]) => uploadMock(...args) }),
+    createProvider: async () => ({
+      upload: (...args: any[]) => uploadMock(...args),
+      getReadStream: async () => Readable.from([Buffer.from('%PDF-filing-test')]),
+    }),
   },
   generateStoragePath: (...parts: string[]) => parts.join('/'),
   FileStoreModel: {
@@ -190,9 +198,12 @@ function filedDocument(row: {
   is_client_visible: boolean;
   source_template_id?: string | null;
 }) {
-  tableResults['document_associations as da'] = (wheres: any[][]) => {
-    const visibility = wheres.find(([column]) => column === 'd.is_client_visible')?.[1];
-    return visibility === row.is_client_visible ? row : undefined;
+  tableResults.documents = (wheres: any[][]) => {
+    const filter = wheres[0]?.[0];
+    return filter?.is_client_visible === row.is_client_visible ? {
+      ...row,
+      generation_sha256: createHash('sha256').update('%PDF-filing-test').digest('hex'),
+    } : undefined;
   };
 }
 
@@ -335,7 +346,7 @@ describe('generated document filing', () => {
 
   it('hands back an issued invoice PDF instead of rendering a second artifact', async () => {
     filedDocument({ document_id: 'doc-1', file_id: 'file-1', is_client_visible: true });
-    findFileStoreMock.mockResolvedValue({ file_id: 'file-1', storage_path: 'stored/pdfs/INV-100.pdf' });
+    findFileStoreMock.mockResolvedValue({ tenant: TENANT_ID, mime_type: 'application/pdf', file_id: 'file-1', storage_path: 'stored/pdfs/INV-100.pdf' });
 
     const service = createPDFGenerationService(TENANT_ID);
     const result = await service.generateAndStore({
@@ -353,7 +364,7 @@ describe('generated document filing', () => {
 
   it('refreshes the filed document in place while the invoice is still MSP-only', async () => {
     filedDocument({ document_id: 'doc-1', file_id: 'file-1', is_client_visible: false });
-    findFileStoreMock.mockResolvedValue({ file_id: 'file-1', storage_path: 'stored/pdfs/INV-100.pdf' });
+    findFileStoreMock.mockResolvedValue({ tenant: TENANT_ID, mime_type: 'application/pdf', file_id: 'file-1', storage_path: 'stored/pdfs/INV-100.pdf' });
     createFileStoreMock.mockResolvedValue({
       file_id: 'file-2',
       storage_path: 'stored/pdfs/INV-100-2.pdf',
@@ -386,7 +397,7 @@ describe('generated document filing', () => {
       is_client_visible: true,
       source_template_id: 'a-different-template',
     });
-    findFileStoreMock.mockResolvedValue({ file_id: 'file-1', storage_path: 'stored/pdfs/INV-100.pdf' });
+    findFileStoreMock.mockResolvedValue({ tenant: TENANT_ID, mime_type: 'application/pdf', file_id: 'file-1', storage_path: 'stored/pdfs/INV-100.pdf' });
 
     const service = createPDFGenerationService(TENANT_ID);
     await service.generateAndStore({
@@ -409,7 +420,7 @@ describe('generated document filing', () => {
       is_client_visible: true,
       source_template_id: 'template-1',
     });
-    findFileStoreMock.mockResolvedValue({ file_id: 'file-1', storage_path: 'stored/pdfs/INV-100.pdf' });
+    findFileStoreMock.mockResolvedValue({ tenant: TENANT_ID, mime_type: 'application/pdf', file_id: 'file-1', storage_path: 'stored/pdfs/INV-100.pdf' });
 
     const service = createPDFGenerationService(TENANT_ID);
     const result = await service.generateAndStore({
@@ -455,24 +466,18 @@ describe('generated document filing', () => {
     expect(result.document_id).not.toBe('doc-1');
   });
 
-  it('still returns the stored file when filing fails, and announces nothing', async () => {
+  it('retires an upload when filing cannot complete and announces nothing', async () => {
     documentInsertMock.mockRejectedValue(new Error('documents_created_by_fkey'));
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-
     const service = createPDFGenerationService(TENANT_ID);
-    const result = await service.generateAndStore({
+    await expect(service.generateAndStore({
       invoiceId: INVOICE_ID,
       invoiceNumber: 'INV-100',
       userId: USER_ID,
-    });
-
-    // The bytes are what gets emailed and downloaded — filing must not take the
-    // caller down with it.
-    expect(result.file_id).toBe('file-1');
-    expect(result.document_id).toBeUndefined();
+    })).rejects.toThrow('documents_created_by_fkey');
+    expect(softDeleteFileMock).toHaveBeenCalledWith(expect.anything(), 'file-1', USER_ID);
     expect(publishWorkflowEventMock).not.toHaveBeenCalled();
-    consoleError.mockRestore();
   });
+
 
   it('files a sales order confirmation under /Clients/Sales Orders', async () => {
     const service = createPDFGenerationService(TENANT_ID);

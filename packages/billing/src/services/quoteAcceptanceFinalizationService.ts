@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { createTenantKnex, resolveEffectiveTimeZone, runWithTenant, withTransaction } from '@alga-psa/db';
 import { TenantEmailService } from '@alga-psa/email';
@@ -132,6 +132,7 @@ async function finalize(
       quoteNumber: quote.quote_number ?? undefined,
       userId: actorUserId,
       quoteVariant: 'signed',
+      quoteDecisionId: decisionId,
       acceptance: { ...acceptance, timeZone },
     });
   } catch (error) {
@@ -140,8 +141,6 @@ async function finalize(
     return;
   }
 
-  // The PDF service swallows filing failures (the file exists, the document row
-  // does not). A signed copy that is not filed is not a signed copy.
   if (!stored.document_id) {
     result.errors.push('Signed PDF was produced but could not be filed as a document');
     return;
@@ -165,6 +164,11 @@ async function finalize(
     const provider = await StorageProviderFactory.createProvider();
     assertServableFile(stored);
     const pdfBuffer = await provider.download(stored.storage_path);
+    if (stored.mime_type !== 'application/pdf' || !stored.generation_sha256 ||
+      createHash('sha256').update(pdfBuffer).digest('hex') !== stored.generation_sha256) {
+      result.errors.push('The signed PDF could not be verified for delivery');
+      return;
+    }
 
     const [tenantParty, locale] = await Promise.all([
       fetchTenantParty(knex, tenant),

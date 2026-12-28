@@ -1,3 +1,4 @@
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockGetCurrentUser = vi.fn();
@@ -7,6 +8,7 @@ const mockCreateTenantKnex = vi.fn();
 const mockTenantDb = vi.fn();
 const mockPreflightMigrationJob = vi.fn();
 const mockGetCatalogPricePlan = vi.fn();
+const mockGetPriceReport = vi.fn();
 const mockGetPriceBook = vi.fn();
 const mockPreviewCatalogPriceChanges = vi.fn();
 const mockConfigurationForPriceBookJob = vi.fn();
@@ -55,6 +57,9 @@ vi.mock('@/lib/migrations/migrationActions', () => ({
 
 vi.mock('@/lib/migrations/MigrationReportService', () => ({
   MigrationReportService: class {
+    getPriceReport() {
+      return mockGetPriceReport();
+    }
     getCatalogPricePlan(...args: unknown[]) {
       return mockGetCatalogPricePlan(...args);
     }
@@ -65,7 +70,7 @@ vi.mock('@/lib/migrations/priceBookJobIdentity', () => ({
   configurationForPriceBookJob: (...args: unknown[]) => mockConfigurationForPriceBookJob(...args),
 }));
 
-import { previewPriceBookImport } from '@/lib/migrations/priceBookImportActions';
+import { getPriceBookImportReportCsv, previewPriceBookImport } from '@/lib/migrations/priceBookImportActions';
 
 describe('priceBookImportActions marketplace preview fail-closed behavior', () => {
   beforeEach(() => {
@@ -118,6 +123,21 @@ describe('priceBookImportActions marketplace preview fail-closed behavior', () =
       excluded: [],
       totalMonthlyDeltaByCurrency: {},
     });
+  });
+
+  it('guards report names and notes and retains price decimals', async () => {
+    const labels = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}Item, "North"`);
+    mockGetPriceReport.mockResolvedValue(labels.map((itemName, index) => ({
+      itemName, message: itemName, sourceRow: index + 2, result: 'updated',
+      currency: 'USD', oldRateMinor: 250, newRateMinor: 50,
+    })));
+    const csv = await getPriceBookImportReportCsv('job-1');
+    expect(typeof csv).toBe('string');
+    expect(parseCSV(String(csv), { header: true })).toEqual(
+      labels.map((label, index) => expect.objectContaining({
+        Row: String(index + 2), Item: `'${label}`, Note: `'${label}`, 'Old price': '2.50', 'New price': '0.50',
+      })),
+    );
   });
 
   it('fails closed when previewMarketplaceSpreadsheetImport throws a non-edition error', async () => {

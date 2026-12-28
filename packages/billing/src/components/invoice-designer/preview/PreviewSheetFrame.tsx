@@ -134,6 +134,7 @@ export function PreviewSheetFrame({ html, title, zoomMode, onScaleChange, automa
         ref={iframeRef}
         title={title}
         srcDoc={html}
+        sandbox="allow-same-origin"
         onLoad={handleLoad}
         style={{ height: frameHeight }}
         className={`block w-full border-0${hasSheet ? '' : ' bg-white'}`}

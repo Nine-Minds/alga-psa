@@ -46,7 +46,7 @@ export const downloadRmaReturnSlipPDF = withAuth(
       tenant,
       'rma-return-slip',
       viewModel as unknown as Record<string, unknown>,
-      { locale, title: `Return slip ${viewModel.rma.number}` },
+      { locale, principal: user, title: `Return slip ${viewModel.rma.number}` },
     );
     return { pdfData: Array.from(pdf), rmaNumber: viewModel.rma.number };
   },

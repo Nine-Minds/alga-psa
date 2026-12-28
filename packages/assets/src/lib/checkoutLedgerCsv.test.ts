@@ -1,3 +1,4 @@
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { describe, expect, it } from 'vitest';
 import { toCsv } from '@alga-psa/ui/lib/csv';
 import type { CheckoutLedgerExportRow } from './checkoutLedger';
@@ -37,6 +38,14 @@ describe('buildCheckoutLedgerCsv (F069)', () => {
     expect(second).toContain('Office 365,License,1,Sam Tech,User');
     expect(second).toContain(',Closed,');
     expect(text).not.toMatch(UUID);
+  });
+
+  it.each(['=', '+', '-', '@', '\t', '\r'])('neutralizes checkout text starting with %j', prefix => {
+    const label = `${prefix}Asset, "North"`;
+    const csv = toCsv(buildCheckoutLedgerCsv([row({ item_name: label, checkout_note: label, quantity: 2 })], labels));
+    expect(parseCSV(csv, { header: true })).toEqual([
+      expect.objectContaining({ Item: `'${label}`, Note: `'${label}`, Quantity: '2' }),
+    ]);
   });
 
   it('leaves unresolved names empty rather than printing anything id-like', () => {

@@ -1,5 +1,7 @@
 'use server';
 
+import { serializeCsvRow } from '@alga-psa/core/csvParser';
+
 import { z } from 'zod';
 import { createHash } from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
@@ -167,17 +169,8 @@ const extractQuotaPauseSummary = (waits: Array<{ wait_type?: string | null; stat
   };
 };
 
-const csvEscape = (value: unknown) => {
-  if (value === null || value === undefined) return '';
-  const text = String(value);
-  if (/[",\n]/.test(text)) {
-    return `"${text.replace(/"/g, '""')}"`;
-  }
-  return text;
-};
-
 const buildCsv = (headers: string[], rows: Array<Array<unknown>>) =>
-  [headers.join(','), ...rows.map((row) => row.map(csvEscape).join(','))].join('\n');
+  [headers, ...rows].map((row) => serializeCsvRow(row)).join('\n');
 
 const hashDefinition = (definition: Record<string, unknown>) => {
   try {

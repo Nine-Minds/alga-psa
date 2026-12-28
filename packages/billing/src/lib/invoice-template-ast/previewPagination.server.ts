@@ -1,7 +1,8 @@
+import { readFile } from 'node:fs/promises';
 import nodeModule from 'node:module';
 import path from 'node:path';
 
-import type { Browser, BrowserContext } from 'puppeteer';
+import { withIsolatedRenderingPage } from '@alga-psa/core/rendering/isolatedRendering';
 
 import { browserPoolService } from '../../services/browserPoolService';
 import { buildPreviewPageCaptions } from './previewPageCaption';
@@ -178,33 +179,8 @@ export const paginateTemplatePreviewHtml = async (
     guideMarginMm: geometry.marginMm,
   });
 
-  let browser: Browser | null = null;
-  let context: BrowserContext | null = null;
   try {
-    browser = await browserPoolService.getBrowser();
-    // The same page boundary every other server-side render here uses (pdfGenerationService):
-    // browsers are pooled, document state never is, so the chunking page gets its own context
-    // with its own cookies, cache and storage, and every request that is not already in the
-    // document is refused. The one rule it cannot borrow is configureIsolatedPage's
-    // `setJavaScriptEnabled(false)`: the chunker IS JavaScript, so it has to run. paged.js is
-    // injected from disk as inline script content, which asks the network for nothing.
-    context = await browser.createBrowserContext();
-    const page = await context.newPage();
-    try {
-      await page.setRequestInterception(true);
-      page.on('request', (request) => {
-        const url = request.url();
-        if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('about:')) {
-          void request.continue();
-          return;
-        }
-        void request.abort('blockedbyclient');
-      });
-      // Chunk in print media: the fragmentation hints that keep a table row, a totals block or a
-      // heading whole live in `@media print`, and a preview chunked without them would break where
-      // the PDF does not.
-      await page.emulateMediaType('print');
-      await page.setContent(html, { waitUntil: 'load' });
+    return await withIsolatedRenderingPage(browserPoolService, html, async (page) => {
       await page.addStyleTag({ content: buildPaginationCss(geometry) });
       await page.addStyleTag({ content: BREAK_CLASS_CSS });
       await page.evaluate(
@@ -234,7 +210,9 @@ export const paginateTemplatePreviewHtml = async (
       await page.evaluate(() => {
         (window as unknown as { PagedConfig: unknown }).PagedConfig = { auto: false };
       });
-      await page.addScriptTag({ path: resolvePagedPolyfillPath() });
+      // DevTools evaluates the installed pagination bundle directly. The page
+      // markup is loaded under a CSP that forbids scripts.
+      await page.evaluate(await readFile(resolvePagedPolyfillPath(), 'utf8'));
       await page.evaluate(async () => {
         const polyfill = (window as unknown as { PagedPolyfill: { preview: () => Promise<unknown> } }).PagedPolyfill;
         await polyfill.preview();
@@ -298,30 +276,16 @@ export const paginateTemplatePreviewHtml = async (
         },
       );
 
-      await page.evaluate(() => {
-        // The chunker is injected as a script tag, so it is serialized with the result — and would
-        // run again in the author's browser, re-chunking the already-chunked pages and stripping the
-        // screen-media framing back out of the stylesheets. The preview is finished markup; it runs
-        // nothing.
-        document.querySelectorAll('script').forEach((script) => script.remove());
-      });
       // The framing is spliced into the serialized document rather than added to the live one:
       // paged.js owns the page's stylesheets and strips screen-media rules out of them, so a style
       // element added in the browser never survives. Last in the head, so it wins the cascade over
       // paged.js's own sheet rules.
       const paginated = await page.content();
       return { html: withPreviewFramingCss(paginated, buildPaginatedSheetCss(geometry)), pageCount };
-    } finally {
-      await page.close().catch(() => undefined);
-    }
+    }, { mediaType: 'print', remoteAssets: 'block', trustedDevToolsScript: true });
   } catch (error) {
     console.error('Failed to paginate the template preview:', error);
     return { html, pageCount: 0 };
-  } finally {
-    if (context) {
-      await context.close().catch(() => undefined);
-    }
-    await browserPoolService.releaseBrowser(browser);
   }
 };
 

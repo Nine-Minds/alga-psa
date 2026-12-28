@@ -1,16 +1,11 @@
-import type { BrowserContext, Page } from 'puppeteer';
 import {
-  configureIsolatedPage,
-  omitUndecodableImages,
-  prepareHtmlForIsolatedRendering,
+  withIsolatedRenderingPage,
   type IsolatedRenderingOptions,
 } from '@alga-psa/core/rendering/isolatedRendering';
 import logger from '@alga-psa/core/logger';
 import { PDFDocument } from 'pdf-lib';
 import { createTenantKnex } from '@alga-psa/db';
 import type { InvoicePdfPrintOptions } from '@alga-psa/types';
-
-import { StorageService } from '@alga-psa/storage/StorageService';
 
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { labelTextOverflowError, renderLabelBatchHtml, type LabelPrintItem } from '../lib/label-batch/renderLabelBatchHtml';
@@ -27,30 +22,19 @@ import {
   LABEL_STANDARD_CODE_BY_CLASS,
   resolveLabelTemplateAst,
 } from '../lib/label-template-ast/standardTemplates';
-import { inlineLogoDataUrl } from '../lib/label-batch/labelLogo';
 import { inlineWorksheetDescriptionImages, type MissingImageText } from '../lib/label-batch/inlineWorksheetImages';
-import { resolveDocumentImageDataUrl } from '../lib/invoice-template-ast/server-render';
+import { withTemplateImageResolver } from '../lib/invoice-template-ast/server-render';
 import { resolveLabelTemplate, type ResolvedLabelTemplate } from '../lib/label-batch/resolveLabelTemplate';
-import type { LabelClass } from '@alga-psa/types';
+import type { IUser, LabelClass } from '@alga-psa/types';
 import { browserPoolService } from './browserPoolService';
 
 /** Print an already composed HTML document with explicit print options. */
 export async function renderHtmlToPdf(
   html: string,
   printOptions: InvoicePdfPrintOptions,
-  options: Pick<IsolatedRenderingOptions, 'unembeddableImages'> = {}
+  options: IsolatedRenderingOptions = {}
 ): Promise<Buffer> {
-  const isolatedHtml = await prepareHtmlForIsolatedRendering(html, options);
-  const browser = await browserPoolService.getBrowser();
-  let context: BrowserContext | null = null;
-  let page: Page | null = null;
-  try {
-    context = await browser.createBrowserContext();
-    page = await context.newPage();
-    await configureIsolatedPage(page);
-    await page.setContent(isolatedHtml, { waitUntil: 'load' });
-    if (options.unembeddableImages === 'omit') await omitUndecodableImages(page);
-    await page.emulateMediaType('print');
+  return withIsolatedRenderingPage(browserPoolService, html, async (page) => {
     const clippedWorksheets = await page.evaluate(async () => {
       await document.fonts.ready;
       const clipped: number[] = [];
@@ -99,21 +83,7 @@ export async function renderHtmlToPdf(
       );
     }
     return Buffer.from(await page.pdf(printOptions));
-  } finally {
-    if (page) {
-      await page.close().catch((error) => {
-        logger.warn('[LabelPdfService] Failed to close rendering page', { error });
-      });
-    }
-    if (context) {
-      await context.close().catch((error) => {
-        logger.warn('[LabelPdfService] Failed to close isolated rendering context', { error });
-      });
-    }
-    await browserPoolService.releaseBrowser(browser).catch((error) => {
-      logger.warn('[LabelPdfService] Failed to release rendering browser', { error });
-    });
-  }
+  }, { ...options, mediaType: 'print' });
 }
 
 /**
@@ -127,6 +97,7 @@ export async function renderLabelBatchPdf(
   layout: LabelBatchLayout,
   options: {
     locale?: string;
+    principal?: IUser;
     /** Printed where a description image could not be included (see inlineWorksheetDescriptionImages). */
     missingImageText: MissingImageText;
     /**
@@ -138,26 +109,20 @@ export async function renderLabelBatchPdf(
 ): Promise<{ pdf: Buffer; sheets: number; labels: number; missingImages: number; unavailableImages: number }> {
   const { knex } = await createTenantKnex();
   const party = await fetchTenantParty(knex, tenant);
-  // The logo is inlined as a data: URL because Puppeteer has no session; an unreadable logo is omitted.
-  const logoUrl = party
-    ? await inlineLogoDataUrl(party.logo_url, async (fileId) => (await StorageService.downloadFile(fileId)).buffer)
-    : null;
-  const tenantClient = party ? { name: party.name ?? null, logoUrl } : null;
-
-  // Description images are read for THIS tenant only: a description can come from the client portal
-  // or an inbound email, so a document URL naming another tenant's file must not resolve.
-  // A storage failure throws out of the resolver and is counted apart from a missing file.
-  const { items: printItems, missingImages, unavailableImages } = await inlineWorksheetDescriptionImages(
-    items,
-    (url) => resolveDocumentImageDataUrl(url, { knex, tenant }),
-    options.missingImageText,
-    { baseUrl: options.baseUrl, logContext: { tenant, itemCount: items.length } }
-  );
-
-  const { html, geometry, printOptions, hasFlowSections } = await renderLabelBatchHtml(printItems, layout, {
-    tenantClient,
-    locale: options.locale,
-  });
+  const { html, geometry, printOptions, hasFlowSections, missingImages, unavailableImages } =
+    await withTemplateImageResolver({ knex, tenant, principal: options.principal ?? 'service' }, async (resolveImage) => {
+      const logoUrl = party?.logo_url ? await resolveImage(party.logo_url) : null;
+      const tenantClient = party ? { name: party.name ?? null, logoUrl } : null;
+      const descriptions = await inlineWorksheetDescriptionImages(
+        items, resolveImage, options.missingImageText,
+        { baseUrl: options.baseUrl, logContext: { tenant, itemCount: items.length } },
+      );
+      return {
+        ...await renderLabelBatchHtml(descriptions.items, layout, { tenantClient, locale: options.locale, resolveImage }),
+        missingImages: descriptions.missingImages,
+        unavailableImages: descriptions.unavailableImages,
+      };
+    });
   let pdf: Buffer;
   try {
     pdf = await renderHtmlToPdf(html, printOptions);

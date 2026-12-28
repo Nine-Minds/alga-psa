@@ -1,0 +1,284 @@
+[
+  {
+    "id": "F001",
+    "description": "A generated PDF (signed quote, and likewise invoice / sales-order refresh targets) is reused only if it carries a server-minted generation key AND mime_type application/pdf AND a stored content hash matching the hash recorded at filing; an uploaded or associated document with the same name, or a keyed document with wrong mime type or mismatched hash, is never returned or mailed as the generated artifact",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Generated-artifact provenance",
+      "Per-area fixes > A"
+    ],
+    "fingerprint": "packages/billing/src/services/pdfGenerationService.ts#PDFGenerationService.findStoredPdf",
+    "sourceCardId": "3dddaec2-8724-53ea-a211-5ee63ab575dd",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/services/pdfGenerationService.ts:556-600 (PDFGenerationService.findStoredPdf, matchesRequest); related packages/documents/src/actions/documentActions.ts createDocumentAssociations, packages/billing/src/services/quoteAcceptanceFinalizationService.ts",
+    "suggestedFix": "Give generated artifacts immutable, reserved provenance rather than identifying them by name. Persist a generation key containing tenant, source type/id, artifact variant, and decision ID, enforce uniqueness, and only reuse a document carrying that server-created key and the expected PDF metadata/content hash; user upload and association actions must not be able to set this provenance.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F002",
+    "description": "Client-facing invoice reads load and emit component allocated_amount only when the template binds component total, and component rate only when it binds unitPrice; the raw bundle_component_amounts map never reaches a client serialization",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fixes > B"
+    ],
+    "fingerprint": "packages/billing/src/lib/invoice-template-ast/componentPricing.ts#templateUsesComponentPricing",
+    "sourceCardId": "423954d4-a633-50dc-a159-d0d40e5421a6",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/billing/src/lib/invoice-template-ast/componentPricing.ts:60 (templateUsesComponentPricing, decideBundleLoad); packages/billing/src/actions/invoiceQueries.ts resolveBundleLoadOptions/getInvoiceForRendering; packages/billing/src/models/invoice.ts attachBundleComponentAmounts; packages/billing/src/lib/adapters/invoiceAdapters.ts ~714-731",
+    "suggestedFix": "Replace the boolean gate with an exact set of authorized component money fields. Load and emit allocated_amount only when total is bound, and rate only when unitPrice is bound. Client-facing readers must also remove the raw bundle_component_amounts map before serialization.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "Template image inlining resolves document references only from image-node sources, using the requesting principal and the same document authorization policy as the document view route, tenant-scoped, dropping unauthorized or unresolved sources",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Template asset resolver",
+      "Per-area fixes > C"
+    ],
+    "fingerprint": "packages/billing/src/lib/invoice-template-ast/server-render.ts#inlineDocumentImageUrls",
+    "sourceCardId": "a27307c6-e46e-5548-9c65-95fda25b7728",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/lib/invoice-template-ast/server-render.ts:96 (inlineDocumentImageUrls) and its call at ~291 in renderTemplateAstHtmlDocument",
+    "suggestedFix": "Replace whole-HTML regex substitution with a centralized template-asset resolver that processes only image-node sources. Resolve each document reference using the requesting principal and the same document authorization policy as the view route, explicitly scope it to the tenant, and drop unauthorized or unresolved sources before rendering.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F004",
+    "description": "The label / registered-document HTML-to-PDF path runs through the shared network-closed engine: JavaScript disabled, all non-inline requests aborted, remote images prefetched only through fetchPublicBytes and inlined as data URIs",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Network-closed PDF page factory",
+      "Per-area fixes > D"
+    ],
+    "fingerprint": "packages/billing/src/services/labelPdfService.ts#renderHtmlToPdf",
+    "sourceCardId": "52ec1689-765e-59ce-9374-226ee8552634",
+    "category": "ssrf",
+    "severity": "high",
+    "location": "packages/billing/src/services/labelPdfService.ts:19-31 (renderHtmlToPdf); also called by packages/billing/src/services/registeredDocumentPdfService.ts:53 and printLabels / labels pdf route",
+    "suggestedFix": "Replace this independent renderer with the same shared, network-denied HTML-to-PDF engine used for document PDFs. Disable JavaScript, abort non-inline Chromium requests, and prefetch any supported remote images only through fetchPublicBytes before converting them to data URIs.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F005",
+    "description": "The shared Chromium pool hands out browsers whose pages are always network-closed (dead proxy without loopback bypass, JS off, request interception aborting everything except data:/blob:/about:), with one page factory used by generatePDFBuffer and renderHtmlToPdf, and the duplicate server-side pool retired or made to use it",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Network-closed PDF page factory",
+      "Per-area fixes > D"
+    ],
+    "fingerprint": "packages/billing/src/services/browserPoolService.ts#BrowserPoolService.getBrowser",
+    "sourceCardId": "bc1c5082-e539-5c84-8a3b-2834a6c492ee",
+    "category": "ssrf",
+    "severity": "high",
+    "location": "packages/billing/src/services/browserPoolService.ts:21-25,47-51 (BrowserPoolService.getBrowser); duplicate server/src/services/browser-pool.service.ts; packages/billing/src/services/pdfGenerationService.ts generatePDFBuffer",
+    "suggestedFix": "Create one shared network-closed PDF page factory for generatePDFBuffer and renderHtmlToPdf. Disable JavaScript, intercept and abort every request except data:/blob:/about:, and launch Chromium behind a dead proxy without a loopback bypass; resolve permitted external images separately through the existing public-only safeFetch mechanism and inline validated image bytes. Also use escapedTitle in the title element and sanitize or disable raw HTML from Markdown so attacker-controlled data cannot introduce active document elements.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F006",
+    "description": "Template style values cannot terminate the style element or inject markup: every AST is validated on save and on preview, CSS values are serialized with property-specific validators and an HTML-safe serializer, previews render in a sandboxed iframe without allow-scripts under a restrictive CSP, and the same safe document builder produces the PDF",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Safe template document builder",
+      "Per-area fixes > E"
+    ],
+    "fingerprint": "packages/billing/src/lib/invoice-template-ast/react-renderer.tsx#styleDeclarationToCss",
+    "sourceCardId": "f4eea795-fa4f-5898-8ea2-56aa3a12ed85",
+    "category": "xss",
+    "severity": "high",
+    "location": "packages/billing/src/lib/invoice-template-ast/react-renderer.tsx:142-148 (styleDeclarationToCss); server-render.ts:271-285; actions/documentTemplateActions.ts:102-130; storage.ts:104-130; components/invoice-designer/preview/PreviewSheetFrame.tsx:106-116",
+    "suggestedFix": "Treat the AST as a strictly interpreted language: validate every saved and previewed AST, parse each supported CSS property with a property-specific grammar, and serialize values with an HTML-safe CSS serializer that cannot emit `<` or terminate a style element. Avoid concatenating generated CSS into an HTML string. Independently render previews in a sandboxed iframe without `allow-scripts` and apply a restrictive CSP; apply the same safe document builder to PDF generation.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F007",
+    "description": "Document PDF export escapes every metadata field (including the title element), sanitizes Markdown/HTML output against a formatting allowlist, and loads it only into a JavaScript-disabled, request-blocking page",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Network-closed PDF page factory",
+      "Per-area fixes > F"
+    ],
+    "fingerprint": "packages/billing/src/services/pdfGenerationService.ts#PDFGenerationService.getDocumentHtml",
+    "sourceCardId": "8533fd2c-5047-5e44-95c7-4d803269ed44",
+    "category": "xss",
+    "severity": "high",
+    "location": "packages/billing/src/services/pdfGenerationService.ts:1237 (PDFGenerationService.getDocumentHtml) and ~1377-1400 generatePDFBuffer",
+    "suggestedFix": "Build document PDFs through a shared safe-HTML renderer that escapes every metadata field and sanitizes Markdown output against an explicit formatting allowlist. Before loading generated HTML, disable JavaScript and install request interception that rejects all non-approved resources, so a missed escaping defect cannot become server-side browser execution.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F008",
+    "description": "Image sources are restricted at the AST/render boundary to authorized tenant document images and validated data:image payloads; any remote image goes through the SSRF-safe resolver (HTTP(S) only, rejects loopback/private/link-local on every redirect, size and MIME limits, returns a data URI) and all other network destinations are denied; non-image Content-Type responses and responses over the single-asset byte cap are dropped to placeholders, and link-local / cloud-metadata (169.254.0.0/16) targets are rejected alongside loopback and private ranges (T019)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Template asset resolver",
+      "Per-area fixes > C"
+    ],
+    "fingerprint": "packages/billing/src/lib/invoice-template-ast/react-renderer.tsx#normalizeImageSrc",
+    "sourceCardId": "8cfb65f7-f70b-50b6-84dc-762b51bbac9e",
+    "category": "ssrf",
+    "severity": "high",
+    "location": "packages/billing/src/lib/invoice-template-ast/react-renderer.tsx:107-119,787-801 (normalizeImageSrc); schema.ts:142-147,493-500; actions/invoiceTemplates.ts:268-325",
+    "suggestedFix": "At the AST/render boundary, restrict image sources to inlined tenant-owned document images and validated data:image payloads. If remote images must remain supported, fetch them through a dedicated SSRF-safe resolver that permits only HTTP(S), resolves and rejects loopback/private/link-local addresses on every redirect, enforces size and image MIME limits, and returns a data URI. Also intercept PDF-browser requests and deny all remaining network destinations.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F009",
+    "description": "Generated template CSS (classes, style tokens, every property value) is serialized with property-specific validators, every `<` in generated stylesheet data is CSS-escaped before embedding in HTML, values with structural delimiters invalid for the property are rejected, and a restrictive CSP plus PDF-browser network interception provide secondary containment; class values and style tokens are validated and rejected by the same policy as property values (T020)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Safe template document builder",
+      "Per-area fixes > E"
+    ],
+    "fingerprint": "packages/billing/src/lib/invoice-template-ast/react-renderer.tsx#buildAstCss",
+    "sourceCardId": "8cfb65f7-f70b-50b6-84dc-762b51bbac9e",
+    "category": "xss",
+    "severity": "high",
+    "location": "packages/billing/src/lib/invoice-template-ast/react-renderer.tsx:142-147,467-486 (buildAstCss, styleDeclarationToCss); schema.ts:50-94,575-580; server-render.ts:271-285",
+    "suggestedFix": "Serialize template CSS with property-specific validators and encode every `<` occurring in generated stylesheet data as a CSS escape before embedding it in HTML. Reject values containing stylesheet/HTML structural delimiters that are not valid for the selected property, apply the same policy to style tokens, and add a restrictive CSP plus PDF-browser network interception as secondary containment.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F010",
+    "description": "The billing-profile spend CSV export neutralizes formula-prefixed text cells (leading =, +, -, @, tab, carriage return get an apostrophe prefix) while preserving explicitly numeric columns, via a shared formula-safe CSV serializer",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Formula-safe CSV",
+      "Per-area fixes > G"
+    ],
+    "fingerprint": "packages/billing/src/components/billing-dashboard/reports/SpendByBillingProfileReport.tsx#toCsv",
+    "sourceCardId": "e62ae88f-2c01-5ce2-8b9d-118ee7ff4eac",
+    "category": "injection",
+    "severity": "medium",
+    "location": "packages/billing/src/components/billing-dashboard/reports/SpendByBillingProfileReport.tsx:78-81 (toCsv), handleExport ~164-192",
+    "suggestedFix": "Route this report through a shared formula-safe CSV serializer. Treat profileName and other text columns as text by prefixing cells beginning with =, +, -, @, tab, or carriage return with an apostrophe, while preserving explicitly declared numeric columns. Add a behavioral test that exports a formula-prefixed profile name and verifies the generated cell is inert.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "Remote-asset inlining for one render is bounded by a render-scoped resolver: max asset count, aggregate downloaded-byte and encoded-byte budgets (charged before base64 encoding), and one total deadline/abort signal shared by every fetch; remaining resources become placeholders once any limit is hit",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Render-scoped asset budget",
+      "Per-area fixes > H"
+    ],
+    "fingerprint": "packages/core/src/lib/rendering/isolatedRendering.ts#resolveRemoteAssets",
+    "sourceCardId": "30627fe2-2855-5bae-b3d3-554cc5bedcd6",
+    "category": "dos",
+    "severity": "high",
+    "location": "packages/core/src/lib/rendering/isolatedRendering.ts:44-58,115-155 (resolveRemoteAssets, makeResolver); packages/core/src/lib/net/safeFetch.ts:24-26,265-325",
+    "suggestedFix": "Introduce a render-scoped asset resolver with a maximum asset count, aggregate downloaded-byte and encoded-byte budgets, and one total deadline/abort signal shared by every fetch. Charge bytes against the budget before base64 encoding and stop resolving further assets once any limit is reached, replacing remaining resources with placeholders.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F012",
+    "description": "PNG preview rendering is cooperatively cancellable: one AbortSignal per render is passed through asset traversal into fetchPublicBytes, checked between assets, and the resolution is aborted and awaited before returning; renderer-wide count and byte budgets apply, and in-flight preview generation is deduplicated per tenant and document",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Render-scoped asset budget",
+      "Per-area fixes > H"
+    ],
+    "fingerprint": "packages/documents/src/lib/renderHtmlToPng.ts#renderHtmlToPng",
+    "sourceCardId": "08913ff7-33a4-53a1-8867-5a27bf6fae22",
+    "category": "dos",
+    "severity": "high",
+    "location": "packages/documents/src/lib/renderHtmlToPng.ts:53-65 (withTimeout), 258-266, 304-306 (renderHtmlToPng); packages/documents/src/actions/documentBlockContentActions.ts updateBlockContent; packages/formatting/src/blocknoteUtils.ts image conversion",
+    "suggestedFix": "Make the renderer cooperatively cancellable: create one AbortSignal for the render, pass it through asset traversal into `fetchPublicBytes`, check it between assets, and abort and await resolution before returning. Enforce renderer-wide asset-count and aggregate-byte budgets, and deduplicate in-flight preview generation per tenant and document.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "Shared network-closed PDF page factory in core: acquires a pooled browser, creates a fresh browser context, applies configureIsolatedPage, prepares HTML through prepareHtmlForIsolatedRendering, and prints; used by document PDFs, label PDFs and registered-document PDFs (supports F004, F005, F007)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Network-closed PDF page factory"
+    ],
+    "category": "infrastructure",
+    "severity": "n/a",
+    "location": "packages/core/src/lib/rendering/isolatedRendering.ts (new factory) and packages/billing/src/services/{pdfGenerationService,labelPdfService,browserPoolService}.ts",
+    "suggestedFix": "Move the context/page/configure/prepare/print sequence out of generatePDFBuffer into one exported function; renderHtmlToPdf and generatePDFBuffer both call it; the pool stops exposing raw pages to callers.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F014",
+    "description": "Shared render-scoped asset resolver (count, aggregate bytes, encoded bytes, deadline, AbortSignal, in-flight dedupe by URL) used by prepareHtmlForIsolatedRendering and renderHtmlToPng (supports F011, F012, F008)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Render-scoped asset budget"
+    ],
+    "category": "infrastructure",
+    "severity": "n/a",
+    "location": "packages/core/src/lib/rendering/isolatedRendering.ts makeResolver/resolveRemoteAssets",
+    "suggestedFix": "Introduce an AssetBudget object created per render and threaded through resolveRemoteAssets; default limits are constants with option overrides; exhaustion yields placeholders, never exceptions.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F015",
+    "description": "Template asset resolver that walks only image-node sources of a TemplateAst, resolves document references with the requesting principal via the document authorization policy, tenant-scoped, and drops unauthorized/unresolved sources; renderTemplateAstHtmlDocument no longer regex-substitutes whole HTML (supports F003, F008)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Template asset resolver"
+    ],
+    "category": "infrastructure",
+    "severity": "n/a",
+    "location": "packages/billing/src/lib/invoice-template-ast/server-render.ts (inlineTemplateImageSources and callers)",
+    "suggestedFix": "Extend inlineTemplateImageSources to take a principal and an authorize(fileId) callback backed by getAuthorizedDocumentByFileId; every renderTemplateAstHtmlDocument caller supplies the principal (userId of the render request).",
+    "verifyFirst": false
+  },
+  {
+    "id": "F016",
+    "description": "Safe template document builder: validates the AST with validateTemplateAst on save (saveInvoiceTemplate, saveDocumentTemplate) and on preview, serializes CSS through property-specific validators and an HTML-safe serializer, and assembles the style element without raw string concatenation of untrusted values (supports F006, F009)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Safe template document builder"
+    ],
+    "category": "infrastructure",
+    "severity": "n/a",
+    "location": "packages/billing/src/lib/invoice-template-ast/{react-renderer.tsx,server-render.ts,schema.ts}; actions/invoiceTemplates.ts; actions/documentTemplateActions.ts",
+    "suggestedFix": "Add a CSS value serializer module with per-property grammars and a `<`-escaping emit step; reject on save with a field-level error; keep one builder for preview HTML and PDF HTML.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F017",
+    "description": "Template preview iframe is sandboxed without allow-scripts (allow-same-origin only, so layout measurement via contentDocument keeps working) and preview HTML carries a restrictive Content-Security-Policy meta (default-src none; img-src data:; style-src unsafe-inline) (supports F006, F009)",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fixes > E"
+    ],
+    "category": "infrastructure",
+    "severity": "n/a",
+    "location": "packages/billing/src/components/invoice-designer/preview/PreviewSheetFrame.tsx; server-render.ts head",
+    "suggestedFix": "Add sandbox=\"allow-same-origin\" (never allow-scripts) to the PreviewSheetFrame iframe; inject a CSP meta into preview documents built for srcDoc. Verify handleLoad still measures the frame.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F018",
+    "description": "Shared formula-safe CSV serializer in core with explicit numeric-column support, adopted by the spend report and other client-side exports that currently hand-roll CSV (supports F010); every other hand-rolled CSV writer is either routed through it or recorded in SCRATCHPAD.md as not emitting user-controlled text (T021)",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Formula-safe CSV"
+    ],
+    "category": "infrastructure",
+    "severity": "n/a",
+    "location": "packages/core/src/lib (new csv serializer); packages/billing/src/components/billing-dashboard/reports/SpendByBillingProfileReport.tsx",
+    "suggestedFix": "Audit existing CSV writers (grep toCsv / csv in billing, tickets export, accounting export) and route those that serialize user-controlled text through the shared serializer.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F019",
+    "description": "Duplicate server/src/services/browser-pool.service.ts (no isolation flags) is deleted or reduced to a re-export of the single billing pool, resolving the LEVERAGE marker (supports F005)",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fixes > D"
+    ],
+    "category": "infrastructure",
+    "severity": "n/a",
+    "location": "server/src/services/browser-pool.service.ts; packages/billing/src/services/browserPoolService.ts LEVERAGE marker",
+    "suggestedFix": "Confirm no runtime importer exists, delete the duplicate, remove the LEVERAGE marker.",
+    "verifyFirst": false
+  }
+]

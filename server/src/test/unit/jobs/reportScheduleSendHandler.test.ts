@@ -1,3 +1,5 @@
+import { renderIsolatedHtmlToPdf } from '@alga-psa/core/rendering/isolatedRendering';
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -86,8 +88,7 @@ vi.mock('@alga-psa/billing/services/browserPoolService', () => ({
   },
 }));
 vi.mock('@alga-psa/core/rendering/isolatedRendering', () => ({
-  configureIsolatedPage: vi.fn(async () => undefined),
-  prepareHtmlForIsolatedRendering: vi.fn(async (html: string) => html),
+  renderIsolatedHtmlToPdf: vi.fn(),
 }));
 vi.mock('@alga-psa/reporting/lib/schedulable/runtime', () => ({
   findReportRunner: (...args: unknown[]) => mocks.findReportRunner(...args),
@@ -191,7 +192,7 @@ beforeEach(() => {
   mocks.resolveTenantEntitlement.mockResolvedValue({ productCode: 'psa', tier: 'pro' } as never);
   // clearAllMocks keeps implementations, so every stub a test changes is re-set here.
   mocks.resolveTenantAppBase.mockResolvedValue({ source: 'canonical', baseUrl: '' } as never);
-  mocks.getBrowser.mockReset();
+  vi.mocked(renderIsolatedHtmlToPdf).mockReset();
   mocks.findScheduleRow.mockResolvedValue(scheduleRow());
   mocks.qualifyRecipients.mockResolvedValue(qualified());
   mocks.sendEmail.mockResolvedValue({ success: true } as never);
@@ -208,6 +209,24 @@ beforeEach(() => {
 });
 
 describe('a successful send', () => {
+  it('neutralizes report text before creating the CSV attachment', async () => {
+    const labels = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}Status, "North"`);
+    mocks.findReportRunner.mockReturnValue({
+      reportId: 'ticket-workload',
+      run: async () => ({
+        ok: true,
+        document: {
+          ...DOCUMENT,
+          tables: [{ ...DOCUMENT.tables[0], rows: labels.map(label => [label, -5]) }],
+        },
+      }),
+    });
+    await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+    const sent = mocks.sendEmail.mock.calls[0][0] as Record<string, any>;
+    const rows = parseCSV(sent.attachments[0].content.toString('utf8')) as string[][];
+    expect(rows.slice(-labels.length)).toEqual(labels.map(label => [`'${label}`, '-5']));
+  });
+
   it('runs the report as the owner and attaches its CSV', async () => {
     const summary = await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
 
@@ -257,13 +276,7 @@ describe('a successful send', () => {
   });
 
   it('renders and attaches a PDF when the schedule asks for one', async () => {
-    const page = {
-      setContent: vi.fn(async (_html: string) => undefined),
-      pdf: vi.fn(async () => Buffer.from('%PDF-1.7 fake')),
-      close: vi.fn(async () => undefined),
-    };
-    const context = { newPage: vi.fn(async () => page), close: vi.fn(async () => undefined) };
-    mocks.getBrowser.mockResolvedValue({ createBrowserContext: vi.fn(async () => context) } as never);
+    vi.mocked(renderIsolatedHtmlToPdf).mockResolvedValueOnce(Buffer.from('%PDF-1.7 fake'));
     mocks.findScheduleRow.mockResolvedValue(scheduleRow({ formats: { pdf: true, csv: true } }));
 
     await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
@@ -274,7 +287,11 @@ describe('a successful send', () => {
       'application/pdf',
     ]);
     // The HTML handed to the renderer is the document's own.
-    expect(page.setContent.mock.calls[0][0]).toContain('Open by status');
+    expect(renderIsolatedHtmlToPdf).toHaveBeenCalledWith(
+      expect.objectContaining({ getBrowser: mocks.getBrowser }),
+      expect.stringContaining('Open by status'),
+      expect.objectContaining({ format: 'A4' }),
+    );
     expect(sent.attachments[1].filename).toBe('Weekly-workload-2026-03-11.pdf');
   });
 
@@ -571,7 +588,7 @@ describe('the notification switches', () => {
     expect(mocks.sendEmail).not.toHaveBeenCalled();
     // Answered before anything is rendered: no PDF is produced for a mail that
     // cannot go out.
-    expect(mocks.getBrowser).not.toHaveBeenCalled();
+    expect(renderIsolatedHtmlToPdf).not.toHaveBeenCalled();
     expect(summary).toMatchObject({ sent: 0, skipped: 1 });
     expect(mocks.recordRun).toHaveBeenCalledWith(
       expect.anything(),

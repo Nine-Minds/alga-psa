@@ -1,3 +1,4 @@
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
@@ -153,4 +154,15 @@ describe('project REST authorization response projection', () => {
     const mixed = await (await controller().stats()(request('/api/v1/projects/stats'))).json();
     expect(mixed.data.top_clients_by_project_count).toEqual([{ client_name: 'Acme', project_count: 2 }]);
   });
+});
+
+
+it('neutralizes CSV project names in the REST export', async () => {
+  const labels = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}Site, "North"`);
+  state.rows = labels.map((project_name, index) => ({ ...row(`csv-${index}`), project_name }));
+  const response = await controller().export()(request('/api/v1/projects/export?format=csv'));
+  expect(response.status).toBe(200);
+  expect(parseCSV(await response.text(), { header: true })).toEqual(
+    labels.map(label => expect.objectContaining({ project_name: `'${label}` })),
+  );
 });

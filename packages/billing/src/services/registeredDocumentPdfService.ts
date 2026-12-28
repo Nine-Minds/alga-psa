@@ -1,5 +1,5 @@
 import { createTenantKnex } from '@alga-psa/db';
-import type { TemplateAst } from '@alga-psa/types';
+import type { IUser, TemplateAst } from '@alga-psa/types';
 
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { getDocumentTypeRegistryEntry, getDocumentTypeStandardAst, isDocumentType, type DocumentType } from '../lib/document-templates/registry';
@@ -22,7 +22,7 @@ export async function renderRegisteredDocumentPdf(
   tenant: string,
   documentType: DocumentType,
   viewModel: Record<string, unknown>,
-  options: { locale?: string; title?: string } = {}
+  options: { locale?: string; title?: string; principal: IUser | 'service' }
 ): Promise<{ pdf: Buffer; templateId: string | null }> {
   if (!isDocumentType(documentType)) {
     throw new Error(`Unknown document type: ${String(documentType)}`);
@@ -47,10 +47,10 @@ export async function renderRegisteredDocumentPdf(
   const evaluation = evaluateTemplateAst(ast, model);
   const html = await renderTemplateAstHtmlDocument(ast, evaluation, {
     title: options.title ?? 'Document',
-    knex,
+    assets: { knex, tenant, principal: options.principal },
     locale: options.locale,
     printGeometry: getDocumentTypeRegistryEntry(documentType).printGeometry,
   });
-  const pdf = await renderHtmlToPdf(html, resolvePdfPrintOptionsFromAst(ast), { unembeddableImages: 'omit' });
+  const pdf = await renderHtmlToPdf(html, resolvePdfPrintOptionsFromAst(ast), { unembeddableImages: 'omit', remoteAssets: 'block' });
   return { pdf, templateId: value.templateId };
 }

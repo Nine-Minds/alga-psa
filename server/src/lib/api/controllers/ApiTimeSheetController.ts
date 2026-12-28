@@ -1,3 +1,4 @@
+import { unparseCSV } from '@alga-psa/core/csvParser';
 /**
  * API Time Sheet Controller V2
  * Simplified version with proper API key authentication
@@ -2503,18 +2504,6 @@ export class ApiTimeSheetController extends ApiBaseController {
     if (data.length === 0) return '';
     
     const headers = Object.keys(data[0]);
-    const csvHeaders = headers.join(',');
-    const csvRows = data.map(row => 
-      headers.map(header => {
-        const value = row[header];
-        // Escape quotes and wrap in quotes if contains comma
-        if (typeof value === 'string' && (value.includes(',') || value.includes('"'))) {
-          return `"${value.replace(/"/g, '""')}"`;
-        }
-        return value;
-      }).join(',')
-    );
-    
-    return [csvHeaders, ...csvRows].join('\n');
+    return unparseCSV(data, headers);
   }
 }

@@ -1,3 +1,4 @@
+import { serializeCsvRow } from '@alga-psa/core/csvParser';
 import type { Knex } from 'knex';
 import { workflowTenantTable } from '../lib/workflowTenantDb';
 
@@ -91,17 +92,8 @@ const FIELD_GROUPS = [
 
 const KNOWN_FIELD_KEYS: Set<string> = new Set(FIELD_GROUPS.flatMap((group) => [...group.keys]));
 
-const csvEscape = (value: unknown) => {
-  if (value === null || value === undefined) return '';
-  const text = String(value);
-  if (/[",\n]/.test(text)) {
-    return `"${text.replace(/"/g, '""')}"`;
-  }
-  return text;
-};
-
 export const buildCsv = (headers: readonly string[], rows: Array<Array<unknown>>) =>
-  [headers.join(','), ...rows.map((row) => row.map(csvEscape).join(','))].join('\n');
+  [headers, ...rows].map((row) => serializeCsvRow(row)).join('\n');
 
 const asRecord = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};

@@ -54,6 +54,7 @@ export function buildInventoryValueCsv(
           labels.value,
           labels.currency,
         ],
+        numericColumns: [6],
         rows: [
           ...report.rows.map((row) => [
             row.service_name ?? row.service_id,

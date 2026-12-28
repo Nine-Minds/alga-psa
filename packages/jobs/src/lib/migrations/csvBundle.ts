@@ -1,3 +1,4 @@
+import { serializeCsvCell, serializeCsvRow } from '@alga-psa/core/csvParser';
 import { createWriteStream } from 'node:fs';
 import { rm, stat } from 'node:fs/promises';
 import { once } from 'node:events';
@@ -66,26 +67,13 @@ export function csvNumber(text: string): CsvNumber {
  * RFC 4180 field. A value is quoted when it carries a delimiter, a quote, a
  * newline or edge whitespace a spreadsheet would eat; embedded quotes double.
  */
-function csvField(value: string): string {
-  return /[",\r\n]|^\s|\s$/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
-}
-
-/**
- * Spreadsheets execute a cell that starts with one of these, so a hostile
- * ticket title cannot be allowed to become a formula. Numbers are written by
- * the serializer, never by a user, so a negative number is left alone and only
- * string cells are prefixed.
- */
-export function neutralizeCsvInjection(value: string): string {
-  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-}
+export { neutralizeCsvInjection } from '@alga-psa/core/csvParser';
 
 export function csvCell(value: CellValue): string {
-  if (value == null) return '';
-  if (value instanceof CsvNumber) return csvField(value.text);
-  if (typeof value === 'number' || typeof value === 'boolean') return csvField(String(value));
-  const text = typeof value === 'string' ? value : JSON.stringify(value);
-  return csvField(neutralizeCsvInjection(text));
+  const options = { quote: 'whitespace' } as const;
+  if (value instanceof CsvNumber) return serializeCsvCell(value.text, { ...options, numeric: true });
+  const cell = value !== null && typeof value === 'object' ? JSON.stringify(value) : value;
+  return serializeCsvCell(cell, options);
 }
 
 /** A reader opening `contacts.csv` needs the organization's name, not only its id. */
@@ -153,7 +141,7 @@ class CsvWriter {
 
   /** UTF-8 BOM first: Excel reads a BOM-less file as the local code page. */
   async begin(): Promise<void> {
-    await this.put(`﻿${this.columns.map(column => csvField(column)).join(',')}\r\n`);
+    await this.put(`﻿${serializeCsvRow(this.columns, { quote: 'whitespace' })}\r\n`);
   }
 
   async writeRow(values: readonly CellValue[]): Promise<void> {

@@ -1,3 +1,5 @@
+import { serializeCsvCell, serializeCsvRow } from '@alga-psa/core/csvParser';
+
 /**
  * CSV for reports: one escaper, one download, one shape.
  *
@@ -14,6 +16,7 @@ export interface CsvSection {
   title?: string;
   headers?: readonly string[];
   rows: readonly CsvRow[];
+  numericColumns?: readonly number[];
 }
 
 export interface CsvDocument {
@@ -22,33 +25,12 @@ export interface CsvDocument {
   sections: readonly CsvSection[];
 }
 
-/**
- * A leading =, +, -, @, tab or CR makes Excel and Google Sheets evaluate the cell as a formula when
- * the file is opened, so a CSAT comment typed as `=HYPERLINK(...)` would run on the reader's machine.
- */
-const FORMULA_LEAD = /^[=+\-@\t\r]/;
-
-/**
- * A value that is only a number evaluates to itself, so it is no formula — and a negative margin or
- * a write-off has to stay a number the reader can sum, whether it arrives as a number or as the
- * string Postgres hands back for a numeric column.
- */
-const PLAIN_NUMBER = /^[+-]?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$/;
-
-/**
- * Quote only when the value would otherwise break the row, double any embedded quote, and prefix a
- * formula-looking value with a single quote — the same injection guard the ticket and project-task
- * exporters apply — so no report cell can execute in a spreadsheet.
- */
 export function csvCell(value: CsvCell): string {
-  if (value === null || value === undefined) return '';
-  let text = String(value);
-  if (FORMULA_LEAD.test(text) && !PLAIN_NUMBER.test(text)) text = `'${text}`;
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  return serializeCsvCell(value);
 }
 
 export function csvLine(row: CsvRow): string {
-  return row.map(csvCell).join(',');
+  return serializeCsvRow(row);
 }
 
 /** The document as CSV text: sections separated by a blank line, so they read as separate tables. */
@@ -57,7 +39,7 @@ export function toCsv(document: CsvDocument): string {
     const lines: string[] = [];
     if (section.title) lines.push(csvLine([section.title]));
     if (section.headers) lines.push(csvLine(section.headers));
-    for (const row of section.rows) lines.push(csvLine(row));
+    for (const row of section.rows) lines.push(serializeCsvRow(row, { numericColumns: section.numericColumns }));
     return lines.join('\n');
   });
   return blocks.filter((block) => block.length > 0).join('\n\n');

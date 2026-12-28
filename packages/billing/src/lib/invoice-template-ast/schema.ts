@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isTemplateStyleToken, isTemplateStyleValue, TEMPLATE_CSS_IDENTIFIER } from './templateCss';
 import { LABEL_CLASSES, LABEL_HIDEABLE_FIELDS, type TemplateAst } from '@alga-psa/types';
 import {
   CUSTOM_PAGE_SIZE_UNITS,
@@ -10,11 +11,10 @@ import {
 
 // Conservative allowlist for any identifier we emit into CSS selectors or custom property names.
 // Note: these are embedded into selectors with a prefix (`.ast-...`) and custom properties with `--...`.
-const CSS_SAFE_IDENTIFIER_REGEX = /^[a-zA-Z0-9_-]+$/;
 const cssIdentifierSchema = z
   .string()
   .min(1)
-  .regex(CSS_SAFE_IDENTIFIER_REGEX, { message: 'Invalid CSS identifier.' });
+  .regex(TEMPLATE_CSS_IDENTIFIER, { message: 'Invalid CSS identifier.' });
 
 // Display strings are key-or-literal: a bare string is used exactly as written,
 // a key reference is resolved against the recipient's locale at render time.
@@ -94,7 +94,13 @@ const styleDeclarationSchema = z.object({
   breakInside: z.enum(['auto', 'avoid', 'avoid-page']).optional(),
   breakAfter: z.enum(['auto', 'avoid', 'avoid-page', 'page']).optional(),
   breakBefore: z.enum(['auto', 'avoid', 'avoid-page', 'page']).optional(),
-}).strict();
+}).strict().superRefine((style, ctx) => {
+  for (const [property, value] of Object.entries(style)) {
+    if (value !== undefined && !isTemplateStyleValue(property, value)) {
+      ctx.addIssue({ code: 'custom', path: [property], message: 'Invalid CSS value.' });
+    }
+  }
+});
 
 const nodeStyleRefSchema = z.object({
   tokenIds: z.array(cssIdentifierSchema).optional(),
@@ -531,7 +537,13 @@ const nodeSchema: z.ZodTypeAny = z.lazy(() =>
       name: nodeNameSchema,
       type: z.literal('image'),
       style: nodeStyleRefSchema.optional(),
-      src: valueExpressionSchema,
+      src: valueExpressionSchema.refine((value) => {
+        const expression = value as ValueExpressionInput;
+        if (expression.type !== 'literal' || expression.value === null || expression.value === '') return true;
+        if (typeof expression.value !== 'string') return false;
+        const source = expression.value.trim();
+        return /^(?:https?:\/\/[^\s]+|\/api\/documents\/view\/[a-f0-9-]+(?:\?[^\s]*)?|data:image\/(?:png|jpeg|gif|webp|avif|bmp);base64,(?:[a-z0-9+/]{4})*(?:[a-z0-9+/]{4}|[a-z0-9+/]{3}=|[a-z0-9+/]{2}==))$/i.test(source);
+      }, 'Invalid image source.'),
       alt: valueExpressionSchema.optional(),
     }).strict(),
     z.object({
@@ -613,7 +625,7 @@ export const templateAstSchema = z.object({
   styles: z.object({
     tokens: z.record(cssIdentifierSchema, z.object({
       id: cssIdentifierSchema,
-      value: z.union([z.string(), z.number()]),
+      value: z.union([z.string(), z.number()]).refine(isTemplateStyleToken, 'Invalid CSS token value.'),
     }).strict()).optional(),
     classes: z.record(cssIdentifierSchema, styleDeclarationSchema).optional(),
   }).strict().optional(),
@@ -683,3 +695,7 @@ export const parseTemplateAst = (input: unknown): TemplateAst => {
   }
   return result.ast;
 };
+
+export function templateValidationMessage(errors: TemplateAstValidationError[]): string {
+  return errors.map(({ path, message }) => `${path || '<root>'}: ${message}`).join('\n');
+}

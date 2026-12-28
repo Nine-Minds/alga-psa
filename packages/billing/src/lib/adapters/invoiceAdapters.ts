@@ -707,15 +707,15 @@ export function mapDbInvoiceToWasmViewModel(inputData: DbInvoiceViewModel | Wasm
         // Prices are present only when the loader was asked for amounts, which
         // callers do only for templates that bind a component price.
         const rawAmounts = item.bundle_component_amounts ?? null;
-        const bundle = buildBundleComponents(item.bundle_presentation ?? null, {
+        const bundle = item.bundle_components ?? buildBundleComponents(item.bundle_presentation ?? null, {
           includePricing: rawAmounts !== null,
           amounts: rawAmounts
             ? Object.fromEntries(
                 Object.entries(rawAmounts).map(([detailId, amount]) => [
                   detailId,
                   {
-                    allocated_amount: toMinorUnits(amount.allocated_amount),
-                    rate: toMinorUnits(amount.rate),
+                    ...(amount.allocated_amount === undefined ? {} : { allocated_amount: toMinorUnits(amount.allocated_amount) }),
+                    ...(amount.rate === undefined ? {} : { rate: toMinorUnits(amount.rate) }),
                   },
                 ]),
               )

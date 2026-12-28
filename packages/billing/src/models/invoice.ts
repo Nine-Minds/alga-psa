@@ -1,3 +1,4 @@
+import type { BundleComponentAmountField } from '../lib/invoice-template-ast/componentPricing';
 import { readInvoiceSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { loadInvoiceChargeLineIds } from '../services/invoiceChargeLineage';
 /**
@@ -262,13 +263,14 @@ export interface InvoiceChargeLoadOptions {
    * Load per-component `allocated_amount` and detail `rate`. Only request this
    * when the resolved template binds component prices.
    */
-  includeBundleComponentAmounts?: boolean;
+  bundleComponentAmountFields?: readonly BundleComponentAmountField[];
 }
 
 async function attachBundleComponentAmounts(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
   charges: IInvoiceCharge[],
+  fields: readonly BundleComponentAmountField[],
 ): Promise<IInvoiceCharge[]> {
   const itemIds = charges.map((charge) => charge.item_id).filter(Boolean) as string[];
   if (itemIds.length === 0) {
@@ -281,23 +283,21 @@ async function attachBundleComponentAmounts(
     .select(
       'icd.item_id',
       'icd.item_detail_id',
-      knexOrTrx.raw('CAST(icfd.allocated_amount AS BIGINT) as allocated_amount'),
-      knexOrTrx.raw('CAST(icd.rate AS BIGINT) as rate'),
+      ...fields.map((field) => field === 'allocated_amount'
+        ? knexOrTrx.raw('CAST(icfd.allocated_amount AS BIGINT) as allocated_amount')
+        : knexOrTrx.raw('CAST(icd.rate AS BIGINT) as rate')),
     )
     .whereIn('icd.item_id', itemIds)) as Array<{
     item_id: string;
     item_detail_id: string;
-    allocated_amount: number | string | null;
-    rate: number | string | null;
+    allocated_amount?: number | string | null;
+    rate?: number | string | null;
   }>;
 
-  const byItem = new Map<string, Record<string, { allocated_amount: number; rate: number }>>();
+  const byItem = new Map<string, Record<string, Partial<Record<BundleComponentAmountField, number>>>>();
   for (const row of rows) {
     const bucket = byItem.get(row.item_id) ?? {};
-    bucket[row.item_detail_id] = {
-      allocated_amount: Number(row.allocated_amount ?? 0),
-      rate: Number(row.rate ?? 0),
-    };
+    bucket[row.item_detail_id] = Object.fromEntries(fields.map((field) => [field, Number(row[field] ?? 0)]));
     byItem.set(row.item_id, bucket);
   }
   return charges.map((charge) => {
@@ -887,8 +887,8 @@ const Invoice = {
         attachCanonicalRecurringDetailPeriods(items, detailRows),
         snapshotRows,
       );
-      const withBundleAmounts = options.includeBundleComponentAmounts
-        ? await attachBundleComponentAmounts(knexOrTrx, tenant, attached)
+      const withBundleAmounts = options.bundleComponentAmountFields?.length
+        ? await attachBundleComponentAmounts(knexOrTrx, tenant, attached, options.bundleComponentAmountFields)
         : attached;
 
       return sortInvoiceChargesForDisplay(withBundleAmounts);

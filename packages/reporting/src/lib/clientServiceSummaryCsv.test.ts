@@ -1,3 +1,4 @@
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { describe, expect, it } from 'vitest';
 import { toCsv } from '@alga-psa/ui/lib/csv';
 import { buildClientServiceSummaryCsv } from './clientServiceSummaryCsv';
@@ -39,6 +40,17 @@ describe('service summary exports', () => {
       expect(csv).not.toContain(forbidden);
     }
   });
+  it.each(['=', '+', '-', '@', '\t', '\r'])('neutralizes project names starting with %j for both audiences', prefix => {
+    const label = `${prefix}Project, "North"`;
+    const projects = { ...report.projects!, rows: [{ ...report.projects!.rows[0], projectName: label }] };
+    for (const audience of ['portal', 'msp'] as const) {
+      const csv = toCsv(buildClientServiceSummaryCsv({ ...report, projects }, audience, t, day));
+      expect(parseCSV(csv)).toEqual(expect.arrayContaining([
+        expect.arrayContaining(['P-123', `'${label}`]),
+      ]));
+    }
+  });
+
   it('marks unrecoverable usage without changing the known closing balance', () => {
     const buckets = [{ ...report.buckets![0], usedHours: null }];
     for (const audience of ['portal', 'msp'] as const) {

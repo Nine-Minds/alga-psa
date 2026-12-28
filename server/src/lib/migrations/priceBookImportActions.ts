@@ -1,5 +1,7 @@
 'use server';
 
+import { serializeCsvRow } from '@alga-psa/core/csvParser';
+
 import { createHash } from 'node:crypto';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth';
@@ -465,16 +467,6 @@ export async function getPriceBookImportReport(migrationJobId: string): Promise<
   };
 }
 
-const csvCell = (value: unknown): string => {
-  const raw = value === null || value === undefined ? '' : String(value);
-  // Keep numeric price strings numeric, while neutralizing spreadsheet formulas
-  // in supplier-controlled item names, results and report notes.
-  const text = typeof value === 'string' && !/^-?\d+(?:\.\d+)?$/.test(raw) && /^[\t\r ]*[=+@-]/.test(raw)
-    ? `'${raw}`
-    : raw;
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
-
 /** The price report as CSV, in upload row order, with the original row number. */
 export async function getPriceBookImportReportCsv(migrationJobId: string): Promise<string | PriceBookImportError> {
   const report = await getPriceBookImportReport(migrationJobId);
@@ -483,10 +475,10 @@ export async function getPriceBookImportReportCsv(migrationJobId: string): Promi
     minor === null || !currency ? '' : minorUnitsToDecimalText(minor, currency);
   const header = ['Row', 'Item', 'Type', 'Item action', 'Currency', 'Result', 'Old price', 'New price', 'Publication status', 'Note'];
   return [
-    header.join(','),
-    ...report.rows.map((row) => [
+    serializeCsvRow(header),
+    ...report.rows.map((row) => serializeCsvRow([
       row.sourceRow, row.itemName, row.itemKind, row.itemAction ?? '', row.currency, row.result,
       money(row.oldRateMinor, row.currency), money(row.newRateMinor, row.currency), row.published ? 'published' : 'unpublished', row.message,
-    ].map(csvCell).join(',')),
+    ], { numericColumns: [0, 6, 7] })),
   ].join('\n');
 }

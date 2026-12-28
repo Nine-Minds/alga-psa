@@ -3,7 +3,7 @@ import { countryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
 import { evaluateTemplateAst } from './evaluator';
 import { renderEvaluatedTemplateAst } from './react-renderer';
 import { validateTemplateAst } from './schema';
-import { decideBundleLoad, templateHasComponentRows, templateUsesComponentPricing } from './componentPricing';
+import { decideBundleLoad, templateHasComponentRows, templateComponentAmountFields } from './componentPricing';
 import { STANDARD_INVOICE_TEMPLATE_ASTS, getStandardTemplateAstByCode } from './standardTemplates';
 import { buildBundleChildRowsPreset, detectBundleChildRowsPreset } from './bundleChildRows';
 
@@ -36,7 +36,7 @@ describe('standard-bundle-quantities', () => {
     const ast = STANDARD_INVOICE_TEMPLATE_ASTS['standard-bundle-quantities'];
     expect(validateTemplateAst(ast).success).toBe(true);
     expect(templateHasComponentRows(ast)).toBe(true);
-    expect(templateUsesComponentPricing(ast)).toBe(false);
+    expect(templateComponentAmountFields(ast)).toEqual([]);
   });
 
   it('renders the bundle layout', async () => {
@@ -69,10 +69,10 @@ describe('bundle child rows presets', () => {
   };
 
   it('quantities-only binds no component price; quantities-and-prices does', () => {
-    expect(templateUsesComponentPricing(withPreset({ prices: false, showChange: true }))).toBe(false);
+    expect(templateComponentAmountFields(withPreset({ prices: false, showChange: true }))).toEqual([]);
     const priced = withPreset({ prices: true, showChange: false });
     expect(validateTemplateAst(priced).success).toBe(true);
-    expect(templateUsesComponentPricing(priced)).toBe(true);
+    expect(templateComponentAmountFields(priced)).toEqual(['allocated_amount', 'rate']);
   });
 
   it('detects its own presets and flags anything else as custom', () => {
@@ -93,20 +93,20 @@ describe('decideBundleLoad (client price-leak gate)', () => {
   })();
 
   it('MSP always gets presentation and amounts', () => {
-    expect(decideBundleLoad('msp', null)).toEqual({ includeBundlePresentation: true, includeBundleComponentAmounts: true });
+    expect(decideBundleLoad('msp', null)).toEqual({ includeBundlePresentation: true, bundleComponentAmountFields: ['allocated_amount', 'rate'] });
   });
 
   it('a client on a quantities-only template gets rows but no amounts', () => {
-    expect(decideBundleLoad('client', quantities)).toEqual({ includeBundlePresentation: true, includeBundleComponentAmounts: false });
+    expect(decideBundleLoad('client', quantities)).toEqual({ includeBundlePresentation: true, bundleComponentAmountFields: [] });
   });
 
   it('a client gets amounts only when the template binds a component price', () => {
-    expect(decideBundleLoad('client', priced)).toEqual({ includeBundlePresentation: true, includeBundleComponentAmounts: true });
+    expect(decideBundleLoad('client', priced)).toEqual({ includeBundlePresentation: true, bundleComponentAmountFields: ['allocated_amount', 'rate'] });
   });
 
   it('a client on a template without component rows, or an unknown template, gets nothing', () => {
-    expect(decideBundleLoad('client', plain)).toEqual({ includeBundlePresentation: false, includeBundleComponentAmounts: false });
-    expect(decideBundleLoad('client', null)).toEqual({ includeBundlePresentation: false, includeBundleComponentAmounts: false });
+    expect(decideBundleLoad('client', plain)).toEqual({ includeBundlePresentation: false, bundleComponentAmountFields: [] });
+    expect(decideBundleLoad('client', null)).toEqual({ includeBundlePresentation: false, bundleComponentAmountFields: [] });
   });
 });
 

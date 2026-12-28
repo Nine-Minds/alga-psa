@@ -1,5 +1,7 @@
 'use client';
 
+import { serializeCsvRow } from '@alga-psa/core/csvParser';
+
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -76,17 +78,6 @@ function fmtMac(v?: string | null): string {
   return hex.match(/.{2}/g)!.join(':');
 }
 
-
-function csvValue(v: unknown): string {
-  if (v === null || v === undefined) return '';
-  if (v instanceof Date) return v.toISOString();
-  return String(v);
-}
-
-function csvEscape(v: unknown): string {
-  const s = csvValue(v).replace(/"/g, '""');
-  return /[",\n\r]/.test(s) ? `"${s}"` : s;
-}
 
 // A distinct, semantic variant for every one of the 8 unit statuses, so the
 // status color is a reliable scan signal. The old map colored only 4 and let
@@ -530,7 +521,7 @@ export function StockUnitsManager({
       fmtDate(unit.warranty_expires_at),
       fmtCost(unit.unit_cost, unit.cost_currency),
     ]);
-    const csv = [headers, ...rows].map((row) => row.map(csvEscape).join(',')).join('\n');
+    const csv = [headers, ...rows].map((row) => serializeCsvRow(row)).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.id = 'stock-units-export-csv-download';

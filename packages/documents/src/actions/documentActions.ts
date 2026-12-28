@@ -426,9 +426,15 @@ export const addDocument = withAuth(async (user, { tenant }, data: DocumentInput
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const documentId = uuidv4();
 
+      // Filing owns generated-artifact provenance.
+      const {
+        generation_key: _generationKey,
+        generation_sha256: _generationHash,
+        ...input
+      } = data as DocumentInput & { generation_key?: unknown; generation_sha256?: unknown };
       // Clean up the data - replace empty strings with proper values
       const cleanedData = {
-        ...data,
+        ...input,
         user_id: data.user_id || user.user_id,
         created_by: data.created_by || user.user_id,
         tenant: tenant

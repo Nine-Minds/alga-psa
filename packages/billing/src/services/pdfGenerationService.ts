@@ -1,5 +1,6 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import { v4 as uuidv4 } from 'uuid';
-import type { BrowserContext, Page } from 'puppeteer';
 import type { Knex } from 'knex';
 
 import { createTenantKnex, runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
@@ -16,13 +17,13 @@ import { convertBlockContentToHTML, getMeaningfulBlockContentMarkdown } from '@a
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildDocumentGeneratedPayload } from '@alga-psa/workflow-streams';
 // eslint-disable-next-line custom-rules/no-feature-to-feature-imports -- filing a generated PDF is a documents write; direct model access, as quoteActions did before this moved here
-import { Document as DocumentModel, DocumentAssociation } from '@alga-psa/documents/models';
+import { DocumentAssociation } from '@alga-psa/documents/models';
 import {
   getTenantDefaultLocale,
   getUserInfoForEmail,
   resolveEmailLocale,
 } from '@alga-psa/notifications/notifications/emailLocaleResolver';
-import { configureIsolatedPage, omitUndecodableImages, prepareHtmlForIsolatedRendering } from '@alga-psa/core/rendering/isolatedRendering';
+import { renderIsolatedHtmlToPdf } from '@alga-psa/core/rendering/isolatedRendering';
 import { sanitizeEmailHtml } from '@alga-psa/shared/lib/email/sanitizeEmailHtml';
 
 import { enrichContractChangeDescriptions } from '../lib/billing/contractChangeInvoiceProjection.server';
@@ -33,7 +34,7 @@ import { mapDbSalesOrderToViewModel } from '../lib/adapters/salesOrderAdapters';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { attachQuoteLineImages } from './quoteLineImageService';
 import { evaluateTemplateAst } from '../lib/invoice-template-ast/evaluator';
-import { templateUsesComponentPricing } from '../lib/invoice-template-ast/componentPricing';
+import { templateComponentAmountFields } from '../lib/invoice-template-ast/componentPricing';
 import { templateBindsLicenseBreakdown } from '../lib/invoice-template-ast/licenseBreakdown';
 import { INVOICE_TEMPLATE_BINDING_ALIASES } from '../lib/invoice-template-ast/bindingAliases';
 import { localizeTemplateAstForLocale, loadDocumentLabelTranslator, DOCUMENT_LABEL_NAMESPACE } from '../lib/invoice-template-ast/i18nLabels';
@@ -46,8 +47,7 @@ import {
 } from '../lib/quoteAcceptance';
 import { PDF_FONT_FACE_CSS } from '../lib/pdf-fonts';
 import { resolvePdfPrintOptionsFromAst } from '../lib/invoice-template-ast/printSettings';
-import { renderEvaluatedTemplateAst } from '../lib/invoice-template-ast/react-renderer';
-import { renderTemplateAstHtmlDocument } from '../lib/invoice-template-ast/server-render';
+import { renderTemplateAstHtmlDocument, renderTemplateWithAssets } from '../lib/invoice-template-ast/server-render';
 import {
   autoSelectStandardInvoiceTemplateCode,
   getStandardTemplateAstByCode,
@@ -195,6 +195,8 @@ interface PDFGenerationOptions {
   version?: number;
   cacheKey?: string;
   userId: string;
+  /** Keep attribution separate from the limited renderer principal for automatic jobs. */
+  renderAsService?: boolean;
   /** Optional authenticated actor used for client-safe marketplace snapshot reads. */
   actor?: MarketplaceInvoiceEvidenceActorBridge;
   /**
@@ -211,6 +213,7 @@ interface PDFGenerationOptions {
    * filed beside it as its own `-signed` document and never in place of it.
    */
   quoteVariant?: QuoteVariant;
+  quoteDecisionId?: string;
   /** Required for the `signed` variant: who accepted, and how. */
   acceptance?: QuoteRenderAcceptance;
 }
@@ -225,6 +228,7 @@ export type StoredPdfResult = FileStore & {
   document_id?: string;
   is_client_visible?: boolean;
   source_template_id?: string | null;
+  generation_sha256?: string;
 };
 
 /**
@@ -242,6 +246,7 @@ type FilingMode = 'refresh' | 'append';
 
 /** Where a generated PDF is filed, and what it is filed against. */
 interface FilingTarget {
+  generationKey: string;
   sourceType: Extract<DocumentAssociationEntityType, 'invoice' | 'quote' | 'sales_order'>;
   entityId: string;
   clientId: string | null;
@@ -251,6 +256,10 @@ interface FilingTarget {
   /** Base name for the stored file — preserved from the pre-filing behaviour. */
   fileBaseName: string;
   mode: FilingMode;
+}
+
+function generationKey(tenant: string, source: string, id: string, variant: string, decision: string | null): string {
+  return JSON.stringify(['v1', tenant, source, id, variant, decision]);
 }
 
 interface RenderedPdf {
@@ -279,6 +288,7 @@ const SALES_ORDER_DOCUMENT_PREFIX: Record<SalesOrderDocumentKind, string> = {
 };
 
 export interface QuotePDFOptions {
+  userId?: string;
   quoteId: string;
   templateCode?: string;
   templateAst?: TemplateAst;
@@ -287,6 +297,7 @@ export interface QuotePDFOptions {
 }
 
 export interface SalesOrderPDFOptions {
+  userId?: string;
   salesOrderId: string;
   /** Which Sales Order document to render — confirmation (default), packing slip, or pick list. */
   documentType?: SalesOrderDocumentKind;
@@ -318,11 +329,11 @@ export class PDFGenerationService {
 
   // ---- Generic entry points ------------------------------------------------
 
-  async generatePDF(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; actor?: MarketplaceInvoiceEvidenceActorBridge; includeLicenceBreakdownAppendix?: boolean; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance }): Promise<Buffer> {
+  async generatePDF(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; renderAsService?: boolean; actor?: MarketplaceInvoiceEvidenceActorBridge; includeLicenceBreakdownAppendix?: boolean; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance }): Promise<Buffer> {
     return (await this.renderPdf(options)).buffer;
   }
 
-  private async renderPdf(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; actor?: MarketplaceInvoiceEvidenceActorBridge; includeLicenceBreakdownAppendix?: boolean; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance }): Promise<RenderedPdf> {
+  private async renderPdf(options: { invoiceId?: string; quoteId?: string; salesOrderId?: string; salesOrderDocumentType?: SalesOrderDocumentKind; documentId?: string; userId: string; renderAsService?: boolean; actor?: MarketplaceInvoiceEvidenceActorBridge; includeLicenceBreakdownAppendix?: boolean; templateAst?: TemplateAst; templateId?: string; acceptance?: QuoteRenderAcceptance }): Promise<RenderedPdf> {
     let htmlContent: string;
     let templateAst: TemplateAst | null = null;
     let templateId: string | null = null;
@@ -343,6 +354,7 @@ export class PDFGenerationService {
         renderedDateFormat,
         {
           userId: options.userId,
+          renderAsService: options.renderAsService,
           actor: options.actor,
           includeLicenceBreakdownAppendix: options.includeLicenceBreakdownAppendix,
         }
@@ -352,13 +364,13 @@ export class PDFGenerationService {
       templateId = result.templateId;
       templateVersion = result.templateVersion;
     } else if (options.quoteId) {
-      const result = await this.getQuoteHtml({ quoteId: options.quoteId, templateAst: options.templateAst, acceptance: options.acceptance }, renderedLocale, renderedDateFormat);
+      const result = await this.getQuoteHtml({ quoteId: options.quoteId, userId: options.renderAsService ? undefined : options.userId, templateAst: options.templateAst, acceptance: options.acceptance }, renderedLocale, renderedDateFormat);
       htmlContent = result.htmlContent;
       templateAst = result.templateAst;
       templateId = result.templateId;
       templateVersion = result.templateVersion;
     } else if (options.salesOrderId) {
-      const result = await this.getSalesOrderHtml({ salesOrderId: options.salesOrderId, documentType: options.salesOrderDocumentType, templateAst: options.templateAst }, renderedLocale, renderedDateFormat);
+      const result = await this.getSalesOrderHtml({ salesOrderId: options.salesOrderId, userId: options.renderAsService ? undefined : options.userId, documentType: options.salesOrderDocumentType, templateAst: options.templateAst }, renderedLocale, renderedDateFormat);
       htmlContent = result.htmlContent;
       templateAst = result.templateAst;
       templateId = result.templateId;
@@ -386,8 +398,8 @@ export class PDFGenerationService {
    * Pass `regenerate` to render again anyway.
    */
   async generateAndStore(options: PDFGenerationOptions): Promise<StoredPdfResult> {
-    if (options.quoteVariant === 'signed' && !options.acceptance) {
-      throw new Error('A signed quote copy needs the acceptance details to stamp on it');
+    if (options.quoteVariant === 'signed' && (!options.acceptance || !options.quoteDecisionId)) {
+      throw new Error('A signed quote copy needs a recorded decision and acceptance details');
     }
 
     return runWithTenant(this.tenant, async () => {
@@ -427,6 +439,7 @@ export class PDFGenerationService {
         documentId: options.documentId,
         templateId: options.templateId,
         userId: options.userId,
+        renderAsService: options.renderAsService || options.quoteVariant === 'signed',
         actor: options.actor,
         includeLicenceBreakdownAppendix: options.includeLicenceBreakdownAppendix,
         acceptance: options.quoteVariant === 'signed' ? options.acceptance : undefined,
@@ -450,6 +463,7 @@ export class PDFGenerationService {
         uploaded_by_id: options.userId,
       });
 
+      const generationHash = createHash('sha256').update(rendered.buffer).digest('hex');
       let documentId = target ? undefined : options.documentId;
       let result: StoredPdfResult = { ...fileRecord };
 
@@ -466,16 +480,13 @@ export class PDFGenerationService {
           documentId = filed.document_id;
           // Lost a filing race: the document was published while we rendered, so
           // return the issued artifact rather than a second copy of it.
-          result = filed.issuedFile ?? { ...fileRecord, document_id: filed.document_id };
+          result = filed.issuedFile ?? { ...fileRecord, document_id: filed.document_id, generation_sha256: generationHash };
           // Outside the filing transaction on purpose: retiring the superseded PDF
           // is housekeeping, and a failure here must not roll the filing back.
           await this.discardStoredFile(knex, filed.supersededFileId, options.userId);
         } catch (filingError) {
-          // Best-effort: the stored file is still usable (it is what gets emailed
-          // and downloaded), so a filing failure must not take the caller down
-          // with it. Without a document row there is nothing to announce, so the
-          // generated-document event is skipped too.
-          console.error(`Failed to file generated ${target.sourceType} document:`, filingError);
+          await this.discardStoredFile(knex, fileRecord.file_id, options.userId);
+          throw filingError;
         }
       }
 
@@ -522,6 +533,7 @@ export class PDFGenerationService {
 
       return {
         sourceType: 'invoice',
+        generationKey: generationKey(this.tenant, 'invoice', options.invoiceId, 'invoice', null),
         entityId: options.invoiceId,
         clientId: invoice?.client_id ?? null,
         folderPath: '/Clients/Invoices',
@@ -543,6 +555,7 @@ export class PDFGenerationService {
 
       return {
         sourceType: 'sales_order',
+        generationKey: generationKey(this.tenant, 'sales_order', options.salesOrderId, documentType, null),
         entityId: options.salesOrderId,
         clientId: salesOrder?.client_id ?? null,
         folderPath: '/Clients/Sales Orders',
@@ -561,14 +574,10 @@ export class PDFGenerationService {
       const sentFileName = buildDocumentFileName(quote?.title, `Quote_${quoteNumber}`);
 
       if (options.quoteVariant === 'signed') {
-        // The signed copy is its own client-visible document beside the sent one
-        // (different name, so neither lookup nor filing can touch the sent copy).
-        // `refresh` is what makes it idempotent: once a signed copy has been
-        // issued to the client it is frozen and handed back, and the filing
-        // transaction serializes concurrent finalizations on the same name.
         const signedBase = `${sentFileName.replace(/\.pdf$/i, '')}${SIGNED_QUOTE_FILE_SUFFIX}`;
         return {
           sourceType: 'quote',
+          generationKey: generationKey(this.tenant, 'quote', options.quoteId, 'signed', options.quoteDecisionId!),
           entityId: options.quoteId,
           clientId: null,
           folderPath: '/Quotes/Generated',
@@ -582,6 +591,7 @@ export class PDFGenerationService {
       const fileName = sentFileName;
       return {
         sourceType: 'quote',
+        generationKey: generationKey(this.tenant, 'quote', options.quoteId, 'sent', randomUUID()),
         entityId: options.quoteId,
         // Quotes keep their pre-existing filing exactly: quote association only.
         clientId: null,
@@ -601,48 +611,35 @@ export class PDFGenerationService {
     throw new Error('One of invoiceId, quoteId, salesOrderId, or documentId must be provided');
   }
 
-  /**
-   * The most recently filed PDF for this target, or null when none exists.
-   * `clientVisible` picks between the copy the client was issued and the MSP-only
-   * working copy, which are governed by different rules: the issued one is frozen,
-   * the working one is refreshed in place.
-   */
   private async findStoredPdf(
     knexOrTrx: Knex | Knex.Transaction,
     target: FilingTarget,
-    clientVisible: boolean
+    clientVisible: boolean,
   ): Promise<StoredPdfResult | null> {
     const db = tenantDb(knexOrTrx, this.tenant);
-    const query = db.table('document_associations as da')
-      .where({
-        'da.entity_id': target.entityId,
-        'da.entity_type': target.sourceType,
-      })
-      .andWhere('d.document_name', target.documentName)
-      .andWhere('d.is_client_visible', clientVisible)
-      .whereNotNull('d.file_id')
-      .orderBy('da.created_at', 'desc')
-      .select('d.document_id', 'd.file_id', 'd.is_client_visible', 'd.source_template_id')
-      .first<
-        | { document_id: string; file_id: string; is_client_visible?: boolean; source_template_id?: string | null }
-        | undefined
-      >();
-    db.tenantJoin(query, 'documents as d', 'da.document_id', 'd.document_id');
+    const existing = await db.table('documents')
+      .where({ generation_key: target.generationKey, is_client_visible: clientVisible, mime_type: 'application/pdf' })
+      .first('document_id', 'file_id', 'generation_sha256', 'source_template_id');
+    if (!existing?.file_id || !/^[a-f0-9]{64}$/.test(existing.generation_sha256 ?? '')) return null;
 
-    const existing = await query;
-    if (!existing?.file_id) {
+    const file = await FileStoreModel.findById(knexOrTrx, existing.file_id);
+    if (!file || file.tenant !== this.tenant || file.mime_type !== 'application/pdf' || isProductArtifact(file)) return null;
+    try {
+      const provider = await StorageProviderFactory.createProvider();
+      const stream = await provider.getReadStream(file.storage_path);
+      const hash = createHash('sha256');
+      for await (const chunk of stream) hash.update(chunk);
+      if (hash.digest('hex') !== existing.generation_sha256) return null;
+    } catch {
       return null;
     }
-
-    const fileRecord = await FileStoreModel.findById(knexOrTrx, existing.file_id);
-    return fileRecord
-      ? {
-          ...fileRecord,
-          document_id: existing.document_id,
-          is_client_visible: existing.is_client_visible === true,
-          source_template_id: existing.source_template_id ?? null,
-        }
-      : null;
+    return {
+      ...file,
+      document_id: existing.document_id,
+      is_client_visible: clientVisible,
+      source_template_id: existing.source_template_id ?? null,
+      generation_sha256: existing.generation_sha256,
+    };
   }
 
   /**
@@ -663,15 +660,17 @@ export class PDFGenerationService {
     options: { regenerate: boolean; templateId?: string }
   ): Promise<{ document_id: string; issuedFile: StoredPdfResult | null; supersededFileId?: string }> {
     const renderedLocale = rendered.renderedLocale;
+    const generationHash = createHash('sha256').update(rendered.buffer).digest('hex');
     const documentType = await this.resolvePdfDocumentType(knex);
 
     return withTransaction(knex, async (trx: Knex.Transaction) => {
+      const db = tenantDb(trx, this.tenant);
       if (target.mode === 'refresh') {
         // Serialize filing per source entity so two concurrent generations do not
         // both file the same artifact.
         await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [
           'alga:generated-document-filing',
-          `${this.tenant}:${target.sourceType}:${target.entityId}:${target.documentName}`,
+          target.generationKey,
         ]);
 
         if (!options.regenerate) {
@@ -691,10 +690,11 @@ export class PDFGenerationService {
         if (working?.document_id) {
           // Not issued yet: keep one document per entity and point it at the fresh
           // render, so a draft invoice's filed PDF never goes stale behind the invoice.
-          await DocumentModel.update(trx, working.document_id, {
+          await db.table('documents').where({ document_id: working.document_id }).update({
             ...(documentType ?? {}),
             file_id: fileRecord.file_id,
             storage_path: fileRecord.storage_path,
+            generation_sha256: generationHash,
             mime_type: 'application/pdf',
             file_size: fileRecord.file_size,
             folder_path: target.folderPath,
@@ -712,8 +712,14 @@ export class PDFGenerationService {
         }
       }
 
+      // A corrupt or superseded artifact remains downloadable by association.
+      // Retire only its reuse identity before reserving the key for fresh bytes.
+      if (target.mode === 'refresh') {
+        await db.table('documents').where({ generation_key: target.generationKey })
+          .update({ generation_key: null });
+      }
       const documentId = uuidv4();
-      await DocumentModel.insert(trx, {
+      await db.table('documents').insert({
         ...(documentType ?? { type_id: null }),
         document_id: documentId,
         document_name: target.documentName,
@@ -727,6 +733,8 @@ export class PDFGenerationService {
         file_size: fileRecord.file_size,
         folder_path: target.folderPath,
         is_client_visible: target.isClientVisible,
+        generation_key: target.generationKey,
+        generation_sha256: generationHash,
         source_template_id: rendered.templateId,
         source_template_version: rendered.templateVersion,
         rendered_locale: renderedLocale,
@@ -1014,11 +1022,11 @@ export class PDFGenerationService {
         invoiceViewModel as unknown as Record<string, unknown>,
         { bindingAliases: INVOICE_TEMPLATE_BINDING_ALIASES }
       );
-      const rendered = await renderEvaluatedTemplateAst(localized.ast, evaluation, {
+      const rendered = await renderTemplateWithAssets(localized.ast, evaluation, {
         locale: localized.locale,
         dateFormat,
         t: localized.t,
-      });
+      }, { knex, tenant: this.tenant, principal: options.userId ? { userId: options.userId } : 'service' });
 
       let html = rendered.html;
       if (licenceSnapshot && !templateBindsLicenseBreakdown(templateAst)) {
@@ -1087,11 +1095,11 @@ export class PDFGenerationService {
       );
       const localized = await localizeTemplateAstForLocale(templateAst, renderLocale);
       const dateFormat = await this.resolveRenderCountry({ quoteId: options.quoteId });
-      const rendered = await renderEvaluatedTemplateAst(localized.ast, evaluation, {
+      const rendered = await renderTemplateWithAssets(localized.ast, evaluation, {
         locale: localized.locale,
         dateFormat,
         t: localized.t,
-      });
+      }, { knex, tenant: this.tenant, principal: options.userId ? { userId: options.userId } : 'service' });
       return { html: rendered.html, css: rendered.css, templateAst };
     });
   }
@@ -1211,6 +1219,7 @@ export class PDFGenerationService {
     dateFormat?: CountryDateFormat,
     breakdownOptions?: {
       userId?: string;
+      renderAsService?: boolean;
       actor?: MarketplaceInvoiceEvidenceActorBridge;
       includeLicenceBreakdownAppendix?: boolean;
     }
@@ -1305,7 +1314,7 @@ export class PDFGenerationService {
 
       let htmlContent = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
         title: 'Invoice',
-        knex,
+        assets: { knex, tenant: this.tenant, principal: breakdownOptions?.userId && !breakdownOptions.renderAsService ? { userId: breakdownOptions.userId } : 'service' },
         locale,
         dateFormat,
       });
@@ -1354,7 +1363,7 @@ export class PDFGenerationService {
 
   /**
    * Bundle component names/quantities always load; component prices load only
-   * when the resolved template binds one (see templateUsesComponentPricing), so
+   * when the resolved template binds one (see templateComponentAmountFields), so
    * a template that shows quantities only never has prices in its view model.
    */
   private async getInvoiceForRendering(
@@ -1364,7 +1373,7 @@ export class PDFGenerationService {
   ): Promise<any> {
     const invoice = await Invoice.getFullInvoiceById(knex, this.tenant, invoiceId, {
       includeBundlePresentation: true,
-      includeBundleComponentAmounts: templateAst ? templateUsesComponentPricing(templateAst) : false,
+      bundleComponentAmountFields: templateComponentAmountFields(templateAst),
     });
     return invoice ? enrichContractChangeDescriptions(knex, this.tenant, invoiceId, invoice) : invoice;
   }
@@ -1375,7 +1384,7 @@ export class PDFGenerationService {
     loaded: any,
     templateAst: TemplateAst,
   ): Promise<any> {
-    return templateUsesComponentPricing(templateAst)
+    return templateComponentAmountFields(templateAst).length > 0
       ? this.getInvoiceForRendering(knex, invoiceId, templateAst)
       : loaded;
   }
@@ -1432,7 +1441,7 @@ export class PDFGenerationService {
 
       const renderedHtml = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
         title: `Quote ${quoteViewModel.quote_number ?? ''}`.trim(),
-        knex,
+        assets: { knex, tenant: this.tenant, principal: options.userId ? { userId: options.userId } : 'service' },
         locale,
         dateFormat,
       });
@@ -1499,7 +1508,7 @@ export class PDFGenerationService {
 
       const htmlContent = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
         title: `Sales Order ${viewModel.so_number ?? ''}`.trim(),
-        knex,
+        assets: { knex, tenant: this.tenant, principal: options.userId ? { userId: options.userId } : 'service' },
         locale,
         dateFormat,
       });
@@ -1602,34 +1611,12 @@ ${PDF_FONT_FACE_CSS}
   // ---- Puppeteer -----------------------------------------------------------
 
   private async generatePDFBuffer(htmlContent: string, templateAst?: TemplateAst | null): Promise<Buffer> {
-    // A template's picture that cannot be embedded is left out; a stored document keeps its marker.
-    const unembeddableImages = templateAst ? 'omit' : 'placeholder';
-    const isolatedHtml = await prepareHtmlForIsolatedRendering(htmlContent, { unembeddableImages });
-    const browser = await browserPoolService.getBrowser();
-    let context: BrowserContext | null = null;
-    let page: Page | null = null;
-
-    try {
-      // Browser instances are pooled, but document state must never be. A fresh
-      // context keeps cookies, cache, storage, and service workers export-local.
-      context = await browser.createBrowserContext();
-      page = await context.newPage();
-      await configureIsolatedPage(page);
-      await page.setContent(isolatedHtml, { waitUntil: 'load' });
-      if (unembeddableImages === 'omit') await omitUndecodableImages(page);
-      const pdfBuffer = await page.pdf(
-        templateAst ? resolvePdfPrintOptionsFromAst(templateAst) : DEFAULT_DOCUMENT_PDF_OPTIONS
-      );
-      return Buffer.from(pdfBuffer);
-    } finally {
-      if (page) {
-        await page.close().catch(() => undefined);
-      }
-      if (context) {
-        await context.close().catch(() => undefined);
-      }
-      await browserPoolService.releaseBrowser(browser).catch(() => undefined);
-    }
+    return renderIsolatedHtmlToPdf(
+      browserPoolService,
+      htmlContent,
+      templateAst ? resolvePdfPrintOptionsFromAst(templateAst) : DEFAULT_DOCUMENT_PDF_OPTIONS,
+      { unembeddableImages: templateAst ? 'omit' : 'placeholder', remoteAssets: templateAst ? 'block' : 'inline' },
+    );
   }
 }
 
@@ -1663,8 +1650,11 @@ export async function publishGeneratedDocumentsToClientWithDb(
     return 0;
   }
 
+  const variants = sourceType === 'invoice' ? ['invoice'] : Object.keys(SALES_ORDER_DOCUMENT_PREFIX);
+  const keys = variants.map((variant) => generationKey(tenant, sourceType, entityId, variant, null));
   return db.table('documents')
     .whereIn('document_id', associations)
+    .whereIn('generation_key', keys)
     .update({ is_client_visible: true });
 }
 

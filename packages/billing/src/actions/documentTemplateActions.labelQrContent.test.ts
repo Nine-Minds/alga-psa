@@ -152,3 +152,20 @@ describe('label QR content rule in the designer', () => {
     expect(renderTemplateAstHtmlDocument).toHaveBeenCalledTimes(1);
   });
 });
+
+it('rejects the same class field on document save and preview before rendering', async () => {
+  saveCustomDocumentTemplate.mockClear();
+  renderTemplateAstHtmlDocument.mockClear();
+  const ast = await templateWithQr('standard-asset-label', 'asset-identity', { type: 'binding', bindingId: 'recordUrl' });
+  ast.styles = { classes: { heading: { width: 'wide enough' } } };
+  const saved = await save(ast);
+  const previewed = await preview(ast);
+  expect(saved).toMatchObject({
+    success: false,
+    fieldErrors: [expect.objectContaining({ path: 'styles.classes.heading.width' })],
+  });
+  expect(previewed).toMatchObject({ fieldErrors: (saved as { fieldErrors: unknown }).fieldErrors });
+  expect(previewed).not.toHaveProperty('html');
+  expect(saveCustomDocumentTemplate).not.toHaveBeenCalled();
+  expect(renderTemplateAstHtmlDocument).not.toHaveBeenCalled();
+});

@@ -120,6 +120,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
     dryRun: false
   });
   const [isProcessing, setIsProcessing] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [showUpdateConfirmation, setShowUpdateConfirmation] = useState(false);
   const [existingContactsCount, setExistingContactsCount] = useState(0);
   const run = useRecordsImport('contacts', { isOpen, onFinished: onImportComplete });
@@ -370,8 +371,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
       setErrors([getErrorMessage(error)]);
       return;
     }
-    // Only write a Tags column when the import carried one: re-importing this
-    // file must not turn an unmapped Tags column into an explicit blank.
+    // Include the Tags column when the original import carried tags.
     const includeTags = failedRecords.some((record) => record.tags !== undefined);
     const fields = [
       'full_name',
@@ -408,6 +408,26 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
     a.click();
     document.body.removeChild(a);
     window.URL.revokeObjectURL(url);
+  };
+
+  const handleRetryFailedRecords = async () => {
+    const status = run.status;
+    if (!status || retrying) return;
+    setRetrying(true);
+    setErrors([]);
+    try {
+      const rows = (await run.loadProblemRows()).filter((row) => row.values && row.outcome !== 'skipped');
+      if (rows.length === 0) return;
+      await run.start(
+        serializeRecordsImportFile(CONTACT_IMPORT_FIELDS, rows.map((row) => row.values!), rows.map((row) => row.rowNumber)),
+        status.fileName,
+        status.existing,
+      );
+    } catch (error) {
+      setErrors([getErrorMessage(error)]);
+    } finally {
+      setRetrying(false);
+    }
   };
 
   const ImportOptions: React.FC<ImportOptionsProps> = ({ importOptions, onOptionsChange }) => (
@@ -511,7 +531,17 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
               name={{ label: t('contactsImportDialog.table.name', { defaultValue: 'Name' }), field: 'full_name' }}
               detail={{ label: t('contactsImportDialog.table.email', { defaultValue: 'Email' }), field: 'email' }}
               actions={hasFailedRecords && (
-                <div className="flex justify-end mb-4">
+                <div className="flex justify-end gap-2 mb-4">
+                  {runStatus && runStatus.failed + runStatus.notProcessed > 0 && (
+                    <Button
+                      id="retry-failed-contact-records"
+                      variant="outline"
+                      onClick={handleRetryFailedRecords}
+                      disabled={retrying}
+                    >
+                      {t('contactsImportDialog.results.retryFailedRecords', { defaultValue: 'Retry failed records' })}
+                    </Button>
+                  )}
                   <Button
                     id="download-failed-records"
                     variant="outline"

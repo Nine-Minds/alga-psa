@@ -1,3 +1,4 @@
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { hasPermission } from '@alga-psa/auth';
@@ -16,6 +17,7 @@ type RuntimeEventRow = {
 const fixture = vi.hoisted(() => ({
   tenant: 'tenant-a',
   events: [] as RuntimeEventRow[],
+  logs: [] as Array<{ message: string }>,
   simulatedCalls: [] as Array<{ payload: unknown }>,
   run: {
     run_id: 'run-1',
@@ -86,7 +88,7 @@ vi.mock('../lib/workflowEventCorrelation', () => ({
 }));
 
 vi.mock('../lib/workflowTenantDb', () => ({
-  workflowTenantDb: vi.fn((knex: any) => knex),
+  workflowTenantDb: vi.fn(() => ({ tenantJoin: () => undefined })),
   workflowTenantTable: vi.fn((knex: any, _tenant: string, table: string) => knex(table))
 }));
 
@@ -108,7 +110,7 @@ vi.mock('@alga-psa/workflows/persistence', () => {
     WorkflowDefinitionModelV2: emptyModel,
     WorkflowDefinitionVersionModelV2: emptyModel,
     WorkflowEntityLinkModel: emptyModel,
-    WorkflowRunLogModelV2: emptyModel,
+    WorkflowRunLogModelV2: { listByRun: vi.fn(async () => ({ logs: fixture.logs })) },
     WorkflowRunModelV2: {
       getById: vi.fn(async () => fixture.run),
     },
@@ -122,6 +124,7 @@ vi.mock('@alga-psa/workflows/persistence', () => {
       listByRun: vi.fn(async () => fixture.waits),
     },
     WorkflowRuntimeEventModelV2: {
+      list: vi.fn(async () => fixture.events),
       getById: vi.fn(async (_knex: any, eventId: string, tenant: string) =>
         fixture.events.find((event) => event.event_id === eventId && event.tenant === tenant) ?? null
       ),
@@ -191,7 +194,7 @@ vi.mock('@alga-psa/workflows/runtime', async () => ({
 
 import { getExpressionAdmissionStats, resetExpressionAdmission } from '../runtime/expressionEngine';
 import { WORKFLOW_SIMULATE_USER_POINTS, resetWorkflowSimulationRateLimits } from '../lib/workflowSimulationRateLimit';
-import { exportWorkflowRunDetailAction, listWorkflowRunStepsAction, simulateWorkflowDefinitionDraftAction } from './workflow-runtime-v2-actions';
+import { exportWorkflowEventsAction, exportWorkflowRunLogsAction, exportWorkflowRunsAction, exportWorkflowRunDetailAction, listWorkflowRunStepsAction, simulateWorkflowDefinitionDraftAction } from './workflow-runtime-v2-actions';
 
 const definition = {
   id: 'wf-1',
@@ -493,5 +496,46 @@ describe('simulateWorkflowDefinitionDraftAction rate limiting', () => {
     expect(rejection.retryAfterSeconds).toBeGreaterThanOrEqual(1);
     expect(fixture.simulatedCalls).toHaveLength(WORKFLOW_SIMULATE_USER_POINTS);
     expect(getExpressionAdmissionStats()).toMatchObject({ active: 0, acquired: acquiredBefore, rateLimited: 1 });
+  });
+});
+
+describe('workflow CSV actions', () => {
+  const labels = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}Workflow, "North"`);
+
+  it('guards workflow names and retains run versions', async () => {
+    const rows = labels.map(workflow_name => ({ workflow_name, workflow_version: 3 }));
+    const query = {
+      select: () => query,
+      orderBy: () => query,
+      limit: () => query,
+      offset: async () => rows,
+    };
+    await knexMock.withImplementation(() => query, async () => {
+      const result = await exportWorkflowRunsAction({ limit: 10 });
+      expect(parseCSV(result.body, { header: true })).toEqual(
+        labels.map(label => expect.objectContaining({ workflow_name: `'${label}`, workflow_version: '3' })),
+      );
+    });
+  });
+
+  it('guards workflow log messages', async () => {
+    fixture.logs = labels.map(message => ({ message }));
+    const result = await exportWorkflowRunLogsAction({ runId: '00000000-0000-4000-8000-000000000001', limit: 10 });
+    expect(parseCSV(result.body, { header: true })).toEqual(
+      labels.map(label => expect.objectContaining({ message: `'${label}` })),
+    );
+  });
+
+  it('guards correlation keys in workflow event CSV while retaining them in JSON', async () => {
+    fixture.events = labels.map((correlation_key, index) => ({
+      event_id: String(index), event_name: 'ticket.created', tenant: fixture.tenant, correlation_key,
+      created_at: '2026-12-27T00:00:00Z',
+    }));
+    const csv = await exportWorkflowEventsAction({ limit: 10 });
+    expect(parseCSV(csv.body, { header: true })).toEqual(
+      labels.map(label => expect.objectContaining({ correlation_key: `'${label}` })),
+    );
+    const json = await exportWorkflowEventsAction({ limit: 10, format: 'json' });
+    expect(JSON.parse(json.body).map((event: RuntimeEventRow) => event.correlation_key)).toEqual(labels);
   });
 });

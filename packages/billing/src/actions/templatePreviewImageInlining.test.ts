@@ -5,10 +5,11 @@
  * taller — the preview and the print would disagree about where a page ends. Both designer previews
  * inline their images before paginating, exactly as the PDF path does.
  */
+import { Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import { TEMPLATE_AST_VERSION } from '@alga-psa/types';
 
-const PNG = Buffer.from([137, 80, 78, 71]);
+const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
 const PNG_URI = `data:image/png;base64,${PNG.toString('base64')}`;
 const LOGO_URL = '/api/documents/view/aaaa-1111';
 
@@ -27,22 +28,16 @@ vi.mock('@alga-psa/auth/rbac', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
-  tenantDb: () => ({ table: () => ({ where: () => ({ first: async () => undefined }) }) }),
+  tenantDb: () => ({ table: (table: string) => ({ where: ({ entity_type }: { entity_type?: string }) => ({ first: async () => {
+    if (table === 'documents' || (table === 'document_associations' && entity_type === 'tenant')) return { document_id: 'logo' };
+    if (table === 'external_files') return { mime_type: 'image/png', storage_path: 'logo.png', file_size: PNG.length };
+    return undefined;
+  } }) }) }),
   withTransaction: async (_knex: unknown, fn: (trx: unknown) => Promise<unknown>) => fn({}),
 }));
 
 vi.mock('@alga-psa/storage', () => ({
-  StorageProviderFactory: { createProvider: async () => ({ download: async () => PNG }) },
-  FileStoreModel: {
-    findById: async () => ({
-      file_id: 'aaaa-1111',
-      tenant: 'test-tenant',
-      is_deleted: false,
-      mime_type: 'image/png',
-      file_size: PNG.length,
-      storage_path: 'test-tenant/aaaa-1111.png',
-    }),
-  },
+  StorageProviderFactory: { createProvider: async () => ({ getReadStream: async () => Readable.from([PNG]) }) },
 }));
 
 // The chunker itself needs a real browser; what matters here is the document it is handed.
@@ -120,12 +115,4 @@ describe('designer preview image inlining', () => {
     expect(mocks.paginated[0]).not.toContain(LOGO_URL);
   });
 
-  it('previews an un-inlined document rather than failing when the tenant database is unreachable', async () => {
-    const { inlinePreviewDocumentImages } = await import('../lib/invoice-template-ast/server-render');
-    const db = await import('@alga-psa/db');
-    const spy = vi.spyOn(db, 'createTenantKnex').mockRejectedValueOnce(new Error('no database'));
-    const html = `<img src="${LOGO_URL}">`;
-    expect(await inlinePreviewDocumentImages(html)).toBe(html);
-    spy.mockRestore();
-  });
 });

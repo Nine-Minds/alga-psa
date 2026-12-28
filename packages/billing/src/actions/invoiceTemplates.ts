@@ -2,8 +2,11 @@
 // TODO: Argument count issues with model methods
 'use server'
 
+import { templateValidationMessage, validateTemplateAst, type TemplateAstValidationError } from '../lib/invoice-template-ast/schema';
+
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
+import { buildTemplateHtmlDocument, renderTemplateWithAssets } from '../lib/invoice-template-ast/server-render';
 import { createTenantKnex } from '@alga-psa/db';
 import Invoice from '@alga-psa/billing/models/invoice'; // Assuming Invoice model has template methods
 import {
@@ -30,7 +33,6 @@ import {
 import { evaluateTemplateAst, TemplateEvaluationError } from '../lib/invoice-template-ast/evaluator';
 import { INVOICE_TEMPLATE_BINDING_ALIASES } from '../lib/invoice-template-ast/bindingAliases';
 import { templateBindsLicenseBreakdown } from '../lib/invoice-template-ast/licenseBreakdown';
-import { renderEvaluatedTemplateAst } from '../lib/invoice-template-ast/react-renderer';
 import { localizeTemplateAstForLocale } from '../lib/invoice-template-ast/i18nLabels';
 import { createPDFGenerationService } from '../services/pdfGenerationService';
 import {
@@ -45,7 +47,7 @@ import {
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 
 const GLOBAL_TEMPLATE_LOOKUP = 'global-template-lookup';
-type InvoiceTemplateActionError = ActionMessageError | ActionPermissionError;
+type InvoiceTemplateActionError = (ActionMessageError | ActionPermissionError) & { fieldErrors?: TemplateAstValidationError[] };
 
 function invoiceTemplateActionErrorFrom(error: unknown): InvoiceTemplateActionError | null {
     // Missing/invalid template bindings are an authored-template state, not a
@@ -280,7 +282,7 @@ export const saveInvoiceTemplate = withAuth(async (
     user,
     { tenant },
     template: Omit<IInvoiceTemplate, 'tenant'> & { isClone?: boolean }
-): Promise<{ success: boolean; template?: IInvoiceTemplate; error?: string }> => {
+): Promise<{ success: boolean; template?: IInvoiceTemplate; error?: string; fieldErrors?: TemplateAstValidationError[] }> => {
     if (!await hasPermission(user, 'billing', 'update')) {
         return { success: false, error: 'Permission denied: billing update required' };
     }
@@ -289,6 +291,11 @@ export const saveInvoiceTemplate = withAuth(async (
 
     if (!(template as any)?.templateAst) {
         return { success: false, error: 'Template AST is required.' };
+    }
+
+    const validation = validateTemplateAst(template.templateAst);
+    if (!validation.success) {
+        return { success: false, error: templateValidationMessage(validation.errors), fieldErrors: validation.errors };
     }
 
     console.log('saveInvoiceTemplate called with template:', {
@@ -480,6 +487,11 @@ export const renderTemplateOnServer = withAuth(async (
           throw new Error(`Template ${templateId ?? '<inline>'} does not have a canonical templateAst payload.`);
         }
 
+        const validation = validateTemplateAst(templateAst);
+        if (!validation.success) {
+          return Object.assign(actionError(templateValidationMessage(validation.errors)), { fieldErrors: validation.errors });
+        }
+
         // Same seam the PDF path uses, so the on-screen preview is authoritative.
         const invoiceId = options?.invoiceId ?? null;
         const pdfService = createPDFGenerationService(tenant);
@@ -553,11 +565,11 @@ export const renderTemplateOnServer = withAuth(async (
           effectiveInvoiceData as unknown as Record<string, unknown>,
           { bindingAliases: INVOICE_TEMPLATE_BINDING_ALIASES }
         );
-        let { html, css } = await renderEvaluatedTemplateAst(localized.ast, evaluation, {
+        let { html, css } = await renderTemplateWithAssets(localized.ast, evaluation, {
           locale: localized.locale,
           dateFormat,
           t: localized.t,
-        });
+        }, { knex: (await createTenantKnex()).knex, tenant, principal: user });
 
         if (licenceSnapshot && !templateBindsLicenseBreakdown(templateAst)) {
           const appendixHtml = await renderInvoiceLicenceBreakdownAppendixHtmlBridge(
@@ -579,12 +591,10 @@ export const renderTemplateOnServer = withAuth(async (
         // The reader sees the pages this invoice prints as, chunked by the engine that prints
         // them — a template with page breaks is a stack of sheets, not one roll. Images are
         // inlined first, or the chunker measures a header the reader's frame draws taller.
-        const { buildTemplateHtmlDocument, inlinePreviewDocumentImages } = await import('../lib/invoice-template-ast/server-render');
+
         const { paginateDocumentPreviewHtml } = await import('../lib/invoice-template-ast/previewPagination.server');
         const paginated = await paginateDocumentPreviewHtml(
-          await inlinePreviewDocumentImages(
-            buildTemplateHtmlDocument(localized.ast, { html, css, locale: localized.locale }, { title: 'Invoice preview' }),
-          ),
+          buildTemplateHtmlDocument(localized.ast, { html, css, locale: localized.locale }, { title: 'Invoice preview' }),
           localized.ast,
         );
         return { html, css, documentHtml: paginated.html };

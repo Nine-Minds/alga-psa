@@ -1,3 +1,4 @@
+import { unparseCSV } from '@alga-psa/core/csvParser';
 import { compareHistoricalTimestamps } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -420,15 +421,7 @@ export class MigrationReportService {
     if (rows.length === 0) {
       return '';
     }
-    const headers = Object.keys(rows[0]);
-    const escape = (value: unknown): string => {
-      const text = value === null || value === undefined ? '' : String(value);
-      return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-    };
-    return [
-      headers.join(','),
-      ...rows.map((row) => headers.map((header) => escape(row[header])).join(',')),
-    ].join('\n');
+    return unparseCSV(rows, Object.keys(rows[0]));
   }
 }
 

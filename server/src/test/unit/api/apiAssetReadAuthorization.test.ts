@@ -1,3 +1,4 @@
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
@@ -11,6 +12,7 @@ import { NextRequest } from 'next/server';
 const state = vi.hoisted(() => ({
   rbacAllowed: true,
   record: null as unknown,
+  rows: [] as Array<{ asset_id: string; name: string }>,
   recordLevelAllowed: true,
   redactions: { asset: [] as string[], ticket: [] as string[] },
   calls: [] as string[],
@@ -18,6 +20,9 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@/lib/api/services/AssetService', () => ({
   AssetService: class {
+    async list() {
+      return { data: state.rows, total: state.rows.length };
+    }
     async getAuthorizationRecord(id: string, context: { tenant: string }) {
       state.calls.push(`load:${context.tenant}:${id}`);
       return state.record;
@@ -55,7 +60,7 @@ vi.mock('@/lib/auth/rbac', () => ({
 
 vi.mock('@/lib/db/db', () => ({ getConnection: vi.fn(async () => () => {
   // This fixture has no persisted roles, team memberships, or direct reports.
-  const query = { where: () => query, orderBy: () => query, select: async () => [] };
+  const query = { where: () => query, whereIn: () => query, orderBy: () => query, select: async () => [] };
   return query;
 }) }));
 
@@ -98,6 +103,7 @@ beforeEach(() => {
   state.recordLevelAllowed = true;
   state.redactions = { asset: [], ticket: [] };
   state.calls = [];
+  state.rows = [];
 });
 
 describe('asset ticket reads compose real retained projections', () => {
@@ -167,4 +173,16 @@ describe.each(endpoints)('asset read authorization: %s', (_name, suffix, call) =
     expect(res.status).toBe(404);
     expect(state.calls).toContain(`load:${TENANT}:${ASSET}`);
   });
+});
+
+
+it('neutralizes CSV asset names in the REST export', async () => {
+  const labels = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}Desk, "North"`);
+  const controller = new ApiAssetController();
+  state.rows = labels.map((name, index) => ({ asset_id: `asset-${index}`, name }));
+  const response = await controller.export(request('/export?format=csv&fields=name'));
+  expect(response.status).toBe(200);
+  expect(parseCSV(await response.text(), { header: true })).toEqual(
+    labels.map(label => ({ name: `'${label}` })),
+  );
 });

@@ -1,3 +1,4 @@
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The client-scope create gate needs a real connection; it is covered by the T008 integration test.
@@ -74,9 +75,9 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   permissionError: (message: string) => ({ permissionError: message }),
 }));
 
-vi.mock('@alga-psa/core', () => ({
+vi.mock('@alga-psa/core', async () => ({
   isEnterprise: false,
-  unparseCSV: vi.fn(),
+  unparseCSV: (await import('@alga-psa/core/csvParser')).unparseCSV,
 }));
 
 vi.mock('@alga-psa/core/server', () => ({
@@ -204,4 +205,18 @@ describe('updateContact work arrangement contract', () => {
       error: 'VALIDATION_ERROR: That location belongs to another client.',
     });
   });
+});
+
+it('neutralizes contact names and notes in the contact CSV action', async () => {
+  const { exportContactsToCSV } = await import('./contactActions');
+  const labels = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}Contact, "North"`);
+  const contacts: Parameters<typeof exportContactsToCSV>[0] = labels.map((label, index) => ({
+    tenant: 'tenant-1', contact_name_id: String(index), client_id: null, full_name: label,
+    phone_numbers: [], email: null, role: null, notes: label, is_inactive: false,
+    created_at: '2026-12-27T00:00:00Z', updated_at: '2026-12-27T00:00:00Z',
+  }));
+  const csv = await exportContactsToCSV(contacts, {});
+  expect(parseCSV(csv, { header: true })).toEqual(
+    labels.map(label => expect.objectContaining({ full_name: `'${label}`, notes: `'${label}` })),
+  );
 });

@@ -10,6 +10,7 @@
  * column into explicit blanks.
  */
 import '@testing-library/jest-dom/vitest';
+import { parseCSV } from '@alga-psa/core/csvParser';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,15 +21,7 @@ const hoisted = vi.hoisted(() => ({
   status: vi.fn(),
   results: vi.fn(),
   checkExistingEmails: vi.fn(),
-  unparseCSV: vi.fn(),
 }));
-
-// Real parser; unparseCSV is wrapped so the failed-records file can be read back.
-vi.mock('@alga-psa/core', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@alga-psa/core')>();
-  hoisted.unparseCSV.mockImplementation(actual.unparseCSV);
-  return { ...actual, unparseCSV: hoisted.unparseCSV };
-});
 
 vi.mock('@alga-psa/clients/actions', () => ({
   checkExistingEmails: hoisted.checkExistingEmails,
@@ -80,7 +73,7 @@ const client: RecordsImportClient = {
 };
 
 /** jsdom files can only be read through a FileReader. */
-const readFile = (file: File) => new Promise<string>((resolve) => {
+const readFile = (file: Blob) => new Promise<string>((resolve) => {
   const reader = new FileReader();
   reader.onload = () => resolve(String(reader.result));
   reader.readAsText(file);
@@ -91,8 +84,8 @@ const bytesOf = (csv: string | Uint8Array) => (typeof csv === 'string' ? new Tex
 const windows1252 = (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(0));
 
 /** The rows as the worker will read them from the uploaded file. */
-async function uploadedRows() {
-  const [file] = hoisted.upload.mock.calls[0] as [File];
+async function uploadedRows(call = 0) {
+  const [file] = hoisted.upload.mock.calls[call] as [File];
   const text = await readFile(file);
   async function* chunks() { yield text; }
   const rows: Array<Record<string, unknown>> = [];
@@ -260,9 +253,10 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
     expect(document.getElementById('import-contacts')).toBeInTheDocument();
   });
 
-  describe('failed-records download', () => {
+  describe('failed-records download and retry', () => {
+    const download = vi.fn((_blob: Blob) => 'blob:failed');
     beforeEach(() => {
-      hoisted.unparseCSV.mockClear();
+      download.mockClear();
       hoisted.status.mockResolvedValue(ended({ failed: 1 }));
       hoisted.results.mockImplementation(async () => {
         const rows = await uploadedRows();
@@ -274,7 +268,7 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
         };
       });
       Object.assign(window.URL, {
-        createObjectURL: vi.fn(() => 'blob:failed'),
+        createObjectURL: download,
         revokeObjectURL: vi.fn(),
       });
       // jsdom cannot navigate to the blob URL the download anchor points at.
@@ -287,10 +281,31 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
       await act(async () => {
         fireEvent.click(document.getElementById('download-failed-records')!);
       });
-      await waitFor(() => expect(hoisted.unparseCSV).toHaveBeenCalledTimes(1));
-      const [rows, fields] = hoisted.unparseCSV.mock.calls[0];
-      return { rows: rows as Array<Record<string, string>>, fields: fields as string[] };
+      await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
+      const csvText = await readFile(download.mock.calls[0][0]);
+      const [fields] = parseCSV(csvText) as string[][];
+      const rows = parseCSV(csvText, { header: true }) as Record<string, string>[];
+      return { fields, rows };
     }
+
+    it('neutralizes all six formula prefixes in the download and retries the exact submitted values', async () => {
+      const labels = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}Office, "North"`);
+      const submitted = labels.map((notes, index) => ({
+        full_name: `Contact ${index}`, email: `contact${index}@example.com`, phone_number: '+14155550100', notes,
+      }));
+      hoisted.results.mockResolvedValue({
+        total: submitted.length,
+        rows: submitted.map((values, index) => ({ outcome: 'failed', rowNumber: index + 2, values })),
+      });
+      const { rows } = await downloadFailedRecords('Name,Email\nAda Lovelace,ada@example.com\n');
+      expect(rows.map(({ notes, phone_number }) => [notes, phone_number])).toEqual(
+        labels.map(label => [`'${label}`, "'+14155550100"]),
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Retry failed records' }));
+      await waitFor(() => expect(hoisted.start).toHaveBeenCalledTimes(2));
+      expect(await uploadedRows(1)).toEqual(submitted);
+    });
 
     it('writes no Tags column when no failed row carried tags', async () => {
       const { fields } = await downloadFailedRecords(

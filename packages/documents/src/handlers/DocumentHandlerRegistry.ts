@@ -79,7 +79,22 @@ export class DocumentHandlerRegistry {
    * @param knex The Knex instance
    * @returns A promise that resolves to a PreviewResponse
    */
+  private readonly previewsInFlight = new Map<string, Promise<PreviewResponse>>();
+
   public async generatePreview(document: IDocument, tenant: string, knex: any): Promise<PreviewResponse> {
+    const key = JSON.stringify([tenant, document.document_id]);
+    const existing = this.previewsInFlight.get(key);
+    if (existing) return existing;
+    const preview = this.generatePreviewOnce(document, tenant, knex);
+    this.previewsInFlight.set(key, preview);
+    try {
+      return await preview;
+    } finally {
+      this.previewsInFlight.delete(key);
+    }
+  }
+
+  private async generatePreviewOnce(document: IDocument, tenant: string, knex: any): Promise<PreviewResponse> {
     try {
       const handler = this.getHandler(document);
       console.log(`[DocumentHandlerRegistry] Using handler ${handler.constructor.name} for document ${document.document_id}`);

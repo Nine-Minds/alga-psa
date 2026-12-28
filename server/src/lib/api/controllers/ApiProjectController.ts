@@ -1,3 +1,4 @@
+import { unparseCSV } from '@alga-psa/core/csvParser';
 /**
  * API Project Controller V2
  * Simplified version with proper API key authentication
@@ -328,19 +329,7 @@ export class ApiProjectController extends ApiBaseController {
 
     // Redactions can differ per row, so the header set is the union of the projected rows' keys.
     const headers = Array.from(new Set(projects.flatMap((project) => Object.keys(project))));
-    const rows = projects.map((project) =>
-      headers
-        .map((header) => {
-          const value = project[header];
-          if (typeof value === 'string' && (value.includes(',') || value.includes('"'))) {
-            return `"${value.replace(/"/g, '""')}"`;
-          }
-          return value ?? '';
-        })
-        .join(',')
-    );
-
-    return [headers.join(','), ...rows].join('\n');
+    return unparseCSV(projects, headers);
   }
 
   private async resolveProjectIdForPhase(

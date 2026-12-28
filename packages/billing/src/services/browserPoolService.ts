@@ -17,6 +17,18 @@ export class BrowserPoolService {
     });
   }
 
+  private async acquireNewBrowser(): Promise<Browser> {
+    // Reserve the slot before Chromium launches so simultaneous requests
+    // cannot exceed the pool limit while launches are still pending.
+    this.activeBrowsers += 1;
+    try {
+      return await this.launchBrowser();
+    } catch (error) {
+      this.activeBrowsers -= 1;
+      throw error;
+    }
+  }
+
   async getBrowser(): Promise<Browser> {
     if (this.browserPool.length > 0) {
       const browser = this.browserPool.pop();
@@ -27,14 +39,9 @@ export class BrowserPoolService {
     }
 
     if (this.activeBrowsers < this.maxBrowsers) {
-      const browser = await this.launchBrowser();
-      this.activeBrowsers++;
-      return browser;
+      return this.acquireNewBrowser();
     }
 
-    // LEVERAGE: friction browser-pool-duplication — server/src/services/browser-pool.service.ts
-    // is a near-identical second copy of this class, so every fix here has to be
-    // made twice. One pool behind one import would retire the divergence.
     return new Promise((resolve, reject) => {
       const interval = setInterval(async () => {
         if (this.browserPool.length > 0) {
@@ -49,9 +56,7 @@ export class BrowserPoolService {
           // next tick start a second one and blow past maxBrowsers.
           clearInterval(interval);
           try {
-            const browser = await this.launchBrowser();
-            this.activeBrowsers++;
-            resolve(browser);
+            resolve(await this.acquireNewBrowser());
           } catch (error) {
             // Without this the launch failure became an unhandled rejection and
             // the caller waited forever — which is how a missing chromium binary
@@ -65,12 +70,15 @@ export class BrowserPoolService {
 
   async releaseBrowser(browser: Browser | null): Promise<void> {
     if (browser) {
-      if (this.browserPool.length < this.maxBrowsers && browser.connected) {
-        this.browserPool.push(browser);
-      } else {
-        await browser.close();
+      try {
+        if (this.browserPool.length < this.maxBrowsers && browser.connected) {
+          this.browserPool.push(browser);
+        } else {
+          await browser.close();
+        }
+      } finally {
+        this.activeBrowsers--;
       }
-      this.activeBrowsers--;
     }
   }
 

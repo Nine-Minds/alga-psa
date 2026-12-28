@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseCSV, unparseCSV } from '@alga-psa/core/csvParser';
 
 const createTenantKnexMock = vi.fn();
 const unparseCSVMock = vi.fn();
@@ -57,6 +58,24 @@ describe('XeroCsvClientSyncService email summary behavior', () => {
     parseCSVMock.mockReset();
     loggerInfoMock.mockReset();
     unparseCSVMock.mockReturnValue('csv-content');
+  });
+
+  it('exports all spreadsheet formula prefixes in contact names as text', async () => {
+    const names = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}Service, "desk"`);
+    const clients = createClientsQuery(names.map((client_name, index) => ({
+      client_id: `client-${index}`, client_name, billing_email: null, tax_id_number: null,
+    })));
+    const locations = createAwaitableQuery([]);
+    createTenantKnexMock.mockResolvedValue({
+      knex: (table: string) => table === 'clients' ? clients : locations,
+      tenant: 'tenant-123',
+    });
+    unparseCSVMock.mockImplementation(unparseCSV);
+    const { XeroCsvClientSyncService } = await import('./xeroCsvClientSyncService');
+    const { csvContent } = await new XeroCsvClientSyncService().exportClientsToXeroCsv();
+
+    const records = parseCSV(csvContent, { header: true }) as Record<string, string>[];
+    expect(records.map(row => row['*ContactName'])).toEqual(names.map(name => `'${name}`));
   });
 
   it('T044: export preserves the client billing email as the default summary address when a location email also exists', async () => {

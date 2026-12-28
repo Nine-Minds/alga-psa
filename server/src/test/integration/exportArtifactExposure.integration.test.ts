@@ -140,4 +140,29 @@ describe('a stored export cannot be reached as a document', () => {
     expect(created._id).toBeTruthy();
     expect(await downloadThroughShare(created._id)).toEqual({ status: 200, body: 'ordinary bytes' });
   });
+  it('reserves provenance fields for generated filing across ordinary document actions', async () => {
+    const { addDocument, updateDocument, createDocumentAssociations } = await import('@alga-psa/documents/actions/documentActions');
+    const provenance = { generation_key: 'reserved-test-key', generation_sha256: 'a'.repeat(64) };
+    const created = await addDocument({
+      document_name: 'Original name',
+      user_id: userId,
+      created_by: userId,
+      order_number: 0,
+      ...provenance,
+    } as never) as { _id: string };
+    expect(created._id).toBeTruthy();
+    expect(await scoped('documents').where({ document_id: created._id }).first()).toMatchObject({
+      generation_key: null,
+      generation_sha256: null,
+    });
+    await updateDocument(created._id, { document_name: 'Edited name', ...provenance } as never);
+    expect(await createDocumentAssociations(tenantId, 'tenant', [{ document_id: created._id, ...provenance }] as never))
+      .toHaveProperty('permissionError');
+    expect(await scoped('documents').where({ document_id: created._id }).first()).toMatchObject({
+      document_name: 'Edited name',
+      generation_key: null,
+      generation_sha256: null,
+    });
+  });
+
 });

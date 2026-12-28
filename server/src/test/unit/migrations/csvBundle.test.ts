@@ -206,13 +206,12 @@ describe('CSV bundle layout', () => {
 
   it('neutralises formula cells and keeps ordinary numbers intact', async () => {
     const rows = baseRows();
-    rows.tickets = [
-      {
-        package_record_id: 'ticket-1', source_record_id: 't1', external_identifier_namespace: 'alga:t',
-        title: '=cmd|/c calc', description: '@SUM(A1)', status_name: '\there', priority_name: '-5 degrees',
-        created_at: '2026-02-01T00:00:00.000Z', updated_at: null,
-      },
-    ];
+    const titles = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}Service, "desk"`);
+    rows.tickets = titles.map((title, index) => ({
+      package_record_id: `ticket-${index}`, source_record_id: `t${index}`, external_identifier_namespace: 'alga:t',
+      title, description: 'Imported ticket', status_name: 'Active', priority_name: 'High',
+      created_at: '2026-02-01T00:00:00.000Z', updated_at: null,
+    }));
     rows.products = [
       {
         package_record_id: 'product-1', source_record_id: 'p1', external_identifier_namespace: 'alga:t',
@@ -221,11 +220,8 @@ describe('CSV bundle layout', () => {
     ];
     const bundle = await writeCsvBundle({ rows, attachments: [], includeFiles: false, manifest });
     try {
-      const [ticketHeader, ticket] = parseCsv(await entryText(bundle.path, 'tickets.csv'));
-      expect(ticket[ticketHeader.indexOf('title')]).toBe("'=cmd|/c calc");
-      expect(ticket[ticketHeader.indexOf('description')]).toBe("'@SUM(A1)");
-      expect(ticket[ticketHeader.indexOf('status_name')]).toBe("'\there");
-      expect(ticket[ticketHeader.indexOf('priority_name')]).toBe("'-5 degrees");
+      const [ticketHeader, ...tickets] = parseCsv(await entryText(bundle.path, 'tickets.csv'));
+      expect(tickets.map(ticket => ticket[ticketHeader.indexOf('title')])).toEqual(titles.map(title => `'${title}`));
       const [productHeader, product] = parseCsv(await entryText(bundle.path, 'products.csv'));
       expect(product[productHeader.indexOf('price_minor')]).toBe('-500');
     } finally {

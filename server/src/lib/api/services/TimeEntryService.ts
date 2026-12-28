@@ -1,3 +1,4 @@
+import { serializeCsvRow } from '@alga-psa/core/csvParser';
 /**
  * Time Entry API Service
  * Handles all time entry-related database operations for the REST API
@@ -1044,13 +1045,10 @@ export class TimeEntryService extends BaseService<any> {
         entry.approval_status
       ]);
       
-      // Create CSV string
-      const csvContent = [
-        headers.join(','),
-        ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      return [
+        serializeCsvRow(headers),
+        ...rows.map((row) => serializeCsvRow(row, { quote: 'always', numericColumns: [6] })),
       ].join('\n');
-      
-      return csvContent;
     } else {
       // Return JSON format
       return data;

@@ -2,6 +2,7 @@
 /// <reference types="@testing-library/jest-dom/vitest" />
 
 import React from 'react';
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ClientSoftwareView, { assetSoftwareHref } from './ClientSoftwareView';
@@ -89,7 +90,12 @@ describe('ClientSoftwareView', () => {
   });
 
   it('exports with page "all" through the same action', async () => {
-    URL.createObjectURL = vi.fn(() => 'blob:x');
+    const labels = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}Software, "North"`);
+    getSummary.mockImplementation(async ({ page }) => page === 'all'
+      ? response(labels.map(title => ({ ...chrome, title })))
+      : response([chrome]));
+    const createObjectURL = vi.fn((_blob: Blob) => 'blob:x');
+    URL.createObjectURL = createObjectURL;
     URL.revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     render(<ClientSoftwareView id="sw" clientId="c1" getSummary={getSummary} t={t} />);
@@ -97,6 +103,15 @@ describe('ClientSoftwareView', () => {
     fireEvent.click(document.getElementById('sw-export-csv')!);
     await waitFor(() => expect(click).toHaveBeenCalled());
     expect(getSummary).toHaveBeenCalledWith(expect.objectContaining({ page: 'all' }));
+    const csv = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(createObjectURL.mock.calls[0][0]);
+    });
+    expect(parseCSV(csv, { header: true })).toEqual(
+      labels.map(label => expect.objectContaining({ title: `'${label}`, assets: String(chrome.asset_count) })),
+    );
     click.mockRestore();
   });
 });

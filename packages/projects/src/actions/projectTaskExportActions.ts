@@ -1,5 +1,7 @@
 'use server'
 
+import { serializeCsvRow } from '@alga-psa/core/csvParser';
+
 import type { ITag, IUserWithRoles } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -475,24 +477,13 @@ export const exportProjectTasksToCSV = withAuth(async (
         fields.map(f => row[f] || '')
       );
 
-      const escapeField = (field: string): string => {
-        let str = String(field);
-        // Guard against CSV injection: prefix dangerous leading characters with a single quote
-        if (/^[=+\-@\t\r]/.test(str)) {
-          str = "'" + str;
-        }
-        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-          return `"${str.replace(/"/g, '""')}"`;
-        }
-        return str;
-      };
-
-      const csvLines = [
-        headerRow.map(escapeField).join(','),
-        ...dataRows.map(row => row.map(escapeField).join(','))
-      ];
-
-      return { csv: csvLines.join('\n'), count: tasks.length };
+      const numericColumns = fields.flatMap((field, index) =>
+        field === 'estimated_hours' || field === 'actual_hours' ? [index] : []);
+      const csv = [
+        serializeCsvRow(headerRow),
+        ...dataRows.map((row) => serializeCsvRow(row, { numericColumns })),
+      ].join('\n');
+      return { csv, count: tasks.length };
     });
   } catch (error) {
     const expected = projectTaskExportErrorFrom(error);

@@ -1,5 +1,7 @@
 'use server';
 
+import { templateValidationMessage, validateTemplateAst, type TemplateAstValidationError } from '../lib/invoice-template-ast/schema';
+
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -53,14 +55,14 @@ import { createPDFGenerationService } from '../services/pdfGenerationService';
 type DocumentTemplateActionError = ActionMessageError | ActionPermissionError;
 type SaveDocumentTemplateResult =
   | { success: true; template_id: string }
-  | { success: false; error: string }
+  | { success: false; error: string; fieldErrors?: TemplateAstValidationError[] }
   | DocumentTemplateActionError;
 type SuccessResult = { success: true } | DocumentTemplateActionError;
 type DeleteDocumentTemplateResult =
   | { success: true }
   | { success: false; error: string }
   | DocumentTemplateActionError;
-type PreviewDocumentTemplateResult = { html: string } | DocumentTemplateActionError;
+type PreviewDocumentTemplateResult = { html: string } | (DocumentTemplateActionError & { fieldErrors?: TemplateAstValidationError[] });
 type ExistingDocumentOption = { value: string; label: string };
 type ExistingDocumentOptionsResult =
   | { options: ExistingDocumentOption[]; total: number }
@@ -154,6 +156,10 @@ export const saveDocumentTemplate = withAuth(
     }
     if (!input.name?.trim()) return { success: false, error: 'Template name is required.' };
     if (!input.templateAst) return { success: false, error: 'Template is required.' };
+    const validation = validateTemplateAst(input.templateAst);
+    if (!validation.success) {
+      return { success: false, error: templateValidationMessage(validation.errors), fieldErrors: validation.errors };
+    }
     if (type === 'work-tag') {
       const metadataError = validateWorkTagMetadata(input.templateAst);
       if (metadataError) return { success: false, error: metadataError };
@@ -373,6 +379,10 @@ export const runAuthoritativeTemplatePreview = withAuth(
     if (typeof type !== 'string') {
       return type;
     }
+    const validation = validateTemplateAst(templateAst);
+    if (!validation.success) {
+      return Object.assign(actionError(templateValidationMessage(validation.errors)), { fieldErrors: validation.errors });
+    }
     const { knex } = await createTenantKnex();
 
     let previewModel: Record<string, unknown>;
@@ -436,7 +446,7 @@ export const runAuthoritativeTemplatePreview = withAuth(
     const printGeometry = getDocumentTypeRegistryEntry(type).printGeometry;
     const html = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
       title: 'Preview',
-      knex,
+      assets: { knex, tenant, principal: user },
       locale: previewLocale,
       dateFormat,
       // A label is drawn on the single cell it prints in (same size, margin and clipping). A document

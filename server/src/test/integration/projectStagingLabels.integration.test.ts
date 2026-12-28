@@ -205,7 +205,7 @@ async function renderManifest(user: LabelWorld['tech'], containerId: string) {
   return asRequest(world.tenant, async () => {
     const vm = await getStagingManifestViewModel({ tenant: world.tenant, user, baseUrl: 'https://psa.test' }, containerId);
     if (!vm) return null;
-    return { vm, ...(await renderRegisteredDocumentPdf(world.tenant, 'staging-manifest', vm as never, { locale: 'en' })) };
+    return { vm, ...(await renderRegisteredDocumentPdf(world.tenant, 'staging-manifest', vm as never, { locale: 'en', principal: user })) };
   });
 }
 

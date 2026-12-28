@@ -1,5 +1,7 @@
 'use server'
 
+import { serializeCsvRow } from '@alga-psa/core/csvParser';
+
 import type { ITicketListFilters, ITicketListItem, ITag } from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -264,23 +266,6 @@ export const exportTicketsToCSV = withAuth(async (
     fields.map(f => row[f] || '')
   );
 
-  const escapeField = (field: string): string => {
-    let str = String(field);
-    // Guard against CSV injection: prefix dangerous leading characters with a single quote
-    // so spreadsheet apps don't interpret the value as a formula.
-    if (/^[=+\-@\t\r]/.test(str)) {
-      str = "'" + str;
-    }
-    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
-
-  const csvLines = [
-    headerRow.map(escapeField).join(','),
-    ...dataRows.map(row => row.map(escapeField).join(','))
-  ];
-
-  return { csv: csvLines.join('\n'), count: tickets.length };
+  const csv = [headerRow, ...dataRows].map((row) => serializeCsvRow(row)).join('\n');
+  return { csv, count: tickets.length };
 });

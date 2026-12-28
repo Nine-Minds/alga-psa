@@ -1028,7 +1028,7 @@ const buildStandardByTicketAst = (): TemplateAst => ({
  * bundles rendered as a title, a muted subtitle and the bundle total, followed
  * by an indented row per service showing its quantity and an optional green
  * +N / red \u2212N change against the previous period. Component prices are not
- * bound, so `templateUsesComponentPricing` is false and the view model sent to
+ * bound, so `templateComponentAmountFields` returns no fields and the view model sent to
  * the client carries no component prices.
  */
 const buildStandardBundleQuantitiesAst = (): TemplateAst => {

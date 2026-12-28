@@ -45,6 +45,6 @@ export function buildSpendByProfileCsv(
 
   return {
     filename: csvFilename(['spend-by-billing-profile', range.start, 'to', range.end]),
-    sections: [{ headers, rows }],
+    sections: [{ headers, rows, numericColumns: headers.slice(1).map((_, index) => index + 1) }],
   };
 }
