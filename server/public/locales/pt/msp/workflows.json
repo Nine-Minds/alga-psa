@@ -2737,6 +2737,7 @@
     "moreWarnings": "+{{count}} mais avisos"
   },
   "inputMappingEditor": {
+    "tagTargetMismatch": "Remova e adicione novamente as etiquetas afetadas para selecionar as definições para os tipos de destino atuais.",
     "empty": "Esta ação não possui campos de entrada.",
     "browseSources": "Navegue pelas fontes",
     "objectFields": "Campos de objeto",

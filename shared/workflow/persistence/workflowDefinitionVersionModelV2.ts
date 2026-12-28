@@ -66,7 +66,8 @@ const WorkflowDefinitionVersionModelV2 = {
       return record;
     };
     const { tenant, definition_json } = normalized;
-    if (!tenant || !definition_json) return write(knex);
+    if (!definition_json) return write(knex);
+    if (!tenant) throw new Error('Tenant is required to publish a workflow definition');
     return withTransaction(knex, async (trx) => {
       const selection = await bindWorkflowTagSelections(trx, tenant, definition_json, normalized.published_by);
       normalized.definition_json = selection.definition;
@@ -83,6 +84,9 @@ const WorkflowDefinitionVersionModelV2 = {
     data: Partial<WorkflowDefinitionVersionRecord>,
     tenant?: string | null
   ): Promise<WorkflowDefinitionVersionRecord> => {
+    if ('definition_json' in data || 'legacy_tag_bindings' in data) {
+      throw new Error('Published workflow definitions and their tag bindings are immutable');
+    }
     const normalized = normalizeWorkflowDefinitionVersionWrite(data);
     const [record] = await workflowDefinitionVersions(knex, tenant ?? data.tenant)
       .where({ workflow_id: workflowId, version })

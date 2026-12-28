@@ -19,10 +19,13 @@ import type {
 } from '@alga-psa/types';
 import { countDuplicableCustomFields, pickDuplicableAttributes } from '../lib/ticketDuplicate';
 import {
+  MAX_TEMPLATE_TAGS,
+  TEMPLATE_TAG_LIMIT_MESSAGE,
+  countTemplateTags,
   ticketTemplateInputSchema,
   type ParsedTicketTemplateInput,
   type TicketTemplateInput,
-} from '../lib/ticketTemplates';
+} from '../lib/ticketTemplateSchema';
 import {
   ExternalLinkValidationError,
   loadTenantExternalSystems,
@@ -293,7 +296,7 @@ async function insertItems(
 }
 
 async function resolveTemplateTagIds(trx: Knex.Transaction, tenant: string, input: ParsedTicketTemplateInput, userId: string): Promise<string[]> {
-  let selected;
+  let selected: Array<{ tag_id: string; tag_text: string }>;
   try {
     selected = await TagModel.getDefinitionsByIds(trx, tenant, 'ticket', input.tag_definition_ids, true);
   } catch (error) {
@@ -301,6 +304,12 @@ async function resolveTemplateTagIds(trx: Knex.Transaction, tenant: string, inpu
       throw new TicketTemplateError(error.message, 'INVALID_REFERENCES');
     }
     throw error;
+  }
+
+  // Definition identity is unique by exact text within this tenant and tagged type.
+  // Validate before get-or-create, which can write into a caller-owned transaction.
+  if (countTemplateTags(selected, input.tags) > MAX_TEMPLATE_TAGS) {
+    throw new TicketTemplateError(TEMPLATE_TAG_LIMIT_MESSAGE, 'TAG_LIMIT', { max: MAX_TEMPLATE_TAGS });
   }
 
   const ids = new Set(selected.map((tag) => tag.tag_id));

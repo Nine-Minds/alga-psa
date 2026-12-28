@@ -5,7 +5,7 @@ import { TagModel, validateTagText } from '../../models/tagModel';
 import type { InputMapping } from '../runtime/types';
 import {
   bindLegacyWorkflowTags, isGenericWorkflowTagAction, mapWorkflowTagArray, workflowTagArray, workflowTagBindingKey, workflowTagTypes,
-  type WorkflowTagBindings, type WorkflowTagType,
+  WORKFLOW_TAG_TARGET_MISMATCH, workflowTagSelectionMatchesTypes, type WorkflowTagBindings, type WorkflowTagType,
 } from '../runtime/actions/workflowTagMappings';
 import { crmTagTextSchema, workflowTagReferenceSchema } from '../runtime/actions/workflowTagValues';
 import { z } from 'zod';
@@ -66,12 +66,11 @@ export async function bindWorkflowTagSelections(
     for (const value of workflowTagArray(actionId, config.inputMapping) ?? []) {
       if (!value || typeof value !== 'object' || !('tag_ids' in value)) continue;
       const { tag_ids } = workflowTagReferenceSchema.parse(value);
-      for (const [type, id] of Object.entries(tag_ids)) {
-        const scopedType = types.find((allowed) => allowed === type);
-        if (!scopedType) throw new Error('Invalid workflow tag definition type');
-        const ids = selected.get(scopedType) ?? new Set<string>();
-        ids.add(id);
-        selected.set(scopedType, ids);
+      if (!workflowTagSelectionMatchesTypes(tag_ids, types)) throw new Error(WORKFLOW_TAG_TARGET_MISMATCH);
+      for (const type of types) {
+        const ids = selected.get(type) ?? new Set<string>();
+        ids.add(tag_ids[type]);
+        selected.set(type, ids);
       }
     }
   }

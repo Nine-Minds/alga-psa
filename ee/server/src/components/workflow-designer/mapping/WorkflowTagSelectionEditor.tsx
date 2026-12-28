@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import { findAllTagsByType, isTagActionError } from '@alga-psa/tags/actions';
 import { QuickAddTagPicker } from '@alga-psa/tags/components/QuickAddTagPicker';
 import type { ITag, PendingTag } from '@alga-psa/types';
-import type { MappingValue, WorkflowTagType } from '@alga-psa/workflows/runtime/client';
+import {
+  WORKFLOW_TAG_TARGET_MISMATCH, workflowTagSelectionMatchesTypes, type MappingValue, type WorkflowTagType,
+} from '@alga-psa/workflows/runtime/client';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 type Reference = { tag_ids: Record<string, string> };
@@ -60,25 +62,35 @@ export function WorkflowTagSelectionEditor({ id, types, values, onChange, disabl
     return <p role="alert">{t('inputMappingEditor.tagLoadFailed', { defaultValue: 'Could not load tags.' })}</p>;
   }
 
-  return <QuickAddTagPicker
-    id={id}
-    entityType={types[0]}
-    label=""
-    initialTags={tags ?? []}
-    disabled={disabled || !tags}
-    pendingTags={pending}
-    useDefinitionIds
-    onPendingTagsChange={(next) => onChange(next.map((tag) => {
-      const saved = tag.tag_id && remembered.get(tag.tag_id);
-      if (saved) return saved;
-      if (!tag.tag_id) return tag.tag_text;
-      // CRM activity can resolve to any of three record types. Match the same
-      // label for each type when possible, otherwise let the save create it.
-      const definitions = tags.filter((option) =>
-        types.some((type) => type === option.tagged_type) && option.tag_text === tag.tag_text);
-      return definitions.length === types.length
-        ? { tag_ids: Object.fromEntries(definitions.map((definition) => [definition.tagged_type, definition.tag_id])) }
-        : tag.tag_text;
-    }))}
-  />;
+  const targetMismatch = values.some((tag) => isWorkflowTagReference(tag)
+    && !workflowTagSelectionMatchesTypes(tag.tag_ids, types));
+
+  return <>
+    {targetMismatch && (
+      <p role="alert" className="text-sm text-destructive">
+        {t('inputMappingEditor.tagTargetMismatch', { defaultValue: WORKFLOW_TAG_TARGET_MISMATCH })}
+      </p>
+    )}
+    <QuickAddTagPicker
+      id={id}
+      entityType={types[0]}
+      label=""
+      initialTags={tags ?? []}
+      disabled={disabled || !tags}
+      pendingTags={pending}
+      useDefinitionIds
+      onPendingTagsChange={(next) => onChange(next.map((tag) => {
+        const saved = tag.tag_id && remembered.get(tag.tag_id);
+        if (saved) return saved;
+        if (!tag.tag_id) return tag.tag_text;
+        // CRM activity can resolve to any of three record types. Match the same
+        // label for each type when possible, otherwise let the save create it.
+        const definitions = tags.filter((option) =>
+          types.some((type) => type === option.tagged_type) && option.tag_text === tag.tag_text);
+        return definitions.length === types.length
+          ? { tag_ids: Object.fromEntries(definitions.map((definition) => [definition.tagged_type, definition.tag_id])) }
+          : tag.tag_text;
+      }))}
+    />
+  </>;
 }

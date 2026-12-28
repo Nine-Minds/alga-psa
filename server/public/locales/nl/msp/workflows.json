@@ -2859,6 +2859,7 @@
     "moreWarnings": "+{{count}} meer waarschuwingen"
   },
   "inputMappingEditor": {
+    "tagTargetMismatch": "Verwijder de betreffende tags en voeg ze opnieuw toe om definities voor de huidige doeltypen te selecteren.",
     "empty": "Deze actie heeft geen invoervelden.",
     "browseSources": "Bronnen doorbladeren",
     "objectFields": "Objectvelden",

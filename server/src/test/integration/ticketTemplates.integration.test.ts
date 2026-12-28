@@ -346,6 +346,51 @@ describe('Ticket templates (integration)', () => {
       expect(await tt('tag_definitions').where({ tag_id: tagId })).toHaveLength(0);
     });
 
+    it('saves and reloads 50 distinct mixed tags and rolls back a direct submission of 51', async () => {
+      const definitions = Array.from({ length: 49 }, (_, index) => ({
+        tenant: tenantId, tag_id: uuidv4(), tagged_type: 'ticket', tag_text: `template-limit-${index}`,
+      }));
+      await tt('tag_definitions').insert(definitions);
+      const first = definitions[0];
+      const input = {
+        name: 'Template at the tag limit',
+        title: 'Ticket at the tag limit',
+        tag_definition_ids: [...definitions.map((tag) => tag.tag_id), first.tag_id.toUpperCase()],
+        tags: [` ${first.tag_text} `, 'template-limit-new', ' template-limit-new '],
+      };
+      const created = await templateActions.createTicketTemplate(input);
+      expect(created).toHaveProperty('template_id');
+      if (!('template_id' in created)) throw new Error(refusalMessage({ threw: null, value: created }));
+      const { template_id } = created;
+      const reloaded = await templateActions.getTicketTemplate(template_id);
+      if (!('tag_definitions' in reloaded) || !reloaded.tag_definitions) throw new Error('Missing reloaded tag definitions');
+      const reloadedIds = reloaded.tag_definitions.map((tag) => tag.tag_id);
+      expect(new Set(reloadedIds).size).toBe(50);
+      expect(await templateActions.updateTicketTemplate(template_id, {
+        ...input, tag_definition_ids: reloadedIds, tags: [],
+      })).toEqual({ template_id });
+
+      const stored = () => tt('ticket_templates').where({ template_id }).first();
+      const references = () => tt('tag_references')
+        .where({ referrer_type: 'ticket_template', referrer_id: template_id }).orderBy('tag_id').pluck('tag_id');
+      const before = await stored();
+      const beforeReferences = await references();
+      expect(beforeReferences).toEqual([...reloadedIds].sort());
+      const rejectedInput = {
+        ...input, title: 'Rejected title', tag_definition_ids: reloadedIds, tags: ['template-limit-overflow'],
+      };
+      const rejected = await attempt(() => templateActions.updateTicketTemplate(template_id, rejectedInput));
+      expect(refusalMessage(rejected)).toMatch(/at most 50 distinct tags/i);
+      expect(await stored()).toEqual(before);
+      expect(await references()).toEqual(beforeReferences);
+
+      const rejectedName = 'Rejected template';
+      const rejectedCreate = await attempt(() => templateActions.createTicketTemplate({ ...rejectedInput, name: rejectedName }));
+      expect(refusalMessage(rejectedCreate)).toMatch(/at most 50 distinct tags/i);
+      expect(await tt('ticket_templates').where({ name: rejectedName })).toHaveLength(0);
+      expect(await tt('tag_definitions').where({ tagged_type: 'ticket', tag_text: 'template-limit-overflow' })).toHaveLength(0);
+    });
+
     it('createTicketTemplate persists exactly the edited draft', async () => {
       const draft: any = (await ticketActions.getTicketTemplateDraftFromTicket(sourceTicketId) as any).draft;
       const input = {

@@ -33,6 +33,15 @@ export function workflowTagTypes(actionId: string, entityType?: unknown): readon
     : types;
 }
 
+export const WORKFLOW_TAG_TARGET_MISMATCH = 'Remove and re-add the affected tags to select definitions for the current target type(s).';
+
+export function workflowTagSelectionMatchesTypes(
+  tagIds: Record<string, unknown>,
+  types: readonly WorkflowTagType[],
+): boolean {
+  return Object.keys(tagIds).length === types.length && types.every((type) => Object.hasOwn(tagIds, type));
+}
+
 export function isGenericWorkflowTagAction(actionId: string): boolean {
   return actionId === 'tags.add' || actionId === 'tags.remove';
 }

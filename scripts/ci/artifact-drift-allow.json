@@ -1373,5 +1373,25 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1submit/post/requestBody/content/application~1json/schema/$ref",
     "reason": "GitHub #3806: the submit body was the untyped WorkV1GenericBody record (any keys, any values), so the spec did not name submission_notes. It now points at a schema generated from the runtime zod shape (submitTimeSheetSchema). Nothing the server accepts changed: the controller already parsed exactly this shape."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketTemplateCreateBody/properties/tags/maxItems",
+    "reason": "Ticket template requests count up to 50 distinct definitions across both tag fields. Removing the raw array cap accepts repeated names and preserves name-only requests within the original limit."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketTemplateUpdateBody/properties/tags/maxItems",
+    "reason": "Ticket template requests count up to 50 distinct definitions across both tag fields. Removing the raw array cap accepts repeated names and preserves name-only requests within the original limit."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketTemplateCreateBody/properties/tags/maxItems",
+    "reason": "Ticket template requests count up to 50 distinct definitions across both tag fields. Removing the raw array cap accepts repeated names and preserves name-only requests within the original limit."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketTemplateUpdateBody/properties/tags/maxItems",
+    "reason": "Ticket template requests count up to 50 distinct definitions across both tag fields. Removing the raw array cap accepts repeated names and preserves name-only requests within the original limit."
   }
 ]

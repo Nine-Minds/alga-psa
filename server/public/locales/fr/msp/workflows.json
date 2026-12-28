@@ -2859,6 +2859,7 @@
     "moreWarnings": "+{{count}} autres avertissements"
   },
   "inputMappingEditor": {
+    "tagTargetMismatch": "Retirez puis ajoutez à nouveau les étiquettes concernées pour sélectionner des définitions adaptées aux types de cibles actuels.",
     "empty": "Cette action n’a pas de champs d’entrée.",
     "browseSources": "Parcourir les sources",
     "objectFields": "Champs d’objet",

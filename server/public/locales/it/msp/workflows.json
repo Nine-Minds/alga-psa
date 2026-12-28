@@ -2859,6 +2859,7 @@
     "moreWarnings": "+{{count}} altri avvisi"
   },
   "inputMappingEditor": {
+    "tagTargetMismatch": "Rimuovi e aggiungi nuovamente i tag interessati per selezionare le definizioni per i tipi di destinazione attuali.",
     "empty": "Questa azione non ha campi di input.",
     "browseSources": "Sfoglia sorgenti",
     "objectFields": "Campi oggetto",

@@ -41,7 +41,7 @@ import { listExternalSystems, type ExternalSystemOption } from '../../actions/ex
 import { getAllPriorities } from '@alga-psa/reference-data/actions/priorityActions';
 import { getTicketTemplateDraftFromTicket } from '../../actions/ticketActions';
 import { TICKET_TITLE_TOKENS } from '../../lib/ticketTitleTokens';
-import { ticketTemplateInputSchema } from '../../lib/ticketTemplateSchema';
+import { MAX_TEMPLATE_TAGS, TEMPLATE_TAG_LIMIT_MESSAGE, countTemplateTags, ticketTemplateInputSchema } from '../../lib/ticketTemplateSchema';
 import { parseTicketRichTextContent, serializeTicketRichTextContent } from '../../lib/ticketRichText';
 import { BoardStatusFields, CategoryField, PriorityField } from '../recurring/RecurringFieldGroups';
 import { useTicketFieldReferenceData } from '../useTicketFieldReferenceData';
@@ -434,7 +434,14 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
     });
 
   const save = async () => {
-    const parsed = ticketTemplateInputSchema.safeParse(toInput(form));
+    const input = toInput(form);
+    const selected = form.tags.flatMap((tag) => tag.tag_id ? [{ tag_id: tag.tag_id, tag_text: tag.tag_text }] : []);
+    if (countTemplateTags(selected, input.tags) > MAX_TEMPLATE_TAGS) {
+      setErrors([t('templates.errors.tagLimit', TEMPLATE_TAG_LIMIT_MESSAGE, { max: MAX_TEMPLATE_TAGS })]);
+      return;
+    }
+
+    const parsed = ticketTemplateInputSchema.safeParse(input);
     if (!parsed.success) {
       setErrors(issueMessages(parsed.error));
       return;

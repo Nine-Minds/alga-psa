@@ -2737,6 +2737,7 @@
     "moreWarnings": "+{{count}} more warnings"
   },
   "inputMappingEditor": {
+    "tagTargetMismatch": "Remove and re-add the affected tags to select definitions for the current target type(s).",
     "empty": "This action has no input fields.",
     "browseSources": "Browse step by step",
     "objectFields": "Object fields",

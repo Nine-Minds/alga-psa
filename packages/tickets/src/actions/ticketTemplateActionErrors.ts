@@ -7,7 +7,7 @@ export type TicketTemplateActionError = ActionMessageError | ActionPermissionErr
 export class TicketTemplateError extends Error {
   constructor(
     message: string,
-    readonly code: 'TEMPLATE_NOT_FOUND' | 'DUPLICATE_NAME' | 'INVALID_REFERENCES' | 'NOT_AVAILABLE' | 'IN_USE_BY_SCHEDULES',
+    readonly code: 'TEMPLATE_NOT_FOUND' | 'DUPLICATE_NAME' | 'INVALID_REFERENCES' | 'TAG_LIMIT' | 'NOT_AVAILABLE' | 'IN_USE_BY_SCHEDULES',
     readonly params?: Record<string, string | number>
   ) {
     super(message);
@@ -18,6 +18,7 @@ export class TicketTemplateError extends Error {
 const ERROR_KEYS: Record<TicketTemplateError['code'], string> = {
   TEMPLATE_NOT_FOUND: 'features/tickets:templates.errors.notFound',
   DUPLICATE_NAME: 'features/tickets:templates.errors.duplicateName',
+  TAG_LIMIT: 'features/tickets:templates.errors.tagLimit',
   INVALID_REFERENCES: 'features/tickets:templates.errors.invalidReferences',
   NOT_AVAILABLE: 'features/tickets:templates.errors.notAvailable',
   IN_USE_BY_SCHEDULES: 'features/tickets:templates.errors.inUseBySchedules',

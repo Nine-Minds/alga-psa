@@ -2737,6 +2737,7 @@
     "moreWarnings": "+{{count}} ytterligare varningar"
   },
   "inputMappingEditor": {
+    "tagTargetMismatch": "Ta bort och lägg till de berörda taggarna igen för att välja definitioner för de aktuella måltyperna.",
     "empty": "Den här åtgärden har inga indatafält.",
     "browseSources": "Bläddra bland källor",
     "objectFields": "Objektfält",

@@ -10,6 +10,9 @@ import { WORKFLOW_RUNTIME_ALLOWED_FUNCTIONS } from '../expressionFunctions';
 import { zodToWorkflowJsonSchema } from '@alga-psa/event-schemas';
 import { didYouMean } from './didYouMean';
 import { validateInputMapping, validateInputMappingSchema, collectSecretRefsFromConfig } from './mappingValidator';
+import {
+  WORKFLOW_TAG_TARGET_MISMATCH, workflowTagArray, workflowTagSelectionMatchesTypes, workflowTagTypes,
+} from '../actions/workflowTagMappings';
 import { getWorkflowEventCorrelationPaths } from '../correlationDefaults';
 import {
   isWorkflowAiInferAction,
@@ -318,6 +321,20 @@ function validateNodeStep(
             errors.push(...mappingResult.errors);
             warnings.push(...mappingResult.warnings);
             mappingResult.secretRefs.forEach((ref) => secretRefs.add(ref));
+
+            const types = workflowTagTypes(config.actionId, config.inputMapping.entity_type);
+            if (types && workflowTagArray(config.actionId, config.inputMapping)?.some((tag) =>
+              tag && typeof tag === 'object' && 'tag_ids' in tag && tag.tag_ids && typeof tag.tag_ids === 'object'
+              && !workflowTagSelectionMatchesTypes(tag.tag_ids as Record<string, unknown>, types)
+            )) {
+              errors.push({
+                severity: 'error',
+                stepPath,
+                stepId: step.id,
+                code: 'WORKFLOW_TAG_TARGET_MISMATCH',
+                message: WORKFLOW_TAG_TARGET_MISMATCH,
+              });
+            }
           }
 
           if (isWorkflowAiInferAction(config.actionId)) {
