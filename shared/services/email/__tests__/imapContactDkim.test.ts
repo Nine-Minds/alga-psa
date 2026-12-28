@@ -35,7 +35,10 @@ vi.mock('@alga-psa/db', () => ({
     if (['comments', 'tickets as t', 'comments as c', 'email_sending_logs', 'tickets', 'statuses', 'boards'].includes(table)) return qb(undefined);
     throw new Error(`Unexpected table in unit test: ${table}`);
   })),
-  tenantDb: (conn: any, tenant: string) => ({ table: (table: string) => conn(table).where({ tenant }) }),
+  tenantDb: (conn: any, tenant: string) => ({
+    table: (table: string) => conn(table).where({ tenant }),
+    tenantJoin: (builder: any) => builder,
+  }),
 }));
 vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   parseEmailReplyBody: async () => ({ sanitizedText: 'the reply', sanitizedHtml: undefined, confidence: 1, strategy: 'plain', appliedHeuristics: [], warnings: [], tokens: parsed.tokens }),
@@ -43,7 +46,7 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   findTicketByEmailThread: (...a: unknown[]) => findTicketByEmailThreadMock(...a),
   resolveInboundTicketDefaults: async () => null, resolveEffectiveInboundTicketDefaults: async () => null,
   findContactByEmail: (...a: unknown[]) => findContactByEmailMock(...a), findInboundEmailDomainMapping: async () => null, createContactForInboundSender: async () => null,
-  findValidClientPrimaryContactId: async () => null, findEmailProviderMailboxAddress: async () => 'support@example.com',
+  findValidClientPrimaryContactId: async () => null, findInboundEmailProviderMailbox: async () => ({ address: 'support@example.com', conversationReplyAcceptedAt: null }),
   upsertTicketWatchListRecipients: (...a: unknown[]) => upsertTicketWatchListRecipientsMock(...a), createTicketFromEmail: async () => ({ ticket_id: 'new', ticket_number: 'T' }),
   createCommentFromEmail: (...a: unknown[]) => createCommentFromEmailMock(...a), processEmailAttachment: async () => ({ success: true }),
 }));

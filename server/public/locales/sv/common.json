@@ -142,6 +142,7 @@
     "printOptions": "Utskriftsalternativ",
     "resetPrintOptions": "Återställ utskriftsalternativ",
     "share": "Dela",
+    "moreActions": "Fler åtgärder",
     "done": "Klart",
     "continue": "Fortsätt",
     "printSelected": "Skriv ut markerade ({{count}})",
@@ -1791,7 +1792,7 @@
       "returnLink": "Tillbaka till AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Granska utgående e-postaktivitet och felsök leveransen av aviseringar."
+      "accountManagement": "Hantera din plan, dina licenser, tillägg och betalningsuppgifter."
     }
   },
   "feedback": {
@@ -2674,7 +2675,10 @@
     "workflow": "Tillbaka till arbetsflödet",
     "workflowEvents": "Tillbaka till händelser",
     "deadLetter": "Tillbaka till dead letters",
-    "tasks": "Tillbaka till uppgifter"
+    "tasks": "Tillbaka till uppgifter",
+    "accountingIntegrations": "Tillbaka till bokföringsintegrationer",
+    "telephonyProviders": "Tillbaka till telefonileverantörer",
+    "integrationProviders": "Tillbaka till Google och Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Inkludera kategori",

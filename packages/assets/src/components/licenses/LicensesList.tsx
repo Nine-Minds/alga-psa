@@ -11,7 +11,14 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Input } from '@alga-psa/ui/components/Input';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
 import { deleteLicense, listLicenses } from '../../actions/licenseActions';
@@ -166,8 +173,8 @@ export function LicensesList() {
   }, [t, canUpdate, canDelete, openEdit]);
 
   return (
-    <div id="licenses-page" className="space-y-4 p-6">
-      <PageHeader
+    <ListPage id="licenses-page">
+      <ListPageHeading
         title={t('licenses.title', { defaultValue: 'Licenses' })}
         actions={canCreate ? (
           <Button id="licenses-create-button" onClick={openCreate}>
@@ -177,61 +184,66 @@ export function LicensesList() {
         ) : null}
       />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="w-full max-w-xs">
-          <Input
-            id="licenses-search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={t('licenses.search', { defaultValue: 'Search licenses' })}
-            aria-label={t('licenses.search', { defaultValue: 'Search licenses' })}
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
+            <div className="w-full max-w-xs">
+              <Input
+                id="licenses-search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={t('licenses.search', { defaultValue: 'Search licenses' })}
+                aria-label={t('licenses.search', { defaultValue: 'Search licenses' })}
+              />
+            </div>
+            <ClientPicker
+              id="licenses-client-filter"
+              selectedClientId={clientId}
+              onSelect={(id) => {
+                setClientId(id);
+                setPage(1);
+              }}
+              filterState={clientFilterState}
+              onFilterStateChange={setClientFilterState}
+              clientTypeFilter={clientTypeFilter}
+              onClientTypeFilterChange={setClientTypeFilter}
+              placeholder={t('licenses.filters.client', { defaultValue: 'Client' })}
+              fitContent
+              triggerVariant="ghost"
+              triggerSize="sm"
+            />
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          {error ? (
+            <p id="licenses-error" role="alert" className="text-sm text-[rgb(var(--badge-error-text))]">
+              {error instanceof Error ? error.message : t('licenses.errors.loadFailed', { defaultValue: 'Unable to load licenses.' })}
+            </p>
+          ) : null}
+
+          <DataTable
+            id="licenses-table"
+            data={data?.licenses ?? []}
+            columns={columns}
+            pagination
+            currentPage={page}
+            pageSize={pageSize}
+            totalItems={data?.total ?? 0}
+            onPageChange={setPage}
+            onItemsPerPageChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            onRowClick={(row: SoftwareLicenseView) => router.push(licenseDetailHref(row.license_id))}
+            manualSorting={false}
           />
-        </div>
-        <ClientPicker
-          id="licenses-client-filter"
-          selectedClientId={clientId}
-          onSelect={(id) => {
-            setClientId(id);
-            setPage(1);
-          }}
-          filterState={clientFilterState}
-          onFilterStateChange={setClientFilterState}
-          clientTypeFilter={clientTypeFilter}
-          onClientTypeFilterChange={setClientTypeFilter}
-          placeholder={t('licenses.filters.client', { defaultValue: 'Client' })}
-          fitContent
-          triggerVariant="ghost"
-          triggerSize="sm"
-        />
-      </div>
-
-      {error ? (
-        <p id="licenses-error" role="alert" className="text-sm text-[rgb(var(--badge-error-text))]">
-          {error instanceof Error ? error.message : t('licenses.errors.loadFailed', { defaultValue: 'Unable to load licenses.' })}
-        </p>
-      ) : null}
-
-      <DataTable
-        id="licenses-table"
-        data={data?.licenses ?? []}
-        columns={columns}
-        pagination
-        currentPage={page}
-        pageSize={pageSize}
-        totalItems={data?.total ?? 0}
-        onPageChange={setPage}
-        onItemsPerPageChange={(size) => {
-          setPageSize(size);
-          setPage(1);
-        }}
-        onRowClick={(row: SoftwareLicenseView) => router.push(licenseDetailHref(row.license_id))}
-        manualSorting={false}
-      />
-      {!isLoading && !error && (data?.licenses?.length ?? 0) === 0 ? (
-        <p id="licenses-empty" className="text-sm text-[rgb(var(--color-text-500))]">
-          {t('licenses.empty', { defaultValue: 'No licenses found.' })}
-        </p>
-      ) : null}
+          {!isLoading && !error && (data?.licenses?.length ?? 0) === 0 ? (
+            <p id="licenses-empty" className="text-sm text-[rgb(var(--color-text-500))]">
+              {t('licenses.empty', { defaultValue: 'No licenses found.' })}
+            </p>
+          ) : null}
+        </ListCardBody>
+      </ListCard>
 
       <LicenseFormDialog
         isOpen={formOpen}
@@ -255,6 +267,6 @@ export function LicensesList() {
         confirmLabel={t('licenses.actions.delete', { defaultValue: 'Delete' })}
         cancelLabel={t('licenses.actions.cancel', { defaultValue: 'Cancel' })}
       />
-    </div>
+    </ListPage>
   );
 }

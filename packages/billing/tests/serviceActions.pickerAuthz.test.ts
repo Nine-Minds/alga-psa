@@ -80,6 +80,7 @@ const withTransactionSpy = vi.fn();
 const hasPermission = vi.fn();
 const hasCommercialReadPermission = vi.fn();
 let currentTrx: unknown;
+let currentUserType: 'internal' | 'client';
 let currentState: {
   rows: Array<Record<string, unknown>>;
   searches: Search[];
@@ -104,7 +105,7 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: (...args: any[]) => unknown) =>
     (...args: any[]) =>
-      fn({ user_id: 'user-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
+      fn({ user_id: 'user-1', user_type: currentUserType }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
@@ -138,6 +139,7 @@ vi.mock('../src/lib/catalog/tenantDefaultCurrency', () => ({
 describe('searchServiceCatalogForPicker authorization and cost masking', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    currentUserType = 'internal';
     currentState = {
       rows: [
         {
@@ -184,6 +186,18 @@ describe('searchServiceCatalogForPicker authorization and cost masking', () => {
     }
     expect(hasPermission).toHaveBeenCalledWith(expect.anything(), 'service', 'update', currentTrx);
     expect(currentState.selected.filter((column) => /sc\.cost/.test(column))).toEqual([]);
+  });
+
+  it('refuses a client principal even when commercial access permits the read', async () => {
+    currentUserType = 'client';
+    const { searchServiceCatalogForPicker } = await import('../src/actions/serviceActions');
+
+    const result = await searchServiceCatalogForPicker({});
+
+    expect(result).toMatchObject({ permissionError: 'Permission denied: commercial read' });
+    expect(result).not.toHaveProperty('items');
+    expect(currentState.selected).toEqual([]);
+    expect(hasPermission).not.toHaveBeenCalled();
   });
 
   it('returns cost and cost_currency for callers with service:update', async () => {

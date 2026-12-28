@@ -241,6 +241,29 @@ export default function TaskForm({
   };
   const [checklistItems, setChecklistItems] = useState<Omit<ITaskChecklistItem, 'tenant'>[]>(task?.checklist_items || []);
   const [isEditingChecklist, setIsEditingChecklist] = useState(false);
+  // The rows of the last checklist save, kept so a retry can tell which of its new rows were stored.
+  const sentChecklistRef = useRef<typeof checklistItems>([]);
+  /**
+   * A save can commit and still leave the form open. Give the rows it stored
+   * their stored ids, or the next save would delete and re-create those items.
+   */
+  const checklistForSave = async (savedTaskId: string | undefined) => {
+    let items = checklistItems;
+    const sentIds = new Set(sentChecklistRef.current.map(item => item.checklist_item_id));
+    const sentNew = sentChecklistRef.current.filter(item => item.checklist_item_id.startsWith('temp-'));
+    if (savedTaskId && sentNew.length > 0) {
+      const stored = await projectSource.tasks.checklist(savedTaskId);
+      if (isReturnedActionError(stored)) throw new Error(getErrorMessage(stored));
+      // A new row is stored with the order and name it was sent with, whatever the form shows by now.
+      const storedIds = new Map(sentNew.map(item => [item.checklist_item_id, stored.find(row =>
+        !sentIds.has(row.checklist_item_id) && row.order_number === item.order_number && row.item_name === item.item_name
+      )?.checklist_item_id]));
+      items = items.map(item => ({ ...item, checklist_item_id: storedIds.get(item.checklist_item_id) ?? item.checklist_item_id }));
+      setChecklistItems(items);
+    }
+    sentChecklistRef.current = items;
+    return items;
+  };
   const [assignedUser, setAssignedUser] = useState<string | null>(task?.assigned_to ?? prefillData?.assigned_to ?? null);
   const [assignedTeamId, setAssignedTeamId] = useState<string | null>(task?.assigned_team_id ?? null);
   const [teamAvatarUrl, setTeamAvatarUrl] = useState<string | null>(null);
@@ -798,6 +821,7 @@ export default function TaskForm({
           setSelectedStatusId(movedTask.project_status_mapping_id);
         }
 
+        const checklistToSave = await checklistForSave(movedTask.task_id);
         // Update task with all fields preserved
         const taskData: Partial<IProjectTask> = {
           task_name: taskName,
@@ -807,7 +831,7 @@ export default function TaskForm({
           estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
           start_date: startDate || null,
           due_date: dueDate || null,
-          checklist_items: checklistItems,
+          checklist_items: checklistToSave,
           phase_id: selectedPhaseId,
           project_status_mapping_id: movedTask.project_status_mapping_id, // Always use the mapping from moveTaskToPhase
           task_type_key: selectedTaskType
@@ -1116,6 +1140,7 @@ export default function TaskForm({
           }
         }
 
+        const checklistToSave = await checklistForSave(taskToUpdate.task_id);
         // Always update the task data (whether moved or not)
         const taskData: Partial<IProjectTask> = {
           task_name: taskName,
@@ -1126,7 +1151,7 @@ export default function TaskForm({
           start_date: startDate || null,
           due_date: dueDate || null,
           priority_id: selectedPriorityId,
-          checklist_items: checklistItems,
+          checklist_items: checklistToSave,
           project_status_mapping_id: statusChanged ? taskToUpdate.project_status_mapping_id : task.project_status_mapping_id,
           task_type_key: selectedTaskType,
           order_key: task.order_key, // Always preserve the original order_key
@@ -1174,10 +1199,11 @@ export default function TaskForm({
           service_id: selectedServiceId
         };
 
+        const checklistToSave = await checklistForSave(recoveredTask?.task_id);
         // Create the task first
         resultTask = recoveredTask
-          ? await updateTaskWithChecklist(recoveredTask.task_id, { ...taskData, wbs_code: recoveredTask.wbs_code, checklist_items: checklistItems }, ...descriptionUploads.saveArgs())
-          : await addTaskToPhase(phase.phase_id, taskData, checklistItems, ...descriptionUploads.saveArgs());
+          ? await updateTaskWithChecklist(recoveredTask.task_id, { ...taskData, wbs_code: recoveredTask.wbs_code, checklist_items: checklistToSave }, ...descriptionUploads.saveArgs())
+          : await addTaskToPhase(phase.phase_id, taskData, checklistToSave, ...descriptionUploads.saveArgs());
         if (isReturnedActionError(resultTask)) {
           toast.error(getErrorMessage(resultTask));
           return;

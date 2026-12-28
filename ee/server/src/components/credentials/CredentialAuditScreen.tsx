@@ -20,16 +20,23 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { StringDateRangePicker } from '@alga-psa/ui/components/DateRangePicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
-import { Activity, Eye, KeyRound, PencilLine, RefreshCw, SlidersHorizontal, Users } from 'lucide-react';
+import { Activity, Eye, PencilLine, RefreshCw, Users } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { getAllUsers } from '@alga-psa/user-composition/actions';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -83,13 +90,13 @@ interface AuditMetricProps {
 function AuditMetric({ label, value, icon, accentClassName, iconClassName }: AuditMetricProps) {
   return (
     <Card className={`overflow-hidden border-2 ${accentClassName}`}>
-      <CardContent className="!p-5">
-        <div className="flex items-center justify-between gap-3">
+      <CardContent className="!p-tile">
+        <div className="flex items-center justify-between gap-block">
           <div>
             <div className="text-3xl font-semibold tabular-nums tracking-tight text-[rgb(var(--color-text-900))]">
               {value}
             </div>
-            <div className="mt-1 text-sm font-medium text-[rgb(var(--color-text-600))]">
+            <div className="mt-label text-sm font-medium text-[rgb(var(--color-text-600))]">
               {label}
             </div>
           </div>
@@ -267,50 +274,23 @@ export function CredentialAuditScreen() {
   };
 
   return (
-    <div id="credentials-audit-screen" className="space-y-5">
-      {/*
-        The primary ramp INVERTS between modes: `primary-900` is the deepest
-        rung of every light pair but the lightest tint of every dark one — pure
-        white in high-contrast dark, where this banner's white lettering
-        disappeared entirely. Each mode names the rung that is actually deep in
-        that mode; `credentialAuditScreen.theme.test.ts` measures the pair.
-        Elevation comes from the theme-aware `card-elevated` the Card already
-        carries — a Tailwind `shadow-*` cannot follow the mode.
-      */}
-      <Card
-        id="credentials-audit-hero"
-        className="relative overflow-hidden border-0 bg-primary-900 dark:bg-primary-100"
-      >
-        <div className="pointer-events-none absolute -right-14 -top-24 h-64 w-64 rounded-full border-[40px] border-white/5" />
-        <CardContent className="!p-5 sm:!p-6">
-          <div className="relative flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-inset ring-white/20">
-                  <KeyRound className="h-6 w-6" />
-                </span>
-                {t('credentials.audit.pageTitle')}
-              </h1>
-              <p className="mt-3 text-base text-white/80">
-                {t('credentials.audit.subtitle', { defaultValue: 'See who viewed or changed passwords across your vault.' })}
-              </p>
-            </div>
-            <Button
-              id="credentials-audit-refresh"
-              variant="outline"
-              size="sm"
-              className="gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-              onClick={() => void refresh()}
-              disabled={isLoading}
-            >
-              <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-              {t('credentials.screen.refresh')}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+    <ListPage id="credentials-audit-screen">
+      <ListPageHeading
+        title={t('credentials.audit.pageTitle')}
+        actions={
+          <Button
+            id="credentials-audit-refresh"
+            variant="outline"
+            onClick={() => void refresh()}
+            disabled={isLoading}
+          >
+            <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+            {t('credentials.screen.refresh')}
+          </Button>
+        }
+      />
 
-      <div id="credentials-audit-summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div id="credentials-audit-summary" className="mb-block grid gap-block sm:grid-cols-2 xl:grid-cols-4">
         <AuditMetric
           label={t('credentials.audit.summary.activity', { defaultValue: 'Activity in view' })}
           value={summary.activity}
@@ -341,113 +321,100 @@ export function CredentialAuditScreen() {
         />
       </div>
 
-      <Card id="credentials-audit-filters">
-        <CardHeader className="!flex-row !items-center justify-between !space-y-0 border-b border-[rgb(var(--color-border-200))] p-5">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <SlidersHorizontal className="h-5 w-5 text-[rgb(var(--color-primary-600))]" />
-            <span>
-              {t('credentials.audit.filtersTitle', { defaultValue: 'Filters' })}
-            </span>
-          </CardTitle>
-          {activeFilters && (
-            <Button id="credentials-audit-clear-filters" variant="ghost" size="sm" onClick={clearFilters}>
-              {t('credentials.audit.clearFilters')}
-            </Button>
+      <ListCard id="credentials-audit-table">
+        <ListToolbarSurface id="credentials-audit-filters">
+          <div className="space-y-head">
+            <div>
+              <div className="mb-label text-sm font-semibold text-[rgb(var(--color-text-700))]">
+                {t('credentials.audit.filter.operation')}
+              </div>
+              <div id="credentials-audit-operation-filters" className="grid gap-toolbar sm:grid-cols-2 lg:grid-cols-4">
+                {CREDENTIAL_AUDIT_OPERATION_FILTERS.map((filter) => {
+                  const checked = filter.operations.every((operation) => operations.includes(operation));
+                  return (
+                    <Checkbox
+                      key={filter.id}
+                      id={`credentials-audit-operation-${filter.id}`}
+                      size="sm"
+                      checked={checked}
+                      onChange={() => toggleOperationFilter(filter.operations)}
+                      label={operationLabel(filter.id)}
+                      containerClassName={`min-h-control cursor-pointer rounded-lg border px-block [&_label]:text-sm ${
+                        checked
+                          ? 'border-[rgb(var(--color-primary-400))] bg-primary-50 dark:bg-primary-500/20'
+                          : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))]'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+            <div className="grid items-end gap-toolbar lg:grid-cols-[minmax(180px,1fr)_minmax(180px,1fr)_minmax(300px,2fr)]">
+              <div className="flex min-w-0 flex-col gap-label">
+                <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
+                  {t('credentials.audit.filter.actor')}
+                </span>
+                <UserPicker
+                  id="credentials-audit-actor-filter"
+                  users={users}
+                  value={actorUserId}
+                  onValueChange={setActorUserId}
+                  placeholder={t('credentials.audit.filter.allActors')}
+                  unassignedLabel={t('credentials.audit.filter.allActors')}
+                  labelStyle="none"
+                  buttonWidth="full"
+                  className="min-w-[180px]"
+                />
+              </div>
+              <div className="flex min-w-0 flex-col gap-label">
+                <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
+                  {t('credentials.audit.filter.client')}
+                </span>
+                <ClientPicker
+                  id="credentials-audit-client-filter"
+                  searchClients={searchClientsForPicker}
+                  selectedClientId={clientId}
+                  onSelect={setClientId}
+                  placeholder={t('credentials.audit.filter.allClients')}
+                />
+              </div>
+              <div className="flex min-w-0 flex-col gap-label">
+                <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
+                  {t('credentials.audit.filter.dateRange')}
+                </span>
+                <StringDateRangePicker
+                  id="credentials-audit-date-range"
+                  value={{ from, to }}
+                  onChange={(range) => {
+                    setFrom(range.from);
+                    setTo(range.to);
+                  }}
+                  fromPlaceholder={t('credentials.audit.filter.fromDate')}
+                  toPlaceholder={t('credentials.audit.filter.toDate')}
+                />
+              </div>
+              {activeFilters && (
+                <Button id="credentials-audit-clear-filters" variant="ghost" size="sm" className="justify-self-start" onClick={clearFilters}>
+                  {t('credentials.audit.clearFilters')}
+                </Button>
+              )}
+            </div>
+          </div>
+        </ListToolbarSurface>
+
+        <ListCardBody>
+          {loadError && (
+            <Alert id="credentials-audit-error" variant="destructive">
+              <AlertDescription>{t('credentials.audit.error')}</AlertDescription>
+            </Alert>
           )}
-        </CardHeader>
-        <CardContent className="!p-5 space-y-5">
-          <div>
-            <div className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-700))]">
-              {t('credentials.audit.filter.operation')}
-            </div>
-            <div id="credentials-audit-operation-filters" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              {CREDENTIAL_AUDIT_OPERATION_FILTERS.map((filter) => {
-                const checked = filter.operations.every((operation) => operations.includes(operation));
-                return (
-                  <Checkbox
-                    key={filter.id}
-                    id={`credentials-audit-operation-${filter.id}`}
-                    size="sm"
-                    checked={checked}
-                    onChange={() => toggleOperationFilter(filter.operations)}
-                    label={operationLabel(filter.id)}
-                    containerClassName={`min-h-10 cursor-pointer rounded-lg border px-3 py-2 [&_label]:text-sm ${
-                      checked
-                        ? 'border-[rgb(var(--color-primary-400))] bg-primary-50 dark:bg-primary-500/20'
-                        : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))]'
-                    }`}
-                  />
-                );
-              })}
-            </div>
-          </div>
-          <div className="grid items-end gap-4 lg:grid-cols-[minmax(180px,1fr)_minmax(180px,1fr)_minmax(300px,2fr)]">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-                {t('credentials.audit.filter.actor')}
-              </span>
-              <UserPicker
-                id="credentials-audit-actor-filter"
-                users={users}
-                value={actorUserId}
-                onValueChange={setActorUserId}
-                placeholder={t('credentials.audit.filter.allActors')}
-                unassignedLabel={t('credentials.audit.filter.allActors')}
-                labelStyle="none"
-                buttonWidth="full"
-                className="min-w-[180px]"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-                {t('credentials.audit.filter.client')}
-              </span>
-              <ClientPicker
-                id="credentials-audit-client-filter"
-                searchClients={searchClientsForPicker}
-                selectedClientId={clientId}
-                onSelect={setClientId}
-                placeholder={t('credentials.audit.filter.allClients')}
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-                {t('credentials.audit.filter.dateRange')}
-              </span>
-              <StringDateRangePicker
-                id="credentials-audit-date-range"
-                value={{ from, to }}
-                onChange={(range) => {
-                  setFrom(range.from);
-                  setTo(range.to);
-                }}
-                fromPlaceholder={t('credentials.audit.filter.fromDate')}
-                toPlaceholder={t('credentials.audit.filter.toDate')}
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
 
-      {loadError && (
-        <Alert id="credentials-audit-error" variant="destructive">
-          <AlertDescription>{t('credentials.audit.error')}</AlertDescription>
-        </Alert>
-      )}
-
-      <Card id="credentials-audit-table">
-        <CardHeader className="border-b border-[rgb(var(--color-border-200))] p-4">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            {t('credentials.audit.activityTitle', { defaultValue: 'Activity' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="!p-0">
           {isLoading && !events ? (
-            <p id="credentials-audit-loading" className="p-4 text-sm text-[rgb(var(--color-text-500))]">
+            <p id="credentials-audit-loading" className="text-sm text-[rgb(var(--color-text-500))]">
               {t('credentials.audit.loading')}
             </p>
           ) : events && events.length === 0 ? (
-            <p id="credentials-audit-empty" className="p-4 text-sm text-[rgb(var(--color-text-500))]">
+            <p id="credentials-audit-empty" className="text-sm text-[rgb(var(--color-text-500))]">
               {activeFilters ? t('credentials.audit.emptyFiltered') : t('credentials.audit.empty')}
             </p>
           ) : (
@@ -483,7 +450,7 @@ export function CredentialAuditScreen() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <div className="flex items-center gap-2.5">
+                          <div className="flex items-center gap-toolbar">
                             <UserAvatar
                               userId={event.actor.userId ?? event.auditId}
                               userName={actorName}
@@ -518,7 +485,7 @@ export function CredentialAuditScreen() {
             </div>
           )}
           {nextCursor !== null && (
-            <div className="flex justify-center border-t border-[rgb(var(--color-border-200))] p-4">
+            <div className="flex justify-center border-t border-[rgb(var(--color-border-200))] pt-block">
               <Button
                 id="credentials-audit-load-more"
                 variant="outline"
@@ -530,9 +497,9 @@ export function CredentialAuditScreen() {
               </Button>
             </div>
           )}
-        </CardContent>
-      </Card>
-    </div>
+        </ListCardBody>
+      </ListCard>
+    </ListPage>
   );
 }
 

@@ -1,6 +1,7 @@
 'use server'
 
-import { queryAuthorizedCatalog, type CatalogPicker } from '@alga-psa/authorization/catalogQuery';
+import { canReadCatalogCost, queryAuthorizedCatalog, type CatalogPicker } from '@alga-psa/authorization/catalogQuery';
+import { catalogCostPolicyForUser, resolveCatalogCostPolicy } from '@alga-psa/auth/lib/catalogCostPolicy';
 import { revalidatePath } from 'next/cache'
 import Service, { parseServiceReadRows, serviceSchema, splitServicePricesByEffectiveDate } from '../models/service';
 import type { IService, IServiceType, IServicePrice, DeletionValidationResult } from '@alga-psa/types';
@@ -22,14 +23,14 @@ import {
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { isMspPrincipalUserType } from '@alga-psa/types';
 import { normalizeGtin } from '@alga-psa/core';
-import { deleteEntityWithValidation } from '@alga-psa/core/server';
+import { getDeletionConfig, validateDeletion } from '@alga-psa/core/server';
+import { canAccessCatalogDeletionDependencies, deleteServiceWithValidation } from '@alga-psa/shared/billingClients';
 import { resolveCatalogTaxRateIdForCreate } from '@alga-psa/shared/billingClients/defaultTaxRate';
 import {
   InvalidDefaultTaxRateError,
   InvalidTaxRateSelectionError,
 } from '@alga-psa/shared/billingClients/defaultTaxRate';
-import { applySystemTaskPatch } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
-import { detachProductDocuments, findProductImages } from '@alga-psa/shared/lib/productDocuments';
+import { findProductImages } from '@alga-psa/shared/lib/productDocuments';
 import { resolveDocumentReadScope } from '@alga-psa/shared/lib/documentAuthorization';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import {
@@ -55,14 +56,6 @@ type ServiceCatalogSearchEventType =
   | 'SERVICE_CATALOG_DELETED';
 
 export type ServiceActionError = ActionMessageError | ActionPermissionError;
-
-function isServiceActionError(value: unknown): value is ServiceActionError {
-  return Boolean(
-    value &&
-      typeof value === 'object' &&
-      ('actionError' in value || 'permissionError' in value)
-  );
-}
 
 function serviceActionErrorFrom(error: unknown): ServiceActionError | null {
   if (error && typeof error === 'object') {
@@ -391,7 +384,7 @@ export const getServiceCatalogCostInfo = withAuth(async (
         } : {}),
       };
     }
-    return { canViewCost: Boolean(result?.items.some((row) => 'cost' in row)), items };
+    return { canViewCost: result !== null && await canReadCatalogCost(trx, tenant, user), items };
   });
 });
 
@@ -635,12 +628,13 @@ export const createService = withAuth(async (
     }
 
     try {
+        const costPolicy = await catalogCostPolicyForUser(user);
         console.log('[serviceActions] createService called with data:', serviceData);
         const { knex: db } = await createTenantKnex();
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             const service = await insertCatalogServiceInTransaction(trx, user.user_id, tenant, serviceData);
             safeRevalidate('/msp/billing'); // Revalidate the billing page
-            return service;
+            return costPolicy.project(service);
         });
     } catch (error) {
         console.error('[serviceActions] Error creating service:', error);
@@ -669,6 +663,7 @@ export const createServiceWithPricing = withAuth(async (
     }
 
     try {
+        const costPolicy = await catalogCostPolicyForUser(user);
         const { knex: db } = await createTenantKnex();
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             const created = await insertCatalogServiceInTransaction(trx, user.user_id, tenant, serviceData);
@@ -680,7 +675,7 @@ export const createServiceWithPricing = withAuth(async (
             }
             const complete = await Service.getById(trx, created.service_id);
             safeRevalidate('/msp/billing');
-            return (complete ?? created) as IService;
+            return costPolicy.project(complete ?? created);
         });
     } catch (error) {
         if (isServiceCatalogPricingError(error)) {
@@ -706,6 +701,7 @@ export const updateService = withAuth(async (
       return permissionError('Permission denied: Cannot update services/products', 'msp/service-catalog:errors.permissions.updateServices');
     }
 
+    const costPolicy = await resolveCatalogCostPolicy(user, async () => canUpdate);
     const { knex: db } = await createTenantKnex();
     try {
         return await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -728,7 +724,7 @@ export const updateService = withAuth(async (
                 changedFields: Object.keys(normalizedServiceData),
             });
 
-            return updatedService as IService;
+            return costPolicy.project(updatedService as IService);
         });
     } catch (error) {
         console.error(`Error updating service with id ${serviceId}:`, error);
@@ -749,22 +745,16 @@ export const deleteService = withAuth(async (
 
     try {
         const { knex } = await createTenantKnex();
-        const existing = await tenantDb(knex, tenant).table('service_catalog')
-            .where({ service_id: serviceId })
-            .select('item_kind')
-            .first();
-
-        // withTransaction owns the commit, so the events of the tasks that lose this service go out after it.
-        const result = await withTransaction(knex, (outer) => deleteEntityWithValidation('service', serviceId, outer, tenant, async (trx) => {
-            await Service.delete(trx, serviceId, _user.user_id);
+        if (!await canAccessCatalogDeletionDependencies(knex, tenant, _user)) {
+            return permissionError('Permission denied: Cannot delete services', 'msp/service-catalog:errors.permissions.deleteServices');
+        }
+        const { itemKind, ...result } = await deleteServiceWithValidation(knex, tenant, serviceId, _user.user_id);
+        if (result.deleted === true) {
             safeRevalidate('/msp/billing');
             safeRevalidate('/msp/settings/billing');
-        }));
-
-        if (result.deleted === true) {
             await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, serviceId, {
                 userId: _user.user_id,
-                itemKind: existing?.item_kind,
+                itemKind,
             });
         }
 
@@ -799,135 +789,28 @@ export interface ProductAssociationCheck {
  * Check if a product/service can be permanently deleted.
  * Returns information about any associations that would block deletion.
  */
-export const checkProductCanBeDeleted = withAuth(async (user, { tenant }, serviceId: string): Promise<ProductAssociationCheck | ServiceActionError> => {
+export const checkProductCanBeDeleted = withAuth(async (_user, { tenant }, serviceId: string): Promise<ProductAssociationCheck | ServiceActionError> => {
+    if (!await hasPermission(_user, 'service', 'delete')) {
+        return permissionError('Permission denied: Cannot delete services/products', 'msp/service-catalog:errors.permissions.deleteServicesProducts');
+    }
     const { knex: db } = await createTenantKnex();
+    if (!await canAccessCatalogDeletionDependencies(db, tenant, _user)) {
+        return permissionError('Permission denied: Cannot delete services/products', 'msp/service-catalog:errors.permissions.deleteServicesProducts');
+    }
 
     try {
-        return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const associations: ProductAssociationCheck['associations'] = [];
-
-            // Check invoice_items
-            const db = tenantDb(trx, tenant);
-
-            const invoiceItemsResult = await db.table('invoice_items')
-                .where({ service_id: serviceId })
-                .count('* as count')
-                .first();
-            const invoiceItemsCount = parseInt(String(invoiceItemsResult?.count ?? 0));
-            if (invoiceItemsCount > 0) {
-                associations.push({
-                    type: 'invoice_items',
-                    count: invoiceItemsCount,
-                    description: `Used in ${invoiceItemsCount} invoice line item(s)`
-                });
-            }
-
-            // Check time_entries
-            const timeEntriesResult = await db.table('time_entries')
-                .where({ service_id: serviceId })
-                .count('* as count')
-                .first();
-            const timeEntriesCount = parseInt(String(timeEntriesResult?.count ?? 0));
-            if (timeEntriesCount > 0) {
-                associations.push({
-                    type: 'time_entries',
-                    count: timeEntriesCount,
-                    description: `Associated with ${timeEntriesCount} time entr${timeEntriesCount === 1 ? 'y' : 'ies'}`
-                });
-            }
-
-            // Check ticket_materials
-            const ticketMaterialsResult = await db.table('ticket_materials')
-                .where({ service_id: serviceId })
-                .count('* as count')
-                .first();
-            const ticketMaterialsCount = parseInt(String(ticketMaterialsResult?.count ?? 0));
-            if (ticketMaterialsCount > 0) {
-                associations.push({
-                    type: 'ticket_materials',
-                    count: ticketMaterialsCount,
-                    description: `Used in ${ticketMaterialsCount} ticket material(s)`
-                });
-            }
-
-            // Check project_materials
-            const projectMaterialsResult = await db.table('project_materials')
-                .where({ service_id: serviceId })
-                .count('* as count')
-                .first();
-            const projectMaterialsCount = parseInt(String(projectMaterialsResult?.count ?? 0));
-            if (projectMaterialsCount > 0) {
-                associations.push({
-                    type: 'project_materials',
-                    count: projectMaterialsCount,
-                    description: `Used in ${projectMaterialsCount} project material(s)`
-                });
-            }
-
-            // Check contract_line_services
-            const contractLineServicesResult = await db.table('contract_line_services')
-                .where({ service_id: serviceId })
-                .count('* as count')
-                .first();
-            const contractLineServicesCount = parseInt(String(contractLineServicesResult?.count ?? 0));
-            if (contractLineServicesCount > 0) {
-                associations.push({
-                    type: 'contract_line_services',
-                    count: contractLineServicesCount,
-                    description: `Used in ${contractLineServicesCount} contract line(s)`
-                });
-            }
-
-            // Check contract_line_service_configuration
-            const contractLineServiceConfigResult = await db.table('contract_line_service_configuration')
-                .where({ service_id: serviceId })
-                .count('* as count')
-                .first();
-            const contractLineServiceConfigCount = parseInt(String(contractLineServiceConfigResult?.count ?? 0));
-            if (contractLineServiceConfigCount > 0) {
-                associations.push({
-                    type: 'contract_line_service_configuration',
-                    count: contractLineServiceConfigCount,
-                    description: `Configured in ${contractLineServiceConfigCount} contract line(s)`
-                });
-            }
-
-            // Check bucket_usage
-            const bucketUsageResult = await db.table('bucket_usage')
-                .where({ service_catalog_id: serviceId })
-                .count('* as count')
-                .first();
-            const bucketUsageCount = parseInt(String(bucketUsageResult?.count ?? 0));
-            if (bucketUsageCount > 0) {
-                associations.push({
-                    type: 'bucket_usage',
-                    count: bucketUsageCount,
-                    description: `Has ${bucketUsageCount} usage record(s)`
-                });
-            }
-
-            // Check inventory stock (levels / units / movements) — block deletion if any exist.
-            const stockLevelsCount = parseInt(String((await trx('stock_levels')
-                .where({ service_id: serviceId, tenant }).count('* as count').first())?.count ?? 0));
-            if (stockLevelsCount > 0) {
-                associations.push({ type: 'stock_levels', count: stockLevelsCount, description: `Has stock balances at ${stockLevelsCount} location(s)` });
-            }
-            const stockUnitsCount = parseInt(String((await trx('stock_units')
-                .where({ service_id: serviceId, tenant }).count('* as count').first())?.count ?? 0));
-            if (stockUnitsCount > 0) {
-                associations.push({ type: 'stock_units', count: stockUnitsCount, description: `Has ${stockUnitsCount} serialized unit(s)` });
-            }
-            const stockMovementsCount = parseInt(String((await trx('stock_movements')
-                .where({ service_id: serviceId, tenant }).count('* as count').first())?.count ?? 0));
-            if (stockMovementsCount > 0) {
-                associations.push({ type: 'stock_movements', count: stockMovementsCount, description: `Has ${stockMovementsCount} stock movement(s)` });
-            }
-
-            return {
-                canDelete: associations.length === 0,
-                associations
-            };
-        });
+        const config = getDeletionConfig('service')!;
+        const validation = await withTransaction(db, (trx) => validateDeletion(trx, config, serviceId, tenant));
+        return {
+            canDelete: validation.canDelete,
+            associations: validation.dependencies
+                .filter((dependency) => dependency.blocking !== false)
+                .map(({ type, count, label, description }) => ({
+                    type,
+                    count,
+                    description: description ?? `${count} ${label}`,
+                })),
+        };
     } catch (error) {
         const expected = serviceActionErrorFrom(error);
         if (expected) return expected;
@@ -953,75 +836,30 @@ export const deleteProductPermanently = withAuth(async (
     const { knex: db } = await createTenantKnex();
 
     try {
-        return await withTransaction(db, async (trx: Knex.Transaction): Promise<void | ActionMessageError> => {
-            await lockTenantBilling(trx, tenant);
-            // Re-check associations within the transaction to prevent race conditions
-            const check = await checkProductCanBeDeleted(serviceId);
-            if (isServiceActionError(check)) {
-                return check;
-            }
-            if (!check.canDelete) {
-                const reasons = check.associations.map(a => a.description).join(', ');
-                return actionError(`Cannot delete product: ${reasons}`, 'msp/service-catalog:errors.product.cannotDelete', { reasons });
-            }
+        if (!await canAccessCatalogDeletionDependencies(db, tenant, user)) {
+            return permissionError('Permission denied: Cannot delete services/products', 'msp/service-catalog:errors.permissions.deleteServicesProducts');
+        }
+        const result = await deleteServiceWithValidation(db, tenant, serviceId, user.user_id);
+        if (result.code === 'NOT_FOUND') {
+            return actionError('Product not found', 'msp/service-catalog:errors.product.notFound');
+        }
+        if (!result.deleted) {
+            const reasons = result.dependencies
+                .filter((dependency) => dependency.blocking !== false)
+                .map(({ count, label, description }) => description ?? `${count} ${label}`)
+                .join(', ');
+            return actionError(`Cannot delete product: ${reasons}`, 'msp/service-catalog:errors.product.cannotDelete', { reasons });
+        }
 
-            // Delete related records that are safe to remove (pricing, config records)
-            // These have CASCADE on delete but we do it explicitly for clarity
-            const db = tenantDb(trx, tenant);
-            await db.table('service_prices')
-                .where({ service_id: serviceId })
-                .del();
-
-            await tenantDb(trx, tenant).table('service_rate_tiers')
-                .where({ service_id: serviceId })
-                .del();
-
-            // Clear nullable references
-            await applySystemTaskPatch(trx, tenant, { userId: user.user_id }, { serviceId }, { service_id: null });
-
-            await db.table('project_template_tasks')
-                .where({ service_id: serviceId })
-                .update({ service_id: null });
-
-            await db.table('project_phases')
-                .where({ service_id: serviceId })
-                .update({ service_id: null });
-
-            await db.table('projects')
-                .where({ service_id: serviceId })
-                .update({ service_id: null });
-
-            await db.table('invoice_charge_details')
-                .where({ service_id: serviceId })
-                .update({ service_id: null });
-
-            // Delete the product
-            const deletedCount = await db.table('service_catalog')
-                .where({ service_id: serviceId })
-                .del();
-
-            if (deletedCount === 0) {
-                return actionError('Product not found', 'msp/service-catalog:errors.product.notFound');
-            }
-            await detachProductDocuments(trx, tenant, serviceId);
-
-            await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, serviceId, {
-                userId: user.user_id,
-            });
-
-            safeRevalidate('/msp/billing');
-            safeRevalidate('/msp/settings/billing');
+        await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, serviceId, {
+            userId: user.user_id,
         });
+        safeRevalidate('/msp/billing');
+        safeRevalidate('/msp/settings/billing');
     } catch (error) {
         console.error(`Error permanently deleting product ${serviceId}:`, error);
         const expected = serviceActionErrorFrom(error);
         if (expected) return expected;
-        if (error instanceof Error && (
-            error.message.startsWith('Cannot delete product:') ||
-            error.message === 'Product not found'
-        )) {
-            return actionError(error.message);
-        }
         throw error;
     }
 });
@@ -1434,6 +1272,7 @@ export const updateServicePricing = withAuth(async (
     return permissionError('Permission denied: Cannot update services/products', 'msp/service-catalog:errors.permissions.updateServices');
   }
 
+  const costPolicy = await resolveCatalogCostPolicy(user, async () => canUpdate);
   const { knex: db } = await createTenantKnex();
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -1480,7 +1319,7 @@ export const updateServicePricing = withAuth(async (
       safeRevalidate('/msp/billing');
       safeRevalidate('/msp/settings/billing');
 
-      return { service: updatedService as IService, prices: updatedPrices };
+      return { service: costPolicy.project(updatedService as IService), prices: updatedPrices };
     });
   } catch (error) {
     if (isServiceCatalogPricingError(error)) {

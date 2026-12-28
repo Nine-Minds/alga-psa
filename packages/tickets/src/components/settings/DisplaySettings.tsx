@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import { SettingsPart, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { toast } from 'react-hot-toast';
 import {
@@ -139,35 +139,30 @@ const DisplaySettings = (): React.JSX.Element => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-        <h3 className="text-sm font-semibold text-[rgb(var(--color-text-800))] mb-2">
-          {t('settings.display.defaultReplyInternalTitle', 'Default reply visibility')}
-        </h3>
-        <p className="text-sm text-[rgb(var(--color-text-700))] mb-4">
-          {t(
-            'settings.display.defaultReplyInternalDescription',
-            'Start new ticket replies as internal for all team members. Users can still switch a reply to Client. Client portal replies and replies within existing threads are unchanged.'
-          )}
-        </p>
-        <Switch
+    <SettingsSections>
+      <SettingsSection
+        title={t('settings.display.defaultReplyInternalTitle', 'Default reply visibility')}
+        description={t(
+          'settings.display.defaultReplyInternalDescription',
+          'Start new ticket replies as internal for all team members. Users can still switch a reply to Client. Client portal replies and replies within existing threads are unchanged.'
+        )}
+      >
+        <SettingsSwitchField
           id="default-ticket-reply-internal-toggle"
           checked={defaultReplyInternal}
           onCheckedChange={setDefaultReplyInternal}
           label={t('settings.display.defaultReplyInternalLabel', 'Default ticket replies to internal')}
         />
-      </div>
-      <div className="bg-white p-6 rounded-lg shadow-sm">
-        <h3 className="text-lg font-semibold text-gray-800 mb-2">
-          {t('settings.display.responseStateTrackingTitle', 'Response state tracking')}
-        </h3>
-        <p className="text-sm text-gray-600 mb-4">
-          {t(
-            'settings.display.responseStateTrackingDescription',
-            'When enabled, tickets automatically track who needs to respond next (awaiting client or awaiting internal response). Disabling this hides response state badges, filters, and related SLA pause options.'
-          )}
-        </p>
-        <Switch
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('settings.display.responseStateTrackingTitle', 'Response state tracking')}
+        description={t(
+          'settings.display.responseStateTrackingDescription',
+          'When enabled, tickets automatically track who needs to respond next (awaiting client or awaiting internal response). Disabling this hides response state badges, filters, and related SLA pause options.'
+        )}
+      >
+        <SettingsSwitchField
           id="response-state-tracking-toggle"
           checked={responseStateTrackingEnabled}
           onCheckedChange={(v) => setResponseStateTrackingEnabled(Boolean(v))}
@@ -175,19 +170,15 @@ const DisplaySettings = (): React.JSX.Element => {
             ? t('settings.display.responseStateTrackingEnabled', 'Response state tracking enabled')
             : t('settings.display.responseStateTrackingDisabled', 'Response state tracking disabled')}
         />
-      </div>
+      </SettingsSection>
 
-      <div className="bg-white p-6 rounded-lg shadow-sm">
-      <h3 className="text-lg font-semibold text-gray-800 mb-2">
-        {t('settings.display.preferencesTitle', 'Ticket display preferences')}
-      </h3>
-      <p className="text-sm text-gray-600 mb-4">
-        {t(
+      <SettingsSection
+        title={t('settings.display.preferencesTitle', 'Ticket display preferences')}
+        description={t(
           'settings.display.preferencesDescription',
           'Configure how your ticketing dashboard displays columns and timestamps for your team.'
         )}
-      </p>
-      <div className="flex flex-col gap-3">
+      >
         <Checkbox
           id="show-weekday"
           label={t('settings.display.showWeekday', 'Show weekday in timestamps')}
@@ -195,44 +186,37 @@ const DisplaySettings = (): React.JSX.Element => {
           onChange={(e) => setShowWeekday((e.target as HTMLInputElement).checked)}
         />
         {countryMissing && (
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-muted-foreground">
             {t(
               'settings.display.countryDrivesFormat',
               'Date and time format follows your company country. Set it under Settings \u2192 General.'
             )}
           </p>
         )}
-      </div>
 
-      <div className="mt-6">
-        <h4 className="text-md font-semibold text-gray-800 mb-2">
-          {t('settings.display.columnsTitle', 'Ticket list columns')}
-        </h4>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
-          {columnOptions.map(({ key, label }) => (
-            <div key={key}>
+        <SettingsPart title={t('settings.display.columnsTitle', 'Ticket list columns')}>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {columnOptions.map(({ key, label }) => (
               <Checkbox
+                key={key}
                 id={`column-${key}`}
                 label={label}
                 checked={!!columnVisibility[key]}
                 onChange={(e) => setColumnVisibility(v => ({ ...v, [key]: (e.target as HTMLInputElement).checked }))}
               />
-            </div>
-          ))}
-        </div>
-        {/* Tags visibility (tags always render inline under the title) */}
-        <div className="mt-4 space-y-2">
-          <div>
-            <Checkbox
-              id="column-tags"
-              label={t('settings.display.showTags', 'Show tags')}
-              checked={!!columnVisibility['tags']}
-              onChange={(e) => setColumnVisibility(v => ({ ...v, tags: (e.target as HTMLInputElement).checked }))}
-            />
+            ))}
           </div>
-        </div>
-      </div>
+          {/* Tags visibility (tags always render inline under the title) */}
+          <Checkbox
+            id="column-tags"
+            label={t('settings.display.showTags', 'Show tags')}
+            checked={!!columnVisibility['tags']}
+            onChange={(e) => setColumnVisibility(v => ({ ...v, tags: (e.target as HTMLInputElement).checked }))}
+          />
+        </SettingsPart>
+      </SettingsSection>
 
+      {/* One Save for the three groups above. */}
       <FormActions
         id="display-settings"
         saveId="save-display-settings"
@@ -240,10 +224,9 @@ const DisplaySettings = (): React.JSX.Element => {
         isSaving={isSavingDisplay}
         saveDisabled={!hasUnsavedChanges()}
         onSave={handleSaveDisplaySettings}
-        className="justify-start mt-6"
+        className="justify-start"
       />
-      </div>
-    </div>
+    </SettingsSections>
   );
 };
 

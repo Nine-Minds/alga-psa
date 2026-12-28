@@ -142,6 +142,7 @@
     "printOptions": "Druckoptionen",
     "resetPrintOptions": "Druckoptionen zurücksetzen",
     "share": "Teilen",
+    "moreActions": "Weitere Aktionen",
     "done": "Fertig",
     "continue": "Weiter",
     "printSelected": "Ausgewählte drucken ({{count}})",
@@ -1791,7 +1792,7 @@
       "returnLink": "Zu AlgaPSA zurückkehren"
     },
     "descriptions": {
-      "emailLogs": "Überprüfen Sie ausgehende E-Mail-Aktivitäten und beheben Sie Probleme bei der Zustellung von Benachrichtigungen."
+      "accountManagement": "Verwalten Sie Ihren Tarif, Ihre Lizenzen, Add-ons und Zahlungsdaten."
     }
   },
   "feedback": {
@@ -2672,7 +2673,10 @@
     "workflow": "Zurück zum Workflow",
     "workflowEvents": "Zurück zu den Ereignissen",
     "deadLetter": "Zurück zur Dead-Letter-Liste",
-    "tasks": "Zurück zu den Aufgaben"
+    "tasks": "Zurück zu den Aufgaben",
+    "accountingIntegrations": "Zurück zu den Buchhaltungsintegrationen",
+    "telephonyProviders": "Zurück zu den Telefonieanbietern",
+    "integrationProviders": "Zurück zu Google und Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Kategorie einschließen",

@@ -414,6 +414,7 @@
     "emptyBroadenQuery": "Versuchen Sie es mit einem allgemeineren Suchbegriff.",
     "emptyRemoveFilter": "Versuchen Sie, den Typfilter zu entfernen.",
     "error": "Die Suche ist fehlgeschlagen. Versuchen Sie es erneut.",
+    "unnamedRequest": "Unbenannte Anfrage",
     "filters": {
       "all": "Alle",
       "client": "Kunden",

@@ -7,7 +7,6 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
-import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useRangeSelection } from '@alga-psa/ui/hooks';
@@ -45,6 +44,14 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 
 // Bulk archive/restore composes the single-item action, so the selection is
 // issued in small batches instead of one request per row all at once.
@@ -736,115 +743,107 @@ const ProductsManager: React.FC = () => {
   };
 
   return (
-    <>
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold">
-              {t('products.title', { defaultValue: 'Products' })}
-            </h3>
-            <div className="flex items-center gap-2">
-              <Button id="products-add-button" onClick={() => setIsCreateOpen(true)}>
-                {t('products.actions.add', { defaultValue: 'Add product' })}
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {error && <div className="text-red-500 mb-4">{error}</div>}
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-2 items-center">
-              <SearchInput
-                id="products-search"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                onClear={() => {
-                  setSearchInput('');
-                  setSearch('');
-                  setPage(1);
-                }}
-                loading={isLoading}
-                placeholder={t('products.filters.searchPlaceholder', {
-                  defaultValue: 'Search by name, SKU, description...'
-                })}
-                className="w-[280px]"
-              />
-              <CustomSelect
-                options={[
-                  { value: 'all', label: t('products.filters.allStatuses', { defaultValue: 'All statuses' }) },
-                  { value: 'active', label: t('products.filters.active', { defaultValue: 'Active' }) },
-                  { value: 'inactive', label: t('products.filters.inactive', { defaultValue: 'Inactive' }) }
-                ]}
-                value={activeFilter}
-                onValueChange={(v) => setActiveFilter(v as any)}
-                className="w-[160px]"
-              />
-              <CustomSelect
-                options={[
-                  { value: 'all', label: t('products.filters.allCategories', { defaultValue: 'All categories' }) },
-                  ...categories
-                    .filter((c) => Boolean(c.category_id))
-                    .map((c) => ({ value: c.category_id as string, label: c.category_name }))
-                ]}
-                value={selectedCategoryId}
-                onValueChange={(v) => setSelectedCategoryId(v)}
-                className="w-[220px]"
-                placeholder={
-                  isLoadingCategories
-                    ? t('products.filters.loading', { defaultValue: 'Loading...' })
-                    : t('products.filters.allCategories', { defaultValue: 'All categories' })
-                }
-                disabled={isLoadingCategories}
-              />
-              <CustomSelect
-                options={[
-                  { value: 'all', label: t('products.filters.allTypes', { defaultValue: 'All types' }) },
-                  ...productServiceTypes.map((t) => ({ value: t.id, label: t.name }))
-                ]}
-                value={selectedServiceType}
-                onValueChange={(v) => setSelectedServiceType(v)}
-                className="w-[220px]"
-                placeholder={t('products.filters.allTypes', { defaultValue: 'All types' })}
-              />
-            </div>
-
-            {isLoading ? (
-              <LoadingIndicator
-                layout="stacked"
-                className="py-10 text-muted-foreground"
-                spinnerProps={{ size: 'md' }}
-                text={t('products.loading', { defaultValue: 'Loading products' })}
-              />
-            ) : (
-              <DataTable
-                id="products-manager-table"
-                data={memoizedProducts}
-                columns={columns}
-                pagination={true}
-                currentPage={page}
-                pageSize={pageSize}
-                totalItems={totalCount}
-                onPageChange={setPage}
-                onItemsPerPageChange={(n) => {
-                  setPageSize(n);
-                  setPage(1);
-                }}
-                manualSorting={true}
-                sortBy={sortBy}
-                sortDirection={sortDirection}
-                onSortChange={handleSortChange}
-                rowClassName={(record) =>
-                  record.service_id && selectedProductIds.has(record.service_id)
-                    ? 'bg-table-selected'
-                    : ''
-                }
-                onRowClick={(record) => openEdit(record)}
-                key={`products-table-${page}`}
-              />
-            )}
-          </div>
-        </CardContent>
-      </Card>
+    <ListPage edge="shell">
+      <PageHeaderActions>
+        <Button id="products-add-button" onClick={() => setIsCreateOpen(true)}>
+          {t('products.actions.add', { defaultValue: 'Add product' })}
+        </Button>
+      </PageHeaderActions>
+      {error && <div className="text-red-500 mb-block">{error}</div>}
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
+            <SearchInput
+              id="products-search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              onClear={() => {
+                setSearchInput('');
+                setSearch('');
+                setPage(1);
+              }}
+              loading={isLoading}
+              placeholder={t('products.filters.searchPlaceholder', {
+                defaultValue: 'Search by name, SKU, description...'
+              })}
+              className="w-[280px]"
+            />
+            <CustomSelect
+              options={[
+                { value: 'all', label: t('products.filters.allStatuses', { defaultValue: 'All statuses' }) },
+                { value: 'active', label: t('products.filters.active', { defaultValue: 'Active' }) },
+                { value: 'inactive', label: t('products.filters.inactive', { defaultValue: 'Inactive' }) }
+              ]}
+              value={activeFilter}
+              onValueChange={(v) => setActiveFilter(v as any)}
+              className="w-[160px]"
+            />
+            <CustomSelect
+              options={[
+                { value: 'all', label: t('products.filters.allCategories', { defaultValue: 'All categories' }) },
+                ...categories
+                  .filter((c) => Boolean(c.category_id))
+                  .map((c) => ({ value: c.category_id as string, label: c.category_name }))
+              ]}
+              value={selectedCategoryId}
+              onValueChange={(v) => setSelectedCategoryId(v)}
+              className="w-[220px]"
+              placeholder={
+                isLoadingCategories
+                  ? t('products.filters.loading', { defaultValue: 'Loading...' })
+                  : t('products.filters.allCategories', { defaultValue: 'All categories' })
+              }
+              disabled={isLoadingCategories}
+            />
+            <CustomSelect
+              options={[
+                { value: 'all', label: t('products.filters.allTypes', { defaultValue: 'All types' }) },
+                ...productServiceTypes.map((t) => ({ value: t.id, label: t.name }))
+              ]}
+              value={selectedServiceType}
+              onValueChange={(v) => setSelectedServiceType(v)}
+              className="w-[220px]"
+              placeholder={t('products.filters.allTypes', { defaultValue: 'All types' })}
+            />
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          {isLoading ? (
+            <LoadingIndicator
+              layout="stacked"
+              className="text-muted-foreground"
+              spinnerProps={{ size: 'md' }}
+              text={t('products.loading', { defaultValue: 'Loading products' })}
+            />
+          ) : (
+            <DataTable
+              id="products-manager-table"
+              data={memoizedProducts}
+              columns={columns}
+              pagination={true}
+              currentPage={page}
+              pageSize={pageSize}
+              totalItems={totalCount}
+              onPageChange={setPage}
+              onItemsPerPageChange={(n) => {
+                setPageSize(n);
+                setPage(1);
+              }}
+              manualSorting={true}
+              sortBy={sortBy}
+              sortDirection={sortDirection}
+              onSortChange={handleSortChange}
+              rowClassName={(record) =>
+                record.service_id && selectedProductIds.has(record.service_id)
+                  ? 'bg-table-selected'
+                  : ''
+              }
+              onRowClick={(record) => openEdit(record)}
+              key={`products-table-${page}`}
+            />
+          )}
+        </ListCardBody>
+      </ListCard>
 
       <BulkActionBar
         idPrefix="products-bulk-action-bar"
@@ -999,7 +998,7 @@ const ProductsManager: React.FC = () => {
           )
         }
       />
-    </>
+    </ListPage>
   );
 };
 

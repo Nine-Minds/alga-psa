@@ -10,6 +10,7 @@ import { registeredObjectTypes } from './index';
 import {
   resolveSearchAclPrincipal,
   prepareSearchVisibility,
+  prepareSearchServiceRequests,
   verifyResultVisibility,
   SEARCH_TYPE_RESOURCE,
   type ClientAccess,
@@ -169,10 +170,15 @@ export async function resolveSearchPrincipal(
   knex: Knex,
   tenant: string,
   user: IUserWithRoles,
+  requestedTypes: readonly SearchObjectType[] = [],
 ): Promise<SearchAclPrincipal> {
   const requestCache = new RequestLocalAuthorizationCache();
   const clientAccess = await resolveClientAccess(knex, tenant, user, requestCache);
-  return resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
+  const principal = await resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
+  if (requestedTypes.includes('service_request_submission')) {
+    await prepareSearchServiceRequests(knex, principal, user, requestCache);
+  }
+  return principal;
 }
 
 export function toSearchResultRow(
@@ -191,6 +197,9 @@ export function toSearchResultRow(
   };
 }
 
+/** The reader's translation for a title a field policy hides; asked for only when a page holds one. */
+export type HiddenTitleLabel = () => Promise<string>;
+
 /**
  * Core full-text search over `app_search_index`, shared by the in-app server
  * action (`searchAppAction`) and the public REST endpoint (`GET /api/v1/search`).
@@ -207,8 +216,9 @@ export async function runAppSearch(
   user: IUserWithRoles,
   input: SearchAppInput,
   searchIndex?: SearchQueryOptions['searchIndex'],
+  hiddenTitle?: HiddenTitleLabel,
 ): Promise<SearchAppResult> {
-  return runSearch(knex, tenant, user, input, { searchIndex, includeSnippets: true });
+  return runSearch(knex, tenant, user, input, { searchIndex, includeSnippets: true }, hiddenTitle);
 }
 
 /** Typeahead shares admission/counts/cursors and omits snippet work in SQL. */
@@ -218,8 +228,9 @@ export async function runAppTypeahead(
   user: IUserWithRoles,
   input: Pick<SearchAppInput, 'query' | 'types' | 'cursor'>,
   searchIndex?: SearchQueryOptions['searchIndex'],
+  hiddenTitle?: HiddenTitleLabel,
 ): Promise<SearchAppResult> {
-  return runSearch(knex, tenant, user, { ...input, limit: 5 }, { searchIndex, includeSnippets: false });
+  return runSearch(knex, tenant, user, { ...input, limit: 5 }, { searchIndex, includeSnippets: false }, hiddenTitle);
 }
 
 async function runSearch(
@@ -228,6 +239,7 @@ async function runSearch(
   user: IUserWithRoles,
   input: SearchAppInput,
   projection: Pick<SearchQueryOptions, 'searchIndex' | 'includeSnippets'>,
+  hiddenTitle?: HiddenTitleLabel,
 ): Promise<SearchAppResult> {
   const limit = normalizeLimit(input.limit);
   const requestedTypes = resolveAllowedTypes(input.types);
@@ -284,7 +296,11 @@ async function runSearch(
     ).slice(0, limit + 1);
   }
   const visibleHits = hits;
-  const pageHits = visibleHits.slice(0, limit);
+  let pageHits = visibleHits.slice(0, limit);
+  if (hiddenTitle && pageHits.some(hit => hit.titleHidden)) {
+    const title = await hiddenTitle();
+    pageHits = pageHits.map(hit => hit.titleHidden ? { ...hit, title } : hit);
+  }
   const groups = emptyGroups();
   for (const [type, count] of Object.entries(typeCounts) as Array<[SearchObjectType, number]>) {
     groups[type] = count;

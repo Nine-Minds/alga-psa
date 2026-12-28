@@ -694,11 +694,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "⟦Ẇȯřķƒŀȯẇ ƈȯƞŧřȯŀ ƥȧƞḗŀ⟧",
-      "controlPanelDescription": "⟦Ḿȧƞȧɠḗ şƈħḗḓŭŀḗş, řŭƞş, ḗṽḗƞŧş, ȧƞḓ ŧħḗ ḗṽḗƞŧ ƈȧŧȧŀȯɠ.⟧",
       "designerTitle": "⟦Ẇȯřķƒŀȯẇ ḓḗşīɠƞḗř⟧",
       "designerDescription": "⟦Ɓŭīŀḓ ȧƞḓ ḿȧīƞŧȧīƞ ẇȯřķƒŀȯẇ ȧŭŧȯḿȧŧīȯƞş.⟧",
-      "editorTitle": "⟦Ẇȯřķƒŀȯẇ ḗḓīŧȯř⟧",
-      "editorDescription": "⟦Ƈħȯȯşḗ ȧ ẇȯřķƒŀȯẇ ŧȯ ḗḓīŧ ȯř ƈřḗȧŧḗ ȧ ƞḗẇ ẇȯřķƒŀȯẇ.⟧"
+      "editorTitle": "⟦Ẇȯřķƒŀȯẇ ḗḓīŧȯř⟧"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +707,14 @@
         "deadLetter": "⟦Ḓḗȧḓ ŀḗŧŧḗř⟧"
       },
       "quota": {
-        "consumedLabel": "⟦Ƈȯƞşŭḿḗḓ⟧",
         "consumedUnit": "⟦ƈȯƞşŭḿḗḓ⟧",
         "loading": "⟦Ŀȯȧḓīƞɠ...⟧",
         "planLimit": "⟦{{limit}} ŀīḿīŧ⟧",
-        "remainingLabel": "⟦Řḗḿȧīƞīƞɠ⟧",
         "remainingUnit": "⟦řḗḿȧīƞīƞɠ⟧",
         "resetsOn": "⟦Řḗşḗŧş {{date}}⟧",
         "title": "⟦Ẇȯřķƒŀȯẇ ȧƈŧīȯƞş⟧",
         "unavailable": "⟦Ŭƞȧṽȧīŀȧƀŀḗ⟧",
         "unlimitedPlan": "⟦Ŭƞŀīḿīŧḗḓ ƥŀȧƞ⟧",
-        "unlimitedRemaining": "⟦Ŭƞŀīḿīŧḗḓ⟧",
         "unlimited": "⟦Ŭƞŀīḿīŧḗḓ⟧"
       }
     },
@@ -1638,6 +1633,9 @@
     "dependencyHints": {
       "contact": {
         "client_id": "⟦Ƈħȯȯşḗ ȧ ƒīẋḗḓ ƈŀīḗƞŧ ƒīřşŧ ŧȯ ŀȯȧḓ ƈȯƞŧȧƈŧ ȯƥŧīȯƞş.⟧"
+      },
+      "contact-group": {
+        "client_id": "⟦Ƈħȯȯşḗ ȧ ƒīẋḗḓ ƈŀīḗƞŧ ƒīřşŧ ŧȯ ŀȯȧḓ ƈȯƞŧȧƈŧ ɠřȯŭƥ ȯƥŧīȯƞş.⟧"
       },
       "client-location": {
         "client_id": "⟦Ƈħȯȯşḗ ȧ ƒīẋḗḓ ƈŀīḗƞŧ ƒīřşŧ ŧȯ ŀȯȧḓ ŀȯƈȧŧīȯƞ ȯƥŧīȯƞş.⟧"
@@ -3173,9 +3171,7 @@
       "entityName": "⟦şƈħḗḓŭŀḗ⟧"
     },
     "heading": {
-      "reflectionLabel": "⟦Ẇȯřķƒŀȯẇ şƈħḗḓŭŀḗş⟧",
-      "title": "⟦Şƈħḗḓŭŀḗş⟧",
-      "description": "⟦Ḿȧƞȧɠḗ řḗŭşȧƀŀḗ ẇȯřķƒŀȯẇ şƈħḗḓŭŀḗş ȧƞḓ ŧħḗīř şȧṽḗḓ ƥȧẏŀȯȧḓş.⟧"
+      "reflectionLabel": "⟦Ẇȯřķƒŀȯẇ şƈħḗḓŭŀḗş⟧"
     },
     "actions": {
       "new": "⟦Ƞḗẇ şƈħḗḓŭŀḗ⟧",

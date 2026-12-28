@@ -16,7 +16,7 @@ import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import { isValidAlgaPayHostedUrl } from './publishPolicy';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import { createKnexAlgaPaySyncTx } from './syncStore';
-import { isAlgaPayConnectionUsable } from './types';
+import { ALGAPAY_PROVIDER, isAlgaPayConnectionUsable } from './types';
 
 const OPERATION_PAYMENT_REQUEST_PUBLISH = 'payment_request.publish';
 
@@ -36,6 +36,13 @@ const OPERATION_PAYMENT_REQUEST_PUBLISH = 'payment_request.publish';
  *    mutations, while real outside settlements are ALWAYS accepted immediately, flagged on
  *    mismatch, and required to reconcile before authority renewal.
  *  - Shared CE + EE code with ZERO `ee/` imports.
+ *
+ * AlgaPay dependency (S12): AlgaPay v1 has no checkout-cancellation endpoint;
+ * withdrawing a payment request does not cancel an already-open hosted checkout
+ * and returns 409 `active_collection_attempt` while a checkout is active. PSA
+ * therefore invalidates stale hosted links locally on every pending balance
+ * change. AlgaPay must cancel obsolete checkout sessions or reject their
+ * authorization against the current request revision and collection authority.
  */
 
 export const ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND = 'payment_request.amend';
@@ -48,6 +55,7 @@ const MAX_STORED_DISCREPANCIES = 100;
 
 export type AlgaPayInvoiceMutationKind =
   | 'credit_apply'
+  | 'credit_reversal'
   | 'outside_payment'
   | 'payment_reversal'
   | 'refund'
@@ -110,6 +118,8 @@ export interface AlgaPayDelegationMutationGuardInput {
   creditApplied?: number;
   /** Post-mutation (or current) net paid amount in integer minor units. */
   totalPaid?: number;
+  /** Verified balance before applying the proposed credit, under the invoice lock. */
+  currentBalanceDue?: number;
   /** Target status for `status_change` mutations (e.g. 'cancelled', 'paid', 'overdue', 'draft'). */
   targetStatus?: string | null;
   /** Non-PII metadata for real outside settlements (`outside_payment`). */
@@ -118,6 +128,8 @@ export interface AlgaPayDelegationMutationGuardInput {
     method?: string | null;
     amountMinor: number;
   };
+  /** A Stripe refund already occurred and must be posted, even during a reservation. */
+  providerConfirmedRefund?: boolean;
   /** Optional updated ISO calendar due date (`YYYY-MM-DD`) for compatible due-date amendments. */
   dueDate?: string | null;
   /** True when a finalized header edit changes incompatible structural terms (profile/method/currency). */
@@ -200,6 +212,20 @@ export function parseMinorAmount(value: string | number | null | undefined): num
   if (value === null || value === undefined) return null;
   const num = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(num) ? Math.round(num) : null;
+}
+
+/** Read the posted AlgaPay portion of the ledger while holding the invoice lock. */
+export async function readPostedAlgaPayAmount(
+  trx: Knex.Transaction,
+  tenant: string,
+  invoiceId: string,
+): Promise<number> {
+  const payments = await tenantDb(trx, tenant)
+    .table('invoice_payments')
+    .where({ invoice_id: invoiceId, payment_method: ALGAPAY_PROVIDER })
+    .sum('amount as total')
+    .first();
+  return Number(payments?.total ?? 0);
 }
 
 export function normalizeCoordinationState(
@@ -416,7 +442,11 @@ export function buildDelegationPatchFromRemoteRequest(
   let nextReconciliationRequired = Boolean(prevCoord.reconciliation_required);
 
   if (remote.state === 'withdrawn') {
-    if (nextPendingAction === 'withdraw_pending' || options.clearWithdrawPending || prevPending === 0) {
+    if (prevPending !== null && prevPending > 0 && nextPendingAction !== 'withdraw_pending') {
+      nextReconciliationRequired = true;
+      nextPendingAction = 'reconciliation_required';
+      nextBlockedReason = 'withdrawn_with_local_balance';
+    } else if (nextPendingAction === 'withdraw_pending' || options.clearWithdrawPending || prevPending === 0) {
       nextPendingAmount = null;
       if (!unresolvedMismatch && !nextReconciliationRequired) {
         nextPendingAction = null;
@@ -436,6 +466,9 @@ export function buildDelegationPatchFromRemoteRequest(
       nextBlockedReason = options.blockedReasonOverride ?? 'remote_already_settled';
     } else if (prevPending === 0) {
       nextPendingAmount = null;
+      if (nextPendingAction === 'amend_pending' && !unresolvedMismatch && !nextReconciliationRequired) {
+        nextPendingAction = null;
+      }
     }
   } else {
     // open, partially_paid, collection_pending, expired
@@ -478,7 +511,22 @@ export function buildDelegationPatchFromRemoteRequest(
     last_reconciled_at: nowIso,
   };
 
-  const safeHostedUrl = isValidAlgaPayHostedUrl(remote.hosted_url) ? remote.hosted_url : undefined;
+  const hasPendingBalanceDrift =
+    nextPendingAmount !== null &&
+    (remoteEffective === null || nextPendingAmount !== remoteEffective);
+  const blocksHostedCheckout =
+    hasPendingBalanceDrift ||
+    nextPendingAction === 'amend_pending' ||
+    nextPendingAction === 'withdraw_pending' ||
+    nextPendingAction === 'reconciliation_required' ||
+    nextPendingAction === 'authority_update_pending' ||
+    nextReconciliationRequired ||
+    remote.state === 'paid' ||
+    remote.state === 'withdrawn';
+  const safeHostedUrl =
+    !blocksHostedCheckout && isValidAlgaPayHostedUrl(remote.hosted_url)
+      ? remote.hosted_url
+      : undefined;
 
   return {
     remote_request_id: remote.request_id,
@@ -523,7 +571,11 @@ export function buildDelegationPatchFromLifecycleEvent(
   let nextReconciliationRequired = Boolean(prevCoord.reconciliation_required);
 
   if (payload.state === 'withdrawn') {
-    if (nextPendingAction === 'withdraw_pending' || prevPending === 0) {
+    if (prevPending !== null && prevPending > 0 && nextPendingAction !== 'withdraw_pending') {
+      nextReconciliationRequired = true;
+      nextPendingAction = 'reconciliation_required';
+      nextBlockedReason = 'withdrawn_with_local_balance';
+    } else if (nextPendingAction === 'withdraw_pending' || prevPending === 0) {
       nextPendingAmount = null;
       if (!unresolvedMismatch && !nextReconciliationRequired) {
         nextPendingAction = null;
@@ -868,7 +920,9 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
   const creditApplied = Math.round(Number(input.creditApplied ?? 0));
   const totalPaid = Math.round(Number(input.totalPaid ?? 0));
   const rawRemaining = totalAmount - creditApplied - totalPaid;
-  const newBalanceDue = computeBalanceDue({ totalAmount, creditApplied, totalPaid });
+  const balanceDue = computeBalanceDue({ totalAmount, creditApplied, totalPaid });
+  const providerConfirmedRefund = mutationKind === 'refund' && input.providerConfirmedRefund === true;
+  const newBalanceDue = providerConfirmedRefund ? Math.max(0, balanceDue) : balanceDue;
 
   const enqueueAmend = async (params: {
     amount?: number;
@@ -885,8 +939,11 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       trx,
       tenant,
       connectionId,
-      openCommands,
-      new Set([ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND]),
+      openCommands.filter((cmd) => cmd.operation !== ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW ||
+        cmd.payload?.requires_zero_balance !== false),
+      new Set(params.amount && params.amount > 0
+        ? [ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND, ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW]
+        : [ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND]),
       'superseded_by_newer_mutation',
       now,
     );
@@ -902,7 +959,10 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       if_match_revision: delegation.revision,
       local_change_version: nextChangeVersion,
       reason: sanitizeSyncDetail(params.reason, 500),
-      ...(params.amount !== undefined ? { amount: params.amount } : {}),
+      ...(params.amount !== undefined ? {
+        amount: params.amount,
+        expected_amount_paid: await readPostedAlgaPayAmount(trx, tenant, invoiceId),
+      } : {}),
       ...(params.dueDate ? { due_date: params.dueDate } : {}),
     };
     const { command } = await syncTx.insertCommand(tenant, {
@@ -923,14 +983,6 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       delegationId,
       `invoice_${input.mutationKind}`,
     );
-    // Reuse an existing pending/in-flight withdraw command to avoid duplicates.
-    const existingWithdraw = openCommands.find(
-      (c) => c.operation === ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
-    );
-    if (existingWithdraw) {
-      return existingWithdraw;
-    }
-
     await cancelUnsentCommandsInTx(
       trx,
       tenant,
@@ -950,6 +1002,8 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       version: 1,
       invoice_id: invoiceId,
       if_match_revision: delegation.revision,
+      local_change_version: nextChangeVersion,
+      requires_zero_balance: !['void', 'unfinalize', 'status_change'].includes(mutationKind),
       reason: sanitizeSyncDetail(reason, 500) || 'invoice_withdrawn',
       ...(initiatorRef ? { initiator_reference: initiatorRef } : {}),
     };
@@ -1093,6 +1147,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
             ? { state: 'withdrawn', effective_amount_minor: 0 }
             : {}),
           pending_amount_minor: newBalanceDue,
+          hosted_url: null,
           coordination_state: nextCoord,
         },
         now,
@@ -1146,8 +1201,10 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
             state: 'withdrawn',
             effective_amount_minor: 0,
             pending_amount_minor: null,
+            hosted_url: null,
             coordination_state: {
               ...prevCoord,
+              pending_local_change_version: nextChangeVersion,
               pending_action: null,
               blocked_reason: null,
               last_local_mutation_kind: 'outside_payment',
@@ -1176,6 +1233,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         delegationId,
         {
           pending_amount_minor: newBalanceDue,
+          hosted_url: null,
           coordination_state: {
             ...prevCoord,
             pending_local_change_version: nextChangeVersion,
@@ -1207,6 +1265,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         delegationId,
         {
           pending_amount_minor: 0,
+          hosted_url: null,
           coordination_state: {
             ...prevCoord,
             pending_action: 'withdraw_pending',
@@ -1242,6 +1301,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       delegationId,
       {
         pending_amount_minor: newBalanceDue,
+        hosted_url: null,
         coordination_state: {
           ...prevCoord,
           pending_action: 'amend_pending',
@@ -1266,6 +1326,32 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
     };
   }
 
+  if (providerConfirmedRefund && (hasActiveReservation || isPaymentPending)) {
+    await updateDelegationInTx(trx, tenant, connectionId, delegationId, {
+      pending_amount_minor: newBalanceDue,
+      hosted_url: null,
+      coordination_state: {
+        ...prevCoord,
+        pending_action: 'reconciliation_required',
+        pending_local_change_version: nextChangeVersion,
+        blocked_reason: hasActiveReservation ? 'active_attempt_reservation' : 'collection_pending',
+        reconciliation_required: true,
+        last_local_mutation_kind: mutationKind,
+        last_local_mutation_at: nowIso,
+      },
+    }, now);
+    return {
+      delegated: true,
+      allowed: true,
+      delegationId,
+      connectionId,
+      action: 'flagged_reconciliation',
+      pendingAmountMinor: newBalanceDue,
+      effectiveAmountMinor,
+      reconciliationRequired: true,
+    };
+  }
+
   // 5. Active attempt reservation blocks EVERY non-settlement conflicting mutation!
   if (hasActiveReservation) {
     return {
@@ -1279,7 +1365,44 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
     };
   }
 
-  // 6. Terminal `withdrawn` delegations no longer restrict local mutations.
+  // A request status refresh can arrive before the payment's ledger event.
+  if (mutationKind === 'credit_apply' && isPaymentPending) {
+    return {
+      delegated: true,
+      allowed: false,
+      delegationId,
+      connectionId,
+      code: 'delegation_state_conflict',
+      message:
+        'Cannot apply credit while an AlgaPay collection is pending settlement. Wait for settlement to complete.',
+    };
+  }
+
+  // A withdrawal can have completed remotely before this balance was restored.
+  if (isWithdrawn && newBalanceDue > 0 && ['payment_reversal', 'refund', 'credit_reversal'].includes(mutationKind)) {
+    await updateDelegationInTx(trx, tenant, connectionId, delegationId, {
+      pending_amount_minor: newBalanceDue,
+      hosted_url: null,
+      coordination_state: {
+        ...prevCoord,
+        pending_local_change_version: nextChangeVersion,
+        pending_action: 'reconciliation_required',
+        blocked_reason: 'withdrawn_with_local_balance',
+        reconciliation_required: true,
+      },
+    }, now);
+    return {
+      delegated: true,
+      allowed: true,
+      delegationId,
+      connectionId,
+      action: 'flagged_reconciliation',
+      pendingAmountMinor: newBalanceDue,
+      effectiveAmountMinor,
+      reconciliationRequired: true,
+    };
+  }
+
   if (isWithdrawn) {
     return {
       delegated: true,
@@ -1332,8 +1455,10 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           state: 'withdrawn',
           effective_amount_minor: 0,
           pending_amount_minor: null,
+          hosted_url: null,
           coordination_state: {
             ...prevCoord,
+            pending_local_change_version: nextChangeVersion,
             pending_action: null,
             blocked_reason: null,
             last_local_mutation_kind: 'void',
@@ -1362,6 +1487,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       delegationId,
       {
         pending_amount_minor: 0,
+        hosted_url: null,
         coordination_state: {
           ...prevCoord,
           pending_action: 'withdraw_pending',
@@ -1435,8 +1561,10 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           state: 'withdrawn',
           effective_amount_minor: 0,
           pending_amount_minor: null,
+          hosted_url: null,
           coordination_state: {
             ...prevCoord,
+            pending_local_change_version: nextChangeVersion,
             pending_action: null,
             blocked_reason: null,
             last_local_mutation_kind: 'unfinalize',
@@ -1467,6 +1595,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       delegationId,
       {
         pending_amount_minor: 0,
+        hosted_url: null,
         coordination_state: {
           ...prevCoord,
           pending_action: 'withdraw_pending',
@@ -1504,15 +1633,17 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           'This invoice has already been settled in AlgaPay. Reconcile the payment before applying credit.',
       };
     }
-    if (isCollectionPending) {
+
+    // Request status can report a settlement before either payment event arrives.
+    const reportedBalanceDue = parseMinorAmount(prevCoord.remote_amount_remaining_minor);
+    if (reportedBalanceDue !== null && reportedBalanceDue !== input.currentBalanceDue) {
       return {
         delegated: true,
         allowed: false,
         delegationId,
         connectionId,
         code: 'delegation_state_conflict',
-        message:
-          'Cannot apply credit while an AlgaPay collection is pending settlement. Wait for settlement to complete.',
+        message: 'Cannot apply credit until the local and AlgaPay balances are reconciled.',
       };
     }
 
@@ -1536,8 +1667,10 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
             state: 'withdrawn',
             effective_amount_minor: 0,
             pending_amount_minor: null,
+            hosted_url: null,
             coordination_state: {
               ...prevCoord,
+              pending_local_change_version: nextChangeVersion,
               pending_action: null,
               blocked_reason: null,
               last_local_mutation_kind: 'credit_apply',
@@ -1566,6 +1699,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         delegationId,
         {
           pending_amount_minor: newBalanceDue,
+          hosted_url: null,
           coordination_state: {
             ...prevCoord,
             pending_local_change_version: nextChangeVersion,
@@ -1597,6 +1731,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         delegationId,
         {
           pending_amount_minor: 0,
+          hosted_url: null,
           coordination_state: {
             ...prevCoord,
             pending_action: 'withdraw_pending',
@@ -1629,6 +1764,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         delegationId,
         {
           pending_amount_minor: newBalanceDue,
+          hosted_url: null,
           coordination_state: {
             ...prevCoord,
             pending_action: 'authority_update_pending',
@@ -1664,6 +1800,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       delegationId,
       {
         pending_amount_minor: newBalanceDue,
+        hosted_url: null,
         coordination_state: {
           ...prevCoord,
           pending_action: 'amend_pending',
@@ -1689,7 +1826,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
   }
 
   // 10. Payment reversal / manual refund.
-  if (mutationKind === 'payment_reversal' || mutationKind === 'refund') {
+  if (mutationKind === 'payment_reversal' || mutationKind === 'refund' || mutationKind === 'credit_reversal') {
     if (isRemotePaid) {
       await updateDelegationInTx(
         trx,
@@ -1698,6 +1835,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         delegationId,
         {
           pending_amount_minor: newBalanceDue,
+          hosted_url: null,
           coordination_state: {
             ...prevCoord,
             pending_action: 'reconciliation_required',
@@ -1756,8 +1894,10 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
             state: 'withdrawn',
             effective_amount_minor: 0,
             pending_amount_minor: null,
+            hosted_url: null,
             coordination_state: {
               ...prevCoord,
+              pending_local_change_version: nextChangeVersion,
               pending_action: null,
               blocked_reason: null,
               last_local_mutation_kind: mutationKind,
@@ -1785,6 +1925,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         delegationId,
         {
           pending_amount_minor: newBalanceDue,
+          hosted_url: null,
           coordination_state: {
             ...prevCoord,
             pending_local_change_version: nextChangeVersion,
@@ -1816,6 +1957,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         delegationId,
         {
           pending_amount_minor: 0,
+          hosted_url: null,
           coordination_state: {
             ...prevCoord,
             pending_action: 'withdraw_pending',
@@ -1853,6 +1995,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         delegationId,
         {
           pending_amount_minor: newBalanceDue,
+          hosted_url: null,
           coordination_state: {
             ...prevCoord,
             pending_action: 'authority_update_pending',
@@ -1888,6 +2031,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       delegationId,
       {
         pending_amount_minor: newBalanceDue,
+        hosted_url: null,
         coordination_state: {
           ...prevCoord,
           pending_action: 'amend_pending',
@@ -1970,6 +2114,15 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
               state: 'withdrawn',
               effective_amount_minor: 0,
               pending_amount_minor: null,
+              hosted_url: null,
+              coordination_state: {
+                ...prevCoord,
+                pending_action: null,
+                pending_local_change_version: nextChangeVersion,
+                blocked_reason: null,
+                last_local_mutation_kind: 'tax_source_change',
+                last_local_mutation_at: nowIso,
+              },
             },
             now,
           );
@@ -1990,7 +2143,16 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           tenant,
           connectionId,
           delegationId,
-          { pending_amount_minor: newBalanceDue },
+          {
+            pending_amount_minor: newBalanceDue,
+            hosted_url: null,
+            coordination_state: {
+              ...prevCoord,
+              pending_local_change_version: nextChangeVersion,
+              last_local_mutation_kind: 'tax_source_change',
+              last_local_mutation_at: nowIso,
+            },
+          },
           now,
         );
         return {
@@ -2014,6 +2176,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           delegationId,
           {
             pending_amount_minor: 0,
+            hosted_url: null,
             coordination_state: {
               ...prevCoord,
               pending_action: 'withdraw_pending',
@@ -2044,6 +2207,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           delegationId,
           {
             pending_amount_minor: newBalanceDue,
+            hosted_url: null,
             coordination_state: {
               ...prevCoord,
               pending_action: 'authority_update_pending',
@@ -2078,6 +2242,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         delegationId,
         {
           pending_amount_minor: newBalanceDue,
+          hosted_url: null,
           coordination_state: {
             ...prevCoord,
             pending_action: 'amend_pending',
@@ -2160,6 +2325,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           connectionId,
           delegationId,
           {
+            hosted_url: null,
             coordination_state: {
               ...prevCoord,
               pending_action: 'authority_update_pending',
@@ -2193,6 +2359,7 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
         connectionId,
         delegationId,
         {
+          hosted_url: null,
           coordination_state: {
             ...prevCoord,
             pending_action: 'amend_pending',

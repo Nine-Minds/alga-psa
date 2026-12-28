@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -38,6 +37,8 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListPage, ListPageActions } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 
 // Type for the data returned by getServiceTypesForSelection
 type ServiceTypeSelectionItem = {
@@ -392,55 +393,41 @@ const ServiceTypeSettings: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Main card - only for custom types now */}
-      <Card>
-        <CardHeader>
-          <div className="flex justify-between items-center">
-            <div>
-              <CardTitle>{t('serviceTypes.title', { defaultValue: 'Custom service types' })}</CardTitle>
-              <CardDescription>
-                {t('serviceTypes.description', {
-                  defaultValue: "Manage your organization's custom service types."
-                })}
-              </CardDescription>
-            </div>
-            <div className="flex gap-2">
-              <Button 
-                id="import-service-types-button" 
-                variant="outline"
-                onClick={async () => {
-                  const available = await getAvailableReferenceData('service_types');
-                  setAvailableReferenceTypes(available);
-                  setSelectedImportTypes([]);
-                  setShowImportDialog(true);
-                }}
-              >
-                {t('serviceTypes.actions.importFromStandard', {
-                  defaultValue: 'Import from standard service types'
-                })}
-              </Button>
-              <Button id="add-custom-service-type-button" onClick={handleOpenAddDialog}>
-                <Plus className="mr-2 h-4 w-4" />
-                {t('serviceTypes.actions.add', { defaultValue: 'Add custom type' })}
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <DataTable
-            columns={tenantColumns}
-            data={tenantTypes}
-            pagination={true}
-            currentPage={currentPage}
-            onPageChange={setCurrentPage}
-            pageSize={pageSize}
-            onItemsPerPageChange={handlePageSizeChange}
-            onRowClick={handleOpenEditDialog}
-            id="service-types-table"
-          />
-        </CardContent>
-      </Card>
+    <ListPage edge="shell">
+      <PageHeaderActions>
+        <ListPageActions
+          id="service-types"
+          secondary={[{
+            id: 'import-service-types-button',
+            label: t('serviceTypes.actions.importFromStandard', {
+              defaultValue: 'Import from standard service types'
+            }),
+            onSelect: async () => {
+              const available = await getAvailableReferenceData('service_types');
+              setAvailableReferenceTypes(available);
+              setSelectedImportTypes([]);
+              setShowImportDialog(true);
+            },
+          }]}
+          primary={
+            <Button id="add-custom-service-type-button" onClick={handleOpenAddDialog}>
+              <Plus className="mr-2 h-4 w-4" />
+              {t('serviceTypes.actions.add', { defaultValue: 'Add custom type' })}
+            </Button>
+          }
+        />
+      </PageHeaderActions>
+      <DataTable
+        columns={tenantColumns}
+        data={tenantTypes}
+        pagination={true}
+        currentPage={currentPage}
+        onPageChange={setCurrentPage}
+        pageSize={pageSize}
+        onItemsPerPageChange={handlePageSizeChange}
+        onRowClick={handleOpenEditDialog}
+        id="service-types-table"
+      />
 
       {/* Add/Edit Dialog */}
       <Dialog
@@ -791,7 +778,7 @@ const ServiceTypeSettings: React.FC = () => {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </ListPage>
   );
 };
 

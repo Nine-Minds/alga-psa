@@ -345,6 +345,15 @@
       "nextInvoice": "Word op die volgende faktuur ingesluit",
       "outsideLookback": "Buite die terugbliktydperk — nie gefaktureer nie"
     },
+    "inactiveLineWork": {
+      "title": "Nie gefaktureer nie: werk op onaktiewe kontrakreëls",
+      "description": "Hierdie goedgekeurde tyd en verbruik is nooit gefaktureer nie, en die kontrakreël is verwyder of gedeaktiveer. Geen faktuur sal dit insluit terwyl die reël onaktief is nie.",
+      "columns": {
+        "contractLine": "Kontrakreël",
+        "quantity": "Hoeveelheid"
+      },
+      "hours": "{{hours}} u."
+    },
     "billingProfile": {
       "label": "Faktureringsprofiel — {{client}}, faktuur {{index}}",
       "automatic": "Gebruik die profiel wat aan die gekose werk toegewys is"
@@ -673,7 +682,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Herhalende dienstydperke",
     "description": "Gaan die tydperke na wat herhalende fakture vir ’n kliëntkontrakreël dek. Bepaal waarom werk nou gefaktureer kan word of nog moet wag, en ondersoek die faktureringsgeskiedenis wat aan die faktuur se detailrye gekoppel is.",
     "fields": {
       "scheduleSelect": "Kies ’n skedule",
@@ -768,6 +776,8 @@
       "integrity_repair": "Herstel om data-integriteit te verseker",
       "invoice_linkage_repair": "Herstel nadat die faktuurkoppeling reggestel is",
       "admin_correction": "Administratief reggestel",
+      "contract_line_inactive": "Kontrakreël was onaktief",
+      "contract_line_fee_discarded": "Fooi laat vaar toe die kontrakreël verwyder is",
       "initial_materialization": "Volgens die bron se frekwensie gegenereer",
       "backfill_materialization": "Gegenereer toe ontbrekende rekords aangevul is",
       "hourly_usage_arrears_repair": "Na agterna-fakturering verskuif (uurlikse en verbruiksreëls word agterna gefaktureer)",
@@ -817,8 +827,6 @@
     }
   },
   "billingCycles": {
-    "title": "Faktureringsiklusse",
-    "tooltip": "Stel elke kliënt se faktureringskedule op. Bekyk dan die faktureringsvensters vir herhalende dienste wat dié skedule volg.",
     "description": "Die kliënt se faktureringskedule bepaal die faktureringsvensters vir herhalende reëls wat volgens dié skedule gefaktureer word. Reëls wat die kontrak se begindatum volg, kan hul eie frekwensie hê en verskyn nie in hierdie voorskou nie.",
     "searchPlaceholder": "Soek kliënte…",
     "dateRange": "Datumreeks van faktureringsiklus",
@@ -1139,7 +1147,6 @@
     }
   },
   "templates": {
-    "title": "Faktuuruitlegte",
     "columns": {
       "templateName": "Sjabloonnaam",
       "type": "Tipe",
@@ -1316,7 +1323,9 @@
       "notConfigured": "Geen e-posadres is vir hierdie kliënt ingestel nie.",
       "billingProfile": "Faktureringsprofiel",
       "billingProfileNamed": "Faktureringsprofiel: {{name}}",
-      "billingProfileDefault": "die kliënt se verstekprofiel"
+      "billingProfileDefault": "die kliënt se verstekprofiel",
+      "onlyCopies_one": "Geen hoofontvanger nie. {{count}} persoon is ingestel om ’n afskrif te kry, maar die faktuur het eers ’n kontakpersoon of e-posadres vir rekeningadministrasie nodig.",
+      "onlyCopies_other": "Geen hoofontvanger nie. {{count}} mense is ingestel om afskrifte te kry, maar die faktuur het eers ’n kontakpersoon of e-posadres vir rekeningadministrasie nodig."
     },
     "fields": {
       "due": "Uiterste betaaldatum",
@@ -1461,7 +1470,6 @@
     }
   },
   "hub": {
-    "title": "Fakturering",
     "tabs": {
       "generate": "Genereer",
       "drafts": "Konsepte",
@@ -3677,7 +3685,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Dokument",
     "title": "Uitlegte vir {{type}}",
-    "description": "Ontwerp die uitlegte vir PDF’s en voorskoue van die tipe {{type}}.",
     "availableLayouts": "Beskikbare uitlegte",
     "actions": {
       "newLayout": "Nuwe uitleg",

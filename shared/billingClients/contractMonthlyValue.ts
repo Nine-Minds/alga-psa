@@ -191,6 +191,7 @@ interface DiscountValuationAssignment extends ValuationAssignment {
  * reporting.
  *
  * Semantics (plan: contract-quantity-and-usage-semantics R7):
+ *  - Active lines only: the engine bills none of the inactive ones.
  *  - A Fixed line's bundle fee is what the engine would bill for the period
  *    containing `asOfDate`: the active `contract_pricing_schedules` rate
  *    (selected by the shared resolver, never a second copy of the chain), else
@@ -251,6 +252,7 @@ async function computeContractValuations(
   db.tenantJoin(lineQuery, 'clients as cl_owner', 'cl_owner.client_id', 'ctr.owner_client_id', { type: 'left' });
   const lines = (await lineQuery
     .whereIn('cln.contract_id', contractIds)
+    .where('cln.is_active', true)
     .select(
       'cln.contract_line_id',
       'cln.contract_id',

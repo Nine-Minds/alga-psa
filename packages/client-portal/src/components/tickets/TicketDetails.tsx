@@ -709,6 +709,15 @@ export function TicketDetails({
               </div>
             </div>
 
+            {ticket.contact_group_name && (
+              <div id="portal-ticket-contact-group">
+                <span className="font-bold text-[rgb(var(--color-text-900))] block mb-2">
+                  {t('fields.sharedWith', 'Shared with')}
+                </span>
+                <span className="text-sm text-[rgb(var(--color-text-900))]">{ticket.contact_group_name}</span>
+              </div>
+            )}
+
             {/* Assigned To */}
             <div>
               <label className="font-bold text-gray-900 block mb-2">

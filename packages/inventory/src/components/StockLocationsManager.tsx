@@ -14,7 +14,14 @@ import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -429,10 +436,10 @@ export function StockLocationsManager({
     : stockRows;
 
   return (
-    <div className="p-6 space-y-4" id="stock-locations-page">
-      <PageHeader
+    <ListPage edge="shell" id="stock-locations-page">
+      <ListPageHeading
         title={t('locations.title', 'Stock locations')}
-        subtitle={!loadFailed && visible.length > 0 && (
+        summary={!loadFailed && visible.length > 0 && (
           visible.length === 1
             ? t('locations.count', '{{n}} location', { n: visible.length })
             : t('locations.countPlural', '{{n}} locations', { n: visible.length })
@@ -444,76 +451,81 @@ export function StockLocationsManager({
         }
       />
 
-      {!loadFailed && locations.length > 0 && (
-        <div className="flex items-center gap-3">
-          <div className="w-72">
-            <SearchInput
-              id="stock-locations-search"
-              placeholder={t('locations.searchPlaceholder', 'Search locations')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onClear={() => setSearch('')}
+      <ListCard>
+        {!loadFailed && locations.length > 0 && (
+          <ListToolbarSurface>
+            <ListToolbarRow>
+              <div className="w-72">
+                <SearchInput
+                  id="stock-locations-search"
+                  placeholder={t('locations.searchPlaceholder', 'Search locations')}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onClear={() => setSearch('')}
+                />
+              </div>
+              {inactiveCount > 0 && (
+                <SwitchWithLabel
+                  label={t('locations.showInactiveCount', 'Show inactive ({{n}})', { n: inactiveCount })}
+                  checked={showInactive}
+                  onCheckedChange={setShowInactive}
+                />
+              )}
+              {q && (
+                <span className="text-sm text-gray-500">
+                  {t('locations.filteredCount', '{{shown}} of {{total}}', { shown: visible.length, total: byStatus.length })}
+                </span>
+              )}
+            </ListToolbarRow>
+          </ListToolbarSurface>
+        )}
+        <ListCardBody className={!loadFailed && locations.length > 0 ? undefined : 'pt-list-y'}>
+          {loadFailed ? (
+            <EmptyState
+              title={t('locations.loadErrorTitle', "Couldn't load locations")}
+              description={t('locations.loadErrorDescription', 'Something went wrong loading this page. Try again.')}
+              action={
+                <Button id="stock-locations-retry" onClick={reload}>
+                  {t('common.retry', 'Retry')}
+                </Button>
+              }
             />
-          </div>
-          {inactiveCount > 0 && (
-            <SwitchWithLabel
-              label={t('locations.showInactiveCount', 'Show inactive ({{n}})', { n: inactiveCount })}
-              checked={showInactive}
-              onCheckedChange={setShowInactive}
+          ) : locations.length === 0 ? (
+            <EmptyState
+              title={t('locations.emptyTitle', 'No stock locations yet')}
+              description={t('locations.emptyDescription', 'Add a warehouse, van, or office to track where stock lives.')}
+              action={
+                <Button id="stock-locations-empty-add" onClick={openCreate}>
+                  {t('locations.addLocation', 'Add location')}
+                </Button>
+              }
             />
+          ) : visible.length === 0 ? (
+            q ? (
+              <EmptyState
+                title={t('locations.noMatchTitle', 'No locations match')}
+                action={
+                  <Button id="stock-locations-clear-search" variant="link" onClick={() => setSearch('')}>
+                    {t('locations.clearSearch', 'Clear search')}
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                title={t('locations.noActiveTitle', 'No active locations')}
+                description={t('locations.noActiveDescription', 'Every location is deactivated.')}
+                action={
+                  <Button id="stock-locations-show-inactive" variant="link" onClick={() => setShowInactive(true)}>
+                    {t('locations.showInactive', 'Show inactive')}
+                  </Button>
+                }
+              />
+            )
+          ) : (
+            <DataTable id="stock-locations-table" data={visible} columns={columns} />
           )}
-          {q && (
-            <span className="text-sm text-gray-500">
-              {t('locations.filteredCount', '{{shown}} of {{total}}', { shown: visible.length, total: byStatus.length })}
-            </span>
-          )}
-        </div>
-      )}
-
-      {loadFailed ? (
-        <EmptyState
-          title={t('locations.loadErrorTitle', "Couldn't load locations")}
-          description={t('locations.loadErrorDescription', 'Something went wrong loading this page. Try again.')}
-          action={
-            <Button id="stock-locations-retry" onClick={reload}>
-              {t('common.retry', 'Retry')}
-            </Button>
-          }
-        />
-      ) : locations.length === 0 ? (
-        <EmptyState
-          title={t('locations.emptyTitle', 'No stock locations yet')}
-          description={t('locations.emptyDescription', 'Add a warehouse, van, or office to track where stock lives.')}
-          action={
-            <Button id="stock-locations-empty-add" onClick={openCreate}>
-              {t('locations.addLocation', 'Add location')}
-            </Button>
-          }
-        />
-      ) : visible.length === 0 ? (
-        q ? (
-          <EmptyState
-            title={t('locations.noMatchTitle', 'No locations match')}
-            action={
-              <Button id="stock-locations-clear-search" variant="link" onClick={() => setSearch('')}>
-                {t('locations.clearSearch', 'Clear search')}
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState
-            title={t('locations.noActiveTitle', 'No active locations')}
-            description={t('locations.noActiveDescription', 'Every location is deactivated.')}
-            action={
-              <Button id="stock-locations-show-inactive" variant="link" onClick={() => setShowInactive(true)}>
-                {t('locations.showInactive', 'Show inactive')}
-              </Button>
-            }
-          />
-        )
-      ) : (
-        <DataTable id="stock-locations-table" data={visible} columns={columns} />
-      )}
+        </ListCardBody>
+      </ListCard>
 
       <Dialog
         isOpen={dialogOpen}
@@ -686,6 +698,6 @@ export function StockLocationsManager({
           )}
         </div>
       </Dialog>
-    </div>
+    </ListPage>
   );
 }

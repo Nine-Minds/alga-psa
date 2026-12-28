@@ -73,6 +73,7 @@ const operations = [
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(inventory.deleteMaterial).mockResolvedValue(true);
+  vi.mocked(inventory.listMaterials).mockResolvedValue([]);
   state.tenant = 'tenant-a';
   state.permissions = new Set(['project:read', 'project:update', 'inventory:read', 'service:read']);
   state.allowedProjects = new Set(['project-a']);

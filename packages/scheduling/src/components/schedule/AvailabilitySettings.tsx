@@ -18,7 +18,7 @@ import { Calendar } from '@alga-psa/ui/components/Calendar';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { ColumnDefinition } from '@alga-psa/types';
+import { ColumnDefinition, normalizeDateOnly } from '@alga-psa/types';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { Plus, Trash2, Save } from 'lucide-react';
@@ -477,7 +477,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
     }
 
     try {
-      const dateStr = selectedDate.toISOString().split('T')[0];
+      const dateStr = normalizeDateOnly(selectedDate);
       const result = await addAvailabilityException({
         date: dateStr,
         user_id: exceptionUserId && exceptionUserId !== '__company_wide__' ? exceptionUserId : undefined,
@@ -1412,18 +1412,10 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   ) : (
                     exceptions.map(exception => {
                       const user = users.find(u => u.user_id === exception.user_id);
-                      // Format date properly - handle both string and Date object
-                      const dateValue: any = exception.date;
-                      const dateStr = dateValue instanceof Date
-                        ? dateValue.toISOString().split('T')[0]
-                        : typeof dateValue === 'string'
-                        ? dateValue.split('T')[0] // Handle ISO strings
-                        : String(dateValue);
-
                       return (
                         <div key={exception.exception_id} className="border rounded p-3 flex justify-between items-start">
                           <div className="flex-1">
-                            <div className="font-medium">{dateStr}</div>
+                            <div className="font-medium">{exception.date}</div>
                             <div className="text-sm text-gray-600">
                               {user ? `${user.first_name} ${user.last_name}` : t('availabilitySettings.exceptions.common.companyWide', { defaultValue: 'Company-wide' })}
                             </div>

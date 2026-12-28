@@ -49,6 +49,7 @@ function createQuery(table: string): FakeQuery {
       return query;
     },
     whereNull: () => query,
+    whereRaw: () => query,
     orWhere: () => query,
     whereNotNull: () => query,
     modify: (apply: (builder: FakeQuery) => void) => {
@@ -68,9 +69,9 @@ function queryFor(table: string): FakeQuery {
 
 function mockModules(): void {
   vi.doMock('@alga-psa/db', () => ({
-    createTenantKnex: vi.fn(async () => ({ knex: { fake: 'knex' }, tenant: TENANT })),
+    createTenantKnex: vi.fn(async () => ({ knex: { fake: 'knex', raw: (sql: string) => sql }, tenant: TENANT })),
     withTransaction: vi.fn(async (_knex: unknown, callback: (trx: unknown) => unknown) =>
-      callback({ fake: 'trx' })),
+      callback({ fake: 'trx', raw: (sql: string) => sql })),
     tenantDb: vi.fn(() => ({
       table: (name: string) => {
         const query = createQuery(name);
