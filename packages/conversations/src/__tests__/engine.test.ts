@@ -11,7 +11,7 @@ const actor = { tenant: id, userId: id };
 const db = {} as never;
 
 describe('conversation kinds', () => {
-  it('registers internal and leaves email to its edition', () => {
+  it('registers internal and leaves email unregistered by default', () => {
     expect(requireConversationKind('internal')).toMatchObject({ publish: 'post', audiences: ['organization_private', 'shared_it'] });
     expect(getConversationKind('email')).toBeUndefined();
     expect(() => requireConversationKind('email')).toThrow(expect.objectContaining({ code: 'CONVERSATION_KIND_UNAVAILABLE' }));

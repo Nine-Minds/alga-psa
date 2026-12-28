@@ -3718,5 +3718,32 @@
     "mobileDevice": "Appareil mobile",
     "printer": "Imprimante",
     "unknown": "Autre"
+  },
+  "navigator": {
+    "label": "Conversations",
+    "ticket": "Ticket",
+    "newConversation": "Nouvelle conversation",
+    "name": "Nom",
+    "audience": "Public",
+    "privateAudience": "Votre organisation",
+    "sharedAudience": "Votre organisation et le service informatique du client",
+    "kind": {
+      "internal": "Interne",
+      "email": "E-mail",
+      "other": "Autre type"
+    },
+    "create": "Créer",
+    "creating": "Création…",
+    "invalidName": "Saisissez un nom de 1 à {{max}} caractères.",
+    "createFailed": "Impossible de créer la conversation. Réessayez.",
+    "loading": "Chargement des conversations…",
+    "listFailed": "Impossible de charger les conversations.",
+    "retry": "Réessayer",
+    "audiencesFailed": "Impossible de charger les audiences disponibles.",
+    "loadingMessages": "Chargement des messages…",
+    "noMessages": "Aucun message pour le moment.",
+    "readFailed": "Cette conversation est indisponible.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}"
   }
 }

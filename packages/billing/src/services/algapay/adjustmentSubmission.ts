@@ -14,12 +14,15 @@ import {
 } from './adjustmentAuthorization';
 import type { AdjustmentQuoteResult } from './adjustmentQuote';
 import { minor, sumMinor } from './adjustmentQuoteCalculation';
-import { canReserveAlgaPayCash, quoteAlgaPayAdjustmentForInput } from './adjustmentQuoteForInput';
-import { lockAlgaPayConnectionSync } from './syncStore';
+import {
+  cashRefundPayload, isPendingAlgaPayAdjustmentAch, quoteAlgaPayAdjustmentForInput, type CashEligibilityError,
+} from './adjustmentQuoteForInput';
+import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
+import { createKnexAlgaPaySyncTx, lockAlgaPayConnectionSync } from './syncStore';
 
 type Quote = Extract<AdjustmentQuoteResult, { kind: 'quoted' }>['quote'];
 type Rejection = 'permission_denied' | 'source_unavailable' | 'submission_conflict' | 'stale_quote'
-  | 'invalid_input' | 'mapping_required' | 'cash_unavailable';
+  | 'invalid_input' | 'mapping_required' | 'open_dispute' | CashEligibilityError;
 
 class SubmissionRejected extends Error {
   constructor(readonly code: Rejection) {
@@ -132,10 +135,23 @@ async function persistReservation(
     }
   }
 
-  // Attempt #1 is the durable work identity for each leg. S6 can attach a
-  // command to the cash attempt. Until then these rows carry no dispatch target.
+  const cashLeg = legs.find(leg => leg.kind === 'cash');
+  let cashCommandId: string | null = null;
+  if (cashLeg) {
+    const { command, created } = await createKnexAlgaPaySyncTx(trx).insertCommand(tenant, {
+      connectionId: source.connectionId,
+      delegationId: source.delegationId,
+      operation: ALGAPAY_OPERATION_REFUND_CREATE,
+      idempotencyKey: cashLeg.leg_id,
+      payload: { ...cashRefundPayload(quote, input.reason), initiator_reference: cashLeg.leg_id },
+    });
+    if (!created) throw new Error('Cash adjustment leg already has a processor command.');
+    cashCommandId = command.command_id;
+  }
+
   const attempts = await ledger.attempts().insert(legs.map(leg => ({
     ...route, leg_id: leg.leg_id, attempt_number: 1, state: 'reserved',
+    command_id: leg.kind === 'cash' ? cashCommandId : null,
   })));
   return reservationReceipt(adjustment, legs, attempts);
 }
@@ -153,9 +169,9 @@ async function reserveAlgaPayAdjustment(
       const db = tenantDb(trx, tenant);
       const ledger = algapayAdjustmentTables(trx, tenant);
 
-      // Key -> connection sync -> invoice -> payment -> allocation -> new ledger rows.
+      // Key -> connection sync -> invoice -> payment -> allocation -> cash route -> new ledger rows.
       // Sync can acquire posting locks before the invoice. Both cash admission
-      // paths take its connection lock first. The invoice lock then guards the
+      // paths take the connection lock first. The invoice lock then guards the
       // sale and its lines even when there are no prior reservations.
       // S3 permits only one original allocation per payment/transaction. Both
       // source rows are tied to this invoice and are held stable below.
@@ -189,16 +205,23 @@ async function reserveAlgaPayAdjustment(
         invoice_id: source.invoiceId, alga_payment_id: source.paymentId,
         connection_id: source.connectionId, allocation_id: source.allocationId,
       }).forShare().first('transaction_id');
-      if (!payment || !allocation) throw new SubmissionRejected('source_unavailable');
 
-      const result = await quoteAlgaPayAdjustmentForInput(trx, tenant, input, invoice.currency_code);
+      if (!payment || !allocation) {
+        if (input.cash > 0 && await isPendingAlgaPayAdjustmentAch(trx, tenant, source)) {
+          throw new SubmissionRejected('pending_ach');
+        }
+        throw new SubmissionRejected('source_unavailable');
+      }
+
+      const result = await quoteAlgaPayAdjustmentForInput(trx, tenant, input, invoice.currency_code, true);
       if (result.kind === 'needs_resolution') throw new SubmissionRejected('mapping_required');
-      if (result.kind === 'cash_unavailable') throw new SubmissionRejected('cash_unavailable');
+      if (result.kind === 'cash_unavailable') throw new SubmissionRejected(result.code);
       if (result.kind === 'invalid') {
         // A previously valid selection may no longer fit its original lines.
         throw new SubmissionRejected(result.code === 'selection' || result.code === 'totals' ? 'stale_quote' : 'invalid_input');
       }
       if (result.kind === 'unavailable') {
+        if (result.code === 'open_dispute') throw new SubmissionRejected('open_dispute');
         throw new SubmissionRejected(result.code === 'capacity_exceeded' ? 'stale_quote' : 'source_unavailable');
       }
       const { quote } = result;
@@ -207,9 +230,6 @@ async function reserveAlgaPayAdjustment(
 
       // Use a fresh scope and permissions read at the end of the transaction;
       // any rejection here rolls back the intent and all reserved work.
-      if (quote.amounts.cash > 0 && !await canReserveAlgaPayCash(trx, tenant, quote, input.reason)) {
-        throw new SubmissionRejected('cash_unavailable');
-      }
       await submissionAccess(trx, user, tenant, input);
       return receipt;
     }, { isolationLevel: 'read committed', readOnly: false });

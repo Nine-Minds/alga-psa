@@ -1,6 +1,8 @@
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { deriveInvoiceStatus } from './balanceDue';
+import { assertAlgaPayDelegatedInvoiceMutationAllowedInTx } from '../services/algapay/delegationMutationGuard';
 import { lockCreditRowsInCanonicalOrder } from './creditRowLock';
 
 /**
@@ -113,7 +115,9 @@ export async function reverseCreditApplicationsForInvoice(
   invoiceId: string,
   /** Null for system-driven reversals (accounting-sync external void). */
   userId: string | null,
-  reason: string
+  reason: string,
+  /** The invoice remains finalized. Lifecycle callers already coordinate withdrawal. */
+  keepFinalized = false,
 ): Promise<CreditReversalResult> {
   const now = new Date().toISOString();
   const db = tenantDb(trx, tenant);
@@ -150,6 +154,37 @@ export async function reverseCreditApplicationsForInvoice(
   const activeApplications = creditAppTxns
     .filter((txn: any) => !alreadyReversedIds.has(txn.transaction_id))
     .map((txn: any) => ({ txn, appliedCredits: extractAppliedCredits(txn) }));
+
+  // Finalized unapplication uses the same ledger reversal as void and
+  // unfinalize. Coordinate the restored balance before locking credit rows.
+  let reopenedStatus: string | undefined;
+  if (keepFinalized && activeApplications.length > 0) {
+    const invoice = await db.table('invoices').where({ invoice_id: invoiceId })
+      .forUpdate().first('status', 'finalized_at', 'total_amount');
+    if (!invoice?.finalized_at || ['draft', 'void', 'cancelled'].includes(invoice.status)) {
+      throw new Error('Only an active finalized invoice can reopen collection after credit reversal.');
+    }
+    const payments = await db.table('invoice_payments').where({ invoice_id: invoiceId })
+      .sum('amount as total').first();
+    const totalPaid = Number(payments?.total);
+    if (!payments || !Number.isSafeInteger(totalPaid)) {
+      throw new Error('Cannot verify the invoice payment total for credit reversal.');
+    }
+    const balance = { totalAmount: Number(invoice.total_amount), creditApplied: 0, totalPaid };
+    await assertAlgaPayDelegatedInvoiceMutationAllowedInTx({
+      trx,
+      tenant,
+      invoiceId,
+      mutationKind: 'credit_reversal',
+      actorUserId: userId,
+      reason: 'credit_application_reversed',
+      ...balance,
+    });
+    reopenedStatus = deriveInvoiceStatus({ ...balance, currentStatus: invoice.status });
+  }
+  if (keepFinalized && activeApplications.length === 0) {
+    return { reversedApplications: [], totalRestored: 0 };
+  }
 
   // Lock the referenced credit rows in stable credit_id order (the invoice row
   // is already locked by the caller — invoice first, then credit rows). A
@@ -233,7 +268,7 @@ export async function reverseCreditApplicationsForInvoice(
   await db
     .table('invoices')
     .where({ invoice_id: invoiceId })
-    .update({ credit_applied: 0, updated_at: now });
+    .update({ credit_applied: 0, updated_at: now, ...(reopenedStatus ? { status: reopenedStatus } : {}) });
 
   return { reversedApplications, totalRestored };
 }
