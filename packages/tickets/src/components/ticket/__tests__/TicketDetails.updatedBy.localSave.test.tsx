@@ -5,9 +5,9 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import TicketDetails from '../TicketDetails';
-import { createCoManagedSharedTicketDataSource } from '../../../../../../server/src/lib/co-managed/sharedTicketDataSource';
 import { TicketDataSourceProvider } from '../TicketDataSourceContext';
-import type { TicketDataSource } from '../../../lib/ticketDataSource';
+import { composeTicketDataSource, type TicketDataSource } from '../../../lib/ticketDataSource';
+import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
 import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 
 const {
@@ -650,7 +650,7 @@ describe('TicketDetails "Updated … by" after a local save without a currentUse
   });
 });
 
-describe('TicketDetails shared batch status save', () => {
+describe('TicketDetails batch status save with a bound data source', () => {
   afterEach(cleanup);
 
   it.each([
@@ -660,33 +660,19 @@ describe('TicketDetails shared batch status save', () => {
   ])('honors the bound preflight and saves only when allowed ($wouldClose, $allowed)', async ({ wouldClose, allowed, persists }) => {
     const { checkTicketClosure } = await import('../../../actions/close-rules/closeRuleActions');
     vi.mocked(checkTicketClosure).mockClear();
-    const checkClosure = vi.fn().mockResolvedValue({ wouldClose, allowed, failures: [], canOverride: false });
-    const save = vi.fn().mockResolvedValue({ ok: true });
-    const source = createCoManagedSharedTicketDataSource({
-      revision: 1,
-      resource: { kind: 'ticket', tenant: 'customer', relationshipId: 'relationship', id: baseTicket.ticket_id },
-      fields: {},
-    }, '/back', {
-      edit: {
-        editableFields: ['status_id', 'category_id'], baselines: { status_id: 'status-1', category_id: null },
-        checkClosure, save, newOperationId: () => 'op',
-      },
+    const boundCheck = vi.fn().mockResolvedValue({ wouldClose, allowed, failures: [], canOverride: false });
+    const save = vi.fn().mockResolvedValue(true);
+    const source = composeTicketDataSource(nativeTicketDataSource, {
+      closeRules: { checkTicketClosure: boundCheck },
     });
-    await act(async () => {
-      renderTicketDetails({
-        onBatchTicketUpdate: async (changes, options) =>
-          await source.ticket.updateTicketWithCache(baseTicket.ticket_id, changes, options) === 'success',
-      }, source);
-    });
+    await act(async () => { renderTicketDetails({ onBatchTicketUpdate: save }, source); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save status changes' })); });
 
-    expect(checkClosure).toHaveBeenCalledWith('status-2', { category_id: 'category-1' });
+    expect(boundCheck).toHaveBeenCalledWith(baseTicket.ticket_id, 'status-2', { category_id: 'category-1' });
     expect(checkTicketClosure).not.toHaveBeenCalled();
     if (persists) {
-      expect(save).toHaveBeenCalledWith({
-        operationId: 'op', expected: { status_id: 'status-1', category_id: null },
-        patch: { status_id: 'status-2', category_id: 'category-1' },
-      });
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save.mock.calls[0][0]).toEqual({ status_id: 'status-2', category_id: 'category-1' });
     } else {
       expect(save).not.toHaveBeenCalled();
     }

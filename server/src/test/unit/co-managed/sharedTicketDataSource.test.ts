@@ -49,8 +49,10 @@ describe('co-managed shared ticket data source write path', () => {
     const { source, edit } = build([]);
     await expect(source.closeRules.checkTicketClosure('tk1', 's2')).resolves.toMatchObject({ allowed: true });
     expect(edit.checkClosure).toHaveBeenCalledWith('s2', undefined);
+    await source.closeRules.checkTicketClosure('tk1', 's2', { category_id: 'c1' });
+    expect(edit.checkClosure).toHaveBeenLastCalledWith('s2', { category_id: 'c1' });
     await expect(source.closeRules.checkTicketClosure('other', 's2')).resolves.toMatchObject({ allowed: false, canOverride: false });
-    expect(edit.checkClosure).toHaveBeenCalledTimes(1);
+    expect(edit.checkClosure).toHaveBeenCalledTimes(2);
     const readOnly = createCoManagedSharedTicketDataSource(summary, '/back');
     await expect(readOnly.closeRules.checkTicketClosure('tk1', 's2')).resolves.toMatchObject({ allowed: false, canOverride: false });
     await expect(readOnly.closeRules.getTicketAutoCloseState('tk1')).resolves.toBeNull();
