@@ -114,6 +114,11 @@ export class CsvEncodingSniffer {
     return this.spreadsheet && !this.marked && (this.guessed !== undefined || !this.valid);
   }
 
+  /** Once known, later bytes cannot change the spreadsheet encoding. */
+  get settledSpreadsheetEncoding(): CsvEncoding | undefined {
+    if (this.spreadsheet) return this.marked ?? this.guessed ?? (this.valid ? undefined : 'windows-1252');
+  }
+
   push(chunk: Uint8Array): void {
     if (chunk.length === 0) return;
     if (!this.validator) {
@@ -130,6 +135,8 @@ export class CsvEncodingSniffer {
 
   finish(): CsvEncoding {
     if (!this.validator) this.start();
+    const settled = this.settledSpreadsheetEncoding;
+    if (settled) return settled;
     if (this.valid) {
       try {
         this.validator!.decode();
@@ -137,7 +144,7 @@ export class CsvEncodingSniffer {
         this.valid = false;
       }
     }
-    if (this.spreadsheet) return this.marked ?? this.guessed ?? (this.valid ? 'utf-8' : 'windows-1252');
+    if (this.spreadsheet) return this.settledSpreadsheetEncoding ?? 'utf-8';
     if (this.marked) {
       if (!this.valid) throw new CsvReadError('encoding');
       return this.marked;

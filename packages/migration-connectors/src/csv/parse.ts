@@ -115,11 +115,14 @@ function unsupportedSeparator(text: string): boolean {
   return detectDelimitedColumns(text, ['\x1e', '\x1f']) !== ',';
 }
 
-/** Reads the whole file once: the first letter that is not ASCII can be far down. */
+/** Scan until the encoding is settled. An unmarked UTF-8 file must be checked through EOF. */
 async function sniffEncoding(path: string, spreadsheet: boolean): Promise<{ encoding: CsvEncoding; assumed: boolean }> {
   const sniffer = new CsvEncodingSniffer(spreadsheet);
   try {
-    for await (const chunk of createReadStream(path)) sniffer.push(chunk as Buffer);
+    for await (const chunk of createReadStream(path)) {
+      sniffer.push(chunk as Buffer);
+      if (sniffer.settledSpreadsheetEncoding) break;
+    }
     const encoding = sniffer.finish();
     return { encoding, assumed: sniffer.assumed };
   } catch (error) {
@@ -225,20 +228,22 @@ interface CsvRecord {
 
 async function* decodedChunks({ path, encoding, spreadsheet }: CsvSource): AsyncGenerator<string> {
   const decoder = new CsvDecoder(encoding, !spreadsheet);
+  let trailingCr = '';
   for await (const chunk of createReadStream(path, { highWaterMark: 64 * 1024 })) {
-    const text = decoder.decode(chunk as Buffer);
+    let text = trailingCr + decoder.decode(chunk as Buffer);
+    // Papa guesses the line ending from the first chunk. A split CRLF can
+    // look like a lone CR and make subsequent LF bytes part of the cells.
+    trailingCr = text.endsWith('\r') ? '\r' : '';
+    if (trailingCr) text = text.slice(0, -1);
     if (text) yield text;
   }
-  const rest = decoder.decode();
+  const rest = trailingCr + decoder.decode();
   if (rest) yield rest;
 }
 
 /**
  * Consume one 64 KiB chunk at a time. Papa's pause stops its parser, not the
- * underlying fs stream: its streamer can queue chunks while a consumer awaits
- * I/O. The production row consumer only does synchronous SQLite work between
- * yields. If it starts awaiting I/O, also pause/resume the source stream here
- * and test slow-consumer memory before relying on this bound.
+ * underlying stream. Pause both until the consumer has drained the chunk.
  */
 async function* csvCells(csv: CsvSource): AsyncGenerator<CsvRecord> {
   const { path } = csv;
@@ -261,6 +266,7 @@ async function* csvCells(csv: CsvSource): AsyncGenerator<CsvRecord> {
     chunk(result, handle) {
       parser = handle;
       handle.pause();
+      source.pause();
       if (result.errors.length) {
         const first = result.errors[0];
         const row = first.row === undefined ? undefined : parsedRows + first.row + 1;
@@ -286,6 +292,7 @@ async function* csvCells(csv: CsvSource): AsyncGenerator<CsvRecord> {
       if (pending) {
         const rows = pending; pending = undefined;
         yield* rows;
+        source.resume();
         parser?.resume();
       } else if (done) return;
     }
@@ -339,6 +346,9 @@ async function parseXlsx(path: string): Promise<ParsedSheet> {
   }
   const worksheet = workbook.worksheets[0];
   if (!worksheet) {
+    // ExcelJS can load a ZIP without xl/workbook.xml. It initializes the
+    // calculation properties (even when empty) when it parses that part.
+    if (!workbook.calcProperties) throw new SpreadsheetParseError({ code: 'UNREADABLE_WORKBOOK', params: {} });
     throw new SpreadsheetParseError({ code: 'NO_WORKSHEET', params: {} });
   }
   const sheet = worksheetToSheet(worksheet);

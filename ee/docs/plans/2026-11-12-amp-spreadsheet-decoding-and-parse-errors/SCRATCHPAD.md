@@ -84,3 +84,49 @@ and `$XDG_RUNTIME_DIR/alga-spreadsheet-offline`, run
 `systemctl --user daemon-reload`, then run
 `systemctl --user start alga-workspace-source.timer`. The timer's installed unit
 and enablement were left in place.
+
+## Draft verification on 2026-12-27
+
+- Reviewed F001–F027 against the draft at `317124ab5a`. Inspection validates
+  the file before upload. Background preparation owns conversion, skip
+  warnings and staging after the chunked upload. The board plan remains the
+  snapshot of the original requirements.
+- The streaming parser now pauses its input while the consumer drains each
+  chunk and keeps a trailing carriage return with its matching line feed.
+  Encoding detection stops when a BOM, alternating NULs or invalid UTF-8
+  settle the format. An unmarked CSV that appears to be UTF-8 still needs the
+  existing bounded validation pass through EOF before parsing. A late
+  Windows-1252 byte can change how earlier bytes decode. The buffered
+  decoder reads the file once.
+- ExcelJS can accept an ordinary ZIP without a workbook part. The parser now
+  classifies that as `UNREADABLE_WORKBOOK`. A parsed workbook with no sheets
+  still returns `NO_WORKSHEET`.
+- Reran T001–T004 and T012 offline. The core decoder and parser suites passed
+  86 tests, the Clients and Contacts dialogs passed 31, the shared format
+  controls passed 7 and the CLI passed 11. The parser copies matched byte
+  for byte. The Windows-1252 contacts fixture includes ä, ö, ü and ß, and
+  the connector checks those characters in the AMP output along with the
+  encoding notice. An additional `alga-migrate csv` smoke test read both
+  Windows-1252 and BOM-marked UTF-16LE fixtures into AMP packages and checked
+  the decoded contact and encoding diagnostic in each package. A streaming
+  smoke test also checked UTF-16LE and UTF-16BE with and without a BOM.
+- The worker regression uses a file larger than the 64 MiB inspection limit
+  and verifies the row and column counts returned for a late ragged record.
+  The inspection tests exercise temporary file cleanup and failure logging.
+  Component and locale tests exercise English and German interpolation,
+  job detail redaction, skip reasons and all locale placeholders.
+- The final connector run passed 237 tests across 20 files. It included
+  the existing one-column, pipe, streaming and fixed-heap tests and the
+  new chunk-boundary and invalid-ZIP regressions.
+- The broad server run encountered nine existing mapping-label assertions.
+  They expect a label for `client_since`, which falls back to the generic
+  link label. The mapping labels and their locale keys are outside this
+  change. The scoped run passed 267 tests across 12 files with only those
+  nine assertions excluded.
+- Core, Clients, Jobs and UI builds passed. Core, Clients, Jobs, UI, the
+  migration connectors and the migration CLI passed typechecking.
+  The full server typecheck passed with `NODE_OPTIONS=--max-old-space-size=16384`.
+- The Community Edition production build passed using `npm run build:source`
+  with the 16 GB Node heap and an empty `secrets/` mount in a private mount
+  namespace. Turbopack reported 19 warnings. The live app remained stopped
+  with the reconciliation guard and inactive timer in place.

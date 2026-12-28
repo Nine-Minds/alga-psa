@@ -28,6 +28,7 @@ import {
   runConversionTask,
 } from '@alga-psa/jobs/lib/migrations/conversionWorker';
 import { inferSpreadsheetMappingFromHeaders } from '@alga-psa/migration-connectors/csv';
+import { MAX_SPREADSHEET_INSPECT_BYTES } from '@/lib/migrations/spreadsheetInspection';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { generateConnectWiseExport } from '../../../../../packages/migration-connectors/scripts/benchmarkConversion';
@@ -104,6 +105,26 @@ describe('migration conversion in a worker thread', () => {
       code: 'csv_column_count',
       diagnostics: [{ code: 'csv_column_count', row: 2, expected: 3, found: 2 }],
       diagnosticCount: 1,
+    });
+  }, 60_000);
+
+  it('classifies a late ragged row when the file exceeds the inspection limit', async () => {
+    const inputPath = join(directory, 'over-inspection-limit.csv');
+    const padding = Buffer.from(' '.repeat(1022) + '\r\n');
+    const rows = MAX_SPREADSHEET_INSPECT_BYTES / padding.length;
+    await writeFile(inputPath, (async function* () {
+      yield 'Name;Email\r\nAda;ada@example.com\r\n';
+      for (let row = 0; row < rows; row++) yield padding;
+      yield 'Missing email\r\n';
+    })());
+    expect((await stat(inputPath)).size).toBeGreaterThan(MAX_SPREADSHEET_INSPECT_BYTES);
+    await expect(runConversionTask({
+      kind: 'spreadsheet', inputPath, outputPath: join(directory, 'over-inspection-limit.amp'),
+      workDir: directory, namespace: 'bounded', entityType: 'contacts', sourceSystem: 'csv-upload',
+      mapping: { Name: 'full_name', Email: 'email' },
+    })).rejects.toMatchObject({
+      code: 'csv_column_count',
+      diagnostics: [{ code: 'csv_column_count', row: rows + 3, expected: 2, found: 1 }],
     });
   }, 60_000);
 

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
-import { convertSpreadsheets, parseSpreadsheet, SpreadsheetParseError } from '../src/csv';
+import { convertSpreadsheets, parseSpreadsheet, SpreadsheetParseError, streamSpreadsheet } from '../src/csv';
 
 let dir: string;
 beforeAll(async () => { dir = await mkdtemp(join(tmpdir(), 'spreadsheet-parse-')); });
@@ -58,6 +58,31 @@ it('distinguishes a missing worksheet and a missing XLSX header', async () => {
   workbook.addWorksheet('Sheet').getCell('A2').value = 'data';
   await workbook.xlsx.writeFile(path);
   await expect(parseSpreadsheet(path)).rejects.toMatchObject({ code: 'NO_HEADER', params: {} });
+});
+
+it('rejects a ZIP archive without a workbook part', async () => {
+  const path = join(dir, 'archive.xlsx');
+  // A valid empty ZIP archive, consisting only of its end-of-central-directory record.
+  const archive = Buffer.alloc(22);
+  archive.writeUInt32LE(0x06054b50);
+  await writeFile(path, archive);
+  await expect(parseSpreadsheet(path)).rejects.toMatchObject({ code: 'UNREADABLE_WORKBOOK', params: {} });
+});
+
+it('keeps CRLF records intact and finds Windows-1252 past the first streaming chunk', async () => {
+  const path = join(dir, 'split-crlf.csv');
+  const header = 'Name;Email\r\n';
+  const email = 'test@example.com';
+  const firstName = 'A'.repeat(64 * 1024 - header.length - email.length - 2);
+  const lastName = 'Bär Böhm Müller Groß';
+  // End the first 64 KiB at the CR. The first non-ASCII byte is in the next chunk.
+  await writeFile(path, Buffer.from(`${header}${firstName};${email}\r\n${lastName};${email}\r\n`, 'latin1'));
+  const sheet = await streamSpreadsheet(path, {}, 'spreadsheet');
+  expect(sheet.format).toMatchObject({ encoding: 'windows-1252', delimiter: ';' });
+  expect(sheet.encodingAssumed).toBe(true);
+  const rows = [];
+  for await (const row of sheet.rows) rows.push(row);
+  expect(rows).toEqual([{ Name: firstName, Email: email }, { Name: lastName, Email: email }]);
 });
 
 it('preserves the supported single-column CSV case', async () => {

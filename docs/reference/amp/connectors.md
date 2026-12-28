@@ -121,9 +121,12 @@ double any literal quotation mark inside a quoted value.
 | `UNREADABLE_WORKBOOK` | The XLSX workbook cannot be opened. |
 | `NO_WORKSHEET` | The XLSX workbook contains no worksheet. |
 
-The API prefixes these codes with `AMP_SPREADSHEET_` and returns row and
-column counts as integer parameters where applicable. Rows are numbered from
-1. Blank lines count, and a quoted value with a line break stays in one row.
+The spreadsheet inspection API prefixes these codes with `AMP_SPREADSHEET_`
+and returns applicable row and column counts as integer parameters. The job
+detail shows the corresponding message if background preparation fails.
+When all records are skipped, the job detail shows up to five distinct
+conversion warnings. Rows are numbered from 1. Blank lines count, and a
+quoted value with a line break stays in one row.
 
 ### Choosing record types
 

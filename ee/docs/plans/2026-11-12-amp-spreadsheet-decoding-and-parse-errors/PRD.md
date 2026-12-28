@@ -29,7 +29,7 @@ The ticket that prompted this reports the catch-all message on a client/contact 
 
 ## Non-goals
 
-- A column-mapping step (plan `2026-11-12-amp-spreadsheet-column-mapping-step`, stacked after this one).
+- Changes to the existing column-mapping step.
 - Statistical detection of other single-byte code pages (Windows-1250, -1251, ISO-8859-2 and so on). They cannot be told apart from Windows-1252 without a language model. The fallback is reported to the user so a wrong guess is visible.
 - A user-selectable encoding override. Listed under Open Questions.
 - Tolerating ragged rows. A row with the wrong column count stays a hard failure; this plan only makes it say which row.
@@ -42,14 +42,14 @@ MSP administrator importing clients, contacts or other records from a spreadshee
 
 1. Uploads a CSV under Settings → Imports & Exports. The file is Windows-1252 and semicolon-delimited. It stages with correct umlauts and an info diagnostic saying the encoding was assumed.
 2. Uploads a CSV with a broken row. The dialog says: "Row 14 has 6 columns but the header row has 5. Check for a missing or extra separator." Nothing is staged.
-3. Uploads a contacts sheet with no email column mapped. The dialog says no rows could be imported and lists the first reasons ("required column email is missing").
+3. Uploads a contacts sheet with no usable email values. The job detail says no rows could be imported and lists the first reasons.
 4. Imports the same semicolon-delimited, Windows-1252 file through the Clients or Contacts list page. Columns split correctly and characters are intact.
 
 ## UX / UI Notes
 
 - No new screens. Error text appears in the existing destructive `Alert` in the upload dialog (`MigrationJobsHome.tsx`).
 - Messages interpolate `row`, `expected`, `actual`. Row numbers are file line positions as the user sees them in a spreadsheet (header is row 1).
-- For "no importable records", show up to five distinct reasons below the message using the existing diagnostics list markup in the same dialog.
+- For "no importable records", show up to five distinct reasons below the message using the existing diagnostics list markup in the job detail after background preparation.
 - The encoding fallback appears as an info conversion diagnostic in the existing "staged with diagnostics" list.
 
 ## Requirements
@@ -80,8 +80,8 @@ MSP administrator importing clients, contacts or other records from a spreadshee
 
 **Route and UI**
 
-- `migrationUploadErrors.ts` gains one closed code per parse error. The route maps `SpreadsheetParseError` to its code and returns `{ error, params }`.
-- When `AMP_PACKAGE_NO_IMPORTABLE_RECORDS` is returned for a spreadsheet, the response includes up to five distinct warning diagnostics from the conversion.
+- `migrationUploadErrors.ts` gains one closed code per parse error. Inspection maps `SpreadsheetParseError` to its code and returns `{ error, params }`. Background preparation preserves the applicable code and integer row or column counts.
+- When background conversion finds no importable spreadsheet records, the job detail includes up to five distinct conversion warnings.
 - `migrationUi.ts` maps each new code to an i18n key and English default; the dialog passes `params` to `t()`.
 - New keys exist in every locale under `server/public/locales/*/msp/settings.json`.
 - `AMP_SPREADSHEET_FAILED` remains for genuinely unclassified errors and is still logged with tenant and route.
@@ -98,8 +98,9 @@ MSP administrator importing clients, contacts or other records from a spreadshee
 ## Data / API / Integrations
 
 - No schema change.
-- `POST /api/migrations/spreadsheet` error responses gain an optional `params` object and, for the no-importable-records case, an optional `diagnostics` array. Existing fields are unchanged.
-- The CLI (`packages/migration-cli`) inherits decoding through `parseSpreadsheet`.
+- `POST /api/migrations/jobs/inspect` returns a closed error code and structured `params` for classified parse failures. The preview uses a temporary file and has a 64 MiB limit.
+- The mapping confirmation, chunked upload, and job submission use the existing workflow. Background preparation classifies the same parse failures for uploads that bypass inspection. If all rows are skipped, the job detail lists up to five distinct conversion warnings.
+- Both the CLI and the background worker use the connector’s streaming spreadsheet conversion. The buffered connector parser and the list-page importers use the shared byte decoder.
 
 ## Security / Permissions
 
