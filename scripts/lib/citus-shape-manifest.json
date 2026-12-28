@@ -254,6 +254,7 @@
     "contract_template_services": "local",
     "contract_templates": "distributed",
     "contracts": "distributed",
+    "conversation_drafts": "distributed",
     "conversation_file_publications": "distributed",
     "conversation_files": "distributed",
     "conversation_message_publications": "distributed",

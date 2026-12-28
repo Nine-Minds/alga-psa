@@ -26,4 +26,8 @@ export { assertMentionsReadable, publishConversationMessage } from './messages';
 export { prepareConversationMessageFiles } from './messageFiles';
 export { registerConversationFileOwnerAccess } from './files/conversationOwner';
 export { ConversationFileError, isConversationFileError, type ConversationFileErrorCode } from './files/errors';
+export {
+  consumePreparedConversationDraft, discardConversationDraft, getConversationDraft, publishConversationDraft,
+  registerConversationDraftExtensionField, saveConversationDraft,
+} from './drafts';
 export { reconcileConversationMessageEvents } from './messageWorkflowDelivery';
