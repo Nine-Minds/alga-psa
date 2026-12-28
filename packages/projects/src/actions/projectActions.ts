@@ -1018,20 +1018,26 @@ export const searchProjectListIds = withAuth(async (
             AND ${clientScopePredicate}
             AND (
               si.effective_search_vector @@ q.tsq
-              OR (q.prefix_tsq IS NOT NULL AND si.effective_search_vector @@ q.prefix_tsq)
-              OR si.effective_title ILIKE '%' || q.raw || '%'
-              OR coalesce(si.effective_subtitle, '') ILIKE '%' || q.raw || '%'
-              OR (q.fuzzy_enabled AND si.effective_title % q.raw)
-              OR (q.fuzzy_enabled AND coalesce(si.effective_subtitle, '') % q.raw)
               OR (
-                q.identifier IS NOT NULL
-                AND si.owning_project_id <> ALL(?::uuid[])
-                AND lower(coalesce(si.project_number, '')) = q.identifier
-              )
-              OR (
-                q.identifier_prefix IS NOT NULL
-                AND si.owning_project_id <> ALL(?::uuid[])
-                AND lower(coalesce(si.project_number, '')) LIKE q.identifier_prefix || '%'
+                -- Fallbacks cannot enforce explicit phrase order or exclusions.
+                position('"' in q.raw) = 0 AND position('!' in q.tsq::text) = 0
+                AND (
+                  (q.prefix_tsq IS NOT NULL AND si.effective_search_vector @@ q.prefix_tsq)
+                  OR si.effective_title ILIKE '%' || q.raw || '%'
+                  OR coalesce(si.effective_subtitle, '') ILIKE '%' || q.raw || '%'
+                  OR (q.fuzzy_enabled AND si.effective_title % q.raw)
+                  OR (q.fuzzy_enabled AND coalesce(si.effective_subtitle, '') % q.raw)
+                  OR (
+                    q.identifier IS NOT NULL
+                    AND si.owning_project_id <> ALL(?::uuid[])
+                    AND lower(coalesce(si.project_number, '')) = q.identifier
+                  )
+                  OR (
+                    q.identifier_prefix IS NOT NULL
+                    AND si.owning_project_id <> ALL(?::uuid[])
+                    AND lower(coalesce(si.project_number, '')) LIKE q.identifier_prefix || '%'
+                  )
+                )
               )
             )
         )

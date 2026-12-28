@@ -217,16 +217,18 @@ describe('project list search respects effective redacted fields', () => {
     const masked = await makeProject(title, 'PRJ-9181');
     const unmasked = await makeProject(title, 'PRJ-9182');
     const denied = await makeProject(title, 'PRJ-9183');
-    await testState.trx('projects').where({ tenant }).whereIn('project_id', [masked, unmasked, denied])
+    const reversed = await makeProject('Launch Marigold', 'PRJ-9184');
+    await testState.trx('projects').where({ tenant }).whereIn('project_id', [masked, unmasked, denied, reversed])
       .update({ description });
     for (const id of [masked, unmasked, denied]) {
       await addIndexEntry({ type: 'project', id, parentId: null, title, body: description });
     }
+    await addIndexEntry({ type: 'project', id: reversed, parentId: null, title: 'Launch Marigold', body: description });
     testState.decisions.set(masked, { allowed: true, redactedFields: ['projects.description'] });
     testState.decisions.set(denied, { allowed: false, redactedFields: [] });
 
     expect(new Set(await searchProjectListIds('"marigold launch"'))).toEqual(new Set([masked, unmasked]));
-    expect(await searchProjectListIds('HarborVault')).toEqual([unmasked]);
+    expect(new Set(await searchProjectListIds('HarborVault'))).toEqual(new Set([unmasked, reversed]));
     expect(await searchProjectListIds('"marigold launch" -HarborVault')).toEqual([masked]);
     expect(await searchProjectListIds('-HarborVault')).toEqual([masked]);
   });
