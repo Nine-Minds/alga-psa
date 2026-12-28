@@ -9,7 +9,7 @@ const SERVICE_ID = '11111111-1111-4111-8111-111111111111';
 const PRIVATE_SERVICE_ID = '44444444-4444-4444-8444-444444444444';
 const APPROVER_ID = '22222222-2222-4222-8222-222222222222';
 const TENANT_ID = 'ac5ff8b7-07c7-410f-afb2-6b2311734f13';
-const CANONICAL_ORIGIN = 'https://canonical.example.test';
+const CANONICAL_ORIGIN = 'http://canonical.example.test:3000';
 const CUSTOM_DOMAIN = 'helpdesk-review.example.test';
 const TECHNICIAN_EMAIL = 'approver@example.test';
 const REQUESTER_EMAIL = 'pat@example.test';
@@ -88,6 +88,12 @@ function makeTable(name: string, tenant: string) {
   return chain;
 }
 
+vi.mock('@/lib/portal-domains/hostSurface', () => ({
+  resolveHostSurface: async (hostname: string) => hoisted.portalDomains.find(
+    (domain) => domain.domain === hostname && domain.status === 'active',
+  )?.surface ?? null,
+}));
+
 vi.mock('server/src/app/api/auth/[...nextauth]/edge-auth', () => ({ auth: (handler: unknown) => handler }));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({})),
@@ -131,6 +137,17 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 const runMiddleware = middleware as unknown as (request: NextRequest) => Promise<Response>;
 
+async function signedOutRedirect(destination: URL, proxyHeaders?: Record<string, string>) {
+  // Auth.js rewrites nextUrl to NEXTAUTH_URL. The proxy headers still describe
+  // the URL the recipient opened from the email.
+  const request = new NextRequest(new URL(destination.pathname + destination.search, CANONICAL_ORIGIN), {
+    headers: { host: destination.host, 'x-forwarded-proto': destination.protocol.slice(0, -1), ...proxyHeaders },
+  });
+  const response = await runMiddleware(Object.assign(request, { auth: null }));
+  expect(response.status).toBe(307);
+  return new URL(response.headers.get('location')!);
+}
+
 async function throughMiddleware(req: NextRequest, handler: (req: NextRequest) => Promise<Response>) {
   const decision = await runMiddleware(Object.assign(req, { auth: null }));
   return decision.headers.get('x-middleware-next') === '1' ? handler(req) : decision;
@@ -155,7 +172,8 @@ const validBooking = {
 
 describe('public appointment booking through middleware', () => {
   beforeEach(() => {
-    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://appointments.example.test/app');
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', CANONICAL_ORIGIN);
+    hoisted.portalDomains = [];
     vi.stubEnv('NEXTAUTH_URL', CANONICAL_ORIGIN);
     hoisted.inserted.length = 0;
     hoisted.domainReads = 0;
@@ -249,12 +267,83 @@ describe('public appointment booking through middleware', () => {
     const [requester, technician] = hoisted.sendEmail.mock.calls.map(([message]) => message);
     expect(requester).toMatchObject({ to: REQUESTER_EMAIL, tenantId: TENANT_ID, mailClass: 'scheduling' });
     expect(technician).toMatchObject({ to: TECHNICIAN_EMAIL, tenantId: TENANT_ID, mailClass: 'scheduling' });
-    const approvalBase = staffVanity ? `https://${CUSTOM_DOMAIN}` : 'https://appointments.example.test/app';
-    const portalBase = portalVanity ? `https://${CUSTOM_DOMAIN}` : 'https://appointments.example.test/app';
+    const approvalBase = staffVanity ? `https://${CUSTOM_DOMAIN}` : CANONICAL_ORIGIN;
+    const portalBase = portalVanity ? `https://${CUSTOM_DOMAIN}` : CANONICAL_ORIGIN;
     const approvalLink = `${approvalBase}/msp/schedule?requestId=${id}`;
     expect(technician.text).toContain(approvalLink);
     expect(technician.html).toContain(`href="${approvalLink.replace('=', '&#x3D;')}"`);
-    expect(requester.text).toBe(`Visit portal: ${portalBase}`);
-    expect(requester.html).toContain(`href="${portalBase}"`);
+    const portalLink = `${portalBase}/client-portal/appointments`;
+    expect(requester.text).toBe(`Visit portal: ${portalLink}`);
+    expect(requester.html).toContain(`href="${portalLink}"`);
+
+    const approval = new URL(technician.text.match(/https?:\/\/[^\s]+\/msp\/schedule\?requestId=[^\s]+/)![0]);
+    const technicianLogin = await signedOutRedirect(approval);
+    expect(technicianLogin.origin).toBe(approvalBase);
+    expect(technicianLogin.pathname).toBe('/auth/signin');
+    expect(technicianLogin.searchParams.get('callbackUrl')).toBe(`/msp/schedule?requestId=${id}`);
+
+    const portal = new URL(requester.text.slice('Visit portal: '.length));
+    const requesterLogin = await signedOutRedirect(portal);
+    expect(requesterLogin.origin).toBe(CANONICAL_ORIGIN);
+    expect(requesterLogin.pathname).toBe('/auth/client-portal/signin');
+    expect(requesterLogin.searchParams.get('portalDomain')).toBe(portalVanity ? CUSTOM_DOMAIN : null);
+    expect(new URL(requesterLogin.searchParams.get('callbackUrl')!, requesterLogin.origin).href).toBe(portalLink);
+  });
+});
+
+describe('signed-out appointment redirects behind TLS', () => {
+  beforeEach(() => {
+    vi.stubEnv('NEXTAUTH_URL', CANONICAL_ORIGIN);
+    hoisted.portalDomains = [{ tenant: TENANT_ID, domain: CUSTOM_DOMAIN, surface: 'both', status: 'active' }];
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(['', ':8443'])('retains the external HTTPS authority (%s) and schedule destination', async (port) => {
+    const origin = `https://${CUSTOM_DOMAIN}${port}`;
+    const path = '/msp/schedule?requestId=example-request';
+    const login = await signedOutRedirect(new URL(path, origin));
+    expect(login.origin).toBe(origin);
+    expect(login.pathname).toBe('/auth/signin');
+    expect(login.searchParams.get('callbackUrl')).toBe(path);
+  });
+
+  it.each(['', ':8443'])('retains the external HTTPS authority (%s) and portal destination through canonical sign-in', async (port) => {
+    const authority = `${CUSTOM_DOMAIN}${port}`;
+    const destination = new URL(`https://${authority}/client-portal/appointments?filter=open&filter=upcoming`);
+    const login = await signedOutRedirect(destination);
+    expect(login.origin).toBe(CANONICAL_ORIGIN);
+    expect(login.pathname).toBe('/auth/client-portal/signin');
+    expect(login.searchParams.get('portalDomain')).toBe(authority);
+    expect(login.searchParams.get('callbackUrl')).toBe(destination.href);
+  });
+
+  it('honors a rewritten Host only when forwarded host trust is enabled', async () => {
+    const destination = new URL(`https://${CUSTOM_DOMAIN}:8443/client-portal/appointments`);
+    const headers = { host: new URL(CANONICAL_ORIGIN).host, 'x-forwarded-host': destination.host };
+    vi.stubEnv('DEPLOYMENT_PROFILE', 'hosted');
+    vi.stubEnv('TRUST_FORWARDED_HOST', 'false');
+    const untrusted = await signedOutRedirect(destination, headers);
+    expect(untrusted.searchParams.get('portalDomain')).toBeNull();
+    expect(untrusted.searchParams.get('callbackUrl')).toBe(destination.pathname);
+
+    vi.stubEnv('TRUST_FORWARDED_HOST', 'true');
+    const trusted = await signedOutRedirect(destination, headers);
+    expect(trusted.origin).toBe(CANONICAL_ORIGIN);
+    expect(trusted.searchParams.get('callbackUrl')).toBe(destination.href);
+  });
+
+  it.each(['client_portal', 'inactive'])('keeps MSP schedule on canonical for a %s vanity host', async (surface) => {
+    hoisted.portalDomains[0].surface = surface === 'inactive' ? 'both' : surface;
+    hoisted.portalDomains[0].status = surface === 'inactive' ? 'disabled' : 'active';
+    const path = '/msp/schedule?requestId=example-request';
+    const redirect = await signedOutRedirect(new URL(path, `https://${CUSTOM_DOMAIN}`));
+    expect(redirect.href).toBe(CANONICAL_ORIGIN + path);
+  });
+
+  it('keeps an MSP-only vanity host on the MSP surface', async () => {
+    hoisted.portalDomains[0].surface = 'msp';
+    const redirect = await signedOutRedirect(new URL(`https://${CUSTOM_DOMAIN}/client-portal/appointments`));
+    expect(redirect.href).toBe(`https://${CUSTOM_DOMAIN}/msp/dashboard`);
   });
 });

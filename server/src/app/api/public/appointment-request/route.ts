@@ -304,7 +304,7 @@ export async function POST(req: NextRequest) {
         duration: service.default_duration || 60,
         referenceNumber: referenceNumber,
         responseTime: '24 hours',
-        portalLink: await resolveLinkBase('client_portal', resolveAppUrl),
+        portalLink: `${await resolveLinkBase('client_portal', resolveAppUrl)}/client-portal/appointments`,
         contactEmail: tenantSettings.contactEmail,
         contactPhone: tenantSettings.contactPhone
       }, {

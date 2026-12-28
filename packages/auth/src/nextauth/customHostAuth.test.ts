@@ -205,7 +205,7 @@ describe('tenant binding on a custom host (D7: one host = one tenant)', () => {
       new Request(`${CANONICAL}/api/auth/callback/credentials`, {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded', cookie },
-        body: new URLSearchParams({ csrfToken, email, password: 'correct', callbackUrl: '/msp/dashboard' }),
+        body: new URLSearchParams({ csrfToken, email, password: 'correct', callbackUrl: '/msp/schedule?requestId=example-request' }),
       })
     );
   }
@@ -221,10 +221,10 @@ describe('tenant binding on a custom host (D7: one host = one tenant)', () => {
     expect(location).not.toMatch(/tenant-b|tech-b/);
   });
 
-  it('lets a technician of the owning tenant sign in', async () => {
+  it('returns a technician of the owning tenant to the original booking request after sign-in', async () => {
     const res = await signInWithCredentials('tech-a@example.com');
     expect(sessionCookies(res).length).toBeGreaterThan(0);
-    expect(res.headers.get('location') ?? '').not.toContain('error=');
+    expect(res.headers.get('location')).toBe('https://helpdesk.pbnj.ca/msp/schedule?requestId=example-request');
   });
 
   it('refuses an SSO signIn callback for a foreign tenant (before and after the original callback)', async () => {
