@@ -34,9 +34,13 @@ import {
   inventoryStockListQuerySchema,
   inventoryTransferListQuerySchema,
   inventoryUnitListQuerySchema,
+  inventoryVendorBillCreateSchema,
+  inventoryVendorBillFromPoSchema,
+  inventoryVendorBillListQuerySchema,
+  inventoryVendorBillStatusSchema,
 } from '../schemas/inventorySchemas';
 
-export type InventoryApiResource = 'inventory' | 'purchase_order' | 'cycle_count' | 'stock_transfer';
+export type InventoryApiResource = 'inventory' | 'purchase_order' | 'cycle_count' | 'stock_transfer' | 'vendor_bill';
 
 export class ApiInventoryController extends ApiBaseController {
   private inventoryService: InventoryService;
@@ -75,7 +79,7 @@ export class ApiInventoryController extends ApiBaseController {
 
   private async routeId(
     req: AuthenticatedApiRequest,
-    key: 'unitId' | 'sessionId' | 'poId' | 'lineId' | 'transferId',
+    key: 'unitId' | 'sessionId' | 'poId' | 'lineId' | 'transferId' | 'billId',
   ): Promise<string> {
     try {
       const params = await req.params;
@@ -342,6 +346,59 @@ export class ApiInventoryController extends ApiBaseController {
         request,
       );
     });
+  }
+
+  listVendorBills() {
+    return this.execute('read', async (request) => {
+      const query = this.validateQuery(request, inventoryVendorBillListQuerySchema);
+      const result = await this.inventoryService.listVendorBills(query, request.context);
+      const { page, limit, ...filters } = query;
+      return createPaginatedResponse(result.data, result.total, page, limit, { filters }, request);
+    });
+  }
+
+  getVendorBill() {
+    return this.execute('read', async (request) => createSuccessResponse(
+      await this.inventoryService.getVendorBill(await this.routeId(request, 'billId'), request.context),
+      200,
+      undefined,
+      request,
+    ));
+  }
+
+  createVendorBill() {
+    return this.execute('create', async (request) => {
+      const input = await this.validateData(request, inventoryVendorBillCreateSchema);
+      return createSuccessResponse(
+        await this.inventoryService.createVendorBill(input, request.context), 201, undefined, request,
+      );
+    });
+  }
+
+  createVendorBillFromPo() {
+    return this.execute('create', async (request) => {
+      const poId = await this.routeId(request, 'poId');
+      const input = await this.validateData(request, inventoryVendorBillFromPoSchema);
+      return createSuccessResponse(
+        await this.inventoryService.createVendorBillFromPo(poId, input, request.context), 201, undefined, request,
+      );
+    });
+  }
+
+  setVendorBillStatus() {
+    return this.execute('update', async (request) => {
+      const billId = await this.routeId(request, 'billId');
+      const { status } = await this.validateData(request, inventoryVendorBillStatusSchema);
+      return createSuccessResponse(
+        await this.inventoryService.setVendorBillStatus(billId, status, request.context), 200, undefined, request,
+      );
+    });
+  }
+
+  getVendorBillAging() {
+    return this.execute('read', async (request) => createSuccessResponse(
+      await this.inventoryService.getVendorBillAging(request.context), 200, undefined, request,
+    ));
   }
 
   listTransfers() {
