@@ -946,7 +946,6 @@
   },
   "settings": {
     "page": {
-      "title": "Project settings",
       "tabs": {
         "projectNumbering": "Project numbering",
         "projectStatuses": "Project statuses",

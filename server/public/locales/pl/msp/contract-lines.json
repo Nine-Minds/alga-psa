@@ -523,7 +523,6 @@
         "selectTypePlaceholder": "Wybierz typ"
       }
     },
-    "heading": "Ustawienia linii kontraktu",
     "loading": "Ładowanie ustawień linii kontraktu",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Pomyślnie usunięto ustawienie wstępne linii kontraktu"

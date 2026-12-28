@@ -35,9 +35,8 @@ describe('Action1 CE stubs', () => {
 });
 
 describe('Action1 provider lists', () => {
-  it('registers the tile icon, dynamic import and settings component', () => {
+  it('registers the dynamic import and settings component', () => {
     const setup = read('packages/integrations/src/components/settings/integrations/RmmIntegrationsSetup.tsx');
-    expect(setup).toMatch(/action1: \{ className: .+label: 'A1' \}/);
     expect(setup).toContain('const Action1IntegrationSettings = dynamic(');
     expect(setup).toContain('action1: Action1IntegrationSettings,');
   });

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ITimePeriodSettings, ITimePeriodView } from '@alga-psa/types';
 import TimePeriodForm from './TimePeriodForm';
@@ -171,21 +172,27 @@ const TimePeriodList: React.FC<TimePeriodListProps> = ({ permissions }) => {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('timeEntry.periods.title')}</CardTitle>
-        <CardDescription>{t('timeEntry.periods.description')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {loadError && (
-          <div className="text-red-600 mb-4">
-            {loadError}
-          </div>
-        )}
-        {permissions.create && (
+    <SettingsSection title={t('timeEntry.periods.title')} description={t('timeEntry.periods.description')}>
+      {loadError && (
+        <Alert variant="destructive">
+          <AlertDescription>{loadError}</AlertDescription>
+        </Alert>
+      )}
+      <DataTable
+        id="settings-time-periods-table"
+        data={timePeriods}
+        columns={columns}
+        onRowClick={canEdit ? handleRowClick : undefined}
+        pagination={true}
+        currentPage={currentPage}
+        onPageChange={handlePageChange}
+        pageSize={pageSize}
+        onItemsPerPageChange={handlePageSizeChange}
+      />
+      {permissions.create && (
+        <SettingsRow>
           <Button
             id="create-time-period-button"
-            className="mb-4"
             onClick={() => {
               setMode('create');
               setSelectedPeriod(null);
@@ -194,31 +201,20 @@ const TimePeriodList: React.FC<TimePeriodListProps> = ({ permissions }) => {
           >
             {t('timeEntry.periods.create')}
           </Button>
-        )}
-        <TimePeriodForm
-          isOpen={isFormOpen}
-          onClose={handleClose}
-          onTimePeriodCreated={handleTimePeriodCreated}
-          onTimePeriodDeleted={handleTimePeriodDeleted}
-          settings={settings}
-          existingTimePeriods={timePeriods}
-          selectedPeriod={selectedPeriod}
-          mode={mode}
-          permissions={permissions}
-        />
-        <DataTable
-          id="settings-time-periods-table"
-          data={timePeriods}
-          columns={columns}
-          onRowClick={canEdit ? handleRowClick : undefined}
-          pagination={true}
-          currentPage={currentPage}
-          onPageChange={handlePageChange}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
-        />
-      </CardContent>
-    </Card>
+        </SettingsRow>
+      )}
+      <TimePeriodForm
+        isOpen={isFormOpen}
+        onClose={handleClose}
+        onTimePeriodCreated={handleTimePeriodCreated}
+        onTimePeriodDeleted={handleTimePeriodDeleted}
+        settings={settings}
+        existingTimePeriods={timePeriods}
+        selectedPeriod={selectedPeriod}
+        mode={mode}
+        permissions={permissions}
+      />
+    </SettingsSection>
   );
 };
 

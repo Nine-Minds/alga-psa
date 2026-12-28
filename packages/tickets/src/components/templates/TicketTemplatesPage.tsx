@@ -20,7 +20,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import DataTableSkeleton from '@alga-psa/ui/components/skeletons/DataTableSkeleton';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions';
 import {
@@ -219,12 +219,12 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
   }, [t, canCreateTicket, isAlgaDeskMode, permissions.update, permissions.delete, router, toggleActive]);
 
   return (
-    <div id="ticket-templates-page" className="space-y-4 p-6">
-      <PageHeader
+    <ListPage id="ticket-templates-page">
+      <ListPageHeading
         title={t('templates.list.title', 'Ticket templates')}
         actions={
           <>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <div className="w-64">
                 <ClientPicker
                   id="ticket-templates-client-filter"
@@ -261,39 +261,41 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
         }
       />
 
-      {error && <Alert id="ticket-templates-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      <div className="space-y-head">
+        {error && <Alert id="ticket-templates-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
-      {loading ? (
-        <DataTableSkeleton
-          id="ticket-templates-loading"
-          label={t('templates.loading', 'Loading…')}
-          columnWidths={SKELETON_CELLS}
-        />
-      ) : (
-        <>
-          <DataTable
-            id="ticket-templates-table"
-            data={items}
-            columns={columns}
-            pagination
-            onRowClick={permissions.update || permissions.read
-              ? (row) => router.push(`/msp/tickets/templates/${row.template_id}`)
-              : undefined}
+        {loading ? (
+          <DataTableSkeleton
+            id="ticket-templates-loading"
+            label={t('templates.loading', 'Loading…')}
+            columnWidths={SKELETON_CELLS}
           />
-          {!error && items.length === 0 && (
-            <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-              <p id="ticket-templates-empty" className="max-w-md text-sm text-[rgb(var(--color-text-500))]">
-                {t('templates.list.empty', 'No ticket templates yet. Open a ticket and choose "Create template from ticket", or create one from scratch.')}
-              </p>
-              {permissions.create && (
-                <Button id="ticket-templates-empty-new" type="button" onClick={openNew}>
-                  {t('templates.list.new', 'New template')}
-                </Button>
-              )}
-            </div>
-          )}
-        </>
-      )}
+        ) : (
+          <>
+            <DataTable
+              id="ticket-templates-table"
+              data={items}
+              columns={columns}
+              pagination
+              onRowClick={permissions.update || permissions.read
+                ? (row) => router.push(`/msp/tickets/templates/${row.template_id}`)
+                : undefined}
+            />
+            {!error && items.length === 0 && (
+              <div className="flex flex-col items-center gap-block p-card text-center">
+                <p id="ticket-templates-empty" className="max-w-md text-sm text-[rgb(var(--color-text-500))]">
+                  {t('templates.list.empty', 'No ticket templates yet. Open a ticket and choose "Create template from ticket", or create one from scratch.')}
+                </p>
+                {permissions.create && (
+                  <Button id="ticket-templates-empty-new" type="button" onClick={openNew}>
+                    {t('templates.list.new', 'New template')}
+                  </Button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       <ConfirmationDialog
         id="ticket-templates-delete-dialog"
@@ -307,7 +309,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
         confirmLabel={t('templates.actions.delete', 'Delete')}
         cancelLabel={t('templates.actions.cancel', 'Cancel')}
       />
-    </div>
+    </ListPage>
   );
 }
 

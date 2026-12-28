@@ -345,6 +345,15 @@
       "nextInvoice": "Wird mit der nächsten Rechnung abgerechnet",
       "outsideLookback": "Außerhalb des Rückblickzeitraums — nicht abgerechnet"
     },
+    "inactiveLineWork": {
+      "title": "Nicht abgerechnet: Leistungen auf inaktiven Vertragszeilen",
+      "description": "Diese genehmigten Zeiten und Nutzungsdaten wurden nie in Rechnung gestellt, und ihre Vertragszeile wurde entfernt oder deaktiviert. Solange die Zeile inaktiv ist, werden sie auf keiner Rechnung berücksichtigt.",
+      "columns": {
+        "contractLine": "Vertragszeile",
+        "quantity": "Menge"
+      },
+      "hours": "{{hours}} h"
+    },
     "billingProfile": {
       "label": "Abrechnungsprofil — {{client}}, Rechnung {{index}}",
       "automatic": "Das den ausgewählten Leistungen zugewiesene Profil verwenden"
@@ -673,7 +682,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Wiederkehrende Servicezeiträume",
     "description": "Überprüfen Sie wiederkehrende Rechnungsdeckungsfenster für eine Kundenvertragsposition, ermitteln Sie, warum Arbeiten fällig sind oder nicht, und überprüfen Sie den mit Rechnungsdetailzeilen verknüpften Rechnungsverlauf.",
     "fields": {
       "scheduleSelect": "Wählen Sie einen Zeitplan",
@@ -768,6 +776,8 @@
       "integrity_repair": "Aus Gründen der Integrität repariert",
       "invoice_linkage_repair": "Nach Korrektur der Rechnungsverknüpfung repariert",
       "admin_correction": "Administrativ korrigiert",
+      "contract_line_inactive": "Vertragszeile war inaktiv",
+      "contract_line_fee_discarded": "Gebühr beim Entfernen der Vertragszeile verworfen",
       "initial_materialization": "Generiert aus der Quellkadenz",
       "backfill_materialization": "Wird während des Backfills generiert",
       "hourly_usage_arrears_repair": "Auf nachträgliche Abrechnung umgestellt (Stunden- und Nutzungslinien werden nachträglich abgerechnet)",
@@ -817,8 +827,6 @@
     }
   },
   "billingCycles": {
-    "title": "Abrechnungszyklen",
-    "tooltip": "Konfigurieren Sie Kundenabrechnungspläne und zeigen Sie eine Vorschau der Rechnungsfenster an, die sie für wiederkehrende Dienste im Kundenrhythmus erstellen.",
     "description": "Kundenabrechnungspläne definieren Rechnungsfenster für wiederkehrende Zeilen, die nach dem Kundenabrechnungsplan fakturieren. Vertragsjubiläumszeilen können ihrem eigenen Rhythmus folgen und werden hier nicht in der Vorschau angezeigt.",
     "searchPlaceholder": "Kunden suchen...",
     "dateRange": "Datumsbereich des Abrechnungszyklus",
@@ -1139,7 +1147,6 @@
     }
   },
   "templates": {
-    "title": "Rechnungslayouts",
     "columns": {
       "templateName": "Vorlagenname",
       "type": "Typ",
@@ -1316,7 +1323,9 @@
       "notConfigured": "Für diesen Client ist keine E-Mail-Adresse konfiguriert.",
       "billingProfile": "Abrechnungsprofil",
       "billingProfileNamed": "Abrechnungsprofil: {{name}}",
-      "billingProfileDefault": "das Standardprofil des Kunden"
+      "billingProfileDefault": "das Standardprofil des Kunden",
+      "onlyCopies_one": "Kein Hauptempfänger. {{count}} Person soll eine Kopie erhalten, aber für die Rechnung ist zuerst ein Rechnungskontakt oder eine Rechnungs-E-Mail erforderlich.",
+      "onlyCopies_other": "Kein Hauptempfänger. {{count}} Personen sollen Kopien erhalten, aber für die Rechnung ist zuerst ein Rechnungskontakt oder eine Rechnungs-E-Mail erforderlich."
     },
     "fields": {
       "due": "Fällig",
@@ -1461,7 +1470,6 @@
     }
   },
   "hub": {
-    "title": "Rechnungsstellung",
     "tabs": {
       "generate": "Erzeugen",
       "drafts": "Entwürfe",
@@ -3677,7 +3685,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Dokument",
     "title": "Layouts für {{type}}",
-    "description": "Entwerfen Sie die Layouts, die zum Rendern von {{type}}-PDFs und -Vorschauen verwendet werden.",
     "availableLayouts": "Verfügbare Layouts",
     "actions": {
       "newLayout": "Neues Layout",

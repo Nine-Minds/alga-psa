@@ -668,7 +668,6 @@
     "loading": "Läser in betalningsinställningar…"
   },
   "serviceCategories": {
-    "title": "Tjänstekategorier",
     "description": "Valfria grupper för dina produkter. Kategorier används i kolumnen och filtret Kategori på fliken Produkter. De är separata från tjänstetyper, som är obligatoriska och används i rapportering och tidregistrering.",
     "dialog": {
       "addTitle": "Lägg till tjänstekategori",
@@ -733,8 +732,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Anpassade tjänstetyper",
-    "description": "Hantera din organisations anpassade tjänstetyper.",
     "loading": "Läser in tjänstetyper…",
     "dialog": {
       "addTitle": "Lägg till anpassad tjänstetyp",
@@ -946,7 +943,6 @@
     }
   },
   "products": {
-    "title": "Produkter",
     "loading": "Läser in produkter",
     "thisProduct": "den här produkten",
     "actions": {

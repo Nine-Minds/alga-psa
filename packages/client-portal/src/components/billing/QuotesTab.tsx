@@ -118,8 +118,8 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency }) => {
   }
 
   return (
-    <div id="client-quotes-tab" className="py-4">
-      {error && <div className="mb-4 text-red-500">{error}</div>}
+    <div id="client-quotes-tab">
+      {error && <div className="mb-block text-red-500">{error}</div>}
       <DataTable
         id="client-portal-quotes"
         data={quotes}
@@ -135,7 +135,7 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency }) => {
         onRowClick={(quote) => router.push(`/client-portal/billing/quotes/${quote.quote_id}`)}
       />
       {quotes.length === 0 && (
-        <div className="py-10 text-center">
+        <div className="p-card text-center">
           <p className="text-gray-500">{t('billing.quotes.empty', { defaultValue: 'No quotes found' })}</p>
         </div>
       )}

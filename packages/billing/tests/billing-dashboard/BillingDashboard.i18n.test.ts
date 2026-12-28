@@ -27,9 +27,10 @@ describe('BillingDashboard i18n wiring contract', () => {
     const source = read('../../src/components/billing-dashboard/BillingDashboard.tsx');
 
     expect(source).toContain("const { t } = useTranslation('msp/billing');");
+    // The open tab's own label is the page heading; the section name is only the fallback.
+    expect(source).toContain('t(headingTab.labelKey, { defaultValue: headingTab.label })');
     expect(source).toContain("t('dashboard.title', { defaultValue: 'Billing' })");
     expect(source).toContain("t('dashboard.errorPrefix', { defaultValue: 'Error:' })");
-    expect(source).toContain("t('dashboard.quoteTemplatesHeading', { defaultValue: 'Quote templates' })");
   });
 
   it('T028: keeps the billing dashboard shell backed by xx pseudo-locale keys for remaining shell labels', () => {
@@ -40,7 +41,6 @@ describe('BillingDashboard i18n wiring contract', () => {
     const pseudoKeys = [
       'dashboard.title',
       'dashboard.errorPrefix',
-      'dashboard.quoteTemplatesHeading',
     ];
 
     for (const key of pseudoKeys) {

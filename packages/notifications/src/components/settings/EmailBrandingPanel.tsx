@@ -1,12 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Palette, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { Button } from "@alga-psa/ui/components/Button";
-import { Card, CardContent, CardHeader, CardTitle } from "@alga-psa/ui/components/Card";
 import ColorPicker from "@alga-psa/ui/components/ColorPicker";
 import { Label } from "@alga-psa/ui/components/Label";
-import { Switch } from "@alga-psa/ui/components/Switch";
+import { SettingsField, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from "@alga-psa/ui/components/SettingsSection";
 import { useRegisterUnsavedChanges } from "@alga-psa/ui/context";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { getErrorMessage } from "@alga-psa/ui/lib/errorHandling";
@@ -67,8 +66,7 @@ function ColorField({ id, label, value, disabled, onChange }: {
   const safeValue = HEX.test(value) ? value : '#ffffff';
 
   return (
-    <div className="space-y-1">
-      <Label htmlFor={id}>{label}</Label>
+    <SettingsField label={label} htmlFor={id}>
       <ColorPicker
         currentBackgroundColor={safeValue}
         onSave={(backgroundColor) => onChange(backgroundColor)}
@@ -81,7 +79,7 @@ function ColorField({ id, label, value, disabled, onChange }: {
             id={id}
             aria-label={label}
             disabled={disabled}
-            className="flex w-full items-center gap-2 rounded-md border border-[rgb(var(--color-border-400))] px-3 py-2 transition-colors hover:border-[rgb(var(--color-border-500))] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-control w-full items-center gap-2 rounded-md border border-[rgb(var(--color-border-400))] px-3 transition-colors hover:border-[rgb(var(--color-border-500))] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span
               className="h-6 w-6 shrink-0 rounded border border-[rgb(var(--color-border-300))]"
@@ -91,7 +89,7 @@ function ColorField({ id, label, value, disabled, onChange }: {
           </button>
         }
       />
-    </div>
+    </SettingsField>
   );
 }
 
@@ -254,65 +252,60 @@ export function EmailBrandingPanel({
   };
 
   return (
-    <>
-    {showNewTemplateBanner && (
-      <div
-        id="new-email-templates-banner"
-        className="flex flex-wrap items-center justify-between gap-3 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
-      >
-        <span>
-          {t('notifications.emailBranding.newTemplates.message', {
-            defaultValue: '{{count}} templates were added since you last applied your palette.',
-            count: status.newTemplateNames.length,
-          })}
-        </span>
-        <span className="flex gap-2">
-          <Button
-            id="apply-branding-to-new-templates"
-            size="sm"
-            disabled={!status.canEdit}
-            onClick={() => {
-              setApplyPreselection(status.newTemplateNames);
-              setApplyOpen(true);
-            }}
-          >
-            {t('notifications.emailBranding.newTemplates.action', 'Apply palette to new templates')}
-          </Button>
-          <Button id="dismiss-new-email-templates" size="sm" variant="ghost" onClick={dismissNewTemplates}>
-            {t('notifications.emailBranding.newTemplates.dismiss', 'Dismiss')}
-          </Button>
-        </span>
-      </div>
-    )}
-
-    <Card id="email-branding-card">
-      <CardHeader className="flex flex-row items-start justify-between gap-4">
-        <div>
-          <CardTitle className="flex items-center gap-2">
-            <Palette className="h-4 w-4" />
-            {t('notifications.emailBranding.title', 'Email branding')}
-          </CardTitle>
-          <p className="mt-1 text-sm text-gray-600">
-            {t('notifications.emailBranding.description', 'Put your colors on every outbound email. Preview them here, then choose which templates to apply them to.')}
-          </p>
-        </div>
-        <span
-          id="email-branding-source-chip"
-          className="shrink-0 rounded-full bg-primary-100 px-2 py-1 text-xs text-primary-700"
+    <SettingsSections>
+      {showNewTemplateBanner && (
+        <div
+          id="new-email-templates-banner"
+          className="flex flex-wrap items-center justify-between gap-toolbar rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
         >
-          {sourceLabel}
-        </span>
-      </CardHeader>
+          <span>
+            {t('notifications.emailBranding.newTemplates.message', {
+              defaultValue: '{{count}} templates were added since you last applied your palette.',
+              count: status.newTemplateNames.length,
+            })}
+          </span>
+          <span className="flex flex-wrap gap-toolbar">
+            <Button
+              id="apply-branding-to-new-templates"
+              size="sm"
+              disabled={!status.canEdit}
+              onClick={() => {
+                setApplyPreselection(status.newTemplateNames);
+                setApplyOpen(true);
+              }}
+            >
+              {t('notifications.emailBranding.newTemplates.action', 'Apply palette to new templates')}
+            </Button>
+            <Button id="dismiss-new-email-templates" size="sm" variant="ghost" onClick={dismissNewTemplates}>
+              {t('notifications.emailBranding.newTemplates.dismiss', 'Dismiss')}
+            </Button>
+          </span>
+        </div>
+      )}
 
-      <CardContent className="space-y-5">
+      <SettingsSection
+        id="email-branding-card"
+        // The fields stand beside a live preview, so the heading stands above both.
+        wide
+        title={t('notifications.emailBranding.title', 'Email branding')}
+        description={t('notifications.emailBranding.description', 'Put your colors on every outbound email. Preview them here, then choose which templates to apply them to.')}
+        actions={(
+          <span
+            id="email-branding-source-chip"
+            className="shrink-0 rounded-full bg-primary-100 px-2 py-1 text-xs text-primary-700"
+          >
+            {sourceLabel}
+          </span>
+        )}
+      >
         {error && (
           <div id="email-branding-error" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
             {error}
           </div>
         )}
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="space-y-4">
+        <div className="grid grid-cols-1 gap-block lg:grid-cols-2">
+          <div className="space-y-field">
             <ColorField
               id="email-branding-primary-color"
               label={t('notifications.emailBranding.fields.primary', 'Primary color')}
@@ -331,17 +324,13 @@ export function EmailBrandingPanel({
               />
             )}
 
-            <div className="flex items-center gap-2">
-              <Switch
-                id="email-branding-single-color"
-                checked={draft.singleColor}
-                disabled={!status.canEdit}
-                onCheckedChange={(checked) => update({ singleColor: checked })}
-              />
-              <Label htmlFor="email-branding-single-color">
-                {t('notifications.emailBranding.fields.singleColor', 'Single color (derive the gradient from the primary color)')}
-              </Label>
-            </div>
+            <SettingsSwitchField
+              id="email-branding-single-color"
+              checked={draft.singleColor}
+              disabled={!status.canEdit}
+              onCheckedChange={(checked) => update({ singleColor: checked })}
+              label={t('notifications.emailBranding.fields.singleColor', 'Single color (derive the gradient from the primary color)')}
+            />
 
             {!draftMatchesSuggestion(draft, status) && (
               <Button
@@ -362,25 +351,21 @@ export function EmailBrandingPanel({
             )}
 
             {isEnterpriseEdition && status.isEnterprise && (
-              <div id="email-branding-enterprise-section" className="space-y-3 border-t pt-4">
-                <div className="flex items-center gap-2">
-                  <Switch
-                    id="email-branding-use-logo"
-                    checked={!!draft.logoVariant}
-                    disabled={!status.canEdit || !hasAnyLogo}
-                    onCheckedChange={(checked) => update({
-                      logoVariant: checked ? (hasWideLogo ? 'wide' : 'default') : null,
-                    })}
-                  />
-                  <Label htmlFor="email-branding-use-logo">
-                    {t('notifications.emailBranding.enterprise.useLogo', 'Use my logo in the email header')}
-                  </Label>
-                </div>
+              <div id="email-branding-enterprise-section" className="space-y-field border-t border-border pt-field">
+                <SettingsSwitchField
+                  id="email-branding-use-logo"
+                  checked={!!draft.logoVariant}
+                  disabled={!status.canEdit || !hasAnyLogo}
+                  onCheckedChange={(checked) => update({
+                    logoVariant: checked ? (hasWideLogo ? 'wide' : 'default') : null,
+                  })}
+                  label={t('notifications.emailBranding.enterprise.useLogo', 'Use my logo in the email header')}
+                />
 
                 {hasAnyLogo ? (
                   draft.logoVariant && (
-                    <div className="space-y-3">
-                      <div className="flex gap-2">
+                    <div className="space-y-field">
+                      <SettingsRow>
                         {hasWideLogo && (
                           <Button
                             id="email-branding-logo-variant-wide"
@@ -403,11 +388,16 @@ export function EmailBrandingPanel({
                             {t('notifications.emailBranding.enterprise.logoDefault', 'Square logo')}
                           </Button>
                         )}
-                      </div>
+                      </SettingsRow>
 
-                      <div className="space-y-1">
-                        <Label>{t('notifications.emailBranding.enterprise.logoArtwork', 'Logo artwork')}</Label>
-                        <div className="flex flex-wrap gap-2">
+                      <SettingsField
+                        label={t('notifications.emailBranding.enterprise.logoArtwork', 'Logo artwork')}
+                        helpId="email-branding-logo-artwork-hint"
+                        help={headerIsDark
+                          ? t('notifications.emailBranding.enterprise.logoArtworkAutoDark', 'Automatic reads this header as dark and uses the dark-background logo.')
+                          : t('notifications.emailBranding.enterprise.logoArtworkAutoLight', 'Automatic reads this header as light and uses the light-background logo.')}
+                      >
+                        <SettingsRow>
                           {LOGO_ARTWORK_OPTIONS.map(({ value, key, fallback }) => (
                             <Button
                               key={value}
@@ -420,32 +410,23 @@ export function EmailBrandingPanel({
                               {t(`notifications.emailBranding.enterprise.${key}`, fallback)}
                             </Button>
                           ))}
-                        </div>
-                        <p id="email-branding-logo-artwork-hint" className="text-xs text-gray-500">
-                          {headerIsDark
-                            ? t('notifications.emailBranding.enterprise.logoArtworkAutoDark', 'Automatic reads this header as dark and uses the dark-background logo.')
-                            : t('notifications.emailBranding.enterprise.logoArtworkAutoLight', 'Automatic reads this header as light and uses the light-background logo.')}
-                        </p>
-                      </div>
+                        </SettingsRow>
+                      </SettingsField>
                     </div>
                   )
                 ) : (
-                  <p className="text-xs text-gray-500">
+                  <p className="text-sm text-muted-foreground">
                     {t('notifications.emailBranding.enterprise.noLogo', 'Upload a logo in Settings → Client portal → Branding to use it here.')}
                   </p>
                 )}
 
-                <div className="flex items-center gap-2">
-                  <Switch
-                    id="email-branding-show-attribution"
-                    checked={!draft.hideAttribution}
-                    disabled={!status.canEdit}
-                    onCheckedChange={(checked) => update({ hideAttribution: !checked })}
-                  />
-                  <Label htmlFor="email-branding-show-attribution">
-                    {t('notifications.emailBranding.enterprise.showAttribution', 'Show "Powered by AlgaPSA" in the footer')}
-                  </Label>
-                </div>
+                <SettingsSwitchField
+                  id="email-branding-show-attribution"
+                  checked={!draft.hideAttribution}
+                  disabled={!status.canEdit}
+                  onCheckedChange={(checked) => update({ hideAttribution: !checked })}
+                  label={t('notifications.emailBranding.enterprise.showAttribution', 'Show "Powered by AlgaPSA" in the footer')}
+                />
               </div>
             )}
 
@@ -462,7 +443,7 @@ export function EmailBrandingPanel({
               </Button>
 
               {showAdjust ? (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
                   {OVERRIDABLE_TOKENS.map((token) => (
                     <ColorField
                       key={token}
@@ -490,7 +471,7 @@ export function EmailBrandingPanel({
             </div>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-label">
             <Label>{t('notifications.emailBranding.preview.title', 'Preview')}</Label>
             {previewTemplate && (
               <EmailTemplatePreview
@@ -504,7 +485,7 @@ export function EmailBrandingPanel({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+        <SettingsRow>
           <Button
             id="save-email-branding"
             disabled={!status.canEdit || saving || !isDirty}
@@ -541,25 +522,24 @@ export function EmailBrandingPanel({
           )}
 
           {isDirty && (
-            <span className="text-xs text-gray-500">
+            <span className="self-center text-sm text-muted-foreground">
               {t('notifications.emailBranding.unsavedHint', 'Save the palette before applying it.')}
             </span>
           )}
-        </div>
-      </CardContent>
+        </SettingsRow>
 
-      <ApplyEmailBrandingDialog
-        isOpen={applyOpen}
-        onClose={() => {
-          setApplyOpen(false);
-          setApplyPreselection(undefined);
-          loadStatus();
-        }}
-        status={status}
-        preselectedNames={applyPreselection}
-        onApplied={async () => { await onApplied?.(); }}
-      />
-    </Card>
-    </>
+        <ApplyEmailBrandingDialog
+          isOpen={applyOpen}
+          onClose={() => {
+            setApplyOpen(false);
+            setApplyPreselection(undefined);
+            loadStatus();
+          }}
+          status={status}
+          preselectedNames={applyPreselection}
+          onApplied={async () => { await onApplied?.(); }}
+        />
+      </SettingsSection>
+    </SettingsSections>
   );
 }

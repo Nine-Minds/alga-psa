@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
+import toast from 'react-hot-toast';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StripeConnectionSettings from '@ee/components/settings/integrations/StripeConnectionSettings';
@@ -36,6 +37,18 @@ const config = (is_enabled: boolean) => ({
 
 describe('StripeConnectionSettings import mount', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('shows the connection controls quietly when the payment configuration is unavailable', async () => {
+    const errorToast = vi.spyOn(toast, 'error');
+    mocks.getPaymentConfigAction.mockResolvedValue({ success: true, data: null });
+    try {
+      const { container } = render(<StripeConnectionSettings />);
+      await waitFor(() => expect(container.querySelector('#connect-stripe-button')).not.toBeNull());
+      expect(errorToast).not.toHaveBeenCalled();
+    } finally {
+      errorToast.mockRestore();
+    }
+  });
 
   it('renders the customer import card when Stripe is enabled', async () => {
     mocks.getPaymentConfigAction.mockResolvedValue(config(true));

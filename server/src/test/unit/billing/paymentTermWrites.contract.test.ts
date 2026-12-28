@@ -28,7 +28,7 @@ it('checks new assignments at the shared client insert, including clones and CSV
 it.each([
   'packages/billing/src/actions/invoiceGeneration.ts',
   'packages/billing/src/actions/manualInvoiceActions.ts',
-  'packages/billing/src/actions/hourBlockActions.ts',
+  'packages/billing/src/services/hourBlockPurchaseInvoice.ts',
   'packages/billing/src/actions/salesOrderInvoicingActions.ts',
   'packages/billing/src/services/quoteConversionService.ts',
   'shared/workflow/runtime/actions/businessOperations/crmWorkerDal.ts',

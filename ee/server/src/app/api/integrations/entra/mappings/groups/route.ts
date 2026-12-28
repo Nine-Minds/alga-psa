@@ -78,7 +78,10 @@ export async function GET(request: Request): Promise<Response> {
     });
   } catch (error: unknown) {
     return badRequest(
-      entraRouteErrorMessage(error, 'Failed to load Entra directory groups.')
+      entraRouteErrorMessage(error, 'Failed to load Entra directory groups.', {
+        tenantId: accessGate.tenantId,
+        route: '/api/integrations/entra/mappings/groups',
+      })
     );
   }
 }

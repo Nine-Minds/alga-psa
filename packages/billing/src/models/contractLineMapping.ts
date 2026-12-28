@@ -463,6 +463,7 @@ const ContractLineMapping = {
           'cl.end_date',
           'cl.created_at',
           'cl.contract_line_name',
+          'cl.is_active',
           'cl.invoice_line_description',
           'cl.invoice_line_subtitle',
           'cl.billing_frequency',

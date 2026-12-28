@@ -229,6 +229,7 @@ describe('template cadence owner roundtrip actions', () => {
             created_at: '2026-03-17T00:00:00.000Z',
             contract_line_name: 'Usage Contract Line',
             contract_line_type: 'Usage',
+            is_active: true,
             billing_frequency: 'monthly',
             enable_proration: false,
             billing_cycle_alignment: 'start',

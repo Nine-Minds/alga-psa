@@ -755,7 +755,6 @@
   },
   "quoteApproval": {
     "title": "Offertgodkännanden",
-    "description": "Granska offerter som väntar på chefens godkännande innan de kan skickas till kunder.",
     "settings": {
       "label": "Godkännande krävs innan offerten skickas",
       "enabled": "Offertutkast måste godkännas innan de skickas.",
@@ -922,12 +921,8 @@
   },
   "templatesPage": {
     "title": "Offertlayouter",
-    "description": "Utforma layouterna som används för att rendera offerternas PDF-filer och förhandsgranskningar.",
     "actions": {
       "openMenu": "Öppna meny"
-    },
-    "cards": {
-      "availableLayouts": "Tillgängliga layouter"
     },
     "dialogs": {
       "deleteConfirm": "Är du säker på att du vill radera ”{{name}}”?"

@@ -35,8 +35,10 @@ import {
   
   // Template and copying schemas
   copyContractLineSchema,
+  unassignContractLineQuerySchema,
   createPlanTemplateSchema,
   createPlanFromTemplateSchema,
+  usageMetricsQuerySchema,
   contractTemplateListQuerySchema,
   updateContractTemplateLineSchema,
   
@@ -82,6 +84,7 @@ import {
   BulkAssignPlansToClientData,
   BulkUnassignPlansFromClientData
 } from '../schemas/contractLineSchemas';
+import { uuidSchema } from '../schemas/common';
 import { z } from 'zod';
 import { createApiResponse, createErrorResponse, createPaginatedResponse } from '../utils/response';
 import { getHateoasLinks } from '../utils/hateoas';
@@ -102,6 +105,9 @@ function idListParam(params: URLSearchParams, name: string): string[] | null {
     .filter(Boolean);
   return values.length > 0 ? values : null;
 }
+
+const invalidContractLineId = () =>
+  createErrorResponse('Contract line id must be a UUID', 400, 'VALIDATION_ERROR');
 
 export class ApiContractLineController {
   private contractLineService: ContractLineService;
@@ -484,14 +490,18 @@ export class ApiContractLineController {
    */
   getUsageMetrics() {
     return this.guarded('read', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
-      const params = await context.params;
       const requestContext = requireRequestContext(req);
-      const url = new URL(req.url);
-      
-      const periodStart = new Date(url.searchParams.get('period_start') || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
-      const periodEnd = new Date(url.searchParams.get('period_end') || new Date().toISOString());
+      const params = await context.params;
+      if (!uuidSchema.safeParse(params.id).success) return invalidContractLineId();
 
-      const metrics = await this.contractLineService.getUsageMetrics(params.id, periodStart, periodEnd, requestContext);
+      const query = Object.fromEntries(new URL(req.url).searchParams.entries());
+      const validation = usageMetricsQuerySchema.safeParse(query);
+      if (!validation.success) {
+        return createErrorResponse('Invalid query parameters', 400, 'VALIDATION_ERROR', validation.error.issues);
+      }
+
+      const { start, end } = validation.data;
+      const metrics = await this.contractLineService.getUsageMetrics(params.id, start, end, requestContext);
       
       return createApiResponse(metrics);
     });
@@ -890,8 +900,15 @@ export class ApiContractLineController {
     return this.guarded('update', async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
       const params = await context.params;
       const requestContext = requireRequestContext(req);
-      
-      await this.contractLineService.unassignPlanFromClient(params.id, requestContext);
+      if (!uuidSchema.safeParse(params.id).success) return invalidContractLineId();
+      const query = unassignContractLineQuerySchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
+      if (!query.success) {
+        return createErrorResponse('Invalid query parameters', 400, 'VALIDATION_ERROR', query.error.issues);
+      }
+
+      await this.contractLineService.unassignPlanFromClient(params.id, requestContext, {
+        discardUnbilledPeriods: query.data.discard_unbilled_periods,
+      });
       
       return new NextResponse(null, { status: 204 });
     });
@@ -935,11 +952,12 @@ export class ApiContractLineController {
       if (!validation.success) {
         return createErrorResponse('Invalid request data', 400, 'VALIDATION_ERROR', validation.error.issues);
       }
-      if (!validation.data.template_id) {
+      const { template_id } = validation.data;
+      if (!template_id) {
         return createErrorResponse('Template id is required in the path', 400, 'VALIDATION_ERROR');
       }
 
-      const plan = await this.contractLineService.createFromTemplate(validation.data, requestContext);
+      const plan = await this.contractLineService.createFromTemplate({ ...validation.data, template_id }, requestContext);
 
       return createApiResponse({
         ...plan,

@@ -8,7 +8,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -290,8 +290,8 @@ export function CycleCountsManager({
   const editable = detail?.status === 'in_progress';
 
   return (
-    <div className="p-6 space-y-4" id="cycle-counts-page">
-      <PageHeader
+    <ListPage edge="shell" id="cycle-counts-page">
+      <ListPageHeading
         title={t('counts.title', 'Cycle counts')}
         subtitle={t('counts.subtitle', 'Blind per-location stock takes — variances apply through the movement ledger on approval.')}
         actions={
@@ -468,6 +468,6 @@ export function CycleCountsManager({
           </div>
         )}
       </Dialog>
-    </div>
+    </ListPage>
   );
 }

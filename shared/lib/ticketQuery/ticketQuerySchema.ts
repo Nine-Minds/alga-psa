@@ -394,6 +394,7 @@ export function createTicketQuerySchema(nowIso: () => string = () => new Date().
       category_id: computed('category_id', nowIso),
       subcategory_id: computed('subcategory_id', nowIso),
       location_id: uuidColumn('location_id', ['equals', 'in', 'not_in', 'is_empty', 'is_not_empty']),
+      contact_group_id: uuidColumn('contact_group_id', ['equals', 'in', 'not_in', 'is_empty', 'is_not_empty']),
       assigned_to: uuidColumn('assigned_to'),
       assigned_team_id: uuidColumn('assigned_team_id'),
       master_ticket_id: uuidColumn('master_ticket_id', ['is_empty', 'is_not_empty']),

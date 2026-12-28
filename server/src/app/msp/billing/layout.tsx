@@ -1,4 +1,5 @@
 import { enforceServerProductRoute } from '@/lib/serverProductRouteGuard';
+import SectionPageEdge from '../_components/SectionPageEdge';
 import WorkspaceRouteLayout from '../_components/WorkspaceRouteLayout';
 
 interface LayoutProps {
@@ -11,5 +12,9 @@ export default async function Layout({ children }: Readonly<LayoutProps>) {
     return boundary;
   }
 
-  return <WorkspaceRouteLayout>{children}</WorkspaceRouteLayout>;
+  return (
+    <WorkspaceRouteLayout>
+      <SectionPageEdge>{children}</SectionPageEdge>
+    </WorkspaceRouteLayout>
+  );
 }

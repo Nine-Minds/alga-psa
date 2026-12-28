@@ -35,7 +35,10 @@ export async function GET(request?: Request): Promise<Response> {
     return ok({ mappings });
   } catch (error: unknown) {
     return badRequest(
-      entraRouteErrorMessage(error, 'Failed to load Entra tenant mappings.')
+      entraRouteErrorMessage(error, 'Failed to load Entra tenant mappings.', {
+        tenantId: accessGate.tenantId,
+        route: '/api/integrations/entra/mappings',
+      })
     );
   }
 }

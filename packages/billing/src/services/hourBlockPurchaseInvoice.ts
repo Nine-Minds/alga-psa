@@ -4,8 +4,8 @@ import { resolveTenantToday, tenantDb } from '@alga-psa/db';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import type { InvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import * as invoiceService from './invoiceService';
-import { TaxService } from './taxService';
 import { createPendingHourBlockForInvoiceCharge } from './pendingHourBlockService';
+import { TaxService } from './taxService';
 
 type DbRow = Record<string, any>;
 

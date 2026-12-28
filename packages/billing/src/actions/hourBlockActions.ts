@@ -27,8 +27,8 @@ import { toCalendarDateString } from '@alga-psa/core';
 import { settleManualExpirationDate } from '../lib/hourBlockExpiration';
 import { generateInvoiceNumber } from './invoiceGeneration';
 import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
-import { createHourBlockPurchaseInvoiceInternal } from '../services/hourBlockPurchaseInvoice';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
+import { createHourBlockPurchaseInvoiceInternal } from '../services/hourBlockPurchaseInvoice';
 import {
   actionError,
   getErrorMessage,

@@ -533,7 +533,7 @@ export async function loadContractBillingTrace(
   const [lineRows, profileRows] = await Promise.all([
     db
       .table('contract_lines')
-      .where({ contract_id: options.contractId })
+      .where({ contract_id: options.contractId, is_active: true })
       .orderBy('display_order', 'asc')
       .select('contract_line_id', 'contract_line_name', 'billing_profile_id', 'billing_frequency', 'cadence_owner'),
     db

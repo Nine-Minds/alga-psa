@@ -34,7 +34,8 @@ import {
 import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
 import { handleTenantExportJob, type TenantExportJobData } from '@alga-psa/jobs/handlers/tenantExportHandler';
-import { TENANT_EXPORT_JOB_NAME } from '@alga-psa/jobs/lib/migrations/types';
+import { TENANT_EXPORT_INVOICE_PDFS_JOB, TENANT_EXPORT_JOB_NAME } from '@alga-psa/jobs/lib/migrations/types';
+import { tenantExportInvoicePdfHandler, type TenantExportInvoicePdfJobData } from './handlers/tenantExportInvoicePdfHandler';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -214,6 +215,11 @@ import {
   HUDU_AUTO_SYNC_JOB,
   HuduAutoSyncJobData,
 } from './handlers/huduAutoSyncHandler';
+import {
+  salesbuildrApplyHandler,
+  SALESBUILDR_APPLY_JOB,
+  SalesbuildrApplyJobData,
+} from './handlers/salesbuildrApplyHandler';
 import {
   MARKETPLACE_READER_INGEST_JOB,
   marketplaceReaderIngestHandler,
@@ -652,11 +658,26 @@ export async function registerAllJobHandlers(
     {
       name: TENANT_EXPORT_JOB_NAME,
       handler: async (jobId, data) => {
+        // Registers the renderer of the invoices that have no stored PDF.
+        await import('@alga-psa/billing/services/invoicePdfExportRenderer');
         await handleTenantExportJob({ id: jobId, data } as any);
       },
       retry: { maxAttempts: 1 },
       timeoutMs: 2 * 60 * 60 * 1000, // a whole book of business with files
       workflowExecutionTimeoutMs: 7 * 60 * 60 * 1000, // three two-hour activities plus retry backoff
+    },
+    registerOpts
+  );
+
+  // The invoice PDFs an export in the Temporal worker lacks: the worker has no
+  // browser. Community never requests it, as its export runs in this process.
+  JobHandlerRegistry.register<TenantExportInvoicePdfJobData>(
+    {
+      name: TENANT_EXPORT_INVOICE_PDFS_JOB,
+      handler: async (_jobId, data) => {
+        await tenantExportInvoicePdfHandler(data);
+      },
+      retry: { maxAttempts: 1 },
     },
     registerOpts
   );
@@ -1199,6 +1220,17 @@ export async function registerAllJobHandlers(
       },
       registerOpts
     );
+    JobHandlerRegistry.register<SalesbuildrApplyJobData>(
+      {
+        name: SALESBUILDR_APPLY_JOB,
+        handler: async (_jobId, data) => {
+          await salesbuildrApplyHandler(data);
+        },
+        // A record that failed is offered again by the next sync.
+        retry: { maxAttempts: 1 },
+      },
+      registerOpts
+    );
 
     JobHandlerRegistry.register<WorkflowQuotaResumeScanJobData & BaseJobData>(
       {
@@ -1369,6 +1401,7 @@ export function getAvailableJobHandlers(): string[] {
     'asset_import',
     GENERATE_DOCUMENT_PREVIEWS_JOB,
     KB_ARTICLE_IMPORT_JOB,
+    TENANT_EXPORT_INVOICE_PDFS_JOB,
     // Usage & Reconciliation
     SEARCH_VISIBLE_USER_REINDEX_JOB_NAME,
     SEARCH_CLIENT_SCOPE_REINDEX_JOB_NAME,

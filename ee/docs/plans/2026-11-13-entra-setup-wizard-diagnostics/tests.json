@@ -1,0 +1,7 @@
+[
+  {"id": "T001", "description": "Wizard unit test: on Preview & pilot with a connected status, Run diagnostics button renders and opens EntraDiagnosticsDialog; on Connect step without a connection it does not render", "implemented": true, "featureIds": ["F001", "F002", "F003"]},
+  {"id": "T002", "description": "PilotSyncControl unit test: a failed preview shows the diagnostics hint and a Run diagnostics action that opens the dialog", "implemented": true, "featureIds": ["F004", "F005"]},
+  {"id": "T003", "description": "Wizard onNavigate mapping unit test: a mapped tab moves to the matching step; an unmapped tab renders no navigate action", "implemented": true, "featureIds": ["F006"]},
+  {"id": "T004", "description": "entraRouteErrorMessage unit test: an unknown error returns the fallback and logs tenant, route and the original message (redacted); an EntraOperatorError passes through", "implemented": true, "featureIds": ["F008", "F009", "F010"]},
+  {"id": "T005", "description": "Preflight route test: a representative actionable failure (e.g. Graph 403 / token refresh failure) returns its EntraOperatorError message instead of 'Entra preflight failed.'", "implemented": true, "featureIds": ["F011", "F012"]}
+]
