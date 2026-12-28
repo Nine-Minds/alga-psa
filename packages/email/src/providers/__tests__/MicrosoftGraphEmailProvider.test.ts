@@ -311,6 +311,7 @@ describe('MicrosoftGraphEmailProvider', () => {
       .rejects.toMatchObject({
         name: 'EmailProviderError',
         errorCode: 'INIT_FAILED',
+        message: expect.stringContaining('Microsoft Mail.Send consent is missing.'),
       });
     expect(connectMock).not.toHaveBeenCalled();
   });

@@ -30,6 +30,8 @@ import type { EmailProviderConfig as InboundEmailProviderConfig } from '@alga-ps
 
 const SIMPLE_ATTACHMENT_LIMIT = 3 * 1024 * 1024;
 
+class MicrosoftProviderValidationError extends Error {}
+
 interface MicrosoftGraphConfig {
   inboundProvider: InboundEmailProviderConfig;
 }
@@ -77,15 +79,17 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
       await this.adapter.connect();
       this.initialized = true;
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      logger.error(`[MicrosoftGraphEmailProvider:${this.providerId}] Initialization failed`,
-        describeMicrosoftGraphFailureForLog(error));
+      const diagnostics = describeMicrosoftGraphFailureForLog(error);
+      logger.error(`[MicrosoftGraphEmailProvider:${this.providerId}] Initialization failed`, diagnostics);
       throw new EmailProviderError(
-        `Microsoft Graph initialization failed: ${message}`,
+        error instanceof MicrosoftProviderValidationError
+          ? `Microsoft Graph initialization failed: ${error.message}`
+          : 'Microsoft Graph initialization failed. Test the mailbox connection and try again.',
         this.providerId,
         this.providerType,
         false,
-        'INIT_FAILED'
+        'INIT_FAILED',
+        { graphDiagnostics: diagnostics }
       );
     }
   }
@@ -135,18 +139,18 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
   private validateConfig(config: Record<string, any>): MicrosoftGraphConfig {
     const inboundProvider = config?.inboundProvider as InboundEmailProviderConfig | undefined;
     if (!inboundProvider?.id || inboundProvider.provider_type !== 'microsoft') {
-      throw new Error('A Microsoft inbound email provider is required');
+      throw new MicrosoftProviderValidationError('A Microsoft inbound email provider is required');
     }
     if (!inboundProvider.tenant) {
-      throw new Error('Microsoft provider tenant is required');
+      throw new MicrosoftProviderValidationError('Microsoft provider tenant is required');
     }
     if (!inboundProvider.mailbox?.trim()) {
-      throw new Error('Microsoft sending mailbox is required');
+      throw new MicrosoftProviderValidationError('Microsoft sending mailbox is required');
     }
 
     const vendorConfig = inboundProvider.provider_config || {};
     if (!vendorConfig.access_token && !vendorConfig.refresh_token) {
-      throw new Error('Microsoft OAuth tokens are missing. Reconnect the mailbox.');
+      throw new MicrosoftProviderValidationError('Microsoft OAuth tokens are missing. Reconnect the mailbox.');
     }
 
     return { inboundProvider };
@@ -159,7 +163,7 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
 
     const scopes = new Set(payload.scp.split(/\s+/).filter(Boolean));
     if (!scopes.has('Mail.Send')) {
-      throw new Error('Microsoft Mail.Send consent is missing. Reconnect the mailbox and grant outbound mail permission.');
+      throw new MicrosoftProviderValidationError('Microsoft Mail.Send consent is missing. Reconnect the mailbox and grant outbound mail permission.');
     }
   }
 

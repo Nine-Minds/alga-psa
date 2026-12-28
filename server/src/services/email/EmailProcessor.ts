@@ -1,6 +1,7 @@
 import { EmailQueueJob, EmailProviderConfig } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
 import { MicrosoftGraphAdapter } from '@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter';
 import { buildMicrosoftEmailProviderConfig } from '@alga-psa/shared/services/email/microsoftEmailProviderConfig';
+import { describeMicrosoftGraphFailureForLog } from '@alga-psa/shared/services/email/emailLogRedaction';
 import { tenantDb } from '@alga-psa/db';
 
 /**
@@ -57,13 +58,13 @@ export class EmailProcessor {
 
       console.log(`✅ Successfully processed email: ${job.messageId}`);
     } catch (error: any) {
-      console.error(`❌ Failed to process email ${job.messageId}:`, error.message);
+      console.error(`❌ Failed to process email ${job.messageId}:`, describeMicrosoftGraphFailureForLog(error));
       
       // Record failed processing
       try {
         await this.recordProcessedMessage(job, null, 'failed', error.message);
       } catch (recordError) {
-        console.error('Failed to record processing failure:', recordError);
+        console.error('Failed to record processing failure:', describeMicrosoftGraphFailureForLog(recordError));
       }
       
       throw error; // Re-throw to trigger retry logic
@@ -107,7 +108,7 @@ export class EmailProcessor {
       
       return config;
     } catch (error: any) {
-      console.error(`Failed to get provider config for ${providerId}:`, error.message);
+      console.error(`Failed to get provider config for ${providerId}:`, describeMicrosoftGraphFailureForLog(error));
       throw error;
     }
   }
@@ -160,7 +161,7 @@ export class EmailProcessor {
       
       console.log(`✅ INBOUND_EMAIL_RECEIVED event published for email ${eventData.emailId}`);
     } catch (error: any) {
-      console.error(`❌ Failed to emit INBOUND_EMAIL_RECEIVED event for email ${eventData.emailId}:`, error.message);
+      console.error(`❌ Failed to emit INBOUND_EMAIL_RECEIVED event for email ${eventData.emailId}:`, describeMicrosoftGraphFailureForLog(error));
       throw error;
     }
   }
@@ -209,7 +210,7 @@ export class EmailProcessor {
         console.log(`⚠️ email_processed_messages table not found, skipping recording for: ${job.messageId}`);
       }
     } catch (error: any) {
-      console.error(`❌ Failed to record processed message ${job.messageId}:`, error.message);
+      console.error(`❌ Failed to record processed message ${job.messageId}:`, describeMicrosoftGraphFailureForLog(error));
       // Don't throw error here to avoid breaking the main processing flow
     }
   }

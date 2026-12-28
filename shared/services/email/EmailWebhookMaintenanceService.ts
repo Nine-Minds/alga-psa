@@ -8,6 +8,7 @@ import { enqueueUnifiedInboundEmailQueueJob } from './unifiedInboundEmailQueue';
 import { persistIngressPointer } from './inboundEmailProducer';
 import { getInboundDurableMode } from './inboundEmailDurableStore';
 import { getEmailWebhookBaseUrl, getNonPublicWebhookUrlReason } from './webhookBaseUrl';
+import { describeMicrosoftGraphFailureForLog } from './emailLogRedaction';
 import { classifyInboundAuthFailure } from './InboundEmailAuthFailurePolicy';
 import { randomBytes } from 'crypto';
 
@@ -75,7 +76,7 @@ async function recordTokenHealthOutcome(params: {
     logger.warn('Failed to record Microsoft token-health auth outcome', {
       providerId: params.providerId,
       tenant: params.tenant,
-      error: error instanceof Error ? error.message : String(error),
+      ...describeMicrosoftGraphFailureForLog(error),
     });
   }
 }
@@ -112,7 +113,7 @@ export class EmailWebhookMaintenanceService {
           const result = await this.processCandidate(candidate, lookAheadMinutes, Boolean(providerId));
           results.push(result);
         } catch (error: any) {
-          logger.error(`Unexpected error processing provider ${candidate.id}`, error);
+          logger.error(`Unexpected error processing provider ${candidate.id}`, describeMicrosoftGraphFailureForLog(error));
           results.push({
             providerId: candidate.id,
             tenant: candidate.tenant,
@@ -125,7 +126,7 @@ export class EmailWebhookMaintenanceService {
 
       return results;
     } catch (error: any) {
-      logger.error('Failed to execute renewal cycle', error);
+      logger.error('Failed to execute renewal cycle', describeMicrosoftGraphFailureForLog(error));
       throw error;
     }
   }
@@ -204,7 +205,7 @@ export class EmailWebhookMaintenanceService {
         logger.error('Microsoft polling reconciliation failed', {
           providerId: candidate.id,
           tenant: candidate.tenant,
-          error: message,
+          ...describeMicrosoftGraphFailureForLog(error),
         });
         results.push({
           providerId: candidate.id,
@@ -247,7 +248,7 @@ export class EmailWebhookMaintenanceService {
     logger.info('Microsoft email delivery mode is polling', {
       providerId: params.providerId,
       tenant: params.tenant,
-      reason: params.reason,
+      probeFailure: Boolean(params.probeFailure),
       nextProbeAt,
     });
     return nextProbeAt;
@@ -274,7 +275,10 @@ export class EmailWebhookMaintenanceService {
       failure_reason: null,
       is_healthy: true,
     });
-    logger.info('Microsoft email delivery mode changed to webhook', params);
+    logger.info('Microsoft email delivery mode changed to webhook', {
+      providerId: params.providerId,
+      tenant: params.tenant,
+    });
   }
 
   /**
@@ -485,7 +489,7 @@ export class EmailWebhookMaintenanceService {
         throw error;
       }
     } catch (error: any) {
-      logger.error(`Failed to renew/recreate subscription for ${config.id}`, error);
+      logger.error(`Failed to renew/recreate subscription for ${config.id}`, describeMicrosoftGraphFailureForLog(error));
       await this.updateProviderConnectionStatus(
         config.id,
         config.tenant,
@@ -535,9 +539,9 @@ export class EmailWebhookMaintenanceService {
       return this.enterPollingMode(config, reason);
     }
 
-    logger.info(`Attempting to recreate subscription with URL: ${config.webhook_notification_url}`, { 
-      providerId: config.id, 
-      tenant: config.tenant 
+    logger.info('Attempting to recreate Microsoft webhook subscription', {
+      providerId: config.id,
+      tenant: config.tenant,
     });
 
     const result = await adapter.initializeWebhook(config.webhook_notification_url!);
@@ -1070,7 +1074,7 @@ export class EmailWebhookMaintenanceService {
       logger.warn('Failed to delete silent Microsoft webhook subscription', {
         providerId: config.id,
         tenant: config.tenant,
-        error: error?.message || String(error),
+        ...describeMicrosoftGraphFailureForLog(error),
       });
     }
     await this.updateProviderConnectionStatus(config.id, config.tenant, 'connected', null);
@@ -1185,7 +1189,7 @@ export class EmailWebhookMaintenanceService {
           });
       }
     } catch (error) {
-      logger.warn(`Failed to update health status for ${providerId}`, error);
+      logger.warn(`Failed to update health status for ${providerId}`, describeMicrosoftGraphFailureForLog(error));
     }
   }
 

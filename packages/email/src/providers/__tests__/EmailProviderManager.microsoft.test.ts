@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { format } from 'node:util';
+import logger from '@alga-psa/core/logger';
 import type { EmailMessage, TenantEmailSettings } from '@alga-psa/types';
 
 const {
@@ -39,6 +41,10 @@ vi.mock('@alga-psa/db', () => ({
 
 vi.mock('@alga-psa/shared/services/email/microsoftEmailProviderConfig', () => ({
   buildMicrosoftEmailProviderConfig: buildConfigMock,
+}));
+
+vi.mock('@alga-psa/core/logger', () => ({
+  default: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock('@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter', () => ({
@@ -178,6 +184,34 @@ describe('EmailProviderManager Microsoft Graph support', () => {
       errorCode: 'MICROSOFT_PROVIDER_NOT_CONNECTED',
     });
     expect(connectMock).not.toHaveBeenCalled();
+  });
+
+  it('logs only safe Graph fields when initialization wraps a connection failure', async () => {
+    const detail = 'synthetic-sensitive-connect-message';
+    const secret = 'synthetic-sensitive-connect-secret';
+    const requestId = 'af5437e9-0a6f-4fb1-b447-de0044ba48db';
+    connectMock.mockRejectedValueOnce(Object.assign(new Error(detail), {
+      config: { data: { client_secret: secret } },
+      response: {
+        status: 403,
+        headers: { 'request-id': requestId },
+        data: { error: { code: 'ErrorAccessDenied', message: secret } },
+      },
+    }));
+
+    await expect(new EmailProviderManager().initialize(settings())).rejects.toMatchObject({
+      errorCode: 'INIT_FAILED',
+      isRetryable: false,
+      message: 'Microsoft Graph initialization failed. Test the mailbox connection and try again.',
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      '[EmailProviderManager] Failed to initialize provider microsoft-outbound-placeholder:',
+      { status: 403, code: 'ErrorAccessDenied', requestId },
+    );
+    const logs = [logger.debug, logger.info, logger.warn, logger.error]
+      .flatMap(method => vi.mocked(method).mock.calls.map(args => format(...args))).join('\n');
+    expect(logs).not.toContain(detail);
+    expect(logs).not.toContain(secret);
   });
 
   it('ignores a stale Microsoft sender link when SMTP is the active transport', async () => {

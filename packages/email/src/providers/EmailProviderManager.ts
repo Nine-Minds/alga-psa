@@ -6,6 +6,7 @@ import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { findProviderSecretMismatch, normalizeProviderSecretAliases, SECRET_IDENTITY_MISMATCH_MESSAGE } from '@alga-psa/core/providerConnectionIdentity';
 import { getConnection, tenantDb } from '@alga-psa/db';
+import { describeMicrosoftGraphFailureForLog } from '@alga-psa/shared/services/email/emailLogRedaction';
 import { buildMicrosoftEmailProviderConfig } from '@alga-psa/shared/services/email/microsoftEmailProviderConfig';
 import { normalizeSecretValue, resolveProviderSecrets } from '../providerSecrets';
 import { SystemEmailProviderFactory } from '../system/SystemEmailProviderFactory';
@@ -59,11 +60,13 @@ export class EmailProviderManager implements IEmailProviderManager {
     const enabledConfig = enabledConfigs[0];
     
     if (enabledConfig) {
+      let initializingConfig = enabledConfig;
       try {
         logger.debug(`[EmailProviderManager] Initializing provider: ${enabledConfig.providerId} (${enabledConfig.providerType})`);
 
         const configsToInitialize = enabledConfig.providerType === 'microsoft' ? enabledConfigs : [enabledConfig];
         for (const config of configsToInitialize) {
+          initializingConfig = config;
           const inboundProviderId = config.config?.inboundProviderId;
           const configToInitialize = await this.resolveProviderConfig(
             tenantId,
@@ -81,8 +84,15 @@ export class EmailProviderManager implements IEmailProviderManager {
         const provider = this.providers.get(tenantId)!;
         
         logger.info(`[EmailProviderManager] Initialized provider: ${provider.providerId} (${provider.providerType}) for tenant ${tenantId}`);
-      } catch (error: any) {
-        logger.error(`[EmailProviderManager] Failed to initialize provider ${enabledConfig.providerId}:`, error);
+      } catch (error) {
+        const diagnostics = initializingConfig.providerType === 'microsoft'
+          ? describeMicrosoftGraphFailureForLog(
+            error instanceof EmailProviderError && error.errorCode === 'INIT_FAILED'
+              ? error.metadata?.graphDiagnostics
+              : error
+          )
+          : error;
+        logger.error(`[EmailProviderManager] Failed to initialize provider ${initializingConfig.providerId}:`, diagnostics);
         throw error;
       }
     } else {
