@@ -17,6 +17,7 @@ const SAMPLE_VALUES: Record<string, PredicateClause['value']> = {
   description_folded: 'onboarding',
   from_service_request: true,
   email_processed_window: [NOW, '', UUID],
+  team_activity_window: [NOW, ''],
   sla_target_sample: 'response',
   service_request_definition_id: UUID,
   board_inactive: true,

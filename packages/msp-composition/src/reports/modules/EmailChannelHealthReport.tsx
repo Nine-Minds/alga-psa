@@ -116,7 +116,7 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
             <MetricCard label={t('reportsPage.metrics.avgProcessingTime', { defaultValue: 'Avg. processing time' })} value={formatDurationMinutes(report.summary.avgProcessingMinutes, emptyDuration)} />
-            <MetricCard label={t('reportsPage.metrics.avgTicketCreationTime', { defaultValue: 'Avg. email-to-ticket time' })} value={formatDurationMinutes(report.summary.avgTicketCreationMinutes, emptyDuration)} />
+            <MetricCard label={t('reportsPage.metrics.avgTicketCreationTime', { defaultValue: 'Avg. email-to-ticket time' })} value={formatDurationMinutes(report.summary.avgTicketCreationMinutes, emptyDuration)} href={report.avgTicketCreationHref} />
           </div>
           <BucketList title={t('reportsPage.sections.emailProcessingStatus', { defaultValue: 'Processing status' })} buckets={processingStatusBuckets} emptyText={t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' })} />
         </div>
@@ -159,7 +159,9 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
                       <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{channel.processedEmails}</td>
                       <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={channel.ticketsHref}>{channel.ticketsCreated}</ReportTicketLink></td>
                       <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">
-                        {formatDurationMinutes(channel.avgTicketCreationMinutes, emptyDuration)}
+                        <ReportTicketLink href={channel.avgTicketCreationHref}>
+                          {formatDurationMinutes(channel.avgTicketCreationMinutes, emptyDuration)}
+                        </ReportTicketLink>
                       </td>
                     </tr>
                   ))

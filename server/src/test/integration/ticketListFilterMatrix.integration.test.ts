@@ -735,14 +735,29 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
     authMocks.hasPermission.mockImplementation(async (_user, resource, action) => resource !== 'time_sheet' || action !== 'approve');
     try {
       const { getTeamPerformanceReport } = await import('@alga-psa/reporting/actions/helpdeskReportActions');
-      const report = await getTeamPerformanceReport(30);
+      const range = { from: '2026-01-03', to: '2026-01-03', timeZone: 'UTC' };
+      const ticket = (name: TicketName) => db('tickets').where({ tenant: fx.tenantId, ticket_id: fx.ticketIds[name] });
+      await ticket('T2').update({ assigned_to: fx.agentX, entered_at: '2026-01-03T01:00:00Z', closed_at: '2026-01-03T13:00:00Z' });
+      const report = await getTeamPerformanceReport(range);
       if (!('byAssignee' in report)) throw new Error(JSON.stringify(report));
       expect(report.rosterScope).toBe('self');
       expect(report.summary.openAssignedTickets).toBe(1);
       const displayed = await drill(report.summaryLinks!.openAssignedTickets!);
       expect(displayed.tickets.map(row => row.ticket_id)).toEqual([fx.ticketIds.T1]);
       expect((await drill(report.openByAssignee[0].href!)).tickets.map(row => row.ticket_id)).toEqual([fx.ticketIds.T1]);
+      const active = await drill(report.summaryLinks!.activeAssignees!);
+      expect(active.tickets.map(row => row.ticket_id).sort()).toEqual([fx.ticketIds.T1, fx.ticketIds.T2].sort());
+      expect(new Set(active.tickets.map(row => row.assigned_to))).toEqual(new Set([fx.agentX]));
+      expect(report.summary.activeAssignees).toBe(1);
+
+      authMocks.user = { user_id: fx.actorId, user_type: 'internal', tenant: fx.tenantId };
+      const empty = await getTeamPerformanceReport({ from: '2026-01-04', to: '2026-01-04', timeZone: 'UTC' });
+      if (!('byAssignee' in empty)) throw new Error(JSON.stringify(empty));
+      expect(empty.summary.activeAssignees).toBe(0);
+      expect((await drill(empty.summaryLinks!.activeAssignees!)).tickets).toEqual([]);
     } finally {
+      await db('tickets').where({ tenant: fx.tenantId, ticket_id: fx.ticketIds.T2 })
+        .update({ assigned_to: null, entered_at: '2026-01-01T00:00:03Z', closed_at: null });
       allowAll();
       authMocks.user = { user_id: fx.actorId, user_type: 'internal', tenant: fx.tenantId };
     }
@@ -837,7 +852,95 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
     }
   }, 30000);
 
-  async function withClientOneRestriction(withClientRule: boolean, check: (bundleId: string) => Promise<void>) {
+  it('opens separate measured SLA populations for technicians, clients and totals', async () => {
+    const tenant = fx.tenantId;
+    const ticket = (name: TicketName) => db('tickets').where({ tenant, ticket_id: fx.ticketIds[name] });
+    const { sla_policy_id } = await ticket('M').first('sla_policy_id');
+    const { getSlaBreachRateReport } = await import('@alga-psa/sla/actions/slaBreachReportActions');
+    const range = { from: '2026-01-01', to: '2026-01-04' };
+    try {
+      await ticket('M').update({ sla_response_met: false, sla_resolution_met: true });
+      await ticket('CH2').update({ sla_response_met: true });
+      await ticket('T1').update({ sla_policy_id, sla_response_met: true });
+      await ticket('T4').update({ sla_resolution_met: false, entered_at: '2026-01-06T00:00:00Z' });
+      for (const [dimension, groups] of [
+        ['technician', [[null, ['M', 'CH2'], ['M']], [fx.agentX, ['T1'], []]]],
+        ['client', [[fx.c2, ['M', 'CH2'], ['M']], [fx.c1, ['T1'], []]]],
+      ] as const) {
+        const report = await getSlaBreachRateReport({ dimension, range });
+        if (!('rows' in report)) throw new Error(JSON.stringify(report));
+        expect(report.rows).toHaveLength(groups.length);
+        for (const [id, response, resolution] of groups) {
+          const row = report.rows.find(row => row.dimensionId === id)!;
+          for (const [outcome, names] of [[row.response, response], [row.resolution, resolution]] as const) {
+            expect(outcome.total).toBe(names.length);
+            expect((await drill(outcome.links!.measured)).tickets.map(ticket => ticket.ticket_id).sort())
+              .toEqual(names.map(name => fx.ticketIds[name]).sort());
+          }
+        }
+        expect(report.totals.response).toMatchObject({ total: 3, breachRate: 33.3 });
+        expect(report.totals.resolution).toMatchObject({ total: 1, breachRate: 0 });
+        expect((await drill(report.totals.response.links!.measured)).tickets.map(ticket => ticket.ticket_id).sort())
+          .toEqual([fx.ticketIds.M, fx.ticketIds.CH2, fx.ticketIds.T1].sort());
+        expect((await drill(report.totals.resolution.links!.measured)).tickets.map(ticket => ticket.ticket_id))
+          .toEqual([fx.ticketIds.M]);
+      }
+    } finally {
+      await ticket('M').update({ sla_response_met: null, sla_resolution_met: null });
+      await ticket('CH2').update({ sla_response_met: null });
+      await ticket('T1').update({ sla_policy_id: null, sla_response_met: null });
+      await ticket('T4').update({ sla_resolution_met: null, entered_at: '2026-01-01T00:00:05Z' });
+    }
+  }, 30000);
+
+  it('keeps the risk card, fixed-time destination and ranked table in the same SLA date window', async () => {
+    const tenant = fx.tenantId;
+    const { sla_policy_id } = await db('tickets').where({ tenant, ticket_id: fx.ticketIds.M }).first('sla_policy_id');
+    const asOf = '2026-01-08T14:00:00.000Z';
+    const deadline = (minutes: number) => new Date(Date.parse(asOf) + minutes * 60_000).toISOString();
+    const ranked = Array.from({ length: 12 }, () => uuidv4());
+    ranked.splice(4, 2, ...ranked.slice(4, 6).sort());
+    const [outsideBefore, outsideAfter, paused, breached, hidden] = Array.from({ length: 5 }, () => uuidv4());
+    const ids = [...ranked, outsideBefore, outsideAfter, paused, breached, hidden];
+    await db('tickets').insert(ids.map((ticket_id, index) => ({
+      tenant, ticket_id, ticket_number: `SLA-RISK-${index}`, title: 'Risk fixture',
+      board_id: fx.b1, status_id: fx.sOpen1, priority_id: fx.p2, entered_by: fx.actorId,
+      client_id: ticket_id === hidden ? fx.c2 : fx.c1,
+      entered_at: ticket_id === outsideBefore ? '2026-01-08T04:59:59Z' :
+        ticket_id === outsideAfter ? '2026-01-09T05:00:00Z' : '2026-01-08T05:00:00Z',
+      sla_policy_id, sla_started_at: deadline(-120),
+      sla_response_at: index < 2 ? null : deadline(-100),
+      sla_response_due_at: index < 2 ? deadline(index) : deadline(-100 - index),
+      sla_resolution_due_at: index < 2 ? deadline(180) : deadline(ticket_id === breached ? -1 : index === 5 ? 4 : index),
+      sla_paused_at: ticket_id === paused ? deadline(-5) : null,
+    })));
+    try {
+      await withClientOneRestriction(['ticket'], async () => {
+        const { getSlaOverview, getTicketsAtRisk } = await import('@alga-psa/sla/actions/slaReportingActions');
+        const filters = { dateFrom: '2026-01-08', dateTo: '2026-01-08', timeZone: 'America/New_York' };
+        const overview = await getSlaOverview(filters, asOf);
+        if (!('atRiskCount' in overview)) throw new Error(JSON.stringify(overview));
+        expect(overview.atRiskCount).toBe(ranked.length);
+        expect((await drill(overview.links!.atRisk)).tickets.map(row => row.ticket_id).sort()).toEqual([...ranked].sort());
+        const table = await getTicketsAtRisk(10, filters, asOf);
+        if (!Array.isArray(table)) throw new Error(JSON.stringify(table));
+        expect(table.map(row => row.ticketId)).toEqual(ranked.slice(0, 10));
+        expect(table.map(row => row.dueAt)).toEqual(ranked.slice(0, 10).map((_, index) => deadline(index === 5 ? 4 : index)));
+        expect(table.map(row => row.slaType)).toEqual(['response', 'response', ...Array(8).fill('resolution')]);
+
+        const empty = { ...filters, dateFrom: '2026-01-10', dateTo: '2026-01-10' };
+        const emptyOverview = await getSlaOverview(empty, asOf);
+        if (!('atRiskCount' in emptyOverview)) throw new Error(JSON.stringify(emptyOverview));
+        expect(emptyOverview.atRiskCount).toBe(0);
+        expect((await drill(emptyOverview.links!.atRisk)).tickets).toEqual([]);
+        expect(await getTicketsAtRisk(10, empty, asOf)).toEqual([]);
+      });
+    } finally {
+      await db('tickets').where({ tenant }).whereIn('ticket_id', ids).del();
+    }
+  }, 30000);
+
+  async function withClientOneRestriction(resources: ('ticket' | 'client')[], check: (bundleId: string) => Promise<void>) {
     const tenant = fx.tenantId;
     const bundle_id = uuidv4();
     const revision_id = uuidv4();
@@ -849,7 +952,7 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
       tenant, bundle_id, revision_id, revision_number: 1, lifecycle_state: 'published',
     });
     await db('authorization_bundles').where({ tenant, bundle_id }).update({ published_revision_id: revision_id });
-    await db('authorization_bundle_rules').insert((withClientRule ? ['ticket', 'client'] : ['ticket']).map(resource_type => ({
+    await db('authorization_bundle_rules').insert(resources.map(resource_type => ({
       tenant, bundle_id, revision_id, resource_type, action: 'read', template_key: 'selected_clients',
       effect: 'narrow', config: JSON.stringify({ selectedClientIds: [fx.c1] }), position: 0,
     })));
@@ -868,7 +971,7 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
   }
 
   it('enforces a published ticket and client restriction in counts and drill-down rows', async () => {
-    await withClientOneRestriction(true, async bundle_id => {
+    await withClientOneRestriction(['ticket', 'client'], async bundle_id => {
       const tenant = fx.tenantId;
       const { getTicketWorkloadReport } = await import('@alga-psa/reporting/actions/helpdeskReportActions');
       const report = await getTicketWorkloadReport();
@@ -906,41 +1009,98 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
     });
   }, 30000);
 
+  it.each(['ticket', 'client'] as const)('matches Ghost Usage report and destination under %s restrictions', async resource => {
+    const tenant = fx.tenantId;
+    const { getInventoryDashboardData } = await import('@alga-psa/inventory/actions/inventoryDashboardActions');
+    const { getGhostUsageReport } = await import('@alga-psa/inventory/actions/ghostUsageActions');
+    const ids = Array.from({ length: 3 }, () => uuidv4());
+    await db('tickets').insert(ids.map((ticket_id, index) => ({
+      tenant, ticket_id, ticket_number: `GHOST-DASH-${index}`, title: 'Ghost dashboard fixture',
+      board_id: fx.b1, status_id: fx.sClosed1, priority_id: fx.p2, entered_by: fx.actorId,
+      client_id: index === 1 ? fx.c2 : fx.c1,
+      assigned_to: fx.agentX,
+      closed_at: new Date(Date.now() - (index === 2 ? 10 : 1) * DAY),
+    })));
+    try {
+      await withClientOneRestriction([resource], async () => {
+        const dashboard = await getInventoryDashboardData();
+        if (!('ghost_week' in dashboard)) throw new Error(JSON.stringify(dashboard));
+        const closedFrom = new URL(dashboard.ghost_week.href!, 'http://inventory.test').searchParams.get('closedFrom');
+        expect(closedFrom).toBeTruthy();
+        const report = await getGhostUsageReport({ closedFrom });
+        if (!('funnel' in report)) throw new Error(JSON.stringify(report));
+        expect(dashboard.ghost_week.count).toBe(1);
+        expect(dashboard.attention.find(item => item.kind === 'ghost_tech')?.href).toBe(dashboard.ghost_week.href);
+        expect(dashboard.unbilled.ghost.count).toBe(report.funnel.candidates);
+        expect(report.funnel.candidates).toBe(1);
+        expect((await drill(report.funnelLinks!.candidates!)).tickets.map(row => row.ticket_id)).toEqual([ids[0]]);
+
+        authMocks.hasPermission.mockImplementation(async (_user, entity) => entity !== 'ticket');
+        expect(await getGhostUsageReport({ closedFrom })).toHaveProperty('permissionError');
+        const denied = await getInventoryDashboardData();
+        if (!('ghost_week' in denied)) throw new Error(JSON.stringify(denied));
+        expect(denied.ghost_week).toMatchObject({ count: 0, est_total: null, techs: [] });
+        expect(denied.ghost_week.href).toBeUndefined();
+        expect(denied.unbilled.ghost).toEqual({ count: 0, amount: null });
+        expect(denied.attention.some(item => item.kind === 'ghost_tech')).toBe(false);
+      });
+    } finally {
+      allowAll();
+      await db('tickets').where({ tenant }).whereIn('ticket_id', ids).del();
+    }
+  }, 30000);
+
   it('deduplicates readable email tickets across messages and channels, with independent event totals', async () => {
-    await withClientOneRestriction(false, async () => {
+    await withClientOneRestriction(['ticket'], async () => {
       const tenant = fx.tenantId;
       const [first, second, empty] = [uuidv4(), uuidv4(), uuidv4()];
       await db('email_providers').insert([first, second, empty].map(id => ({
         tenant, id, provider_type: 'google', provider_name: id, mailbox: `${id}@example.test`,
       })));
       const events = [
-        { provider: first, ticket: 'T1' },
-        { provider: first, ticket: 'T1' },
-        { provider: first, ticket: 'T2', status: 'failed' },
+        { provider: first, ticket: 'T1', received: '2025-12-31T23:50:02Z', processed: '2026-01-02T00:00:00Z' },
+        { provider: first, ticket: 'T1', received: '2025-12-31T23:40:02Z' },
+        { provider: first, ticket: 'T2', status: 'failed', received: '2025-12-31T23:30:03Z' },
+        { provider: first, ticket: 'CH1', received: '2025-12-31T23:30:08Z' },
         { provider: second, ticket: 'T1' },
-        { provider: second, ticket: 'CH1' },
-        { provider: empty, ticket: 'T3', processed: '2026-01-05T12:00:00Z' },
+        { provider: second, ticket: 'T3', received: '2025-12-31T23:05:04Z' },
+        { provider: second, ticket: 'T5', received: '2025-12-31T23:00:08Z' },
+        { provider: empty, ticket: 'T1', received: '2025-12-31T23:00:02Z', processed: '2026-01-05T00:00:00Z' },
       ] as const;
+      const missingEntry = db('tickets').where({ tenant, ticket_id: fx.ticketIds.CH1 });
+      const original = await missingEntry.clone().first('entered_at');
       try {
+        await missingEntry.clone().update({ entered_at: null });
         await db('email_processed_messages').insert(events.map((event, i) => ({
           tenant, provider_id: event.provider, ticket_id: fx.ticketIds[event.ticket], message_id: `drill-email-${i}`,
           processed_at: 'processed' in event ? event.processed : '2026-01-03T12:00:00Z',
+          received_at: 'received' in event ? event.received : null,
           processing_status: 'status' in event ? event.status : 'success',
         })));
         const { getEmailChannelHealthReport } = await import('@alga-psa/reporting/actions/helpdeskReportActions');
         const range = { from: '2026-01-02', to: '2026-01-04', timeZone: 'UTC' };
         const report = await getEmailChannelHealthReport(range);
         if (!('channels' in report)) throw new Error(JSON.stringify(report));
-        expect(report.summary).toMatchObject({ processedEmails: 5, failedEmails: 1, ticketsCreated: 2 });
-        expect(report.byStatus).toEqual([{ label: 'success', count: 4 }, { label: 'failed', count: 1 }]);
+        expect(report.summary).toMatchObject({ processedEmails: 7, failedEmails: 1, ticketsCreated: 3, avgTicketCreationMinutes: 85 / 3 });
+        expect(report.byStatus).toEqual([{ label: 'success', count: 6 }, { label: 'failed', count: 1 }]);
         const summary = await drill(report.ticketsHref!);
-        expect(summary.totalCount).toBe(2);
-        expect(summary.tickets.map(row => row.ticket_id).sort()).toEqual([fx.ticketIds.T1, fx.ticketIds.CH1].sort());
-        for (const [provider, processedEmails, tickets] of [
-          [first, 3, ['T1']], [second, 2, ['T1', 'CH1']], [empty, 0, []],
+        expect(summary.totalCount).toBe(3);
+        expect(summary.tickets.map(row => row.ticket_id).sort()).toEqual([fx.ticketIds.T1, fx.ticketIds.T3, fx.ticketIds.CH1].sort());
+        expect((await drill(report.avgTicketCreationHref!)).tickets.map(row => row.ticket_id).sort())
+          .toEqual([fx.ticketIds.T1, fx.ticketIds.T3].sort());
+        for (const [provider, processedEmails, tickets, measured, average] of [
+          [first, 4, ['T1', 'CH1'], ['T1'], 15],
+          [second, 3, ['T1', 'T3'], ['T3'], 55],
+          [empty, 0, [], [], null],
         ] as const) {
           const channel = report.channels.find(row => row.providerId === provider)!;
-          expect(channel).toMatchObject({ processedEmails, ticketsCreated: tickets.length });
+          expect(channel).toMatchObject({ processedEmails, ticketsCreated: tickets.length, avgTicketCreationMinutes: average });
+          if (average === null) {
+            expect(channel.avgTicketCreationHref).toBeUndefined();
+          } else {
+            expect((await drill(channel.avgTicketCreationHref!)).tickets.map(row => row.ticket_id))
+              .toEqual(measured.map(name => fx.ticketIds[name]));
+          }
           const population = await drill(channel.ticketsHref!);
           expect(population.totalCount).toBe(tickets.length);
           expect(population.tickets.map(row => row.ticket_id).sort()).toEqual(tickets.map(name => fx.ticketIds[name]).sort());
@@ -952,9 +1112,11 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
 
         authMocks.hasPermission.mockImplementation(async (_user, resource) => resource !== 'ticket');
         const withoutTicketRead = await getEmailChannelHealthReport(range);
-        expect(withoutTicketRead).toMatchObject({ summary: { processedEmails: 5, ticketsCreated: 0 } });
+        expect(withoutTicketRead).toMatchObject({ summary: { processedEmails: 7, ticketsCreated: 0, avgTicketCreationMinutes: null } });
         expect(withoutTicketRead).not.toHaveProperty('ticketsHref', expect.any(String));
+        expect(withoutTicketRead).not.toHaveProperty('avgTicketCreationHref', expect.any(String));
       } finally {
+        await missingEntry.clone().update(original!);
         allowAll();
         await db('email_processed_messages').where({ tenant }).whereIn('provider_id', [first, second, empty]).del();
         await db('email_providers').where({ tenant }).whereIn('id', [first, second, empty]).del();
@@ -1011,7 +1173,7 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
   }, 30000);
 
   it('counts the complete readable population when rules require per-row authorization', async () => {
-    await withClientOneRestriction(false, async bundle_id => {
+    await withClientOneRestriction(['ticket'], async bundle_id => {
       const tenant = fx.tenantId;
       // The SQL compiler cannot express this legacy constraint. The row kernel still
       // enforces the selected-client relationship on every candidate.

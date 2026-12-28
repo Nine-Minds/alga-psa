@@ -33,7 +33,6 @@ import {
   type UnbilledSoRow,
   totalMoneyByCurrency,
 } from '../lib/dashboardQueries';
-import { ghostTicketNarrowing } from '../lib/ghostUsageScope';
 import { resolveTenantCurrency } from '../lib/tenantCurrency';
 import { filterReadableRmaCases, resolveRmaReadScope } from '../lib/rma/rmaReadAccess';
 import { overdueVendorReturnAttention } from '../lib/overdueVendorReturnAttention';
@@ -159,6 +158,7 @@ export interface InventoryDashboardData {
     flag: { po_number: string; client_name: string | null; client_id: string | null; slack_days: number } | null;
   };
   ghost_week: {
+    href?: string;
     count: number;
     est_total: number | null;
     techs: Array<{ name: string; count: number; est: number | null }>;
@@ -203,7 +203,6 @@ const ROUTES = {
   rmaDeadUnitsOwed: '/msp/inventory/rma?status=dead_unit_owed',
   loaners: '/msp/inventory/loaners',
   transfers: '/msp/inventory/transfers',
-  ghostUsage: '/msp/inventory/ghost-usage',
   vendorBills: '/msp/inventory/vendor-bills',
   counts: '/msp/inventory/counts',
   units: '/msp/inventory/units',
@@ -378,12 +377,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
       .first();
 
     /* ---- D1–D9 derivations ---- */
-    // Everything else on this dashboard is the shop's own stock — movements, dead stock, POs, RMAs —
-    // which belongs to the MSP and not to any client, so there is nothing to narrow. The ghost funnel is
-    // the exception: its rows are clients' closed tickets, and the Ghost Usage report it leads to narrows
-    // them. Without the same predicate the tile would count every client's tickets and the report list
-    // only the viewer's.
-    const ghost_week = await queryGhostWeek(trx, tenant, await ghostTicketNarrowing(trx, tenant, user));
+    const ghost_week = await queryGhostWeek(trx, tenant, user);
     const unbilled = await queryUnbilled(trx, tenant, ghost_week);
     const priceCreep = await queryPriceCreep(trx, tenant);
     const rma_receivables = await queryRmaReceivables(trx, tenant);
@@ -601,18 +595,18 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
 
     // Ghost usage (D3) — the top tech this week gets a row; the tile has the rest.
     const topGhostTech = ghost_week.techs[0];
-    if (topGhostTech) {
+    if (topGhostTech && ghost_week.href) {
       attention.push({
         id: 'ghost-top-tech',
         kind: 'ghost_tech',
         band: 'amber',
         category: 'money',
         name: topGhostTech.name,
-        href: ROUTES.ghostUsage,
+        href: ghost_week.href,
         params: { count: topGhostTech.count },
         amount_cents: topGhostTech.est,
         age_days: null,
-        action: { key: 'review', href: ROUTES.ghostUsage },
+        action: { key: 'review', href: ghost_week.href },
       });
     }
 
@@ -904,7 +898,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
             }
           : null,
       },
-      ghost_week: { count: ghost_week.count, est_total: ghost_week.est_total, techs: ghost_week.techs },
+      ghost_week: { href: ghost_week.href, count: ghost_week.count, est_total: ghost_week.est_total, techs: ghost_week.techs },
       footer: {
         value: footerValue,
         value_by_currency: footerValueByCurrency,

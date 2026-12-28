@@ -72,7 +72,7 @@ const COMPUTED_RESOLVERS = (() => {
     bindings: [`${alias}.attributes`],
   }, 'string', operator, value),
   email_processed_window: (alias, value, _now, _operator, tenant) => {
-    const [from, to, provider] = list(value);
+    const [from, to, provider, sample] = list(value);
     if (typeof from !== 'string' || !Number.isFinite(Date.parse(from)) ||
       (to !== '' && (typeof to !== 'string' || !Number.isFinite(Date.parse(to)))) ||
       (provider !== '' && (typeof provider !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(provider)))) {
@@ -83,8 +83,27 @@ const COMPUTED_RESOLVERS = (() => {
       sql: `EXISTS (SELECT 1 FROM email_processed_messages AS __epm
         WHERE ${message.sql} AND __epm.ticket_id = ?? AND __epm.processed_at >= ?::timestamptz
         ${to ? 'AND __epm.processed_at < ?::timestamptz' : ''}
-        ${provider ? 'AND __epm.provider_id = ?::uuid' : ''})`,
+        ${provider ? 'AND __epm.provider_id = ?::uuid' : ''}
+        ${sample === 'ticket_creation' ? `AND __epm.received_at IS NOT NULL AND ${alias}.entered_at IS NOT NULL` : ''})`,
       bindings: [...message.bindings, `${alias}.ticket_id`, from, ...(to ? [to] : []), ...(provider ? [provider] : [])],
+    };
+  },
+  team_activity_window: (alias, value, now, _operator, tenant): SqlFragment => {
+    const [from, to] = list(value);
+    if (typeof from !== 'string' || !Number.isFinite(Date.parse(from)) ||
+      (to !== '' && (typeof to !== 'string' || !Number.isFinite(Date.parse(to))))) {
+      return { sql: 'FALSE', bindings: [] };
+    }
+    const open = COMPUTED_RESOLVERS.status_closed(alias, false, now, 'equals', tenant);
+    const inWindow = (column: string) => ({
+      sql: `COALESCE(?? >= ?::timestamptz ${to ? 'AND ?? < ?::timestamptz' : ''}, FALSE)`,
+      bindings: [column, from, ...(to ? [column, to] : [])],
+    });
+    const entered = inWindow(`${alias}.entered_at`);
+    const closed = inWindow(`${alias}.closed_at`);
+    return {
+      sql: `(${entered.sql} OR ${closed.sql} OR ${open.sql})`,
+      bindings: [...entered.bindings, ...closed.bindings, ...open.bindings],
     };
   },
   sla_target_sample: (alias, value, _now, _operator, tenant) => {
@@ -442,6 +461,7 @@ const COMPUTED_META: Record<TicketComputedAttributeName, Pick<ComputedAttribute,
   title_folded: { type: 'string', operators: ['equals', 'not_equals', 'contains', 'starts_with', 'ends_with', 'not_contains', 'not_starts_with', 'not_ends_with', 'is_empty', 'is_not_empty'] },
   description_folded: { type: 'string', operators: ['equals', 'not_equals', 'contains', 'starts_with', 'ends_with', 'not_contains', 'not_starts_with', 'not_ends_with', 'is_empty', 'is_not_empty'] },
   email_processed_window: { type: 'string', operators: ['in'] },
+  team_activity_window: { type: 'string', operators: ['in'] },
   sla_target_sample: { type: 'string', operators: ['equals'] },
   from_service_request: { type: 'boolean', operators: ['equals'] },
   service_request_definition_id: { type: 'uuid', operators: ['equals', 'in', 'is_empty', 'is_not_empty'] },
@@ -516,6 +536,7 @@ export function createTicketQuerySchema(nowIso: () => string = () => new Date().
       status_name: computed('status_name', nowIso),
       category: computed('category', nowIso),
       email_processed_window: computed('email_processed_window', nowIso),
+      team_activity_window: computed('team_activity_window', nowIso),
       sla_target_sample: computed('sla_target_sample', nowIso),
       sla_started_at: { kind: 'column', column: 'sla_started_at', type: 'timestamp', operators: ['is_not_empty'] },
       sla_response_at: { kind: 'column', column: 'sla_response_at', type: 'timestamp', operators: ['is_not_empty'] },

@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { ghostTicketNarrowing } from '../lib/ghostUsageScope';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
 import type { IUserWithRoles } from '@alga-psa/types';
 import {
@@ -14,7 +15,7 @@ import {
   queryGhostUsageReport,
   setGhostUsageReviewDisposition,
 } from '../lib/ghostUsage';
-import { resolveTicketPopulationScope, TicketPopulationPermissionError } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
+import { TicketPopulationPermissionError } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
 import type {
   GhostUsageActionError,
   GhostUsageFilters,
@@ -44,8 +45,8 @@ export const getGhostUsageReport = withAuth(async (
   if (refused) return refused;
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-      const scope = await resolveTicketPopulationScope(trx, _tenant, _user as IUserWithRoles, 'client');
-      return queryGhostUsageReport(trx, _tenant, _filters, 500, query => { scope.apply(query); });
+      const narrow = await ghostTicketNarrowing(trx, _tenant, _user as IUserWithRoles);
+      return queryGhostUsageReport(trx, _tenant, _filters, 500, narrow);
     });
   } catch (error) {
     if (error instanceof TicketPopulationPermissionError) return permissionError(error.message);

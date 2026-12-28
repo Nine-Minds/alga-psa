@@ -1632,7 +1632,7 @@ async function buildTicketListBaseQuery(
     tenantLeftJoin(trx, tenant, baseQuery, 'users as au', 't.assigned_to', 'au.user_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'teams as tm', 't.assigned_team_id', 'tm.team_id');
 
-    const reportOnlyPaths = ['email_processed_window', 'sla_started_at', 'sla_response_at', 'sla_resolution_at', 'sla_target_sample'];
+    const reportOnlyPaths = ['email_processed_window', 'team_activity_window', 'sla_started_at', 'sla_response_at', 'sla_resolution_at', 'sla_target_sample'];
     if (validatedFilters.where?.clauses.some(clause => 'path' in clause && reportOnlyPaths.includes(clause.path))) {
       throw new Error('Permission denied: These ticket filters require a report drill-down');
     }

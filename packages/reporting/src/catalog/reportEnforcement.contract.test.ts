@@ -99,11 +99,12 @@ describe('client-scope narrowing per the catalog declaration', () => {
     'packages/opportunities/src/actions/reportActions.ts': 'clientScopedTenantDb',
     // Ghost usage pushes the scope predicate onto its ticket root instead of wrapping the handle,
     // because its queries are hand-built rather than started from a tenant handle.
-    'packages/inventory/src/actions/ghostUsageActions.ts': 'resolveTicketPopulationScope',
+    'packages/inventory/src/actions/ghostUsageActions.ts': 'ghostTicketNarrowing',
     // ...and the inventory dashboard's ghost tile counts the same funnel, so it asks with the same
     // predicate: a tenant-wide count beside the narrowed list it clicks through to would disclose
     // tickets the viewer may not read.
-    'packages/inventory/src/actions/inventoryDashboardActions.ts': 'ghostTicketNarrowing',
+    'packages/inventory/src/lib/dashboardQueries.ts': 'ghostTicketNarrowing',
+    'packages/inventory/src/lib/ghostUsageScope.ts': 'resolveTicketPopulationScope',
     // Spend takes one client id, so narrowing it is the per-client scope check.
     'packages/billing/src/actions/billingProfileReportActions.ts': 'clientOutOfScopeError',
     // Warranty aging reads `assets`, which is client-keyed, so it narrows through the scoped handle

@@ -24,7 +24,7 @@ import {
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { PredicateClause } from '@alga-psa/predicates';
 import { resolveTicketPopulationScope, TicketPopulationPermissionError } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
-import { SLA_AT_RISK_REMAINING_FRACTION } from '@alga-psa/shared/lib/ticketQuery/ticketSlaSql';
+import { ticketSlaRiskDeadlinesSql } from '@alga-psa/shared/lib/ticketQuery/ticketSlaSql';
 import { openTicket, ticketReportHref } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
 import { filterReportTickets, ticketBucketDimension, ticketReportCount } from '@alga-psa/reporting/actions/ticketReportPopulation';
 import { reportTimeZone, reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
@@ -390,13 +390,23 @@ export const getRecentBreaches = withAuth(async (
 // Tickets at Risk
 // ============================================================================
 
+function slaOpenPopulation(filters: ISlaReportingFilters) {
+  return [openTicket, SLA_TRACKED, ...slaReportPopulation(filters)];
+}
+
+function slaRiskAt(asOf: string): PredicateClause {
+  return { path: 'sla_at_risk_at', operator: 'equals', value: asOf };
+}
+
 /**
  * Get tickets that are at risk of breaching SLA.
  */
 export const getTicketsAtRisk = withAuth(async (
   user,
   { tenant },
-  limit: number = 10
+  limit: number = 10,
+  filters: ISlaReportingFilters = {},
+  asOf: string = new Date().toISOString(),
 ): Promise<ISlaTicketAtRisk[] | ActionPermissionError | ActionMessageError> => {
   const { knex: db } = await createTenantKnex();
   const refused = await reportAccessRefusal(user, tenant, 'sla', db);
@@ -404,95 +414,64 @@ export const getTicketsAtRisk = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const scopedDb = await slaScopedDb(trx, tenant, user);
-    const now = new Date();
-
-    const risk: PredicateClause = { path: 'sla_at_risk_at', operator: 'equals', value: now.toISOString() };
-    const ticketsQuery = filterReportTickets(scopedDb.table('tickets as t'), tenant, [openTicket, risk]);
+    const now = new Date(asOf);
+    const reference = now.toISOString();
+    const open = slaOpenPopulation(zonedFilters(tenant, filters));
+    const [response, resolution] = ticketSlaRiskDeadlinesSql('t', reference);
+    const ticketsQuery = filterReportTickets(scopedDb.table('tickets as t'), tenant, [...open, slaRiskAt(reference)]);
     scopedDb.tenantJoin(ticketsQuery, 'clients as c', 't.client_id', 'c.client_id', { type: 'left' });
     scopedDb.tenantJoin(ticketsQuery, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
     scopedDb.tenantJoin(ticketsQuery, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
 
     const tickets = await ticketsQuery
-      .select(
+      .select<Array<{
+        ticket_id: string;
+        ticket_number: string;
+        ticket_title: string;
+        client_name: string | null;
+        priority_name: string | null;
+        assignee_name: string | null;
+        response_due_at: Date | null;
+        resolution_due_at: Date | null;
+        sla_started_at: Date;
+      }>>(
         't.ticket_id',
         't.ticket_number',
         't.title as ticket_title',
         'c.client_name',
         'p.priority_name',
         trx.raw(`COALESCE(u.first_name || ' ' || u.last_name, NULL) as assignee_name`),
-        't.sla_response_at',
-        't.sla_resolution_at',
-        't.sla_response_due_at',
-        't.sla_resolution_due_at',
-        't.sla_started_at'
+        trx.raw(`${response.sql} AS response_due_at`, response.bindings),
+        trx.raw(`${resolution.sql} AS resolution_due_at`, resolution.bindings),
+        't.sla_started_at',
       )
-      .orderByRaw(`
-        LEAST(
-          COALESCE(t.sla_response_due_at, '9999-12-31'::timestamp),
-          COALESCE(t.sla_resolution_due_at, '9999-12-31'::timestamp)
-        ) ASC
-      `)
+      .orderByRaw(`LEAST(${response.sql}, ${resolution.sql}) ASC`, [...response.bindings, ...resolution.bindings])
+      .orderBy('t.ticket_id', 'asc')
       .limit(Math.max(1, Math.min(500, Math.floor(Number(limit) || 10))));
 
-    const atRiskTickets: ISlaTicketAtRisk[] = [];
+    return tickets.map((ticket): ISlaTicketAtRisk => {
+      const { response_due_at: responseDueAt, resolution_due_at: resolutionDueAt, sla_started_at: startedAt } = ticket;
+      const responseFirst = responseDueAt !== null &&
+        (resolutionDueAt === null || responseDueAt <= resolutionDueAt);
+      const dueAt = responseFirst ? responseDueAt : resolutionDueAt;
+      if (!dueAt) throw new Error('An at-risk ticket must have an eligible SLA deadline');
 
-    for (const ticket of tickets) {
-      // Check response SLA first (if not yet responded)
-      if (!ticket.sla_response_at && ticket.sla_response_due_at) {
-        const dueAt = new Date(ticket.sla_response_due_at);
-        const startedAt = new Date(ticket.sla_started_at);
-        const totalMinutes = (dueAt.getTime() - startedAt.getTime()) / (1000 * 60);
-        const elapsedMinutes = (now.getTime() - startedAt.getTime()) / (1000 * 60);
-        const minutesRemaining = (dueAt.getTime() - now.getTime()) / (1000 * 60);
-        const percentElapsed = totalMinutes > 0 ? (elapsedMinutes / totalMinutes) * 100 : 0;
-
-        if (Math.floor(minutesRemaining) <= Math.floor(totalMinutes) * SLA_AT_RISK_REMAINING_FRACTION) {
-          atRiskTickets.push({
-            ticketId: ticket.ticket_id,
-            ticketNumber: ticket.ticket_number,
-            ticketTitle: ticket.ticket_title,
-            companyName: ticket.client_name ?? '',
-            priorityName: ticket.priority_name ?? '',
-            assigneeName: ticket.assignee_name?.trim() || null,
-            minutesRemaining: Math.round(minutesRemaining),
-            percentElapsed: Math.round(percentElapsed * 10) / 10,
-            slaType: 'response',
-            dueAt: dueAt.toISOString()
-          });
-        }
-      }
-
-      // Check resolution SLA
-      if (!ticket.sla_resolution_at && ticket.sla_resolution_due_at) {
-        const dueAt = new Date(ticket.sla_resolution_due_at);
-        const startedAt = new Date(ticket.sla_started_at);
-        const totalMinutes = (dueAt.getTime() - startedAt.getTime()) / (1000 * 60);
-        const elapsedMinutes = (now.getTime() - startedAt.getTime()) / (1000 * 60);
-        const minutesRemaining = (dueAt.getTime() - now.getTime()) / (1000 * 60);
-        const percentElapsed = totalMinutes > 0 ? (elapsedMinutes / totalMinutes) * 100 : 0;
-
-        // At risk if > 50% elapsed
-        if (Math.floor(minutesRemaining) <= Math.floor(totalMinutes) * SLA_AT_RISK_REMAINING_FRACTION) {
-          atRiskTickets.push({
-            ticketId: ticket.ticket_id,
-            ticketNumber: ticket.ticket_number,
-            ticketTitle: ticket.ticket_title,
-            companyName: ticket.client_name ?? '',
-            priorityName: ticket.priority_name ?? '',
-            assigneeName: ticket.assignee_name?.trim() || null,
-            minutesRemaining: Math.round(minutesRemaining),
-            percentElapsed: Math.round(percentElapsed * 10) / 10,
-            slaType: 'resolution',
-            dueAt: dueAt.toISOString()
-          });
-        }
-      }
-    }
-
-    // Sort by minutes remaining (most urgent first) and limit
-    return atRiskTickets
-      .sort((a, b) => a.minutesRemaining - b.minutesRemaining)
-      .slice(0, limit);
+      const totalMinutes = (dueAt.getTime() - startedAt.getTime()) / 60_000;
+      const elapsedMinutes = (now.getTime() - startedAt.getTime()) / 60_000;
+      const percentElapsed = totalMinutes > 0 ? (elapsedMinutes / totalMinutes) * 100 : 0;
+      return {
+        ticketId: ticket.ticket_id,
+        ticketNumber: ticket.ticket_number,
+        ticketTitle: ticket.ticket_title,
+        companyName: ticket.client_name ?? '',
+        priorityName: ticket.priority_name ?? '',
+        assigneeName: ticket.assignee_name?.trim() || null,
+        minutesRemaining: Math.round((dueAt.getTime() - now.getTime()) / 60_000),
+        percentElapsed: Math.round(percentElapsed * 10) / 10,
+        slaType: responseFirst ? 'response' : 'resolution',
+        dueAt: dueAt.toISOString(),
+      };
+    });
   }).catch(ticketPopulationError);
 });
 
@@ -506,7 +485,8 @@ export const getTicketsAtRisk = withAuth(async (
 export const getSlaOverview = withAuth(async (
   user,
   { tenant },
-  filters: ISlaReportingFilters = {}
+  filters: ISlaReportingFilters = {},
+  asOf: string = new Date().toISOString(),
 ): Promise<ISlaOverview | ActionPermissionError | ActionMessageError> => {
   const { knex: db } = await createTenantKnex();
   const refused = await reportAccessRefusal(user, tenant, 'sla', db);
@@ -518,8 +498,8 @@ export const getSlaOverview = withAuth(async (
     const normalized = zonedFilters(tenant, filters);
     const entered = slaReportPopulation(normalized);
     const measured = [SLA_TRACKED, SLA_MEASURED, ...entered];
-    const open = [openTicket, SLA_TRACKED, ...entered];
-    const risk: PredicateClause = { path: 'sla_at_risk_at', operator: 'equals', value: new Date().toISOString() };
+    const open = slaOpenPopulation(normalized);
+    const risk = slaRiskAt(new Date(asOf).toISOString());
     const paused: PredicateClause = { path: 'sla_state', operator: 'equals', value: 'paused' };
     const [compliance, averageTimes, counts] = await Promise.all([
       querySlaComplianceRate(trx, tenant, normalized, scopedDb),

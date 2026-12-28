@@ -83,8 +83,10 @@ export function GhostUsageReport({
   runAiClassification,
   hostedRange,
   initialFilters,
+  initialClosedFrom,
   onFiltersChange,
 }: {
+  initialClosedFrom?: string;
   initialFilters?: Pick<GhostUsageFilters, 'boardIds' | 'categoryIds'>;
   onFiltersChange?: (filters: { boardIds: string[]; categoryIds: string[] }) => void;
   /**
@@ -107,7 +109,7 @@ export function GhostUsageReport({
   const [aiBusy, setAiBusy] = useState(false);
   const [boardId, setBoardId] = useState((initialFilters?.boardIds ?? []).join(','));
   const [categoryId, setCategoryId] = useState((initialFilters?.categoryIds ?? []).join(','));
-  const [ownFrom, setOwnFrom] = useState<string>(() => isoDaysAgo(DEFAULT_WINDOW_DAYS));
+  const [ownFrom, setOwnFrom] = useState<string>(() => initialClosedFrom ?? isoDaysAgo(DEFAULT_WINDOW_DAYS));
   const [ownTo, setOwnTo] = useState('');
   // Hosted in the reports hub: the hub owns the window, the heading and the export buttons; the board
   // and category filters stay, because they are this report's own filters and not a window.

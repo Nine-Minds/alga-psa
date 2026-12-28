@@ -1,5 +1,9 @@
 import { Knex } from 'knex';
-import { queryGhostUsageReport, type NarrowGhostTickets } from './ghostUsage';
+import { queryGhostUsageReport } from './ghostUsage';
+import { ghostTicketNarrowing } from './ghostUsageScope';
+import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { TicketPopulationPermissionError } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
+import type { IUserWithRoles } from '@alga-psa/types';
 import {
   checkoutOverdueAt,
   isDateOnlyExpectedCheckin,
@@ -347,6 +351,7 @@ export async function queryPriceCreep(db: Db, tenant: string): Promise<PriceCree
 export interface GhostWeek {
   /** Ghost candidates (closed with no material) in the trailing 7 days. */
   count: number;
+  href?: string;
   /** Median billed-materials value per ticket (90d) — null when no baseline. */
   median: number | null;
   /** count × median; null when no baseline (never fabricate). */
@@ -359,12 +364,16 @@ export interface GhostWeek {
  * falling back to assigned_to). Dollar estimate = median billed ticket_materials
  * value per ticket over the trailing 90 days × count, always labeled "est."
  * by the UI; when no billed baseline exists the estimate is omitted.
- *
- * `narrow` is the ticket-scope predicate the Ghost Usage report applies: every row
- * here is a client's closed ticket, so the tile has to count the same tickets the
- * report lists, or clicking through to it would show a different number.
  */
-export async function queryGhostWeek(db: Db, tenant: string, narrow?: NarrowGhostTickets): Promise<GhostWeek> {
+export async function queryGhostWeek(db: Db, tenant: string, user: IUserWithRoles): Promise<GhostWeek> {
+  const empty: GhostWeek = { count: 0, median: null, est_total: null, techs: [] };
+  if (await reportAccessRefusal(user, tenant, 'inventory-ghost-usage', db)) return empty;
+  const narrow = await ghostTicketNarrowing(db, tenant, user).catch(error => {
+    if (error instanceof TicketPopulationPermissionError) return null;
+    throw error;
+  });
+  if (!narrow) return empty;
+
   const from = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
   const report = await queryGhostUsageReport(db, tenant, { closedFrom: from }, 500, narrow);
 
@@ -394,7 +403,8 @@ export async function queryGhostWeek(db: Db, tenant: string, narrow?: NarrowGhos
     .slice(0, 4);
 
   const count = report.funnel.candidates;
-  return { count, median, est_total: median != null ? median * count : null, techs };
+  const href = `/msp/inventory/ghost-usage?${new URLSearchParams({ closedFrom: from })}`;
+  return { count, href, median, est_total: median != null ? median * count : null, techs };
 }
 
 /* ------------------------------ D4 unbilled ------------------------------ */

@@ -83,7 +83,9 @@ describe('SlaDashboardView hosted in the reports hub', () => {
       expect(getSlaOverview).toHaveBeenCalled();
     });
 
-    expect(getSlaOverview).toHaveBeenCalledWith({ dateFrom: '2026-01-01', dateTo: '2026-01-31', timeZone: 'America/New_York' });
+    const filters = { dateFrom: '2026-01-01', dateTo: '2026-01-31', timeZone: 'America/New_York' };
+    expect(getSlaOverview).toHaveBeenCalledWith(filters, expect.any(String));
+    expect(getTicketsAtRisk).toHaveBeenCalledWith(10, filters, getSlaOverview.mock.calls[0][1]);
     // 31 inclusive days, so the trend is asked for the same span the header names.
     expect(getSlaTrend).toHaveBeenCalledWith({ dateFrom: '2026-01-01', dateTo: '2026-01-31', timeZone: 'America/New_York' }, 31);
     // No second range control inside the pane to disagree with the header's.

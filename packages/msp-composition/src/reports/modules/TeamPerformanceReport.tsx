@@ -82,7 +82,7 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
           <MetricCard label={t('reportsPage.metrics.created', { defaultValue: 'Created' })} value={report.summary.createdTickets} href={report.summaryLinks?.createdTickets} />
           <MetricCard label={t('reportsPage.metrics.closed', { defaultValue: 'Closed' })} value={report.summary.closedTickets} href={report.summaryLinks?.closedTickets} />
           <MetricCard label={t('reportsPage.metrics.openAssigned', { defaultValue: 'Open assigned' })} value={report.summary.openAssignedTickets} href={report.summaryLinks?.openAssignedTickets} />
-          <MetricCard label={t('reportsPage.metrics.activeAssignees', { defaultValue: 'Active assignees' })} value={report.summary.activeAssignees} />
+          <MetricCard label={t('reportsPage.metrics.activeAssignees', { defaultValue: 'Active assignees' })} value={report.summary.activeAssignees} href={report.summaryLinks?.activeAssignees} />
           <MetricCard label={t('reportsPage.metrics.avgResolutionTime', { defaultValue: 'Avg. resolution time' })} value={formatHoursDuration(report.summary.avgResolutionHours, emptyDuration)} href={report.summaryLinks?.avgResolutionHours} />
         </div>
         <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">

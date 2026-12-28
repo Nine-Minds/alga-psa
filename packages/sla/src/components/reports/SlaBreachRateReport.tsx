@@ -51,12 +51,15 @@ function RateCell({ outcome, t, interactive = false }: { outcome: SlaBreachOutco
       </span>
     );
   }
+  const rate = outcome.breachRate === null ? t('slaBreach.notMeasured', { defaultValue: 'Not measured' }) : t('slaBreach.ratePercent', {
+    defaultValue: '{{rate}}%',
+    rate: formatNumber(outcome.breachRate, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+  });
   return (
     <span className="tabular-nums">
-      {outcome.breachRate === null ? t('slaBreach.notMeasured', { defaultValue: 'Not measured' }) : t('slaBreach.ratePercent', {
-        defaultValue: '{{rate}}%',
-        rate: formatNumber(outcome.breachRate, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
-      })}
+      {interactive && outcome.links && outcome.breachRate !== null
+        ? <SlaReportTicketLink href={outcome.links.measured}>{rate}</SlaReportTicketLink>
+        : rate}
       <span className="ml-1 text-xs text-[rgb(var(--color-text-500))]">
         {interactive && outcome.links ? (
           <>

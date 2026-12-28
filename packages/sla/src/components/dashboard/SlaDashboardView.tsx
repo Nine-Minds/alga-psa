@@ -110,14 +110,15 @@ export function SlaDashboardView({
     const days = Math.max(1, inclusiveDayCount(window.from, window.to));
     const filters: ISlaReportingFilters = { dateFrom: window.from, dateTo: window.to, timeZone };
 
+    const asOf = new Date().toISOString();
     setLoading(true);
     try {
       const results = await Promise.all([
-        getSlaOverview(filters),
+        getSlaOverview(filters, asOf),
         getSlaTrend(filters, days),
         getBreachRateByPriority(filters),
         getRecentBreaches(filters, 10),
-        getTicketsAtRisk(10),
+        getTicketsAtRisk(10, filters, asOf),
       ]);
       // The reporting actions *return* their refusal (a thrown message would not survive the server-action
       // boundary), so the catalogued sentence is in the resolved value, not in a caught error.

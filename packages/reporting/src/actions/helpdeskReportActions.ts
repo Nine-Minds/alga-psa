@@ -98,6 +98,7 @@ export interface EmailChannelHealthReport extends ReportRangeEcho {
     avgTicketCreationMinutes: number | null;
   };
   ticketsHref?: string;
+  avgTicketCreationHref?: string;
   byStatus: ReportBucket[];
   channels: Array<{
     providerId: string;
@@ -107,6 +108,7 @@ export interface EmailChannelHealthReport extends ReportRangeEcho {
     isActive: boolean;
     status: string;
     ticketsHref?: string;
+    avgTicketCreationHref?: string;
     processedEmails: number;
     ticketsCreated: number;
     failedEmails: number;
@@ -423,15 +425,14 @@ export const getTeamPerformanceReport = withAuth(
       const closed = ticketRange('closed_at', reportWindow, timeZone, asOf);
       const resolved: PredicateClause[] = [...closed, { path: 'entered_at', operator: 'is_not_empty' }];
       const assignedOpen: PredicateClause[] = [openTicket, { path: 'assigned_to', operator: 'is_not_empty' }];
-      const enteredInRange = ticketReportPredicate(tenant, created);
-      const closedInRange = ticketReportPredicate(tenant, closed);
+      const { from, to } = reportTimestampBounds(reportWindow, timeZone, asOf);
+      const activityWindow: PredicateClause = { path: 'team_activity_window', operator: 'in', value: [from, to ?? ''] };
+      const activeAssigned: PredicateClause[] = [activityWindow, { path: 'assigned_to', operator: 'is_not_empty' }];
       const resolutionPredicate = ticketReportPredicate(tenant, resolved);
-      const openPredicate = ticketReportPredicate(tenant, [openTicket]);
+      const activityPredicate = ticketReportPredicate(tenant, activeAssigned);
 
     const [assigneeRows, summaryRow] = await Promise.all([
-      withAssignee()
-        .whereRaw(`(${enteredInRange.sql} OR ${closedInRange.sql} OR ${openPredicate.sql})`,
-          [...enteredInRange.bindings, ...closedInRange.bindings, ...openPredicate.bindings])
+      filterReportTickets(withAssignee(), tenant, [activityWindow])
         .select(
           knex.raw("COALESCE(t.assigned_to::text, 'unassigned') as user_id"),
           userNameExpression,
@@ -457,8 +458,8 @@ export const getTeamPerformanceReport = withAuth(
           ticketReportCount(knex, tenant, 'closed_tickets', closed),
           ticketReportCount(knex, tenant, 'open_assigned_tickets', assignedOpen),
           knex.raw(
-            `COUNT(DISTINCT CASE WHEN ${enteredInRange.sql} OR (t.closed_at IS NOT NULL AND ${closedInRange.sql}) OR (${openPredicate.sql}) THEN t.assigned_to END)::int as active_assignees`,
-            [...enteredInRange.bindings, ...closedInRange.bindings, ...openPredicate.bindings],
+            `COUNT(DISTINCT t.assigned_to) FILTER (WHERE ${activityPredicate.sql})::int as active_assignees`,
+            activityPredicate.bindings,
           ),
           knex.raw(
             `AVG(EXTRACT(EPOCH FROM (t.closed_at - t.entered_at)) / 3600) FILTER (WHERE ${resolutionPredicate.sql}) as avg_resolution_hours`,
@@ -506,6 +507,7 @@ export const getTeamPerformanceReport = withAuth(
           createdTickets: ticketReportHref('roster', created),
           closedTickets: ticketReportHref('roster', closed),
           openAssignedTickets: ticketReportHref('roster', assignedOpen),
+          activeAssignees: ticketReportHref('roster', activeAssigned),
           avgResolutionHours: summaryRow?.avg_resolution_hours == null ? undefined : ticketReportHref('roster', resolved),
         },
         summary: {
@@ -547,8 +549,8 @@ export const getEmailChannelHealthReport = withAuth(
           },
         });
       const { from, to } = reportTimestampBounds(reportWindow, timeZone, new Date());
-      const ticketsHref = (provider = '') => ticketScope ? ticketReportHref('client', [
-        { path: 'email_processed_window', operator: 'in', value: [from, to ?? '', provider] },
+      const ticketsHref = (provider = '', measured = false) => ticketScope ? ticketReportHref('client', [
+        { path: 'email_processed_window', operator: 'in', value: [from, to ?? '', provider, ...(measured ? ['ticket_creation'] : [])] },
       ]) : undefined;
       const processedInRange = knex.raw(
         `epm.processed_at >= ?::timestamptz ${to ? 'AND epm.processed_at < ?::timestamptz' : ''}`,
@@ -634,6 +636,7 @@ export const getEmailChannelHealthReport = withAuth(
           avgTicketCreationMinutes: toNullableNumber((summaryRow as any)?.avg_ticket_creation_minutes),
         },
         ticketsHref: ticketsHref(),
+        avgTicketCreationHref: summaryRow?.avg_ticket_creation_minutes == null ? undefined : ticketsHref('', true),
         byStatus: statusRows.map((row) => ({
           label: row.label || 'unknown',
           count: toCount(row.count),
@@ -641,6 +644,7 @@ export const getEmailChannelHealthReport = withAuth(
         channels: channelRows.map((row) => ({
           providerId: row.id,
           ticketsHref: ticketsHref(row.id),
+          avgTicketCreationHref: row.avg_ticket_creation_minutes == null ? undefined : ticketsHref(row.id, true),
           providerName: row.provider_name || row.mailbox || 'Unnamed channel',
           mailbox: row.mailbox || '',
           providerType: row.provider_type || 'unknown',
