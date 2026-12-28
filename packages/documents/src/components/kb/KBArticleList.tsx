@@ -343,17 +343,7 @@ export default function KBArticleList({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-lg font-medium">{t('list.title', { defaultValue: 'Knowledge base articles' })}</h3>
-          <p className="text-sm text-muted-foreground">
-            {t('list.countSummary', { defaultValue: '{{count}} article(s)', count: total })}
-          </p>
-        </div>
-      </div>
-
+    <div className="space-y-block">
       {/* Table */}
       {articles.length === 0 ? (
         <Card>

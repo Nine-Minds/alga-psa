@@ -30,6 +30,8 @@ export {
 
 export interface InvoiceEmailLinkContext {
   paymentUrl?: string;
+  /** Signed link whose checkout re-verifies current ownership and balance. */
+  durablePaymentLink?: boolean;
   portalUrl?: string;
   /** True when the invoice is AlgaPay-owned and its hosted link is still provisioning. */
   paymentLinkPending?: boolean;
@@ -99,16 +101,22 @@ export async function getInvoiceEmailLinkContext(
   // their stored hosted_url independent of any public PSA origin (when the
   // `alga-pay` flag is enabled) or surface a pending state without falling back
   // to direct Stripe.
+  const algaPayEnabled = await isAlgaPayFlagEnabled({ tenantId });
   const resolution = await resolveInvoiceCollectionOwner({
     tenantId,
     invoiceId: invoice.invoice_id,
     invoice,
     knex: options.knex,
     deps: { getPaymentService },
+    failClosedOnDirectLookupError: algaPayEnabled,
+    verifyDelegatedCheckout: true,
+    // Preserve legacy signed URLs. The click verifies provider closure before
+    // returning a usable Checkout session. Existing delegations stay guarded.
+    allowDirectCheckoutRecovery: !algaPayEnabled,
   });
 
   if (resolution.owner === 'algapay') {
-    if (!(await isAlgaPayFlagEnabled({ tenantId }))) {
+    if (!algaPayEnabled) {
       return context;
     }
     try {
@@ -160,6 +168,7 @@ export async function getInvoiceEmailLinkContext(
         );
         if (paymentUrl) {
           context.paymentUrl = paymentUrl;
+          if (algaPayEnabled) context.durablePaymentLink = true;
         }
       } catch (error) {
         const wrapped = error instanceof Error ? error : new Error(String(error));

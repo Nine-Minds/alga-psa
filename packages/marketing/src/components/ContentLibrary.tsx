@@ -7,7 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { FileText } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition, IMarketingCampaign, IMarketingContent } from '@alga-psa/types';
@@ -106,15 +106,13 @@ export function ContentLibrary({
   ];
 
   return (
-    <div className="p-6">
-      <PageHeader
-        className="mb-4"
+    <ListPage>
+      <ListPageHeading
         title={t('marketing.content.title', 'Content')}
         actions={
           <Button
             id="marketing-content-new"
             type="button"
-            size="sm"
             onClick={() => {
               setEditorFor(null);
               setEditorOpen(true);
@@ -172,6 +170,6 @@ export function ContentLibrary({
         confirmLabel={t('marketing.actions.delete', 'Delete')}
         isConfirming={deleting}
       />
-    </div>
+    </ListPage>
   );
 }

@@ -58,6 +58,10 @@ describe('nx workspace', () => {
     try {
       const outFile = path.join(tmpDir, 'graph.json');
       await runNx(['graph', '--file', outFile]);
+      const { graph } = JSON.parse(fs.readFileSync(outFile, 'utf8'));
+      expect(graph.dependencies['@alga-psa/ui']).not.toContainEqual(
+        expect.objectContaining({ target: 'server' }),
+      );
       // Test-only fixtures and locale resources participate in Nx dependency
       // analysis too, and must not introduce application build cycles.
       await execFileAsync(process.execPath, [

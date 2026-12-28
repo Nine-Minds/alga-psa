@@ -345,6 +345,15 @@
       "nextInvoice": "Faktureras på nästa faktura",
       "outsideLookback": "Utanför tillbakablicksperioden — faktureras inte"
     },
+    "inactiveLineWork": {
+      "title": "Inte fakturerat: arbete på inaktiva avtalsrader",
+      "description": "Den här godkända tiden och förbrukningen har aldrig fakturerats, och avtalsraden har tagits bort eller inaktiverats. Ingen faktura tar med dem så länge raden är inaktiv.",
+      "columns": {
+        "contractLine": "Avtalsrad",
+        "quantity": "Antal"
+      },
+      "hours": "{{hours}} tim"
+    },
     "billingProfile": {
       "label": "Faktureringsprofil — {{client}}, faktura {{index}}",
       "automatic": "Använd profilen som tilldelats det valda arbetet"
@@ -673,7 +682,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Återkommande tjänsteperioder",
     "description": "Granska täckningsperioder för återkommande fakturor för en kundavtalsrad, felsök varför arbete ska eller inte ska faktureras och granska faktureringshistorik länkad till fakturans detaljrader.",
     "fields": {
       "scheduleSelect": "Välj schema",
@@ -768,6 +776,8 @@
       "integrity_repair": "Reparerad för dataintegritet",
       "invoice_linkage_repair": "Reparerad efter rättelse av fakturakoppling",
       "admin_correction": "Rättad administrativt",
+      "contract_line_inactive": "Avtalsraden var inaktiv",
+      "contract_line_fee_discarded": "Avgiften ströks när avtalsraden togs bort",
       "initial_materialization": "Skapad utifrån källans intervall",
       "backfill_materialization": "Skapad vid efterhandskomplettering",
       "hourly_usage_arrears_repair": "Flyttad till efterskottsfakturering (tim- och förbrukningsrader faktureras i efterskott)",
@@ -817,8 +827,6 @@
     }
   },
   "billingCycles": {
-    "title": "Faktureringscykler",
-    "tooltip": "Konfigurera kundernas faktureringsscheman och förhandsgranska de faktureringsperioder som de skapar för återkommande tjänster som följer kundens intervall.",
     "description": "Kundernas faktureringsscheman definierar faktureringsperioder för återkommande rader som faktureras enligt kundens faktureringsschema. Rader som följer avtalets årsdag kan ha egna intervall och förhandsgranskas inte här.",
     "searchPlaceholder": "Sök kunder…",
     "dateRange": "Faktureringscykelns datumintervall",
@@ -1139,7 +1147,6 @@
     }
   },
   "templates": {
-    "title": "Fakturalayouter",
     "columns": {
       "templateName": "Mallnamn",
       "type": "Typ",
@@ -1316,7 +1323,9 @@
       "notConfigured": "Ingen e-postadress har konfigurerats för den här kunden.",
       "billingProfile": "Faktureringsprofil",
       "billingProfileNamed": "Faktureringsprofil: {{name}}",
-      "billingProfileDefault": "kundens standardprofil"
+      "billingProfileDefault": "kundens standardprofil",
+      "onlyCopies_one": "Ingen huvudmottagare. {{count}} person ska få en kopia, men fakturan behöver först en faktureringskontakt eller en e-postadress för fakturering.",
+      "onlyCopies_other": "Ingen huvudmottagare. {{count}} personer ska få kopior, men fakturan behöver först en faktureringskontakt eller en e-postadress för fakturering."
     },
     "fields": {
       "due": "Förfaller",
@@ -1461,7 +1470,6 @@
     }
   },
   "hub": {
-    "title": "Fakturor",
     "tabs": {
       "generate": "Skapa",
       "drafts": "Utkast",
@@ -3677,7 +3685,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Dokument",
     "title": "Layouter: {{type}}",
-    "description": "Utforma layouterna som används för PDF-filer och förhandsgranskningar av dokumenttypen {{type}}.",
     "availableLayouts": "Tillgängliga layouter",
     "actions": {
       "newLayout": "Ny layout",

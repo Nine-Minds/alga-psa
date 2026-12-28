@@ -108,8 +108,8 @@ async function getAuthorizedPaymentInvoice(invoiceId: string) {
 /** Resolve the hosted link before probing direct EE providers. */
 async function resolveAlgaPayPaymentLink(
   { user, knex, invoice }: NonNullable<Awaited<ReturnType<typeof getAuthorizedPaymentInvoice>>>,
-  throwOnPending: boolean,
-): Promise<{ handled: false } | { handled: true; result: PaymentLinkResult | null }> {
+  options: { throwOnPending: boolean; allowDirectCheckoutRecovery?: boolean },
+): Promise<{ handled: false; algaPayEnabled?: boolean; verifiedBalanceDue?: number } | { handled: true; result: PaymentLinkResult | null }> {
   const tenantId = user.tenant;
   const invoiceId = invoice.invoice_id;
   // Ineligible invoices (draft, paid, cancelled, void, credit note, nothing due)
@@ -118,20 +118,33 @@ async function resolveAlgaPayPaymentLink(
     return { handled: true, result: null };
   }
 
-  const { owner } = await resolveInvoiceCollectionOwner({
+  const algaPayEnabled = await isAlgaPayFlagEnabled({
+    tenantId,
+    userId: user.user_id,
+  });
+  const { owner, reason, verifiedBalanceDue } = await resolveInvoiceCollectionOwner({
     tenantId,
     invoiceId,
     invoice,
     knex,
     skipProviderProbe: true,
+    failClosedOnDirectLookupError: algaPayEnabled,
+    verifyDelegatedCheckout: true,
+    allowDirectCheckoutRecovery: options.allowDirectCheckoutRecovery,
   });
-  if (owner !== 'algapay') {
-    return { handled: false };
+  if (reason === 'algapay-collection-conflict' || reason === 'provider-error') {
+    if (options.throwOnPending) {
+      throw new PaymentLinkError(
+        'payment_link_creation_failed',
+        'We could not start the payment. Please try again.',
+      );
+    }
+    return { handled: true, result: null };
   }
-  const algaPayEnabled = await isAlgaPayFlagEnabled({
-    tenantId,
-    userId: user.user_id,
-  });
+  if (owner !== 'algapay') {
+    if (algaPayEnabled && owner !== 'direct') return { handled: true, result: null };
+    return { handled: false, algaPayEnabled, verifiedBalanceDue };
+  }
   if (!algaPayEnabled) {
     return { handled: true, result: null };
   }
@@ -149,7 +162,7 @@ async function resolveAlgaPayPaymentLink(
     };
   }
   if (lookup.status === 'unavailable' && lookup.reason === 'payment_pending') {
-    if (throwOnPending) {
+    if (options.throwOnPending) {
       throw new PaymentLinkError(
         'algapay_payment_pending',
         'A payment is already processing for this invoice.',
@@ -157,7 +170,22 @@ async function resolveAlgaPayPaymentLink(
     }
     return { handled: true, result: null };
   }
-  if (lookup.status === 'pending' && throwOnPending) {
+  if (lookup.status === 'unavailable' && lookup.reason === 'nothing_due') {
+    return { handled: true, result: null };
+  }
+  if (
+    lookup.status === 'unavailable' &&
+    (lookup.reason === 'balance_refresh_pending' || lookup.reason === 'reconciliation_required')
+  ) {
+    if (options.throwOnPending) {
+      throw new PaymentLinkError(
+        'algapay_provisioning_pending',
+        'Your payment link is being refreshed for the current amount due. Please try again in a moment.',
+      );
+    }
+    return { handled: true, result: null };
+  }
+  if (lookup.status === 'pending' && options.throwOnPending) {
     throw new PaymentLinkError(
       'algapay_provisioning_pending',
       'Your payment link is still being prepared. Please try again in a moment.',
@@ -172,8 +200,11 @@ export async function getOrCreateInvoicePaymentLink(
   const authorized = await getAuthorizedPaymentInvoice(invoiceId);
   if (!authorized) return null;
 
-  const algaPay = await resolveAlgaPayPaymentLink(authorized, true);
-  if (algaPay.handled) {
+  const algaPay = await resolveAlgaPayPaymentLink(authorized, {
+    throwOnPending: true,
+    allowDirectCheckoutRecovery: true,
+  });
+  if (algaPay.handled === true) {
     return algaPay.result;
   }
 
@@ -181,7 +212,9 @@ export async function getOrCreateInvoicePaymentLink(
   if (!configured) return null;
 
   return runPaymentServiceCall('Failed to create payment link', () =>
-    configured.service.getOrCreatePaymentLink(invoiceId)
+    algaPay.algaPayEnabled || algaPay.verifiedBalanceDue !== undefined
+      ? configured.service.getOrCreatePaymentLink(invoiceId, { verifyCollection: true })
+      : configured.service.getOrCreatePaymentLink(invoiceId)
   );
 }
 
@@ -211,16 +244,21 @@ export async function getActiveInvoicePaymentLinkUrl(
   const authorized = await getAuthorizedPaymentInvoice(invoiceId);
   if (!authorized) return null;
 
-  const algaPay = await resolveAlgaPayPaymentLink(authorized, false);
-  if (algaPay.handled) {
+  const algaPay = await resolveAlgaPayPaymentLink(authorized, { throwOnPending: false });
+  if (algaPay.handled === true) {
     return algaPay.result?.url ?? null;
   }
 
   const configured = await getConfiguredPaymentService(authorized.user.tenant);
   if (!configured) return null;
 
-  const link = await runPaymentServiceCall<{ url: string } | null>('Failed to get active payment link', () =>
-    configured.service.getActivePaymentLink(invoiceId)
+  const link = await runPaymentServiceCall<{ url: string; amount?: number } | null>('Failed to get active payment link', () =>
+    algaPay.algaPayEnabled || algaPay.verifiedBalanceDue !== undefined
+      ? configured.service.getActivePaymentLink(invoiceId, { verifyCollection: true })
+      : configured.service.getActivePaymentLink(invoiceId)
   );
+  if (algaPay.verifiedBalanceDue !== undefined && Number(link?.amount) !== algaPay.verifiedBalanceDue) {
+    return null;
+  }
   return link?.url || null;
 }

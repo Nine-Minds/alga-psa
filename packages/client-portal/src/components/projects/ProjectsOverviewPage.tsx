@@ -13,6 +13,14 @@ import { ColumnDefinition } from '@alga-psa/types';
 import { formatDateOnly } from '@alga-psa/core';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 
 const isReturnedActionError = (
   value: unknown
@@ -21,6 +29,7 @@ const isReturnedActionError = (
 
 export default function ProjectsOverviewPage() {
   const { t } = useTranslation('features/projects');
+  const { t: tPortal } = useTranslation('client-portal');
   const router = useRouter();
   const [projects, setProjects] = useState<IProject[]>([]);
   const [loading, setLoading] = useState(true);
@@ -144,71 +153,75 @@ export default function ProjectsOverviewPage() {
   };
   
   return (
-    <div className="container mx-auto py-6 space-y-6">
-      {/* Filters */}
-      <div className="flex items-center gap-4">
-          <div className="relative w-64 shrink-0">
-            <SearchInput
-              id="project-search-input"
-              placeholder={t('searchPlaceholder')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onClear={() => setSearchQuery('')}
-              className="w-full h-9 text-sm"
-            />
-          </div>
-
-          <select
-            id="project-status-filter"
-            className="border border-gray-300 rounded-md px-3 h-control text-sm shrink-0"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="all">{t('allStatuses')}</option>
-            <option value="open">{t('allOpenProjects', { defaultValue: 'All open projects' })}</option>
-            <option value="closed">{t('allClosedProjects', { defaultValue: 'All closed projects' })}</option>
-            <option value="planning">{t('status.planning', { defaultValue: 'Planning' })}</option>
-            <option value="in progress">{t('status.inProgress', { defaultValue: 'In progress' })}</option>
-            <option value="on hold">{t('status.onHold', { defaultValue: 'On hold' })}</option>
-            <option value="completed">{t('status.completed', { defaultValue: 'Completed' })}</option>
-            <option value="cancelled">{t('status.cancelled', { defaultValue: 'Cancelled' })}</option>
-          </select>
-
-          <Button
-            id="reset-filters-button"
-            variant="ghost"
-            size="sm"
-            onClick={handleResetFilters}
-            className={`shrink-0 flex items-center gap-1 ${(searchQuery || statusFilter !== 'all') ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
-            disabled={!(searchQuery || statusFilter !== 'all')}
-          >
-            <XCircle className="h-4 w-4" />
-            {t('resetFilters')}
-          </Button>
-      </div>
-
-      {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-      
-      {/* Projects Table */}
-      <DataTable
-        id="client-portal-projects-table"
-        data={projects}
-        columns={columns}
-        pagination={true}
-        currentPage={page}
-        onPageChange={setPage}
-        pageSize={pageSize}
-        onItemsPerPageChange={(size) => {
-          setPageSize(size);
-          setPage(1);
-        }}
-        totalItems={totalItems}
-        onRowClick={handleViewProject}
+    <ListPage edge="shell">
+      <ListPageHeading
+        title={tPortal('nav.projects', { defaultValue: 'Projects' })}
       />
-    </div>
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
+            <div className="relative w-64 shrink-0">
+              <SearchInput
+                id="project-search-input"
+                placeholder={t('searchPlaceholder')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onClear={() => setSearchQuery('')}
+                className="w-full text-sm"
+              />
+            </div>
+
+            <select
+              id="project-status-filter"
+              className="border border-gray-300 rounded-md px-3 h-control text-sm shrink-0"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="all">{t('allStatuses')}</option>
+              <option value="open">{t('allOpenProjects', { defaultValue: 'All open projects' })}</option>
+              <option value="closed">{t('allClosedProjects', { defaultValue: 'All closed projects' })}</option>
+              <option value="planning">{t('status.planning', { defaultValue: 'Planning' })}</option>
+              <option value="in progress">{t('status.inProgress', { defaultValue: 'In progress' })}</option>
+              <option value="on hold">{t('status.onHold', { defaultValue: 'On hold' })}</option>
+              <option value="completed">{t('status.completed', { defaultValue: 'Completed' })}</option>
+              <option value="cancelled">{t('status.cancelled', { defaultValue: 'Cancelled' })}</option>
+            </select>
+
+            <Button
+              id="reset-filters-button"
+              variant="ghost"
+              onClick={handleResetFilters}
+              className={`shrink-0 flex items-center gap-label ${(searchQuery || statusFilter !== 'all') ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
+              disabled={!(searchQuery || statusFilter !== 'all')}
+            >
+              <XCircle className="h-4 w-4" />
+              {t('resetFilters')}
+            </Button>
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          {error && (
+            <div className="rounded-md border border-red-200 bg-red-50 p-tile text-sm text-red-700">
+              {error}
+            </div>
+          )}
+          <DataTable
+            id="client-portal-projects-table"
+            data={projects}
+            columns={columns}
+            pagination={true}
+            currentPage={page}
+            onPageChange={setPage}
+            pageSize={pageSize}
+            onItemsPerPageChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            totalItems={totalItems}
+            onRowClick={handleViewProject}
+          />
+        </ListCardBody>
+      </ListCard>
+    </ListPage>
   );
 }

@@ -335,6 +335,12 @@ export async function resolveBucketDraw(
             this.where('cc.end_date', '>=', targetDateISO)
                 .orWhereNull('cc.end_date');
         })
+        .andWhere(function() {
+            // A removed line serves no new draw, but time pinned to it must still
+            // reach its pool so that editing or deleting that time reverses it.
+            this.where('cl.is_active', true);
+            if (preferredContractLineId) this.orWhere('cl.contract_line_id', preferredContractLineId);
+        })
         .select(
             'cc.client_contract_id',
             'cl.contract_line_id as client_contract_line_id',

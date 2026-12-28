@@ -33,8 +33,7 @@ const ENTRY_POINTS: Record<string, string[]> = {
   'packages/user-activities/src/actions/activityStatusActions.ts': ['moveProjectTaskStatus', 'updateProjectTask'],
   'packages/scheduling/src/lib/timeEntryWriteCore.ts': ['applySystemTaskPatch'],
   'packages/users/src/actions/user-actions/userActions.ts': ['applySystemTaskPatch'],
-  'packages/billing/src/models/service.ts': ['applySystemTaskPatch'],
-  'packages/billing/src/actions/serviceActions.ts': ['applySystemTaskPatch'],
+  'shared/billingClients/services.ts': ['applySystemTaskPatch'],
   'server/src/lib/api/services/ProjectService.ts': [
     'createProjectTask', 'updateProjectTask', 'deleteProjectTasks', 'addProjectTaskChecklistItems', 'updateProjectTaskChecklistItem',
     'deleteProjectTaskChecklistItem',
@@ -46,10 +45,12 @@ const ENTRY_POINTS: Record<string, string[]> = {
   'shared/workflow/runtime/actions/businessOperations/timeDomain.ts': ['applySystemTaskPatch'],
 };
 
-/** These reach the core through ProjectTaskModel, which only delegates to it. */
+/** These reach the core through the project task model or shared catalog deletion. */
 const MODEL_ENTRY_POINTS: Record<string, string> = {
   'packages/projects/src/actions/projectTaskActions.ts': 'ProjectTaskModel.updateTask(',
   'server/src/lib/co-managed/editProjectTask.ts': 'ProjectTaskModel.updateTask(',
+  'packages/billing/src/models/service.ts': 'deleteServiceWithValidation(',
+  'packages/billing/src/actions/serviceActions.ts': 'deleteServiceWithValidation(',
 };
 
 const TASK_EVENTS = 'shared/lib/projects/projectTaskEvents.ts';
@@ -87,7 +88,7 @@ function directTaskWrites(source: string, table = 'project_tasks'): number[] {
 /** Writes that queue task events: the core, and what carries it into a caller's transaction. */
 const QUEUES_TASK_EVENTS = new RegExp(`\\b(?:${[
   ...new Set(Object.values(ENTRY_POINTS).flat()),
-  'ProjectTaskModel\\.(?:addTask|updateTask)', 'applyProjectTemplate', 'persistTimeEntry', 'logSession', 'createWorkflowTimeEntry',
+  'ProjectTaskModel\\.(?:addTask|updateTask)', 'applyProjectTemplate', 'deleteServiceWithValidation', 'persistTimeEntry', 'logSession', 'createWorkflowTimeEntry',
 ].join('|')})\\(`);
 
 /**
@@ -184,7 +185,7 @@ describe('project task writes', () => {
     for (const name of functions) expect(source, name).toContain(`${name}(`);
   });
 
-  it.each(Object.entries(MODEL_ENTRY_POINTS))('%s calls the model that delegates to the core', (file, call) => {
+  it.each(Object.entries(MODEL_ENTRY_POINTS))('%s delegates to a caller of the core', (file, call) => {
     expect(read(file)).toContain(call);
   });
 

@@ -523,7 +523,6 @@
         "selectTypePlaceholder": "Selecione o tipo"
       }
     },
-    "heading": "Predefinições de linha de contrato",
     "loading": "Carregando predefinições de linha de contrato",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Predefinição de linha de contrato excluída com sucesso"

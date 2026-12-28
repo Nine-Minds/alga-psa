@@ -17,7 +17,14 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DateRangePicker, type DateRange } from '@alga-psa/ui/components/DateRangePicker';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getClientLocationsForAssets } from '../../actions/clientLookupActions';
 import { dayRangeBounds } from '../../lib/audits/dayRange';
@@ -278,107 +285,112 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
   ) : null;
 
   return (
-    <div id={id} className={embedded ? 'space-y-4' : 'space-y-4 p-6'}>
-      {embedded ? startAuditButton : (
-        <PageHeader
+    <ListPage id={id} edge={embedded ? 'shell' : 'bottom'}>
+      {embedded ? startAuditButton && <div className="mb-page-head">{startAuditButton}</div> : (
+        <ListPageHeading
           title={t('assetAudits.title', { defaultValue: 'Site audits' })}
           actions={startAuditButton}
         />
       )}
 
-      <div className="flex flex-wrap items-end gap-2">
-        {clientId ? null : (
-          <ClientPicker
-            id={`${id}-client-filter`}
-            selectedClientId={clientFilter}
-            onSelect={(value) => {
-              setClientFilter(value);
-              setLocationValue('');
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow className="items-end">
+            {clientId ? null : (
+              <ClientPicker
+                id={`${id}-client-filter`}
+                selectedClientId={clientFilter}
+                onSelect={(value) => {
+                  setClientFilter(value);
+                  setLocationValue('');
+                  setPage(1);
+                }}
+                filterState={clientFilterState}
+                onFilterStateChange={setClientFilterState}
+                clientTypeFilter={clientTypeFilter}
+                onClientTypeFilterChange={setClientTypeFilter}
+                placeholder={t('assetAudits.filters.client', { defaultValue: 'Client' })}
+                fitContent
+                triggerVariant="ghost"
+                triggerSize="sm"
+              />
+            )}
+            <CustomSelect
+              id={`${id}-location-filter`}
+              value={locationValue}
+              onValueChange={resetPage(setLocationValue)}
+              disabled={!effectiveClientId}
+              options={[
+                { value: '', label: t('assetAudits.filters.allLocations', { defaultValue: 'All locations' }) },
+                { value: NO_LOCATION_VALUE, label: t('assetAudits.noLocation', { defaultValue: 'No location' }) },
+                ...(locations ?? []).map((location) => ({
+                  value: location.location_id,
+                  label: location.location_name || location.address_line1 || location.location_id,
+                })),
+              ]}
+              className="min-w-[180px]"
+            />
+            <CustomSelect
+              id={`${id}-status-filter`}
+              value={status}
+              onValueChange={resetPage((value: string) => setStatus(value as AssetAuditStatus | ''))}
+              options={[
+                { value: '', label: t('assetAudits.filters.allStatuses', { defaultValue: 'All statuses' }) },
+                ...AUDIT_STATUSES.map((value) => ({ value, label: auditStatusLabel(t, value) })),
+              ]}
+              className="min-w-[160px]"
+            />
+            <DateRangePicker
+              id={`${id}-started-filter`}
+              label={t('assetAudits.filters.started', { defaultValue: 'Started' })}
+              value={range}
+              onChange={resetPage(setRange)}
+              containerClassName="space-y-label"
+            />
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          {error ? (
+            <div
+              id={`${id}-error`}
+              role="alert"
+              className="flex items-center justify-between gap-block rounded-md border border-[rgb(var(--color-accent-300))] bg-[rgb(var(--color-accent-50))] p-3 text-sm text-[rgb(var(--color-accent-900))]"
+            >
+              <span>{auditErrorText(t, error)}</span>
+              <Button id={`${id}-retry-button`} variant="outline" size="sm" onClick={() => void mutate()}>
+                {t('common.actions.retry', { defaultValue: 'Retry' })}
+              </Button>
+            </div>
+          ) : null}
+
+          <DataTable
+            id={`${id}-table`}
+            data={data?.audits ?? []}
+            columns={columns}
+            pagination
+            currentPage={page}
+            pageSize={pageSize}
+            totalItems={data?.total ?? 0}
+            onPageChange={setPage}
+            onItemsPerPageChange={(size) => {
+              setPageSize(size);
               setPage(1);
             }}
-            filterState={clientFilterState}
-            onFilterStateChange={setClientFilterState}
-            clientTypeFilter={clientTypeFilter}
-            onClientTypeFilterChange={setClientTypeFilter}
-            placeholder={t('assetAudits.filters.client', { defaultValue: 'Client' })}
-            fitContent
-            triggerVariant="ghost"
-            triggerSize="sm"
+            onRowClick={openAudit}
+            manualSorting={false}
           />
-        )}
-        <CustomSelect
-          id={`${id}-location-filter`}
-          value={locationValue}
-          onValueChange={resetPage(setLocationValue)}
-          disabled={!effectiveClientId}
-          options={[
-            { value: '', label: t('assetAudits.filters.allLocations', { defaultValue: 'All locations' }) },
-            { value: NO_LOCATION_VALUE, label: t('assetAudits.noLocation', { defaultValue: 'No location' }) },
-            ...(locations ?? []).map((location) => ({
-              value: location.location_id,
-              label: location.location_name || location.address_line1 || location.location_id,
-            })),
-          ]}
-          className="min-w-[180px]"
-        />
-        <CustomSelect
-          id={`${id}-status-filter`}
-          value={status}
-          onValueChange={resetPage((value: string) => setStatus(value as AssetAuditStatus | ''))}
-          options={[
-            { value: '', label: t('assetAudits.filters.allStatuses', { defaultValue: 'All statuses' }) },
-            ...AUDIT_STATUSES.map((value) => ({ value, label: auditStatusLabel(t, value) })),
-          ]}
-          className="min-w-[160px]"
-        />
-        <DateRangePicker
-          id={`${id}-started-filter`}
-          label={t('assetAudits.filters.started', { defaultValue: 'Started' })}
-          value={range}
-          onChange={resetPage(setRange)}
-          containerClassName="space-y-1"
-        />
-      </div>
 
-      {error ? (
-        <div
-          id={`${id}-error`}
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-md border border-[rgb(var(--color-accent-300))] bg-[rgb(var(--color-accent-50))] p-3 text-sm text-[rgb(var(--color-accent-900))]"
-        >
-          <span>{auditErrorText(t, error)}</span>
-          <Button id={`${id}-retry-button`} variant="outline" size="sm" onClick={() => void mutate()}>
-            {t('common.actions.retry', { defaultValue: 'Retry' })}
-          </Button>
-        </div>
-      ) : null}
-
-      <DataTable
-        id={`${id}-table`}
-        data={data?.audits ?? []}
-        columns={columns}
-        pagination
-        currentPage={page}
-        pageSize={pageSize}
-        totalItems={data?.total ?? 0}
-        onPageChange={setPage}
-        onItemsPerPageChange={(size) => {
-          setPageSize(size);
-          setPage(1);
-        }}
-        onRowClick={openAudit}
-        manualSorting={false}
-      />
-
-      {isLoading ? (
-        <p id={`${id}-loading`} className="text-sm text-[rgb(var(--color-text-400))]">
-          {t('assetAudits.loading', { defaultValue: 'Loading audits…' })}
-        </p>
-      ) : !error && (data?.audits?.length ?? 0) === 0 ? (
-        <p id={`${id}-empty`} className="text-sm text-[rgb(var(--color-text-400))]">
-          {t('assetAudits.empty', { defaultValue: 'No site audits match this view yet.' })}
-        </p>
-      ) : null}
+          {isLoading ? (
+            <p id={`${id}-loading`} className="text-sm text-[rgb(var(--color-text-400))]">
+              {t('assetAudits.loading', { defaultValue: 'Loading audits…' })}
+            </p>
+          ) : !error && (data?.audits?.length ?? 0) === 0 ? (
+            <p id={`${id}-empty`} className="text-sm text-[rgb(var(--color-text-400))]">
+              {t('assetAudits.empty', { defaultValue: 'No site audits match this view yet.' })}
+            </p>
+          ) : null}
+        </ListCardBody>
+      </ListCard>
 
       {startOpen ? (
         <StartAuditDialog
@@ -391,7 +403,7 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
           }}
         />
       ) : null}
-    </div>
+    </ListPage>
   );
 }
 

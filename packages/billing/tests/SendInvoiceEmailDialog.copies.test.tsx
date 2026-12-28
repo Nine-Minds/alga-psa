@@ -103,6 +103,20 @@ describe('SendInvoiceEmailDialog copies', () => {
     expect(screen.getByText('Cy (address removed from contact)')).toBeTruthy();
   });
 
+  it('says that people are waiting for a copy when there is no main recipient', async () => {
+    const lost = { recipientEmail: '', recipientName: '', recipientSource: 'none' };
+    const skipped = copy({ recipientId: 'copy-3', status: 'skipped', skipReason: 'inactive_contact' });
+    await open([
+      recipient(),
+      recipient({ ...lost, invoiceId: 'invoice-2', copies: [copy({}), copy({ recipientId: 'copy-2' }), skipped] }),
+      recipient({ ...lost, invoiceId: 'invoice-3', copies: [skipped] }),
+      recipient({ ...lost, invoiceId: 'invoice-4', copies: [] }),
+    ]);
+
+    expect(screen.getAllByText('No main recipient. 2 people are set to get copies, but the invoice needs a billing contact or billing email first.')).toHaveLength(1);
+    expect(screen.getAllByText('No email address is configured for this client.')).toHaveLength(2);
+  });
+
   it('calls the server exactly as before when nobody touched the copies', async () => {
     await open([recipient()]);
     fireEvent.click(el('send-invoice-email-send'));

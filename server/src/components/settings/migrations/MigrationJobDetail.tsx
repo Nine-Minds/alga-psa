@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { getMigrationJobDetails } from '@/lib/migrations/migrationActions';
 import type { MigrationJobDetails } from '@/lib/migrations/types';
@@ -129,25 +130,26 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
 
   if (isLoading) {
     return (
-      <Card>
-        <CardContent className="flex h-48 items-center justify-center">
+      <SettingsPageFrame crumb={false} title={t('importExport.heading', { defaultValue: 'Import and export settings' })}>
+        <div className="flex h-48 items-center justify-center">
           <Spinner size="md" />
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsPageFrame>
     );
   }
 
   // A failed refresh must not take a loaded job off the screen; the next poll retries.
   if (!details) {
     return (
-      <Card>
-        <CardContent className="flex items-start gap-3 pt-6">
-          <BackNav id="amp-job-error-back-button" onBack={onBack} backTo="migrations" />
-          <Alert variant="destructive" className="min-w-0 flex-1">
-            <AlertDescription>{loadError ? migrationDisplayErrorMessage(loadError, t) : t('importExport.migration.errors.jobNotFound', { defaultValue: 'Migration job not found.' })}</AlertDescription>
-          </Alert>
-        </CardContent>
-      </Card>
+      <SettingsPageFrame
+        crumb={false}
+        back={<BackNav id="amp-job-error-back-button" onBack={onBack} backTo="migrations" />}
+        title={t('importExport.heading', { defaultValue: 'Import and export settings' })}
+      >
+        <Alert variant="destructive">
+          <AlertDescription>{loadError ? migrationDisplayErrorMessage(loadError, t) : t('importExport.migration.errors.jobNotFound', { defaultValue: 'Migration job not found.' })}</AlertDescription>
+        </Alert>
+      </SettingsPageFrame>
     );
   }
 
@@ -156,88 +158,88 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
   const showPullRecord = details.sourceOrigin === 'pull' && !isPullStage && Boolean(details.pullProgress);
 
   return (
-    <div className="space-y-6">
-      {loadError && (
-        <Alert variant="destructive">
-          <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
-        </Alert>
+    <SettingsPageFrame
+      crumb={false}
+      back={<BackNav id="amp-back-to-jobs-button" onBack={onBack} backTo="migrations" />}
+      title={details.sourceFileName}
+      badges={<Badge variant={badge.variant}>{badge.label}</Badge>}
+      subtitle={(
+        <>
+          {details.sourceSystem
+            ? t('importExport.migration.detail.source', { defaultValue: 'Source: {{system}}', system: details.sourceSystem })
+            : t('importExport.migration.detail.sourceNotDeclared', { defaultValue: 'Source system not declared' })}
+          {details.producer ? ` · ${t('importExport.migration.detail.producer', { defaultValue: 'Producer: {{producer}}', producer: details.producer })}` : ''}
+          {/* Nothing was uploaded to a job that pulls: it began when the
+              operator connected to the source. */}
+          {` · ${details.sourceOrigin === 'pull'
+            ? t('importExport.migration.detail.started', { defaultValue: 'Started {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })
+            : t('importExport.migration.detail.uploaded', { defaultValue: 'Uploaded {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })}`}
+        </>
       )}
-      <Card>
-        <CardHeader className="flex-row items-start gap-3 space-y-0">
-          <BackNav id="amp-back-to-jobs-button" onBack={onBack} backTo="migrations" />
-          <div className="min-w-0 space-y-1">
-            <div className="flex min-h-control flex-wrap items-center gap-2">
-              <CardTitle>{details.sourceFileName}</CardTitle>
-              <Badge variant={badge.variant}>{badge.label}</Badge>
-            </div>
-            <CardDescription>
-              {details.sourceSystem
-                ? t('importExport.migration.detail.source', { defaultValue: 'Source: {{system}}', system: details.sourceSystem })
-                : t('importExport.migration.detail.sourceNotDeclared', { defaultValue: 'Source system not declared' })}
-              {details.producer ? ` · ${t('importExport.migration.detail.producer', { defaultValue: 'Producer: {{producer}}', producer: details.producer })}` : ''}
-              {/* Nothing was uploaded to a job that pulls: it began when the
-                  operator connected to the source. */}
-              {` · ${details.sourceOrigin === 'pull'
-                ? t('importExport.migration.detail.started', { defaultValue: 'Started {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })
-                : t('importExport.migration.detail.uploaded', { defaultValue: 'Uploaded {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })}`}
-            </CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {/*
-            A pull precedes the package the stepper describes: while the job is
-            connecting, waiting for the operator or copying there is nothing to
-            inspect, configure or run. The same section stays visible after a
-            failure, because the cause and Try again are what the operator came
-            for, and it reappears below a converted job as the record of what
-            was copied.
-          */}
-          {isPullStage && <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />}
-          {isPullStage ? null : details.state === 'rejected' ? (
-            <RejectionPanel details={details} />
-          ) : details.tenantImport ? (
-            <TenantImportPanel details={details} onStateChanged={handleStateChanged} />
-          ) : details.state === 'failed' && details.failureCode ? (
-            // A preparation failure is not a run that went wrong: there is no
-            // staged data to configure or report on, only a reason.
-            <PreparationFailurePanel details={details} />
-          ) : (
-            <>
-              <MigrationStepper
-                activeStep={activeStep}
-                availableSteps={availableSteps}
-                onSelectStep={(step) => setStepOverride(step)}
-              />
+    >
+      <div className="space-y-block">
+        {loadError && (
+          <Alert variant="destructive">
+            <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
+          </Alert>
+        )}
+        <Card>
+          <CardContent className="space-y-6 pt-card-y">
+            {/*
+              A pull precedes the package the stepper describes: while the job is
+              connecting, waiting for the operator or copying there is nothing to
+              inspect, configure or run. The same section stays visible after a
+              failure, because the cause and Try again are what the operator came
+              for, and it reappears below a converted job as the record of what
+              was copied.
+            */}
+            {isPullStage && <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />}
+            {isPullStage ? null : details.state === 'rejected' ? (
+              <RejectionPanel details={details} />
+            ) : details.tenantImport ? (
+              <TenantImportPanel details={details} onStateChanged={handleStateChanged} />
+            ) : details.state === 'failed' && details.failureCode ? (
+              // A preparation failure is not a run that went wrong: there is no
+              // staged data to configure or report on, only a reason.
+              <PreparationFailurePanel details={details} />
+            ) : (
+              <>
+                <MigrationStepper
+                  activeStep={activeStep}
+                  availableSteps={availableSteps}
+                  onSelectStep={(step) => setStepOverride(step)}
+                />
 
-              {details.error && details.state !== 'failed' && (
-                <Alert variant="destructive">
-                  <AlertDescription>{translateMigrationMessage(details.error, t)}</AlertDescription>
-                </Alert>
-              )}
+                {details.error && details.state !== 'failed' && (
+                  <Alert variant="destructive">
+                    <AlertDescription>{translateMigrationMessage(details.error, t)}</AlertDescription>
+                  </Alert>
+                )}
 
-              <ConversionNotes details={details} />
+                <ConversionNotes details={details} />
 
-              {activeStep === 'inspect' && <InspectPanel details={details} />}
-              {activeStep === 'configure' && (
-                <MigrationConfigurePanel details={details} onSaved={handleConfigurationSaved} />
-              )}
-              {activeStep === 'preflight' && (
-                <MigrationPreflightPanel details={details} onStateChanged={handlePreflightChanged} />
-              )}
-              {activeStep === 'run' && (
-                <MigrationRunPanel details={details} onStateChanged={handleStateChanged} />
-              )}
-              {activeStep === 'results' && <MigrationResultsPanel details={details} />}
-            </>
-          )}
-          {showPullRecord && (
-            <div className="border-t border-border pt-6">
-              <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+                {activeStep === 'inspect' && <InspectPanel details={details} />}
+                {activeStep === 'configure' && (
+                  <MigrationConfigurePanel details={details} onSaved={handleConfigurationSaved} />
+                )}
+                {activeStep === 'preflight' && (
+                  <MigrationPreflightPanel details={details} onStateChanged={handlePreflightChanged} />
+                )}
+                {activeStep === 'run' && (
+                  <MigrationRunPanel details={details} onStateChanged={handleStateChanged} />
+                )}
+                {activeStep === 'results' && <MigrationResultsPanel details={details} />}
+              </>
+            )}
+            {showPullRecord && (
+              <div className="border-t border-border pt-6">
+                <MigrationPullPanel details={details} onStateChanged={handleStateChanged} />
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </SettingsPageFrame>
   );
 };
 

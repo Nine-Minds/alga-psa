@@ -6,8 +6,9 @@ import {
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import { AlgaPayConfigurationError } from '@alga-psa/shared/lib/algapay';
 import { resolveCreditDrawdownPolicy } from '@shared/billingClients/billingSettings';
+import { getInvoiceAdjustmentLineLimits } from '../../lib/invoiceAdjustmentAllocation';
 import {
-  AdjustmentQuoteError, calculateAdjustmentQuote, minor, quoteError, requireEvidence, sumMinor,
+  AdjustmentQuoteError, calculateAdjustmentQuote, calculateSettlementCapacity, minor, quoteError, requireEvidence, sumMinor,
   type AdjustmentQuoteRequest, type AdjustmentQuoteResult, type AdjustmentQuoteSourceIds,
   type AdjustmentQuoteState, type SettlementCommitment, type SettlementSource,
 } from './adjustmentQuoteCalculation';
@@ -1136,6 +1137,20 @@ async function loadQuoteStates(
       method: method === 'card' || method === 'ach_debit' ? method : null,
     };
   });
+}
+
+/** Read capacity after locking the settlement. Legacy refunds leave the original sale lines intact. */
+export async function readAlgaPayLegacyRefundCapacity(
+  trx: Knex.Transaction, tenant: string, ids: AdjustmentQuoteSourceIds,
+) {
+  const [{ state }] = await loadQuoteStates(trx, tenant, ids.invoiceId, ids);
+  const capacity = calculateSettlementCapacity(state, 'refund');
+  const limits = getInvoiceAdjustmentLineLimits(state.lines, state.priorCorrections, state.source.currency);
+  requireEvidence(limits.kind === 'limits', 'Reconcile the remaining original invoice lines.');
+  return {
+    source: state.source,
+    remaining: Math.min(capacity.maximumGross, sumMinor(limits.lines.map(line => line.gross))),
+  };
 }
 
 /** Read verified settlement evidence without choosing a trial amount. Caller checks invoice access. */

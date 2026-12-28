@@ -38,6 +38,8 @@ import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuth
 import { attachCommentTimeEntries } from '../../lib/commentTimeEntryLinks';
 import { projectCommentsForPrincipal, type CommentThreadVisibility } from '../../lib/commentVisibility';
 import { ticketActionErrorFrom, type TicketActionError } from '../ticketActionErrors';
+import { assertMentionsReadable, isConversationUuid } from '@alga-psa/conversations/server';
+import { resolveNamedCommentMutationTarget } from '../../lib/conversations/namedCommentMutationTarget';
 import { scheduleJobAt as scheduleBackgroundJobAt, cancelScheduledJob } from '@alga-psa/core';
 
 const SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
@@ -758,13 +760,6 @@ async function assertMayManageScheduledComment(
 }
 
 export const updateComment = withAuth(async (user, { tenant }, id: string, requested: Partial<IComment>) => {
-  console.log(`[updateComment] Starting update for comment ID: ${id}`, {
-    commentData: {
-      ...requested,
-      note: requested.note ? `${requested.note.substring(0, 50)}...` : undefined
-    }
-  });
-
   const { knex: db } = await createTenantKnex();
   const commentTenant = tenant;
   if (!commentTenant) {
@@ -772,8 +767,9 @@ export const updateComment = withAuth(async (user, { tenant }, id: string, reque
   }
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-      // Fetch existing comment to verify it exists
-      const existingComment = await Comment.get(trx, commentTenant, id);
+      const nativeComment = isConversationUuid(id) ? await Comment.get(trx, commentTenant, id) : undefined;
+      const namedTarget = nativeComment ? undefined : await resolveNamedCommentMutationTarget(trx, commentTenant, user, id);
+      const existingComment = nativeComment ?? namedTarget?.comment;
       if (!existingComment) {
         console.error(`[updateComment] Comment with ID ${id} not found`);
         throw new Error(`Comment with id ${id} not found`);
@@ -781,7 +777,67 @@ export const updateComment = withAuth(async (user, { tenant }, id: string, reque
       if (existingComment.is_system_generated) {
         throw new Error('This comment is system-generated and cannot be edited.');
       }
-      console.log(`[updateComment] Found existing comment:`, existingComment);
+      await assertMayChangeComment(trx, user, existingComment, commentTenant, 'update');
+      if (namedTarget) {
+        // Named messages only carry editable text. Native flags and attachment reconciliation
+        // are part of the main-stream write path.
+        if (requested.is_internal === false) throw new Error('Named messages must remain internal');
+        if (requested.note === undefined) return;
+        if (typeof requested.note !== 'string' || !requested.note.trim() ||
+            requested.note.includes('\0') || /\p{Surrogate}/u.test(requested.note)) {
+          throw new Error('Invalid conversation message');
+        }
+        await assertMentionsReadable(trx, namedTarget.conversation, requested.note);
+      }
+
+      // Only the text and its two flags are editable; authorship, timestamps,
+      // publication and deletion are history and have their own commands.
+      const comment: Partial<IComment> = {};
+      if (requested.note !== undefined) comment.note = requested.note;
+      // Portal contacts may only revise the note body; ignore all other
+      // caller-controlled fields just as the portal action does.
+      if (nativeComment && isMspPrincipalUserType(user.user_type)) {
+        if (requested.is_resolution !== undefined) comment.is_resolution = requested.is_resolution;
+        // MSP edits may change visibility only when the thread audience permits it.
+        if (requested.is_internal !== undefined) {
+          if (requested.is_internal !== Boolean(existingComment.is_internal)) {
+            // A native text edit can never relabel a labelled thread, nor publish a legacy note in
+            // a co-managed workspace. Only a real visibility change pays for the lookup.
+            const editedThread = await tenantDb(trx, commentTenant).table('comment_threads')
+              .where({ thread_id: existingComment.thread_id }).first('collaboration_audience');
+            await assertNativeEditKeepsAudience(trx, commentTenant, editedThread, { isInternal: requested.is_internal });
+          }
+          comment.is_internal = requested.is_internal;
+        }
+      }
+
+      // Convert BlockNote JSON to Markdown if note is being updated
+      if (comment.note !== undefined) {
+        console.log(`[updateComment] Converting note to markdown for comment update`);
+
+        try {
+          comment.markdown_content = await convertBlockNoteToMarkdown(comment.note);
+
+          if (!comment.markdown_content || comment.markdown_content.trim() === '') {
+            console.warn(`[updateComment] Markdown conversion returned empty result, using fallback`);
+            comment.markdown_content = "[Fallback markdown content]";
+          }
+
+          console.log(`[updateComment] Markdown conversion successful:`, {
+            length: comment.markdown_content.length
+          });
+        } catch (conversionError) {
+          console.error(`[updateComment] Error during markdown conversion:`, conversionError);
+          comment.markdown_content = "[Error during content conversion]";
+        }
+      }
+
+      if (!nativeComment) {
+        await tenantScopedTable(trx, 'comments', commentTenant)
+          .where({ comment_id: id })
+          .update({ ...comment, updated_at: new Date().toISOString() });
+        return;
+      }
 
       // Store old comment data for event publishing
       const oldCommentData = {
@@ -797,65 +853,22 @@ export const updateComment = withAuth(async (user, { tenant }, id: string, reque
         .first();
       const oldAuthorName = oldAuthor ? `${oldAuthor.first_name} ${oldAuthor.last_name}` : 'Unknown User';
 
-      await assertMayChangeComment(trx, user, existingComment, commentTenant, 'update');
-      // Only the text and its two flags are editable; authorship, timestamps,
-      // publication and deletion are history and have their own commands.
-      const comment: Partial<IComment> = {};
-      if (requested.note !== undefined) comment.note = requested.note;
-      // Portal contacts may only revise the note body; ignore all other
-      // caller-controlled fields just as the portal action does.
-      if (isMspPrincipalUserType(user.user_type)) {
-        if (requested.is_resolution !== undefined) comment.is_resolution = requested.is_resolution;
-        // MSP edits may change visibility only when the thread audience permits it.
-        if (requested.is_internal !== undefined) {
-          if (requested.is_internal !== Boolean(existingComment.is_internal)) {
-            // A native text edit can never relabel a labelled thread, nor publish a legacy note in
-            // a co-managed workspace. Only a real visibility change pays for the lookup.
-            const editedThread = await tenantDb(trx, commentTenant).table('comment_threads')
-              .where({ thread_id: existingComment.thread_id }).first('collaboration_audience');
-            await assertNativeEditKeepsAudience(trx, commentTenant, editedThread, { isInternal: requested.is_internal });
-          }
-          comment.is_internal = requested.is_internal;
-        }
-      }
+      // Create a copy of the comment object to ensure markdown_content is included
+      const commentToUpdate = {
+        ...comment,
+        markdown_content: comment.note !== undefined ?
+          (comment.markdown_content || "[No markdown content]") :
+          comment.markdown_content
+      };
 
-    // Convert BlockNote JSON to Markdown if note is being updated
-    if (comment.note !== undefined) {
-      console.log(`[updateComment] Converting note to markdown for comment update`);
-
-      try {
-        comment.markdown_content = await convertBlockNoteToMarkdown(comment.note);
-
-        if (!comment.markdown_content || comment.markdown_content.trim() === '') {
-          console.warn(`[updateComment] Markdown conversion returned empty result, using fallback`);
-          comment.markdown_content = "[Fallback markdown content]";
-        }
-
-        console.log(`[updateComment] Markdown conversion successful:`, {
-          length: comment.markdown_content.length
-        });
-      } catch (conversionError) {
-        console.error(`[updateComment] Error during markdown conversion:`, conversionError);
-        comment.markdown_content = "[Error during content conversion]";
-      }
-    }
-
-    // Create a copy of the comment object to ensure markdown_content is included
-    const commentToUpdate = {
-      ...comment,
-      markdown_content: comment.note !== undefined ?
-        (comment.markdown_content || "[No markdown content]") :
-        comment.markdown_content
-    };
-
-    console.log(`[updateComment] Proceeding with update`, {
-      finalUpdateData: {
-        ...commentToUpdate,
-        note: commentToUpdate.note ? `${commentToUpdate.note.substring(0, 50)}...` : undefined
-      },
-      hasMarkdownContent: commentToUpdate.markdown_content !== undefined,
-      markdownContentLength: commentToUpdate.markdown_content ? commentToUpdate.markdown_content.length : 0
-    });
+      console.log(`[updateComment] Proceeding with update`, {
+        finalUpdateData: {
+          ...commentToUpdate,
+          note: commentToUpdate.note ? `${commentToUpdate.note.substring(0, 50)}...` : undefined
+        },
+        hasMarkdownContent: commentToUpdate.markdown_content !== undefined,
+        markdownContentLength: commentToUpdate.markdown_content ? commentToUpdate.markdown_content.length : 0
+      });
 
       // Use the Comment model to update the comment
       const updatedComment = await Comment.update(trx, commentTenant, id, commentToUpdate, user.user_id);
@@ -970,22 +983,29 @@ export const deleteComment = withAuth(async (user, _ctx, id: string) => {
         throw new Error('Tenant is required to delete comment');
       }
 
-      const existingComment = await Comment.get(trx, tenant, id);
-      if (existingComment?.is_system_generated) {
+      const nativeComment = isConversationUuid(id) ? await Comment.get(trx, tenant, id) : undefined;
+      const existingComment = nativeComment ?? (await resolveNamedCommentMutationTarget(trx, tenant, user, id))?.comment;
+      if (!existingComment) throw new Error(`Comment with id ${id} not found`);
+      if (existingComment.is_system_generated) {
         throw new Error('This comment is system-generated and cannot be deleted.');
       }
-      if (existingComment) await assertMayChangeComment(trx, user, existingComment, tenant, 'delete');
+      await assertMayChangeComment(trx, user, existingComment, tenant, 'delete');
 
       // Delete comment reactions before comment (CitusDB doesn't support ON DELETE CASCADE)
       await tenantScopedTable(trx, 'comment_reactions', tenant)
         .where({ comment_id: id })
         .delete();
 
+      if (!nativeComment) {
+        await Comment.deleteRecord(trx, tenant, existingComment, { withdrawNativeAttachments: false });
+        return null;
+      }
+
       await tenantScopedTable(trx, 'email_reply_tokens', tenant)
         .where({ comment_id: id })
         .update({ comment_id: null });
 
-      if (existingComment) await Comment.deleteRecord(trx, tenant, existingComment);
+      await Comment.deleteRecord(trx, tenant, existingComment);
 
       if (existingComment?.ticket_id) {
         await publishTicketUpdate({

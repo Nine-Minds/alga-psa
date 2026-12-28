@@ -39,6 +39,9 @@ import { TicketCredentialsSection } from "./TicketCredentialsSection";
 import { TicketExternalLinksSection } from "./TicketExternalLinksSection";
 import TicketEmailNotifications from "./TicketEmailNotifications";
 import TicketConversation from "./TicketConversation";
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { useOpenEmailConversationWarning } from './useOpenEmailConversationWarning';
+import { TicketConversationNavigator } from './TicketConversationNavigator';
 import type { CommentEmailRecipientsPayload } from "./CommentEmailRecipientsControl";
 import type { ComposerAudience, NativeComposerAudience } from "./CommentAudienceControl";
 import { TicketActivityTimeline } from "./TicketActivityTimeline";
@@ -592,6 +595,14 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     }>({ isOpen: false, statusId: null, suppression: defaultNotificationSuppression() });
     const [isSubmittingResolutionClosePrompt, setIsSubmittingResolutionClosePrompt] = useState(false);
 
+    const { warnOnDirectClose, warning: openEmailWarning } = useOpenEmailConversationWarning({
+        id,
+        ticketId: ticket.ticket_id,
+        countOpenEmailConversations: dataSource.screen.readOnly
+            ? undefined
+            : dataSource.namedConversations?.countOpenTicketEmailConversations,
+        showingCloseDialog: isResolutionCloseDialogOpen || resolutionClosePrompt.isOpen || closeBlockedDialog.isOpen,
+    });
     // Bundle status propagation confirmation. The preview is fetched first; when
     // it crosses the open/closed boundary with affected children we suspend the
     // caller on a promise until the operator chooses propagate / master-only /
@@ -835,6 +846,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         () => statusOptions.some((option) => option.value === ticket.status_id && option.is_closed),
         [statusOptions, ticket.status_id],
     );
+    const warnForClosingStatus = useCallback((statusId: string) => {
+        const current = statusOptions.find((status) => status.value === ticket.status_id);
+        const alreadyClosed = current?.is_closed ?? Boolean(ticket.is_closed || ticket.closed_at);
+        if (!alreadyClosed && statusOptions.some((status) => status.value === statusId && status.is_closed)) {
+            warnOnDirectClose();
+        }
+    }, [statusOptions, ticket.status_id, ticket.is_closed, ticket.closed_at, warnOnDirectClose]);
 
     /**
      * One transaction writes the resolution and the close, so the TICKET_CLOSED event can name the
@@ -1230,6 +1248,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 return t('fields.client', 'Client').toLowerCase();
             case 'contact_name_id':
                 return t('properties.contact', 'Contact').toLowerCase();
+            case 'contact_group_id':
+                return t('fields.contactGroup', 'Contact group').toLowerCase();
             case 'location_id':
                 return t('properties.location', 'Location').toLowerCase();
             case 'response_state':
@@ -2071,6 +2091,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             if (!propagationDecision.proceed) {
                 return;
             }
+            warnForClosingStatus(normalizedValue);
         }
 
         // Store the previous value before updating
@@ -2441,6 +2462,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 if (!propagationDecision.proceed) {
                     return false;
                 }
+                warnForClosingStatus(closeStatusId!);
             }
 
             const statusAfterPosting: TicketCommentStatusAfterPosting | undefined = closeWithComment
@@ -3054,8 +3076,8 @@ const handleClose = () => {
         setTags(updatedTags);
     };
 
-    // Changing the contact is a ticket update that notifies the contact, assignee
-    // and watchers, so it asks the same notification question status changes do.
+    // Changing the contact is a ticket update that notifies the contact, contact group,
+    // assignee and watchers, so it asks the same notification question status changes do.
     const [contactChangePrompt, setContactChangePrompt] = useState<{
         isOpen: boolean;
         contactId: string | null;
@@ -3238,6 +3260,7 @@ const handleClose = () => {
                     return false;
                 }
                 propagateToChildren = propagationDecision.propagateToChildren;
+                warnForClosingStatus(targetStatusId);
             }
             const batchOptions = propagateToChildren === undefined
                 ? options
@@ -3278,6 +3301,7 @@ const handleClose = () => {
             // fields in one mirror-action call so the flags reach the event.
             if (options?.suppressContactNotifications && ticketEntries.length > 0) {
                 const ticketChanges = Object.fromEntries(ticketEntries) as Partial<ITicket>;
+                if (targetStatusId) warnForClosingStatus(targetStatusId);
                 const result = await runWithPendingLiveFields(
                     ticketEntries.map(([field]) => field),
                     () => updateTicket(ticket.ticket_id || '', ticketChanges, options)
@@ -3326,6 +3350,7 @@ const handleClose = () => {
         refreshTicketSnapshot,
         runWithPendingLiveFields,
         ticket.ticket_id,
+        warnForClosingStatus,
     ]);
 
     // Shared by the composer's resolution toggle and the edit-to-resolution
@@ -3495,7 +3520,7 @@ const handleClose = () => {
 
     const handleClientChange = async (newClientId: string) => {
         try {
-            await runWithPendingLiveFields(['client_id', 'contact_name_id', 'location_id'], async () => {
+            await runWithPendingLiveFields(['client_id', 'contact_name_id', 'location_id', 'contact_group_id'], async () => {
                 const result = await updateTicket(ticket.ticket_id!, {
                     client_id: newClientId,
                     contact_name_id: null, // Reset contact when client changes
@@ -3522,7 +3547,7 @@ const handleClose = () => {
             setLocations(locationData || []);
             setContactInfo(null); // Reset contact info
             // LEVERAGE: friction ticket-save-echo — the update action returns 'success', not the row it wrote, so fields the server settled must be re-read
-            await refreshTicketSnapshot(['client_id', 'contact_name_id', 'location_id']);
+            await refreshTicketSnapshot(['client_id', 'contact_name_id', 'location_id', 'contact_group_id']);
 
             setIsChangeClientDialogOpen(false);
             toast.success(t('messages.clientUpdated'));
@@ -3556,6 +3581,33 @@ const handleClose = () => {
             toast.success(t('messages.locationUpdated'));
         } catch (error) {
             handleTicketActionError(error, t('messages.updateLocationFailed'));
+        }
+    };
+
+    const handleContactGroupChange = async (newContactGroupId: string | null) => {
+        try {
+            await runWithPendingLiveFields(['contact_group_id'], async () => {
+                const result = await updateTicket(ticket.ticket_id!, {
+                    contact_group_id: newContactGroupId
+                });
+                if (isReturnedActionError(result)) {
+                    throw result;
+                }
+                return result;
+            });
+
+            setTicket(prevTicket => ({
+                ...prevTicket,
+                contact_group_id: newContactGroupId,
+                contact_group_name: null,
+                updated_at: new Date().toISOString()
+            }));
+            setUpdatedByUser(localActor);
+            onSaved?.();
+
+            toast.success(t('messages.contactGroupUpdated', 'Contact group updated'));
+        } catch (error) {
+            handleTicketActionError(error, t('messages.updateContactGroupFailed', 'Failed to update the contact group'));
         }
     };
 
@@ -4540,6 +4592,7 @@ const handleClose = () => {
 
                 <TicketResolutionDialog
                     id={`${id}-resolution-close`}
+                    warning={!closeBlockedDialog.isOpen ? openEmailWarning : null}
                     isOpen={isResolutionCloseDialogOpen}
                     ticketId={ticket.ticket_id!}
                     currentUserId={userId}
@@ -4572,6 +4625,11 @@ const handleClose = () => {
                     title={t('info.closeTicketNowTitle', 'Close the ticket now?')}
                 >
                     <DialogContent>
+                        {openEmailWarning && !closeBlockedDialog.isOpen && !isResolutionCloseDialogOpen && (
+                            <Alert id={`${id}-open-email-warning`} variant="warning">
+                                <AlertDescription>{openEmailWarning}</AlertDescription>
+                            </Alert>
+                        )}
                         <p className="mb-4 text-sm text-[rgb(var(--color-text-600))]">
                             {t(
                                 'info.closeTicketNowPrompt',
@@ -4639,10 +4697,15 @@ const handleClose = () => {
                 >
                     <DialogContent>
                         <p className="mb-4 text-sm text-[rgb(var(--color-text-600))]">
-                            {t(
-                                'info.changeContactPrompt',
-                                'The contact, assignee and watchers are told about this update unless you turn their notifications off.',
-                            )}
+                            {ticket.contact_group_id
+                                ? t(
+                                    'info.changeContactPromptWithGroup',
+                                    'The contact, contact group, assignee and watchers are told about this update unless you turn their notifications off.',
+                                )
+                                : t(
+                                    'info.changeContactPrompt',
+                                    'The contact, assignee and watchers are told about this update unless you turn their notifications off.',
+                                )}
                         </p>
                         <TicketNotificationSuppressionControl
                             idPrefix={`${id}-contact-change-prompt-notification-suppression`}
@@ -4703,6 +4766,11 @@ const handleClose = () => {
                     title={t('info.cannotCloseYet', "This ticket can't be closed yet")}
                 >
                     <DialogContent>
+                        {openEmailWarning && (
+                            <Alert id={`${id}-open-email-warning`} variant="warning">
+                                <AlertDescription>{openEmailWarning}</AlertDescription>
+                            </Alert>
+                        )}
                         <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">
                             {t('info.closeRulesIntro', "The board's close rules require the following before this ticket can be closed:")}
                         </p>
@@ -5032,6 +5100,7 @@ const handleClose = () => {
                     onChangeContact={handleContactChange}
                     onChangeClient={handleClientChange}
                     onChangeLocation={handleLocationChange}
+                    onChangeContactGroup={capabilities.contactGroups ? handleContactGroupChange : undefined}
                     onChangeBillingProfile={capabilities.billing ? handleBillingProfileChange : undefined}
                     checklistItems={checklistItems ?? []}
                     onChecklistItemsChanged={setChecklistItems}
@@ -5150,6 +5219,7 @@ const handleClose = () => {
                         </Suspense>
                         <Suspense fallback={<div id="ticket-conversation-skeleton" className="animate-pulse skeleton-fill h-96 rounded-lg mb-6"></div>}>
                             <div className="mb-6">
+                                <TicketConversationNavigator id={`${id}-conversation-navigator`} ticketId={ticket.ticket_id ?? ''} readOnly={dataSource.screen.readOnly}>
                                 <TicketConversation
                                     id={`${id}-conversation`}
                                     ticket={ticket}
@@ -5196,6 +5266,7 @@ const handleClose = () => {
                                     externalLinksByCommentId={externalLinksByCommentId}
                                     allowEmailRecipients
                                 />
+                                </TicketConversationNavigator>
                             </div>
                         </Suspense>
                         
@@ -5285,6 +5356,7 @@ const handleClose = () => {
                                 onChangeContact={handleContactChange}
                                 onChangeClient={handleClientChange}
                                 onChangeLocation={handleLocationChange}
+                                onChangeContactGroup={capabilities.contactGroups ? handleContactGroupChange : undefined}
                                 onChangeBillingProfile={capabilities.billing ? handleBillingProfileChange : undefined}
                                 onClientFilterStateChange={setClientFilterState}
                                 onClientTypeFilterChange={setClientTypeFilter}

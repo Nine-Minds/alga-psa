@@ -13,6 +13,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { ColumnDefinition } from '@alga-psa/types';
 import { IUser } from '@alga-psa/types';
 import { IBoardEscalationConfig, SlaNotificationChannel } from '../types';
@@ -166,6 +167,7 @@ export const EscalationManagerSettings: React.FC = () => {
     {
       title: t('escalationManager.columns.board', { defaultValue: 'Board' }),
       dataIndex: 'board_name',
+      minWidth: '150px',
       render: (value: string) => (
         <span className="font-medium text-gray-800">{value}</span>
       ),
@@ -173,6 +175,7 @@ export const EscalationManagerSettings: React.FC = () => {
     {
       title: t('escalationManager.columns.levelManager', { defaultValue: 'Level {{level}} manager', level: 1 }),
       dataIndex: 'level_1',
+      minWidth: '205px',
       render: (_, record) => (
         <UserPicker
           id={`escalation-l1-${record.board_id}`}
@@ -189,6 +192,7 @@ export const EscalationManagerSettings: React.FC = () => {
     {
       title: t('escalationManager.columns.levelManager', { defaultValue: 'Level {{level}} manager', level: 2 }),
       dataIndex: 'level_2',
+      minWidth: '205px',
       render: (_, record) => (
         <UserPicker
           id={`escalation-l2-${record.board_id}`}
@@ -205,6 +209,7 @@ export const EscalationManagerSettings: React.FC = () => {
     {
       title: t('escalationManager.columns.levelManager', { defaultValue: 'Level {{level}} manager', level: 3 }),
       dataIndex: 'level_3',
+      minWidth: '205px',
       render: (_, record) => (
         <UserPicker
           id={`escalation-l3-${record.board_id}`}
@@ -229,16 +234,23 @@ export const EscalationManagerSettings: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-medium text-gray-900">{t('escalationManager.title', { defaultValue: 'Escalation managers' })}</h3>
-        <p className="text-sm text-gray-600 mt-1">
-          {t('escalationManager.description', {
-            defaultValue: 'Configure escalation managers for each board. When a ticket reaches an escalation threshold, the assigned manager will be added to the ticket and notified via in-app notification and email.',
-          })}
-        </p>
-      </div>
-
+    <SettingsSection
+      title={t('escalationManager.title', { defaultValue: 'Escalation managers' })}
+      description={t('escalationManager.description', {
+        defaultValue: 'Configure escalation managers for each board. When a ticket reaches an escalation threshold, the assigned manager will be added to the ticket and notified via in-app notification and email.',
+      })}
+      actions={(
+        <Button
+          id="refresh-escalation-configs"
+          variant="outline"
+          onClick={fetchData}
+          disabled={loading || saving}
+        >
+          <RefreshCw className="h-4 w-4 mr-2" />
+          {t('escalationManager.refresh', { defaultValue: 'Refresh' })}
+        </Button>
+      )}
+    >
       <Alert>
         <Info className="h-4 w-4" />
         <AlertDescription>
@@ -272,32 +284,21 @@ export const EscalationManagerSettings: React.FC = () => {
         />
       )}
 
-      <div className="flex justify-between items-center pt-4 border-t">
-        <Button
-          id="refresh-escalation-configs"
-          variant="outline"
-          onClick={fetchData}
-          disabled={loading || saving}
-        >
-          <RefreshCw className="h-4 w-4 mr-2" />
-          {t('escalationManager.refresh', { defaultValue: 'Refresh' })}
-        </Button>
-        <div className="flex items-center gap-4">
-          {pendingChanges.size > 0 && (
-            <span className="text-sm text-amber-600">
-              {t('escalationManager.unsavedChanges', { defaultValue: '{{count}} unsaved changes', count: pendingChanges.size })}
-            </span>
-          )}
-          <FormActions
-            id="escalation-configs"
-            saveId="save-escalation-configs"
-            mode="edit"
-            isSaving={saving}
-            saveDisabled={pendingChanges.size === 0}
-            onSave={handleSaveChanges}
-          />
-        </div>
-      </div>
-    </div>
+      <SettingsRow className="items-center">
+        <FormActions
+          id="escalation-configs"
+          saveId="save-escalation-configs"
+          mode="edit"
+          isSaving={saving}
+          saveDisabled={pendingChanges.size === 0}
+          onSave={handleSaveChanges}
+        />
+        {pendingChanges.size > 0 && (
+          <span className="text-sm text-amber-600">
+            {t('escalationManager.unsavedChanges', { defaultValue: '{{count}} unsaved changes', count: pendingChanges.size })}
+          </span>
+        )}
+      </SettingsRow>
+    </SettingsSection>
   );
 };

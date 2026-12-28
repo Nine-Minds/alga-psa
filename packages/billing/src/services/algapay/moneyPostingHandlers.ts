@@ -37,7 +37,12 @@ import {
   runExternalPaymentPostCommitEffects,
   type ExternalPaymentPostCommitEffects,
 } from '../accountingSync/recordExternalPayment';
-import { normalizeCoordinationState, parseMinorAmount } from './delegationMutationGuard';
+import {
+  ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
+  buildAlgaPayReadStatusIdempotencyKey,
+  normalizeCoordinationState,
+  parseMinorAmount,
+} from './delegationMutationGuard';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayEventHandlerContext,
@@ -94,6 +99,7 @@ interface TargetInvoiceRow {
 }
 
 interface MoneyExecutionContext {
+  collectionEnabled?: boolean;
   tenant: string;
   connectionId: string;
   tx: AlgaPaySyncTx;
@@ -1594,6 +1600,7 @@ async function applyReversalCorrection(
   // mutating or deleting any prior AR row.
   const reversal = await reverseExternalPayment(ctx.trx, ctx.tenant, {
     invoiceId: invoice.invoice_id,
+    collectionEnabled: ctx.collectionEnabled,
     amount: input.amount,
     provider: ALGAPAY_PROVIDER,
     referenceNumber: `${input.referencePrefix}:${input.transactionId}`,
@@ -1760,17 +1767,28 @@ async function applyReversalCorrection(
 
   await ctx.tx.updateDelegationReconciliation(ctx.tenant, ctx.connectionId, delegation.delegation_id, {
     state: balanceAfter <= 0 ? 'paid' : totalPaidAfter > 0 ? 'partially_paid' : 'open',
-    effective_amount_minor: Math.max(0, balanceAfter),
+    hosted_url: null,
+    pending_amount_minor: Math.max(0, balanceAfter),
     coordination_state: {
       ...prevCoord,
       pending_payment: null,
       reconciliation_required: needsRecon,
-      pending_action: needsRecon ? 'reconciliation_required' : prevCoord.pending_action ?? null,
+      pending_action: needsRecon ? 'reconciliation_required' :
+        (prevCoord.pending_action ?? 'amend_pending'),
       blocked_reason: isOverReversal ? 'reversal_mismatch' : prevCoord.blocked_reason ?? null,
-      remote_amount_paid_minor: Math.max(0, totalPaidAfter),
-      remote_amount_remaining_minor: Math.max(0, balanceAfter),
       last_reconciled_at: nowIso,
     },
+  });
+
+  // A posted refund or return proves local money movement. Refresh the request
+  // independently before treating its amount, revision or link as current.
+  await ctx.tx.insertCommand(ctx.tenant, {
+    connectionId: ctx.connectionId,
+    delegationId: delegation.delegation_id,
+    operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
+    idempotencyKey: buildAlgaPayReadStatusIdempotencyKey(delegation.delegation_id, input.transactionId),
+    payload: { version: 1, invoice_id: invoice.invoice_id },
+    nextAttemptAt: now,
   });
 
   // Schedule single-emission post-commit workflow event.
@@ -2512,6 +2530,7 @@ function buildEventExecutionContext(ctx: AlgaPayEventHandlerContext): MoneyExecu
     tx: ctx.tx,
     trx: ctx.tx.knexTx,
     rootKnex: ctx.rootKnex,
+    collectionEnabled: ctx.collectionEnabled,
     clock: ctx.clock,
     externalReferenceResolver: ctx.externalReferenceResolver,
     onAfterCommit: ctx.onAfterCommit ?? (() => undefined),
@@ -2700,6 +2719,7 @@ export async function reconcileMoneyFromSnapshot(
     tx: ctx.tx,
     trx: ctx.tx.knexTx,
     rootKnex: ctx.rootKnex,
+    collectionEnabled: ctx.collectionEnabled,
     clock: ctx.clock,
     externalReferenceResolver: ctx.externalReferenceResolver,
     onAfterCommit: ctx.onAfterCommit ?? (() => undefined),

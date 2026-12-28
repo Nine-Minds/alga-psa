@@ -50,6 +50,8 @@ import {
 import { hasAlgaPayPendingPayment } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { resolveInvoiceDeliveryPlan } from '@alga-psa/billing/services/algapay/invoiceDeliveryService';
 import { BillingEngine } from '@alga-psa/billing/services';
+import { isAlgaPayFlagEnabled } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
+import { isAlgaPaySettlementEligibleInvoice } from '@alga-psa/billing/services/algapay/publishPolicy';
 import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
 import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSourceActions';
 import { assertInvoiceNotExported, findInvoiceExportInProgress } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
@@ -64,8 +66,8 @@ import { hasConnectedQboRealm } from '@alga-psa/billing/services/accountingSync/
 import { enqueueInvoiceVoid } from '@alga-psa/billing/services/accountingSync/syncProducers';
 import { signalAutopayInvoiceSettled } from '@alga-psa/billing/services/autopayBridge';
 import type { InvoiceViewModel, TaxSource } from '@alga-psa/types';
+import { settlePrepaidReplenishmentInvoice } from '@alga-psa/billing/services/prepaidReplenishmentSettlement';
 import {
-  settlePrepaidReplenishmentInvoice,
   deleteInvoiceWithKnex,
   finalizeInvoiceWithKnex,
 } from '@alga-psa/billing/actions/invoiceModification';
@@ -1989,6 +1991,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         const updatedInvoice = await tenantDb(trx, context.tenant).table('invoices')
           .where({ invoice_id: data.invoice_id })
           .select('credit_applied', 'total_amount', 'status')
+          .forUpdate()
           .first();
 
         const newCreditApplied = Number(updatedInvoice?.credit_applied || 0);
@@ -1998,16 +2001,8 @@ export class InvoiceService extends BaseService<IInvoice> {
           .where({ invoice_id: data.invoice_id })
           .sum('amount as total_paid');
         const totalPayments = Number((payments as Array<{ total_paid: string }>)[0]?.total_paid || 0);
-
-        // Same derivation as applyCreditToInvoiceInternal wrote under the
-        // invoice lock: credit and net payments are separate inputs, and credit
-        // alone never makes an invoice paid. (alga-2026-0003329)
-        const newStatus = deriveInvoiceStatus({
-          totalAmount: Number(updatedInvoice?.total_amount ?? invoice.total_amount),
-          creditApplied: newCreditApplied,
-          totalPaid: totalPayments,
-          currentStatus: updatedInvoice?.status ?? invoice.status,
-        });
+        // Credit application already writes the gated status under the invoice lock.
+        const newStatus = updatedInvoice?.status ?? invoice.status;
         const remainingBalance = computeBalanceDue({
           totalAmount: Number(updatedInvoice?.total_amount ?? invoice.total_amount),
           creditApplied: newCreditApplied,
@@ -2020,9 +2015,8 @@ export class InvoiceService extends BaseService<IInvoice> {
         await tenantDb(trx, context.tenant).table('invoices')
           .where({ invoice_id: data.invoice_id })
           .update(await this.filterAuditFields(trx, {
-            status: newStatus,
             updated_by: context.userId,
-            updated_at: new Date()
+            updated_at: new Date(),
           }, 'invoices'));
 
         if (newStatus === 'paid') {
@@ -2113,6 +2107,7 @@ export class InvoiceService extends BaseService<IInvoice> {
     await this.validatePermissions(context, 'invoice', 'payment');
 
     const { knex } = await this.getKnex();
+    const algaPayEnabled = await isAlgaPayFlagEnabled({ tenantId: context.tenant }).catch(() => false);
     const deferredEvents: DeferredEvent[] = [];
 
     await withTransaction(knex, async (trx) => {
@@ -2212,6 +2207,8 @@ export class InvoiceService extends BaseService<IInvoice> {
         creditApplied: Number(invoice.credit_applied || 0),
         totalPaid: netPaid,
         currentStatus: invoice.status,
+        settleFullyCredited: algaPayEnabled && refundGuard.delegated === true &&
+          isAlgaPaySettlementEligibleInvoice(invoice),
       });
 
       await tenantDb(trx, context.tenant).table('invoices')
