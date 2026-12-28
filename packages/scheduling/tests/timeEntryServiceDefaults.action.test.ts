@@ -75,14 +75,15 @@ vi.mock('../src/lib/contractLineDisambiguation', () => ({
   getEligibleContractLines: (...args: unknown[]) => mockGetEligibleContractLines(...(args as [unknown, string, string, string])),
 }));
 
-const mockFetchTimeEntryServiceScope = vi.fn(async () => ({
+const mockFetchTimeEntryServiceScope = vi.fn(async (_params: unknown) => ({
   coversAllLabor: false,
   inScopeServiceIds: new Set<string>(),
   orderedCandidateServiceIds: [] as string[],
 }));
 
-vi.mock('../src/lib/timeEntryServiceScope', () => ({
-  fetchTimeEntryServiceScope: (...args: unknown[]) => mockFetchTimeEntryServiceScope(...(args as [unknown])),
+vi.mock(import('../src/lib/timeEntryServiceScope'), async (importOriginal) => ({
+  ...await importOriginal(),
+  fetchTimeEntryServiceScope: mockFetchTimeEntryServiceScope,
 }));
 
 const user = { user_id: 'user-1', user_type: 'internal' as const };
@@ -185,7 +186,7 @@ describe('resolveDefaultTicketTimeEntryService (DB-backed rules)', () => {
     expect(result).toEqual({ serviceId: 'service-client', source: 'client' });
   });
 
-  it('prefers scope candidates over a configured default', async () => {
+  it.each([false, true])('prefers scope candidates over a configured default (include scope: %s)', async (includeServiceScope) => {
     state.clientDefault = 'service-client';
     state.catalog = { 'service-client': true, 'service-block': true };
     state.eligible = { 'service-client': true };
@@ -196,9 +197,17 @@ describe('resolveDefaultTicketTimeEntryService (DB-backed rules)', () => {
     });
 
     const { resolveDefaultTicketTimeEntryService } = await import('../src/actions/timeEntryServiceDefaults');
-    const result = await (resolveDefaultTicketTimeEntryService as any)(user, ctx, { clientId: 'client-1' });
+    const result = await (resolveDefaultTicketTimeEntryService as any)(user, ctx, {
+      clientId: 'client-1',
+      ...(includeServiceScope ? { includeServiceScope: true } : {}),
+    });
 
-    expect(result).toEqual({ serviceId: 'service-block', source: 'scope' });
+    expect(result).toEqual({
+      serviceId: 'service-block',
+      source: 'scope',
+      ...(includeServiceScope ? { serviceScope: { inScopeServiceIds: ['service-block'], coversAllLabor: false } } : {}),
+    });
+    expect(mockFetchTimeEntryServiceScope).toHaveBeenCalledTimes(1);
     // The configured default is never reached once a scope candidate wins.
     expect(mockGetEligibleContractLines).not.toHaveBeenCalled();
   });

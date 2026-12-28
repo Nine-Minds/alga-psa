@@ -16,9 +16,8 @@ export interface Service {
   tax_rate_id: string | null;
   tax_percentage: number | null;
   /**
-   * Client scope (set by the provider for tickets): the service is covered by
-   * neither a drawable hour block nor a billable hourly contract line, so the
-   * picker lists it under the lower "Out of Scope" heading.
+   * In a ticket picker with mixed coverage, this service is covered by neither
+   * a drawable hour block nor a billable hourly contract line.
    */
   outOfScope?: boolean;
 }

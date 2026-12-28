@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
+import SearchableSelect, { type SelectOption } from '@alga-psa/ui/components/SearchableSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { Service } from './types';
 
@@ -17,10 +17,20 @@ interface TimeEntryServiceSelectProps {
 /** The service picker of a time entry, shared by every surface that captures time. */
 export function TimeEntryServiceSelect({ id, services, value, onChange, disabled, className }: TimeEntryServiceSelectProps) {
   const { t } = useTranslation('msp/time-entry');
-  const options = useMemo(
-    () => (services ?? []).map((service) => ({ value: service.id, label: service.name })),
-    [services],
-  );
+  const options = useMemo(() => {
+    const inScope: SelectOption[] = [];
+    const outOfScope: SelectOption[] = [];
+    const group = t('timeEntryForm.options.outOfScope', { defaultValue: 'Out of scope' });
+    for (const service of services ?? []) {
+      const option = { value: service.id, label: service.name };
+      if (service.outOfScope) {
+        outOfScope.push({ ...option, group });
+      } else {
+        inScope.push(option);
+      }
+    }
+    return [...inScope, ...outOfScope];
+  }, [services, t]);
   return (
     <SearchableSelect
       id={id}

@@ -36,6 +36,15 @@ export interface TimeEntryServiceScope {
   orderedCandidateServiceIds: string[];
 }
 
+export interface TimeEntryServiceScopeFlags {
+  inScopeServiceIds: string[];
+  coversAllLabor: boolean;
+}
+
+export function toTimeEntryServiceScopeFlags(scope: TimeEntryServiceScope): TimeEntryServiceScopeFlags {
+  return { inScopeServiceIds: Array.from(scope.inScopeServiceIds), coversAllLabor: scope.coversAllLabor };
+}
+
 const EMPTY_SCOPE: TimeEntryServiceScope = {
   coversAllLabor: false,
   inScopeServiceIds: new Set(),

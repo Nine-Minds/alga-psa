@@ -3,7 +3,7 @@
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { TaxRegion } from '@alga-psa/types';
 import { withAuth, hasPermission } from '@alga-psa/auth';
-import { fetchTimeEntryServiceScope } from '../lib/timeEntryServiceScope';
+import { fetchTimeEntryServiceScope, toTimeEntryServiceScopeFlags, type TimeEntryServiceScopeFlags } from '../lib/timeEntryServiceScope';
 import {
   timeSheetActionErrorFrom,
   type TimeSheetActionError,
@@ -231,7 +231,7 @@ export const fetchTimeEntryServiceScopeFlags = withAuth(async (
   user,
   { tenant },
   clientId: string
-): Promise<{ inScopeServiceIds: string[]; coversAllLabor: boolean } | TimeSheetActionError> => {
+): Promise<TimeEntryServiceScopeFlags | TimeSheetActionError> => {
   try {
     const { knex } = await createTenantKnex();
 
@@ -243,7 +243,7 @@ export const fetchTimeEntryServiceScopeFlags = withAuth(async (
     }
 
     const scope = await fetchTimeEntryServiceScope({ knex, tenant, clientId });
-    return { inScopeServiceIds: Array.from(scope.inScopeServiceIds), coversAllLabor: scope.coversAllLabor };
+    return toTimeEntryServiceScopeFlags(scope);
   } catch (error) {
     const expected = timeSheetActionErrorFrom(error);
     if (expected) return expected;

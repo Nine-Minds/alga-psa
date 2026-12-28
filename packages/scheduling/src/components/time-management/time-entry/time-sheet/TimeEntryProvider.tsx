@@ -19,6 +19,7 @@ import { formatISO, parseISO } from 'date-fns';
 import { generateUUID } from '@alga-psa/core';
 import { getSchedulingClientById } from '../../../../actions/clientInteractionLookupActions';
 import { Service, ITimeEntryWithNew } from './types';
+import { tagTimeEntryServiceScope } from './tagTimeEntryServiceScope';
 import { useTimeEntryMode } from '../../../../context/TimeEntryModeContext';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
@@ -220,17 +221,10 @@ export function TimeEntryProvider({ children }: { children: React.ReactNode }): 
       if (!operational && workItem.type === 'ticket' && clientId) {
         try {
           const scope = await fetchTimeEntryServiceScopeFlags(clientId);
-          if (!isActionMessageError(scope) && !isActionPermissionError(scope)
-            && !scope.coversAllLabor && scope.inScopeServiceIds.length > 0) {
-            const inScope = new Set(scope.inScopeServiceIds);
-            const outOfScopeCount = services.filter((service) => !inScope.has(service.id)).length;
-            // Only group when the split is real: some services in scope, some not.
-            if (outOfScopeCount > 0 && outOfScopeCount < services.length) {
-              scopedServices = services.map((service) => ({
-                ...service,
-                outOfScope: !inScope.has(service.id),
-              }));
-            }
+          if (isActionMessageError(scope) || isActionPermissionError(scope)) {
+            console.warn('Unable to resolve time entry service scope:', getErrorMessage(scope));
+          } else {
+            scopedServices = tagTimeEntryServiceScope(services, scope);
           }
         } catch (error) {
           console.warn('Unable to resolve time entry service scope:', error);

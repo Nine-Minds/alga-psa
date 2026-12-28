@@ -40,6 +40,8 @@ The Time Entry system enables users to log work time, submit entries for approva
 
 ## Time Entries
 
+In both the ticket time-entry dialog and **Log time** on a ticket comment, the **Service** picker puts services covered by a drawable hour block or billable hourly contract line first when the client has a mix of covered and uncovered services. Other services stay selectable under **Out of scope**. If all or none of the offered services are covered, the list is not grouped.
+
 ### Data Structure
 
 A **Time Entry** represents a record of time spent by a user on a specific work item within a defined period.

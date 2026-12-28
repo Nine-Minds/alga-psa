@@ -8,7 +8,7 @@ import {
   type DefaultTimeEntryServiceSource,
   type ResolvedDefaultTimeEntryService,
 } from '../lib/timeEntryServiceDefaults';
-import { fetchTimeEntryServiceScope } from '../lib/timeEntryServiceScope';
+import { fetchTimeEntryServiceScope, toTimeEntryServiceScopeFlags, type TimeEntryServiceScopeFlags } from '../lib/timeEntryServiceScope';
 import {
   timeSheetActionErrorFrom,
   type TimeSheetActionError,
@@ -22,7 +22,11 @@ interface ResolveDefaultTicketTimeEntryServiceParams {
   workItemType?: string;
   /** Entry date used for contract eligibility; defaults to now. */
   effectiveDate?: string | Date;
+  /** Return picker coverage alongside the default without a second billing lookup. */
+  includeServiceScope?: boolean;
 }
+
+type TicketTimeEntryServiceDefaults = ResolvedDefaultTimeEntryService & { serviceScope?: TimeEntryServiceScopeFlags };
 
 /**
  * Resolve the default service for a new ticket time entry.
@@ -44,7 +48,7 @@ export const resolveDefaultTicketTimeEntryService = withAuth(async (
   user,
   { tenant },
   params: ResolveDefaultTicketTimeEntryServiceParams
-): Promise<ResolvedDefaultTimeEntryService | TimeSheetActionError> => {
+): Promise<TicketTimeEntryServiceDefaults | TimeSheetActionError> => {
   try {
     const { knex } = await createTenantKnex();
     const scopedDb = tenantDb(knex, tenant) as any;
@@ -74,7 +78,7 @@ export const resolveDefaultTicketTimeEntryService = withAuth(async (
 
     const scope = await fetchTimeEntryServiceScope({ knex, tenant, clientId });
 
-    return await resolveDefaultTimeEntryService({
+    const resolved = await resolveDefaultTimeEntryService({
       clientDefaultServiceId: clientSettings?.default_time_entry_service_id ?? null,
       tenantDefaultServiceId: tenantSettings?.default_time_entry_service_id ?? null,
       scopedCandidateServiceIds: scope.orderedCandidateServiceIds,
@@ -110,6 +114,7 @@ export const resolveDefaultTicketTimeEntryService = withAuth(async (
         return eligibleContractLines.length > 0;
       },
     });
+    return params.includeServiceScope ? { ...resolved, serviceScope: toTimeEntryServiceScopeFlags(scope) } : resolved;
   } catch (error) {
     const expected = timeSheetActionErrorFrom(error);
     if (expected) return expected;
