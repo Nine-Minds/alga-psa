@@ -5,7 +5,8 @@ export const UI_CHROME_RULES = ["ui-back-nav", "ui-list-filter", "ui-list-spacin
 export const UI_CHROME_FILES = ["**/*.tsx"];
 
 export const UI_CHROME_EXEMPT = [
-  // The shared controls themselves live here.
+  // The shared controls themselves live here, and SettingsTabSkeleton, which draws the settings layout
+  // as a placeholder and is not a settings screen.
   "packages/ui/**",
   "packages/ui-kit/**",
   "**/*.test.tsx",
