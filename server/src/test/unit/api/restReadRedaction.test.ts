@@ -1127,6 +1127,15 @@ describe('remaining REST projection consumers', () => {
     expect((await visible.json()).data).toMatchObject({ project_name: 'Renamed', description: 'secret plan', budgeted_hours: 40 });
   });
 
+  it('rejects a single project update result with an unexpected identity', async () => {
+    const controller = new ApiProjectController();
+    (controller as any).validateData = vi.fn(async () => ({ project_name: 'Renamed' }));
+    (controller as any).projectService.updateWithDecisions = vi.fn(() => projectMutationResult(state.projects[1]));
+
+    const response = await controller.update()(request(`/api/v1/projects/${P1}`, { id: P1 }));
+    expect(response.status).toBe(404);
+  });
+
   it('ticket bundle independently projects complete master and child records', async () => {
     const masterId = '33333333-3333-3333-3333-333333333331';
     const childId = '33333333-3333-3333-3333-333333333332';

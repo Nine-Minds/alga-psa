@@ -204,6 +204,8 @@ async function createProject(clientId: string, name: string): Promise<string> {
   const suffix = randomUUID().slice(0, 8);
   const [project] = await trx()('projects').insert({
     tenant,
+    // Keep two hex letters at the start so uppercasing the first guarantees mixed case.
+    project_id: `ab${randomUUID().slice(2)}`,
     project_name: name,
     client_id: clientId,
     status: defaultStatusId,
@@ -949,7 +951,11 @@ describe('project authorization acceptance against persisted records', () => {
     expect(await (await get()).json()).toMatchObject({ data: [] });
   });
 
-  it('T013 projects single REST writes under both stored and stricter resulting restrictions', async () => {
+  const projectIdCasings = ['lowercase', 'mixed-case'] as const;
+  const projectRequestId = (id: string, casing: typeof projectIdCasings[number]) =>
+    casing === 'mixed-case' ? id[0].toUpperCase() + id.slice(1) : id;
+
+  it.each(projectIdCasings)('T013 projects single REST writes with a %s UUID under stored and resulting restrictions', async casing => {
     const f = await apiFixture();
     const row = () => trx()('projects').where({ tenant, project_id: f.projectId });
     await row().update({
@@ -964,15 +970,15 @@ describe('project authorization acceptance against persisted records', () => {
       return [];
     });
 
-    const path = `/api/v1/projects/${f.projectId}`;
+    const path = `/api/v1/projects/${projectRequestId(f.projectId, casing)}`;
     const update = (patch: Record<string, unknown>) => f.controller.update()(f.request(path, 'PUT', patch));
     const response = await update({ client_id: f.foreignClientId });
-    expect(response.status).toBe(200);
     const persisted = await row().first();
     expect(persisted).toMatchObject({
       client_id: f.foreignClientId, description: 'Private destination notes', assigned_to: f.userId,
       budgeted_hours: '40', status: defaultStatusId, completion_timestamps: [new Date('2026-01-01T00:00:00Z')],
     });
+    expect(response.status).toBe(200);
     const { data } = await response.json();
     expect(data).toMatchObject({ project_id: f.projectId, client_id: f.foreignClientId });
     for (const field of ['budgeted_hours', 'description', 'assigned_to', 'status']) {
@@ -986,11 +992,14 @@ describe('project authorization acceptance against persisted records', () => {
     expect((await unrestricted.json()).data).toEqual(JSON.parse(JSON.stringify(await row().first())));
   });
 
-  it.each([
+  const bulkUpdates = [
     ['bulkUpdate', 'bulk-update', { updates: { project_name: 'Bulk edit' } }, { project_name: 'Bulk edit' }],
     ['bulkAssign', 'bulk-assign', {}, {}],
     ['bulkStatusUpdate', 'bulk-status', {}, {}],
-  ] as const)('T013 %s applies only the effective mask for each written project', async (operation, path, patch, persistedPatch) => {
+  ] as const;
+
+  const bulkCases = bulkUpdates.flatMap(operation => projectIdCasings.map(casing => [casing, ...operation] as const));
+  it.each(bulkCases)('T013 %s UUIDs in %s retain per-project masks', async (casing, operation, path, patch, persistedPatch) => {
     const f = await apiFixture();
     const row = (id: string) => trx()('projects').where({ tenant, project_id: id });
     const statusId = randomUUID();
@@ -1011,12 +1020,11 @@ describe('project authorization acceptance against persisted records', () => {
     });
 
     const response = await f.controller[operation]()(f.request(`/api/v1/projects/${path}`, 'PUT', {
-      projectIds: [f.foreignProjectId, f.projectId],
+      projectIds: [projectRequestId(f.foreignProjectId, casing), f.projectId],
       ...patch,
       ...(operation === 'bulkAssign' ? { assignments: f.userId } : {}),
       ...(operation === 'bulkStatusUpdate' ? { status: statusId } : {}),
     }));
-    expect(response.status).toBe(200);
     for (const id of [f.projectId, f.foreignProjectId]) {
       const persisted = await row(id).first();
       expect(persisted).toMatchObject(persistedPatch);
@@ -1026,6 +1034,7 @@ describe('project authorization acceptance against persisted records', () => {
         expect(persisted.completion_timestamps).toHaveLength(1);
       }
     }
+    expect(response.status).toBe(200);
     const { data } = await response.json();
     expect(data.map(({ project_id }: { project_id: string }) => project_id)).toEqual([f.foreignProjectId, f.projectId]);
     const [second, first] = data;

@@ -120,17 +120,21 @@ export class ApiProjectController extends ApiBaseController {
   private async mutateAuthorizedProjects(
     apiRequest: AuthenticatedApiRequest,
     projectIds: string[],
-    mutate: () => Promise<ProjectMutationResult[]>,
+    mutate: (ids: string[]) => Promise<ProjectMutationResult[]>,
     knex: Awaited<ReturnType<typeof getConnection>>,
   ): Promise<AuthorizedProjection<Record<string, any>>[]> {
     if (!Array.isArray(projectIds) || projectIds.some(id => !uuidSchema.safeParse(id).success)) {
       throw new ValidationError('projectIds must be an array of project UUIDs');
     }
-    const ids = [...new Set(projectIds)];
+    const normalizedIds = projectIds.map(id => id.toLowerCase());
+    const ids = [...new Set(normalizedIds)];
     const projections = await Promise.all(ids.map(id => this.assertProjectReadAllowed(apiRequest, id, knex)));
     const gates = new Map(ids.map((id, index) => [id, projections[index]]));
-    const results = await mutate();
-    return results.map(result => this.projectMutationResponse(gates.get(result.project.project_id), result));
+    const results = await mutate(normalizedIds);
+    return results.map(result => {
+      const id = result.project.project_id?.toLowerCase();
+      return this.projectMutationResponse(id ? gates.get(id) : undefined, result);
+    });
   }
 
   private projectMutationResponse(gate: AuthorizedProjection | undefined, result: ProjectMutationResult) {
@@ -1277,7 +1281,7 @@ export class ApiProjectController extends ApiBaseController {
           const { projectIds, updates } = data;
           const results = await this.mutateAuthorizedProjects(
             apiRequest as AuthenticatedApiRequest, projectIds,
-            () => this.projectService.bulkUpdateProjects(projectIds, updates, apiRequest.context!), knex,
+            ids => this.projectService.bulkUpdateProjects(ids, updates, apiRequest.context!), knex,
           );
 
           return createSuccessResponse(results);
@@ -1349,7 +1353,7 @@ export class ApiProjectController extends ApiBaseController {
           const { projectIds, assignments } = data;
           const results = await this.mutateAuthorizedProjects(
             apiRequest as AuthenticatedApiRequest, projectIds,
-            () => this.projectService.bulkAssign(projectIds, assignments, apiRequest.context!), knex,
+            ids => this.projectService.bulkAssign(ids, assignments, apiRequest.context!), knex,
           );
 
           return createSuccessResponse(results);
@@ -1421,7 +1425,7 @@ export class ApiProjectController extends ApiBaseController {
           const { projectIds, status } = data;
           const results = await this.mutateAuthorizedProjects(
             apiRequest as AuthenticatedApiRequest, projectIds,
-            () => this.projectService.bulkStatusUpdate(projectIds, status, apiRequest.context!), knex,
+            ids => this.projectService.bulkStatusUpdate(ids, status, apiRequest.context!), knex,
           );
 
           return createSuccessResponse(results);
@@ -2277,7 +2281,7 @@ export class ApiProjectController extends ApiBaseController {
         return await runWithTenant(apiRequest.context!.tenant, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
-          const id = await this.extractIdFromPath(apiRequest);
+          const id = (await this.extractIdFromPath(apiRequest)).toLowerCase();
           const knex = await getConnection(apiRequest.context!.tenant);
           const gate = await this.assertProjectReadAllowed(apiRequest, id, knex);
 
@@ -2286,7 +2290,7 @@ export class ApiProjectController extends ApiBaseController {
             : await apiRequest.json();
 
           const updated = await this.projectService.updateWithDecisions(id, data, apiRequest.context);
-          if (updated.project.project_id !== id) throw new NotFoundError('Project not found');
+          if (updated.project.project_id?.toLowerCase() !== id) throw new NotFoundError('Project not found');
           return createSuccessResponse(this.projectMutationResponse(gate, updated));
         });
       } catch (error) {

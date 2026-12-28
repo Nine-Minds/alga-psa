@@ -355,3 +355,21 @@ NODE_OPTIONS=--max-old-space-size=23000 npm -w server run typecheck
 - The benchmark smoke run used 1,000 projects and 4,000 index rows with the session override `PGOPTIONS='-c enable_nestloop=off -c jit=off'`. It passed with counts of 250 common, 1 rare, 0 no match, 500 phrase, 250 inclusion with exclusion and 500 exclusion only. This run verifies the benchmark cases, including the added phrase measurement. Full-size default-planner timings are pending.
 - The app container was running at the first check and was stopped before tests. External workspace reconciliation restarted it at 09:42:01 UTC and it was stopped again by 09:42:37 UTC. Verification used in-process handlers and isolated PostgreSQL without live browser or HTTP testing.
 - The standalone Community Edition production build (`USE_PREBUILT=true EDITION=community NEXT_PUBLIC_EDITION=community npm -w server run build:turbo`) exited 1 during Turbopack module tracing. The trace from `packages/jobs/src/lib/migrations/conversionWorker.ts` tried to enumerate the workspace's protected `secrets/tenants` directory and received `EACCES`. The full production build remains unverified.
+
+### Mixed-case project UUIDs
+
+PostgreSQL returns canonical lowercase project UUIDs. The update controller now lowercases validated route and bulk IDs before lookup and uses the same form for returned identities. Bulk authorization gates are keyed by project ID and each write retains its own projection. An unexpected result ID still returns 404.
+
+At `6027ca77baaef0656900e048c24c2579573b74ab`, all four mixed-case regression cases wrote their intended changes and then returned 404. The 43 lowercase and existing controls passed. The repaired cases verify HTTP 200, independent PostgreSQL persistence, and distinct masks in a batch containing lowercase and mixed-case IDs.
+
+```sh
+TEST_DB_PORT=5432 TEST_DB_NAME=project_update_uuid_repair_test \
+  node scripts/run-workspace-db-tests.mjs projectMutationRedaction.db.test.ts \
+    projectActions.searchRedaction.db.test.ts projectDeletionForeignKey.db.test.ts
+npm -w server exec -- vitest run restReadRedaction.test.ts \
+  apiProjectRedactionResponses.test.ts apiProjectChildRedactionResponses.test.ts \
+  projectAuthorizationParity.contract.test.ts authorizationKernel.test.ts
+NODE_OPTIONS=--max-old-space-size=23000 npm -w server run typecheck
+```
+
+All 87 PostgreSQL cases and 352 REST projection and authorization cases passed. The focused mutation rerun passed all 47 cases. The server TypeScript check passed. The disposable database was dropped and the app container stayed stopped.
