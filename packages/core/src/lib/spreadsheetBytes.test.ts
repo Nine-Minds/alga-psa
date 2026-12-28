@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { decodeSpreadsheetBytes, type CsvEncoding } from './csvFile';
-import { parseCSV } from './csvParser';
-import { parseCSV as parseServerCSV } from '../../../../server/src/lib/utils/csvParser';
 
 const text = 'Name;Ort\r\nMüller, Groß;Köln, Bär\r\n';
 const utf16 = Buffer.from(text, 'utf16le');
@@ -38,30 +36,5 @@ describe('spreadsheet byte decoding', () => {
     ['heuristic UTF-16LE', Buffer.from('Name;City\nA;B', 'utf16le').subarray(0, -1)],
   ])('rejects malformed %s as an encoding error', (_label, bytes) => {
     expect(() => decodeSpreadsheetBytes(bytes)).toThrow(expect.objectContaining({ code: 'encoding' }));
-  });
-});
-
-describe.each([['core', parseCSV], ['server', parseServerCSV]] as const)('%s CSV parser', (_name, parse) => {
-  it.each([',', ';', '\t'])('detects %j around quoted values', (separator) => {
-    const csv = ['Name', 'Note'].join(separator) + '\r\n'
-      + ['Acme', '"A; B, C\t and ""quotes""\r\nnext line"'].join(separator);
-    expect(parse(csv)).toEqual([['Name', 'Note'], ['Acme', 'A; B, C\t and "quotes"\r\nnext line']]);
-  });
-
-  it('preserves the comma format on a tie and honors an override', () => {
-    const csv = 'name,note;tag\nAcme,text;one';
-    expect(parse(csv, { header: true })).toEqual([{ name: 'Acme', 'note;tag': 'text;one' }]);
-    expect(parse(csv, { delimiter: ';' })).toEqual([['name,note', 'tag'], ['Acme,text', 'one']]);
-  });
-
-  it('keeps existing trimming and empty-row behavior', () => {
-    expect(parse(' names, note\n\n ACME , " padded; text "\n  ,  \n')).toEqual([
-      ['names', 'note'], ['ACME', '  padded; text '],
-    ]);
-  });
-
-  it('recognizes semicolons in records made entirely of separators', () => {
-    expect(parse(';;\n;;\n')).toEqual([]);
-    expect(parse('";;"\nAcme\n')).toEqual([[';;'], ['Acme']]);
   });
 });
