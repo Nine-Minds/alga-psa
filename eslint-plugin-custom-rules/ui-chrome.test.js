@@ -6,6 +6,7 @@ import tsParser from '@typescript-eslint/parser';
 import { RuleTester } from 'eslint';
 import uiBackNav from './ui-back-nav.js';
 import uiListSpacing from './ui-list-spacing.js';
+import uiListFilter from './ui-list-filter.js';
 import uiPageHeading from './ui-page-heading.js';
 import uiRawButton from './ui-raw-button.js';
 import uiSettingsGroup from './ui-settings-group.js';
@@ -26,6 +27,7 @@ const ruleTester = new RuleTester({
 for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-back-nav', rule: uiBackNav, fixture: 'back-nav', count: 11, occurrence: '<a href="/msp">← Home</a>' },
   { name: 'ui-list-spacing', rule: uiListSpacing, fixture: 'list-spacing', count: 10, occurrence: '<ListPage className="p-6" />' },
+  { name: 'ui-list-filter', rule: uiListFilter, fixture: 'list-filter', count: 7, occurrence: '<SearchInput />' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
   { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 5, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
@@ -84,6 +86,11 @@ ruleTester.run('ui-list-spacing outside list pages', uiListSpacing, {
       options,
     },
   ],
+  invalid: [],
+});
+
+ruleTester.run('ui-list-filter outside list screens', uiListFilter, {
+  valid: [{ name: 'a search field in a file without a DataTable', code: '<SearchInput />;', options }],
   invalid: [],
 });
 

@@ -5,6 +5,7 @@ import migrationFilename from "./migration-filename.js";
 import noFeatureToFeatureImports from "./no-feature-to-feature-imports.js";
 import uiBackNav from "./ui-back-nav.js";
 import uiListSpacing from "./ui-list-spacing.js";
+import uiListFilter from "./ui-list-filter.js";
 import uiPageHeading from "./ui-page-heading.js";
 import uiRawButton from "./ui-raw-button.js";
 import uiSettingsGroup from "./ui-settings-group.js";
@@ -18,6 +19,7 @@ export default {
     "migration-filename": migrationFilename,
     "ui-back-nav": uiBackNav,
     "ui-list-spacing": uiListSpacing,
+    "ui-list-filter": uiListFilter,
     "ui-page-heading": uiPageHeading,
     "ui-raw-button": uiRawButton,
     "ui-settings-group": uiSettingsGroup,

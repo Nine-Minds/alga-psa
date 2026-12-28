@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { currencyCodeSchema } from '@alga-psa/validation';
 
 const uuidSchema = z.string().guid();
 const nullableDateSchema = z.union([z.string(), z.date()]).nullable().optional();
@@ -298,12 +299,44 @@ export const inventoryTransferListQuerySchema = paginationQuerySchema.extend({
   status: z.enum(['dispatched', 'received', 'cancelled']).optional(),
 });
 
+const vendorBillStatusSchema = z.enum(['draft', 'open', 'paid', 'void']);
+const vendorBillDateSchema = z.union([z.iso.date(), z.iso.datetime({ offset: true })]).nullish();
+
+export const inventoryVendorBillListQuerySchema = paginationQuerySchema.extend({
+  status: vendorBillStatusSchema.optional(),
+  vendor_id: optionalUuidQuery,
+  po_id: optionalUuidQuery,
+});
+
+export const inventoryVendorBillFromPoSchema = z.object({
+  bill_number: z.string().trim().min(1),
+  bill_date: vendorBillDateSchema,
+  due_date: vendorBillDateSchema,
+  currency_code: currencyCodeSchema.optional(),
+  notes: z.string().nullish(),
+});
+
+export const inventoryVendorBillCreateSchema = inventoryVendorBillFromPoSchema.extend({
+  vendor_id: uuidSchema,
+  po_id: uuidSchema.nullish(),
+  lines: z.array(z.object({
+    service_id: uuidSchema.nullish(),
+    description: z.string().nullish(),
+    quantity: z.number().int().positive().max(2_147_483_647),
+    unit_cost: z.number().int().nonnegative(),
+  })).optional(),
+});
+
+export const inventoryVendorBillStatusSchema = z.object({ status: vendorBillStatusSchema });
+export const inventoryVendorBillParamsSchema = z.object({ billId: uuidSchema });
+
 export const inventoryIdParamsSchema = z.object({
   unitId: uuidSchema.optional(),
   sessionId: uuidSchema.optional(),
   poId: uuidSchema.optional(),
   lineId: uuidSchema.optional(),
   transferId: uuidSchema.optional(),
+  billId: inventoryVendorBillParamsSchema.shape.billId.optional(),
 });
 
 export type InventoryReceiptApi = z.infer<typeof inventoryReceiptSchema>;
@@ -317,6 +350,7 @@ export type InventoryPoLineReceiveApi = z.infer<typeof inventoryPoLineReceiveSch
 export type InventoryTransferListQuery = z.infer<typeof inventoryTransferListQuerySchema>;
 export type InventoryLookupResult = z.infer<typeof inventoryLookupResultSchema>;
 
+export type InventoryVendorBillListQuery = z.infer<typeof inventoryVendorBillListQuerySchema>;
 export type InventoryPurchaseOrderCreateApi = z.infer<typeof inventoryPurchaseOrderCreateSchema>;
 export type InventoryPoLineAddApi = z.infer<typeof inventoryPoLineAddSchema>;
 export type InventoryPoLineUpdateApi = z.infer<typeof inventoryPoLineUpdateSchema>;

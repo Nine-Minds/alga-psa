@@ -5081,6 +5081,7 @@
           "link": "Enlace",
           "product": "Producto"
         },
+        "description": "Lo que leyó un origen, ejecución por ejecución: páginas preparadas, filas rechazadas y observaciones, y los contratos a los que afecta.",
         "loading": "Cargando historial de ejecuciones, páginas preparadas y observaciones...",
         "noObservations": "Todavía no hay observaciones almacenadas para este origen.",
         "noRuns": "Todavía no hay ejecuciones de ingesta registradas para este origen.",
@@ -5218,7 +5219,8 @@
         "stale": "Obsoleto",
         "removed": "Eliminado"
       }
-    }
+    },
+    "heading": "Configuración de integraciones"
   },
   "orgChart": {
     "emptyState": "No hay usuarios disponibles.",

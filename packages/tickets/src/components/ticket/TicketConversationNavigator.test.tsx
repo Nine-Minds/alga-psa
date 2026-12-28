@@ -9,6 +9,10 @@ import { nativeTicketDataSource } from '../../lib/nativeTicketDataSource';
 import { composeTicketDataSource } from '../../lib/ticketDataSource';
 import { TicketDataSourceProvider } from './TicketDataSourceContext';
 import {
+  getTicketConversationAttention,
+  acknowledgeTicketConversationMessages,
+  setTicketConversationFollowing,
+  setTicketConversationStatus,
   createTicketConversation,
   getTicketConversation,
   getTicketConversationCreationAudiences,
@@ -18,6 +22,10 @@ import {
 import { TicketConversationNavigator } from './TicketConversationNavigator';
 
 vi.mock('../../actions/ticketConversationActions', () => ({
+  getTicketConversationAttention: vi.fn(),
+  acknowledgeTicketConversationMessages: vi.fn(),
+  setTicketConversationFollowing: vi.fn(),
+  setTicketConversationStatus: vi.fn(),
   createTicketConversation: vi.fn(),
   getTicketConversation: vi.fn(),
   getTicketConversationCreationAudiences: vi.fn(),
@@ -31,6 +39,7 @@ const commonEn = JSON.parse(readFileSync(resolve(localesRoot, 'common.json'), 'u
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => {
+      if (typeof options?.count === 'number') key += options.count === 1 ? '_one' : '_other';
       const [source, path] = key.startsWith('common:') ? [commonEn, key.slice('common:'.length)] : [en, key];
       const translated = path.split('.').reduce<unknown>(
         (data, part) => (data as Record<string, unknown>)?.[part], source,
@@ -46,6 +55,10 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 const closed = { 'capability:ticket-conversations': false, 'capability:ticket-conversations:admit': false };
 const admitted = { ...closed, 'capability:ticket-conversations:admit': true };
 const serving = { ...closed, 'capability:ticket-conversations': true };
+const attention = vi.mocked(getTicketConversationAttention);
+const acknowledge = vi.mocked(acknowledgeTicketConversationMessages);
+const follow = vi.mocked(setTicketConversationFollowing);
+const status = vi.mocked(setTicketConversationStatus);
 const list = vi.mocked(listTicketConversations);
 const read = vi.mocked(getTicketConversation);
 const audiences = vi.mocked(getTicketConversationCreationAudiences);
@@ -81,9 +94,9 @@ const sharedRow = row('conversation-b', 'Triage', 'shared_it');
 
 const alternateDataSource = composeTicketDataSource(nativeTicketDataSource, { kind: 'alternate' });
 
-function view(flags: Record<string, boolean>, ticketId = 'ticket-a', native = true) {
+function view(flags: Record<string, boolean>, ticketId = 'ticket-a', native = true, readOnly = false) {
   const content = (
-    <TicketConversationNavigator id="ticket-navigator" ticketId={ticketId}>
+    <TicketConversationNavigator id="ticket-navigator" ticketId={ticketId} readOnly={readOnly}>
       <textarea aria-label="Native ticket composer" defaultValue="Unsent draft" />
     </TicketConversationNavigator>
   );
@@ -110,6 +123,8 @@ beforeEach(() => {
   list.mockResolvedValue([]);
   audiences.mockResolvedValue([]);
   read.mockResolvedValue(null);
+  attention.mockResolvedValue([]);
+  acknowledge.mockResolvedValue({ ok: true });
 });
 
 describe('S15 ticket conversation navigator', () => {
@@ -121,6 +136,7 @@ describe('S15 ticket conversation navigator', () => {
     expect(screen.getByRole('textbox', { name: 'Native ticket composer' })).toHaveValue('Unsent draft');
     expect(screen.queryByRole('navigation', { name: 'Conversations' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New conversation' })).toBeNull();
+    expect(attention).not.toHaveBeenCalled();
     expect(list).not.toHaveBeenCalled();
     expect(audiences).not.toHaveBeenCalled();
   });
@@ -130,6 +146,7 @@ describe('S15 ticket conversation navigator', () => {
     ['ticket without an ID', '', true],
   ])('does not fetch named data for %s', (_label, ticketId, native) => {
     render(view(admitted, ticketId, native));
+    expect(attention).not.toHaveBeenCalled();
     expect(list).not.toHaveBeenCalled();
     expect(audiences).not.toHaveBeenCalled();
   });
@@ -140,6 +157,7 @@ describe('S15 ticket conversation navigator', () => {
     expect(await screen.findByRole('button', { name: 'New conversation' })).toBeVisible();
     expect(screen.queryByRole('navigation', { name: 'Conversations' })).toBeNull();
     expect(list).toHaveBeenCalledExactlyOnceWith('ticket-a');
+    expect(attention).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'New conversation' }));
     const audience = screen.getByRole('combobox', { name: 'Audience' });
     expect(audience).toHaveTextContent('Your organization');
@@ -288,5 +306,120 @@ describe('S15 ticket conversation navigator', () => {
     expect(screen.getByRole('textbox')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('button', { name: /Triage/ })).toBeVisible();
+  });
+});
+
+describe('S18 ticket conversation attention', () => {
+  const a = { conversationId: privateRow.conversationId, unreadCount: 2, hasDraft: true, status: 'done', follow: 'on', readPosition: 0 } as const;
+  const b = { conversationId: sharedRow.conversationId, unreadCount: 1, hasDraft: false, status: 'open', follow: 'off', readPosition: 0 } as const;
+  const chooseA = () => screen.findByRole('button', { name: /^Escalation/ });
+  const chooseB = () => screen.findByRole('button', { name: /^Triage/ });
+
+  beforeEach(() => {
+    list.mockResolvedValue([privateRow, sharedRow]);
+    attention.mockResolvedValue([a, b]);
+  });
+
+  it('shows all indicators together and refreshes from the server after acknowledging only displayed IDs', async () => {
+    const displayed = detail(privateRow, 'Displayed A message');
+    displayed.messages.push({ ...displayed.messages[0], comment_id: 'message-a-2', note: 'Second A message' });
+    read.mockResolvedValue(displayed);
+    acknowledge.mockImplementation(async () => {
+      expect(screen.getByText('Second A message')).toBeVisible();
+      attention.mockResolvedValue([{ ...a, unreadCount: 1 }, b]);
+      return { ok: true };
+    });
+    render(view(serving));
+    expect(await screen.findByRole('button', { name: /Escalation.*2 unread.*Draft.*Done/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Ticket' })).toBeVisible();
+    expect(await chooseB()).toHaveTextContent('1 unread');
+    expect(acknowledge).not.toHaveBeenCalled();
+
+    fireEvent.click(await chooseA());
+    await waitFor(() => expect(acknowledge).toHaveBeenCalledExactlyOnceWith('ticket-a', privateRow.conversationId, ['message-a', 'message-a-2']));
+    expect(await screen.findByRole('button', { name: /Escalation.*1 unread.*Draft.*Done/ })).toBeVisible();
+    expect(await chooseB()).toHaveTextContent('1 unread');
+    expect(attention.mock.calls).toEqual([['ticket-a'], ['ticket-a']]);
+  });
+
+  it('keeps indicators in the narrow selector', async () => {
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockReturnValue({ width: 300 } as DOMRect);
+    render(view(serving));
+    fireEvent.keyDown(await screen.findByRole('combobox', { name: 'Conversations' }), { key: 'ArrowDown' });
+    expect(await screen.findByRole('option', { name: /Escalation.*2 unread.*Draft.*Done/ })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Ticket' })).toBeVisible();
+  });
+
+  it('ignores delayed results across selection and ticket changes, failures and unavailable reads', async () => {
+    const staleA = deferred<TicketConversationDetail>();
+    const staleB = deferred<TicketConversationDetail>();
+    read.mockReturnValueOnce(staleA.promise).mockRejectedValueOnce(new Error('read failed'))
+      .mockResolvedValueOnce(null).mockReturnValueOnce(staleB.promise);
+    const rendered = render(view(serving));
+    fireEvent.click(await chooseA());
+    fireEvent.click(await chooseB());
+    expect(await screen.findByRole('alert')).toBeVisible();
+    await act(async () => staleA.resolve(detail(privateRow, 'Stale message A')));
+    expect(screen.queryByText('Stale message A')).toBeNull();
+    fireEvent.click(await chooseA());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Escalation/ })).toBeNull());
+    fireEvent.click(await chooseB());
+    rendered.rerender(view(serving, 'ticket-b'));
+    await act(async () => staleB.resolve(detail(sharedRow, 'Stale message B')));
+    expect(screen.queryByText('Stale message B')).toBeNull();
+    expect(acknowledge).not.toHaveBeenCalled();
+  });
+
+  it('persists follow and status changes, ignores duplicates and keeps selection on failure', async () => {
+    read.mockResolvedValue(detail(privateRow));
+    const pending = deferred<Awaited<ReturnType<typeof setTicketConversationFollowing>>>();
+    follow.mockReturnValueOnce(pending.promise);
+    render(view(serving));
+    fireEvent.click(await chooseA());
+    const unfollow = await screen.findByRole('button', { name: 'Unfollow' });
+    fireEvent.click(unfollow);
+    fireEvent.click(unfollow);
+    expect(unfollow).toBeDisabled();
+    await waitFor(() => expect(follow).toHaveBeenCalledExactlyOnceWith('ticket-a', a.conversationId, false));
+    attention.mockResolvedValue([{ ...a, follow: 'off' }, b]);
+    await act(async () => pending.resolve({ ok: true }));
+    expect(attention).toHaveBeenCalledTimes(2);
+
+    follow.mockResolvedValueOnce({ ok: false, code: 'CONVERSATION_UNAVAILABLE' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not update the conversation');
+    expect(await chooseA()).toHaveAttribute('aria-current', 'true');
+    follow.mockImplementationOnce(async () => {
+      attention.mockResolvedValue([a, b]);
+      return { ok: true };
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Follow' }));
+    expect(await screen.findByRole('button', { name: 'Unfollow' })).toBeEnabled();
+    expect(follow).toHaveBeenLastCalledWith('ticket-a', a.conversationId, true);
+
+    status.mockImplementation(async (_ticketId, _conversationId, next) => {
+      attention.mockResolvedValue([{ ...a, status: next }, b]);
+      return { ok: true };
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Reopen' }));
+    const markDone = await screen.findByRole('button', { name: 'Mark done' });
+    expect(markDone).toBeEnabled();
+    expect(status).toHaveBeenLastCalledWith('ticket-a', a.conversationId, 'open');
+    expect(await chooseA()).not.toHaveAccessibleName(/ · Done$/);
+    fireEvent.click(markDone);
+    expect(await screen.findByRole('button', { name: 'Reopen' })).toBeEnabled();
+    expect(status).toHaveBeenLastCalledWith('ticket-a', a.conversationId, 'done');
+    expect(await chooseA()).toHaveAccessibleName(/ · Done$/);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([true, false])('honors reader permissions and read-only layouts (readOnly=%s)', async (readOnly) => {
+    read.mockResolvedValue(detail({ ...privateRow, canPost: false }));
+    render(view(serving, 'ticket-a', true, readOnly));
+    fireEvent.click(await chooseA());
+    expect(await screen.findByText('No messages yet.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Reopen' })).toBeNull();
+    if (readOnly) expect(screen.queryByRole('button', { name: 'Unfollow' })).toBeNull();
+    else expect(screen.getByRole('button', { name: 'Unfollow' })).toBeVisible();
   });
 });
