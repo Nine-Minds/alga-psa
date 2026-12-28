@@ -1,5 +1,7 @@
 'use server';
 
+import { findReport } from '@alga-psa/reporting/catalog/reportCatalog';
+
 /**
  * SLA Reporting Actions
  *
@@ -99,7 +101,7 @@ export const getSlaComplianceRate = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
     return querySlaComplianceRate(trx, tenant, zonedFilters(tenant, filters), scopedDb);
   });
 });
@@ -121,7 +123,7 @@ export const getAverageTimesMetrics = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
     return querySlaAverageTimes(trx, tenant, zonedFilters(tenant, filters), scopedDb);
   });
 });
@@ -143,7 +145,7 @@ export const getBreachRateByPriority = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .where(function() {
@@ -189,7 +191,7 @@ export const getBreachRateByTechnician = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .whereNotNull('t.assigned_to')
@@ -237,7 +239,7 @@ export const getBreachRateByClient = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .where(function() {
@@ -289,7 +291,7 @@ export const getSlaTrend = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
     const zone = reportTimeZone(tenant, filters?.timeZone);
     const dateFrom = filters.dateFrom || new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
@@ -355,7 +357,7 @@ export const getRecentBreaches = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .where(function() {
@@ -414,7 +416,7 @@ export const getTicketsAtRisk = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
     const now = new Date();
 
     // Get open tickets with SLA tracking
@@ -538,7 +540,7 @@ export const getSlaOverview = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
 
     // Get compliance metrics - call the wrapped functions directly with just filters
     // (they get user/tenant from session automatically)

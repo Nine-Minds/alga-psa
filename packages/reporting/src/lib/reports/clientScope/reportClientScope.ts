@@ -19,11 +19,9 @@ export interface ReportClientScope {
   /** AND the client predicate for every anchor onto `builder`. */
   narrowAnchors(builder: Knex.QueryBuilder, anchors: readonly NarrowingAnchor[]): void;
   /**
-   * Narrow a query whose root is `tableExpression` (e.g. `tickets as t`). A client-owned table is narrowed; a table the
-   * caller listed in `passthrough` (configuration such as statuses or users, which holds no client data) is left alone;
-   * anything else cannot be narrowed and is refused.
+   * Narrow a query whose root is `tableExpression` (e.g. `tickets as t`). Only declared data roots and approved configuration roots are accepted.
    */
-  narrowTable(builder: Knex.QueryBuilder, tableExpression: string, passthrough?: readonly string[]): ClientScopeResult<true>;
+  narrowTable(builder: Knex.QueryBuilder, tableExpression: string): ClientScopeResult<true>;
   /** Whether the one client `clientId` is in scope (for reports that take a client id). */
   permitsClient(conn: Knex | Knex.Transaction, tenant: string, clientId: string): Promise<boolean>;
 }
@@ -45,25 +43,36 @@ export interface ResolveReportClientScopeInput {
 
 const NEUTRAL_ADAPTER = { applyAssignedUsers: (builder: Knex.QueryBuilder) => void builder.whereRaw('1 = 0') };
 
-const UNNARROWED: ReportClientScope = Object.freeze({
-  narrowed: false,
-  narrowAnchors: () => undefined,
-  narrowTable: () => clientScopeOk(true as const),
-  permitsClient: async () => true,
-});
+const CONFIGURATION_ROOTS = new Set([
+  'email_providers', 'resources', 'service_catalog', 'survey_form_versions',
+  'survey_templates', 'user_work_schedules', 'users',
+]);
+
+// These rows refer to ticket data without having the shape of a ticket row.
+const TICKET_LINKED_ROOTS = new Set(['email_processed_messages', 'survey_invitations', 'survey_responses']);
 
 export async function resolveReportClientScope(
   conn: Knex | Knex.Transaction,
   input: ResolveReportClientScopeInput
 ): Promise<ReportClientScope> {
   const requestCache = input.requestCache ?? new RequestLocalAuthorizationCache();
-  const resources = [...new Set(Object.values(input.dataResources ?? {}).flat())];
-  for (const resource of resources) {
-    if (!REPORT_RESOURCES.has(resource)) {
+  const resources = new Set<ReportDataResource>();
+  for (const [table, mapped] of Object.entries(input.dataResources ?? {})) {
+    if (mapped.length === 0 && (!CONFIGURATION_ROOTS.has(table) || classifyTableOwnership(table) === 'owned')) {
       throw new ClientScopeRefusedError({
-        code: 'not_client_attributable',
-        reason: `No report read scope is declared for ${resource}`,
+        code: 'undeclared_table',
+        table,
+        reason: `${table} requires a resource declaration`,
       });
+    }
+    for (const resource of mapped) {
+      if (!REPORT_RESOURCES.has(resource)) {
+        throw new ClientScopeRefusedError({
+          code: 'not_client_attributable',
+          reason: `No report read scope is declared for ${resource}`,
+        });
+      }
+      resources.add(resource);
     }
   }
   const db = tenantDb(conn, input.tenant);
@@ -77,10 +86,10 @@ export async function resolveReportClientScope(
       createAdapter: () => NEUTRAL_ADAPTER,
       requestCache,
     }),
-    resources.includes('ticket')
+    resources.has('ticket')
       ? createTicketReadScope(conn, input.tenant, input.user, requestCache)
       : null,
-    Promise.all(resources.filter((resource) => resource !== 'ticket' && resource !== 'client').map(async (resource) =>
+    Promise.all([...resources].filter((resource) => resource !== 'ticket' && resource !== 'client').map(async (resource) =>
       [resource, await resolveNarrowedReadScope(conn, {
         tenant: input.tenant, user: input.user, resourceType: resource, requestCache,
       })] as const
@@ -88,7 +97,6 @@ export async function resolveReportClientScope(
   ]);
   const scopes = new Map(resourceScopes);
   const narrowed = clientScope.narrowed || Boolean(ticketScope?.narrowed) || resourceScopes.some(([, scope]) => scope !== null);
-  if (!narrowed && !input.dataResources) return UNNARROWED;
 
   const applyClient = (builder: Knex.QueryBuilder, table: string, alias: string) => {
     if (!clientScope.narrowed) return;
@@ -99,22 +107,26 @@ export async function resolveReportClientScope(
   };
 
   const applyOne = (builder: Knex.QueryBuilder, table: string, alias: string, mapped: readonly ReportDataResource[]) => {
-    if (table === 'email_processed_messages') {
-      if (!clientScope.narrowed && !ticketScope?.narrowed) return;
+    if (table !== 'email_processed_messages') applyClient(builder, table, alias);
+    if (TICKET_LINKED_ROOTS.has(table) && mapped.includes('ticket') &&
+      (ticketScope?.narrowed || (table === 'email_processed_messages' && clientScope.narrowed))) {
       const tickets = db.table('tickets as report_ticket')
         .whereRaw('?? = ??', ['report_ticket.tenant', `${alias}.tenant`])
         .whereRaw('?? = ??', ['report_ticket.ticket_id', `${alias}.ticket_id`])
         .select(conn.raw('1'));
       applyClient(tickets, 'tickets', 'report_ticket');
       ticketScope?.apply(tickets, 'report_ticket');
-      builder.whereExists(tickets);
-      return;
+      if (table === 'email_processed_messages') {
+        builder.whereExists(tickets);
+      } else {
+        // A survey can be independent of a ticket, for example a project survey.
+        builder.andWhere((query) => query.whereNull(`${alias}.ticket_id`).orWhereExists(tickets));
+      }
     }
 
-    applyClient(builder, table, alias);
     for (const resource of mapped) {
       if (resource === 'ticket') {
-        ticketScope?.apply(builder, alias);
+        if (!TICKET_LINKED_ROOTS.has(table)) ticketScope?.apply(builder, alias);
         continue;
       }
 
@@ -163,20 +175,19 @@ export async function resolveReportClientScope(
     }
   };
 
-  const narrow = (builder: Knex.QueryBuilder, table: string, alias: string, passthrough: readonly string[]): ClientScopeResult<true> => {
-    if (passthrough.includes(table)) return clientScopeOk(true);
+  const narrow = (builder: Knex.QueryBuilder, table: string, alias: string): ClientScopeResult<true> => {
     const mapped = input.dataResources && Object.hasOwn(input.dataResources, table)
       ? input.dataResources[table]
       : undefined;
     const kind = classifyTableOwnership(table);
-    if ((input.dataResources && !mapped) || (kind !== 'owned' && mapped?.length !== 0 && table !== 'email_processed_messages')) {
+    if (!mapped || (kind !== 'owned' && mapped.length !== 0 && !(table === 'email_processed_messages' && mapped.includes('ticket')))) {
       return clientScopeRefused({
         code: kind === 'exempt' ? 'not_client_attributable' : 'undeclared_table',
         table,
         reason: `${table} has no applicable report resource or client ownership mapping`,
       });
     }
-    if (mapped?.length !== 0) applyOne(builder, table, alias, mapped ?? []);
+    if (mapped.length !== 0) applyOne(builder, table, alias, mapped);
     return clientScopeOk(true);
   };
 
@@ -185,7 +196,7 @@ export async function resolveReportClientScope(
     narrowAnchors(builder, anchors) {
       for (const anchor of anchors) {
         const apply = (query: Knex.QueryBuilder) => {
-          const result = narrow(query, anchor.table, anchor.alias, []);
+          const result = narrow(query, anchor.table, anchor.alias);
           if (result.ok === false) throw new ClientScopeRefusedError(result.refusal);
         };
         if (anchor.nullable) {
@@ -199,9 +210,9 @@ export async function resolveReportClientScope(
         }
       }
     },
-    narrowTable(builder, tableExpression, passthrough = []) {
+    narrowTable(builder, tableExpression) {
       const { tableName, rootAlias } = parseTableExpression(tableExpression);
-      return narrow(builder, tableName, rootAlias, passthrough);
+      return narrow(builder, tableName, rootAlias);
     },
     async permitsClient(connection, tenant, clientId) {
       const mapped = input.dataResources?.clients ?? [];

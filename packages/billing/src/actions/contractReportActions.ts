@@ -1,5 +1,7 @@
 'use server'
 
+import { findReport } from '@alga-psa/reporting/catalog/reportCatalog';
+
 import { createTenantKnex, type TenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -258,7 +260,7 @@ export const getContractRevenueReport = withAuth(async (user, { tenant }): Promi
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports', dataResources: findReport('contract-reports')?.dataResources ?? {} });
 
     const today = new Date();
     const yearStartDateOnly = new Date(Date.UTC(today.getUTCFullYear(), 0, 1, 0, 0, 0, 0)).toISOString().slice(0, 10);
@@ -369,7 +371,7 @@ export const getContractExpirationReport = withAuth(async (user, { tenant }): Pr
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports', dataResources: findReport('contract-reports')?.dataResources ?? {} });
 
     const today = new Date();
 
@@ -501,7 +503,7 @@ export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<B
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports', dataResources: findReport('contract-reports')?.dataResources ?? {} });
 
     // Weighted-burn pools: one row per (client contract assignment × bucket
     // pool). Used/remaining/overage come from the canonical period-scoped
@@ -657,7 +659,7 @@ export const getHourBlockUsageReport = withAuth(async (user, { tenant }): Promis
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports', dataResources: findReport('contract-reports')?.dataResources ?? {} });
 
     const blockQuery = db.table('hour_blocks as hb')
       .select(
@@ -730,7 +732,7 @@ export const getContractReportSummary = withAuth(async (user, { tenant }): Promi
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports', dataResources: findReport('contract-reports')?.dataResources ?? {} });
 
     const revenueData = await getContractRevenueReport();
     // Either refusal shape has to be passed through, or a refusal would be read as an empty report.

@@ -71,6 +71,12 @@ vi.mock('@alga-psa/authorization/clientReadScope', () => ({
   }),
 }));
 
+// This fixture isolates the client predicate. Billing resource rules are exercised in the DB suite.
+vi.mock('@alga-psa/authorization/readScope', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/readScope')>()),
+  resolveNarrowedReadScope: async () => null,
+}));
+
 function buildThenableQuery(result: any[]) {
   const builder: any = {};
   for (const method of [

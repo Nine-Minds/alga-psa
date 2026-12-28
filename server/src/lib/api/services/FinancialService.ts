@@ -19,6 +19,7 @@
 import type { Knex } from 'knex';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
+import { findReport } from '@alga-psa/reporting/catalog/reportCatalog';
 import { resolveReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
 import { localDateForInstant, resolveEffectiveTimeZone, withTransaction } from '@alga-psa/db';
 import { buildArAgingSections, emptyArAgingBucketTotals } from '@alga-psa/shared/billingClients/arAgingReport';
@@ -1437,15 +1438,15 @@ export class FinancialService extends BaseService<ITransaction> {
     // the same rule applies to key traffic.
     const caller = context?.user ?? (context?.userId ? { user_id: context.userId, tenant } : null);
     if (caller) {
-      const scope = await resolveReportClientScope(knex, { tenant, user: caller as any });
-      if (scope.narrowed) {
-        const narrowed = scope.narrowTable(query, 'invoices as i');
-        if (narrowed.ok === false) {
-          throw new ForbiddenError('Permission denied: this report cannot be limited to your clients');
-        }
-        if (clientId && !(await scope.permitsClient(knex, tenant, clientId))) {
-          throw new ForbiddenError('Permission denied: Cannot read this client');
-        }
+      const scope = await resolveReportClientScope(knex, {
+        tenant, user: caller as any, dataResources: findReport('ar-aging')?.dataResources ?? {},
+      });
+      const narrowed = scope.narrowTable(query, 'invoices as i');
+      if (narrowed.ok === false) {
+        throw new ForbiddenError('Permission denied: this report cannot be limited to your clients');
+      }
+      if (clientId && !(await scope.permitsClient(knex, tenant, clientId))) {
+        throw new ForbiddenError('Permission denied: Cannot read this client');
       }
     }
 

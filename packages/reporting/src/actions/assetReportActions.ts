@@ -94,7 +94,7 @@ export const getWarrantyAgingReport = withAuth(
       // Internal-only (the client portal has its own warranty report, scoped to
       // the signed-in contact's own client), the product, the plan floor and
       // both catalogued permissions, from the one entry the hub card renders.
-      await assertReportAccess(user, tenant, 'warranty-aging', knex);
+      const report = await assertReportAccess(user, tenant, 'warranty-aging', knex);
 
       if (input.clientId) {
         const outOfScope = await clientOutOfScopeError(knex, tenant, user, input.clientId);
@@ -103,7 +103,7 @@ export const getWarrantyAgingReport = withAuth(
 
       const scopedDb = await clientScopedTenantDb(knex, tenant, user, {
         reportId: 'assets.warrantyAging',
-        passthrough: [],
+        dataResources: report.dataResources ?? {},
       });
       const asOf = warrantyCalendarDate(new Date()) as string;
 

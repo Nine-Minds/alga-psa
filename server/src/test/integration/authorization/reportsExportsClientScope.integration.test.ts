@@ -14,6 +14,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures';
+import { getWarrantyAgingReport } from '../../../../../packages/reporting/src/actions/assetReportActions';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import {
@@ -87,7 +89,7 @@ import { ReportClientScopeRefusedError, type ReportDefinition } from '../../../.
 import { executeReport } from '../../../../../packages/reporting/src/lib/reports/actions/executeReport';
 import { getTicketWorkloadReport, getTicketAgingReport, getTeamPerformanceReport, getEmailChannelHealthReport, getTimeUtilizationReport, getEmployeeUtilizationReport } from '../../../../../packages/reporting/src/actions/helpdeskReportActions';
 import { getProjectHoursReport } from '../../../../../packages/reporting/src/actions/projectReportActions';
-import { clientScopedTenantDb } from '../../../../../packages/reporting/src/lib/reports/clientScope';
+import { clientScopedTenantDb, resolveReportClientScope } from '../../../../../packages/reporting/src/lib/reports/clientScope';
 import { searchClientsForPicker } from '../../../../../packages/clients/src/actions/clientPickerActions';
 import { getDeferredRevenueReport } from '../../../../../packages/reporting/src/actions/report-actions/getDeferredRevenueReport';
 import { getRecentClientInvoices } from '../../../../../packages/reporting/src/actions/report-actions/getRecentClientInvoices';
@@ -188,7 +190,7 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: ids.restricted, actorUserId: ids.admin });
     await setUserClientPortfolio(db, { tenant, userId: ids.restricted, clientIds: [clients.a, clients.b] });
 
-    for (const resourceType of ['ticket', 'time_entry', 'project', 'billing']) {
+    for (const resourceType of ['ticket', 'time_entry', 'project', 'billing', 'asset']) {
       const userId = await createUser(db, tenant, { user_type: 'internal' });
       resourceReaders[resourceType] = userId;
       const bundle = await createAuthorizationBundle(db, { tenant, name: `${resourceType}-only-${mark}`, actorUserId: ids.admin });
@@ -429,6 +431,56 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
       await db('users').where({ tenant: unbundledTenant, user_id: userId }).del();
       await db('tenants').where({ tenant: unbundledTenant }).del();
     }
+  });
+
+  it('refuses omitted roots and unapproved empty mappings before planning SQL', async () => {
+    asUser(ids.unrestricted);
+    const reportId = 'test.missing-declaration';
+    await expect(clientScopedTenantDb(db, tenant, ref.user, {
+      reportId, dataResources: undefined as never,
+    })).rejects.toMatchObject({ refusal: { code: 'undeclared_table', reportId } });
+    for (const table of ['assets', 'survey_responses', 'no_such_config_table']) {
+      await expect(clientScopedTenantDb(db, tenant, ref.user, {
+        reportId, dataResources: { [table]: [] },
+      })).rejects.toMatchObject({ refusal: { code: 'undeclared_table', table, reportId } });
+    }
+    const identity = await resolveReportClientScope(db, { tenant, user: ref.user });
+    expect(await identity.permitsClient(db, tenant, clients.a)).toBe(true);
+    expect(identity.narrowTable(db.queryBuilder(), 'assets')).toMatchObject({ ok: false });
+
+    const reportDb = await clientScopedTenantDb(db, tenant, ref.user, {
+      reportId, dataResources: { email_providers: [] },
+    });
+    expect(reportDb.table('email_providers').toSQL().bindings).toEqual([tenant]);
+    expect(() => reportDb.subquery('assets')).toThrow(/no applicable report resource/);
+
+    await expect(countOf({
+      ...reportOf(reportId, [metric('assets', { table: 'assets', aggregation: 'count' })]),
+      dataResources: { assets: [] },
+    }, ids.unrestricted)).rejects.toMatchObject({ refusal: { code: 'undeclared_table', table: 'assets' } });
+  });
+
+  it('applies an asset-only rule to warranty rows, counts and client totals', async () => {
+    for (const key of ['a', 'b'] as const) {
+      await insertTestAssets(db, {
+        tenant, asset_type: 'workstation', client_id: clients[key],
+        name: nameOf(key), asset_tag: `WAR-${key}-${mark}`,
+        status: 'active', warranty_end_date: new Date(),
+      });
+    }
+    asUser(resourceReaders.asset);
+    const identity = await resolveReportClientScope(db, { tenant, user: ref.user });
+    expect(identity.narrowed).toBe(false);
+    expect(await getWarrantyAgingReport()).toMatchObject({
+      rows: [{ clientId: clients.a }],
+      summary: { withWarranty: 1, clients: 1 },
+    });
+    expect(await getWarrantyAgingReport({ clientId: clients.b })).toMatchObject({
+      rows: [], summary: { withWarranty: 0, clients: 0 },
+    });
+
+    asUser(ids.unrestricted);
+    expect(await getWarrantyAgingReport()).toMatchObject({ summary: { withWarranty: 2, clients: 2 } });
   });
 
   it('T019 scopes both utilization reports to time-entry bundle rules without a client rule', async () => {

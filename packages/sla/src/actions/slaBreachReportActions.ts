@@ -1,5 +1,7 @@
 'use server';
 
+import { findReport } from '@alga-psa/reporting/catalog/reportCatalog';
+
 import { CodedError } from '@alga-psa/ui/lib/errorHandling';
 import { z } from 'zod';
 import type { Knex } from 'knex';
@@ -226,8 +228,7 @@ export const getSlaBreachRateReport = withAuth(
 
       return await withTransaction(knex, async (trx: Knex.Transaction) => {
         const scopedDb = await clientScopedTenantDb(trx, tenant, user, {
-          reportId: 'sla.breach_rate',
-          passthrough: [],
+          reportId: 'sla.breach_rate', dataResources: findReport('sla-breach')?.dataResources ?? {}
         });
 
         const query = scopedDb.table('tickets as t').whereNotNull('t.sla_policy_id');
@@ -331,8 +332,7 @@ export const getSlaBreachedTickets = withAuth(
 
       return await withTransaction(knex, async (trx: Knex.Transaction) => {
         const scopedDb = await clientScopedTenantDb(trx, tenant, user, {
-          reportId: 'sla.breach_rate',
-          passthrough: [],
+          reportId: 'sla.breach_rate', dataResources: findReport('sla-breach')?.dataResources ?? {}
         });
 
         const query = scopedDb.table('tickets as t').whereNotNull('t.sla_policy_id');

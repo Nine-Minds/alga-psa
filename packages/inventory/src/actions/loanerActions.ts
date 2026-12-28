@@ -252,7 +252,7 @@ export const loanersOutReport = withAuth(async (user, { tenant }): Promise<Loane
     await requireInvPerm(user, 'read');
     const { knex: db } = await createTenantKnex();
     return withTransaction(db, async (trx: Knex.Transaction) => {
-      const clientScope = await resolveReportClientScope(trx, { tenant, user });
+      const clientScope = await resolveReportClientScope(trx, { tenant, user, dataResources: { clients: ['client'] } });
       const query = joinOpenLoanerCheckout(
         trx('stock_units as su')
           .where({ 'su.tenant': tenant, 'su.status': 'on_loan' }),

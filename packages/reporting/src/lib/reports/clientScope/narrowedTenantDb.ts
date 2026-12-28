@@ -5,34 +5,37 @@ import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import { resolveReportClientScope, type ReportDataResources } from './reportClientScope';
 import { ClientScopeRefusedError } from './refusal';
 
-/**
- * A tenant-scoped db handle for a hand-written report: every query it starts is narrowed to the subject's clients.
- *
- * `table()` and `subquery()` narrow the ROOT table of each query through its ownership declaration (a client-owned
- * root gets the client predicate; a root listed in `passthrough` is report configuration and is left alone; any other
- * root throws `ClientScopeRefusedError`, which the report action turns into a catalogued refusal). Joins decorate rows
- * the root already admitted. The escape hatches that start a query without a root check (`unscoped`, `scoped`,
- * `parentScopedTable`) refuse for a narrowed subject.
- *
- * A subject nothing narrows gets the plain `tenantDb` handle back, untouched, after one cached probe.
- */
+/** Scope each table and subquery root of a hand-written report, even for an unrestricted viewer. */
 export async function clientScopedTenantDb(
   conn: Knex | Knex.Transaction,
   tenant: string,
   user: SubjectUserInput,
   options: {
     reportId: string;
-    passthrough?: readonly string[];
-    dataResources?: ReportDataResources;
+    dataResources: ReportDataResources;
     requestCache?: AuthorizationRequestCache;
   }
 ): Promise<TenantDb> {
+  if (!options.dataResources) {
+    throw new ClientScopeRefusedError({
+      code: 'undeclared_table',
+      reportId: options.reportId,
+      reason: 'The report must declare its query roots',
+    });
+  }
   const db = tenantDb(conn, tenant);
-  const scope = await resolveReportClientScope(conn, { tenant, user, dataResources: options.dataResources, requestCache: options.requestCache });
-  if (!scope.narrowed && !options.dataResources) return db;
+  let scope;
+  try {
+    scope = await resolveReportClientScope(conn, { tenant, user, dataResources: options.dataResources, requestCache: options.requestCache });
+  } catch (error) {
+    if (error instanceof ClientScopeRefusedError) {
+      throw new ClientScopeRefusedError({ ...error.refusal, reportId: options.reportId });
+    }
+    throw error;
+  }
 
   const narrowRoot = <B extends Knex.QueryBuilder>(builder: B, tableExpression: string): B => {
-    const result = scope.narrowTable(builder, tableExpression, options.passthrough);
+    const result = scope.narrowTable(builder, tableExpression);
     if (result.ok === false) throw new ClientScopeRefusedError({ ...result.refusal, reportId: options.reportId });
     return builder;
   };
