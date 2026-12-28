@@ -8,6 +8,7 @@ import uiBackNav from './ui-back-nav.js';
 import uiPageHeading from './ui-page-heading.js';
 import uiRawButton from './ui-raw-button.js';
 import uiSettingsGroup from './ui-settings-group.js';
+import uiViewSwitcherClass from './ui-view-switcher-class.js';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -27,6 +28,7 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
   { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 5, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
+  { name: 'ui-view-switcher-class', rule: uiViewSwitcherClass, fixture: 'view-switcher-class', count: 10, occurrence: '<ViewSwitcher className="bg-white" />' },
 ]) {
   const filename = path.join(FIXTURES, dir, `${fixture}.fixture.tsx`);
   const code = fs.readFileSync(filename, 'utf8');

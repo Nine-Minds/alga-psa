@@ -248,6 +248,33 @@ read `useContentCardVariant()` (`'default' | 'bento'`) from
 component can't reasonably compress (e.g. the documents manager), build a
 compact tile representation and open the full component in a `Dialog`.
 
+## View switcher
+
+`ViewSwitcher` offers two to four ways to see the same content in the same place: Grid /
+List, Month / Week / Day, Form / JSON. One option is always chosen. The change shows at
+once and saves no data.
+
+| You need | Use |
+|---|---|
+| Another view of the same content | `ViewSwitcher` |
+| Separate sections of a page, more than four items, or a section kept in the address | `CustomTabs` |
+| A shorter list | A filter |
+| Something on or off | A toggle button or a `Switch` |
+| A value that a form saves or sends | A form control |
+
+It has one look on every screen: the chosen option is tinted (`soft`), the others are plain
+(`ghost`), inside one thin frame. It is never filled, because a filled button is the page's
+primary action.
+
+- `size` changes the height, the text size and the icon size, never the look. Use `sm`
+  inside a record body or a dense toolbar.
+- Callers pass no colour, border, height or text size class. `className` is for layout only:
+  `ml-auto`, `shrink-0`, `w-fit`.
+- If the tint is too weak somewhere, change the shared control, not the screen.
+- Inside a calendar toolbar the calendar library's button styles win over utility classes, so
+  `CalendarStyleProvider` restates the same look there. Change both together.
+- Extensions use the `ViewSwitcher` of `packages/ui-kit`, which has the same look.
+
 ## Page chrome
 
 Page chrome is the frame around a screen's content: the back control, the page
@@ -423,7 +450,7 @@ only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 
-Four ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
+Five ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
 today's count as a ceiling that may fall but never rise. The same check runs the
 ratchets' own tests.
 
@@ -433,6 +460,7 @@ ratchets' own tests.
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `custom-rules/ui-settings-group` | On settings, profile and account screens: `CardHeader`, `CardTitle`, `CardDescription`, `<h2>`, `<h3>` | `SettingsSection` and `SettingsPart` | same file |
+| `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
 | `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | zero findings in every namespace |
 | `tools/i18n/find-untranslated-ui.cjs --fail-on-high` | English page text or a label written in a component instead of a translation key; runs in "Validate translations" | A key in `server/public/locales/en`, or an `i18n-literal` comment with the reason | none |

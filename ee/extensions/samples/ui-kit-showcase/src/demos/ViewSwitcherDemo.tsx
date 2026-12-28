@@ -1,5 +1,5 @@
 import React from 'react';
-import { ViewSwitcher, Stack, Text } from '@alga/ui-kit';
+import { Card, ViewSwitcher, Stack, Text } from '@alga/ui-kit';
 import { DemoSection } from '../components/DemoSection';
 
 type View = 'cards' | 'table';
@@ -40,7 +40,7 @@ export function ViewSwitcherDemo() {
   return (
     <DemoSection
       title="ViewSwitcher"
-      description="A segmented control for switching between different view modes."
+      description="A segmented control for switching between views of the same content. The chosen option is tinted, on the page and on a card."
     >
       <Stack gap={12}>
         <ViewSwitcher
@@ -48,6 +48,13 @@ export function ViewSwitcherDemo() {
           currentView={currentView}
           onChange={setCurrentView}
         />
+        <Card>
+          <ViewSwitcher
+            options={viewOptions}
+            currentView={currentView}
+            onChange={setCurrentView}
+          />
+        </Card>
         <Text size="sm" color="muted">
           Selected view: <Text as="span" weight={600}>{currentView}</Text>
         </Text>

@@ -21,7 +21,7 @@ export type ViewSwitcherProps<T extends string> = {
   style?: React.CSSProperties;
 };
 
-/** Segmented button group for switching between views (e.g. list / grid). */
+/** Segmented button group for switching between views (e.g. list / grid). The chosen option is tinted. */
 export function ViewSwitcher<T extends string>({
   currentView,
   onChange,
@@ -92,7 +92,6 @@ function ViewSwitcherButton<T extends string>({
     padding: '0 12px',
     height: '100%',
     border: 'none',
-    borderRight: isLast ? 'none' : '1px solid var(--alga-border, #d1d5db)',
     borderRadius: borderRadiusValue,
     cursor: 'pointer',
     fontSize: 13,
@@ -102,8 +101,10 @@ function ViewSwitcherButton<T extends string>({
     outline: 'none',
     ...(isActive
       ? {
-          backgroundColor: 'var(--alga-primary, #8a4dea)',
-          color: 'var(--alga-primary-foreground, #fff)',
+          backgroundColor: `color-mix(in srgb, var(--alga-primary, #8a4dea) ${
+            hovered ? 'var(--alga-selected-tint-hover, 26%)' : 'var(--alga-selected-tint, 18%)'
+          }, transparent)`,
+          color: 'var(--alga-fg, #111)',
         }
       : {
           backgroundColor: hovered

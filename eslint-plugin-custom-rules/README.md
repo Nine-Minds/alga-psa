@@ -35,9 +35,9 @@ Ensures required props are defined in React components.
 
 Prevents imports from legacy extension system paths, enforcing use of v2 APIs.
 
-### `ui-back-nav`, `ui-page-heading`, `ui-raw-button`, `ui-settings-group`
+### `ui-back-nav`, `ui-page-heading`, `ui-raw-button`, `ui-settings-group`, `ui-view-switcher-class`
 
-Stop new hand-made back controls, `<h1>` page titles and raw `<button>` elements in `.tsx` files outside `packages/ui` and `packages/ui-kit`. `ui-settings-group` looks at settings, profile and account screens only and stops hand-made groups there: `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` and `<h3>` instead of `SettingsSection`.
+Stop new hand-made back controls, `<h1>` page titles and raw `<button>` elements in `.tsx` files outside `packages/ui` and `packages/ui-kit`. `ui-settings-group` looks at settings, profile and account screens only and stops hand-made groups there: `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` and `<h3>` instead of `SettingsSection`. `ui-view-switcher-class` counts each `<ViewSwitcher>` whose `className` sets a colour, border, height or text size.
 
 These rules are ratchets. Each counts its occurrences in a file and compares the count with that file's ceiling in `ui-chrome-baseline.json`; a file that is not listed has a ceiling of zero. A count above the ceiling fails, and so does one below it, until the ceiling is lowered:
 
@@ -49,7 +49,7 @@ npm run lint:ui-chrome:check                      # dead entries and comments th
 
 `ui-chrome-ratchet.js` holds the shared logic and `ui-chrome-scope.js` the file scope.
 
-**Documentation**: See [Page chrome](../docs/ui/design_guidelines.md#page-chrome) for the rules and the exception path.
+**Documentation**: See [Page chrome](../docs/ui/design_guidelines.md#page-chrome) for the rules and the exception path, and [View switcher](../docs/ui/design_guidelines.md#view-switcher) for the look of the switcher.
 
 ## Testing
 

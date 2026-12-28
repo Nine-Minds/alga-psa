@@ -10,12 +10,17 @@ export interface ViewSwitcherOption<T extends string> {
   id?: string;
 }
 
+// The soft tint is faint on dark grounds, so the chosen option is stronger there.
+// CalendarStyleProvider restates this look for calendar toolbars; change both.
+const ACTIVE_CLASS =
+  'dark:bg-[rgb(var(--color-primary-500)/0.30)] dark:hover:bg-[rgb(var(--color-primary-500)/0.38)]';
+
 interface ViewSwitcherProps<T extends string> {
   currentView: T;
   onChange: (view: T) => void;
   options: ViewSwitcherOption<T>[];
   className?: string;
-  /** `sm` is the compact variant for inline use inside a record body. */
+  /** Height, text and icon size only; the look is the same. `sm` suits inline use inside a record body. */
   size?: 'default' | 'sm';
   'aria-label'?: string;
 }
@@ -47,12 +52,11 @@ const ViewSwitcher = <T extends string>({
           <Button
             key={option.value}
             id={option.id ?? `${option.value}-view-btn`}
-            // Inline (sm) switchers sit inside record bodies, so they stay quiet:
-            // a filled primary there competes with the screen's real primary action.
-            variant={isActive ? (isCompact ? 'soft' : 'default') : (isCompact ? 'ghost' : 'outline')}
+            // Never a filled primary: it competes with the screen's real primary action.
+            variant={isActive ? 'soft' : 'ghost'}
             size={isCompact ? 'xs' : 'sm'}
             onClick={() => onChange(option.value)}
-            className="rounded-none border-0 h-auto grow"
+            className={cn('rounded-none border-0 h-auto grow', isActive && ACTIVE_CLASS)}
             aria-pressed={isActive}
             disabled={option.disabled}
           >
