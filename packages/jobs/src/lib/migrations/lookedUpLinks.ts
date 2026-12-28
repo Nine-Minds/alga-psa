@@ -1,5 +1,5 @@
 import type { tenantDb } from '@alga-psa/db';
-import { AMP_29_COLUMNS, AMP_29_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { AMP_212_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { ownRows } from './ownRows';
 
@@ -19,7 +19,7 @@ export interface LookedUpColumn {
 /** The looked-up columns of an entity, by native column. */
 export function lookedUpColumns(entity: AmpWorkspaceEntity): Map<string, LookedUpColumn> {
   const found = new Map<string, LookedUpColumn>();
-  if (!AMP_29_TABLES.includes(entity) && !AMP_29_COLUMNS[entity]) return found;
+  if (!AMP_29_TABLES.includes(entity) && !AMP_29_COLUMNS[entity] && !AMP_212_TABLES.includes(entity)) return found;
   const columns = Object.entries(WORKSPACE_MAPPING[entity].columns as Record<string, string>), fields = workspaceFields(entity);
   for (const [, native] of columns) {
     const sharing = columns.filter(([, other]) => other === native);

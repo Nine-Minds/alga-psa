@@ -38,6 +38,8 @@ export {
   AMP_29_COLUMNS,
   AMP_210_COLUMNS,
   AMP_211_COLUMNS,
+  AMP_212_COLUMNS,
+  AMP_213_COLUMNS,
   parseFormatVersion,
   tablesRequiringAmp23,
   tablesRequiringAmp27,
@@ -49,6 +51,10 @@ export {
   columnsRequiringAmp210,
   tablesRequiringAmp211,
   columnsRequiringAmp211,
+  tablesRequiringAmp212,
+  columnsRequiringAmp212,
+  tablesRequiringAmp213,
+  columnsRequiringAmp213,
   isSupportedFormatVersion,
   unsupportedVersionReason,
 } from './compatibility';
@@ -105,7 +111,7 @@ export type {
   AmpPackageRows,
 } from './types';
 
-export { AMP_27_TABLES, AMP_28_TABLES, AMP_29_TABLES, AMP_210_TABLES, AMP_211_TABLES, AMP_BILLING_TABLES, AMP_CORE_DETAIL_FIELDS, AMP_TENANT_OWNER_TABLES, AMP_MONEY_CURRENCY_SOURCES, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_FIELDS, AMP_WORKSPACE_TABLES, moneyFields, workspaceFields } from './workspace';
+export { AMP_27_TABLES, AMP_28_TABLES, AMP_29_TABLES, AMP_210_TABLES, AMP_211_TABLES, AMP_212_TABLES, AMP_213_TABLES, AMP_BILLING_TABLES, AMP_CORE_DETAIL_FIELDS, AMP_TENANT_OWNER_TABLES, AMP_MONEY_CURRENCY_SOURCES, AMP_OPTIONAL_DOMAIN_TABLES, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_FIELDS, AMP_WORKSPACE_TABLES, moneyFields, workspaceFields } from './workspace';
 export type { AmpCoreDetailEntity, AmpWorkspaceEntity, WorkspaceField } from './workspace';
 export { orderAmpRecords } from './graph';
 export { AMP_CONTENT_COLUMNS, ampContentFields, ampContentUri, parseAmpContentUri } from './content';
