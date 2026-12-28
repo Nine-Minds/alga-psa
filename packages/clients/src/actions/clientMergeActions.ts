@@ -1,5 +1,7 @@
 'use server'
 
+import { authorizeContactReparenting } from '@alga-psa/shared/models/contactMutationCommands';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
@@ -50,7 +52,7 @@ export type {
 
 function mergeActionErrorFrom(error: unknown): ClientMergeActionError | null {
   if (error instanceof RecordMutationNotFoundError) {
-    return actionError(error.message, 'msp/clients:errors.client.notFound');
+    return actionError('Client not found', 'msp/clients:errors.client.notFound');
   }
   if (error instanceof ClientMergeBlockedError) {
     const first = error.blockers[0];
@@ -96,8 +98,13 @@ export const previewClientMerge = withAuth(async (
   try {
     await assertCanMerge(user);
     const { knex } = await createTenantKnex();
-    return await withTransaction(knex, async (trx: Knex.Transaction) =>
-      previewClientMergeInternal(trx, tenant, input));
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const scope = await createClientScopeContext(trx, tenant, user);
+      if (!await scope.permits('client', input.sourceClientId) || !await scope.permits('client', input.targetClientId)) {
+        throw new RecordMutationNotFoundError('client');
+      }
+      return previewClientMergeInternal(trx, tenant, input);
+    });
   } catch (error) {
     const expected = mergeActionErrorFrom(error);
     if (expected) return expected;
@@ -121,6 +128,9 @@ export const mergeClientIntoParent = withAuth(async (
       });
       await authorizeRecordMutation(trx, {
         tenant, user, resourceType: 'client', action: 'update', recordId: input.targetClientId, requestCache,
+      });
+      await authorizeContactReparenting(trx, {
+        tenant, user, sourceClientId: input.sourceClientId, targetClientId: input.targetClientId, requestCache,
       });
       return executeClientMerge(trx, tenant, user.user_id, input);
     });

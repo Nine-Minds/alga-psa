@@ -1,5 +1,6 @@
 'use server'
 
+import { authorizeRecordMutation } from '@alga-psa/authorization/recordMutationAuthorization';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { createTenantKnex } from '@alga-psa/db';
@@ -135,6 +136,7 @@ export const addClientTaxRate = withAuth(async (
 
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: client_id });
       const db = tenantDb(trx, tenant);
 
     // 1. Phase 1 Constraint: Check if a default rate already exists
@@ -221,6 +223,7 @@ export const removeClientTaxRate = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
     const deletedCount = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: clientId });
       return await tenantDb(trx, tenant).table<IClientTaxRateAssociation>('client_tax_rates')
         .where({
           client_id: clientId,
@@ -259,22 +262,17 @@ export const updateDefaultClientTaxRate = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    // Validate that the newTaxRateId exists for this tenant (optional but good practice)
-    const newRateExists = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await tenantDb(trx, tenant).table('tax_rates')
-        .where({ tax_rate_id: newTaxRateId })
-        .first();
-    });
-    if (!newRateExists) {
-      return actionError(
-        `Tax rate with ID ${newTaxRateId} not found.`,
-        'msp/clients:errors.taxRate.rateNotFound',
-        { id: newTaxRateId },
-      );
-    }
-
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: clientId });
       const db = tenantDb(trx, tenant);
+      const rate = await db.table('tax_rates').where({ tax_rate_id: newTaxRateId }).first();
+      if (!rate) {
+        return actionError(
+          `Tax rate with ID ${newTaxRateId} not found.`,
+          'msp/clients:errors.taxRate.rateNotFound',
+          { id: newTaxRateId },
+        );
+      }
 
     // 1. Find the current default rate ID (if one exists)
     const currentDefaultResult = await db.table<IClientTaxRateAssociation>('client_tax_rates')

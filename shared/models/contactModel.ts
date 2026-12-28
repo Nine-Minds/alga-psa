@@ -4,6 +4,7 @@
  * server actions and used by both server actions and workflow actions.
  */
 
+import { assertContactCanChangeClient } from './contactMoveReferences';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
@@ -1079,13 +1080,16 @@ export class ContactModel {
       additional_email_addresses?: PreparedEmailAddressInput[];
       primary_email_custom_type?: string | null;
     };
-    const existingContact = await tenantScopedTable(trx, 'contacts', tenant)
-      .where('contact_name_id', contactId)
-      .first<ContactRecord>();
+    const target = tenantScopedTable(trx, 'contacts', tenant).where('contact_name_id', contactId);
+    if (updateData.client_id !== undefined) target.forUpdate();
+    const existingContact = await target.first<ContactRecord>();
 
     if (!existingContact) {
       throw new Error('NOT_FOUND: Contact not found');
     }
+
+    const clientChanged = updateData.client_id !== undefined && updateData.client_id !== existingContact.client_id;
+    if (clientChanged) await assertContactCanChangeClient(trx, tenant, contactId);
 
     let promotedEmailRow: PreparedEmailAddressInput | null = null;
     // Set only for a bare promotion, where the caller sent no rows at all and the contact's
@@ -1201,8 +1205,7 @@ export class ContactModel {
     // Reports-to integrity. The manager FK is NO ACTION (a composite SET NULL would
     // null `tenant` too), so every transition that could orphan or cross-link the
     // hierarchy is handled here rather than by the database.
-    const clientChanged = Boolean(updateData.client_id) && updateData.client_id !== existingContact.client_id;
-    const effectiveClientId = updateData.client_id || existingContact.client_id;
+    const effectiveClientId = updateData.client_id === undefined ? existingContact.client_id : updateData.client_id;
     const managerInput = (updateData as { manager_contact_id?: string | null }).manager_contact_id;
     if (managerInput) {
       await assertValidContactManager(trx, tenant, {

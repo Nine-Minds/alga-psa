@@ -30,6 +30,7 @@ export class RecordMutationNotFoundError extends Error {
  */
 export async function authorizeRecordMutation(trx: Knex.Transaction, input: RecordMutationInput) {
   const { tenant, user, resourceType, recordId, action, destination } = input;
+  if (!tenant || !user.user_id) throw new Error('Record mutation requires tenant and user identity');
   const notFound = () => new RecordMutationNotFoundError(resourceType);
   const db = tenantDb(trx, tenant);
   const row = resourceType === 'client'
@@ -38,11 +39,6 @@ export async function authorizeRecordMutation(trx: Knex.Transaction, input: Reco
   if (!row) throw notFound();
 
   const moving = resourceType === 'contact' && destination && destination.clientId !== row.client_id;
-  if (moving && destination.clientId !== null) {
-    const target = await db.table('clients').where({ client_id: destination.clientId }).forKeyShare().first('client_id');
-    if (!target) throw notFound();
-  }
-
   if (isClientUserType(user.user_type)) return row;
 
   const requestCache = input.requestCache ?? new RequestLocalAuthorizationCache();
@@ -55,6 +51,11 @@ export async function authorizeRecordMutation(trx: Knex.Transaction, input: Reco
   }, action);
 
   if (!(await decide(row.client_id)).allowed) throw notFound();
+  if (moving && destination.clientId !== null) {
+    const target = await db.table('clients').where({ client_id: destination.clientId }).forKeyShare().first('client_id');
+    if (!target) throw notFound();
+  }
+
   if (moving) {
     if (destination.clientId !== null && !await scope.permits('client', destination.clientId)) throw notFound();
     if (!(await decide(destination.clientId)).allowed) throw notFound();

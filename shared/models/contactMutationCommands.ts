@@ -9,7 +9,7 @@ import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import type { IContact } from '@alga-psa/types';
-import { queueContactUpdated } from '../lib/contacts/contactEvents';
+import { queueContactArchived, queueContactUpdated } from '../lib/contacts/contactEvents';
 import { ContactModel, deleteContactCascade, type UpdateContactInput } from './contactModel';
 import { getContactLocations } from './contactLocation';
 
@@ -24,7 +24,7 @@ interface ContactActor {
 interface ContactUpdate extends ContactActor {
   contactId: string;
   destination?: { clientId: string | null };
-  expectedClientId?: string;
+  expectedClientId?: string | null;
   prepare: (before: IContact) => UpdateContactInput | Promise<UpdateContactInput>;
   applyLocations?: () => Promise<unknown>;
   updatedFieldKeys: string[];
@@ -68,7 +68,13 @@ export async function updateContactAs(trx: Knex.Transaction, command: ContactUpd
 /** Bulk lifecycle changes preserve the existing explicit bulk reactivation of linked portal users. */
 export async function setClientContactsInactiveAs(
   trx: Knex.Transaction,
-  command: ContactActor & { clientId: string; inactive: boolean; includeAlreadyInactive?: boolean },
+  command: ContactActor & {
+    clientId: string;
+    inactive: boolean;
+    includeAlreadyInactive?: boolean;
+    /** The REST client archive historically emits only CONTACT_ARCHIVED for its contacts. */
+    archiveEventAt?: string;
+  },
 ): Promise<string[]> {
   const { tenant, user, clientId, inactive } = command;
   const requestCache = command.requestCache ?? new RequestLocalAuthorizationCache();
@@ -88,9 +94,12 @@ export async function setClientContactsInactiveAs(
     if (Boolean(before.is_inactive) !== inactive) {
       changed.push(contact_name_id);
       const snapshot = { ...before, contact_name_id };
-      queueContactUpdated(trx, tenant, snapshot, { ...snapshot, is_inactive: inactive }, ['is_inactive'], {
-        actorUserId: user.user_id ?? undefined,
-      });
+      const options = { actorUserId: user.user_id ?? undefined };
+      if (inactive && command.archiveEventAt) {
+        queueContactArchived(trx, tenant, { contactId: contact_name_id, clientId }, options, command.archiveEventAt);
+      } else {
+        queueContactUpdated(trx, tenant, snapshot, { ...snapshot, is_inactive: inactive }, ['is_inactive'], options);
+      }
     }
     lockedIds.push(contact_name_id);
   }
@@ -99,6 +108,26 @@ export async function setClientContactsInactiveAs(
   }
   await setPortalUsersInactive(trx, tenant, lockedIds, inactive);
   return changed;
+}
+
+/**
+ * A client merge moves ownership of the parent records together with their
+ * contacts. The caller has locked and authorized both client rows.
+ */
+export async function authorizeContactReparenting(
+  trx: Knex.Transaction,
+  command: ContactActor & { sourceClientId: string; targetClientId: string },
+): Promise<void> {
+  const { tenant, user, sourceClientId, targetClientId, requestCache } = command;
+  const contacts = await tenantDb(trx, tenant).table('contacts')
+    .where({ client_id: sourceClientId }).orderBy('contact_name_id').select('contact_name_id');
+  for (const { contact_name_id } of contacts) {
+    const locked = await authorizeRecordMutation(trx, {
+      tenant, user, resourceType: 'contact', action: 'update', recordId: contact_name_id,
+      destination: { clientId: targetClientId }, requestCache,
+    });
+    if (locked.client_id !== sourceClientId) throw new RecordMutationNotFoundError('contact');
+  }
 }
 
 export async function deleteContactAs(trx: Knex.Transaction, command: ContactActor & { contactId: string }) {
@@ -113,7 +142,7 @@ export async function deleteContactAs(trx: Knex.Transaction, command: ContactAct
         deleteTags: (tagTrx, id) => deleteEntityTags(tagTrx, id, 'contact'),
       });
       if (!deleted) throw new RecordMutationNotFoundError('contact');
-    })
+    }, { reuseTransaction: true })
   );
   if (result.deleted) {
     const occurredAt = new Date().toISOString();

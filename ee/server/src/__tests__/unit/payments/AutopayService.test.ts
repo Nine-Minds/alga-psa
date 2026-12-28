@@ -14,6 +14,7 @@ const currentPaymentMethod = { payment_method_id: 'pm-new', external_payment_met
 
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(),
+  registerAfterCommit: vi.fn(),
   tenantDb: vi.fn((knex: any) => ({ table: (name: string) => knex.table(name) })),
 }));
 vi.mock('../../../lib/payments/PaymentService', () => ({ PaymentService: { create: vi.fn(async () => ({ recordAutoPaySuccess, expireActiveLinksForInvoice, getOrCreatePaymentLink, getPaymentSettings })) } }));
@@ -25,7 +26,8 @@ vi.mock('@alga-psa/billing/services/invoiceBillingRecipientService', () => ({ re
 vi.mock('@alga-psa/billing/lib/payments/invoicePaymentUrls', () => ({ buildDurablePaymentUrl: (...a: unknown[]) => buildDurablePaymentUrl(...a), buildPortalInvoiceUrl: (...a: unknown[]) => buildPortalInvoiceUrl(...a) }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(), publishEvent: vi.fn(async () => undefined), publishNonCatalogWorkflowEvent: vi.fn(async () => undefined), publishStoredWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined), publishNonCatalogEventByName: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined) }));
 
-import { getConnection } from '@alga-psa/db';
+import { getConnection, registerAfterCommit } from '@alga-psa/db';
+import { signalProfileAutopayChanged } from '../../../lib/temporal/invoiceAutopay';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { AutopayService } from '../../../lib/payments/AutopayService';
 
@@ -77,6 +79,25 @@ describe('AutopayService single-attempt executor', () => {
     sendEmail.mockResolvedValue({ success: true });
     buildDurablePaymentUrl.mockResolvedValue('https://app.example.test/pay/TOKEN');
     buildPortalInvoiceUrl.mockResolvedValue('https://app.example.test/client-portal/billing?tab=invoices&invoiceId=invoice-1');
+  });
+
+  it('writes enrollment changes on the supplied transaction and signals only after commit', async () => {
+    const { knex: trx, updates } = makeKnex();
+    trx.isTransaction = true;
+    const service = await AutopayService.create('tenant-1', trx);
+    await service.disenroll('profile-1', 'msp_request', 'user-1');
+    expect(updates).toEqual([expect.objectContaining({
+      table: 'billing_profile_autopay',
+      where: [{ billing_profile_id: 'profile-1', is_enabled: true }],
+      values: expect.objectContaining({ is_enabled: false, disabled_by_user_id: 'user-1' }),
+    })]);
+    expect(getConnection).not.toHaveBeenCalled();
+    expect(signalProfileAutopayChanged).not.toHaveBeenCalled();
+    expect(registerAfterCommit).toHaveBeenCalledWith(trx, expect.any(Function), expect.any(String));
+    const [, afterCommit] = vi.mocked(registerAfterCommit).mock.calls[0];
+    await afterCommit();
+    expect(getConnection).toHaveBeenCalledWith('tenant-1');
+    expect(signalProfileAutopayChanged).toHaveBeenCalledWith(expect.anything(), 'tenant-1', 'profile-1');
   });
 
   it('resumes processing attempts with the current enrolled card and the same idempotency key', async () => {

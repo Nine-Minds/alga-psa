@@ -35,6 +35,7 @@ export class ApiContactController extends ApiBaseController {
     
     super(contactService, {
       resource: 'contact',
+      checkExistenceBeforeDelete: false,
       createSchema: createContactSchema,
       updateSchema: updateContactSchema,
       querySchema: contactListQuerySchema,

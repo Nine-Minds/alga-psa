@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => ({
+  ...(await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>()),
+  authorizeRecordMutation: async (trx: any, { recordId }: { recordId: string }) =>
+    trx('contacts').where({ contact_name_id: recordId }).first(),
+}));
+
 const hasPermissionAsyncMock = vi.fn();
 const createTenantKnexMock = vi.fn(async () => ({ knex: {} as any }));
 const tenantDbMock = vi.fn((conn: any, _tenant?: string) => ({

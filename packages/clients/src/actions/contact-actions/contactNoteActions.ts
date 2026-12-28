@@ -9,14 +9,11 @@
 
 import { authorizeRecordMutation } from '@alga-psa/authorization/recordMutationAuthorization';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { withTransaction } from '@alga-psa/db';
+import { registerAfterCommit, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
-import {
-  createBlockDocument,
-  getBlockContent,
-  updateBlockContent,
-} from '@alga-psa/block-content/actions/blockContentActions';
+import { getBlockContent } from '@alga-psa/block-content/actions/blockContentActions';
+import { createBlockDocumentAs, updateBlockContentAs } from '@alga-psa/block-content/lib/blockContentWrites';
 import type { IDocument } from '@alga-psa/types';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildNoteCreatedPayload } from '@alga-psa/workflow-streams';
@@ -193,24 +190,24 @@ export const saveContactNote = withAuth(async (
 
       if (contact.notes_document_id) {
         // Update existing document
-        const updateResult = await updateBlockContent(contact.notes_document_id, {
+        const updateResult = await updateBlockContentAs(user, tenant, contact.notes_document_id, {
           block_data: blockData,
           user_id: user.user_id,
-        });
+        }, trx);
         if (isActionPermissionError(updateResult) || isActionMessageError(updateResult)) return updateResult as ContactNoteActionError;
 
-        await publishNoteDocumentUpdated(tenant, contact.notes_document_id, user.user_id);
+        registerAfterCommit(trx, () => publishNoteDocumentUpdated(tenant, contact.notes_document_id, user.user_id));
 
         return { document_id: contact.notes_document_id };
       } else {
         // Create new document and link to contact
-        const createResult = await createBlockDocument({
+        const createResult = await createBlockDocumentAs(user, tenant, {
           document_name: `${contact.full_name} Notes`,
           user_id: user.user_id,
           block_data: blockData,
           entityId: contactId,
           entityType: 'contact',
-        });
+        }, trx);
         if (isActionPermissionError(createResult) || isActionMessageError(createResult)) return createResult as ContactNoteActionError;
         const { document_id } = createResult;
 
@@ -222,23 +219,25 @@ export const saveContactNote = withAuth(async (
             updated_at: trx.fn.now(),
           });
 
-        const occurredAt = new Date().toISOString();
-        await publishWorkflowEvent({
-          eventType: 'NOTE_CREATED',
-          payload: buildNoteCreatedPayload({
-            noteId: document_id,
-            entityType: 'contact',
-            entityId: contactId,
-            createdByUserId: user.user_id,
-            createdAt: occurredAt,
-            visibility: 'internal',
-            bodyPreview: blockData,
-          }),
-          ctx: { tenantId: tenant, occurredAt, actor: { actorType: 'USER' as const, actorUserId: user.user_id } },
-          idempotencyKey: `note_created:contact:${contactId}:${document_id}`,
-        });
+        registerAfterCommit(trx, async () => {
+          const occurredAt = new Date().toISOString();
+          await publishWorkflowEvent({
+            eventType: 'NOTE_CREATED',
+            payload: buildNoteCreatedPayload({
+              noteId: document_id,
+              entityType: 'contact',
+              entityId: contactId,
+              createdByUserId: user.user_id,
+              createdAt: occurredAt,
+              visibility: 'internal',
+              bodyPreview: blockData,
+            }),
+            ctx: { tenantId: tenant, occurredAt, actor: { actorType: 'USER' as const, actorUserId: user.user_id } },
+            idempotencyKey: `note_created:contact:${contactId}:${document_id}`,
+          });
 
-        await publishNoteDocumentUpdated(tenant, document_id, user.user_id);
+          await publishNoteDocumentUpdated(tenant, document_id, user.user_id);
+        });
 
         return { document_id };
       }

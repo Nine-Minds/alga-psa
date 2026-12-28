@@ -1,5 +1,7 @@
 'use server'
 
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { authorizeBillingProfileContactWrites } from '@alga-psa/shared/billingClients/billingProfileContactScope';
 import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -160,7 +162,8 @@ export const setBillingProfileContacts = withAuth(async (
         return actionError('That billing profile no longer exists.', 'msp/clients:errors.billingProfile.notFound');
       }
 
-      await authorizeRecordMutation(trx, { tenant, user: user, resourceType: 'client', action: 'update', recordId: clientId });
+      const requestCache = new RequestLocalAuthorizationCache();
+      await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: clientId, requestCache });
 
       const db = tenantDb(trx, tenant);
       const requested = [...new Map(input.contacts.map((entry) => [entry.contactNameId, entry])).values()];
@@ -189,6 +192,9 @@ export const setBillingProfileContacts = withAuth(async (
         );
       }
 
+      await authorizeBillingProfileContactWrites(
+        trx, tenant, user, clientId, input.billingProfileId, requested.map((entry) => entry.contactNameId), requestCache,
+      );
       await db.table(TABLE).where({ billing_profile_id: input.billingProfileId }).del();
       if (requested.length > 0) {
         await db.table(TABLE).insert(requested.map((entry) => ({

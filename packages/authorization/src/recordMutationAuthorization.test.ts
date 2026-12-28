@@ -52,6 +52,14 @@ describe('transaction-bound record mutation authorization', () => {
     await expect(authorizeRecordMutation(trx, input)).rejects.toThrow('rules unavailable');
   });
 
+  it('honors delete aliases and refuses an action the API-key rules exclude', async () => {
+    resolveRules.mockResolvedValue([
+      { id: 'read-contact', resource: 'contact', action: 'read', templateKey: 'selected_clients', selectedClientIds: ['client'] },
+      { id: 'update-contact', resource: 'contact', action: 'update', templateKey: 'selected_clients', selectedClientIds: ['other-client'] },
+    ]);
+    await expect(authorizeRecordMutation(trx, input)).rejects.toBeInstanceOf(RecordMutationNotFoundError);
+  });
+
   it('evaluates the locked record with the API key identity', async () => {
     await expect(authorizeRecordMutation(trx, input)).resolves.toMatchObject({ client_id: 'client' });
     expect(resolveSubject).toHaveBeenCalledWith(trx, expect.objectContaining({ user: input.user }));

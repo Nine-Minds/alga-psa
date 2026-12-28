@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => ({
+  ...(await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>()),
+  authorizeRecordMutation: async () => ({ client_id: 'client-1' }),
+}));
+
 // The client-scope create gate needs a real connection; it is covered by the T008 integration test.
 // The create command's gate and duplicate lookup need a real connection; they are covered by the
 // contactCreateCommand integration tests. Here the command only hands the input on to the mocked model.
@@ -25,6 +30,7 @@ const replaceContactLocationsMock = vi.fn(async () => []);
 const isContactLocationClientMismatchMock = vi.fn((_error: unknown) => false);
 
 vi.mock('@alga-psa/db', () => ({
+  registerAfterCommit: vi.fn(),
   createTenantKnex: () => createTenantKnexMock(),
   tenantDb: (conn: any) => ({
     table: (table: string) => conn(table),
@@ -53,6 +59,12 @@ vi.mock('@alga-psa/shared/models/contactModel', () => ({
   },
 }));
 
+vi.mock('@alga-psa/shared/models/contactLocation', () => ({
+  getContactLocationCount: vi.fn(async () => 0),
+  getContactLocations: vi.fn(async () => []),
+  isContactLocationClientMismatch: (error: unknown) => isContactLocationClientMismatchMock(error),
+  replaceContactLocations: (...args: any[]) => replaceContactLocationsMock(...(args as [])),
+}));
 vi.mock('../../models/contactLocation', () => ({
   getContactLocationCount: vi.fn(async () => 0),
   getContactLocations: vi.fn(async () => []),

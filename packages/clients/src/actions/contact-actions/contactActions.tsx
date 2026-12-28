@@ -168,6 +168,9 @@ async function contactEmailConflictMessageFrom(error: unknown): Promise<string |
 }
 
 async function contactUpdateActionErrorFrom(error: unknown): Promise<ContactUpdateActionError | null> {
+  if (error instanceof RecordMutationNotFoundError) {
+    return actionError(error.message, 'msp/contacts:errors.contact.notFound');
+  }
   // Before the generic EMAIL_EXISTS handling: the create command's in-use refusal carries an English
   // message and no key, and names no one.
   if (isContactEmailInUseError(error)) {
@@ -1428,6 +1431,13 @@ async function resolveContactAndVerifyPermission(
   message ??= `Permission denied: ${await contactText('errors.contact.permissions.updateContacts')}`;
   if (isMspUser(user)) {
     await assertMspPermission(user, resource, action, message, trx);
+    if (action === 'update') {
+      const contact = await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'contact', action, recordId: contactId,
+      });
+      if (!contact.client_id) throw await contactError('errors.contact.notAssociatedWithClient');
+      return contact.client_id;
+    }
     return resolveContactClientId(trx, tenant, contactId);
   }
 

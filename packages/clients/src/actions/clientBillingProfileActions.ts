@@ -158,34 +158,44 @@ export const getClientAutopaySettings = withAuth(async (user, { tenant }, client
 export const startClientAutopaySetup = withAuth(async (user, { tenant }, clientId: string, billingProfileId: string) => {
   await assertMspPermission(user, 'billing', 'update', 'Permission denied: Cannot manage auto-pay settings');
   const { knex } = await createTenantKnex();
-  const profile = await tenantDb(knex, tenant).table('client_billing_profiles').where({ client_id: clientId, billing_profile_id: billingProfileId, is_active: true }).first();
-  if (!profile) throw new Error('Billing profile not found');
-  return await startSavedPaymentMethodSetup(tenant, clientId, billingProfileId, undefined, true);
+  return withTransaction(knex, async (trx) => {
+    await authorizeRecordMutation(trx, {
+      tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+    });
+    const profile = await tenantDb(trx, tenant).table('client_billing_profiles').where({ client_id: clientId, billing_profile_id: billingProfileId, is_active: true }).first();
+    if (!profile) throw new Error('Billing profile not found');
+    return await startSavedPaymentMethodSetup(tenant, clientId, billingProfileId, undefined, true, trx);
+  });
 });
 
 export const setClientAutopay = withAuth(async (user, { tenant }, input: { clientId: string; billingProfileId: string; paymentMethodId?: string; enabled: boolean; consentTextVersion: string; clientAuthorized?: boolean }) => {
   await assertMspPermission(user, 'billing', 'update', 'Permission denied: Cannot manage auto-pay settings');
   const { knex } = await createTenantKnex();
-  const profile = await tenantDb(knex, tenant).table('client_billing_profiles').where({ client_id: input.clientId, billing_profile_id: input.billingProfileId }).first();
-  if (!profile) throw new Error('Billing profile not found');
-  if (!input.enabled) return await disableBillingProfileAutopay(tenant, input.billingProfileId, 'msp_request', user.user_id);
-  // Exclusive ownership (F012): prevent direct Stripe autopay when AlgaPay autopay is active on this profile.
-  const activeAlgaPay = await algapayTables(knex, tenant)
-    .billingProfileAuthorizations()
-    .where({ billing_profile_id: input.billingProfileId, consent_status: 'active' })
-    .first('billing_profile_id');
-  if (activeAlgaPay) {
-    throw new Error('AlgaPay auto-pay is active on this billing profile. Revoke AlgaPay consent before enabling direct auto-pay.');
-  }
-  if (!input.paymentMethodId) throw new Error('Select a chargeable card');
-  if (input.clientAuthorized !== true) throw new Error('Confirm that the client has authorized recurring charges');
-  const requestHeaders = await headers();
-  await enrollBillingProfileAutopay(tenant, input.billingProfileId, input.paymentMethodId, {
-    userId: user.user_id, source: 'msp', consentTextVersion: input.consentTextVersion,
-    ip: requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ?? requestHeaders.get('x-real-ip'),
-    userAgent: requestHeaders.get('user-agent'),
+  return withTransaction(knex, async (trx) => {
+    await authorizeRecordMutation(trx, {
+      tenant, user, resourceType: 'client', action: 'update', recordId: input.clientId,
+    });
+    const profile = await tenantDb(trx, tenant).table('client_billing_profiles').where({ client_id: input.clientId, billing_profile_id: input.billingProfileId }).first();
+    if (!profile) throw new Error('Billing profile not found');
+    if (!input.enabled) return await disableBillingProfileAutopay(tenant, input.billingProfileId, 'msp_request', user.user_id, trx);
+    // Exclusive ownership (F012): prevent direct Stripe autopay when AlgaPay autopay is active on this profile.
+    const activeAlgaPay = await algapayTables(trx, tenant)
+      .billingProfileAuthorizations()
+      .where({ billing_profile_id: input.billingProfileId, consent_status: 'active' })
+      .first('billing_profile_id');
+    if (activeAlgaPay) {
+      throw new Error('AlgaPay auto-pay is active on this billing profile. Revoke AlgaPay consent before enabling direct auto-pay.');
+    }
+    if (!input.paymentMethodId) throw new Error('Select a chargeable card');
+    if (input.clientAuthorized !== true) throw new Error('Confirm that the client has authorized recurring charges');
+    const requestHeaders = await headers();
+    await enrollBillingProfileAutopay(tenant, input.billingProfileId, input.paymentMethodId, {
+      userId: user.user_id, source: 'msp', consentTextVersion: input.consentTextVersion,
+      ip: requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ?? requestHeaders.get('x-real-ip'),
+      userAgent: requestHeaders.get('user-agent'),
+    }, trx);
+    return true;
   });
-  return true;
 });
 
 async function authorizeBillingProfileWrite(trx: Knex.Transaction, tenant: string, user: IUserWithRoles, profileId: string) {

@@ -4,6 +4,9 @@
 import type { TenantScopedQuery } from '@alga-psa/db';
 
 export interface CrudOptions {
+  /** Disable when the service locks and checks record existence within its delete transaction. */
+  checkExistenceBeforeDelete?: boolean;
+
   resource: string;
   /** RBAC resource to check permissions against, when it differs from `resource`. */
   permissionResource?: string;

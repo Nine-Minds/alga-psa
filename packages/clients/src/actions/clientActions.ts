@@ -1,6 +1,7 @@
 'use server'
 
 import { randomUUID } from 'node:crypto';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
@@ -1123,6 +1124,8 @@ export const validateClientDeletion = withAuth(async (
   const { knex: db } = await createTenantKnex();
 
   const client = await withTransaction(db, async (trx: Knex.Transaction) => {
+    const scope = await createClientScopeContext(trx, tenant, user);
+    if (!await scope.permits('client', clientId)) return undefined;
     return await tenantScopedTable(trx, 'clients', tenant)
       .where({ client_id: clientId })
       .first();
@@ -1366,7 +1369,7 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
         };
         return { result, client };
       }
-      const result = await deleteEntityWithValidation('client', clientId, trx, tenant, removeClient);
+      const result = await deleteEntityWithValidation('client', clientId, trx, tenant, removeClient, { reuseTransaction: true });
       return { result, client };
     });
 
@@ -1891,13 +1894,14 @@ export const markClientInactiveWithContacts = withAuth(async (
   try {
     const occurredAt = new Date().toISOString();
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const requestCache = new RequestLocalAuthorizationCache();
       await authorizeRecordMutation(trx, {
-        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId, requestCache,
       });
       const db = tenantDb(trx, tenant);
       await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, { is_inactive: true });
       const changed = deactivateContacts
-        ? await setClientContactsInactiveAs(trx, { tenant, user, clientId, inactive: true })
+        ? await setClientContactsInactiveAs(trx, { tenant, user, clientId, inactive: true, requestCache })
         : [];
 
       // Mark the client as inactive
@@ -1954,8 +1958,9 @@ export const markClientActiveWithContacts = withAuth(async (
   try {
     const occurredAt = new Date().toISOString();
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const requestCache = new RequestLocalAuthorizationCache();
       await authorizeRecordMutation(trx, {
-        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId, requestCache,
       });
       const db = tenantDb(trx, tenant);
       let contactsReactivated = 0;
@@ -1990,7 +1995,7 @@ export const markClientActiveWithContacts = withAuth(async (
       }
 
       if (reactivateContacts) {
-        contactsReactivated = (await setClientContactsInactiveAs(trx, { tenant, user, clientId, inactive: false })).length;
+        contactsReactivated = (await setClientContactsInactiveAs(trx, { tenant, user, clientId, inactive: false, requestCache })).length;
       }
 
       return { contactsReactivated };

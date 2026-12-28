@@ -177,8 +177,6 @@ export class ContactService extends BaseService<IContact> {
     return (await createClientScopeContext(conn, context.tenant, subjectFromServiceContext(context))).narrowing('contact', alias);
   }
 
-  // LEVERAGE: pattern rest-assert-in-scope — twin of ClientService.assertClientInScope.
-  /** 404 for a contact the caller may not read: an out-of-scope contact is indistinguishable from a missing one. */
   async list(options: ListOptions, context: ServiceContext): Promise<ListResult<IContact>> {
     const { knex } = await this.getKnex();
     const {
@@ -477,8 +475,6 @@ export class ContactService extends BaseService<IContact> {
         }
       );
     }
-
-
   }
 
   async search(searchData: ContactSearchData, context: ServiceContext): Promise<IContact[]> {

@@ -4,6 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({ createClientScopeContext: async () => ({ narrowing: async () => ({ narrowed: false, apply: (query: unknown) => query }), permits: async () => true }) }));
 vi.mock('@alga-psa/authorization/recordCreateAuthorization', async (importOriginal) => ({ ...(await importOriginal<any>()), assertRecordCreateAllowed: async () => undefined }));
 
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  authorizeRecordMutation: vi.fn(async () => ({ client_id: '22222222-2222-4222-8222-222222222222' })),
+}));
+
 const createContactMock = vi.fn();
 const getContactByIdMock = vi.fn();
 const updateContactMock = vi.fn();
@@ -45,6 +50,7 @@ vi.mock('@alga-psa/shared/workflow/streams/domainEventBuilders/contactEventBuild
 // A new collaborator of the service: this suite is about email-field forwarding, and the fake
 // transaction here is not a knex connection.
 vi.mock('@alga-psa/shared/models/contactLocation', () => ({
+  getContactLocations: vi.fn(async () => []),
   getContactLocationsForContacts: vi.fn(async () => new Map()),
 }));
 

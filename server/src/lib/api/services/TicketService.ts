@@ -1,3 +1,4 @@
+import { prepareTicketContactPatch, TicketContactClientMismatchError } from '@alga-psa/shared/models/ticketContactOwnership';
 import { resolveVoicemailComments, restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
@@ -2224,6 +2225,11 @@ export class TicketService extends BaseService<ITicket> {
         }
 
         return { fullTicket, externalLinks };
+      }).catch((error: unknown) => {
+        if (error instanceof TicketContactClientMismatchError) {
+          throw new ValidationError(error.message, [{ path: ['contact_name_id'], message: error.message }]);
+        }
+        throw error;
       });
 
       // Historical imports are silent: no TICKET_CREATED (SLA, notifications,
@@ -2276,7 +2282,7 @@ export class TicketService extends BaseService<ITicket> {
       const currentTicketQuery = tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id });
       // A caller-supplied authorization hook also needs the lock, so the decision is made
       // against the exact row the write will modify.
-      if ((data as any).attributes !== undefined || options.authorize) {
+      if ((data as any).attributes !== undefined || options.authorize || data.client_id !== undefined || data.contact_name_id !== undefined) {
         currentTicketQuery.forUpdate();
       }
       const currentTicket = await currentTicketQuery.first();
@@ -2317,6 +2323,15 @@ export class TicketService extends BaseService<ITicket> {
           delete (cleanedData as any)[key];
         }
       });
+
+      try {
+        await prepareTicketContactPatch(trx, context.tenant, currentTicket, cleanedData);
+      } catch (error) {
+        if (error instanceof TicketContactClientMismatchError) {
+          throw new ValidationError(error.message, [{ path: ['contact_name_id'], message: error.message }]);
+        }
+        throw error;
+      }
 
       // Close-rule override flags are request options, not ticket columns.
       const overrideCloseRules = (cleanedData as any).override_close_rules === true;

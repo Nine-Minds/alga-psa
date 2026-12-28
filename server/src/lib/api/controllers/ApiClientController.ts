@@ -47,6 +47,7 @@ export class ApiClientController extends ApiBaseController {
     
     super(clientService, {
       resource: 'client',
+      checkExistenceBeforeDelete: false,
       createSchema: createClientSchema,
       updateSchema: updateClientSchema,
       querySchema: clientListQuerySchema,

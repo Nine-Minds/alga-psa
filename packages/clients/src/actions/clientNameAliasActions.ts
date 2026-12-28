@@ -1,5 +1,6 @@
 'use server';
 
+import { authorizeRecordMutation } from '@alga-psa/authorization/recordMutationAuthorization';
 import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
@@ -94,6 +95,7 @@ export const addClientNameAlias = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: clientId });
       try {
         const id = uuidv4();
         const now = new Date().toISOString();
@@ -141,6 +143,7 @@ export const removeClientNameAlias = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx: Knex.Transaction) => {
+      await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: clientId });
     const deleted = await tenantDb(trx, tenant).table('client_name_aliases')
       .where({ client_id: clientId, id: aliasId })
       .delete();

@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getClientContactVisibilityContext } from '../../../../tickets/src/lib/clientPortalVisibility.server';
 
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => ({
+  ...(await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>()),
+  authorizeRecordMutation: async (trx: any, { recordId }: { recordId: string }) =>
+    trx('contacts').where({ contact_name_id: recordId }).first(),
+}));
+
 // Integration-style flow tests: comfortably sub-second locally, but loaded CI
 // runners have blown the 5s default (run 29615580963).
 vi.setConfig({ testTimeout: 20_000 });

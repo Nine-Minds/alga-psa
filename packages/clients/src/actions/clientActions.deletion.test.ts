@@ -26,6 +26,12 @@ type LookupTransaction = (table: string) => {
 };
 type TransactionCallback = (trx: LookupTransaction) => Promise<unknown>;
 
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits: async () => true }),
+}));
+vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({
+  authorizeRecordCreate: async () => ({ allowed: true }),
+}));
 vi.mock('@alga-psa/auth', () => ({
   preCheckDeletion: preCheckDeletionMock,
   withAuth: (fn: ServerAction) => (...args: unknown[]) =>
@@ -144,9 +150,10 @@ function createLookupTrx(input: {
   return ((table: string) => {
     if (table === 'clients') {
       return {
-        where: vi.fn(() => ({
-          first: vi.fn(async () => input.client ?? null),
-        })),
+        where: vi.fn(() => {
+          const query = { first: vi.fn(async () => input.client ?? null), forUpdate: () => query };
+          return query;
+        }),
       };
     }
 
@@ -238,7 +245,8 @@ describe('client deletion actions', () => {
 
           return {
             where: vi.fn(() => ({
-              first: vi.fn(async () => currentClient),
+              forUpdate: () => ({ first: async () => currentClient }),
+          first: vi.fn(async () => currentClient),
               update: vi.fn((updateObject: Record<string, unknown>) => {
                 updateCalls.push(updateObject);
                 return {
@@ -294,6 +302,7 @@ describe('client deletion actions', () => {
       createTenantKnexMock.mockResolvedValue({ knex: {} });
       withTransactionMock.mockImplementation(async (_db: unknown, callback: TransactionCallback) => {
         const trx = ((table: string) => ({ where: vi.fn(() => ({
+          forUpdate: () => ({ first: async () => currentClient }),
           first: vi.fn(async () => currentClient),
           update: vi.fn((value: Record<string, unknown>) => { updateCalls.push(value); return { returning: vi.fn(async () => [{ ...currentClient, ...value }]) }; }),
         })) })) as LookupTransaction;
@@ -476,7 +485,8 @@ describe('client deletion actions', () => {
         'client-1',
         expect.any(Function),
         'tenant-1',
-        expect.any(Function)
+        expect.any(Function),
+        { reuseTransaction: true }
       );
       expect(lockTenantBillingMock).toHaveBeenCalledBefore(deleteEntityWithValidationMock);
       expect(result).toMatchObject({

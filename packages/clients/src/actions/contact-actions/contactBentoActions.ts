@@ -185,7 +185,11 @@ export const getContactTicketsSummary = withAuth(async (
 ): Promise<ContactTicketsSummary> => {
   await assertMspPermission(user, 'ticket', 'read', 'Permission denied: Cannot read tickets');
   const { knex } = await createTenantKnex();
-  return withTransaction(knex, (trx) => fetchTicketSummary(trx, tenant, contactId, user as IUserWithRoles));
+  return withTransaction(knex, async (trx) => {
+    const scope = await createClientScopeContext(trx, tenant, user);
+    if (!await scope.permits('contact', contactId)) throw new Error('Contact not found');
+    return fetchTicketSummary(trx, tenant, contactId, user as IUserWithRoles);
+  });
 });
 
 export const getContactStats = withAuth(async (

@@ -19,10 +19,11 @@ export async function getAuthenticatedClientId(
   const userRecord = await scopedDb.table('users')
     .where({
       user_id: userId,
+      user_type: 'client',
     })
     .first();
 
-  if (!userRecord?.contact_id) {
+  if (!userRecord?.contact_id || userRecord.is_inactive) {
     throw new Error('User not associated with a contact');
   }
 
@@ -32,7 +33,7 @@ export async function getAuthenticatedClientId(
     })
     .first();
 
-  if (!contact?.client_id) {
+  if (!contact?.client_id || contact.is_inactive) {
     throw new Error('Contact not associated with a client');
   }
 
@@ -68,9 +69,9 @@ export async function getAuthenticatedPortalVisibility(
   tenant: string
 ): Promise<ContactVisibilityContext> {
   const userRecord = await tenantDb(trx, tenant).table('users')
-    .where({ user_id: userId, user_type: 'client', is_inactive: false })
+    .where({ user_id: userId, user_type: 'client' })
     .first();
-  if (!userRecord?.contact_id) {
+  if (!userRecord?.contact_id || userRecord.is_inactive) {
     throw new Error('User not associated with a contact');
   }
   return getClientContactVisibilityContext(trx, tenant, userRecord.contact_id);

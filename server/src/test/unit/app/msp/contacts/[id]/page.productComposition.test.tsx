@@ -151,6 +151,20 @@ describe('MSP contact detail page product composition', () => {
     expect(getAllClientsMock).not.toHaveBeenCalled();
   });
 
+  it('T024 assembles the bento with contact stats and no ticket access', async () => {
+    getCurrentTenantProductMock.mockResolvedValue('psa');
+    const stats = {
+      openTickets: 0, urgentTickets: 0, totalTickets: 0,
+      lastInteraction: { title: 'Check-in', type: 'Call', date: '2026-12-01T12:00:00Z' },
+      satisfaction: { average: 4, count: 1 },
+    };
+    getContactStatsMock.mockResolvedValue(stats);
+    getContactTicketsSummaryMock.mockRejectedValue(new Error('Permission denied: Cannot read tickets'));
+    const props = await getRenderedBentoLayoutProps();
+    expect(props.stats).toEqual(stats);
+    expect(props.ticketsSummary).toBeNull();
+  });
+
   it('keeps PSA contact detail composition for PSA tenants', async () => {
     getCurrentTenantProductMock.mockResolvedValue('psa');
 

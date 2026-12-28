@@ -1,5 +1,6 @@
 'use server';
 
+import { authorizeRecordMutation } from '@alga-psa/authorization/recordMutationAuthorization';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -61,16 +62,9 @@ export const updateClientLocaleAction = withAuth(async (
         throw new Error(`Unsupported locale: ${locale}`);
       }
 
-      // Get existing client
-      const client = await tenantDb(trx, tenant).table('clients')
-        .where({
-          client_id: clientId,
-        })
-        .first();
-
-      if (!client) {
-        throw new Error('Client not found');
-      }
+      const client = await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+      });
 
       // Update properties JSONB with new locale
       const updatedProperties = {

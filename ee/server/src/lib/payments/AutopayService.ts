@@ -1,7 +1,6 @@
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantDb } from '@alga-psa/db';
-import { getConnection } from '@alga-psa/db';
+import { getConnection, registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { computeBalanceDue } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { PaymentService } from './PaymentService';
 import { createStripePaymentProvider } from './StripePaymentProvider';
@@ -23,7 +22,9 @@ type Authorization = { userId: string | null; source: 'client_portal' | 'msp'; i
 export class AutopayService {
 
   private constructor(private readonly tenantId: string, private readonly knex: Knex) {}
-  static async create(tenantId: string): Promise<AutopayService> { return new AutopayService(tenantId, await getConnection()); }
+  static async create(tenantId: string, trx?: Knex.Transaction): Promise<AutopayService> {
+    return new AutopayService(tenantId, trx ?? await getConnection());
+  }
   /** One collector per invoice: a non-direct owner (e.g. AlgaPay) never gets a direct scheduler. */
   private static async directAutopayAllowed(tenantId: string, invoiceId: string): Promise<boolean> {
     const { owner } = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, purpose: 'autopay' });
@@ -64,7 +65,7 @@ export class AutopayService {
       consent_text_version: consentTextVersion, disabled_at: null, disabled_by_user_id: null, disabled_reason: null,
       created_at: this.knex.fn.now(), updated_at: this.knex.fn.now() })
       .onConflict(['tenant', 'billing_profile_id']).merge();
-    await signalProfileAutopayChanged(this.knex, this.tenantId, billingProfileId);
+    await this.notifyEnrollmentChanged(billingProfileId);
   }
 
   async getProfileOverview(billingProfileId: string): Promise<Record<string, unknown> | null> {
@@ -115,6 +116,17 @@ export class AutopayService {
   async disenroll(billingProfileId: string, reason: string, actor: string | null): Promise<void> {
     await this.table('billing_profile_autopay').where({ billing_profile_id: billingProfileId, is_enabled: true }).update({ is_enabled: false,
       disabled_at: this.knex.fn.now(), disabled_by_user_id: actor, disabled_reason: reason, updated_at: this.knex.fn.now() });
+    await this.notifyEnrollmentChanged(billingProfileId);
+  }
+
+  private async notifyEnrollmentChanged(billingProfileId: string): Promise<void> {
+    if (this.knex.isTransaction) {
+      registerAfterCommit(this.knex as Knex.Transaction, async () => {
+        const knex = await getConnection(this.tenantId);
+        await signalProfileAutopayChanged(knex, this.tenantId, billingProfileId);
+      }, `Invoice autopay enrollment ${billingProfileId}`);
+      return;
+    }
     await signalProfileAutopayChanged(this.knex, this.tenantId, billingProfileId);
   }
 

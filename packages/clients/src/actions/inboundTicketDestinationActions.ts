@@ -1,5 +1,6 @@
 'use server';
 
+import { authorizeRecordMutation } from '@alga-psa/authorization/recordMutationAuthorization';
 import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
@@ -129,13 +130,7 @@ export const updateClientInboundTicketDestination = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const client = await tenantDb(trx, tenant).table('clients')
-        .select('client_id')
-        .where({ client_id: clientId })
-        .first();
-      if (!client) {
-        throw new Error('Client not found');
-      }
+      await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: clientId });
 
       if (normalizedDefaultsId) {
         await validateDestinationInTenant(trx, tenant, normalizedDefaultsId);
@@ -183,13 +178,7 @@ export const updateContactInboundTicketDestination = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const contact = await tenantDb(trx, tenant).table('contacts')
-        .select('contact_name_id')
-        .where({ contact_name_id: contactId })
-        .first();
-      if (!contact) {
-        throw new Error('Contact not found');
-      }
+      await authorizeRecordMutation(trx, { tenant, user, resourceType: 'contact', action: 'update', recordId: contactId });
 
       if (normalizedDefaultsId) {
         await validateDestinationInTenant(trx, tenant, normalizedDefaultsId);

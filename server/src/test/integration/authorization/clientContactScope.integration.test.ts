@@ -26,9 +26,34 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
 
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<any>()),
-  withAuth: (action: any) => (...args: any[]) => action(ref.user, { tenant: ref.tenant }, ...args),
+  withAuth: (action: any) => async (...args: any[]) => {
+    const { runWithTenant } = await import('@alga-psa/db');
+    return runWithTenant(ref.tenant, () => action(ref.user, { tenant: ref.tenant }, ...args));
+  },
   // The coarse grant, also for actions that answer several permissions from one roles load.
   ...(await import('../../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(async (_user, resource, action) => ref.ticketRead || resource !== 'ticket' || action !== 'read')),
+}));
+
+vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/rbac')>()),
+  hasPermission: vi.fn(async () => true),
+}));
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth/rbac')>()),
+  hasPermission: vi.fn(async () => true),
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
+
+const images = vi.hoisted(() => ({
+  upload: vi.fn(async () => ({ success: true, imageUrl: '/fixture-logo.png' })),
+  recrop: vi.fn(async () => ({ success: true, imageUrl: '/fixture-logo.png' })),
+  remove: vi.fn(async () => ({ success: true })),
+}));
+vi.mock('@alga-psa/storage', async (original) => ({
+  ...(await original<typeof import('@alga-psa/storage')>()),
+  uploadEntityImage: images.upload,
+  recropEntityLogo: images.recrop,
+  deleteEntityImage: images.remove,
 }));
 
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
@@ -46,7 +71,8 @@ import { getContactByContactNameId, getContactByEmail, getContactsEligibleForInv
   from '../../../../../packages/clients/src/actions/contact-actions/contactActions';
 
 import { createClient, updateClient, deleteClient, deactivateClientContacts,
-  markClientInactiveWithContacts, markClientActiveWithContacts, reactivateClientContacts }
+  markClientInactiveWithContacts, markClientActiveWithContacts, reactivateClientContacts,
+  uploadClientLogo, recropClientLogo, deleteClientLogo }
   from '../../../../../packages/clients/src/actions/clientActions';
 import { deleteContact, updateContact, updateContactsForClient }
   from '../../../../../packages/clients/src/actions/contact-actions/contactActions';
@@ -54,7 +80,10 @@ import { getClientPulse } from '../../../../../packages/clients/src/actions/clie
 import { getContactStats } from '../../../../../packages/clients/src/actions/contact-actions/contactBentoActions';
 import { createClientLocation, updateClientLocation, deleteClientLocation, setDefaultClientLocation }
   from '../../../../../packages/clients/src/actions/clientLocationActions';
+import { mergeClientIntoParent } from '../../../../../packages/clients/src/actions/clientMergeActions';
+import { createClientRowImporter } from '../../../../../packages/clients/src/lib/recordsImport/clientRowImporter';
 import * as ticketLookups from '../../../../../packages/tickets/src/actions/clientLookupActions';
+import { setUserClientPortfolio } from '@alga-psa/authorization/portfolios/service';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { getClientById as getClientByIdModel } from '@alga-psa/shared/ticketClients/clients';
 import {
@@ -75,6 +104,8 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
   const clients = { a: uuidv4(), b: uuidv4(), c: uuidv4() };
   const contacts = { a1: uuidv4(), b1: uuidv4(), c1: uuidv4(), orphan: uuidv4() };
   const locations = { a: uuidv4(), b: uuidv4(), c: uuidv4() };
+  const deletableClient = uuidv4();
+  const lifecycleClient = uuidv4();
   let restrictedId = '';
   let unrestrictedId = '';
   let adminId = '';
@@ -127,7 +158,7 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       await upsertBundleRule(db, {
         tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
         resourceType, action: 'read', templateKey: 'selected_clients',
-        config: { selectedClientIds: [clients.a, clients.b] }, actorUserId: adminId,
+        config: { selectedClientIds: [clients.a, clients.b, deletableClient, lifecycleClient] }, actorUserId: adminId,
       });
     }
     await publishBundleRevision(db as any, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: adminId });
@@ -348,6 +379,112 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       await expect(db('clients').where({ tenant, client_id: clients.c }).first())
         .resolves.toMatchObject({ client_name: `Charlie ${mark}` });
       expect(await updateClient(clients.a, { url: 'https://example.test' })).toMatchObject({ client_id: clients.a });
+      await insertClient(tenant, deletableClient, 'Disposable scoped client');
+      const sql: Array<{ sql: string; __knexTxId?: string }> = [];
+      const capture = (query: typeof sql[number]) => sql.push(query);
+      db.on('query', capture);
+      try {
+        expect(await deleteClient(deletableClient)).toMatchObject({ success: true, deleted: true });
+      } finally {
+        db.off('query', capture);
+      }
+      const locked = sql.find(({ sql }) => /from "clients".*for update/i.test(sql));
+      const deleted = sql.find(({ sql }) => /^delete from "clients"/i.test(sql));
+      expect(locked?.__knexTxId).toBeTruthy();
+      expect(deleted?.__knexTxId).toBe(locked?.__knexTxId);
+    });
+
+    it('T001 and T025 apply a closed single-client portfolio to client and location writes', async () => {
+      const userId = await createUser(db, tenant, { user_type: 'internal' });
+      const clientId = uuidv4();
+      await insertClient(tenant, clientId, 'Single-client technician fixture');
+      await setUserClientPortfolio(db, { tenant, userId, clientIds: [clientId] });
+      const bundle = await createAuthorizationBundle(db, { tenant, name: 'Single-client technician', actorUserId: adminId });
+      for (const action of ['read', 'update']) {
+        await upsertBundleRule(db, {
+          tenant, ...bundle, resourceType: 'client', action, templateKey: 'client_portfolio', actorUserId: adminId,
+        });
+      }
+      await publishBundleRevision(db, { tenant, ...bundle, baseline: 'closed', actorUserId: adminId });
+      await createBundleAssignment(db, {
+        tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: userId, actorUserId: adminId,
+      });
+      asUser(userId);
+      try {
+        expect(await updateClient(clients.c, { client_name: 'Hidden' })).toMatchObject({ actionError: expect.any(String) });
+        expect(await deleteClient(clients.c)).toMatchObject({ code: 'NOT_FOUND', success: false });
+        expect(await updateClientLocation(locations.c, { location_name: 'Hidden' })).toMatchObject({ actionError: expect.any(String) });
+        expect(await updateClient(clientId, { url: 'https://portfolio.example.test' })).toMatchObject({ client_id: clientId });
+        const location = await createClientLocation(clientId, {
+          client_id: clientId, location_name: 'Portfolio office', address_line1: '1 Main St', city: 'Town',
+          country_code: 'US', country_name: 'United States', is_active: true,
+        } as any);
+        expect(location).toMatchObject({ client_id: clientId });
+        expect(await deleteClientLocation((location as { location_id: string }).location_id)).toBeUndefined();
+        expect(await deleteClient(clientId)).toMatchObject({ success: true, deleted: true });
+      } finally {
+        await db('user_client_portfolios').where({ tenant, user_id: userId }).del();
+        await db('client_locations').where({ tenant, client_id: clientId }).del();
+        await db('clients').where({ tenant, client_id: clientId }).del();
+      }
+    });
+
+    it('T002 allows the same update and delete through ordinary MSP permissions in an unscoped tenant', async () => {
+      const plainUser = await createUser(db, plainTenant, { user_type: 'internal' });
+      asUser(plainUser, plainTenant);
+      const id = uuidv4();
+      await insertClient(plainTenant, id, `Disposable ${mark}`);
+      expect(await updateClient(id, { url: 'https://example.test' })).toMatchObject({ client_id: id });
+      const contactId = uuidv4();
+      await insertContact(plainTenant, contactId, 'Disposable unscoped contact', id, `${contactId}@example.test`);
+      const probes: string[] = [];
+      const capture = ({ sql }: { sql: string }) => {
+        if (sql.includes('as "publishedAssignments"')) probes.push(sql);
+      };
+      db.on('query', capture);
+      try {
+        expect(await markClientInactiveWithContacts(id)).toMatchObject({ success: true, contactsDeactivated: 1 });
+        expect(probes).toHaveLength(1);
+      } finally {
+        db.off('query', capture);
+        await db('contacts').where({ tenant: plainTenant, contact_name_id: contactId }).del();
+      }
+      expect(await deleteClient(id)).toMatchObject({ success: true, deleted: true });
+      expect(await db('clients').where({ tenant: plainTenant, client_id: id }).first()).toBeUndefined();
+    });
+
+    it('T028 refuses a merge when either side is hidden', async () => {
+      asUser(restrictedId);
+      for (const [sourceClientId, targetClientId] of [[clients.c, clients.a], [clients.a, clients.c]]) {
+        expect(await mergeClientIntoParent({ sourceClientId, targetClientId })).toMatchObject({ actionError: expect.any(String) });
+      }
+      await expect(db('clients').where({ tenant }).whereIn('client_id', [clients.a, clients.c])).resolves.toHaveLength(2);
+    });
+
+    it('T028 applies the bundle to each background client import row', async () => {
+      const importer = await createClientRowImporter(db, tenant);
+      const candidate = { client_name: `Imported client ${mark}` };
+      const row = (values: Record<string, unknown>) => db.transaction((trx) =>
+        importer.importRow({ trx, tenant, user: ref.user, existing: 'update' }, values)
+      );
+      const count = () => db('clients').where({ tenant, client_name: candidate.client_name }).pluck('client_id');
+      asUser(restrictedId);
+      for (const denied of [candidate, { client_name: `Charlie ${mark}`, url: 'https://denied.example.test' }]) {
+        await row(denied).then(
+          () => { throw new Error('Expected a per-row permission error'); },
+          (error) => expect(importer.describeError(error)).toMatchObject({ key: 'common:recordsImport.rowNotPermitted' }),
+        );
+      }
+      expect(await count()).toEqual([]);
+      await expect(row({ client_name: `Alpha ${mark}`, url: 'https://imported.example.test' }))
+        .resolves.toMatchObject({ outcome: 'updated', recordId: clients.a });
+      asUser(unrestrictedId);
+      try {
+        await expect(row(candidate)).resolves.toMatchObject({ outcome: 'created' });
+        expect(await count()).toHaveLength(1);
+      } finally {
+        for (const id of await count()) expect(await deleteClient(id)).toMatchObject({ deleted: true });
+      }
     });
 
     it('T003 refuses a new client candidate for a selected-client user', async () => {
@@ -355,10 +492,36 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       const client = { client_name: `Candidate ${mark}`, client_type: 'company' } as const;
       expect(await createClient(client as any)).toMatchObject({ success: false });
       expect(await db('clients').where({ tenant, client_name: client.client_name }).first()).toBeUndefined();
+      asUser(unrestrictedId);
+      expect(await createClient({ ...client, billing_cycle: 'monthly' } as any)).toMatchObject({ success: true });
+      const created = await db('clients').where({ tenant, client_name: client.client_name }).first('client_id');
+      expect(created?.client_id).toBeTruthy();
+      expect(await deleteClient(created.client_id)).toMatchObject({ success: true, deleted: true });
+    });
+
+    it('T003 keeps own-client portal edits while refusing a different client', async () => {
+      asUser(await createUser(db, tenant, { user_type: 'client' }));
+      ref.user = { ...ref.user, user_type: 'client', clientId: clients.a, contact_id: contacts.a1 };
+      expect(await updateClient(clients.a, { url: 'https://portal.example.test' })).toMatchObject({ client_id: clients.a });
+      expect(await updateClient(clients.b, { url: 'https://denied.example.test' })).toMatchObject({ permissionError: expect.any(String) });
     });
 
     it('T004 denies out-of-scope client lifecycle and contact bulk writes', async () => {
       asUser(restrictedId);
+      images.upload.mockClear();
+      images.recrop.mockClear();
+      images.remove.mockClear();
+      const logo = new FormData();
+      logo.set('logo', new File(['fixture'], 'logo.png', { type: 'image/png' }));
+      expect(await uploadClientLogo(clients.c, logo)).toMatchObject({ success: false });
+      expect(await recropClientLogo(clients.c, { x: 0, y: 0, width: 1, height: 1 })).toMatchObject({ success: false });
+      expect(await deleteClientLogo(clients.c)).toMatchObject({ success: false });
+      expect(images.upload).not.toHaveBeenCalled();
+      expect(images.recrop).not.toHaveBeenCalled();
+      expect(images.remove).not.toHaveBeenCalled();
+      expect(await uploadClientLogo(clients.a, logo)).toMatchObject({ success: true });
+      expect(await recropClientLogo(clients.a, { x: 0, y: 0, width: 1, height: 1 })).toMatchObject({ success: true });
+      expect(await deleteClientLogo(clients.a)).toMatchObject({ success: true });
       expect(await deactivateClientContacts(clients.c)).toMatchObject({ success: false });
       expect(await reactivateClientContacts(clients.c)).toMatchObject({ success: false });
       expect(await markClientInactiveWithContacts(clients.c)).toMatchObject({ success: false });
@@ -366,6 +529,27 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       expect(await updateContactsForClient(clients.c, { role: 'Changed' })).toMatchObject({ actionError: expect.any(String) });
       await expect(db('contacts').where({ tenant, contact_name_id: contacts.c1 }).first())
         .resolves.toMatchObject({ is_inactive: false, role: null });
+    });
+
+    it('T013 shares contact deactivation between individual and bulk web writes', async () => {
+      asUser(restrictedId);
+      const contactId = uuidv4();
+      await insertClient(tenant, lifecycleClient, 'Disposable lifecycle client');
+      await insertContact(tenant, contactId, 'Disposable lifecycle contact', lifecycleClient, `${contactId}@example.test`);
+      const userId = await createUser(db, tenant, { user_type: 'client', contact_id: contactId, is_inactive: false });
+      try {
+        expect(await updateContact({ contact_name_id: contactId, is_inactive: true })).toMatchObject({ is_inactive: true });
+        await expect(db('contacts').where({ tenant, contact_name_id: contactId }).first()).resolves.toMatchObject({ is_inactive: true });
+        await expect(db('users').where({ tenant, user_id: userId }).first()).resolves.toMatchObject({ is_inactive: true });
+        expect(await reactivateClientContacts(lifecycleClient)).toMatchObject({ success: true, contactsReactivated: 1 });
+        await expect(db('users').where({ tenant, user_id: userId }).first()).resolves.toMatchObject({ is_inactive: false });
+        expect(await deactivateClientContacts(lifecycleClient)).toMatchObject({ success: true, contactsDeactivated: 1 });
+        await expect(db('users').where({ tenant, user_id: userId }).first()).resolves.toMatchObject({ is_inactive: true });
+      } finally {
+        await db('users').where({ tenant, user_id: userId }).del();
+        await db('contacts').where({ tenant, contact_name_id: contactId }).del();
+        await db('clients').where({ tenant, client_id: lifecycleClient }).del();
+      }
     });
 
     it('T025 denies every location mutation outside scope and accepts the same operations in scope', async () => {
@@ -384,6 +568,12 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       expect(await updateClientLocation(id, { location_name: 'Renamed location' })).toMatchObject({ location_name: 'Renamed location' });
       expect(await setDefaultClientLocation(id)).toBeUndefined();
       expect(await deleteClientLocation(id)).toBeUndefined();
+      const plainUser = await createUser(db, plainTenant, { user_type: 'internal' });
+      asUser(plainUser, plainTenant);
+      const plain = await db('clients').where({ tenant: plainTenant }).first('client_id');
+      const plainLocation = await createClientLocation(plain.client_id, { ...input, client_id: plain.client_id } as any);
+      expect(plainLocation).toMatchObject({ client_id: plain.client_id });
+      expect(await deleteClientLocation((plainLocation as { location_id: string }).location_id)).toBeUndefined();
     });
 
     it('T006 refuses Client Pulse before sending any section query', async () => {
@@ -397,24 +587,94 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       } finally {
         db.off('query', capture);
       }
+      expect(await getClientPulse(clients.a)).toMatchObject({
+        record: { clientName: `Alpha ${mark}` }, people: expect.any(Object), locations: expect.any(Object),
+      });
     });
 
     it('T009 and T024 deny hidden contact stats and keep a stable payload without ticket:read', async () => {
       asUser(restrictedId);
-      await expect(getContactStats(contacts.c1)).rejects.toThrow('Contact not found');
-      ref.ticketRead = false;
+      const ticketId = uuidv4();
+      await db('tickets').insert({
+        tenant, ticket_id: ticketId, ticket_number: ticketId, client_id: clients.a, contact_name_id: contacts.a1,
+      });
       const queries: string[] = [];
       const capture = (query: { sql: string }) => queries.push(query.sql);
       db.on('query', capture);
       try {
+        await expect(getContactStats(contacts.c1)).rejects.toThrow('Contact not found');
+        expect(queries.join('\n')).not.toMatch(/"(interactions|survey_responses|tickets)"/);
+        queries.length = 0;
+        ref.ticketRead = false;
         expect(await getContactStats(contacts.a1)).toEqual({
           openTickets: 0, urgentTickets: 0, totalTickets: 0, lastInteraction: null,
           satisfaction: { average: null, count: 0 },
         });
         expect(queries.join('\n')).not.toMatch(/from "tickets"/);
+        ref.ticketRead = true;
+        expect(await getContactStats(contacts.a1)).toMatchObject({ totalTickets: 1 });
       } finally {
         db.off('query', capture);
         ref.ticketRead = true;
+        await db('tickets').where({ tenant, ticket_id: ticketId }).del();
+      }
+    });
+
+    it('T007 preserves children on denied deletes and cascades admitted deletes', async () => {
+      asUser(restrictedId);
+      for (const [clientId, admitted] of [[clients.c, false], [clients.a, true]] as const) {
+        const contactId = uuidv4();
+        const ticketId = uuidv4();
+        const threadId = uuidv4();
+        const commentId = uuidv4();
+        await insertContact(tenant, contactId, 'Disposable contact', clientId, `${contactId}@example.test`);
+        const phone = { tenant, contact_name_id: contactId, phone_number: '+12025550100', canonical_type: 'work' };
+        const email = { tenant, contact_name_id: contactId, email_address: `alt-${contactId}@example.test`, canonical_type: 'work' };
+        const invitation = { tenant, contact_id: contactId, token: uuidv4(), email: `${contactId}@example.test`, expires_at: db.fn.now() };
+        await db('tickets').insert({ tenant, ticket_id: ticketId, ticket_number: ticketId, client_id: clientId });
+        await db('comment_threads').insert({
+          tenant, thread_id: threadId, ticket_id: ticketId, root_comment_id: commentId,
+        });
+        const children = [
+          ['contact_phone_numbers', phone, 'contact_name_id'],
+          ['contact_additional_email_addresses', email, 'contact_name_id'],
+          ['portal_invitations', invitation, 'contact_id'],
+          ['comments', {
+            tenant, ticket_id: ticketId, thread_id: threadId, comment_id: commentId, contact_id: contactId,
+            note: '[]', author_type: 'client', is_internal: false, is_resolution: false,
+          }, 'contact_id'],
+        ] as const;
+        try {
+          for (const [table, fixture] of children) await db(table).insert(fixture);
+          const queries: Array<{ sql: string; __knexTxId?: string }> = [];
+          const capture = (query: typeof queries[number]) => queries.push(query);
+          db.on('query', capture);
+          try {
+            expect(await deleteContact(contactId)).toMatchObject(admitted
+              ? { success: true, deleted: true }
+              : { success: false, code: 'NOT_FOUND' });
+          } finally {
+            db.off('query', capture);
+          }
+          if (admitted) {
+            const locked = queries.find(({ sql }) => /from "contacts".*for update/i.test(sql));
+            const deleted = queries.find(({ sql }) => /^delete from "contacts"/i.test(sql));
+            expect(locked?.__knexTxId).toBeTruthy();
+            expect(deleted?.__knexTxId).toBe(locked?.__knexTxId);
+          } else {
+            for (const [table] of children) {
+              expect(queries.some(({ sql }) => sql.includes(`"${table}"`))).toBe(false);
+            }
+          }
+          for (const [table, , column] of children) {
+            expect(await db(table).where({ tenant, [column]: contactId })).toHaveLength(admitted ? 0 : 1);
+          }
+        } finally {
+          for (const [table, , column] of children) await db(table).where({ tenant, [column]: contactId }).del();
+          await db('comment_threads').where({ tenant, thread_id: threadId }).del();
+          await db('tickets').where({ tenant, ticket_id: ticketId }).del();
+          await db('contacts').where({ tenant, contact_name_id: contactId }).del();
+        }
       }
     });
 
@@ -422,8 +682,11 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       asUser(restrictedId);
       expect(await deleteContact(contacts.c1)).toMatchObject({ success: false, code: 'NOT_FOUND' });
       expect(await updateContact({ contact_name_id: contacts.c1, role: 'Out of scope' })).toMatchObject({ actionError: expect.any(String) });
-      expect(await updateContact({ contact_name_id: contacts.a1, client_id: clients.c })).toMatchObject({ actionError: expect.any(String) });
-      expect(await updateContact({ contact_name_id: contacts.a1, client_id: clients.b })).toMatchObject({ client_id: clients.b });
+      const id = uuidv4();
+      await insertContact(tenant, id, 'Disposable move contact', clients.a, `${id}@example.test`);
+      expect(await updateContact({ contact_name_id: id, client_id: clients.c })).toMatchObject({ actionError: expect.any(String) });
+      expect(await updateContact({ contact_name_id: id, client_id: clients.b })).toMatchObject({ client_id: clients.b });
+      expect(await deleteContact(id)).toMatchObject({ success: true, deleted: true });
       await expect(db('contacts').where({ tenant, contact_name_id: contacts.c1 }).first())
         .resolves.toMatchObject({ client_id: clients.c, role: null });
     });

@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => ({
+  ...(await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>()),
+  authorizeRecordMutation: async () => ({ contact_name_id: CONTACT, client_id: CLIENT }),
+}));
+
 /**
  * The REST delete used to drop the contact row with no dependency check at all,
  * which is how a live portal user ends up orphaned: its contact is gone, so the
@@ -11,6 +16,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const CONTACT = '11111111-1111-4111-8111-111111111111';
 const CLIENT = '22222222-2222-4222-8222-222222222222';
 
+const afterCommit = vi.hoisted(() => [] as Array<() => Promise<void>>);
 const deleteEntityWithValidationMock = vi.hoisted(() => vi.fn());
 const deleteContactCascadeMock = vi.hoisted(() => vi.fn(async () => 1));
 const deleteEntityTagsMock = vi.hoisted(() => vi.fn(async () => 0));
@@ -32,8 +38,12 @@ vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<any>('@alga-psa/db');
   return {
     ...actual,
-    withTransaction: async (_knex: unknown, callback: (trx: any) => Promise<any>) =>
-      callback({ transactionId: 'trx-1' }),
+    withTransaction: async (_knex: unknown, callback: (trx: any) => Promise<any>) => {
+      const result = await callback({ transactionId: 'trx-1' });
+      for (const notify of afterCommit.splice(0)) await notify();
+      return result;
+    },
+    registerAfterCommit: (_trx: unknown, notify: () => Promise<void>) => afterCommit.push(notify),
   };
 });
 
@@ -50,7 +60,7 @@ vi.mock('@alga-psa/formatting/avatarUtils', () => ({
   getContactAvatarUrl: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock('server/src/lib/eventBus/publishers', () => ({
+vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishWorkflowEvent: vi.fn(async () => undefined),
   publishEvent: vi.fn(async () => undefined),
   publishNonCatalogWorkflowEvent: (...args: unknown[]) => publishNonCatalogWorkflowEventMock(...args),
@@ -70,7 +80,8 @@ vi.mock('@alga-psa/shared/models/contactLocation', () => ({
   getContactLocationsForContacts: vi.fn(async () => new Map()),
 }));
 
-vi.mock('@alga-psa/clients/models/contactLocation', () => ({
+vi.mock('@alga-psa/clients/models/contactLocation', async (original) => ({
+  ...(await original<typeof import('@alga-psa/clients/models/contactLocation')>()),
   replaceContactLocations: vi.fn(async () => undefined),
 }));
 
@@ -110,11 +121,11 @@ describe('ContactService.delete dependency validation', () => {
       async (
         _type: string,
         _id: string,
-        _knex: unknown,
+        trx: unknown,
         tenant: string,
         performDelete: (trx: unknown, tenant: string) => Promise<void>
       ) => {
-        await performDelete({ transactionId: 'cascade-trx' }, tenant);
+        await performDelete(trx, tenant);
         return { canDelete: true, dependencies: [], alternatives: [], deleted: true };
       }
     );
@@ -145,10 +156,11 @@ describe('ContactService.delete dependency validation', () => {
       CONTACT,
       expect.anything(),
       'tenant-1',
-      expect.any(Function)
+      expect.any(Function),
+      { reuseTransaction: true },
     );
     expect(deleteContactCascadeMock).toHaveBeenCalledWith(
-      { transactionId: 'cascade-trx' },
+      { transactionId: 'trx-1' },
       'tenant-1',
       CONTACT,
       expect.objectContaining({ deleteTags: expect.any(Function) })
@@ -157,8 +169,8 @@ describe('ContactService.delete dependency validation', () => {
     // The tag hook is what lets the shared cascade live in `shared/`, which cannot
     // depend on @alga-psa/tags.
     const [, , , options] = deleteContactCascadeMock.mock.calls[0] as any[];
-    await options.deleteTags({ transactionId: 'cascade-trx' }, CONTACT);
-    expect(deleteEntityTagsMock).toHaveBeenCalledWith({ transactionId: 'cascade-trx' }, CONTACT, 'contact');
+    await options.deleteTags({ transactionId: 'trx-1' }, CONTACT);
+    expect(deleteEntityTagsMock).toHaveBeenCalledWith({ transactionId: 'trx-1' }, CONTACT, 'contact');
 
     expect(publishNonCatalogWorkflowEventMock).toHaveBeenCalledWith(
       expect.objectContaining({ eventType: 'CONTACT_DELETED' })

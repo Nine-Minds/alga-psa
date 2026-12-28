@@ -371,7 +371,7 @@ async function resolveTicketLinks(
   return buildTicketLinks(ctx, ticketId);
 }
 
-function applyDefaultContactPhoneJoin(
+function joinTicketContact(
   query: Knex.QueryBuilder,
   knex: Knex,
   tenantId: string,
@@ -379,7 +379,13 @@ function applyDefaultContactPhoneJoin(
   phoneAlias = 'cpn_default'
 ): Knex.QueryBuilder {
   const scopedDb = tenantDb(knex, tenantId);
-  return scopedDb.tenantJoin(query, `contact_phone_numbers as ${phoneAlias}`, `${ticketAlias}.contact_name_id`, `${phoneAlias}.contact_name_id`, {
+  scopedDb.tenantJoin(query, 'contacts as co', `${ticketAlias}.contact_name_id`, 'co.contact_name_id', {
+    type: 'left',
+    on(join) {
+      join.andOn(`${ticketAlias}.client_id`, '=', 'co.client_id');
+    },
+  });
+  return scopedDb.tenantJoin(query, `contact_phone_numbers as ${phoneAlias}`, 'co.contact_name_id', `${phoneAlias}.contact_name_id`, {
     type: 'left',
     on(join) {
       join.andOn(`${phoneAlias}.is_default`, '=', knex.raw('true'));
@@ -406,7 +412,7 @@ async function fetchTicketForEmail(
   const query = scopedDb.table('tickets as t')
     .select(
       't.*',
-      'dcl.email as client_email',
+      db.raw('CASE WHEN t.contact_name_id IS NULL OR co.contact_name_id IS NOT NULL THEN dcl.email END AS client_email'),
       'c.client_name',
       'co.email as contact_email',
       'co.full_name as contact_name',
@@ -439,8 +445,7 @@ async function fetchTicketForEmail(
         .andOn('dcl.is_active', '=', db.raw('true'));
     },
   });
-  scopedDb.tenantJoin(query, 'contacts as co', 't.contact_name_id', 'co.contact_name_id', { type: 'left' });
-  applyDefaultContactPhoneJoin(query, db, tenantId);
+  joinTicketContact(query, db, tenantId);
   scopedDb.tenantJoin(query, 'users as au', 't.assigned_to', 'au.user_id', { type: 'left' });
   scopedDb.tenantJoin(query, 'users as eb', 't.entered_by', 'eb.user_id', { type: 'left' });
   scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
@@ -476,7 +481,7 @@ async function fetchBundleChildTicketsForEmail(
 ): Promise<Array<Record<string, any>>> {
   const scopedDb = tenantDb(db, tenantId);
   const query = scopedDb.table('tickets as t')
-    .select({ ticket_id: 't.ticket_id', ticket_number: 't.ticket_number', contact_name_id: 't.contact_name_id', client_id: 't.client_id', email_metadata: 't.email_metadata', client_email: 'dcl.email', client_name: 'c.client_name', contact_email: 'co.email', contact_name: 'co.full_name', contact_phone: 'cpn_default.phone_number' });
+    .select({ ticket_id: 't.ticket_id', ticket_number: 't.ticket_number', contact_name_id: 't.contact_name_id', client_id: 't.client_id', email_metadata: 't.email_metadata', client_name: 'c.client_name', contact_email: 'co.email', contact_name: 'co.full_name', contact_phone: 'cpn_default.phone_number' });
 
   scopedDb.tenantJoin(query, 'clients as c', 't.client_id', 'c.client_id', { type: 'left' });
   scopedDb.tenantJoin(query, 'client_locations as dcl', 'dcl.client_id', 't.client_id', {
@@ -487,45 +492,11 @@ async function fetchBundleChildTicketsForEmail(
         .andOn('dcl.is_active', '=', db.raw('true'));
     },
   });
-  scopedDb.tenantJoin(query, 'contacts as co', 't.contact_name_id', 'co.contact_name_id', { type: 'left' });
-  applyDefaultContactPhoneJoin(query, db, tenantId);
+  joinTicketContact(query, db, tenantId);
 
-  return query.where({ 't.master_ticket_id': masterTicketId });
-}
-
-/**
- * Short-lived in-memory cache for fetchTicketForEmail, scoped to a single
- * Node process. Used by the accumulator flush path so that one accumulator
- * tick processing N pending notifications for the same ticket only runs the
- * heavy Citus join once instead of N times. TTL is intentionally short — we
- * just want to collapse a burst of recipients, not serve stale ticket data.
- */
-const TICKET_EMAIL_CACHE_TTL_MS = 60_000;
-const ticketEmailCache = new Map<
-  string,
-  { value: TicketEmailRow; expiresAt: number }
->();
-
-async function getCachedTicketForEmail(
-  db: Knex,
-  tenantId: string,
-  ticketId: string
-): Promise<TicketEmailRow> {
-  const key = `${tenantId}:${ticketId}`;
-  const now = Date.now();
-  const cached = ticketEmailCache.get(key);
-  if (cached && cached.expiresAt > now) {
-    return cached.value;
-  }
-  const value = await fetchTicketForEmail(db, tenantId, ticketId);
-  ticketEmailCache.set(key, { value, expiresAt: now + TICKET_EMAIL_CACHE_TTL_MS });
-  // Opportunistic eviction of expired entries to bound memory.
-  if (ticketEmailCache.size > 256) {
-    for (const [k, entry] of ticketEmailCache) {
-      if (entry.expiresAt <= now) ticketEmailCache.delete(k);
-    }
-  }
-  return value;
+  return query
+    .select(db.raw('CASE WHEN t.contact_name_id IS NULL OR co.contact_name_id IS NOT NULL THEN dcl.email END AS client_email'))
+    .where({ 't.master_ticket_id': masterTicketId });
 }
 
 /**
@@ -2405,7 +2376,7 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
     const suppression = resolveAccumulatedTicketNotificationSuppression(accumulatedEvents);
 
     // Get current ticket details (may have changed since accumulation started)
-    const ticket = await getCachedTicketForEmail(db, tenantId, ticketId);
+    const ticket = await fetchTicketForEmail(db, tenantId, ticketId);
 
     if (!ticket) {
       logger.warn('[TicketEmailSubscriber] Could not find ticket for accumulated notification:', {
@@ -3161,6 +3132,37 @@ async function handleTicketAssigned(event: TicketAssignedEvent): Promise<void> {
   await sendTicketAssignedNotifications(event.id, payload);
 }
 
+async function fetchTicketCommentAuthorForEmail(
+  db: Knex,
+  tenantId: string,
+  ticketId: string,
+  clientId: string | null,
+  commentId: string,
+) {
+  const scopedDb = tenantDb(db, tenantId);
+  const commentAuthorQuery = scopedDb.table('comments as cm')
+    .select({ comment_user_id: 'cm.user_id', comment_author_type: 'cm.author_type', comment_metadata: 'cm.metadata', comment_contact_id: 'cc.contact_name_id', comment_user_email: 'cu.email', comment_contact_email: 'cc.email' });
+  scopedDb.tenantJoin(commentAuthorQuery, 'users as cu', 'cm.user_id', 'cu.user_id', { type: 'left' });
+  scopedDb.tenantJoin(commentAuthorQuery, 'contacts as cc', 'cu.contact_id', 'cc.contact_name_id', {
+    type: 'left',
+    rootTenantColumn: 'cu.tenant',
+    on(join) {
+      join.andOn('cc.client_id', '=', db.raw('?', [clientId]));
+    },
+  });
+
+  return commentAuthorQuery
+    .where({ 'cm.comment_id': commentId, 'cm.ticket_id': ticketId })
+    .first<{
+      comment_user_id?: string | null;
+      comment_author_type?: string | null;
+      comment_metadata?: Record<string, unknown> | null;
+      comment_contact_id?: string | null;
+      comment_user_email?: string | null;
+      comment_contact_email?: string | null;
+    }>();
+}
+
 /** Returns the addresses this comment's standard email reached; nothing when it sent none by design. */
 async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise<Set<string> | undefined> {
   const { payload } = event;
@@ -3205,33 +3207,17 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     let mailboxOwnerReply: MailboxOwnerReplyMetadata | null = null;
 
     if (payload.comment?.id) {
-      const scopedDb = tenantDb(db, tenantId);
-      const commentAuthorQuery = scopedDb.table('comments as cm')
-        .select({ comment_user_id: 'cm.user_id', comment_author_type: 'cm.author_type', comment_metadata: 'cm.metadata', comment_contact_id: 'cu.contact_id', comment_user_email: 'cu.email', comment_contact_email: 'cc.email' });
-      scopedDb.tenantJoin(commentAuthorQuery, 'users as cu', 'cm.user_id', 'cu.user_id', { type: 'left' });
-      scopedDb.tenantJoin(commentAuthorQuery, 'contacts as cc', 'cu.contact_id', 'cc.contact_name_id', {
-        type: 'left',
-        rootTenantColumn: 'cu.tenant',
-      });
-
-      const commentAuthor = await commentAuthorQuery
-        .where({ 'cm.comment_id': payload.comment.id })
-        .first<{
-          comment_user_id?: string | null;
-          comment_author_type?: string | null;
-          comment_metadata?: Record<string, unknown> | null;
-          comment_contact_id?: string | null;
-          comment_user_email?: string | null;
-          comment_contact_email?: string | null;
-        }>();
+      const commentAuthor = await fetchTicketCommentAuthorForEmail(
+        db, tenantId, ticket.ticket_id, ticket.client_id ?? null, payload.comment.id,
+      );
 
       if (commentAuthor) {
         commentAuthorUserId = commentAuthor.comment_user_id ?? null;
         commentAuthorType = safeString(commentAuthor.comment_author_type);
         commentAuthorContactId = commentAuthor.comment_contact_id ?? null;
-        commentAuthorEmail =
-          safeString(commentAuthor.comment_user_email) ||
-          safeString(commentAuthor.comment_contact_email);
+        commentAuthorEmail = commentAuthorType === 'client'
+          ? safeString(commentAuthor.comment_contact_email)
+          : safeString(commentAuthor.comment_user_email) || safeString(commentAuthor.comment_contact_email);
         commentClosesTicket = commentAuthor.comment_metadata?.closes_ticket === true;
         commentEmailRecipients = readCommentEmailRecipients(commentAuthor.comment_metadata);
         mailboxOwnerReply = readMailboxOwnerReply(commentAuthor.comment_metadata);
@@ -5004,6 +4990,9 @@ async function dispatchTicketEmailHandlers(validatedEvent: any): Promise<void> {
 }
 
 export const ticketEmailSubscriberTestHarness = {
+  fetchTicketForEmail,
+  fetchBundleChildTicketsForEmail,
+  fetchTicketCommentAuthorForEmail,
   buildTicketSummaryEmailContext,
   resolveTicketNotificationSuppression,
   resolveAccumulatedTicketNotificationSuppression,

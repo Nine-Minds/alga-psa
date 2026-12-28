@@ -1,4 +1,5 @@
-import { setClientContactsInactiveAs } from '@alga-psa/shared/models/contactMutationCommands';
+import { authorizeBillingProfileContactWrites } from '@alga-psa/shared/billingClients/billingProfileContactScope';
+import { authorizeContactReparenting, setClientContactsInactiveAs } from '@alga-psa/shared/models/contactMutationCommands';
 /**
  * Client Service
  * Business logic for client-related operations
@@ -299,8 +300,10 @@ export class ClientService extends BaseService<IClient> {
 
   // LEVERAGE: pattern rest-assert-in-scope — the same "404 unless the one row is in the caller's read scope" guard is in ContactService; a shared service-layer guard over ClientScopeContext.permits would own it.
   /** 404 for a client the caller may not read: an out-of-scope client is indistinguishable from a missing one. */
-  private async assertClientInScope(trx: Knex.Transaction, clientId: string, context: ServiceContext): Promise<void> {
-    const scope = await createClientScopeContext(trx, context.tenant, subjectFromServiceContext(context));
+  private async assertClientInScope(
+    trx: Knex.Transaction, clientId: string, context: ServiceContext, requestCache?: AuthorizationRequestCache,
+  ): Promise<void> {
+    const scope = await createClientScopeContext(trx, context.tenant, subjectFromServiceContext(context), requestCache);
     if (!(await scope.permits('client', clientId))) {
       throw new NotFoundError('Client not found');
     }
@@ -600,7 +603,7 @@ export class ClientService extends BaseService<IClient> {
           'Cannot delete the default client. Please set another client as default in General settings first.'
         );
       }
-      return deleteEntityWithValidation('client', id, trx, context.tenant, removeClient);
+      return deleteEntityWithValidation('client', id, trx, context.tenant, removeClient, { reuseTransaction: true });
     });
 
     if (!result.deleted) {
@@ -766,7 +769,8 @@ export class ClientService extends BaseService<IClient> {
     const { knex } = await this.getKnex();
     const result = await withTransaction(knex, async (trx) => {
       const db = tenantDb(trx, context.tenant);
-      const before = await this.authorizeClientWrite(trx, id, context);
+      const requestCache = new RequestLocalAuthorizationCache();
+      const before = await this.authorizeClientWrite(trx, id, context, 'update', requestCache);
 
       // Prepare update data
       const normalized = normalizeLegacyClientTaxId(data as any);
@@ -837,6 +841,8 @@ export class ClientService extends BaseService<IClient> {
         await setClientContactsInactiveAs(trx, {
           tenant: context.tenant, user: subjectFromServiceContext(context),
           clientId: id, inactive: true, includeAlreadyInactive: true,
+          requestCache,
+          archiveEventAt: new Date(client.updated_at ?? Date.now()).toISOString(),
         });
       }
 
@@ -1310,6 +1316,10 @@ export class ClientService extends BaseService<IClient> {
         const requestCache = new RequestLocalAuthorizationCache();
         await this.authorizeClientWrite(trx, input.sourceClientId, context, 'delete', requestCache);
         await this.authorizeClientWrite(trx, clientId, context, 'update', requestCache);
+        await authorizeContactReparenting(trx, {
+          tenant: context.tenant, user: subjectFromServiceContext(context),
+          sourceClientId: input.sourceClientId, targetClientId: clientId, requestCache,
+        });
         return executeClientMerge(trx, context.tenant, context.userId ?? null, {
           sourceClientId: input.sourceClientId,
           targetClientId: clientId,
@@ -1321,6 +1331,7 @@ export class ClientService extends BaseService<IClient> {
         });
       });
     } catch (error) {
+      if (error instanceof RecordMutationNotFoundError) throw new NotFoundError('Client not found');
       // A refused merge is the caller asking for something impossible, not a
       // server fault; the blockers carry the reason.
       if (error instanceof ClientMergeBlockedError) {
@@ -1545,8 +1556,9 @@ export class ClientService extends BaseService<IClient> {
   ): Promise<void> {
     const { knex } = await this.getKnex();
     await withTransaction(knex, async (trx) => {
-      await this.authorizeClientWrite(trx, clientId, context);
-      await this.assertProfileBelongsToClient(trx, clientId, billingProfileId, context);
+      const requestCache = new RequestLocalAuthorizationCache();
+      await this.authorizeClientWrite(trx, clientId, context, 'update', requestCache);
+      await this.assertProfileBelongsToClient(trx, clientId, billingProfileId, context, requestCache);
 
       const db = tenantDb(trx, context.tenant);
       const requested = [...new Map(contacts.map((entry) => [entry.contact_name_id, entry])).values()];
@@ -1565,6 +1577,10 @@ export class ClientService extends BaseService<IClient> {
         }
       }
 
+      await authorizeBillingProfileContactWrites(
+        trx, context.tenant, subjectFromServiceContext(context), clientId, billingProfileId,
+        requested.map((entry) => entry.contact_name_id), requestCache,
+      );
       await db.table('billing_profile_contacts')
         .where({ billing_profile_id: billingProfileId })
         .del();
@@ -1578,6 +1594,9 @@ export class ClientService extends BaseService<IClient> {
           created_by: context.userId,
         })));
       }
+    }).catch((error: unknown) => {
+      if (error instanceof RecordMutationNotFoundError) throw new NotFoundError(error.message);
+      throw error;
     });
   }
 
@@ -1652,11 +1671,12 @@ export class ClientService extends BaseService<IClient> {
         if (!allowed) {
           throw new ForbiddenError(`Permission denied: Cannot ${access} invoice copy recipients without billing:${access}`);
         }
-        if (access === 'update') await this.authorizeClientWrite(trx, clientId, context);
+        const requestCache = new RequestLocalAuthorizationCache();
+        if (access === 'update') await this.authorizeClientWrite(trx, clientId, context, 'update', requestCache);
         if (billingProfileId) {
-          await this.assertProfileBelongsToClient(trx, clientId, billingProfileId, context);
+          await this.assertProfileBelongsToClient(trx, clientId, billingProfileId, context, requestCache);
         } else {
-          await this.assertClientInScope(trx, clientId, context);
+          await this.assertClientInScope(trx, clientId, context, requestCache);
           // An unscoped caller passes the scope check for any id; an unknown client is still a 404.
           const client = await tenantDb(trx, context.tenant).table('clients')
             .where({ client_id: clientId })
@@ -1690,9 +1710,10 @@ export class ClientService extends BaseService<IClient> {
     trx: Knex.Transaction,
     clientId: string,
     billingProfileId: string,
-    context: ServiceContext
+    context: ServiceContext,
+    requestCache?: AuthorizationRequestCache,
   ): Promise<void> {
-    await this.assertClientInScope(trx, clientId, context);
+    await this.assertClientInScope(trx, clientId, context, requestCache);
     const profile = await tenantDb(trx, context.tenant)
       .table('client_billing_profiles')
       .where({ billing_profile_id: billingProfileId })

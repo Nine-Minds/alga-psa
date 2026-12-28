@@ -1,3 +1,4 @@
+import { assertTicketContactOnClient, prepareTicketContactPatch } from './ticketContactOwnership';
 import { historicalTimestamp } from '../lib/tickets/historicalTimestamp';
 import { validateHistoricalDates, validateHistoricalStatus } from '../lib/tickets/historicalTicket';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
@@ -1152,6 +1153,8 @@ export class TicketModel {
       );
     }
 
+    await assertTicketContactOnClient(trx, tenant, cleanedInput.client_id, cleanedInput.contact_id);
+
     // The one ticket-location autofill rule, and therefore the one every creation path inherits:
     // REST v1 POST /tickets, mobile, the client portal, recurring generation and the MSP forms.
     // `undefined` means "nobody said", so the requester's own location answers it; `null` means the
@@ -1538,6 +1541,7 @@ export class TicketModel {
     await assertImplicitTeamAssignmentUnlocked(trx, tenant, currentTicket, nextTeamId);
     const updateData = cleanNullableFields({ ...validatedData });
     delete updateData.assigned_team_id;
+    await prepareTicketContactPatch(trx, tenant, currentTicket, updateData);
     const effectiveBoardId = updateData.board_id || currentTicket.board_id;
     const isBoardChange =
       'board_id' in updateData &&

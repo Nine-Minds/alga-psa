@@ -18,7 +18,8 @@ export async function deleteEntityWithValidation(
   entityId: string,
   knex: Knex,
   tenant: string,
-  performDelete: (trx: Knex.Transaction, tenant: string) => Promise<void>
+  performDelete: (trx: Knex.Transaction, tenant: string) => Promise<void>,
+  options: { reuseTransaction?: boolean } = {},
 ): Promise<DeletionValidationResult & { deleted?: boolean }> {
   const config = getDeletionConfig(entityType);
   if (!config) {
@@ -41,7 +42,11 @@ export async function deleteEntityWithValidation(
 
     return { ...validation, deleted: true };
   };
-  return knex.isTransaction ? run(knex as Knex.Transaction) : knex.transaction(run);
+  if (options.reuseTransaction) {
+    if (!knex.isTransaction) throw new Error('Deletion requires the authorized write transaction');
+    return run(knex as Knex.Transaction);
+  }
+  return knex.transaction(run);
 }
 
 export async function validateBulkDeletion(

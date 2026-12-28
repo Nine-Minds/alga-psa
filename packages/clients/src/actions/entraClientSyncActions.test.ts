@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const authorizeRecordMutationMock = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => ({
+  ...(await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>()),
+  authorizeRecordMutation: authorizeRecordMutationMock,
+}));
+
 const hasMspPermissionMock = vi.fn();
 const createTenantKnexMock = vi.fn();
 const startEntraTenantSyncWorkflowMock = vi.fn();
@@ -15,6 +21,7 @@ vi.mock('../lib/authHelpers', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: createTenantKnexMock,
+  withTransaction: (knex: unknown, work: (trx: unknown) => unknown) => work(knex),
   tenantDb: (knex: any) => ({
     table: (name: string) => knex(name),
     tenantJoin: (q: any) => q,
@@ -33,6 +40,7 @@ describe('startClientEntraSync (EE versioned seam + CE inert guard)', () => {
     vi.resetModules();
     hasMspPermissionMock.mockReset().mockResolvedValue(true);
     createTenantKnexMock.mockReset();
+    authorizeRecordMutationMock.mockReset().mockResolvedValue({ client_id: 'client-1' });
     startEntraTenantSyncWorkflowMock.mockReset();
 
     const query: any = {
@@ -81,6 +89,22 @@ describe('startClientEntraSync (EE versioned seam + CE inert guard)', () => {
       inputVersion: 2,
       actor: { userId: 'user-1' },
     });
+  });
+
+  it('refuses a client outside the bundle before resolving its mapping or dispatching a sync', async () => {
+    process.env.EDITION = 'ee';
+    const { RecordMutationNotFoundError } = await import('@alga-psa/authorization/recordMutationAuthorization');
+    authorizeRecordMutationMock.mockRejectedValue(new RecordMutationNotFoundError('client'));
+    const { startClientEntraSync } = await import('./entraClientSyncActions');
+    const result = await (startClientEntraSync as any)(
+      { user_id: 'user-1', user_type: 'internal' },
+      { tenant: 'tenant-1' },
+      { clientId: 'client-1' },
+    );
+    expect(result).toMatchObject({ success: false });
+    const { knex } = await createTenantKnexMock.mock.results[0].value;
+    expect(knex).not.toHaveBeenCalled();
+    expect(startEntraTenantSyncWorkflowMock).not.toHaveBeenCalled();
   });
 
   it('stays inert in Community Edition without invoking Enterprise workflow client', async () => {
