@@ -152,7 +152,8 @@ async function narrowContactToOwnAssets(contactId: string, clientId: string): Pr
   });
   await trx('contacts')
     .where({ tenant, contact_name_id: contactId })
-    .update({ portal_visibility_group_id: groupId, is_client_admin: false });
+    .update({ is_client_admin: false });
+  await trx('client_portal_visibility_group_contacts').insert({ tenant, group_id: groupId, contact_name_id: contactId });
 }
 
 function asPortalUser(contactId: string, clientId: string): Record<string, unknown> {

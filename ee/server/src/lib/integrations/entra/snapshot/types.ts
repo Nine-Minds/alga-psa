@@ -209,6 +209,8 @@ export interface EntraCollectDirectorySnapshotInput {
   readonly includeGroupCatalog?: boolean;
   /** Whether to probe shared-mailbox IDs. Defaults to `true`. */
   readonly includeSharedMailboxes?: boolean;
+  /** Surface user request failures to callers that cannot use a partial preview. */
+  readonly throwOnUserReadFailure?: boolean;
   /** Optional upper bound on user pages before marking the read truncated. */
   readonly maxUserPages?: number;
   /** Optional upper bound on pages per group membership read before marking truncated. */

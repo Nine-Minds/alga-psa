@@ -28,6 +28,12 @@ vi.mock('@/lib/api/services/ContractLineService', () => ({
   },
 }));
 
+vi.mock('@/lib/api/middleware/apiContextPermission', () => ({ hasApiContextPermission: async () => true }));
+vi.mock('@/lib/db/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/db/db')>()),
+  getConnection: async () => ({}),
+}));
+
 const { ApiContractLineController } = await import('@/lib/api/controllers/ApiContractLineController');
 
 const LINE_A = '11111111-1111-4111-8111-111111111111';

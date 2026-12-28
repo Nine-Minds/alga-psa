@@ -3,7 +3,7 @@
 // Auth-owned admin session management UI.
 
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
@@ -20,7 +20,7 @@ import {
 import { getAllUsers } from '@alga-psa/user-composition/actions/userQueryActions';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 import type { IUserWithRoles } from '@alga-psa/types';
-import { Monitor, Smartphone, Tablet, Globe, MapPin, Clock, LogOut, AlertTriangle, User, Mail, Filter, XCircle } from 'lucide-react';
+import { Monitor, Smartphone, Tablet, Globe, MapPin, Clock, LogOut, AlertTriangle, User, Mail, XCircle } from 'lucide-react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 export default function AdminSessionManagement() {
@@ -213,263 +213,215 @@ export default function AdminSessionManagement() {
 
   if (loading) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('security.sessions.title')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-center py-8 text-muted-foreground">
-            {t('security.sessions.emptyState.loading')}
-          </div>
-        </CardContent>
-      </Card>
+      <SettingsSection title={t('security.sessions.title')} description={t('security.sessions.description')}>
+        <p className="text-sm text-muted-foreground">
+          {t('security.sessions.emptyState.loading')}
+        </p>
+      </SettingsSection>
     );
   }
 
   const totalUsers = new Set(sessions.map(s => s.user_id)).size;
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle>{t('security.sessions.title')}</CardTitle>
-            <p className="text-sm text-muted-foreground mt-1">
-              {t('security.sessions.subtitle', {
-                count: sessions.length,
-                sessionCount: sessions.length,
-                userCount: totalUsers,
-              })}
-            </p>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        {/* Filters - All in one line */}
-        <div className="mb-4">
-          <div className="flex flex-wrap items-end gap-3">
-            {/* Search Input - First */}
-            <div className="flex-1 min-w-[200px]">
-              <label htmlFor="session-search" className="text-sm font-medium mb-1 block">
-                {t('security.sessions.filters.search')}
-              </label>
-              <div className="relative">
-                <SearchInput
-                  id="session-search"
-                  placeholder={t('security.sessions.filters.searchPlaceholder')}
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  onClear={() => setSearchTerm('')}
-                  className="w-full h-9 text-sm"
-                />
-              </div>
-            </div>
+    <SettingsSection
+      title={t('security.sessions.title')}
+      description={(
+        <>
+          {t('security.sessions.description')}
+          <span className="mt-title block">
+            {t('security.sessions.subtitle', {
+              count: sessions.length,
+              sessionCount: sessions.length,
+              userCount: totalUsers,
+            })}
+          </span>
+        </>
+      )}
+    >
+      <SettingsRow>
+        <SettingsField label={t('security.sessions.filters.search')} htmlFor="session-search">
+          <SearchInput
+            id="session-search"
+            containerClassName="p-0"
+            className="w-64"
+            placeholder={t('security.sessions.filters.searchPlaceholder')}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            onClear={() => setSearchTerm('')}
+          />
+        </SettingsField>
+        <UserPicker
+          id="user-filter"
+          label={t('security.sessions.filters.user')}
+          value={selectedUser}
+          onValueChange={setSelectedUser}
+          users={users}
+          getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+          buttonWidth="fit"
+          placeholder={t('security.sessions.filters.allUsers')}
+          userTypeFilter={null}
+          labelStyle="medium"
+        />
+        <SettingsField label={t('security.sessions.filters.loginMethod')} htmlFor="login-method-filter">
+          <CustomSelect
+            id="login-method-filter"
+            value={selectedLoginMethod}
+            onValueChange={setSelectedLoginMethod}
+            options={[
+              { value: '', label: t('security.sessions.filters.allMethods') },
+              ...uniqueLoginMethods.map(method => ({
+                value: method,
+                label: method === 'credentials' ? t('security.sessions.loginMethods.password') :
+                       method === 'google' ? t('security.sessions.loginMethods.google') :
+                       method === 'microsoft' ? t('security.sessions.loginMethods.microsoft') :
+                       method === 'keycloak' ? t('security.sessions.loginMethods.keycloak') : method
+              }))
+            ]}
+          />
+        </SettingsField>
+        <SettingsField label={t('security.sessions.filters.userType')} htmlFor="user-type-filter">
+          <CustomSelect
+            id="user-type-filter"
+            value={selectedUserType}
+            onValueChange={setSelectedUserType}
+            options={[
+              { value: '', label: t('security.sessions.filters.allTypes') },
+              { value: 'internal', label: t('security.sessions.userTypes.internal') },
+              { value: 'client', label: t('security.sessions.userTypes.client') }
+            ]}
+          />
+        </SettingsField>
+        <SettingsField label={t('security.sessions.filters.from')} htmlFor="date-from">
+          <DatePicker
+            id="date-from"
+            value={dateFrom}
+            onChange={setDateFrom}
+            placeholder={t('security.sessions.filters.selectDate')}
+            clearable
+          />
+        </SettingsField>
+        <SettingsField label={t('security.sessions.filters.to')} htmlFor="date-to">
+          <DatePicker
+            id="date-to"
+            value={dateTo}
+            onChange={setDateTo}
+            placeholder={t('security.sessions.filters.selectDate')}
+            clearable
+          />
+        </SettingsField>
+        {hasActiveFilters && (
+          <Button id="clear-filters" variant="ghost" onClick={clearFilters}>
+            <XCircle className="h-4 w-4 mr-2" />
+            {t('security.sessions.filters.reset')}
+          </Button>
+        )}
+      </SettingsRow>
 
-            {/* User Filter with UserPicker */}
-            <div className="w-auto">
-              <UserPicker
-                id="user-filter"
-                label={t('security.sessions.filters.user')}
-                value={selectedUser}
-                onValueChange={setSelectedUser}
-                users={users}
-                getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                buttonWidth="fit"
-                placeholder={t('security.sessions.filters.allUsers')}
-                userTypeFilter={null}
-                labelStyle="medium"
-              />
-            </div>
-
-            {/* Login Method Filter */}
-            <div className="w-auto min-w-[180px]">
-              <label htmlFor="login-method-filter" className="text-sm font-medium mb-1 block">
-                {t('security.sessions.filters.loginMethod')}
-              </label>
-              <CustomSelect
-                id="login-method-filter"
-                value={selectedLoginMethod}
-                onValueChange={setSelectedLoginMethod}
-                options={[
-                  { value: '', label: t('security.sessions.filters.allMethods') },
-                  ...uniqueLoginMethods.map(method => ({
-                    value: method,
-                    label: method === 'credentials' ? t('security.sessions.loginMethods.password') :
-                           method === 'google' ? t('security.sessions.loginMethods.google') :
-                           method === 'microsoft' ? t('security.sessions.loginMethods.microsoft') :
-                           method === 'keycloak' ? t('security.sessions.loginMethods.keycloak') : method
-                  }))
-                ]}
-              />
-            </div>
-
-            {/* User Type Filter */}
-            <div className="w-auto min-w-[140px]">
-              <label htmlFor="user-type-filter" className="text-sm font-medium mb-1 block">
-                {t('security.sessions.filters.userType')}
-              </label>
-              <CustomSelect
-                id="user-type-filter"
-                value={selectedUserType}
-                onValueChange={setSelectedUserType}
-                options={[
-                  { value: '', label: t('security.sessions.filters.allTypes') },
-                  { value: 'internal', label: t('security.sessions.userTypes.internal') },
-                  { value: 'client', label: t('security.sessions.userTypes.client') }
-                ]}
-              />
-            </div>
-
-            {/* Date From Filter */}
-            <div className="w-auto min-w-[140px]">
-              <label className="text-sm font-medium mb-1 block">
-                {t('security.sessions.filters.from')}
-              </label>
-              <DatePicker
-                id="date-from"
-                value={dateFrom}
-                onChange={setDateFrom}
-                placeholder={t('security.sessions.filters.selectDate')}
-                clearable
-              />
-            </div>
-
-            {/* Date To Filter */}
-            <div className="w-auto min-w-[140px]">
-              <label className="text-sm font-medium mb-1 block">
-                {t('security.sessions.filters.to')}
-              </label>
-              <DatePicker
-                id="date-to"
-                value={dateTo}
-                onChange={setDateTo}
-                placeholder={t('security.sessions.filters.selectDate')}
-                clearable
-              />
-            </div>
-
-            {/* Clear Filters Button */}
-            {hasActiveFilters && (
-              <div className="w-auto">
-                <Button
-                  id="clear-filters"
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearFilters}
-                >
-                  <XCircle className="h-4 w-4 mr-2" />
-                  {t('security.sessions.filters.reset')}
-                </Button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {filteredSessions.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            {searchTerm ? t('security.sessions.emptyState.noMatch') : t('security.sessions.emptyState.noSessions')}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {filteredSessions.map((session) => (
-              <div
-                key={session.session_id}
-                className={`border rounded-lg p-4 ${
-                  session.is_current ? 'border-primary bg-primary/5' : ''
-                }`}
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start space-x-3 flex-1">
-                    <div className="mt-1">
-                      {getDeviceIcon(session.device_type)}
+      {filteredSessions.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {searchTerm ? t('security.sessions.emptyState.noMatch') : t('security.sessions.emptyState.noSessions')}
+        </p>
+      ) : (
+        <div className="space-y-field">
+          {filteredSessions.map((session) => (
+            <div
+              key={session.session_id}
+              className={`border rounded-lg p-tile ${
+                session.is_current ? 'border-primary bg-primary/5' : ''
+              }`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-toolbar">
+                <div className="flex items-start space-x-3 flex-1">
+                  <div className="mt-1">
+                    {getDeviceIcon(session.device_type)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    {/* User information */}
+                    <div className="mb-2 pb-2 border-b">
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <User className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-semibold">{session.user_name}</span>
+                        {getUserTypeBadge(session.user_type)}
+                        {session.is_current && (
+                          <Badge variant="default" className="text-xs">
+                            {t('security.sessions.session.yourSession')}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Mail className="h-3.5 w-3.5" />
+                        <span>{session.user_email}</span>
+                      </div>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      {/* User information */}
-                      <div className="mb-2 pb-2 border-b">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <User className="h-4 w-4 text-muted-foreground" />
-                          <span className="font-semibold">{session.user_name}</span>
-                          {getUserTypeBadge(session.user_type)}
-                          {session.is_current && (
-                            <Badge variant="default" className="text-xs">
-                              {t('security.sessions.session.yourSession')}
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <Mail className="h-3.5 w-3.5" />
-                          <span>{session.user_email}</span>
-                        </div>
-                      </div>
 
-                      {/* Device information */}
-                      <div className="flex items-center gap-2 flex-wrap mb-2">
-                        <h4 className="font-medium">
-                          {session.device_name || t('security.sessions.session.unknownDevice')}
-                        </h4>
-                        {getLoginMethodBadge(session.login_method)}
-                      </div>
+                    {/* Device information */}
+                    <div className="flex items-center gap-2 flex-wrap mb-2">
+                      <h4 className="font-medium">
+                        {session.device_name || t('security.sessions.session.unknownDevice')}
+                      </h4>
+                      {getLoginMethodBadge(session.login_method)}
+                    </div>
 
-                      <div className="mt-2 space-y-1 text-sm text-muted-foreground">
-                        {session.ip_address && (
-                          <div className="flex items-center gap-2">
-                            <Globe className="h-3.5 w-3.5" />
-                            <span>{session.ip_address}</span>
-                          </div>
-                        )}
-
-                        {session.location_data && (session.location_data.city || session.location_data.country) && (
-                          <div className="flex items-center gap-2">
-                            <MapPin className="h-3.5 w-3.5" />
-                            <span>
-                              {[session.location_data.city, session.location_data.country]
-                                .filter(Boolean)
-                                .join(', ')}
-                            </span>
-                          </div>
-                        )}
-
+                    <div className="mt-2 space-y-1 text-sm text-muted-foreground">
+                      {session.ip_address && (
                         <div className="flex items-center gap-2">
-                          <Clock className="h-3.5 w-3.5" />
-                          <span>
-                            {t('security.sessions.session.lastActive', {
-                              time: formatRelativeTime(session.last_activity_at),
-                            })}
-                          </span>
+                          <Globe className="h-3.5 w-3.5" />
+                          <span>{session.ip_address}</span>
                         </div>
-                      </div>
+                      )}
 
-                      {session.login_method && ['google', 'microsoft'].includes(session.login_method) && !session.is_current && (
-                        <div className="mt-2 flex items-start gap-2 text-xs text-amber-600">
-                          <AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+                      {session.location_data && (session.location_data.city || session.location_data.country) && (
+                        <div className="flex items-center gap-2">
+                          <MapPin className="h-3.5 w-3.5" />
                           <span>
-                            {t('security.sessions.oauthWarning', { provider: session.login_method === 'google' ? 'Google' : 'Microsoft' })}
+                            {[session.location_data.city, session.location_data.country]
+                              .filter(Boolean)
+                              .join(', ')}
                           </span>
                         </div>
                       )}
-                    </div>
-                  </div>
 
-                  <Button
-                    id={`revoke-session-${session.session_id}`}
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => revokeSession(session.session_id, session.is_current)}
-                    disabled={revoking === session.session_id}
-                  >
-                    <LogOut className="h-4 w-4 mr-2" />
-                    {revoking === session.session_id
-                      ? t('security.sessions.session.revoking')
-                      : session.is_current
-                      ? t('security.sessions.session.logout')
-                      : t('security.sessions.session.revoke')}
-                  </Button>
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-3.5 w-3.5" />
+                        <span>
+                          {t('security.sessions.session.lastActive', {
+                            time: formatRelativeTime(session.last_activity_at),
+                          })}
+                        </span>
+                      </div>
+                    </div>
+
+                    {session.login_method && ['google', 'microsoft'].includes(session.login_method) && !session.is_current && (
+                      <div className="mt-2 flex items-start gap-2 text-xs text-amber-600">
+                        <AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+                        <span>
+                          {t('security.sessions.oauthWarning', { provider: session.login_method === 'google' ? 'Google' : 'Microsoft' })}
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
+
+                <Button
+                  id={`revoke-session-${session.session_id}`}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => revokeSession(session.session_id, session.is_current)}
+                  disabled={revoking === session.session_id}
+                >
+                  <LogOut className="h-4 w-4 mr-2" />
+                  {revoking === session.session_id
+                    ? t('security.sessions.session.revoking')
+                    : session.is_current
+                    ? t('security.sessions.session.logout')
+                    : t('security.sessions.session.revoke')}
+                </Button>
               </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+            </div>
+          ))}
+        </div>
+      )}
+    </SettingsSection>
   );
 }

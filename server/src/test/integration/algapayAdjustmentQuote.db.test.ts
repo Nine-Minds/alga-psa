@@ -3,7 +3,7 @@ import type { Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { algapayAdjustmentTables, tenantDb } from '@alga-psa/db';
 import {
-  quoteAlgaPayAdjustment, type AdjustmentQuoteRequest, type AdjustmentQuoteResult, type AdjustmentQuoteSourceIds,
+  quoteAlgaPayAdjustment, readAlgaPayLegacyRefundCapacity, type AdjustmentQuoteRequest, type AdjustmentQuoteResult, type AdjustmentQuoteSourceIds,
 } from '@alga-psa/billing/services/algapay/adjustmentQuote';
 import {
   buildAlgaPayPublishIdempotencyKey, deriveAlgaPayCustomerRef, deriveAlgaPayInvoiceExternalRef,
@@ -4259,9 +4259,14 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     },
   );
 
-  it('counts spent credit, consumed offsets and outstanding replacement entitlements once across settlements', async () => {
-    const f = await fixture(26000);
+  it('T007 counts spent credit, consumed offsets and outstanding replacement entitlements once across settlements', async () => {
+    const f = await fixture(29000);
+    await f.db.table('algapay_transaction_identities').where({
+      connection_id: f.ids.connectionId, transaction_id: f.ids.transactionId,
+    }).update({ amount_minor: 31000 });
     const other = await f.payment(24000);
+    await f.settle(3000, 'payment_return', f.ids);
+    await f.command(2000);
     const ledger = algapayAdjustmentTables(trx, f.tenant);
     const actor = randomUUID();
     await f.db.table('users').insert({ tenant: f.tenant,
@@ -4362,11 +4367,13 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
         source_effect_key: issuance, transaction_id: issuance, amount_minor: 5000,
         credit_tracking_id: creditId, credit_note_invoice_id: note },
     ]);
-    const req = request('credit', 25000, 0, f.itemId);
+    const req = request('credit', 24000, 0, f.itemId);
     const quote = success(await f.quote(req));
-    expect(quote.capacity.payment.remaining).toBe(26000);
+    expect(quote.capacity.payment).toMatchObject({ original: 31000, reversed: 3000, legacyPending: 2000, remaining: 26000 });
+    expect(quote.capacity.allocation).toMatchObject({ original: 29000, reversed: 3000, legacyPending: 2000, remaining: 24000 });
+    expect(await readAlgaPayLegacyRefundCapacity(trx, f.tenant, f.ids)).toMatchObject({ remaining: 24000 });
     expect(quote.capacity.invoice).toMatchObject({
-      reversed: 10000, issuedCredit: 5000, legacyPending: 0, reserved: 9000, remaining: 26000,
+      reversed: 10000, issuedCredit: 5000, legacyPending: 2000, reserved: 9000, remaining: 24000,
     });
     expect(quote.lineLimits[0]).toMatchObject({ gross: 26000, quantity: '3' });
     expect(quote.current).toMatchObject({ netPaid: 40000, amountDue: 0, availableFutureCredit: 0 });
@@ -4376,10 +4383,10 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       ...req, mode: 'credit', selection: { kind: 'lines', lines: [{ lineId: f.itemId, kind: 'quantity', quantity: '3.000001' }] },
     };
     expect(await f.quote(whole)).toMatchObject({ kind: 'invalid', field: 'quantity' });
-    const last = success(await f.quote({ ...whole, gross: 26000, futureCredit: 26000,
+    expect(await f.quote({ ...whole, gross: 26000, futureCredit: 26000,
       selection: { kind: 'lines', lines: [{ lineId: f.itemId, kind: 'whole' }] },
-    })).projectedLineLimits;
-    expect(last).toEqual([expect.objectContaining({ gross: 0, quantity: '0' })]);
+    })).toMatchObject({ code: 'capacity_exceeded' });
+    expect(quote.projectedLineLimits).toMatchObject([{ gross: 2000 }]);
   });
 
   it('preserves sale lines after fulfilled repayment and quotes a replacement settlement', async () => {

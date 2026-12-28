@@ -3,6 +3,8 @@
  * import so the settings and send-dialog components can share it with the server.
  */
 
+import { isValidEmail } from '@alga-psa/core';
+
 /** Stored copy recipients per list: one list for the client, one per billing profile. */
 export const INVOICE_COPY_RECIPIENT_LIMIT = 10;
 /** One-off addresses a sender may add to one invoice for one send. */
@@ -74,6 +76,50 @@ export class InvoiceCopyRecipientError extends Error {
 
 export const normalizeCopyAddress = (email: string | null | undefined): string =>
   (email ?? '').trim().toLowerCase();
+
+export interface InvoiceCopyGroupMember {
+  contact_name_id: string;
+  full_name: string;
+  email: string | null;
+  is_inactive: boolean;
+}
+
+export type InvoiceCopyGroupFill = { alreadyListed: number; leftOut: number } & (
+  | { fits: true; add: InvoiceCopyGroupMember[] }
+  | { fits: false; wouldAdd: number; free: number }
+);
+
+/**
+ * What copying a contact group into a list adds: each member once, at their primary email. Addresses
+ * are compared as well as contacts, because a save refuses the same address twice. All or nothing: a
+ * group that does not fit adds nobody.
+ */
+export function planInvoiceCopyGroupFill(
+  listed: ReadonlyArray<{ contactNameId: string | null; email: string | null }>,
+  members: readonly InvoiceCopyGroupMember[],
+): InvoiceCopyGroupFill {
+  const contacts = new Set(listed.map((row) => row.contactNameId));
+  const addresses = new Set(listed.map((row) => normalizeCopyAddress(row.email)));
+  const add: InvoiceCopyGroupMember[] = [];
+  let alreadyListed = 0;
+  let leftOut = 0;
+
+  for (const member of members) {
+    const address = normalizeCopyAddress(member.email);
+    if (contacts.has(member.contact_name_id)) alreadyListed += 1;
+    else if (member.is_inactive || !isValidEmail(member.email)) leftOut += 1;
+    else if (addresses.has(address)) alreadyListed += 1;
+    else {
+      addresses.add(address);
+      add.push(member);
+    }
+  }
+
+  const free = Math.max(0, INVOICE_COPY_RECIPIENT_LIMIT - listed.length);
+  return add.length > free
+    ? { fits: false, wouldAdd: add.length, free, alreadyListed, leftOut }
+    : { fits: true, add, alreadyListed, leftOut };
+}
 
 /**
  * The Cc of one message: the copies that can be sent, minus the ones the sender dropped, plus the

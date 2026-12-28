@@ -142,6 +142,7 @@
     "printOptions": "Afdrukopties",
     "resetPrintOptions": "Afdrukopties resetten",
     "share": "Delen",
+    "moreActions": "Meer acties",
     "done": "Klaar",
     "continue": "Doorgaan",
     "printSelected": "Geselecteerde afdrukken ({{count}})",
@@ -1791,7 +1792,8 @@
       "returnLink": "Terug naar AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Bekijk uitgaande e-mailactiviteit en los problemen met meldingsbezorging op."
+      "emailLogs": "Bekijk uitgaande e-mailactiviteit en los problemen met meldingsbezorging op.",
+      "accountManagement": "Beheer uw abonnement, licenties, add-ons en betaalgegevens."
     }
   },
   "feedback": {

@@ -801,6 +801,7 @@
       "subtitleLabel": "Invoice subtitle"
     },
     "frequencyMismatch": "Authored {{frequency}} — bills once per {{cycle}} period",
+    "inactive": "Inactive",
     "marketplaceBinding": {
       "openPanel": "Marketplace binding, pricing rules & impact preview"
     }
@@ -1879,7 +1880,8 @@
       "hint": "Charges from this contract are billed to this profile unless a line overrides it."
     },
     "billingTiming": {
-      "label": "Billing timing"
+      "label": "Billing timing",
+      "templateHelp": "Each line keeps the billing timing set in the template. You can review it in {{templateLines}} and {{reviewCreate}}."
     }
   },
   "wizardFixed": {
@@ -2987,7 +2989,8 @@
       "invalidTemplateCurrency": "\"{{currency}}\" is not a valid ISO 4217 currency code",
       "templateCurrencyHasPriceSet": "This template already has a {{currency}} price set. Delete it before making {{currency}} the base currency.",
       "standingTerms": "This draft has standing discount terms. Edit its Lines and Discounts tabs to preserve those terms.",
-      "renewalDraftNotResumable": "This renewal draft was copied from the contract it renews, so the setup wizard cannot edit it without rebuilding its lines. Review and activate it on the contract page."
+      "renewalDraftNotResumable": "This renewal draft was copied from the contract it renews, so the setup wizard cannot edit it without rebuilding its lines. Review and activate it on the contract page.",
+      "templateDraftLineRemoved": "A contract line was removed from this draft. The setup wizard rebuilds the draft from its contract template and would add that line again. Review and activate the draft on the contract page."
     },
     "pricingSchedule": {
       "endAfterEffective": "End date must be after effective date",

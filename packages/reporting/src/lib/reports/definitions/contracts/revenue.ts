@@ -62,6 +62,7 @@ export const contractRevenueReport: ReportDefinition = {
         filters: [
           { field: 'client_contracts.tenant', operator: 'eq', value: '{{tenant}}' },
           { field: 'client_contracts.is_active', operator: 'eq', value: true },
+          { field: 'contract_lines.is_active', operator: 'eq', value: true },
           { field: "raw:COALESCE(client_contracts.start_date, CURRENT_DATE)", operator: 'lte', value: '{{today}}' },
           { field: "raw:COALESCE(client_contracts.end_date, DATE '9999-12-31')", operator: 'gte', value: '{{today}}' }
         ]

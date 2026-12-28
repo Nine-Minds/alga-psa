@@ -154,6 +154,8 @@ interface DetailedContractLineMapping {
   rate_provenance?: 'custom' | 'inherited' | 'unreviewed' | null;
   created_at: string | Date;
   contract_line_name: string;
+  /** False once the line was removed; absent on template lines. */
+  is_active?: boolean | null;
   billing_frequency: string;
   billing_timing?: 'arrears' | 'advance';
   cadence_owner?: 'client' | 'contract';
@@ -1611,6 +1613,11 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         >
                           {formatContractLineType(line.display_kind ?? line.contract_line_type)}
                         </Badge>
+                        {line.is_active === false && (
+                          <Badge variant="default-muted" className="text-xs" data-testid={`contract-line-inactive-${line.contract_line_id}`}>
+                            {t('contractLines.inactive', { defaultValue: 'Inactive' })}
+                          </Badge>
+                        )}
                         <span>•</span>
                         <span data-testid={`contract-line-frequency-${line.contract_line_id}`}>
                           {t('contractLines.columns.frequency', { defaultValue: 'Frequency' })}:{' '}

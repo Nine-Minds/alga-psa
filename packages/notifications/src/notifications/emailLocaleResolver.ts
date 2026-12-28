@@ -46,11 +46,13 @@ async function getUserClientId(userId: string, tenantId: string): Promise<string
   }
 }
 
+/** `existingKnex`: for a caller inside a transaction, as in `getTenantDefaultLocale`. */
 export async function resolveEmailLocale(
   tenantId: string,
-  recipient: EmailRecipient
+  recipient: EmailRecipient,
+  existingKnex?: Knex | Knex.Transaction
 ): Promise<SupportedLocale> {
-  const knex = await getConnection(tenantId);
+  const knex = existingKnex ?? await getConnection(tenantId);
 
   try {
     let userType = recipient.userType;
@@ -119,7 +121,7 @@ export async function resolveEmailLocale(
     }
 
     // Organization default (applies to everyone; legacy MSP fallback inside)
-    const defaultLocale = await getTenantDefaultLocale(tenantId, userType || 'client');
+    const defaultLocale = await getTenantDefaultLocale(tenantId, userType || 'client', existingKnex);
     logger.debug('[EmailLocaleResolver] Using org/system default:', { locale: defaultLocale, userType: userType || 'client' });
     return defaultLocale;
 

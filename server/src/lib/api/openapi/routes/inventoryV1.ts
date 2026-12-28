@@ -6,6 +6,10 @@ import {
   inventoryVendorBillListQuerySchema,
   inventoryVendorBillParamsSchema,
   inventoryVendorBillStatusSchema,
+  inventoryPoLineAddSchema,
+  inventoryPoLineUpdateSchema,
+  inventoryPurchaseOrderCreateSchema,
+  inventoryPurchaseOrderResponseSchema,
 } from '../../schemas/inventorySchemas';
 
 export function registerInventoryV1Routes(registry: ApiOpenApiRegistry) {
@@ -29,6 +33,10 @@ export function registerInventoryV1Routes(registry: ApiOpenApiRegistry) {
       lineId: zOpenApi.string().guid(),
     }),
   );
+  const PurchaseOrderCreate = registry.registerSchema('InventoryPurchaseOrderCreateV1', inventoryPurchaseOrderCreateSchema);
+  const PurchaseOrderLineAdd = registry.registerSchema('InventoryPurchaseOrderLineAddV1', inventoryPoLineAddSchema);
+  const PurchaseOrderLineUpdate = registry.registerSchema('InventoryPurchaseOrderLineUpdateV1', inventoryPoLineUpdateSchema);
+  const PurchaseOrderResponse = registry.registerSchema('InventoryPurchaseOrderResponseV1', inventoryPurchaseOrderResponseSchema);
   const TransferParams = registry.registerSchema(
     'InventoryTransferParamsV1',
     zOpenApi.object({ transferId: zOpenApi.string().guid() }),
@@ -76,15 +84,16 @@ export function registerInventoryV1Routes(registry: ApiOpenApiRegistry) {
   );
 
   type Def = {
-    method: 'get' | 'post';
+    method: 'get' | 'post' | 'put' | 'delete';
     path: string;
     summary: string;
     resource: 'inventory' | 'cycle_count' | 'purchase_order' | 'stock_transfer' | 'vendor_bill';
-    action: 'read' | 'create' | 'update';
+    action: 'read' | 'create' | 'update' | 'delete';
     params?: ZodTypeAny;
     query?: ZodTypeAny;
     body?: true | ZodTypeAny;
-    successStatus?: 200 | 201;
+    response?: ZodTypeAny;
+    successStatus?: 200 | 201 | 204;
     /** Optional prose for operations whose behavior is not obvious from the summary. */
     description?: string;
   };
@@ -105,6 +114,13 @@ export function registerInventoryV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'post', path: '/api/v1/inventory/counts/{sessionId}/cancel', summary: 'Cancel a cycle count session', resource: 'cycle_count', action: 'update', params: CountParams, description: 'Cancels an in-progress cycle count and returns the cancelled session. Quantities already recorded against the session stay on it but are never applied to stock levels, since only approval posts them. Cancelling an already-cancelled session returns it unchanged; an approved session cannot be cancelled.' },
     { method: 'get', path: '/api/v1/inventory/purchase-orders', summary: 'List purchase orders', resource: 'purchase_order', action: 'read', query: ListQuery },
     { method: 'get', path: '/api/v1/inventory/purchase-orders/{poId}', summary: 'Get a purchase order', resource: 'purchase_order', action: 'read', params: PurchaseOrderParams },
+    { method: 'post', path: '/api/v1/inventory/purchase-orders', summary: 'Create a draft purchase order', resource: 'purchase_order', action: 'create', body: PurchaseOrderCreate, response: PurchaseOrderResponse, successStatus: 201, description: 'Creates a draft with optional lines. If currency_code is omitted, use the first priced vendor offer among the supplied lines, then the tenant default. Costs are in integer minor units.' },
+    { method: 'post', path: '/api/v1/inventory/purchase-orders/{poId}/lines', summary: 'Add a purchase-order line', resource: 'purchase_order', action: 'update', params: PurchaseOrderParams, body: PurchaseOrderLineAdd, response: PurchaseOrderResponse, successStatus: 201 },
+    { method: 'put', path: '/api/v1/inventory/purchase-orders/{poId}/lines/{lineId}', summary: 'Update a purchase-order line', resource: 'purchase_order', action: 'update', params: PurchaseOrderLineParams, body: PurchaseOrderLineUpdate, response: PurchaseOrderResponse, description: 'Supply at least one of quantity_ordered, unit_cost, or cost_currency.' },
+    { method: 'delete', path: '/api/v1/inventory/purchase-orders/{poId}/lines/{lineId}', summary: 'Remove an unreceived purchase-order line', resource: 'purchase_order', action: 'update', params: PurchaseOrderLineParams, response: PurchaseOrderResponse },
+    { method: 'post', path: '/api/v1/inventory/purchase-orders/{poId}/submit', summary: 'Submit a draft purchase order with lines', resource: 'purchase_order', action: 'update', params: PurchaseOrderParams, response: PurchaseOrderResponse },
+    { method: 'post', path: '/api/v1/inventory/purchase-orders/{poId}/cancel', summary: 'Cancel a purchase order before receipt', resource: 'purchase_order', action: 'update', params: PurchaseOrderParams, response: PurchaseOrderResponse, description: 'Returns an already cancelled order unchanged.' },
+    { method: 'delete', path: '/api/v1/inventory/purchase-orders/{poId}', summary: 'Delete a draft purchase order', resource: 'purchase_order', action: 'delete', params: PurchaseOrderParams, successStatus: 204 },
     { method: 'post', path: '/api/v1/inventory/purchase-orders/{poId}/lines/{lineId}/receive', summary: 'Receive a purchase-order line', resource: 'purchase_order', action: 'update', params: PurchaseOrderLineParams, body: true },
     { method: 'get', path: '/api/v1/inventory/vendor-bills', summary: 'List vendor bills', resource: 'vendor_bill', action: 'read', query: BillListQuery },
     { method: 'get', path: '/api/v1/inventory/vendor-bills/{billId}', summary: 'Get a vendor bill with its lines', resource: 'vendor_bill', action: 'read', params: BillParams },
@@ -131,7 +147,9 @@ export function registerInventoryV1Routes(registry: ApiOpenApiRegistry) {
         ...(def.body ? { body: { schema: def.body === true ? LooseBody : def.body } } : {}),
       },
       responses: {
-        [status]: { description: 'Operation succeeded.', schema: LooseSuccess },
+        [status]: status === 204
+          ? { description: 'Purchase order deleted.', emptyBody: true }
+          : { description: 'Operation succeeded.', schema: def.response ?? LooseSuccess },
         400: { description: 'Validation or request parsing failure.', schema: ApiError },
         401: { description: 'API key missing or invalid.', schema: ApiError },
         403: { description: 'Product access, RBAC, or location scope denied.', schema: ApiError },

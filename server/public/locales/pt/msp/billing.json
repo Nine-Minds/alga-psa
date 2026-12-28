@@ -1090,6 +1090,7 @@
       "paymentNotFound": "Nenhum pagamento AlgaPay liquidado com essa referência foi encontrado nesta fatura.",
       "currencyMismatch": "A moeda do pagamento não corresponde à moeda da fatura e requer revisão manual.",
       "openDisputeBlocksRefund": "Não é possível reembolsar um pagamento enquanto houver uma contestação aberta.",
+      "refundRefreshRequired": "Atualize a fatura e selecione novamente o pagamento liquidado. Se o reembolso continuar indisponível, consulte o histórico do AlgaPay antes de tentar novamente.",
       "refundExceedsRemaining": "O valor do reembolso excede o saldo reembolsável restante deste pagamento."
     },
     "adjustments": {
@@ -1099,7 +1100,20 @@
       "disabled": "Os ajustes do AlgaPay estão desativados para esta conta.",
       "noCapacity": "Este pagamento não tem um valor elegível para a opção selecionada.",
       "mappingRequired": "Verifique o item de ajuste e os mapeamentos de receita e impostos antes de solicitar uma prévia.",
-      "capacityExceeded": "Reduza o ajuste ao valor elegível restante."
+      "capacityExceeded": "Reduza o ajuste ao valor elegível restante.",
+      "pendingAch": "Aguarde a liquidação do pagamento ACH antes de revisar as opções de ajuste.",
+      "achServiceConfirmation": "O AlgaPay precisa confirmar o suporte a reembolsos de pagamentos ACH.",
+      "unsupportedCashMethod": "Verifique a forma de pagamento original. O reembolso de valores exige um pagamento com cartão já liquidado.",
+      "refundConnectionUnavailable": "Restabeleça a conexão comercial do AlgaPay antes de solicitar um reembolso.",
+      "refundsDisabled": "Ative os reembolsos na conexão comercial do AlgaPay antes de solicitar um reembolso.",
+      "missingRefundGrant": "Autorize novamente a conexão do AlgaPay com permissão de reembolso antes de solicitar um reembolso.",
+      "refundWriterUnavailable": "Reconcilie a conexão do AlgaPay e a delegação da fatura com a instância de gravação ativa antes de solicitar um reembolso.",
+      "invalidRefundPayload": "Revise a referência do pagamento original e os detalhes do reembolso antes de tentar novamente.",
+      "openDispute": "Resolva a contestação aberta no AlgaPay antes de fazer um ajuste.",
+      "invalidSubmission": "Confira os dados do ajuste e informe um motivo válido.",
+      "staleQuote": "A prévia do ajuste mudou. Atualize-a e confira os novos valores.",
+      "submissionConflict": "Esta chave de envio já foi usada para outro ajuste.",
+      "submissionFailed": "Não foi possível reservar o ajuste. Tente novamente com a mesma chave de envio."
     },
     "alerts": {
       "openReviewQueue": "Abrir fila de revisão",

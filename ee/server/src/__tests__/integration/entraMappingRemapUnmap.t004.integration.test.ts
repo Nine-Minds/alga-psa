@@ -708,6 +708,7 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
         userId,
         mappingId: mappingA.mappingId,
         expectedRevision: mappingA.revision,
+        allowSharedDirectoryWrites: true,
       });
     } catch (error) {
       unmapError = error;
@@ -749,6 +750,7 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
       userId,
       mappingId: mappingB.mappingId,
       expectedRevision: mappingB.revision,
+      allowSharedDirectoryWrites: true,
     });
     expect(unmapZero).toMatchObject({
       mappingId: mappingB.mappingId,
@@ -876,6 +878,7 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
       mappingId: mappingA.mappingId,
       expectedRevision: mappingA.revision,
       linkReconciliation: 'deactivate_links_and_contacts',
+      allowSharedDirectoryWrites: true,
     });
 
     expect(unmapAResult).toMatchObject({
@@ -935,6 +938,7 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
       mappingId: mappingC.mappingId,
       expectedRevision: mappingC.revision,
       linkReconciliation: 'retain_contacts_release_links',
+      allowSharedDirectoryWrites: true,
     });
     expect(unmapCResult).toMatchObject({
       mappingId: mappingC.mappingId,
@@ -1120,7 +1124,7 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
     // --- Validation rejections (all atomic, zero DB changes) ---
     const beforeRejections = await snapshotDirectoryState(tenantId, dir.managedTenantId);
 
-    // Closed capability gate on shared directory
+    // Explicit closed capability gate on shared directory (rollback posture)
     await expect(
       remapEntraMappingWithDb(db, {
         tenant: tenantId,
@@ -1129,6 +1133,7 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
         targetClientId: clientC,
         expectedRevision: mappingA.revision,
         linkReconciliation: 'transfer_to_target',
+        allowSharedDirectoryWrites: false,
       })
     ).rejects.toMatchObject({ code: 'SHARED_DIRECTORY_WRITES_DISABLED', status: 400 });
 
@@ -1857,6 +1862,7 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
       mappingId: mappingB.mappingId,
       expectedRevision: mappingB.revision,
       linkReconciliation: 'retain_contacts_release_links',
+      allowSharedDirectoryWrites: true,
     });
     await expect(
       dismissEntraQueueItemWithDb(db, {
@@ -2006,6 +2012,7 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
           mappingId: mappingA.mappingId,
           expectedRevision: mappingA.revision,
           linkReconciliation: 'deactivate_links_and_contacts',
+          allowSharedDirectoryWrites: true,
         });
       });
 
@@ -2118,6 +2125,7 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
           mappingId: mappingA.mappingId,
           expectedRevision: mappingA.revision,
           linkReconciliation: 'deactivate_links_and_contacts',
+          allowSharedDirectoryWrites: true,
         });
       });
 
@@ -2767,6 +2775,7 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
       userId,
       mappingId: mappingC.mappingId,
       expectedRevision: mappingC.revision,
+      allowSharedDirectoryWrites: true,
     });
 
     const makeMatched = (domain: string) => ({

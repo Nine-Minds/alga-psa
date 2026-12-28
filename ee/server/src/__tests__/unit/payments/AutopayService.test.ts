@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock(import('@alga-psa/billing/services/directCollectionState'), async (importOriginal) => ({
+  ...await importOriginal(),
+  hasGuardedActiveDirectCheckout: async () => false,
+}));
+
 const stripeCharge = vi.fn();
+const isAlgaPayFlagEnabled = vi.fn();
 const retrieveAttemptPaymentIntent = vi.fn();
 const recordAutoPaySuccess = vi.fn();
 const expireActiveLinksForInvoice = vi.fn();
@@ -12,9 +18,17 @@ const buildDurablePaymentUrl = vi.fn();
 const buildPortalInvoiceUrl = vi.fn();
 const currentPaymentMethod = { payment_method_id: 'pm-new', external_payment_method_id: 'stripe-pm-new', external_customer_id: 'cus-1' };
 
+vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', async (importOriginal) => ({
+  ...await importOriginal(),
+  isAlgaPayFlagEnabled: (...args: unknown[]) => isAlgaPayFlagEnabled(...args),
+}));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(),
   tenantDb: vi.fn((knex: any) => ({ table: (name: string) => knex.table(name) })),
+  algapayTables: (knex: any) => ({
+    invoiceDelegations: () => knex.table('algapay_invoice_delegations'),
+    billingProfileAuthorizations: () => knex.table('algapay_billing_profile_authorizations'),
+  }),
 }));
 vi.mock('../../../lib/payments/PaymentService', () => ({ PaymentService: { create: vi.fn(async () => ({ recordAutoPaySuccess, expireActiveLinksForInvoice, getOrCreatePaymentLink, getPaymentSettings })) } }));
 vi.mock('../../../lib/payments/StripePaymentProvider', () => ({ createStripePaymentProvider: vi.fn(() => ({ chargeSavedPaymentMethod: stripeCharge, retrieveAttemptPaymentIntent })) }));
@@ -27,6 +41,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn()
 
 import { getConnection } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import type { PaymentWebhookEvent } from '@alga-psa/types';
 import { AutopayService } from '../../../lib/payments/AutopayService';
 
 function makeKnex(updatedAt = new Date(), invoiceStatus = 'sent') {
@@ -65,6 +80,7 @@ function makeKnex(updatedAt = new Date(), invoiceStatus = 'sent') {
 describe('AutopayService single-attempt executor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    isAlgaPayFlagEnabled.mockResolvedValue(false);
     const { knex } = makeKnex();
     vi.mocked(getConnection).mockResolvedValue(knex);
     stripeCharge.mockResolvedValue({ status: 'succeeded', paymentIntentId: 'pi-1' });
@@ -92,6 +108,57 @@ describe('AutopayService single-attempt executor', () => {
     expect(secondCall.idempotencyKey).toBe(firstCall.idempotencyKey);
     expect(firstCall.attemptId).toBe(secondCall.attemptId);
     expect(recordAutoPaySuccess).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a processing debit held after a replay and an inconclusive intent lookup', async () => {
+    isAlgaPayFlagEnabled.mockResolvedValue(true);
+    const { knex, attempt, updates } = makeKnex();
+    Object.assign(attempt, { payment_intent_id: 'pi-1' });
+    vi.mocked(getConnection).mockResolvedValue(knex);
+    const service = await AutopayService.create('tenant-1');
+
+    await expect(service.executeAttempt('attempt-1')).resolves.toMatchObject({ status: 'processing' });
+    await expect(service.reconcileAttempt('attempt-1', true)).resolves.toMatchObject({ status: 'unresolved' });
+    expect(retrieveAttemptPaymentIntent).toHaveBeenCalledWith('attempt-1', 'pi-1');
+    expect(stripeCharge).not.toHaveBeenCalled();
+    expect(updates).toHaveLength(0);
+  });
+
+  it('releases a processing debit only when the provider confirms the failed intent', async () => {
+    isAlgaPayFlagEnabled.mockResolvedValue(true);
+    const { knex, updates } = makeKnex();
+    vi.mocked(getConnection).mockResolvedValue(knex);
+    const service = await AutopayService.create('tenant-1');
+    const event: PaymentWebhookEvent = {
+      eventId: 'evt-failed', provider: 'stripe', eventType: 'payment_intent.payment_failed',
+      payload: {}, status: 'failed', autopayAttemptId: 'attempt-1', paymentIntentId: 'pi-1',
+    };
+    retrieveAttemptPaymentIntent.mockResolvedValueOnce({ status: 'succeeded', id: 'pi-1' });
+    await service.handleProviderEvent(event);
+    expect(updates).toHaveLength(0);
+
+    retrieveAttemptPaymentIntent.mockResolvedValueOnce({ status: 'requires_payment_method', id: 'pi-1' });
+    await service.handleProviderEvent(event);
+    expect(updates).toContainEqual(expect.objectContaining({
+      table: 'invoice_autopay_attempts', values: expect.objectContaining({ status: 'failed' }),
+    }));
+  });
+
+  it.each([true, false])('reconciles failed local posting with AlgaPay enabled=%s', async (enabled) => {
+    isAlgaPayFlagEnabled.mockResolvedValue(enabled);
+    const { knex, updates } = makeKnex();
+    vi.mocked(getConnection).mockResolvedValue(knex);
+    retrieveAttemptPaymentIntent.mockResolvedValue({ id: 'pi-1', status: 'succeeded', amount_received: 5000 });
+    recordAutoPaySuccess.mockResolvedValueOnce({ success: false, error: 'Posting unavailable' });
+    const service = await AutopayService.create('tenant-1');
+
+    if (enabled) {
+      await expect(service.reconcileAttempt('attempt-1')).rejects.toThrow('Posting unavailable');
+      expect(updates).toHaveLength(0);
+    }
+    await expect(service.reconcileAttempt('attempt-1')).resolves.toEqual({ status: 'succeeded' });
+    expect(updates).toMatchObject([{ values: { status: 'succeeded', payment_intent_id: 'pi-1' } }]);
+    expect(stripeCharge).not.toHaveBeenCalled();
   });
 
   it('looks up an old processing attempt instead of issuing a new Stripe charge', async () => {
@@ -193,29 +260,120 @@ describe('AutopayService single-attempt executor', () => {
 });
 
 describe('AutopayService profile overview', () => {
-  const overviewFor = async (user: Record<string, unknown> | undefined) => {
-    const rows: Record<string, any> = {
+  const unavailable = { enabled: false, status: 'unavailable' };
+  const configured = { is_enabled: true, settings: { autopayEnabled: true } };
+  const missingRelation = (table: string) => Object.assign(
+    new Error(`select * from "billing_profile_autopay" - relation "${table}" does not exist`),
+    { code: '42P01' },
+  );
+
+  async function overviewFor(
+    options: {
+      config: typeof configured | undefined;
+      user?: Record<string, unknown>;
+      failures?: Record<string, Error>;
+    },
+  ) {
+    const rows: Record<string, unknown> = {
       client_billing_profiles: { client_id: 'client-1' },
+      payment_provider_configs: options.config,
       billing_profile_autopay: { is_enabled: true, authorized_by_user_id: 'user-1' },
-      users: user,
+      users: options.user,
     };
     const table = (name: string) => {
-      const query: any = {
-        where: () => query,
+      const result = async (value: unknown) => {
+        if (options.failures?.[name]) throw options.failures[name];
+        return value;
+      };
+      let enabledOnly = false;
+      const query = {
+        where: (where: { is_enabled?: boolean }) => {
+          enabledOnly = where.is_enabled === true;
+          return query;
+        },
         orderBy: () => query,
-        select: async () => [],
-        limit: async () => [],
-        first: async () => rows[name],
+        select: () => result([]),
+        limit: () => result([]),
+        first: () => result(enabledOnly && !options.config?.is_enabled ? undefined : rows[name]),
       };
       return query;
     };
     vi.mocked(getConnection).mockResolvedValue({ table } as any);
     const service = await AutopayService.create('tenant-1');
-    return (await service.getProfileOverview('profile-1')) as any;
-  };
+    return service.getProfileOverview('profile-1');
+  }
 
-  it('leaves an authorizer without a name or record unnamed, so the screen can translate it', async () => {
-    expect((await overviewFor(undefined)).enrollment.authorized_by_display_name).toBeNull();
-    expect((await overviewFor({ email: 'ada@example.test' })).enrollment.authorized_by_display_name).toBe('ada@example.test');
+  it.each([
+    ['absent', undefined],
+    ['disabled', { ...configured, is_enabled: false }],
+    ['configured without auto-pay', { ...configured, settings: { autopayEnabled: false } }],
+  ])('returns unavailable when Stripe is %s without querying enrollment', async (_label, config) => {
+    await expect(overviewFor({
+      config,
+      failures: { billing_profile_autopay: new Error('Unexpected enrollment query') },
+    })).resolves.toEqual(unavailable);
+  });
+
+  it.each(['payment_provider_configs', 'billing_profile_autopay', 'payment_methods', 'invoice_autopay_attempts'])(
+    'returns unavailable when %s is missing',
+    async (table) => {
+      await expect(overviewFor({
+        config: configured, failures: { [table]: missingRelation(table) },
+      })).resolves.toEqual(unavailable);
+    },
+  );
+
+  it.each([
+    missingRelation('other_table'),
+    Object.assign(missingRelation('billing_profile_autopay'), { table: 'other_table' }),
+    Object.assign(new Error('permission denied for relation billing_profile_autopay'), { code: '42501' }),
+    Object.assign(new Error('connection lost'), { code: '08006' }),
+  ])('propagates unexpected failures even when another overview dependency is missing ($message)', async (error) => {
+    await expect(overviewFor({
+      config: configured,
+      failures: { billing_profile_autopay: error, invoice_autopay_attempts: missingRelation('invoice_autopay_attempts') },
+    })).rejects.toBe(error);
+  });
+
+  it('uses structured relation metadata when present', async () => {
+    const error = Object.assign(new Error('Undefined table'), { code: '42P01', table: 'billing_profile_autopay' });
+    await expect(overviewFor({
+      config: configured, failures: { billing_profile_autopay: error },
+    })).resolves.toEqual(unavailable);
+  });
+
+  it('returns the existing enabled overview and resolves the authorization display name', async () => {
+    await expect(overviewFor({ config: configured })).resolves.toMatchObject({
+      enabled: true, consentText: '', consentTextVersion: '1',
+      enrollment: { authorized_by_display_name: null }, methods: [], chargeableMethods: [], attempts: [],
+    });
+    await expect(overviewFor({ config: configured, user: { email: 'ada@example.test' } })).resolves.toMatchObject({
+      enrollment: { authorized_by_display_name: 'ada@example.test' },
+    });
+  });
+});
+
+describe('AutopayService invoice render context', () => {
+  async function loadContexts(error: Error) {
+    const query = {
+      join: () => query,
+      where: () => query,
+      whereIn: () => query,
+      select: () => query,
+      orderBy: async () => { throw error; },
+    };
+    vi.mocked(getConnection).mockResolvedValue({ table: () => query, ref: vi.fn() } as any);
+    const service = await AutopayService.create('tenant-1');
+    return service.getInvoiceAutopayContexts(['invoice-1']);
+  }
+
+  it('keeps invoice rendering available when the auto-pay tables are absent', async () => {
+    const error = Object.assign(new Error('relation "invoice_autopay_attempts" does not exist'), { code: '42P01' });
+    await expect(loadContexts(error)).resolves.toEqual({});
+  });
+
+  it('propagates unexpected database errors', async () => {
+    const error = Object.assign(new Error('relation "other_table" does not exist'), { code: '42P01' });
+    await expect(loadContexts(error)).rejects.toBe(error);
   });
 });

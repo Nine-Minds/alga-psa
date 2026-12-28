@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 import { ApiBaseController } from './ApiBaseController';
 import { InventoryService } from '../services/InventoryService';
-import { runWithTenant } from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { hasPermission } from '../../auth/rbac';
 import { resolveAssetAuthorizationRecords } from '@alga-psa/assets/lib/assetReadAuthorization';
 import { projectApiResourceRead, type AuthorizedProjection } from './authorizationKernel';
@@ -25,7 +25,10 @@ import {
   inventoryCountStartSchema,
   inventoryIdParamsSchema,
   inventoryLookupQuerySchema,
+  inventoryPoLineAddSchema,
   inventoryPoLineReceiveSchema,
+  inventoryPoLineUpdateSchema,
+  inventoryPurchaseOrderCreateSchema,
   inventoryPurchaseOrderListQuerySchema,
   inventoryReceiptSchema,
   inventoryStockListQuerySchema,
@@ -51,19 +54,20 @@ export class ApiInventoryController extends ApiBaseController {
         read: 'read',
         list: 'read',
         update: 'update',
+        delete: 'delete',
       },
     });
     this.inventoryService = inventoryService;
   }
 
   private execute(
-    action: 'create' | 'read' | 'update',
+    action: 'create' | 'read' | 'update' | 'delete',
     handler: (request: AuthenticatedApiRequest) => Promise<NextResponse>,
   ) {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, action);
           return handler(apiRequest);
         });
@@ -265,6 +269,66 @@ export class ApiInventoryController extends ApiBaseController {
       const po = await this.inventoryService.getPurchaseOrder(await this.routeId(request, 'poId'), request.context);
       if (!po) throw new NotFoundError('Purchase order not found');
       return createSuccessResponse(po, 200, undefined, request);
+    });
+  }
+
+  createPurchaseOrder() {
+    return this.execute('create', async (request) => {
+      const data = await this.validateData(request, inventoryPurchaseOrderCreateSchema);
+      const order = await this.inventoryService.createPurchaseOrder(data, request.context);
+      return createSuccessResponse(order, 201, undefined, request);
+    });
+  }
+
+  addPurchaseOrderLine() {
+    return this.execute('update', async (request) => {
+      const poId = await this.routeId(request, 'poId');
+      const data = await this.validateData(request, inventoryPoLineAddSchema);
+      const order = await this.inventoryService.addPurchaseOrderLine(poId, data, request.context);
+      return createSuccessResponse(order, 201, undefined, request);
+    });
+  }
+
+  updatePurchaseOrderLine() {
+    return this.execute('update', async (request) => {
+      const poId = await this.routeId(request, 'poId');
+      const lineId = await this.routeId(request, 'lineId');
+      const data = await this.validateData(request, inventoryPoLineUpdateSchema);
+      const order = await this.inventoryService.updatePurchaseOrderLine(poId, lineId, data, request.context);
+      return createSuccessResponse(order, 200, undefined, request);
+    });
+  }
+
+  removePurchaseOrderLine() {
+    return this.execute('update', async (request) => {
+      const poId = await this.routeId(request, 'poId');
+      const lineId = await this.routeId(request, 'lineId');
+      const order = await this.inventoryService.removePurchaseOrderLine(poId, lineId, request.context);
+      return createSuccessResponse(order, 200, undefined, request);
+    });
+  }
+
+  submitPurchaseOrder() {
+    return this.execute('update', async (request) => {
+      const poId = await this.routeId(request, 'poId');
+      const order = await this.inventoryService.submitPurchaseOrder(poId, request.context);
+      return createSuccessResponse(order, 200, undefined, request);
+    });
+  }
+
+  cancelPurchaseOrder() {
+    return this.execute('update', async (request) => {
+      const poId = await this.routeId(request, 'poId');
+      const order = await this.inventoryService.cancelPurchaseOrder(poId, request.context);
+      return createSuccessResponse(order, 200, undefined, request);
+    });
+  }
+
+  deletePurchaseOrder() {
+    return this.execute('delete', async (request) => {
+      const poId = await this.routeId(request, 'poId');
+      await this.inventoryService.deletePurchaseOrder(poId, request.context);
+      return new NextResponse(null, { status: 204 });
     });
   }
 
