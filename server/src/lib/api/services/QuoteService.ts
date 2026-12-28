@@ -44,6 +44,7 @@ import { QUOTE_SORT_FIELDS } from '../schemas/quoteSchemas';
 import { QuoteLifecycleCommandError } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
 import { lockQuoteCommand, runQuoteLifecycleCommand } from '@alga-psa/shared/lib/quotes/quoteLifecycleCommands';
 import { createQuoteActionAuthorizer, type QuoteAction } from '@alga-psa/authorization/quoteActionAuthorization';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { getQuoteApprovalWorkflowSettings } from '@alga-psa/billing/lib/quoteApprovalSettings';
 import { onQuoteSent } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
@@ -443,11 +444,12 @@ export class QuoteService extends BaseService<IQuote> {
 
   private async authorizeQuote(trx: Knex.Transaction, context: ServiceContext, action: Exclude<QuoteAction, 'read'>, quote: Partial<IQuote>) {
     if (!context.user) throw new ForbiddenError('Permission denied for quote action');
+    const requestCache = new RequestLocalAuthorizationCache();
     const subject = await resolveAuthorizationSubject(trx, {
-      tenant: context.tenant, user: context.user, apiKeyId: context.apiKeyId,
+      tenant: context.tenant, user: context.user, apiKeyId: context.apiKeyId, requestCache,
     });
     return createQuoteActionAuthorizer(trx, subject,
-      (resource, permission) => hasApiContextPermission(context, resource, permission, trx))(action, quote);
+      (resource, permission) => hasApiContextPermission(context, resource, permission, trx), requestCache)(action, quote);
   }
 
   private async authorizeLockedQuote(

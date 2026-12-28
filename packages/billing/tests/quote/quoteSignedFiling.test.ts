@@ -7,6 +7,7 @@ const USER_ID = '11111111-1111-4111-8111-111111111111';
 
 const createTenantKnex = vi.fn();
 const mapDbQuoteToViewModel = vi.fn();
+const loadQuoteDecisionSnapshot = vi.fn();
 const resolveQuoteTemplateAst = vi.fn();
 const quoteGetById = vi.fn();
 const uploadMock = vi.fn();
@@ -65,6 +66,11 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 
 vi.mock('../../src/lib/adapters/quoteAdapters', () => ({
   mapDbQuoteToViewModel: (...args: any[]) => mapDbQuoteToViewModel(...args),
+  projectQuoteViewModel: (model: unknown) => model,
+}));
+
+vi.mock('../../src/services/quoteDecisionSnapshots', () => ({
+  loadQuoteDecisionSnapshot: (...args: any[]) => loadQuoteDecisionSnapshot(...args),
 }));
 
 vi.mock('../../src/lib/quote-template-ast/templateSelection', () => ({
@@ -153,11 +159,22 @@ describe('signed quote filing', () => {
     });
     releaseBrowserMock.mockResolvedValue(undefined);
     createTenantKnex.mockResolvedValue({ knex: { scope: 'knex', raw: vi.fn().mockResolvedValue(undefined) }, tenant: TENANT_ID });
-    mapDbQuoteToViewModel.mockImplementation(async (_k: unknown, _t: string, _id: string, opts?: { acceptance?: typeof acceptance }) => ({
-      ...baseViewModel,
-      accepted_by_name: opts?.acceptance ? opts.acceptance.signerName : null,
-      acceptance: opts?.acceptance ? buildQuoteViewModelAcceptance(opts.acceptance, opts.acceptance.signerName) : null,
-    }));
+    mapDbQuoteToViewModel.mockResolvedValue({ ...baseViewModel, accepted_by_name: null, acceptance: null });
+    loadQuoteDecisionSnapshot.mockResolvedValue({
+      kind: 'snapshot',
+      rejectionReason: null,
+      content: {
+        pdf: {
+          viewModel: {
+            ...baseViewModel,
+            accepted_by_name: acceptance.signerName,
+            acceptance: buildQuoteViewModelAcceptance(acceptance, acceptance.signerName),
+          },
+          templateAst: getStandardQuoteTemplateAstByCode('standard-quote-default'),
+          templateId: null,
+        },
+      },
+    });
     resolveQuoteTemplateAst.mockResolvedValue({
       templateAst: getStandardQuoteTemplateAstByCode('standard-quote-default'),
       source: 'standard-fallback',
@@ -209,7 +226,9 @@ describe('signed quote filing', () => {
     expect(html).toContain('data-quote-acceptance-block');
     expect(html).toContain('Casey Signer');
     expect(html).toContain('203.0.113.9');
-    expect(mapDbQuoteToViewModel).toHaveBeenCalledWith(expect.anything(), TENANT_ID, QUOTE_ID, { acceptance: expect.objectContaining({ signerName: 'Casey Signer' }) });
+    // The signed copy comes from the decision snapshot, never from live rows.
+    expect(loadQuoteDecisionSnapshot).toHaveBeenCalledWith(expect.anything(), TENANT_ID, QUOTE_ID);
+    expect(mapDbQuoteToViewModel).not.toHaveBeenCalled();
   });
 
   it('leaves the sent copy exactly as before: same name, no block, no acceptance passed', async () => {
@@ -218,6 +237,7 @@ describe('signed quote filing', () => {
     const html = await renderedHtml();
     expect(html).not.toContain('data-quote-acceptance-block');
     expect(documentInsertMock.mock.calls[0][1].document_name).toBe('Proposal.pdf');
+    expect(loadQuoteDecisionSnapshot).not.toHaveBeenCalled();
     expect(mapDbQuoteToViewModel).toHaveBeenCalledWith(expect.anything(), TENANT_ID, QUOTE_ID, { acceptance: undefined });
   });
 
@@ -261,6 +281,15 @@ describe('signed quote filing', () => {
     expect(result).toMatchObject({ document_id: 'doc-signed', file_id: 'file-signed' });
     expect(documentInsertMock).not.toHaveBeenCalled();
     expect(uploadMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a signed copy when the decision has no snapshot', async () => {
+    loadQuoteDecisionSnapshot.mockResolvedValue({ kind: 'legacy' });
+    const service = createPDFGenerationService(TENANT_ID);
+    await expect(
+      service.generateAndStore({ quoteId: QUOTE_ID, userId: USER_ID, quoteVariant: 'signed', acceptance })
+    ).rejects.toThrow('Signed quote snapshot is unavailable');
+    expect(documentInsertMock).not.toHaveBeenCalled();
   });
 
   it('refuses a signed copy without acceptance details', async () => {

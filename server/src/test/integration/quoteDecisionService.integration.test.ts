@@ -784,7 +784,13 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
       created_by: null, created_at: '2000-01-01T00:00:00.000Z', status: 'pending_approval',
     });
     expect(await quoteRow(tenantId, quote.quote_id)).toMatchObject({ created_by: actor.user_id, created_at });
-    expect(await approveQuote(quote.quote_id)).toHaveProperty('permissionError');
+    const refusal = 'Permission denied: Cannot approve your own quote';
+    expect(await approveQuote(quote.quote_id)).toMatchObject({ permissionError: refusal });
+    const { QuoteService } = await import('@/lib/api/services/QuoteService');
+    const { runWithTenant } = await import('@alga-psa/db');
+    await expect(runWithTenant(tenantId, () => new QuoteService()
+      .approve(quote.quote_id, { tenant: tenantId, userId: actor.user_id, user: actor } as any)))
+      .rejects.toMatchObject({ statusCode: 403, message: refusal });
     await tt(tenantId, 'users').where({ user_id: other.user_id }).update({ is_inactive: true });
     expect(await approveQuote(quote.quote_id)).toMatchObject({ status: 'approved' });
   });

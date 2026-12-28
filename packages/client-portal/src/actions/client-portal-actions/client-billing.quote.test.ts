@@ -85,6 +85,9 @@ vi.mock('../../../../billing/src/lib/adapters/quoteAdapters', () => ({
   mapLoadedQuoteToViewModel: async () => ({ line_items: [] }),
 }));
 
+// Decision snapshots reach storage only for line pictures, which these cases do not have.
+vi.mock('@alga-psa/storage', () => ({ StorageProviderFactory: {}, toJpegCopy: vi.fn() }));
+
 vi.mock('@alga-psa/billing/services', async () => ({
   // Real decision service + portal access rule; only the collaborators below are doubles.
   ...(await import('../../../../billing/src/services/quoteDecisionService')),

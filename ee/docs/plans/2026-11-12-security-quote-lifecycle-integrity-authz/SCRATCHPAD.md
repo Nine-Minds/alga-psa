@@ -265,3 +265,14 @@ TEST_DB_NAME=test_quote_stale_region_workflow npm exec -w server -- vitest run \
 ```
 
 The follow-up passed all 69 quote decision and line image tests, all 23 tax infrastructure tests, and all 40 workflow database tests. The existing signed snapshot and PDF rendering regressions passed in the decision and line image run. Billing build and typecheck, the worker build and runtime import validation, and the scoped server TypeScript check passed. The application container remained stopped.
+
+### Merge-base comparison and existing-suite repair
+
+Earlier entries call several failing quote suites baseline failures. Those comparisons used earlier commits of this branch. At the real merge base, `ecd1fe7b1a`, every one of them passed, and the branch had broken them.
+
+- The self-approval refusal lost its reason. Staff and REST callers got `Permission denied for quote action` where the merge base said `Cannot approve your own quote`. The shared authorizer now reports a blocked self-approval and the shared command restores that message. No quote status or field is disclosed.
+- REST subject resolution and rule evaluation share one request cache again.
+- Conversion and revision fixtures added lines to sent or accepted quotes. They now seed lines in draft and restore the status under test.
+- The accepted-event fixture relied on the transition recalculating totals. `decideQuote` persists totals before the transition, so the fixture now seeds them.
+- The ordered-import case expected `billing:update` alone to convert to an invoice. F011 requires create and update for every conversion.
+- The self-approval source check, approval-subject, signed-filing, rich-terms and client portal suites were repointed at the shared authorizer, the REST contract and the decision snapshot.

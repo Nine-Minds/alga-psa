@@ -10,6 +10,7 @@ export type QuoteActionDecision = {
   redactedFields: string[];
   subject: AuthorizationSubject;
   selfApproved: boolean;
+  selfApprovalBlocked?: boolean;
 };
 
 export class QuoteAuthorizationRulesUnavailableError extends Error {
@@ -112,7 +113,7 @@ export function createQuoteActionAuthorizer(
       resource: { ...evaluation.resource, action: bundleAction },
       mutation: { kind: action === 'requestChanges' ? 'request_changes' : bundleAction, record, allowSelfApproval },
     };
-    if (action === 'approve' && isSelfApprovalBlocked(mutation)) return denied;
+    if (action === 'approve' && isSelfApprovalBlocked(mutation)) return { ...denied, selfApprovalBlocked: true };
     const decision = assertRulesAvailable(await kernel.authorizeMutation(mutation));
     return {
       ...denied,

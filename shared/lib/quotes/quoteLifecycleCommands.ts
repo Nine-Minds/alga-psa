@@ -41,7 +41,7 @@ export function assertQuoteDecisionCommand(
   }
 }
 
-export async function lockQuoteCommand<Action extends QuoteAction, Decision extends { allowed: boolean }>(
+export async function lockQuoteCommand<Action extends QuoteAction, Decision extends { allowed: boolean; selfApprovalBlocked?: boolean }>(
   trx: Knex.Transaction,
   tenant: string,
   quoteId: string,
@@ -51,7 +51,11 @@ export async function lockQuoteCommand<Action extends QuoteAction, Decision exte
   const quote = await tenantDb(trx, tenant).table<IQuote>('quotes').where({ quote_id: quoteId }).forUpdate().first();
   if (!quote) throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
   const authorization = await authorize(trx, action, quote);
-  if (!authorization.allowed) throw new Error('Permission denied for quote action');
+  if (!authorization.allowed) {
+    throw new Error(authorization.selfApprovalBlocked
+      ? 'Permission denied: Cannot approve your own quote'
+      : 'Permission denied for quote action');
+  }
   return { quote, authorization };
 }
 
