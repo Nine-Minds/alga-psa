@@ -254,26 +254,40 @@ export async function loadAfterHoursRuleForBucket(
         return null;
     }
 
+    const schedule = await loadBillingBusinessHoursSchedule(trx, tenant, scheduleId);
+    return schedule ? { multiplier: afterHoursMultiplier, schedule } : null;
+}
+
+/** Load a pool's explicit schedule, or the default schedule used for hourly billing. */
+export async function loadBillingBusinessHoursSchedule(
+    knex: Knex,
+    tenant: string,
+    scheduleId?: string,
+): Promise<BusinessHoursScheduleInput | null> {
+    const db = tenantDb(knex, tenant);
     const scheduleRow = await db.table('business_hours_schedules')
-        .where({ tenant, schedule_id: scheduleId })
-        .first<{ timezone: string; is_24x7: boolean } | undefined>();
+        .modify((query) => {
+            if (scheduleId) query.where({ schedule_id: scheduleId });
+            else query.where({ is_default: true }).orderBy("schedule_id");
+        })
+        .first<{ schedule_id: string; timezone: string; is_24x7: boolean } | undefined>();
 
     if (!scheduleRow) {
         return null;
     }
 
     const entries = await db.table('business_hours_entries')
-        .where({ tenant, schedule_id: scheduleId })
+        .where({ schedule_id: scheduleRow.schedule_id })
         .select('day_of_week', 'start_time', 'end_time', 'is_enabled');
 
     const holidays = await db.table('holidays')
         .where({ tenant })
         .where(builder => {
-            builder.whereNull('schedule_id').orWhere('schedule_id', scheduleId);
+            builder.whereNull('schedule_id').orWhere('schedule_id', scheduleRow.schedule_id);
         })
         .select('holiday_date', 'is_recurring');
 
-    const schedule: BusinessHoursScheduleInput = {
+    return {
         timezone: scheduleRow.timezone,
         is_24x7: scheduleRow.is_24x7,
         entries: entries.map((entry) => ({
@@ -297,7 +311,6 @@ export async function loadAfterHoursRuleForBucket(
         }),
     };
 
-    return { multiplier: afterHoursMultiplier, schedule };
 }
 
 /**

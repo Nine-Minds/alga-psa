@@ -2,12 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BillingEngine } from "@alga-psa/billing/services";
 import { DatabaseChargeSource } from "@alga-psa/billing/lib/billing/chargeResolution";
 
-// The engine path of the shared resolver's totality: a line whose
-// contract_line_type or service configuration_type no charge family handles
-// resolves the way it did before the check existed, and the engine only warns.
-// (The simulator's source throws for the same input: scenarioChargeSource.test.ts.)
-// The seam is the DatabaseChargeSource prototype plus the engine's own loaders,
-// so no database is involved.
+// Unknown line types still warn. Unsupported service configurations block
+// the engine before its charge loaders run.
 
 const TIMING = {
   servicePeriodStart: "2026-07-01",
@@ -60,18 +56,16 @@ describe("billing engine with a line no charge family handles", () => {
     });
   });
 
-  it("warns and still resolves for a service of an unknown configuration_type", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("blocks an unknown configuration_type before loading any charges", async () => {
     const engine = stubbedEngine();
+    const query = { where: vi.fn().mockReturnThis(), first: vi.fn().mockResolvedValue({ service_name: "Legacy service" }) };
+    (engine as any).knex = vi.fn(() => query);
     vi.spyOn(DatabaseChargeSource.prototype, "configuredServices").mockResolvedValue([
       { serviceId: "svc-h", configurationType: "Hourly" },
       { serviceId: "svc-x", configurationType: "Mystery" },
     ]);
-    await expect(resolve(engine, "Hourly")).resolves.toMatchObject({ charges: [] });
-    expect(warn.mock.calls[0][1]).toEqual({
-      unhandledLineType: null,
-      unhandledServices: [{ serviceId: "svc-x", configurationType: "Mystery" }],
-    });
+    await expect(resolve(engine, "Hourly")).rejects.toThrow('Service "Legacy service" on contract line "cl-1" has unsupported configuration type "Mystery"');
+    expect((engine as any).loadTimeBasedObligation).not.toHaveBeenCalled();
   });
 
   it("does not warn for a fully handled line", async () => {

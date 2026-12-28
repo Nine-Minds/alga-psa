@@ -41,13 +41,23 @@ import { pairReplayLines } from "@ee/lib/billing/simulator/replayLineIdentity";
 import { loadClientInvoiceSchedule } from "@ee/lib/billing/simulator/clientInvoiceSchedule";
 import {
   findOrCreateCurrentBucketUsageRecord,
+  reconcileBucketUsageRecord,
   updateBucketUsageMinutes,
 } from "@alga-psa/shared/billingClients/bucketUsageService";
 import { buildRecurringServicePeriodScheduleKey } from "@alga-psa/shared/billingClients/recurringServicePeriodKeys";
 import { reconcileLineAllocations } from "@alga-psa/shared/billingClients/hourBlockService";
+import {
+  cloneContractLineToContract,
+  cloneTemplateLineToContract,
+} from "@alga-psa/billing/repositories/contractLineRepository";
+import { repairContractLineServiceConfiguration } from "@alga-psa/billing/actions/contractLineServiceActions";
+import { invoiceGenerationActionErrorFrom } from "@alga-psa/billing/actions/invoiceGenerationActionErrors";
 import { BillingEngine } from "@alga-psa/billing/lib/billing/billingEngine";
 import { syncPrepaidBlockIssuancesForContractLine } from "@alga-psa/billing/services/prepaidBlockIssuanceSync";
-import { generateInvoiceForNormalizedSelectionInputs } from "@alga-psa/billing/actions/invoiceGeneration";
+import {
+  generateInvoiceForNormalizedSelectionInputs,
+  previewInvoiceForSelectionInput,
+} from "@alga-psa/billing/actions/invoiceGeneration";
 import { repairArrearsOnlyLineSchedulesForTenant } from "@alga-psa/billing/actions/arrearsOnlyLineRepair";
 import { fetchStrandedArrearsOnlyLineGaps } from "@alga-psa/billing/actions/arrearsOnlyLineGaps";
 import { repairAllClientCadenceServicePeriodsForTenant } from "@alga-psa/shared/billingClients/clientCadenceScheduleRegeneration";
@@ -186,6 +196,187 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
     });
     expect(simulator).toEqual(engine);
   }, 120_000);
+
+  it.each([
+    { kind: "hourly", service: "Engineering", type: "LegacyTime" },
+    { kind: "usage", service: "Cloud backup", type: "LegacyMeter" },
+    { kind: "hourly", service: "Engineering", type: null },
+  ])("blocks $kind with configuration $type, then bills the same work after repair", async ({ kind, service, type }) => {
+    const contract = await seedParityContract(context, { hourlyMinutes: [60], usageQuantities: [3] });
+    const lineId = kind === "hourly" ? contract.hourlyLineId : contract.usageLineId;
+    const serviceId = kind === "hourly" ? contract.hourlyServiceId : contract.usageServiceId;
+    const config = await context.db("contract_line_service_configuration")
+      .where({ tenant: context.tenantId, contract_line_id: lineId, service_id: serviceId })
+      .first("config_id");
+    if (type === null) {
+      // Exercise legacy NULL data in the isolated test transaction. Fresh schemas enforce NOT NULL.
+      await context.db.raw("ALTER TABLE contract_line_service_configuration ALTER COLUMN configuration_type DROP NOT NULL");
+    }
+    await context.db("contract_line_service_configuration")
+      .where({ tenant: context.tenantId, config_id: config.config_id })
+      .update({ configuration_type: type });
+
+    const expected = `Service "${service}" on contract line "${service}" has unsupported configuration type ${type ? `"${type}"` : "(missing)"}.`;
+    const preview = await previewInvoiceForSelectionInput(buildContractCadenceDueSelectionInput({
+      clientId: context.clientId,
+      contractId: contract.contractId,
+      contractLineId: lineId,
+      windowStart: `${WINDOW_START}T00:00:00Z`,
+      windowEnd: `${WINDOW_END}T00:00:00Z`,
+    }));
+    expect(preview).toMatchObject({ success: false, error: expect.stringContaining(expected) });
+    const failure = await runEngineDryRun(context, contract).catch((error) => error);
+    expect(invoiceGenerationActionErrorFrom(failure)).toMatchObject({ actionError: expect.stringContaining(expected) });
+    await expect(loadParitySnapshot(context, contract)).rejects.toMatchObject({
+      code: "CONTRACT_SIMULATION_UNSUPPORTED_SERVICE_CONFIGURATION",
+      message: expect.stringContaining(expected),
+      messageParams: expect.objectContaining({ lineName: service, serviceName: service, configurationType: type ?? "(missing)" }),
+    });
+
+    expect(await context.db("invoices").where({ tenant: context.tenantId, client_id: context.clientId })).toEqual([]);
+    expect(await context.db("time_entries").where({ tenant: context.tenantId, service_id: contract.hourlyServiceId }).pluck("invoiced")).toEqual([false]);
+    expect(await context.db("usage_tracking").where({ tenant: context.tenantId, service_id: contract.usageServiceId }).pluck("invoiced")).toEqual([false]);
+
+    expect(await repairContractLineServiceConfiguration(lineId, config.config_id)).toEqual({ repaired: true });
+    contract.scenario = await loadParitySnapshot(context, contract);
+    const result = await compare(context, contract, { hourlyHours: 1, usageQuantity: 3 }, {});
+    expect(result.engine).toEqual(result.simulator);
+    expect(result.engine).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "hourly", serviceId: contract.hourlyServiceId, net: 5_000 }),
+      expect.objectContaining({ kind: "usage", serviceId: contract.usageServiceId, net: 600 }),
+    ]));
+    expect(await context.db("invoices").where({ tenant: context.tenantId, client_id: context.clientId })).toHaveLength(1);
+    expect(await context.db("time_entries").where({ tenant: context.tenantId, service_id: contract.hourlyServiceId }).pluck("invoiced")).toEqual([true]);
+    expect(await context.db("usage_tracking").where({ tenant: context.tenantId, service_id: contract.usageServiceId }).pluck("invoiced")).toEqual([true]);
+  });
+
+  it("requires explicit correction when multiple typed detail rows exist", async () => {
+    const contract = await seedParityContract(context, { hourlyMinutes: [60], usageQuantities: [] });
+    const tenant = context.tenantId;
+    const config = await context.db("contract_line_service_configuration")
+      .where({ tenant, contract_line_id: contract.hourlyLineId, configuration_type: "Hourly" })
+      .first("config_id");
+    await context.db("contract_line_service_configuration").where({ tenant, config_id: config.config_id })
+      .update({ configuration_type: "Ambiguous" });
+    await context.db("contract_line_service_usage_config").insert({
+      tenant, config_id: config.config_id, unit_of_measure: "unit", base_rate: 200,
+    });
+    expect(await repairContractLineServiceConfiguration(contract.hourlyLineId, config.config_id))
+      .toMatchObject({ actionError: expect.any(String) });
+    expect(await context.db("contract_line_service_configuration").where({ tenant, config_id: config.config_id })
+      .first("configuration_type")).toEqual({ configuration_type: "Ambiguous" });
+    await expect(runEngineDryRun(context, contract)).rejects.toThrow(/unsupported configuration type "Ambiguous"/);
+  });
+
+  it.each([
+    { name: "disabled", enable: false, end: "17:00", minutes: [120], amounts: [10_000] },
+    { name: "within business hours", enable: true, end: "18:00", minutes: [120], amounts: [10_000] },
+    { name: "outside business hours", enable: true, end: "16:00", minutes: [120], amounts: [20_000] },
+    { name: "crossing the local closing time", enable: true, end: "17:00", minutes: [120], amounts: [5_000, 10_000] },
+    { name: "separate regular and after-hours entries", enable: true, end: "17:00", minutes: [60, 60], amounts: [5_000, 10_000] },
+    { name: "minimum, rounding and overtime", enable: true, end: "16:30", minutes: [60], overtime: true, amounts: [2_500, 3_750, 12_000] },
+  ])("prices hourly work parity: $name", async ({ enable, end, minutes, amounts, overtime }) => {
+    const contract = await seedParityContract(context, { hourlyMinutes: minutes, usageQuantities: [3] });
+    await setHourlyPremium(context, contract, enable, 2);
+    await setParityBusinessHours(context, end);
+    await moveParityTimeEntries(context, contract, minutes);
+    if (overtime) {
+      await context.db("contract_lines").where({ tenant: context.tenantId, contract_line_id: contract.hourlyLineId })
+        .update({ enable_overtime: true, overtime_threshold: 1, overtime_rate: 12_000, minimum_billable_time: 76, round_up_to_nearest: 15 });
+    }
+    contract.scenario = await loadParitySnapshot(context, contract);
+    const result = await compare(context, contract, { hourlyHours: minutes.reduce((total, value) => total + value, 0) / 60 }, { kinds: ["hourly"] });
+    expect(result.engine).toEqual(result.simulator);
+    expect(result.engine.map((line) => line.net).sort((a, b) => a - b)).toEqual(amounts);
+    expect(await context.db("time_entries").where({ tenant: context.tenantId, service_id: contract.hourlyServiceId }).pluck("invoiced")).toEqual(minutes.map(() => true));
+    const snapshots = await context.db("invoice_time_entries")
+      .where({ tenant: context.tenantId })
+      .pluck("work_item_snapshot");
+    const persistedAmounts = snapshots
+      .filter((snapshot) => snapshot?.serviceId === contract.hourlyServiceId)
+      .map((snapshot) => snapshot.netAmount)
+      .sort((a, b) => a - b);
+    expect(persistedAmounts).toEqual(amounts);
+  });
+
+  it.each([
+    { multiplier: 2, schedule: false, reason: /Configure a default business-hours schedule/ },
+    { multiplier: null, schedule: true, reason: /Set a positive after-hours multiplier/ },
+    { multiplier: 0, schedule: true, reason: /Set a positive after-hours multiplier/ },
+    { multiplier: 2, schedule: true, timezone: "Mars/Olympus", reason: /Correct the client timezone/ },
+  ])("blocks indeterminate after-hours pricing ($reason)", async ({ multiplier, schedule, timezone, reason }) => {
+    const contract = await seedParityContract(context, { hourlyMinutes: [60], usageQuantities: [3] });
+    await setHourlyPremium(context, contract, true, multiplier);
+    if (schedule) await setParityBusinessHours(context, "17:00", timezone);
+    contract.scenario = await loadParitySnapshot(context, contract);
+    contract.scenario.horizon = { start_date: "2025-01-15", period_count: 2 };
+    contract.scenario.assumptions[assumptionKey(contract.hourlyLineId, contract.hourlyServiceId)] = { flat: 1 };
+    await expect(runEngineDryRun(context, contract)).rejects.toThrow(reason);
+    const simulation = await simulateContractScenario(context.db, context.tenantId, contract.scenario);
+    expect(simulation.periods).toEqual([]);
+    expect(simulation.diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "CONTRACT_SIMULATION_HOURLY_PRICING_BLOCKED", message: expect.stringMatching(reason) }),
+    ]));
+    expect(await context.db("invoices").where({ tenant: context.tenantId, client_id: context.clientId })).toEqual([]);
+    expect(await context.db("time_entries").where({ tenant: context.tenantId, service_id: contract.hourlyServiceId }).pluck("invoiced")).toEqual([false]);
+  });
+
+  it("retains template hourly premiums when instantiating and cloning a live line", async () => {
+    const contract = await seedParityContract(context, { hourlyMinutes: [], usageQuantities: [] });
+    const templateId = uuidv4();
+    const templateLineId = uuidv4();
+    const configId = uuidv4();
+    const tenant = context.tenantId;
+    await context.db("contract_templates").insert({ tenant, template_id: templateId, template_name: "Hourly template", currency_code: "USD" });
+    await context.db("contract_template_lines").insert({
+      tenant, template_id: templateId, template_line_id: templateLineId, template_line_name: "Template engineering",
+      line_type: "Hourly", billing_frequency: "monthly", cadence_owner: "contract",
+    });
+    await context.db("contract_template_line_services").insert({
+      tenant, template_line_id: templateLineId, service_id: contract.hourlyServiceId, quantity: 1,
+    });
+    await context.db("contract_template_line_service_configuration").insert({
+      tenant, template_line_id: templateLineId, service_id: contract.hourlyServiceId, config_id: configId, configuration_type: "Hourly",
+    });
+    await context.db("contract_template_line_service_hourly_config").insert({
+      tenant, config_id: configId, hourly_rate: 5_000, enable_after_hours_rate: true, after_hours_multiplier: 2.5,
+    });
+
+    const instantiated = await context.db.transaction((trx) =>
+      cloneTemplateLineToContract(trx as never, tenant, contract.contractId, templateLineId, { currencyCode: "USD" }),
+    );
+    const copied = await context.db.transaction((trx) =>
+      cloneContractLineToContract(trx as never, tenant, instantiated.contract_line_id, contract.contractId),
+    );
+    const snapshot = await loadParitySnapshot(context, contract);
+    for (const lineId of [instantiated.contract_line_id, copied.contract_line_id]) {
+      expect(snapshot.lines.find((line) => line.key === lineId)?.services[0]?.configuration).toMatchObject({
+        configuration_type: "Hourly", enable_after_hours_rate: true, after_hours_multiplier: 2.5,
+      });
+    }
+  });
+
+  it("applies pool burn without compounding the hourly service premium", async () => {
+    const contract = await seedParityContract(context, {
+      hourlyMinutes: [120],
+      usageQuantities: [3],
+      pool: { totalMinutes: 120, overageRate: 15_000, shape: "pool-only" },
+    });
+    const scheduleId = await setParityBusinessHours(context, "16:00");
+    await moveParityTimeEntries(context, contract, [120]);
+    await setHourlyPremium(context, contract, true, 3);
+    await context.db("contract_line_buckets")
+      .where({ tenant: context.tenantId, contract_line_id: contract.hourlyLineId })
+      .update({ after_hours_multiplier: 2, business_hours_schedule_id: scheduleId });
+    const usage = await context.db("bucket_usage")
+      .where({ tenant: context.tenantId, client_id: context.clientId, contract_line_id: contract.hourlyLineId })
+      .first("usage_id");
+    await context.db.transaction((trx) => reconcileBucketUsageRecord(trx, usage.usage_id, context.tenantId));
+    contract.scenario = await loadParitySnapshot(context, contract);
+    const result = await compare(context, contract, { hourlyHours: 2 }, { kinds: ["hourly", "bucket"] });
+    expect(result.engine).toEqual(result.simulator);
+    expect(result.engine).toEqual([{ kind: "bucket", serviceId: null, quantity: 0, net: 30_000 }]);
+  });
 
   it("Hourly line + legacy Bucket-typed overlay pool (10h, 14h worked) matches the engine", async () => {
     const contract = await seedParityContract(context, {
@@ -1204,6 +1395,50 @@ function compareLines(left: ParityLine, right: ParityLine): number {
   return `${left.kind}:${left.serviceId ?? ""}:${left.net}:${left.quantity}`.localeCompare(
     `${right.kind}:${right.serviceId ?? ""}:${right.net}:${right.quantity}`,
   );
+}
+
+function loadParitySnapshot(context: TestContext, contract: ParityContract) {
+  return snapshotContractToScenario(context.db, context.tenantId, {
+    contractId: contract.contractId,
+    clientContractId: contract.clientContractId,
+  });
+}
+
+async function setHourlyPremium(context: TestContext, contract: ParityContract, enable: boolean, multiplier: number | null) {
+  const config = await context.db("contract_line_service_configuration")
+    .where({ tenant: context.tenantId, contract_line_id: contract.hourlyLineId, configuration_type: "Hourly" })
+    .first("config_id");
+  await context.db("contract_line_service_hourly_config")
+    .where({ tenant: context.tenantId, config_id: config.config_id })
+    .update({ enable_after_hours_rate: enable, after_hours_multiplier: multiplier });
+}
+
+async function setParityBusinessHours(context: TestContext, end: string, timezone = "America/Los_Angeles") {
+  const scheduleId = uuidv4();
+  await context.db("clients").where({ tenant: context.tenantId, client_id: context.clientId }).update({ timezone });
+  await context.db("business_hours_schedules").insert({
+    tenant: context.tenantId, schedule_id: scheduleId, schedule_name: "Default hours", timezone: "UTC", is_default: true,
+  });
+  await context.db("business_hours_entries").insert({
+    tenant: context.tenantId, schedule_id: scheduleId, day_of_week: 2, start_time: "09:00", end_time: end, is_enabled: true,
+  });
+  return scheduleId;
+}
+
+async function moveParityTimeEntries(context: TestContext, contract: ParityContract, minutes: number[]) {
+  const entries = await context.db("time_entries")
+    .where({ tenant: context.tenantId, service_id: contract.hourlyServiceId })
+    .orderBy("start_time")
+    .pluck("entry_id");
+  // Midnight UTC matches the simulator's aggregate start (16:00 Tuesday in LA).
+  let start = Date.parse("2025-01-15T00:00:00Z");
+  for (const [index, entryId] of entries.entries()) {
+    const end = start + minutes[index] * 60_000;
+    await context.db("time_entries").where({ tenant: context.tenantId, entry_id: entryId }).update({
+      start_time: new Date(start), end_time: new Date(end),
+    });
+    start = end;
+  }
 }
 
 async function seedParityContract(

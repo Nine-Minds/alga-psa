@@ -15,7 +15,7 @@
 
 import type { UnpricedContractBillingObligation } from "../domain";
 import { coveredServiceIds } from "./poolCoverage";
-import { CHARGE_FAMILY_REGISTRY, type FamilyContext } from "./registry";
+import { CHARGE_FAMILY_REGISTRY, isSupportedServiceConfigurationType, type FamilyContext } from "./registry";
 import type {
   ContractChargeSource,
   ResolutionDiagnostics,
@@ -70,8 +70,7 @@ export async function resolveContractLineCharges(
 
 /**
  * As resolveContractLineCharges, plus what the line configures that no family
- * handles. Never throws for that; a source that must fail loudly does so in
- * its optional `reportUnhandled` hook.
+ * handles. The source can block collection in its `reportUnhandled` hook.
  */
 export async function resolveContractLineChargesWithDiagnostics(
   source: ContractChargeSource,
@@ -88,6 +87,11 @@ export async function resolveContractLineChargesWithDiagnostics(
     pools.length > 0
       ? coveredServiceIds(pools, await source.configuredServiceIds())
       : [];
+
+  const diagnostics = await diagnose(source);
+  if (diagnostics.unhandledLineType || diagnostics.unhandledServices.length > 0) {
+    await source.reportUnhandled?.(diagnostics);
+  }
 
   const collected = await Promise.all(
     entries.map(async (entry) => {
@@ -131,34 +135,14 @@ export async function resolveContractLineChargesWithDiagnostics(
   );
   // Registry order, regardless of which source query finished first.
   const charges = collected.flat();
-  const diagnostics = await diagnose(source, pooledServiceIds);
-  if (diagnostics.unhandledLineType || diagnostics.unhandledServices.length > 0) {
-    source.reportUnhandled?.(diagnostics);
-  }
   return { charges, diagnostics };
 }
 
-/**
- * Which configured service kinds and which line type no registry family
- * claims (whether or not a family was requested or produced a charge this
- * period). Driven only by what entries declare in `handles`, so a new family
- * is one registry entry and nothing here. Services a pool absorbed are exempt.
- *
- * Never throws: an unclaimed kind is something the engine's own loaders skip
- * (and an unknown line type was never validated), so the line resolves as it
- * always did and the finding is reported instead.
- */
-async function diagnose(
-  source: ContractChargeSource,
-  pooledServiceIds: readonly string[],
-): Promise<ResolutionDiagnostics> {
-  const claimedConfigurationTypes = new Set(
-    CHARGE_FAMILY_REGISTRY.flatMap((entry) => entry.handles.configurationTypes),
-  );
+/** Match stored types to the registry before any charge family collects work. */
+async function diagnose(source: ContractChargeSource): Promise<ResolutionDiagnostics> {
   const claimedLineTypes = new Set(
     CHARGE_FAMILY_REGISTRY.flatMap((entry) => entry.handles.lineTypes),
   );
-  const pooled = new Set(pooledServiceIds);
   const lineType = source.line.contractLineType;
 
   const unhandledLineType =
@@ -166,20 +150,8 @@ async function diagnose(
 
   // null: the source has not loaded service kinds and will not query for them.
   const services = (await source.configuredServices()) ?? [];
-  const hasFallbackFamily =
-    lineType != null &&
-    CHARGE_FAMILY_REGISTRY.some(
-      (entry) =>
-        entry.handles.legacyFallbackLineTypes?.includes(lineType) &&
-        !services.some((service) =>
-          entry.handles.configurationTypes.includes(service.configurationType ?? ""),
-        ),
-    );
   const unhandledServices = services.filter(
-    (service) =>
-      !pooled.has(service.serviceId) &&
-      !hasFallbackFamily &&
-      !claimedConfigurationTypes.has(service.configurationType ?? ""),
+    (service) => !isSupportedServiceConfigurationType(service.configurationType),
   );
   return { unhandledLineType, unhandledServices };
 }

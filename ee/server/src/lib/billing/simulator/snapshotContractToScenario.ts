@@ -4,6 +4,7 @@
  * read-only: only SELECTs, no writes of any kind.
  */
 
+import { unsupportedServiceConfigurationMessage } from "@alga-psa/billing/lib/billing/chargeResolution";
 import type { Knex } from "knex";
 import { v4 as uuidv4 } from "uuid";
 import { resolveUnitOfMeasure } from "@alga-psa/core/unitOfMeasure";
@@ -62,6 +63,8 @@ interface ContractRow {
 }
 
 interface ContractLineRow {
+  enable_after_hours_rate: boolean | null;
+  after_hours_multiplier: number | string | null;
   contract_line_id: string;
   is_active: boolean;
   contract_line_name: string;
@@ -107,6 +110,8 @@ interface TemplateServiceConfigRow {
 }
 
 interface TemplateHourlyConfigRow {
+  enable_after_hours_rate: boolean | null;
+  after_hours_multiplier: number | string | null;
   config_id: string;
   hourly_rate: number | string | null;
   minimum_billable_time: number | string | null;
@@ -298,6 +303,8 @@ export async function snapshotContractToScenario(
         "lines.enable_overtime",
         "lines.overtime_threshold",
         "lines.overtime_rate",
+        "lines.enable_after_hours_rate",
+        "lines.after_hours_multiplier",
         "lines.minimum_billable_time",
         "lines.round_up_to_nearest",
       );
@@ -315,6 +322,8 @@ export async function snapshotContractToScenario(
       enable_overtime: row.enable_overtime,
       overtime_threshold: row.overtime_threshold,
       overtime_rate: row.overtime_rate,
+      enable_after_hours_rate: row.enable_after_hours_rate,
+      after_hours_multiplier: row.after_hours_multiplier,
       minimum_billable_time: row.minimum_billable_time ?? null,
       round_up_to_nearest: row.round_up_to_nearest ?? null,
     }));
@@ -338,6 +347,8 @@ export async function snapshotContractToScenario(
         "enable_overtime",
         "overtime_threshold",
         "overtime_rate",
+        "enable_after_hours_rate",
+        "after_hours_multiplier",
         "minimum_billable_time",
         "round_up_to_nearest",
       )) as ContractLineRow[];
@@ -470,6 +481,8 @@ export async function snapshotContractToScenario(
             .select(
               "config_id",
               "hourly_rate",
+              "enable_after_hours_rate",
+              "after_hours_multiplier",
               "minimum_billable_time",
               "round_up_to_nearest",
             ) as Promise<TemplateHourlyConfigRow[]>,
@@ -722,6 +735,7 @@ async function buildScenarioLine(
           tenant,
           contractLineId: lineRow.contract_line_id,
           contractLineName: lineRow.contract_line_name,
+          lineAfterHours: lineRow,
           serviceName: catalog.service_name,
           poolRowsByLine,
           poolMembersByBucket,
@@ -805,7 +819,7 @@ function buildTemplateScenarioLine(
     const config =
       configs.find((candidate) => candidate.service_id === membership.service_id) ??
       null;
-    const configurationType = config?.configuration_type ?? lineType;
+    const configurationType = config ? config.configuration_type : lineType;
     const configurationId =
       config?.config_id ??
       `template-${lineRow.contract_line_id}-${membership.service_id}-${configurationType}`;
@@ -823,6 +837,8 @@ function buildTemplateScenarioLine(
       configuration = {
         configuration_type: "Hourly",
         hourly_rate: toCents(hourly?.hourly_rate) ?? customRate,
+        enable_after_hours_rate: Boolean(hourly?.enable_after_hours_rate ?? lineRow.enable_after_hours_rate),
+        after_hours_multiplier: Number(hourly?.after_hours_multiplier ?? lineRow.after_hours_multiplier) || null,
         minimum_billable_time:
           Number(hourly?.minimum_billable_time ?? 0) || 0,
         round_up_to_nearest:
@@ -881,11 +897,18 @@ function buildTemplateScenarioLine(
           ? Number(templateMember.burn_multiplier)
           : 1,
       };
-    } else {
+    } else if (configurationType === "Fixed") {
       configuration = {
         configuration_type: "Fixed",
         base_rate: null,
       };
+    } else {
+      const type = configurationType ?? "(missing)";
+      throw simulationRefusal(
+        "CONTRACT_SIMULATION_UNSUPPORTED_SERVICE_CONFIGURATION",
+        unsupportedServiceConfigurationMessage(lineRow.contract_line_name, catalog.service_name, configurationType),
+        { lineName: lineRow.contract_line_name, serviceName: catalog.service_name, configurationType: type },
+      );
     }
 
     const primary: ScenarioLineService = {
@@ -962,6 +985,7 @@ async function buildScenarioServiceConfig(
     contractLineId: string;
     /** Names the user sees, for refusal messages. */
     contractLineName: string;
+    lineAfterHours: Pick<ContractLineRow, "enable_after_hours_rate" | "after_hours_multiplier">;
     serviceName: string;
     poolRowsByLine: Map<string, PoolRow[]>;
     poolMembersByBucket: Map<string, Array<{ service_id: string; burn_multiplier: number }>>;
@@ -987,12 +1011,18 @@ async function buildScenarioServiceConfig(
     case "Hourly": {
       const hourly = configDetails.typeConfig as {
         hourly_rate?: number | null;
+        enable_after_hours_rate?: boolean;
+        after_hours_multiplier?: number | null;
         minimum_billable_time?: number | null;
         round_up_to_nearest?: number | null;
       } | null;
       return {
         configuration_type: "Hourly",
         hourly_rate: toCents(hourly?.hourly_rate ?? null),
+        enable_after_hours_rate: Boolean(hourly?.enable_after_hours_rate ?? poolContext.lineAfterHours.enable_after_hours_rate),
+        after_hours_multiplier: hourly?.enable_after_hours_rate == null
+          ? Number(poolContext.lineAfterHours.after_hours_multiplier) || null
+          : hourly.after_hours_multiplier ?? null,
         minimum_billable_time: Number(hourly?.minimum_billable_time ?? 0) || 0,
         round_up_to_nearest: Number(hourly?.round_up_to_nearest ?? 0) || 0,
         user_type_rates: (configDetails.userTypeRates ?? []).map((rate) => ({
@@ -1074,12 +1104,11 @@ async function buildScenarioServiceConfig(
     default:
       throw simulationRefusal(
         "CONTRACT_SIMULATION_UNSUPPORTED_SERVICE_CONFIGURATION",
-        `"${poolContext.serviceName}" on contract line "${poolContext.contractLineName}" has the configuration type "${configurationType}", which the simulator can't price. ` +
-          "Set the service to Fixed, Hourly, Usage or Bucket, then simulate again.",
+        unsupportedServiceConfigurationMessage(poolContext.contractLineName, poolContext.serviceName, configurationType ?? null),
         {
           serviceName: poolContext.serviceName,
           lineName: poolContext.contractLineName,
-          configurationType: String(configurationType ?? "none"),
+          configurationType: String(configurationType ?? "(missing)"),
         },
       );
   }

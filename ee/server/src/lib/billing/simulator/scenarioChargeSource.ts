@@ -13,6 +13,8 @@
  * numbering or TaxService. Tax flows through the read-only ports passed in.
  */
 
+import { computeWeightedMinutes } from "@alga-psa/shared/billingClients/weightedBurn";
+import type { BusinessHoursScheduleInput } from "@alga-psa/shared/lib/businessHours/businessHoursSegmentation";
 import type {
   ChargePeriodQuantity,
   ContractScenario,
@@ -32,6 +34,9 @@ import {
 } from "@alga-psa/billing/lib/billing/domain";
 import type { ChargeComputeTaxContext } from "@alga-psa/billing/lib/billing/compute";
 import {
+  ContractConfigurationError,
+  missingHourlyRateMessage,
+  unsupportedServiceConfigurationMessage,
   resolvePoolForService,
   type ConfiguredService,
   type ContractChargeSource,
@@ -49,7 +54,7 @@ import {
   type TimingRequest,
   type TimingResolution,
 } from "@alga-psa/billing/lib/billing/chargeResolution";
-import { toPlainDate } from "@alga-psa/core";
+import { toISODate, toPlainDate } from "@alga-psa/core";
 import { selectActivePricingSchedule } from "@alga-psa/billing/lib/billing/pricing/resolveFixedLineRate";
 import {
   buildHourlyServiceConfigMap,
@@ -76,6 +81,8 @@ export function createScenarioRunState(): ScenarioRunState {
 }
 
 export interface ScenarioChargeSourceInput {
+  afterHoursSchedule?: BusinessHoursScheduleInput | null;
+  loadPoolSchedule?: (id: string) => Promise<BusinessHoursScheduleInput | null>;
   scenario: ContractScenario;
   line: ScenarioLine;
   lineFacts: ResolvedContractLineFacts;
@@ -182,26 +189,12 @@ export class ScenarioChargeSource implements ContractChargeSource {
 
   async configuredServices(): Promise<ConfiguredService[] | null> {
     return this.input.line.services
-      .filter((service) => !isProductService(service))
       .map((service) => ({
         serviceId: service.service_id,
         configurationType: service.configuration.configuration_type ?? null,
       }));
   }
 
-  /**
-   * The simulator must not show a charge it cannot price, so it refuses (the
-   * engine only warns). The resolver never throws, so the refusal is raised
-   * here, in the simulator's own adapter, and simulateContractScenario turns
-   * it into a blocking diagnostic in the result (no periods, no totals). It
-   * names the line and service the way the user sees them, so it says what to
-   * fix.
-   */
-  // LEVERAGE: friction resolver-unhandled-callback — the resolver can only hand
-  // unhandled kinds to a callback, so the simulator refuses by throwing from it
-  // and catching in simulateContractScenario. A resolver that returned its
-  // diagnostics with the charges would let the caller decide (engine: warn,
-  // simulator: block) without a throw/catch round trip.
   reportUnhandled(diagnostics: ResolutionDiagnostics): void {
     const lineName = this.input.line.contract_line_name;
     if (diagnostics.unhandledLineType) {
@@ -225,11 +218,10 @@ export class ScenarioChargeSource implements ContractChargeSource {
       )?.service_name ??
       unhandled?.serviceId ??
       "";
-    const configurationType = unhandled?.configurationType ?? "none";
+    const configurationType = unhandled?.configurationType ?? "(missing)";
     throw simulationRefusal(
       "CONTRACT_SIMULATION_UNSUPPORTED_SERVICE_CONFIGURATION",
-      `"${serviceName}" on contract line "${lineName}" has the configuration type "${configurationType}", which the simulator can't price. ` +
-        "Set the service to Fixed, Hourly, Usage or Bucket, then simulate again.",
+      unsupportedServiceConfigurationMessage(lineName, serviceName, unhandled?.configurationType ?? null),
       {
         lineKey: this.input.line.key,
         lineName,
@@ -253,6 +245,12 @@ export class ScenarioChargeSource implements ContractChargeSource {
     const definitions = await this.pools();
     const configured = new Set(await this.configuredServiceIds());
     const isUsagePool = line.contract_line_type === "Usage";
+    const poolMultiplier = Number(spec.after_hours_multiplier);
+    const schedule = poolMultiplier > 0 && spec.business_hours_schedule_id
+      ? await this.input.loadPoolSchedule?.(spec.business_hours_schedule_id)
+      : null;
+    const afterHoursRule = schedule ? { multiplier: poolMultiplier, schedule } : null;
+    const assumedStart = new Date(`${toISODate(toPlainDate(timing.servicePeriodStart))}T00:00:00Z`);
 
     // Every service the pool absorbs burns its assumed activity into it,
     // weighted by its membership multiplier (1x for a catch-all non-member).
@@ -282,10 +280,15 @@ export class ScenarioChargeSource implements ContractChargeSource {
       const multiplier =
         spec.members.find((member) => member.service_id === service.service_id)
           ?.burn_multiplier ?? 1;
-      contributors.push({
-        service,
-        weightedMinutes: (isUsagePool ? assumed : assumed * 60) * multiplier,
-      });
+      const minutes = isUsagePool ? assumed : assumed * 60;
+      const weightedMinutes = afterHoursRule && minutes > 0
+        ? computeWeightedMinutes({
+            startTime: assumedStart,
+            endTime: new Date(assumedStart.getTime() + (isUsagePool ? 0 : minutes * 60_000)),
+            billableDuration: minutes,
+          }, multiplier, afterHoursRule).weightedMinutes
+        : minutes * multiplier;
+      contributors.push({ service, weightedMinutes });
     }
     const consumedQuantity = contributors.reduce(
       (sum, contributor) => sum + contributor.weightedMinutes,
@@ -314,7 +317,6 @@ export class ScenarioChargeSource implements ContractChargeSource {
     const unit = isUsagePool
       ? usageUnitForPool(line, first?.service_id)
       : "hours";
-    // LEVERAGE: pattern after-hours-not-simulated — the simulator has no time-of-day activity, so a pool's after-hours multiplier only flags the pool as weighted; the engine burns each entry by its own clock time. Needs a source-supplied time-of-day assumption.
     const weighted =
       Number(spec.after_hours_multiplier) !== 0 ||
       spec.members.some((member) => member.burn_multiplier !== 1);
@@ -621,6 +623,11 @@ export class ScenarioChargeSource implements ContractChargeSource {
       if (!(assumedHours > 0)) continue;
 
       if (!hasResolvableHourlyRate(service)) {
+        if (!scenario.is_system_managed_default && service.configuration.configuration_type === "Hourly" && service.configuration.enable_after_hours_rate) {
+          throw new ContractConfigurationError(
+            missingHourlyRateMessage(line.contract_line_name, service.service_name, currencyCode),
+          );
+        }
         if (
           !diagnostics.some(
             (diagnostic) =>
@@ -672,10 +679,13 @@ export class ScenarioChargeSource implements ContractChargeSource {
           minimumBillableTime: line.minimum_billable_time ?? null,
           roundUpToNearest: line.round_up_to_nearest ?? null,
         },
+        afterHoursSchedule: this.input.afterHoursSchedule,
         serviceConfigurations: Array.from(configs, ([serviceId, value]) => ({
           serviceId,
           configurationId: value.config.config_id,
           hourlyRate: value.config.hourly_rate,
+          enableAfterHoursRate: value.config.enable_after_hours_rate,
+          afterHoursMultiplier: Number(value.config.after_hours_multiplier) || null,
           minimumBillableTime: value.config.minimum_billable_time,
           roundUpToNearest: value.config.round_up_to_nearest,
           userTypeRates: Array.from(value.userTypeRates, ([userType, rate]) => ({

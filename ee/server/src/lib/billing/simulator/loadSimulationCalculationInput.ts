@@ -1,4 +1,3 @@
-
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 /**
  * EE contract simulation orchestrator: prices a ContractScenario over its
@@ -15,6 +14,7 @@ import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
  * simulated and threaded in memory across the horizon.
  */
 
+import { loadBillingBusinessHoursSchedule } from "@alga-psa/shared/billingClients/bucketUsageService";
 import type { Knex } from "knex";
 import { Temporal } from "@js-temporal/polyfill";
 import type {
@@ -155,6 +155,7 @@ export async function loadSimulationCalculationInput(
 
   // --- Client context (read-only) ---
   let client: SimulationBillingClient;
+  let clientTimezone: string | null = null;
   let profileBinding: {
     tax_region: string | null;
     currency_code: string;
@@ -163,13 +164,14 @@ export async function loadSimulationCalculationInput(
     const clientRow = await db
       .table("clients")
       .where({ client_id: scenario.client_binding.client_id })
-      .first("client_id", "is_tax_exempt");
+      .first("client_id", "is_tax_exempt", "timezone");
     if (!clientRow) {
       throw simulationRefusal(
         "CONTRACT_SIMULATION_CLIENT_NOT_AVAILABLE",
         "The client this simulation uses is not available. It may have been deleted; choose another client.",
       );
     }
+    clientTimezone = clientRow.timezone;
     client = {
       client_id: clientRow.client_id,
       is_tax_exempt: Boolean(clientRow.is_tax_exempt),
@@ -178,6 +180,28 @@ export async function loadSimulationCalculationInput(
     profileBinding = scenario.client_binding;
     client = { client_id: "simulated-client", is_tax_exempt: false };
   }
+  const hasAfterHoursPricing = !scenario.is_system_managed_default && scenario.lines.some((line) =>
+    line.services.some(({ configuration }) =>
+      configuration.configuration_type === "Hourly" && configuration.enable_after_hours_rate,
+    ),
+  );
+  const schedule = hasAfterHoursPricing ? await loadBillingBusinessHoursSchedule(knex, tenant) : null;
+  const afterHoursSchedule = schedule && { ...schedule, timezone: clientTimezone || schedule.timezone };
+  if (hasAfterHoursPricing) {
+    diagnostics.push({
+      severity: "warning",
+      message: "After-hours pricing uses one continuous block of assumed work starting at midnight UTC on the service period's first day. Actual charges depend on when each entry was worked.",
+    });
+  }
+  const poolSchedules = new Map<string, ReturnType<typeof loadBillingBusinessHoursSchedule>>();
+  const loadPoolSchedule = (id: string) => {
+    let loaded = poolSchedules.get(id);
+    if (!loaded) {
+      loaded = loadBillingBusinessHoursSchedule(knex, tenant, id);
+      poolSchedules.set(id, loaded);
+    }
+    return loaded;
+  };
   const invoiceParties = await loadSimulatorInvoiceParties(
     knex,
     tenant,
@@ -344,6 +368,8 @@ export async function loadSimulationCalculationInput(
           timings,
           periodIndex: index,
           taxPorts,
+          afterHoursSchedule,
+          loadPoolSchedule,
           currencyCode,
           lineCycle,
           diagnostics,

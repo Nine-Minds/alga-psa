@@ -124,6 +124,8 @@ export function buildHourlyServiceConfigMap(
       config: {
         config_id: syntheticConfigId(line.key, service.service_id),
         hourly_rate: hourly.hourly_rate ?? 0,
+        enable_after_hours_rate: hourly.enable_after_hours_rate,
+        after_hours_multiplier: hourly.after_hours_multiplier,
         minimum_billable_time: hourly.minimum_billable_time ?? 0,
         round_up_to_nearest: hourly.round_up_to_nearest ?? 0,
       },
