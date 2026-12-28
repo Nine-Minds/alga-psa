@@ -3604,6 +3604,10 @@
     "audiencesFailed": "Verfügbare Zielgruppen konnten nicht geladen werden.",
     "loadingMessages": "Nachrichten werden geladen…",
     "noMessages": "Noch keine Nachrichten.",
+    "allActivity": "Alle Aktivitäten",
+    "reply": "Antworten",
+    "backToTicket": "Zurück zum Ticket",
+    "messagesFailed": "Nachrichten konnten nicht geladen werden.",
     "readFailed": "Diese Unterhaltung ist nicht verfügbar.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}"

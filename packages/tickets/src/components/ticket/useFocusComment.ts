@@ -24,7 +24,9 @@ export function useFocusComment(
     const find = () => hostRef.current?.querySelector(`[id="${request.commentId}"]`);
     if (!find()) revealRef.current();
     const timer = window.setTimeout(() => {
-      find()?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const comment = find() as HTMLElement | null | undefined;
+      if (comment?.getAttribute('aria-current') === 'true') comment.focus({ preventScroll: true });
+      comment?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
     }, 50);
     return () => window.clearTimeout(timer);
   }, [request, hostRef]);

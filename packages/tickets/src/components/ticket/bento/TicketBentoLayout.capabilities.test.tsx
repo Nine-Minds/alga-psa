@@ -323,7 +323,7 @@ describe('contact:create seed from the page bootstrap', () => {
   });
 });
 
-it('S15 Grid keeps the native composer mounted while reading a named conversation', async () => {
+it('Grid records conversation navigation and keeps the native composer mounted', async () => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 700 } as DOMRect);
   const ticketId = baseProps().ticket.ticket_id ?? 'ticket-1';
   const row = {
@@ -348,11 +348,12 @@ it('S15 Grid keeps the native composer mounted while reading a named conversatio
   fireEvent.change(composer, { target: { value: 'Unsent native draft' } });
   fireEvent.click(await screen.findByRole('button', { name: 'navigator.choice' }));
   expect(await screen.findByRole('heading', { name: 'Escalation' })).toBeVisible();
+  expect(new URL(window.location.href).searchParams.get('conversation')).toBe(row.conversationId);
   expect(composer).not.toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'navigator.ticket' }));
   expect(screen.getByRole('textbox', { name: 'Grid draft' })).toBe(composer);
   expect(composer).toHaveValue('Unsent native draft');
   expect(window.location.href).toBe(url);
-  expect(window.history.length).toBe(historyLength);
+  expect(window.history.length).toBe(historyLength + 2);
   expect(listTicketConversations).toHaveBeenCalledWith(ticketId);
 });

@@ -28,7 +28,9 @@ import type React from 'react';
 import type { CommentAudience, ITicket, TicketTimeEntriesSummary, WorkItemType } from '@alga-psa/types';
 import type { BackToKey } from '@alga-psa/ui/components/BackNav';
 import type {
+  canReadTicketConversationAnchor,
   createTicketConversation,
+  getTicketConversationActivity,
   getTicketConversation,
   getTicketConversationCreationAudiences,
   listTicketConversations,
@@ -728,6 +730,8 @@ export interface TicketResponsibilityMethods {
  * conversations surface, so non-native sources omit this group.
  */
 export interface TicketNamedConversationMethods {
+  canReadTicketConversationAnchor: typeof canReadTicketConversationAnchor;
+  getTicketConversationActivity: typeof getTicketConversationActivity;
   listTicketConversations: typeof listTicketConversations;
   getTicketConversation: typeof getTicketConversation;
   getTicketConversationCreationAudiences: typeof getTicketConversationCreationAudiences;

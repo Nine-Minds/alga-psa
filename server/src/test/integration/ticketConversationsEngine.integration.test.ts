@@ -26,7 +26,7 @@ import { isTicketSharedAcrossTenants } from '@alga-psa/tickets/lib/conversations
 import { loadCoManagedGrantFacts } from '@alga-psa/co-managed/sharedWork';
 import { effectiveCoManagedGrant, type CoManagedVisibilityMode } from '@alga-psa/co-managed/policy';
 import {
-  createTicketConversation, getTicketConversation, getTicketConversationCreationAudiences, listTicketConversations,
+  canReadTicketConversationAnchor, createTicketConversation, getTicketConversation, getTicketConversationActivity, getTicketConversationCreationAudiences, listTicketConversations,
   postTicketConversationMessage, replyToTicketConversationMessage,
   type CreateTicketConversationInput, type TicketConversationPublicationResult,
 } from '@alga-psa/tickets/actions/ticketConversationActions';
@@ -625,6 +625,89 @@ async function seedConversationThread(
   return { threadId, root, reply };
 }
 
+describe('S17: authorized ticket activity and message anchors', () => {
+  it('includes every published reply in deterministic order and filters each audience, ticket and tenant', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const id = owner.ownerId;
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const otherSeat = await makeSeat(tenant, await createClient(tenant), boardId);
+    const foreign = await world();
+    const other = await createTicket(tenant, clientId, boardId);
+    const plain = await createTicket(tenant, clientId, boardId);
+    const main = await seedConversationThread(owner, null, null, 'Main');
+    const privateMain = await seedConversationThread(owner, null, 'organization_private', 'Private main');
+
+    signIn(tech);
+    expect(await getTicketConversationActivity(id)).toBeNull();
+    expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(true);
+
+    const shared = await createViaAction(id, actionInput({ name: 'Shared', audience: 'shared_it' }));
+    const secret = await createViaAction(id, actionInput({ name: 'Secret' }));
+    const sharedThread = await seedConversationThread(owner, shared.conversationId, 'shared_it', 'Shared');
+    const privateThread = await seedConversationThread(owner, secret.conversationId, 'organization_private', 'Secret');
+    const longThread = Array.from({ length: 125 }, () => randomUUID()).sort();
+    await db('comments').insert(longThread.map((commentId) => ({
+      tenant, ticket_id: id, thread_id: main.threadId, comment_id: commentId, parent_comment_id: main.root,
+      is_internal: false, is_resolution: false, note: 'Additional reply', created_at: new Date('2026-12-27T00:00:00Z'),
+    })));
+    const otherMain = await seedConversationThread(other, null, null, 'Another ticket');
+    await seedConversationThread(other, await storeRow(other), 'organization_private', 'Another conversation');
+    await seedConversationThread(foreign.owner, await storeRow(foreign.owner), 'organization_private', 'Foreign');
+    await db('comments').where({ tenant, comment_id: privateThread.reply }).update({ deleted_at: new Date() });
+
+    const staff = (await getTicketConversationActivity(id))!;
+    expect(staff.map(({ commentId }) => commentId)).toEqual([
+      ...[main.root, privateMain.root, sharedThread.root, privateThread.root].sort(),
+      ...[main.reply, privateMain.reply, sharedThread.reply].sort(), ...longThread,
+    ]);
+    expect(staff.find(({ commentId }) => commentId === main.reply)).toMatchObject({
+      note: 'Main reply', conversationId: null, conversationName: null,
+    });
+    expect(staff.find(({ commentId }) => commentId === sharedThread.reply)).toMatchObject({
+      note: 'Shared reply', conversationId: shared.conversationId, conversationName: 'Shared',
+    });
+    expect(await getTicketConversationActivity(plain.ownerId)).toBeNull();
+    expect(await canReadTicketConversationAnchor(id, otherMain.reply)).toBe(false);
+    expect(await canReadTicketConversationAnchor(id, sharedThread.reply)).toBe(false);
+    expect(await canReadTicketConversationAnchor(id, 'malformed')).toBe(false);
+
+    setFlag(false);
+    signIn(seat);
+    const visible = (await getTicketConversationActivity(id))!;
+    expect(visible.map(({ commentId }) => commentId)).toEqual([
+      ...[main.root, sharedThread.root].sort(), ...[main.reply, sharedThread.reply].sort(), ...longThread,
+    ]);
+    expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(true);
+    expect(await canReadTicketConversationAnchor(id, privateMain.reply)).toBe(false);
+    expect(await getTicketConversation(id, secret.conversationId)).toBeNull();
+    expect(await getTicketConversation(id, randomUUID())).toBeNull();
+    expect(await getTicketConversation(id, shared.conversationId, sharedThread.reply)).not.toBeNull();
+    expect(await getTicketConversation(id, shared.conversationId, privateThread.root)).toBeNull();
+    expect(await getTicketConversation(id, shared.conversationId, 'malformed')).toBeNull();
+    expect(await getTicketConversationActivity(id, main.reply)).toEqual(visible);
+    expect(await getTicketConversationActivity(id, privateMain.reply)).toBeNull();
+
+    for (const actor of [otherSeat, foreign.tech]) {
+      signIn(actor);
+      expect(await getTicketConversationActivity(id)).toBeNull();
+      expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(false);
+    }
+    await db('users').where({ tenant, user_id: seat.userId }).update({ is_inactive: true });
+    signIn(seat);
+    expect(await getTicketConversationActivity(id)).toBeNull();
+    expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(false);
+
+    signIn(tech);
+    expect(await getTicketConversationActivity(id)).toEqual(staff);
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    invalidateCapability('ticket-conversations');
+    expect(await getTicketConversationActivity(id)).toBeNull();
+    expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(false);
+  });
+});
+
 describe('T008: ticket actions', () => {
   it('checks the conversation audience before querying its message threads', async () => {
     const { tenant, clientId, tech } = await world();
@@ -816,8 +899,8 @@ describe('T008: ticket actions', () => {
     harness.session = null;
     await expect(getTicketConversationCreationAudiences(ticketId)).rejects.toThrow('User not authenticated');
     await expect(createTicketConversation(ticketId, actionInput())).rejects.toThrow('User not authenticated');
-    await expect(listTicketConversations(ticketId)).rejects.toThrow('User not authenticated');
-    await expect(getTicketConversation(ticketId, shared.conversationId)).rejects.toThrow('User not authenticated');
+    expect(await listTicketConversations(ticketId)).toEqual([]);
+    expect(await getTicketConversation(ticketId, shared.conversationId)).toBeNull();
   });
 
   it('checks the actual ticket client again during creation, including ended and expired arrangements', async () => {

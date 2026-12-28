@@ -353,8 +353,11 @@ the first tenant; until then the capability stays closed.
   eligible, so the flag alone admits it. It is served to a tenant with at least one `conversations`
   row, whatever the flag says.
 - **Ticket screen (Entry, embedded drawers and Grid):** uses the server's capability decision. The
-  navigator lists only named conversations the technician can read. Selecting Ticket opens that
-  layout's existing stream and composer.
+  navigator lists only readable conversations alongside Ticket and the read-only All activity view.
+  All activity orders authorized messages and replies chronologically and labels their sources.
+  Reply opens the source at the original message. Standalone conversation and message links
+  support reload, Back and Forward. Drawers keep selection in memory. Unavailable conversation
+  and message links show the same message and offer a return to Ticket.
 - **Ticket REST API:** API-key callers can list, create and read named conversations under
   `/api/v1/tickets/{id}/conversations` and post internal messages or replies under
   `/api/v1/tickets/{id}/conversations/{conversationId}/messages`. The key must belong to an internal
@@ -363,7 +366,8 @@ the first tenant; until then the capability stays closed.
 
 **Behavior:**
 - When disabled (default): creation is closed. Tenants without named conversations see the native
-  ticket screen and the browser does not request the named list. The capability probe and all four
+  ticket screen without the navigator, the All activity read, or conversation URL selection.
+  The capability probe and all four
   REST operations return HTTP 404 for a tenant with no stored conversations.
 - When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true`, and
   `served: true` once it has a conversation). New conversation appears on tickets where the server
@@ -371,11 +375,12 @@ the first tenant; until then the capability stays closed.
   admitted tenant can list conversations via REST and gets an empty list.
 - Turning the flag off stops creation and hides creation controls. A tenant with stored
   conversations remains served: technicians can still read conversations within their permitted
-  audiences on the ticket screen, and REST callers can still list, read and post. With the flag off
+  audiences on the ticket screen, including through All activity and direct links. REST callers
+  can still list, read and post. With the flag off
   and no stored conversations, all four REST operations return HTTP 404.
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes admission and continued service regardless of
-  the flag or stored conversations: it hides the conversation controls, stops named-list requests,
-  and makes all four REST operations return HTTP 404. Stored data is retained.
+  the flag or stored conversations. It closes the navigator, activity and conversation link
+  resolution, and makes all four REST operations return HTTP 404. Stored data is retained.
 - Pro parts (email conversations, held-reply release, AI) are also closed by edition and tier:
   `isTicketConversationsProAvailable(tenantId)` from `@alga-psa/licensing` is `false` on Community
   and below Pro. It does not read the flag, and the flag does not open it.

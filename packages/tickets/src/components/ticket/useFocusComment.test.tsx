@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IComment } from '@alga-psa/types';
 import TicketConversation from './TicketConversation';
 import { BentoTimelineTile } from './bento/BentoTimelineTile';
+import { TicketConversationViewContext } from './TicketConversationViewContext';
 import type { FocusCommentRequest } from './useFocusComment';
 
 // CommentItem is deliberately real: the scroll depends on the DOM id it renders.
@@ -43,16 +44,16 @@ const shared = {
 };
 const onTabChange = vi.fn();
 
-const entryView = (focusComment: FocusCommentRequest | null, activeTab = 'all-comments') => (
+const entryView = (focusComment: FocusCommentRequest | null, activeTab = 'all-comments', comments = conversations) => (
   <TicketConversation
     {...shared} id="conversation" ticket={{ ticket_id: 'ticket-1', tenant: 'tenant-1' } as any} documents={[]}
-    activeTab={activeTab} onTabChange={onTabChange} onEdit={vi.fn()} onSave={vi.fn()} onClose={vi.fn()}
+    conversations={comments} activeTab={activeTab} onTabChange={onTabChange} onEdit={vi.fn()} onSave={vi.fn()} onClose={vi.fn()}
     onDelete={vi.fn()} focusComment={focusComment}
   />
 );
-const gridView = (focusComment: FocusCommentRequest | null) => (
+const gridView = (focusComment: FocusCommentRequest | null, _activeTab?: string, comments = conversations) => (
   <BentoTimelineTile
-    {...shared} id="timeline" initialOrder="desc" ticketId="ticket-1" contactFirstName="Andrew"
+    {...shared} conversations={comments} id="timeline" initialOrder="desc" ticketId="ticket-1" contactFirstName="Andrew"
     onSaveComment={vi.fn()} onCloseEdit={vi.fn()} onEditComment={vi.fn()} onDeleteComment={vi.fn()}
     focusComment={focusComment}
   />
@@ -83,6 +84,35 @@ describe('useFocusComment', () => {
 
     rerender(view({ commentId: COMMENT_ID }));
     await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(2));
+  });
+
+  it.each([['Entry', entryView], ['Grid', gridView]])('reveals and focuses an older linked reply in %s', async (_name, view) => {
+    const replies = Array.from({ length: 5 }, (_, index) => ({
+      ...conversations[0],
+      comment_id: `reply-${index}`,
+      parent_comment_id: COMMENT_ID,
+      created_at: `2026-12-10T12:00:0${index + 1}.000Z`,
+    }));
+    const comments = [...conversations, ...replies];
+    const content = view(null, 'all-comments', comments);
+    const { container, rerender } = render(
+      <TicketConversationViewContext.Provider value={{ hidden: false, managesAnchors: true, focus: null }}>
+        {content}
+      </TicketConversationViewContext.Provider>
+    );
+    expect(container.querySelector('[id="reply-0"]')).toBeNull();
+    rerender(
+      <TicketConversationViewContext.Provider value={{
+        hidden: false, managesAnchors: true, focus: { commentId: 'reply-0' },
+      }}>
+        {content}
+      </TicketConversationViewContext.Provider>
+    );
+    await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
+    const reply = container.querySelector('[id="reply-0"]');
+    expect(scrolled.mock.calls[0][0]).toBe(reply);
+    expect(reply).toHaveAttribute('aria-current', 'true');
+    expect(reply).toHaveFocus();
   });
 
   it('opens the All Comments tab first when the current tab hides the comment', async () => {

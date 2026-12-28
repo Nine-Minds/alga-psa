@@ -175,6 +175,13 @@ function violations(found: Scope[], allowances: Allowance[]): string[] {
  */
 const CONVERSATION_AWARE_READERS: Allowance[] = [
   {
+    file: 'packages/tickets/src/lib/conversations/ticketConversationActivity.ts',
+    scope: 'readTicketConversationActivity',
+    reads: 3,
+    guards: 2,
+    reason: 'Resolves ticket access before reading. Tenant and ticket joins pin the thread and root; named rows require an authorized conversation audience and matching thread audience, and every message uses the shared comment visibility predicate.',
+  },
+  {
     file: 'packages/conversations/src/messages.ts',
     scope: 'resolveReplyThread',
     reads: 2,

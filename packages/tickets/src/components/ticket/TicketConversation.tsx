@@ -2,7 +2,7 @@
 
 import { toast } from 'react-hot-toast';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import React, { useState, useMemo, useEffect, useCallback, useRef, Suspense } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useContext, useRef, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -44,6 +44,7 @@ export const DEFAULT_BLOCK: PartialBlock[] = [{
 import { useCannedResponseSnippets } from '../cannedResponses/useCannedResponseSnippets';
 import CommentItem from './CommentItem';
 import { CommentTimeLogControl, useCommentTimeLog } from './CommentTimeLogControl';
+import { TicketConversationViewContext } from './TicketConversationViewContext';
 import { useFocusComment, type FocusCommentRequest } from './useFocusComment';
 import type { ITicketExternalLinkView } from '../../actions/externalLinks/externalLinkActions';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
@@ -520,14 +521,16 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     composeUploadSession.requestDiscard();
   };
 
-  usePageCreateShortcut(() => { handleAddCommentClick(headerAnchorVisible ? 'top' : 'bottom'); }, { enabled: !showEditor && !readOnly });
+  const { hidden: streamHidden, focus: linkedComment } = useContext(TicketConversationViewContext);
+  const focusedComment = streamHidden ? null : linkedComment ?? focusComment;
+  usePageCreateShortcut(() => { handleAddCommentClick(headerAnchorVisible ? 'top' : 'bottom'); }, { enabled: !showEditor && !readOnly && !streamHidden });
   useDialogSubmitShortcut(() => { void handleSubmitComment(); }, {
-    active: showEditor,
+    active: showEditor && !streamHidden,
     enabled: !isSubmitting,
   });
 
   const conversationRef = useRef<HTMLDivElement>(null);
-  useFocusComment(focusComment, conversationRef, () => onTabChange(ALL_COMMENTS_TAB_ID));
+  useFocusComment(focusedComment, conversationRef, () => onTabChange(ALL_COMMENTS_TAB_ID));
 
   const toggleCommentOrder = () => {
     setReverseOrder((previousValue) => {
@@ -817,6 +820,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             renderComment={(comment) => renderCommentItem(comment)}
             onOpenPanel={openCommentThreadPanel}
             autoCollapseAfter={3}
+            revealCommentId={linkedComment?.commentId}
           />
         )}
       />
@@ -824,7 +828,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   };
 
   const visibleConversations = useMemo(
-    () => filterHiddenNoiseComments(conversations),
+    () => filterHiddenNoiseComments(conversations, linkedComment?.commentId),
     [conversations]
   );
 

@@ -3604,6 +3604,10 @@
     "audiencesFailed": "Tillgängliga målgrupper kunde inte läsas in.",
     "loadingMessages": "Läser in meddelanden…",
     "noMessages": "Inga meddelanden än.",
+    "allActivity": "All aktivitet",
+    "reply": "Svara",
+    "backToTicket": "Tillbaka till ärendet",
+    "messagesFailed": "Det gick inte att läsa in meddelandena.",
     "readFailed": "Den här konversationen är inte tillgänglig.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}"

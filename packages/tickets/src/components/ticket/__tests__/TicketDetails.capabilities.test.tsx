@@ -481,7 +481,7 @@ describe('TicketDetails refreshed conversation attribution', () => {
   });
 });
 
-it('S15 Entry keeps the native composer mounted while reading a named conversation', async () => {
+it.each([true, false])('Entry keeps the native composer mounted (drawer=%s)', async (isInDrawer) => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 700 } as DOMRect);
   const row = {
     conversationId: 'conversation-1', name: 'Escalation', audience: 'organization_private',
@@ -497,7 +497,7 @@ it('S15 Entry keeps the native composer mounted while reading a named conversati
   render(
     <FeatureFlagBootstrapProvider initialFeatureFlags={{ 'capability:ticket-conversations': true }}>
       <TicketDataSourceProvider dataSource={nativeTicketDataSource}>
-        <TicketDetails bootstrap={entryLayoutBootstrap as any} initialTicket={ticket as any} isInDrawer />
+        <TicketDetails bootstrap={entryLayoutBootstrap as any} initialTicket={ticket as any} isInDrawer={isInDrawer} />
       </TicketDataSourceProvider>
     </FeatureFlagBootstrapProvider>,
   );
@@ -506,10 +506,11 @@ it('S15 Entry keeps the native composer mounted while reading a named conversati
   fireEvent.click(await screen.findByRole('button', { name: 'navigator.choice' }));
   expect(await screen.findByRole('heading', { name: 'Escalation' })).toBeVisible();
   expect(composer).not.toBeVisible();
+  expect(new URL(window.location.href).searchParams.get('conversation')).toBe(isInDrawer ? null : row.conversationId);
   fireEvent.click(screen.getByRole('button', { name: 'navigator.ticket' }));
   expect(screen.getByRole('textbox', { name: 'Entry draft' })).toBe(composer);
   expect(composer).toHaveValue('Unsent native draft');
   expect(window.location.href).toBe(url);
-  expect(window.history.length).toBe(historyLength);
+  expect(window.history.length).toBe(historyLength + (isInDrawer ? 0 : 2));
   expect(listTicketConversations).toHaveBeenCalledWith(ticket.ticket_id);
 });

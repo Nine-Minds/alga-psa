@@ -3742,6 +3742,10 @@
     "audiencesFailed": "No se pudieron cargar las audiencias disponibles.",
     "loadingMessages": "Cargando mensajes…",
     "noMessages": "Todavía no hay mensajes.",
+    "allActivity": "Toda la actividad",
+    "reply": "Responder",
+    "backToTicket": "Volver al ticket",
+    "messagesFailed": "No se pudieron cargar los mensajes.",
     "readFailed": "Esta conversación no está disponible.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}"

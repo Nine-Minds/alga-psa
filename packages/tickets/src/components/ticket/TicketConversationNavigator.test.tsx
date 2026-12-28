@@ -9,7 +9,9 @@ import { nativeTicketDataSource } from '../../lib/nativeTicketDataSource';
 import { composeTicketDataSource } from '../../lib/ticketDataSource';
 import { TicketDataSourceProvider } from './TicketDataSourceContext';
 import {
+  canReadTicketConversationAnchor,
   createTicketConversation,
+  getTicketConversationActivity,
   getTicketConversation,
   getTicketConversationCreationAudiences,
   listTicketConversations,
@@ -18,7 +20,9 @@ import {
 import { TicketConversationNavigator } from './TicketConversationNavigator';
 
 vi.mock('../../actions/ticketConversationActions', () => ({
+  canReadTicketConversationAnchor: vi.fn(),
   createTicketConversation: vi.fn(),
+  getTicketConversationActivity: vi.fn(),
   getTicketConversation: vi.fn(),
   getTicketConversationCreationAudiences: vi.fn(),
   listTicketConversations: vi.fn(),
@@ -50,6 +54,8 @@ const list = vi.mocked(listTicketConversations);
 const read = vi.mocked(getTicketConversation);
 const audiences = vi.mocked(getTicketConversationCreationAudiences);
 const create = vi.mocked(createTicketConversation);
+const activity = vi.mocked(getTicketConversationActivity);
+const canReadAnchor = vi.mocked(canReadTicketConversationAnchor);
 
 function row(conversationId: string, name: string, audience: Conversation['audience'] = 'organization_private'): Conversation {
   return {
@@ -81,9 +87,9 @@ const sharedRow = row('conversation-b', 'Triage', 'shared_it');
 
 const alternateDataSource = composeTicketDataSource(nativeTicketDataSource, { kind: 'alternate' });
 
-function view(flags: Record<string, boolean>, ticketId = 'ticket-a', native = true) {
+function view(flags: Record<string, boolean>, ticketId = 'ticket-a', native = true, isInDrawer = false) {
   const content = (
-    <TicketConversationNavigator id="ticket-navigator" ticketId={ticketId}>
+    <TicketConversationNavigator id="ticket-navigator" ticketId={ticketId} isInDrawer={isInDrawer}>
       <textarea aria-label="Native ticket composer" defaultValue="Unsent draft" />
     </TicketConversationNavigator>
   );
@@ -106,10 +112,13 @@ afterAll(() => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  window.history.replaceState(null, '', '/msp/tickets/ticket-a?returnFilters=example');
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 720 } as DOMRect);
   list.mockResolvedValue([]);
   audiences.mockResolvedValue([]);
   read.mockResolvedValue(null);
+  activity.mockResolvedValue([]);
+  canReadAnchor.mockResolvedValue(false);
 });
 
 describe('S15 ticket conversation navigator', () => {
@@ -151,6 +160,8 @@ describe('S15 ticket conversation navigator', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Native ticket composer' })).toHaveValue('Unsent draft');
     expect(create).not.toHaveBeenCalled();
+    expect(activity).not.toHaveBeenCalled();
+    expect(canReadAnchor).not.toHaveBeenCalled();
   });
 
   it('keeps unreadable conversations out of the navigator and shows only server-readable rows', async () => {
@@ -159,7 +170,7 @@ describe('S15 ticket conversation navigator', () => {
     render(view(serving));
     const nav = await screen.findByRole('navigation', { name: 'Conversations' });
     expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual([
-      'Ticket', 'Triage · Internal · Your organization and client IT',
+      'Ticket', 'Triage · Internal · Your organization and client IT', 'All activity',
     ]);
     expect(screen.queryByText(privateRow.name)).toBeNull();
     expect(screen.queryByRole('button', { name: 'New conversation' })).toBeNull();
@@ -223,6 +234,7 @@ describe('S15 ticket conversation navigator', () => {
     expect(selector).toHaveTextContent('Ticket');
     expect(screen.queryByRole('navigation')).toBeNull();
     fireEvent.keyDown(selector, { key: 'ArrowDown' });
+    expect(await screen.findByRole('option', { name: 'All activity' })).toBeVisible();
     const option = await screen.findByRole('option', { name: 'Triage · Internal · Your organization and client IT' });
     fireEvent.click(option);
     expect(await screen.findByRole('heading', { name: 'Triage' })).toBeVisible();
@@ -277,6 +289,8 @@ describe('S15 ticket conversation navigator', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Escalation/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This conversation is unavailable');
     expect(screen.queryByText(/Escalation/)).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Ticket' }));
     expect(screen.getByRole('textbox')).toBeVisible();
   });
 
@@ -288,5 +302,169 @@ describe('S15 ticket conversation navigator', () => {
     expect(screen.getByRole('textbox')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('button', { name: /Triage/ })).toBeVisible();
+  });
+});
+
+const mainActivity = {
+  commentId: 'main-message', conversationId: null, conversationName: null,
+  note: 'Main stream entry', markdownContent: null, createdAt: '2026-12-24T10:00:00.000Z',
+};
+const namedActivity = {
+  commentId: 'message-a', conversationId: sharedRow.conversationId, conversationName: sharedRow.name,
+  note: 'Named entry', markdownContent: null, createdAt: '2026-12-24T12:00:00.000Z',
+};
+
+describe('S17 ticket conversation destinations', () => {
+  it('pushes distinct selections, responds to Back and Forward and restores on remount', async () => {
+    list.mockResolvedValue([sharedRow]);
+    read.mockResolvedValue(detail(sharedRow, 'Named entry'));
+    const page = render(view(serving));
+    const choice = await screen.findByRole('button', { name: /Triage/ });
+    const initialLength = history.length;
+    fireEvent.click(choice);
+    expect(await screen.findByRole('heading', { name: 'Triage' })).toBeVisible();
+    fireEvent.click(choice);
+    expect(history.length).toBe(initialLength + 1);
+    expect(location.search).toBe('?returnFilters=example&conversation=conversation-b');
+
+    fireEvent.click(screen.getByRole('button', { name: 'All activity' }));
+    expect(await screen.findByRole('heading', { name: 'All activity' })).toBeVisible();
+    act(() => history.back());
+    expect(await screen.findByRole('heading', { name: 'Triage' })).toBeVisible();
+    expect(location.search).toContain('conversation=conversation-b');
+    act(() => history.forward());
+    expect(await screen.findByRole('heading', { name: 'All activity' })).toBeVisible();
+    expect(location.search).toContain('conversation=all');
+    page.unmount();
+    render(view(serving));
+    expect(await screen.findByRole('heading', { name: 'All activity' })).toBeVisible();
+  });
+
+  it.each([false, true])('follows activity Reply and focuses the source message (drawer=%s)', async (drawer) => {
+    if (drawer) history.replaceState(null, '', '/msp/tickets/ticket-a?conversation=unknown#comment-nope');
+    list.mockResolvedValue([sharedRow]);
+    activity.mockResolvedValue([mainActivity, namedActivity]);
+    read.mockResolvedValue(detail(sharedRow, 'Named entry'));
+    const hostHref = location.href;
+    const initialLength = history.length;
+    const page = render(view(serving, 'ticket-a', true, drawer));
+    const native = screen.getByRole('textbox');
+    fireEvent.change(native, { target: { value: 'Keep this draft' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'All activity' }));
+    const feed = await screen.findByRole('region', { name: 'All activity' });
+    const rows = within(feed).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Ticket');
+    expect(rows[0]).toHaveTextContent('Main stream entry');
+    expect(rows[1]).toHaveTextContent('Triage');
+    expect(within(feed).getAllByRole('button').map((button) => button.textContent)).toEqual(['Reply', 'Reply']);
+    expect(native).not.toBeVisible();
+    fireEvent.click(within(rows[1]).getByRole('button', { name: 'Reply' }));
+    const source = within(await screen.findByRole('region', { name: 'Triage' })).getByRole('listitem');
+    expect(source).toHaveTextContent('Named entry');
+    expect(source).toHaveAttribute('aria-current', 'true');
+    expect(source).toHaveFocus();
+    if (!drawer) {
+      expect(location.hash).toBe('#comment-message-a');
+      expect(location.search).toContain('conversation=conversation-b');
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
+    expect(native).toBeVisible();
+    expect(native).toHaveValue('Keep this draft');
+    page.unmount();
+    if (drawer) {
+      expect(location.href).toBe(hostHref);
+      expect(history.length).toBe(initialLength);
+    } else {
+      expect(location.search).toBe('?returnFilters=example');
+      expect(location.hash).toBe('');
+    }
+  });
+
+  it.each(['?conversation=arbitrary', '?conversation=', '?conversation=all', '?conversation=a&conversation=b',
+    '#comment-unknown', '#comment-%ZZ', '?conversation=arbitrary#comment-unknown',
+  ])('uses the same neutral presentation without readable rows for %s', async (suffix) => {
+    history.replaceState(null, '', `/msp/tickets/ticket-a${suffix}`);
+    render(view(serving));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^This conversation is unavailable\.$/);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+    expect(activity).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Ticket' }));
+    expect(screen.getByRole('textbox')).toBeVisible();
+  });
+
+  it('does not present named message contents while resolving a missing named anchor', async () => {
+    history.replaceState(null, '', '?conversation=conversation-b#comment-missing');
+    list.mockResolvedValue([sharedRow]);
+    read.mockResolvedValue(detail(sharedRow, 'Some other message'));
+    render(view(serving));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This conversation is unavailable.');
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByText('Some other message')).toBeNull();
+  });
+
+  it('handles main-stream targets and ignores a late result after leaving the anchor', async () => {
+    history.replaceState(null, '', '#comment-main-message');
+    canReadAnchor.mockResolvedValueOnce(true);
+    render(view(admitted));
+    expect(await screen.findByRole('textbox')).toBeVisible();
+    expect(canReadAnchor).toHaveBeenCalledExactlyOnceWith('ticket-a', 'main-message');
+
+    const late = deferred<boolean>();
+    canReadAnchor.mockReturnValueOnce(late.promise);
+    act(() => {
+      history.pushState(null, '', '#comment-other');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByText('Loading messages…')).toBeVisible();
+    act(() => {
+      history.pushState(null, '', location.pathname);
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    await act(async () => late.resolve(false));
+    expect(screen.getByRole('textbox')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('does not put a late creation result into the next ticket URL', async () => {
+    const pending = deferred<Awaited<ReturnType<typeof createTicketConversation>>>();
+    audiences.mockResolvedValue(['organization_private']);
+    create.mockReturnValueOnce(pending.promise);
+    render(view(admitted));
+    fireEvent.click(await screen.findByRole('button', { name: 'New conversation' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: privateRow.name } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(create).toHaveBeenCalledOnce());
+
+    // The browser changes location before the next page finishes rendering.
+    act(() => {
+      history.pushState(null, '', '/msp/tickets/ticket-b?returnFilters=next');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await act(async () => pending.resolve({ ok: true, conversation: privateRow }));
+    expect(location.pathname).toBe('/msp/tickets/ticket-b');
+    expect(location.search).toBe('?returnFilters=next');
+  });
+
+  it('retries operational failures without revealing raw errors', async () => {
+    history.replaceState(null, '', '?conversation=all');
+    list.mockResolvedValue([sharedRow]);
+    activity.mockRejectedValueOnce(new Error('private backend detail')).mockResolvedValueOnce([namedActivity]);
+    render(view(serving));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load messages.');
+    expect(screen.queryByText('private backend detail')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Named entry')).toBeVisible();
+  });
+
+  it('ignores S17 links when admission and continued service are closed', () => {
+    history.replaceState(null, '', '?conversation=all#comment-main-message');
+    render(view(closed));
+    expect(screen.getByRole('textbox')).toBeVisible();
+    expect(list).not.toHaveBeenCalled();
+    expect(activity).not.toHaveBeenCalled();
+    expect(canReadAnchor).not.toHaveBeenCalled();
+    expect(location.search).toBe('?conversation=all');
   });
 });
