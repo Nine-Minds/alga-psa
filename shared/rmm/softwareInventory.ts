@@ -118,8 +118,7 @@ export async function findOrCreateSoftwareCatalogEntry(
   options: Pick<SyncAssetSoftwareOptions, 'normalizeName' | 'catalogAttributes'> & { matchDisplayName?: boolean } = {},
 ): Promise<string> {
   const pair = catalogPair(input, options.normalizeName ?? normalizeSoftwareName);
-  const displayNameKey = pair.name.toLowerCase();
-  if (options.matchDisplayName && displayNameKey !== pair.normalizedName) pair.displayNameKey = displayNameKey;
+  if (options.matchDisplayName) pair.displayNameKey = pair.name.toLowerCase();
   return inTransaction(knex, async trx => {
     const { ids } = await resolveSoftwareCatalogIds(trx, tenant, [pair], options.catalogAttributes);
     return ids.get(catalogKey(pair))!;
@@ -136,7 +135,7 @@ async function resolveSoftwareCatalogIds(
   const ids = new Map<string, string>();
   const insertNames = new Map<CatalogPair, string>();
   const lookup = async (pending: readonly CatalogPair[]) => {
-    // For a lossy manual name, use both keys to find candidates, then require
+    // For a manual Add, use both keys to find candidates, then require
     // the displayed title and publisher to agree before reusing either row.
     for (const pair of pending) {
       if (pair.displayNameKey === undefined) continue;

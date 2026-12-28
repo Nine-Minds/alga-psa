@@ -264,6 +264,46 @@ it('keeps a punctuated manual title separate from an earlier unpunctuated NinjaO
   expect(await trx('software_catalog').where({ tenant }).orderBy('normalized_name')).toEqual(catalog);
 });
 
+it.each(['tactical', 'manual'] as const)('rejects a plain-name Add when a %s title owns its only catalog key', async source => {
+  const punctuated = { name: 'Tool (x64)', publisher: 'Example Org', version: '1' };
+  const plain = { ...punctuated, name: 'Tool x64' };
+  const user = { user_id: 'fixture', user_type: 'internal' };
+  const add = (entry: typeof plain): ReturnType<typeof upsertAssetSoftwareEntry> =>
+    Reflect.apply(upsertAssetSoftwareEntry, undefined, [user, { tenant }, assetId, { ...entry, intent: 'add' }]);
+
+  await trx('software_catalog').where({ tenant, software_id: softwareId }).delete();
+  if (source === 'tactical') {
+    upstream.fetchSoftware.mockResolvedValue([punctuated]);
+    expect(await ingestProvider('tactical')).toMatchObject({ success: true });
+  } else {
+    expect(await add(punctuated)).toMatchObject({ installed: true });
+  }
+
+  const snapshot = async () => ({
+    catalog: await trx('software_catalog').where({ tenant }).orderBy('software_id'),
+    installs: await installs().orderBy('install_id'),
+    history: await trx('asset_history').where({ tenant, asset_id: assetId }).orderBy('history_id'),
+    asset: await trx('assets').where({ tenant, asset_id: assetId }).first(),
+  });
+  const before = await snapshot();
+  expect(before.catalog).toMatchObject([{
+    name: punctuated.name, publisher: punctuated.publisher, normalized_name: 'tool x64',
+  }]);
+  const [original] = before.catalog;
+  expect(before.installs).toMatchObject([{
+    software_id: original.software_id, version: '1', is_current: true,
+    inventory_source: source === 'tactical' ? 'tacticalrmm' : 'manual',
+  }]);
+
+  for (const version of ['1', '2']) {
+    expect(await add({ ...plain, version })).toMatchObject({
+      actionError: 'Software catalog key is already used by another title',
+    });
+    expect(await snapshot()).toEqual(before);
+  }
+  expect(await add(punctuated)).toEqual({ software_id: original.software_id, installed: false });
+});
+
 describe.each(['ninjaone', 'tactical'] as const)('%s software ingest', provider => {
   const ingest = () => ingestProvider(provider);
   const source = provider === 'tactical' ? 'tacticalrmm' : provider;
