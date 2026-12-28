@@ -118,3 +118,60 @@ Recovery started from `3fb5cb7ad388f50d3b9e71d0654d547e7a809d58`. All five plan 
 - Hudu refuses an ambiguous API suffix before probing the endpoint or writing the credential. Accepted instance URLs normalize to the same subpath during validation, persistence, and reload. The migrated-schema test uses the real Axios adapter to assert the request path after connect and after the envelope is read. It also verifies that ambiguous input sends no requests with either a fresh key or a stored key.
 - UniFi skips the credential lookup when a candidate is tested before an integration exists. The migrated-schema test exercises the action with a fresh key and with a missing key. Only the fresh-key candidate reaches the transport, and the test creates no integration row or secret.
 - The review fixes passed 1,012 EE regression tests, 10 migrated Postgres cases, all 17 isolated transport cases, and the EE TypeScript check. The isolated transport run covered both cases skipped by the ordinary regression run.
+
+## Hudu database-failure repair
+
+The repair started at `cbf963e7be375eb9b14ded4b0dc8bbdaa38537c6`. Code, regression tests, and the [administrator release note](../../../../docs/plans/2026-11-12-security-outbound-endpoint-credential-binding-release-notes.md) are in `e52ff52b790bc486c4ce5f2eb85c1191c50c2260`.
+
+- Validated settings writes publish one version 1 Hudu envelope under the existing tenant advisory lock. For new connections and rotations, the envelope's generation is the same timestamp written to the existing `hudu_integrations.connected_at` column. The writer advances past both the database timestamp and the last published timestamp, including an envelope left by a failed transaction. The reader requires the normalized URL and, when present in the envelope, the generation and active row to match. This uses the existing EE schema.
+- A failed database update, failed commit, or interruption after publication leaves the replacement envelope unreadable until a successful reconnect. Readers reject a mismatch before considering another source. Older envelopes and split pairs compare the URL when the row has one. The environment pair is available when tenant secrets are absent and its URL agrees with any saved instance. The historical limitation for plausible complete split pairs remains.
+- Connection status and stored tests report the reconnect message. Sync and mapped reference lists use the credential gate. Cache hits check the connection and are scoped to its generation, including across replicas. A company-list refresh checks the generation under the lock before storing results, so a response from an earlier connection cannot repopulate the current cache.
+- A successful instance change resets sync progress, removes instance-specific settings and tenant Hudu mappings in the same transaction as the row, and clears local reference lists. Same-instance rotations keep mappings and configuration. Disconnect continues to retain mappings. Key names and provider layout stay compatible with the existing envelope rollout. All web and worker readers must deploy together for the new generation check to take effect.
+- Against `cbf963e7be37`, the new regression first failed when the fresh credential read resolved the replacement pair after PostgreSQL rolled back the instance change. The repaired migrated-schema regression rejects that read, the settings and API status, cached company and reference reads, and a tenant sync without any outbound call. It recovers to B, retains the second tenant's credentials and mapping, and retains B's settings and mapping on same-instance rotation. The action suite also simulates a commit failure after a successful transaction callback on first connect, different-instance reconnect, and same-instance rotation.
+
+### Feature and test scope
+
+| Feature IDs | Checks on the repair |
+| --- | --- |
+| F001, F016 | T001 and T022 exercise destination decisions, both client constructors, sync and alert polling. The original save gate was already present at `ecd1fe7b1a`, at `uniFiActions.ts:249` and `credentialService.ts:234`. The repaired verification adds a certificate-change assertion at the actions. |
+| F002, F012 | T002, T003 and T019 cover one-write UniFi persistence, schema-backed isolation, and legacy migration failure and cleanup. |
+| F003, F008, F009 | T004, T011, T012 and T021 cover HTTPS enforcement, wrong certificate and hostname followed by successful TLS, legacy HTTP reconnect, PEM bounds, and fresh-key gating. |
+| F004, F010, F011 | T006 and T007 cover declared and streamed byte limits, error responses, per-page sizes, aggregate record and byte limits, and the maximum page count. |
+| F005, F006, F007, F013, F015 | T005, T008–T010 and T014–T018 cover both adapters, real socket lookup, redirect and downgrade handling, invalid Hudu company lists, deployment-controlled Site Manager, and test exceptions. The source diff adds no address classifiers or egress changes. |
+| F014 | T013 and T020 and the new repair scenarios cover Hudu writes, rollback and commit failures, same-instance rotation, legacy migration, fallback, cache, and recovery. |
+
+All 16 feature and 22 test completion flags stayed in place. The four tracked plan files outside this scratchpad remained byte-identical to the starting revision. The untracked board plan was left untouched.
+
+### Review packet and workspace
+
+- Current HTML guide and sanitized verification evidence are served at `http://100.89.126.10:4174/index.html` and `http://100.89.126.10:4174/repair-verification.txt` from `/home/alga/card-review/28d95b9d-74e8-4d2e-a28f-0c1d33219321/`.
+- The prior guide, recording and fixture evidence are indexed at `http://100.89.126.10:4174/cbf963e7be37.html` and refer to `cbf963e7be37`. The historical guide's QA login values were removed. Prepare Human Review owns the fresh walkthrough. Start with A → rejected B update → fresh status, sync, and cache reads → successful B reconnect.
+- The app was running when Draft began and was stopped. A workspace source service invocation independent of its stopped timer recreated it at 00:20 ET. Draft restored the existing `$XDG_RUNTIME_DIR/alga-outbound-recovery-hold` marker and stopped the app again at 00:23 ET. Final verification was started after the hold was restored. The server is handed off stopped with the hold active.
+- Test coverage uses real PostgreSQL and the real transports against isolated fixtures. A production Citus cluster, live vendor accounts, and jobs already underway across a successful switch require separate validation.
+
+### Repair verification commands
+
+Use the existing namespace recipe and suite commands above. The final build ran from the repository root in an isolated network namespace with only loopback up.
+
+```sh
+sudo -n unshare --net bash -c 'ip link set lo up && runuser -u alga -- env \
+  NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=20480 npm run build:ee'
+```
+
+The Hudu migration and persistence suites selected by `hudu-` ran serially against a disposable database whose schema was copied from migrated Seattle PostgreSQL. The temporary database was seeded with a synthetic tenant and dropped on exit. The two UniFi migration cases ran in the suite's own throwaway database. No fixture credentials or generated build output are tracked.
+
+### Repair verification results
+
+| Check | Current result |
+| --- | --- |
+| Starting revision red check | One expected failure. PostgreSQL rejected the B update, yet a fresh credential read returned B. |
+| Migrated outbound lifecycle | 11 passed, including the Hudu database failure and recovery and the UniFi destination-gate checks. |
+| Existing Hudu database suites | 19 passed across six files. |
+| Existing UniFi schema migration | 2 passed. |
+| EE regressions | 1,017 passed across 61 files. Two real-transport fixtures skipped in this environment and passed in isolation. |
+| Isolated transport | 18 passed. Includes real Axios and Undici socket tests and the added UniFi maximum-page and aggregate-byte cases. |
+| EE TypeScript | Exit 0 with a 12 GiB V8 heap. |
+| Translation validation | 11 locales, zero errors or warnings. |
+| Whitespace, plan and scope | `git diff --check` passed. All five plan files, 16 feature flags and 22 test flags verified. |
+| Core and shared policy suites | 136 core networking and secret-provider cases and 67 shared policy cases passed. |
+| Full offline EE production build | Exit 0. Webpack compiled in 26.9 minutes, generated all 78 static pages, completed trace collection, and emitted the Hudu API and integrations settings routes. |
