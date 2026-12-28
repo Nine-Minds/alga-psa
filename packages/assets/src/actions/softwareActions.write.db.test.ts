@@ -137,7 +137,7 @@ async function seedTenant(conn: Knex, tenant: string, clientId: string): Promise
   });
 }
 
-async function seedAsset(conn: Knex, tenant: string, clientId: string, assetId = randomUUID()): Promise<string> {
+async function seedAsset(conn: Knex, tenant: string, clientId: string, assetId: string = randomUUID()): Promise<string> {
   await insertTestAssets(conn, {
     tenant,
     asset_id: assetId,
