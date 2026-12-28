@@ -4,6 +4,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
 
+import { registerInventoryActions } from '@alga-psa/shared/workflow/runtime/actions/businessOperations/inventory';
+import { getActionRegistryV2 } from '@alga-psa/shared/workflow/runtime/registries/actionRegistry';
 import { tenantDb } from '@alga-psa/db';
 import { publishBuiltWorkflowPayload } from '@alga-psa/event-bus/publishers';
 import type { PurchaseOrderApiRow } from '../../lib/api/services/InventoryService';
@@ -492,6 +494,9 @@ async function cleanupTenant(tenant: string): Promise<void> {
     'user_roles',
     'permissions',
     'roles',
+    'audit_logs',
+    'workflow_runs',
+    'workflow_definitions',
     'users',
   ]) {
     await safeDelete(name);
@@ -628,6 +633,7 @@ describe('inventory REST API (integration)', () => {
       columns[name] = await schemaTable(name).columnInfo();
     }
     ({ ApiInventoryController } = await import('../../lib/api/controllers/ApiInventoryController'));
+    registerInventoryActions();
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
@@ -692,6 +698,83 @@ describe('inventory REST API (integration)', () => {
       vendor_sku: 'V-CABLE',
     }]);
     await expectPoDetails(fixture, draft);
+  }, HOOK_TIMEOUT);
+
+  it('honors explicit REST currency and requires a resolvable currency when omitted', async () => {
+    const fixture = await seedFixture();
+    const { tenantId, stockedServiceId, vendorId } = fixture;
+    const lines = [{ service_id: stockedServiceId, quantity_ordered: 2, unit_cost: 4321 }];
+    const explicitDraft = await createDraft(fixture, { currency_code: 'EUR', lines });
+    expect(explicitDraft.currency_code).toBe('EUR');
+    expect(explicitDraft.lines).toMatchObject([{ cost_currency: 'EUR', unit_cost: 4321 }]);
+
+    await table(tenantId, 'vendor_products').where({ vendor_id: vendorId }).del();
+    const tenantDraft = await createDraft(fixture, { lines });
+    expect(tenantDraft.currency_code).toBe('CAD');
+    expect(tenantDraft.lines).toMatchObject([{ cost_currency: 'CAD', unit_cost: 4321 }]);
+
+    await table(tenantId, 'default_billing_settings').del();
+    const before = await table(tenantId, 'purchase_orders').select('po_id').orderBy('po_id');
+    const response = await poRequest(fixture, 'POST', undefined, undefined, { vendor_id: vendorId, lines });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.details).toMatchObject([{ path: ['currency_code'] }]);
+    expect(await table(tenantId, 'purchase_orders').select('po_id').orderBy('po_id')).toEqual(before);
+  }, HOOK_TIMEOUT);
+
+  it.each([
+    { scenario: 'CAD tenant and USD priced offer', configured: true, currency: 'CAD' },
+    { scenario: 'no configured currency or vendor offer', configured: false, currency: 'USD' },
+  ])('saves the historical v1 workflow currency with $scenario', async ({ configured, currency }) => {
+    const { tenantId, userId, vendorId, stockedServiceId } = await seedFixture();
+    if (!configured) {
+      await table(tenantId, 'vendor_products').where({ vendor_id: vendorId }).del();
+      await table(tenantId, 'default_billing_settings').del();
+    }
+
+    const workflowId = randomUUID();
+    const runId = randomUUID();
+    await table(tenantId, 'workflow_definitions').insert({
+      tenant: tenantId,
+      workflow_id: workflowId,
+      name: 'Purchase order workflow currency regression',
+      payload_schema_ref: 'schema://test',
+      draft_definition: { id: workflowId },
+      draft_version: 1,
+      status: 'draft',
+      created_by: userId,
+      updated_by: userId,
+    });
+    await table(tenantId, 'workflow_runs').insert({
+      tenant: tenantId,
+      workflow_id: workflowId,
+      workflow_version: 1,
+      run_id: runId,
+      status: 'running',
+    });
+
+    const action = getActionRegistryV2().get('inventory.create_purchase_order_draft', 1)!;
+    const unitCost = 4321;
+    const output = await action.handler(action.inputSchema.parse({
+      vendor_id: vendorId,
+      lines: [{ service_id: stockedServiceId, quantity: 2, unit_cost: unitCost }],
+    }), {
+      knex: db,
+      tenantId,
+      runId,
+      stepPath: 'steps.createPo',
+      idempotencyKey: runId,
+      attempt: 1,
+      nowIso: () => new Date().toISOString(),
+      env: {},
+    });
+    const { po_id, po_number } = action.outputSchema.parse(output);
+    expect(await table(tenantId, 'purchase_orders').where({ po_id }).first()).toMatchObject({
+      status: 'draft', po_number, vendor_id: vendorId, created_by: userId, currency_code: currency,
+    });
+    const lines = await table(tenantId, 'purchase_order_lines').where({ po_id });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ service_id: stockedServiceId, cost_currency: currency });
+    expect(Number(lines[0].unit_cost)).toBe(unitCost);
   }, HOOK_TIMEOUT);
 
   it('T002: adds, edits, removes, and deletes a draft with persisted totals and hydrated responses', async () => {
