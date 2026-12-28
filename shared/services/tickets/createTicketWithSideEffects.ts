@@ -334,7 +334,7 @@ export async function createTicketWithSideEffects(
   }
 
   const tagIds = new Set<string>();
-  for (const definition of await TagModel.getDefinitionsByIds(trx, tenant, 'ticket', input.tagDefinitionIds ?? [], true)) {
+  for (const definition of await TagModel.findDefinitionsByIds(trx, tenant, 'ticket', input.tagDefinitionIds ?? [], true)) {
     tagIds.add(definition.tag_id);
   }
   for (const tagText of new Set((input.tags ?? []).map((tag) => tag.trim()).filter(Boolean))) {

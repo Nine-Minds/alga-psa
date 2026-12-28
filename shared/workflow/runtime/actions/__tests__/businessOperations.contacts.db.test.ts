@@ -869,6 +869,13 @@ describe('contact workflow runtime DB-backed action handlers', () => {
       query: 'Stable Search', filters: { tags: ['escalated'] },
     });
     expect(legacy.contacts[0].contact_name_id).toBe(contactId);
+
+    // "Delete all" removes a definition that saved steps still refer to: writes skip it, searches match nothing.
+    await tenantTable(db, runtimeState.tenantId, 'tag_mappings').where({ tag_id: definition.tag_id }).del();
+    await tenantTable(db, runtimeState.tenantId, 'tag_definitions').where({ tag_id: definition.tag_id }).del();
+    expect(await invokeAction('contacts.add_tag', { contact_id: contactId, tags }))
+      .toMatchObject({ added_count: 0, existing_count: 0 });
+    expect(await invokeAction('contacts.search', { query: 'Stable Search', filters: { tags } })).toMatchObject({ total: 0 });
   });
 
   it('contacts.create writes the definition ID supplied before a rename', async () => {

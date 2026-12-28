@@ -35,6 +35,6 @@ export async function resolveWorkflowTags(
   }
   return {
     texts: [...texts],
-    definitions: await TagModel.getDefinitionsByIds(trx, tenant, type, [...ids], lock),
+    definitions: await TagModel.findDefinitionsByIds(trx, tenant, type, [...ids], lock),
   };
 }

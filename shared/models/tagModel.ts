@@ -190,7 +190,26 @@ export class TagModel {
   /**
    * Get or create tag definition
    */
+  /** Definitions a caller is selecting now: an id that is not a definition of this type is an error. */
   static async getDefinitionsByIds(
+    trx: Knex.Transaction,
+    tenant: string,
+    taggedType: TagDefinition['tagged_type'],
+    ids: readonly string[],
+    lock = false,
+  ): Promise<TagDefinition[]> {
+    const definitions = await TagModel.findDefinitionsByIds(trx, tenant, taggedType, ids, lock);
+    if (definitions.length !== new Set(ids.map((id) => id.toLowerCase())).size) {
+      throw new Error(`Invalid ${taggedType} tag definition ID`);
+    }
+    return definitions;
+  }
+
+  /**
+   * Definitions that saved configuration refers to. "Delete all" removes a definition even while
+   * configuration refers to it, so ids whose definition is gone are skipped.
+   */
+  static async findDefinitionsByIds(
     trx: Knex.Transaction,
     tenant: string,
     taggedType: TagDefinition['tagged_type'],
@@ -205,11 +224,7 @@ export class TagModel {
       .orderBy('tag_id');
     const rows = await (lock ? query.forUpdate() : query);
     const byId = new Map(rows.map((row) => [row.tag_id, row]));
-    return unique.map((id) => {
-      const definition = byId.get(id);
-      if (!definition) throw new Error(`Invalid ${taggedType} tag definition ID`);
-      return definition;
-    });
+    return unique.flatMap((id) => byId.get(id) ?? []);
   }
 
   static async getOrCreateTagDefinition(

@@ -255,7 +255,7 @@ describe('workflow-runtime-v2 activities', () => {
       definition_json: { steps: [step] },
       legacy_tag_bindings: { by_literal: { [JSON.stringify(['tickets.update_fields', original])]: selection } },
     });
-    const lookup = vi.spyOn(TagModel, 'getDefinitionsByIds').mockResolvedValue([{
+    const lookup = vi.spyOn(TagModel, 'findDefinitionsByIds').mockResolvedValue([{
       tag_id: definitionId, tenant: 'tenant-1', tag_text: 'After rename', tagged_type: 'ticket', created_at: '2026-04-01T00:00:00Z',
     }]);
     mocks.actionRegistryGet.mockReturnValue({

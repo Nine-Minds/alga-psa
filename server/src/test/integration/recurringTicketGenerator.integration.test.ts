@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
+import TagDefinition from '@alga-psa/tags/models/tagDefinition';
 
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
@@ -486,6 +487,23 @@ describe('recurring ticket generator (integration)', () => {
     const resources = await tenantDb(db, f.tenant).table('ticket_resources').where({ ticket_id: row.ticket_id });
     expect(resources.map((resource) => resource.additional_user_id)).toEqual([agent]);
     expect(resources[0].assigned_to).toBe(f.userId);
+  });
+
+  it('still creates the ticket after a template tag was deleted everywhere', async () => {
+    const f = await createFixture();
+    const { definitionClientId } = await createDefinition(f, {
+      evaluatedThrough: '2026-02-28T12:00:00Z',
+      tags: ['patching', 'monthly'],
+    });
+    const scoped = tenantDb(db, f.tenant);
+    const [deleted, kept] = await Promise.all(['patching', 'monthly'].map((tag_text) =>
+      scoped.table('tag_definitions').where({ tag_text, tagged_type: 'ticket' }).first()));
+    await db.transaction((trx) => TagDefinition.delete(trx, f.tenant, deleted.tag_id));
+
+    expect(await sweep(f, '2026-03-01T14:00:00Z')).toMatchObject({ created: 1, failed: 0 });
+    const [row] = await occurrences(f, definitionClientId);
+    const tags = await scoped.table('tag_mappings').where({ tagged_id: row.ticket_id, tagged_type: 'ticket' });
+    expect(tags.map((tag) => tag.tag_id)).toEqual([kept.tag_id]);
   });
 
   it('does not fail the occurrence when an additional agent is also a member of the assigned team', async () => {
