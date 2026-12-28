@@ -50,7 +50,6 @@ import { startInvoiceAutopay } from '../services/autopayBridge';
 import {
   activateHourBlocksForFinalizedInvoice as activateHourBlocksForFinalizedInvoiceCore,
   classifyInvoiceCreditHandling,
-  settlePrepaidReplenishmentInvoice as settlePrepaidReplenishmentInvoiceCore,
 } from '../services/prepaidReplenishmentSettlement';
 import {
   lockInvoiceBlocksWithLineSiblings,
@@ -1749,15 +1748,6 @@ async function runPostCommitStep(
     });
     warnings.push({ step, message });
   }
-}
-
-export async function settlePrepaidReplenishmentInvoice(
-  knex: Knex | Knex.Transaction,
-  tenant: string,
-  invoiceId: string,
-  userId: string | null = null,
-): Promise<void> {
-  await settlePrepaidReplenishmentInvoiceCore(knex, tenant, invoiceId, userId);
 }
 
 export const unfinalizeInvoice = withAuth(async (
