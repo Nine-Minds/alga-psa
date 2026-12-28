@@ -113,6 +113,9 @@ async function withBillingWriteErrors<T>(
     if (error instanceof Error && error.message.startsWith('Tax rate date range overlaps')) {
       return actionError(error.message, 'msp/billing-settings:errors.taxRate.overlap');
     }
+    if (error instanceof Error && error.message === 'TEMPLATE_NOT_FOUND') {
+      return actionError('Invoice template not found. It may have been updated or deleted. Please refresh and try again.', 'msp/invoicing:errors.template.notFoundRefresh');
+    }
     if (error instanceof Error && [
       'Region is required', 'Tax rate dates must define a valid date range.',
       'Tax rate percentage must be between 0 and 100.', 'Tax rate currency is unsupported.',

@@ -74,9 +74,17 @@ export async function setClientTemplate(
   await requireBillingClient(knexOrTrx, tenant, user, clientId, 'billing', 'update');
   const normalizedTemplateId =
     typeof templateId === 'string' && templateId.trim().length === 0 ? null : templateId;
+  const db = tenantDb(knexOrTrx, tenant);
 
-  await tenantDb(knexOrTrx, tenant)
-    .table('clients')
+  if (normalizedTemplateId) {
+    const customTemplate = await db.table('invoice_templates')
+      .where({ template_id: normalizedTemplateId }).forShare().first('template_id');
+    const template = customTemplate ?? await db.table('standard_invoice_templates')
+      .where({ template_id: normalizedTemplateId }).first('template_id');
+    if (!template) throw new Error('TEMPLATE_NOT_FOUND');
+  }
+
+  await db.table('clients')
     .where({ client_id: clientId })
     .update({ invoice_template_id: normalizedTemplateId });
 }

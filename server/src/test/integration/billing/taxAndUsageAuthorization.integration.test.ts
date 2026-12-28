@@ -60,6 +60,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 import * as helpers from '../../../../../packages/clients/src/lib/billingHelpers';
 import * as tax from '@alga-psa/billing/actions/taxSettingsActions';
 import * as rates from '@alga-psa/billing/actions/taxRateActions';
+import { setClientTemplate } from '@alga-psa/billing/actions/invoiceTemplates';
 import * as usage from '@alga-psa/billing/actions/usageActions';
 
 let clientId: string;
@@ -202,6 +203,23 @@ describe('billing mutation authorization', () => {
     expect(await table('clients').where({ client_id: clientId }).first('billing_cycle', 'invoice_template_id'))
       .toEqual({ billing_cycle: 'quarterly', invoice_template_id: templateId });
     await expect(helpers.setClientTemplateAsync(randomUUID(), null)).resolves.toHaveProperty('permissionError');
+  });
+
+  it('T004 permits standard templates and rejects foreign template assignments through both paths', async () => {
+    const { clientId } = await createSeatClient(db, actor.tenant);
+    const foreignTenant = await ensureFixtureTenant(db);
+    const foreignTemplateId = randomUUID();
+    await db('invoice_templates').insert({
+      tenant: foreignTenant, template_id: foreignTemplateId, name: 'Other tenant', version: 1, templateAst: {},
+    });
+    const standardTemplate = await db('standard_invoice_templates').first('template_id');
+    if (!standardTemplate) throw new Error('Missing standard invoice template fixture');
+    actor.grants = ['billing:update'];
+    await expect(setClientTemplate(clientId, standardTemplate.template_id)).resolves.toBeUndefined();
+    await expect(setClientTemplate(clientId, foreignTemplateId)).resolves.toHaveProperty('actionError');
+    await expect(helpers.setClientTemplateAsync(clientId, foreignTemplateId)).resolves.toHaveProperty('actionError');
+    expect(await table('clients').where({ client_id: clientId }).first('invoice_template_id'))
+      .toEqual({ invoice_template_id: standardTemplate.template_id });
   });
 
   it('T005 prevents successive manual cycles beyond the current billing period', async () => {
