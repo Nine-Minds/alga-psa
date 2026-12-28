@@ -1,3 +1,4 @@
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { describe, expect, it } from 'vitest';
 import { renderReportCsv, renderReportHtml, type ReportDocument } from './document';
 
@@ -120,22 +121,18 @@ describe('renderReportHtml', () => {
 });
 
 describe('spreadsheet formula protection', () => {
-  it('neutralizes untrusted cells in every section without corrupting numeric amounts', () => {
+  it.each(['=', '+', '-', '@', '\t', '\r'])('neutralizes text starting with %j and preserves typed amounts', prefix => {
+    const label = `${prefix}Report, "North"`;
     const csv = renderReportCsv({
-      title: '=1+1', subtitle: '@SUM(A1:A2)', metrics: [{ label: '+cmd', value: -12 }],
-      tables: [{ title: '-formula()', columns: ['=column'], rows: [['\tformula', '=HYPERLINK("https://example.test")', '-12.5']], emptyMessage: '' }],
-      notes: ['=note'],
+      title: label, subtitle: 'Window', metrics: [{ label, value: -12 }],
+      tables: [{ title: label, columns: [label, 'Text', 'Amount'], rows: [[label, '-12.5', -12.5]], emptyMessage: '' }],
+      notes: [label],
     });
-    expect(csv).toContain("'=1+1");
-    expect(csv).toContain("'@SUM(A1:A2)");
-    expect(csv).toContain("'+cmd");
-    expect(csv).toContain("'-formula()");
-    expect(csv).toContain("'=column");
-    expect(csv).toContain("'\tformula");
-    expect(csv).toContain("'=HYPERLINK");
-    expect(csv).toContain("'=note");
-    expect(csv).toContain('\n-12\n');
-    expect(csv).toContain(',-12.5\n');
+    const inert = `'${label}`;
+    expect(parseCSV(csv)).toEqual([
+      [inert], ['Window'], [inert], ['-12'], [inert],
+      [inert, 'Text', 'Amount'], [inert, "'-12.5", '-12.5'], [inert],
+    ]);
   });
 });
 

@@ -3,12 +3,13 @@ import { serializeAccountingCsv } from '../../src/services/accountingCsv';
 import { currencyFractionDigits, parseCSV } from '@alga-psa/core';
 
 describe('accounting CSV signed amounts', () => {
-  it('preserves negative decimals while escaping formula-like customer text', () => {
-    const csv = serializeAccountingCsv([{ name: '=HYPERLINK("bad")', amount: '-405.00', qty: '1' }], ['name', 'amount', 'qty'], ['amount', 'qty']);
+  it.each(['=', '+', '-', '@', '\t', '\r'])('preserves signed decimals and neutralizes text starting with %j', prefix => {
+    const name = `${prefix}Customer, "North"`;
+    const csv = serializeAccountingCsv([{ name, amount: '-405.00', qty: '1' }], ['name', 'amount', 'qty'], ['amount', 'qty']);
     const rows = parseCSV(csv, { header: true }) as Record<string, string>[];
     expect(rows[0].amount).toBe('-405.00');
     expect(Number(rows[0].amount) * Number(rows[0].qty)).toBe(-405);
-    expect(rows[0].name).toBe('\'=HYPERLINK("bad")');
+    expect(rows[0].name).toBe(`'${name}`);
   });
   it('rejects formulas and non-finite values even in a declared numeric field', () => {
     for (const value of ['=1+2', 'Infinity', 'NaN', '-1+cmd']) expect(() => serializeAccountingCsv([{ amount: value }], ['amount'], ['amount'])).toThrow('Invalid CSV decimal');
@@ -81,9 +82,12 @@ beforeEach(() => {
 });
 
 describe('fixed-plan CSV seat quantities', () => {
-  it.each([
+  const usd = [
     ['quickbooks_csv', 'USD', 4, '4', '13.9975'],
     ['xero_csv', 'USD', 4, '4', '13.9975'],
+  ] as const;
+  const cases = [
+    ...usd.flatMap(testCase => ['=', '+', '-', '@', '\t', '\r'].map(prefix => [...testCase, prefix] as const)),
     ['quickbooks_csv', 'JPY', 600, '600', '9.3316667'],
     ['xero_csv', 'JPY', 600, '1', '5599'],
     ['quickbooks_csv', 'JPY', 600000, '1', '5599'],
@@ -91,7 +95,8 @@ describe('fixed-plan CSV seat quantities', () => {
     ['xero_csv', 'BHD', 99, '1', '5.596'],
     ['quickbooks_csv', 'BHD', 8, '8', '0.6995'],
     ['xero_csv', 'BHD', 8, '8', '0.6995'],
-  ] as const)('%s preserves amounts and tax in %s with %i seats', async (adapterType, currency, seats, exportedSeats, price) => {
+  ] as const;
+  it.each(cases)('%s CSV amounts and tax in %s with %i seats', async (adapterType, currency, seats, exportedSeats, price, prefix = '') => {
     const scale = 10 ** currencyFractionDigits(currency);
     const money = (amount: number) => (amount / scale).toFixed(currencyFractionDigits(currency));
     const allocation = currency === 'BHD' ? 5596 : 5599;
@@ -99,7 +104,8 @@ describe('fixed-plan CSV seat quantities', () => {
     const total = net + 2880;
     harness.rows.invoices = [{ invoice_id: 'inv-1', invoice_number: 'INV-1', invoice_date: '2026-01-05',
       due_date: '2026-02-05', total_amount: total, client_id: 'client-1', currency_code: currency, tax_source: 'internal' }];
-    harness.rows.clients = [{ client_id: 'client-1', client_name: 'Managed client', billing_email: null, payment_terms: null }];
+    const clientName = `${prefix}Managed client, "North"`;
+    harness.rows.clients = [{ client_id: 'client-1', client_name: clientName, billing_email: null, payment_terms: null }];
     harness.rows.invoice_charges = [{ item_id: 'plan-1', invoice_id: 'inv-1', service_id: null,
       is_manual: false, is_discount: false, quantity: 1, unit_price: net, net_amount: net,
       tax_amount: 2880, total_price: total, tax_region: 'region-1',
@@ -128,6 +134,9 @@ describe('fixed-plan CSV seat quantities', () => {
       ? (await adapter.deliver(result, context)).metadata!.files as Array<{ content: string }>
       : result.files!;
     const rows = parseCSV(String(files[0].content), { header: true }) as Record<string, string>[];
+    expect(rows[0][adapterType === 'quickbooks_csv' ? '*Customer' : '*ContactName']).toBe(
+      prefix ? `'${clientName}` : clientName,
+    );
     if (adapterType === 'quickbooks_csv') {
       expect(rows.map(row => [row['*ItemQuantity'], row['*ItemRate'], row['*ItemAmount'], row.TaxAmount, row.TaxCode]))
         .toEqual([['4', money(4799), money(19196), money(1920), 'OUTPUT'], [exportedSeats, price, money(allocation), money(560), 'OUTPUT'], ['2', money(2000), money(4000), money(400), 'OUTPUT']]);

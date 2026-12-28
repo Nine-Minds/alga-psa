@@ -10,6 +10,7 @@
  * column into explicit blanks.
  */
 import '@testing-library/jest-dom/vitest';
+import { parseCSV } from '@alga-psa/core/csvParser';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,14 +21,14 @@ const hoisted = vi.hoisted(() => ({
   status: vi.fn(),
   results: vi.fn(),
   checkExistingEmails: vi.fn(),
-  unparseCSV: vi.fn(),
+  serializeCsvReplay: vi.fn(),
 }));
 
-// Real parser; unparseCSV is wrapped so the failed-records file can be read back.
+// Real parser; serializeCsvReplay is wrapped so the failed-records file can be read back.
 vi.mock('@alga-psa/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/core')>();
-  hoisted.unparseCSV.mockImplementation(actual.unparseCSV);
-  return { ...actual, unparseCSV: hoisted.unparseCSV };
+  hoisted.serializeCsvReplay.mockImplementation(actual.serializeCsvReplay);
+  return { ...actual, serializeCsvReplay: hoisted.serializeCsvReplay };
 });
 
 vi.mock('@alga-psa/clients/actions', () => ({
@@ -262,7 +263,7 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
 
   describe('failed-records download', () => {
     beforeEach(() => {
-      hoisted.unparseCSV.mockClear();
+      hoisted.serializeCsvReplay.mockClear();
       hoisted.status.mockResolvedValue(ended({ failed: 1 }));
       hoisted.results.mockImplementation(async () => {
         const rows = await uploadedRows();
@@ -287,10 +288,21 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
       await act(async () => {
         fireEvent.click(document.getElementById('download-failed-records')!);
       });
-      await waitFor(() => expect(hoisted.unparseCSV).toHaveBeenCalledTimes(1));
-      const [rows, fields] = hoisted.unparseCSV.mock.calls[0];
-      return { rows: rows as Array<Record<string, string>>, fields: fields as string[] };
+      await waitFor(() => expect(hoisted.serializeCsvReplay).toHaveBeenCalledTimes(1));
+      const [rows, fields] = hoisted.serializeCsvReplay.mock.calls[0];
+      const replay = parseCSV(hoisted.serializeCsvReplay.mock.results[0].value, { header: true });
+      return { rows: rows as Array<Record<string, string>>, fields: fields as string[], replay };
     }
+
+
+    it('preserves signed phone numbers and notes when writing replay input', async () => {
+      const { replay } = await downloadFailedRecords(
+        'Name,Email,Phone,Notes\nAda Lovelace,ada@example.com,+14155550100,"=Office, ""North"""\n',
+      );
+      expect(replay).toEqual([
+        expect.objectContaining({ phone_number: '+14155550100', notes: '=Office, "North"' }),
+      ]);
+    });
 
     it('writes no Tags column when no failed row carried tags', async () => {
       const { fields } = await downloadFailedRecords(

@@ -1,3 +1,4 @@
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
@@ -38,6 +39,7 @@ function makeService() {
       approval_ready: true,
     })),
     getCommentsForCaller: vi.fn(async () => [{ comment_id: 'c1', time_sheet_id: sheetA }]),
+    exportTimeSheets: vi.fn(),
     search: vi.fn().mockResolvedValue([{ id: sheetB }]),
   };
 }
@@ -123,6 +125,16 @@ describe('time sheet read controllers', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).data).toEqual([{ comment_id: 'c1', time_sheet_id: sheetA }]);
     expect(service.getCommentsForCaller).toHaveBeenCalledWith(sheetA, expect.objectContaining({ userId }));
+  });
+
+  it('neutralizes user names and retains hours in the REST CSV export', async () => {
+    const labels = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}User, "North"`);
+    service.exportTimeSheets.mockResolvedValue(labels.map(user_name => ({ user_name, total_hours: 2.5 })));
+    const response = await controller.export()(get('/api/v1/time-sheets/export?format=csv&fields=user_name,total_hours'));
+    expect(response.status).toBe(200);
+    expect(parseCSV(await response.text(), { header: true })).toEqual(
+      labels.map(label => ({ user_name: `'${label}`, total_hours: '2.5' })),
+    );
   });
 
   it('search passes the query and filters to the service', async () => {

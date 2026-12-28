@@ -105,6 +105,35 @@ The following production exports share `packages/core/src/lib/csvParser.ts` via 
 - API invoice, contact, asset, project, time-entry and timesheet downloads are routed through core. Price-book exports, migration reports and downloadable migration bundles, stock-unit exports, workflow audit/run exports, Entra history and Stripe customer-ID proposals are routed as well.
 - Import transports preserve the original field values. `shared/lib/recordsImport/file.ts:27-45` writes the server-side staging input and reads it back at lines 101-117. `packages/inventory/src/lib/recordsImport/openingBalanceRows.ts:106-131` normalizes an uploaded CSV for the same ingestion path. `packages/migration-sources/src/framework.ts:274-304` writes `.partNNNN` connector feed parts for conversion. The authorized source-file endpoint at `server/src/app/api/migrations/[jobId]/sources/[fileId]/route.ts:61-77` returns those raw artifacts and original uploads for replay. `packages/migration-connectors/scripts/benchmarkConversion.ts:157` writes generated benchmark data. Development translation utilities and SQL-identifier escaping are outside tenant-facing CSV exports.
 
+#### Export-boundary evidence
+
+The writer contract pins the original 28 call sites and the co-managed queue's server adapter. The tests below run the writer and parse the actual CSV response, attachment, download, or returned artifact. Each text-bearing export lane supplies all six leading characters (`=`, `+`, `-`, `@`, tab and carriage return) with a comma and double quotes. Where the format declares numbers, the tests check the resulting decimal or integer text.
+
+| Writer boundary | Behavioral suite |
+| --- | --- |
+| QuickBooks and Xero invoice files via `accountingCsv.ts` | `packages/billing/tests/accounting/accountingCsv.test.ts` |
+| Catalog price book download | `packages/billing/tests/priceBookCsv.test.ts` |
+| Ticket and project task downloads | `ticketExportActions.csv.test.ts`, `projectTaskExportActions.test.ts` |
+| MSP clients, contacts, software inventory | `clientActions.listLogos.test.ts`, `contactActions.workArrangement.test.ts`, `ClientSoftwareView.test.tsx` |
+| Xero contact synchronization | `xeroCsvClientSyncService.emailSummary.test.ts` |
+| Stock units, inventory value, asset audit | `StockUnitsManager.csv.test.tsx`, `inventoryValueCsv.test.ts`, `AssetAuditDetail.test.tsx` |
+| Client portal hours, usage and bucket history, segments and charges | `usageExportCsv.test.ts` |
+| Asset checkout ledger | `checkoutLedgerCsv.test.ts` |
+| AMP spreadsheet bundle | `server/src/test/unit/migrations/csvBundle.test.ts` |
+| Migration preflight, outcome, deferred prices, single and paged exclusions, REST report | `migrationReportCsv.test.ts`. The service and server CSV adapter are exercised by these actions. |
+| Price book import report | `priceBookMarketplacePreviewFailClosed.test.ts` |
+| Report document downloads, spend by billing profile, A/R, scheduled attachments | `csv.test.ts`, `csvWriterContract.test.ts`, `arAgingCsv.test.ts`, `reportScheduleSendHandler.test.ts`. The scheduled document, client service summary and report-hub suites exercise the same output with typed negative values, labelled rows and deferred revenue decimals. |
+| Asset, invoice, project and time-sheet REST CSV responses | `apiAssetReadAuthorization.test.ts`, `apiInvoiceController.recurringAuth.unit.test.ts`, `apiProjectRedactionResponses.test.ts`, `timeSheetReadRoutes.test.ts` |
+| Contact, project and time-entry API service CSV branches | `csvServiceExports.test.ts` |
+| Co-managed ticket queue | `customerTicketsRows.test.ts` |
+| Workflow audit, run, run-log and event CSV | `workflow-audit-csv.test.ts`, `workflow-runtime-v2-simulate.test.ts`. The event action also verifies its JSON output preserves the original field. |
+| Entra history | `entraConsoleModel.test.ts` |
+| Stripe proposal seeding | `stripeCustomerProposalCsv.test.tsx` exercises the real matcher and the assisted preview. Its six prefixed customer names are absent from the CSV. Client and billing profile UUIDs come from Alga, and customer identifiers come from Stripe. All three identifiers survive preview. |
+
+Fixed examples in the client, contact, project-task, ticket opening-balance and tax import templates have no tenant-authored inputs (`clientActions.ts:1544-1588`, `contactActions.tsx:1087-1134`, `phaseTaskImportActions.ts:71-156`, `ticketImportActions.ts:14-99`, `ImportOpeningBalances.tsx:39-46`, `ApiCSVAccountingController.ts:508-521`). Stripe seeds IDs only (`StripeCustomerImport.tsx:108-113`, `StripeCustomerImportService.ts:102-113,138-149`, `StripePaymentProvider.ts:267-270`, `stripeImportClassifier.ts:403-404`). The core guard still applies to that row.
+
+The failed-contact download is input for retry. It uses `serializeCsvReplay` from `ContactsImportDialog.tsx:365-406` to preserve the submitted phone number and text. `ContactsImportDialog.tagsPresence.test.tsx` verifies reparsing the produced file retains those values and the optional tags column. The dedicated replay entry point shares CSV quoting with the spreadsheet serializer. The import staging and migration source files above also require exact values.
+
 ### Verification and environment
 
 - The provenance migration passed both PostgreSQL 15 and a disposable single-node Citus 12.1 run with an existing distributed-table row, same-tenant key collision, cross-tenant key reuse and down migration. The full-schema billing suite also migrated a clean test database with this change.
@@ -126,7 +155,7 @@ The following production exports share `packages/core/src/lib/csvParser.ts` via 
 | T015 | The metadata case in `pdfGenerationService.ssrf.test.ts` parses the escaped title and heading and checks supported Markdown structure. Existing Chromium cases verify document content still renders, including embedded images. |
 | T016 | Stored image cases in `registeredRenderingBoundary.test.ts` pass three document variants through the shared template builder and Chromium. The network range and redirect matrix is in `safeFetch.test.ts`, with authorization and stored-file decoding in the template image and PDF suites. |
 | T017–T020 | Invoice and document preview tests compare the save and preview error paths. The real PNG tests cover each limit override. Core transport tests cover redirected addresses, over-limit responses, and wrong MIME. CSS tests cover class and token paths, valid serialization, and malformed values across color, width and font family. |
-| T021 | The repository audit and no-duplicate-quoting contract ran. The spend, ticket, project-task, accounting, portal, A/R, inventory value, asset audit, Xero contact, workflow audit, Entra history, AMP bundle and migration report paths have behavioral cases. The remaining routed writers are covered by the common serializer and source audit. The plan leaves T021 open for six-prefix behavioral cases at the remaining writer entry points. |
+| T021 | The export-boundary matrix above records the serializer and replay cases. The behavioral suites parse the resulting files and verify text safety, quoting and declared numbers. The writer contract retains the check for local quoting helpers in billing, tickets and accounting. |
 
 ### Executed checks
 
@@ -139,3 +168,14 @@ The following production exports share `packages/core/src/lib/csvParser.ts` via 
 - The stored-source, preview rendering and CSV confirmation run passed 62 cases. The expanded CSV audit passed 34 cases, including contract checks for 27 writer entry points. The document permission lane passed all eight app-independent database action tests, including attempted writes to reserved provenance fields.
 - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` passed twice after the label and inventory corrections. The second check included the deferred-price CSV decision. `labels.printLabels.test.ts` passed all 45 cases.
 - The added CSV lanes passed billing A/R and writer contract (48 tests, including 28 writer call-site checks), inventory value (11), projects (10), workflow audit (13), asset audit (44), integration CSV normalizer and Xero contact export (16), client CSV columns and software inventory (13), Enterprise Entra (34), and the server migration bundle, preflight and price CSV lanes (39). A fixture initially used a negative AMP catalog price, which the existing schema rejects. The corrected fixture checks typed catalog amounts and inert unparsed source values. Negative amounts are exercised in the accounting, A/R, inventory value and bundle tests.
+
+### Recovery verification
+
+- T021 passed the 29-entry writer contract and the boundary suites above. The server lane passed 145 tests across ten files. The recovery lanes passed 577 tests across 16 suite runs. Billing passed 76, client and contact paths 33, inventory 12, client portal 49, workflow exports 34, and Enterprise Stripe and Entra 58. Core CSV, UI CSV, projects, tickets, Xero synchronization, asset audit and checkout exports, scheduled document and client service summary serialization, and report-hub suites also passed.
+- The prior Chromium, PostgreSQL and Citus evidence still applies to T001–T020. The recovery edits affect CSV formatting and fixtures. The migration and Chromium runtime were outside that change. The copied findings match the board file byte for byte.
+- Recovery typechecks passed for clients, inventory, billing and its tooling tests, documents, client portal, UI, jobs, projects, integrations, tickets, reporting and Enterprise workflows. The standalone server typecheck passed with `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck`. Nx completed all 74 Enterprise dependency build tasks, including cached tasks.
+- The first recovery Turbopack build was stopped at roughly 25 GiB resident memory during compilation. The sequential Webpack retry used the EE CI settings and exited 1 with a V8 heap limit failure at 18 GiB. The retry reached no source diagnostic. Build outputs were held in separate directories under the ignored `server/.next` tree. The tenant secret directory was masked only inside the build mounts.
+- The cold Enterprise Turbopack build used the prebuilt dependency graph, one Next page-data worker, three native tasks and temporary swap. It completed compilation, generated all 78 static pages, wrote the build ID and route manifest, finished cache persistence and exited 0. The complete log is `/tmp/alga-ee-turbo-final.wIalye/build.log`.
+- The EE workflows output guard passed against `server/.next/render-ee-turbo-final`.
+- The copied-cache Community rerun was stopped during compile after cache I/O slowed progress. A cold Community Turbopack build with cache persistence disabled inside the private mount compiled in 4.9 minutes, generated all 78 static pages, wrote the build ID and route manifest, and exited 0. The complete log is `/tmp/alga-ce-cold-final.lex8JN/build.log`.
+- The temporary swap file was removed after both builds. The incomplete dispatch output was moved under the ignored `server/.next` tree. The tracked Next.js configuration and the tenant-secrets directory permissions were preserved.

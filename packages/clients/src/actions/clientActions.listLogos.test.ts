@@ -1,3 +1,4 @@
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knexFactory from 'knex';
 
@@ -17,6 +18,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
 }));
 vi.mock('../lib/authHelpers', async (importOriginal) => ({
   ...await importOriginal<typeof import('../lib/authHelpers')>(),
+  assertMspPermission: async () => undefined,
   hasPermissionAsync: async () => true,
   hasMspPermissions: async (_user: unknown, checks: unknown[]) => checks.map(() => true),
   hasMspPermissionForAction: async () => true,
@@ -28,6 +30,11 @@ vi.mock('../lib/documentsHelpers', () => ({
   getClientLogoUrlAsync: vi.fn(),
   getClientWideLogoUrlAsync: vi.fn(),
   getClientLogoUrlsBatchAsync: (...args: unknown[]) => logoBatch(...args),
+}));
+
+vi.mock('@alga-psa/tags/actions', () => ({
+  findTagsByEntityIds: async () => [],
+  isTagActionError: () => false,
 }));
 
 const clientRows = [
@@ -46,7 +53,7 @@ vi.spyOn(db.client, 'query').mockImplementation(async (_connection, query: any) 
   response: { command: 'SELECT', rows: clientRows },
 }));
 
-const { getAllClientsPaginated } = await import('./clientActions');
+const { getAllClientsPaginated, exportClientsToCSV } = await import('./clientActions');
 
 beforeEach(() => {
   logoBatch.mockReset().mockResolvedValue(new Map([
@@ -73,5 +80,20 @@ describe('client list rows carry the real logo URL', () => {
     await getAllClientsPaginated({ page: 1, pageSize: 10 });
     expect(logoBatch).toHaveBeenCalledTimes(1);
     expect(logoBatch).toHaveBeenCalledWith(['svg-client', 'big-png-client', 'legacy-client', 'plain-client'], 'tenant-1');
+  });
+});
+
+it('neutralizes scoped database names in the client CSV download', async () => {
+  const labels = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}Client, "North"`);
+  const clients = labels.map((client_name, index) => ({ client_id: `client-${index}`, client_name }));
+  await vi.mocked(db.client.query).withImplementation(async (_connection: unknown, query: { sql: string }) => ({
+    ...query,
+    response: { command: 'SELECT', rows: query.sql.includes('client_locations') ? [] : clients },
+  }), async () => {
+    const csv = await exportClientsToCSV(clients as Parameters<typeof exportClientsToCSV>[0]);
+    expect(typeof csv).toBe('string');
+    expect(parseCSV(String(csv), { header: true })).toEqual(
+      labels.map(label => expect.objectContaining({ client_name: `'${label}` })),
+    );
   });
 });

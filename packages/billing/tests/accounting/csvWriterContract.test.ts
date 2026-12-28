@@ -37,8 +37,8 @@ describe('formula-safe CSV at export boundaries', () => {
       expect(source, path).not.toMatch(/\b(?:function|const|let)\s+toCsv\b/);
       expect(source, path).not.toMatch(/\.replace(?:All)?\(\s*(?:\/"\/g|['"]"['"])\s*,\s*['"]""['"]\s*\)/);
     }
-
   });
+
   it.each([
     ['packages/billing/src/services/accountingCsv.ts', 'unparseCSV'],
     ['packages/billing/src/actions/priceBookActions.ts', 'serializeCsvRow'],
@@ -54,6 +54,7 @@ describe('formula-safe CSV at export boundaries', () => {
     ['packages/jobs/src/lib/migrations/MigrationReportService.ts', 'unparseCSV'],
     ['packages/ui/src/lib/csv.ts', 'serializeCsvRow'],
     ['server/src/lib/utils/csvParser.ts', 'unparseCSV'],
+    ['server/src/lib/actions/coManagedTicketQueueActions.ts', 'unparseCSV'],
     ['server/src/lib/migrations/migrationActions.ts', 'serializeCsvRow'],
     ['server/src/lib/migrations/priceBookImportActions.ts', 'serializeCsvRow'],
     ['server/src/app/api/migrations/[jobId]/report/route.ts', 'serializeCsvRow'],
@@ -70,6 +71,11 @@ describe('formula-safe CSV at export boundaries', () => {
     ['ee/server/src/components/settings/integrations/entra/entraConsoleModel.ts', 'serializeCsvRow'],
   ])('%s uses the shared %s entry point', (file, serializer) => {
     const source = readFileSync(`${root}${file}`, 'utf8');
+    if (file.endsWith('coManagedTicketQueueActions.ts')) {
+      expect(source).toContain("import { unparseCSV } from '../utils/csvParser'");
+      expect(source).toContain('unparseCSV(rows, fields)');
+      return;
+    }
     expect(source).toMatch(new RegExp(`(?:import|export)\\s*\\{[^}]*\\b${serializer}\\b[^}]*} from ['"]@alga-psa/core(?:/csvParser)?['"]`));
     if (file !== 'server/src/lib/utils/csvParser.ts') expect(source).toContain(`${serializer}(`);
   });

@@ -1,3 +1,4 @@
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { describe, expect, it, vi } from 'vitest';
 import { Blob as NodeBlob } from 'node:buffer';
 import { formatPortalCalendarDate } from './formatPortalCalendarDate';
@@ -133,11 +134,10 @@ describe('hoursByServiceCsv', () => {
     expect(hoursByServiceCsv([], t)).toBe('Service,Service type,Hours');
   });
 
-  it('does not let a service name become a formula in the spreadsheet', () => {
-    const hostile = [
-      { service_id: 's3', service_name: '=1+1', service_type_name: '@SUM(A1)', total_duration: 60 },
-    ];
-    expect(lines(hoursByServiceCsv(hostile, t))[1]).toBe("'=1+1,'@SUM(A1),1.00");
+  it.each(['=', '+', '-', '@', '\t', '\r'])('neutralizes service text starting with %j and retains decimal hours', prefix => {
+    const label = `${prefix}Service, "North"`;
+    const csv = hoursByServiceCsv([{ ...rows[0], service_name: label, service_type_name: label }], t);
+    expect(parseCSV(csv)).toEqual([['Service', 'Service type', 'Hours'], [`'${label}`, `'${label}`, '2.50']]);
   });
 });
 
@@ -161,6 +161,18 @@ describe('usageMetricsCsv', () => {
       ],
     },
   ];
+
+  it.each(['=', '+', '-', '@', '\t', '\r'])('neutralizes service and history labels starting with %j', prefix => {
+    const label = `${prefix}Service, "North"`;
+    const csv = usageMetricsCsv({
+      usageMetrics: [{ ...usageMetrics[0], service_name: label }],
+      bucketUsageHistory: [{ ...bucketUsageHistory[0], service_name: label }],
+    }, t);
+    expect(parseCSV(csv)).toEqual(expect.arrayContaining([
+      [`'${label}`, 'GB', '1024.00'],
+      [`'${label}`, '2026-01-01', '2026-01-31', '41.20', '50.00', '82'],
+    ]));
+  });
 
   it('writes the usage section with its own headers', () => {
     const out = lines(usageMetricsCsv({ usageMetrics }, t));
@@ -222,6 +234,19 @@ describe('segmentsCsv', () => {
       billingProfileSource: null,
     },
   ];
+
+  it.each(['=', '+', '-', '@', '\t', '\r'])('neutralizes segment and charge text starting with %j with signed totals intact', prefix => {
+    const label = `${prefix}Segment, "North"`;
+    const csv = segmentsCsv({
+      rows: [{ ...rows[0], name: label, total: -10000 }],
+      organizationTotal: 40000, currencyCode: 'USD',
+      charges: [{ ...charges[0], description: label, netAmount: -25000 }],
+    }, t);
+    expect(parseCSV(csv)).toEqual(expect.arrayContaining([
+      [`'${label}`, '-100.00', '-25', 'USD'],
+      [`'${label}`, 'INV-001', '2026-02-01', '-250.00'],
+    ]));
+  });
 
   it('writes segment totals as dot-decimal major units with their share', () => {
     const out = lines(segmentsCsv({ rows, organizationTotal: 40000, currencyCode: 'USD' }, t));

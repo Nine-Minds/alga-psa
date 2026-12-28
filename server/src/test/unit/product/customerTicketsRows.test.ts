@@ -1,3 +1,4 @@
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ gate: vi.fn(), exportQueue: vi.fn(), read: vi.fn(), actor: vi.fn(), db: vi.fn(), user: { user_id: 'u', tenant: 'home' } }));
@@ -64,4 +65,13 @@ describe('exportCoManagedTicketQueueAction', () => {
     expect(csv).toContain('ws-a,rel-a,t-1');
     expect(csv).toContain('ws-b,rel-b,t-9');
   });
+});
+
+it('neutralizes the co-managed queue download after the admitted read', async () => {
+  const labels = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}Ticket, "North"`);
+  mocks.exportQueue.mockResolvedValue(labels.map(title => row({ workspaceName: title }, { title })));
+  const { csv } = await exportCoManagedTicketQueueAction({ view: 'working' });
+  expect(parseCSV(csv, { header: true })).toEqual(
+    labels.map(title => expect.objectContaining({ workspace_name: `'${title}`, title: `'${title}` })),
+  );
 });

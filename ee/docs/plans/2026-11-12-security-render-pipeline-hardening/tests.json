@@ -191,7 +191,7 @@
   {
     "id": "T021",
     "description": "Audit-backed test: every CSV writer in the repo that serializes user-controlled text (spend report, ticket export in ticketExportActions, accounting export, csvFieldNormalizer consumers; located by grep for toCsv, csv, text/csv) either calls the shared formula-safe serializer or is listed in SCRATCHPAD.md with file:line evidence that it emits no user-controlled text. A unit/contract test exercises each routed writer with a formula-prefixed value (=, +, -, @, tab, CR) and asserts an inert cell, and a lint-style contract test fails if a new hand-rolled quoting helper (a local toCsv or manual replace of double quotes) appears in billing, tickets or accounting export code outside the shared serializer.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F018",
       "F010"

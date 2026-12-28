@@ -19,7 +19,7 @@ import {
 import { checkExistingEmails, generateContactCSVTemplate } from '@alga-psa/clients/actions';
 import { Upload, AlertTriangle, Check, Download } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { unparseCSV } from '@alga-psa/core';
+import { serializeCsvReplay } from '@alga-psa/core';
 import type { CsvFormat } from '@alga-psa/core/csvFile';
 import { isGermanColumnName, mapGermanColumns } from '@alga-psa/core/germanColumnNames';
 import { CsvFileFormatControls, CsvUnevenRowsNotice } from '@alga-psa/ui/components/csvFile/CsvFileFormatControls';
@@ -384,7 +384,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
       'role',
       'notes',
     ];
-    const csvContent = unparseCSV(
+    const csvContent = serializeCsvReplay(
       failedRecords.map((record): Record<string, string> => ({
         full_name: record.full_name || '',
         email: record.email || '',

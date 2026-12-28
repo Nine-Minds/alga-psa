@@ -48,6 +48,7 @@ vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: () => ({ value: null, setValue: vi.fn() }),
 }));
 
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { toCsv } from '@alga-psa/ui/lib/csv';
 import { buildSlaCsv, type SlaDashboardData } from '@alga-psa/sla/components/dashboard/SlaDashboardView';
 import { buildContractReportsCsv } from '@alga-psa/billing/components/billing-dashboard/reports/ContractReports';
@@ -393,6 +394,18 @@ describe('deferred revenue CSV', () => {
       },
     ],
   } as unknown as Parameters<typeof buildDeferredRevenueCsv>[0];
+
+  it.each(['=', '+', '-', '@', '\t', '\r'])('neutralizes deferred revenue client names starting with %j', prefix => {
+    const clientName = `${prefix}Client, "North"`;
+    const sections = report.sections.map(section => ({
+      ...section,
+      clients: section.clients.map(client => ({ ...client, clientName })),
+    }));
+    const csv = toCsv(buildDeferredRevenueCsv({ ...report, sections }, '2026-11', t));
+    expect(parseCSV(csv)).toEqual(expect.arrayContaining([
+      [`'${clientName}`, 'USD', '0', '120000', '0', '0', '0', '120000', '0', '600', '0', '0', '600', '120600'],
+    ]));
+  });
 
   it('exports one row per client and currency, across every currency section', () => {
     const csv = toCsv(buildDeferredRevenueCsv(report, '2026-11', t));

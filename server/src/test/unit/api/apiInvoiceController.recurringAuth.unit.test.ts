@@ -1,3 +1,4 @@
+import { parseCSV } from '@alga-psa/core/csvParser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
@@ -175,4 +176,20 @@ describe('ApiInvoiceController recurring auth context & permission enforcement',
       ),
     ).rejects.toThrow(ForbiddenError);
   });
+});
+
+
+it('neutralizes invoice text and retains signed amounts in the REST CSV export', async () => {
+  const labels = ['=', '+', '-', '@', '\t', '\r'].map(prefix => `${prefix}Invoice, "North"`);
+  const { controller } = makeAuthenticatedController();
+  mocks.hasApiContextPermission.mockResolvedValue(true);
+  vi.spyOn(InvoiceService.prototype, 'list').mockResolvedValueOnce({
+    data: labels.map(invoice_number => ({ invoice_number, total_amount: -250 })),
+    total: labels.length,
+  } as Awaited<ReturnType<InvoiceService['list']>>);
+  const response = await controller.export()(new NextRequest('http://localhost/api/v1/invoices/export?format=csv'));
+  expect(response.status).toBe(200);
+  expect(parseCSV(await response.text(), { header: true })).toEqual(
+    labels.map(label => ({ invoice_number: `'${label}`, total_amount: '-250' })),
+  );
 });
