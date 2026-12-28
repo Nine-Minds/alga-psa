@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
-import { convertSpreadsheets, parseSpreadsheet, SpreadsheetParseError, streamSpreadsheet } from '../src/csv';
+import { convertSpreadsheets, inspectEntitySpreadsheet, parseSpreadsheet, SpreadsheetParseError, streamSpreadsheet } from '../src/csv';
 
 let dir: string;
 beforeAll(async () => { dir = await mkdtemp(join(tmpdir(), 'spreadsheet-parse-')); });
@@ -85,8 +85,34 @@ it('keeps CRLF records intact and finds Windows-1252 past the first streaming ch
   expect(rows).toEqual([{ Name: firstName, Email: email }, { Name: lastName, Email: email }]);
 });
 
-it('preserves the supported single-column CSV case', async () => {
-  const path = join(dir, 'one.csv');
-  await writeFile(path, 'name\nAcme\n');
-  await expect(parseSpreadsheet(path)).resolves.toMatchObject({ headers: ['name'], rows: [{ name: 'Acme' }] });
+it.each([
+  ['single-column', 'Name\nAcme\n', { Name: 'Acme' }],
+  ['pipe-delimited', 'Name|Email\nAda|ada@example.com\n', { Name: 'Ada', Email: 'ada@example.com' }],
+  ['quoted separators', '";;"\nAcme\n', { ';;': 'Acme' }],
+] as const)('preserves %s input in both parsers', async (name, text, row) => {
+  const path = join(dir, name + '.csv');
+  const headers = Object.keys(row);
+  await writeFile(path, text);
+  await expect(parseSpreadsheet(path)).resolves.toMatchObject({ headers, rows: [row] });
+  await expect(inspectEntitySpreadsheet(path, 'contacts')).resolves.toMatchObject({ headers, sampleRows: [row] });
+});
+
+it.each([
+  ['malformed-marked-utf8', Buffer.concat([Buffer.from('\uFEFFName;Email\nAda;ada@example.com\n'), Buffer.from([0xc3, 0x28])]), 'csv_encoding'],
+  ['truncated-marked-utf16', Buffer.concat([
+    Buffer.from('\uFEFFName;Email\n' + 'Ada;ada@example.com\n'.repeat(2000), 'utf16le'),
+    Buffer.from([0x41]),
+  ]), 'csv_encoding'],
+  ['separator-only', Buffer.from(';;\n;;\n'), 'NO_HEADER'],
+] as const)('rejects %s in buffered parsing, inspection and conversion', async (name, bytes, code) => {
+  const path = join(dir, name + '.csv');
+  await writeFile(path, bytes);
+  await expect(parseSpreadsheet(path)).rejects.toMatchObject({ code });
+  await expect(inspectEntitySpreadsheet(path, 'contacts')).rejects.toMatchObject({ code });
+  await expect(convertSpreadsheets({
+    outputPath: join(dir, name + '.amp'),
+    namespace: 'contacts',
+    sourceSystem: 'csv',
+    files: [{ path, entityType: 'contacts', mapping: { Name: 'full_name', Email: 'email' } }],
+  }, dir)).rejects.toMatchObject({ code });
 });

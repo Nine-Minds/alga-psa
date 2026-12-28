@@ -45,7 +45,7 @@ export function detectDelimitedColumns<Delimiter extends string>(
   let insideQuotes = false;
   let atCellStart = true;
   const finishRecord = () => {
-    if (hasContent) records.push(counts);
+    if (hasContent || counts.some((count) => count > 0)) records.push(counts);
     counts = candidates.map(() => 0);
     hasContent = false;
     atCellStart = true;

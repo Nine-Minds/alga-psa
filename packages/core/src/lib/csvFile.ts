@@ -81,7 +81,7 @@ export function decodeSpreadsheetBytes(bytes: Uint8Array): { text: string; encod
   const marked = byteOrderMark(bytes);
   const guessed = marked ? undefined : alternatingNullEncoding(bytes);
   const encoding = marked ?? guessed;
-  if (encoding) return { text: new TextDecoder(encoding).decode(bytes), encoding, assumed: !marked };
+  if (encoding) return { ...decodeCsvBytes(bytes, encoding), assumed: !marked };
   try {
     return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), encoding: 'utf-8', assumed: false };
   } catch {
@@ -186,8 +186,8 @@ export class CsvEncodingSniffer {
 export class CsvDecoder {
   private readonly decoder: TextDecoder;
 
-  constructor(encoding: CsvEncoding, fatal = true) {
-    this.decoder = new TextDecoder(encoding, { fatal });
+  constructor(encoding: CsvEncoding) {
+    this.decoder = new TextDecoder(encoding, { fatal: true });
   }
 
   /** Without a chunk: the end of the file. */

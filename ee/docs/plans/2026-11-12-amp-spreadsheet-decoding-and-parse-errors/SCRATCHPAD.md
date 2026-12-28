@@ -130,3 +130,27 @@ and enablement were left in place.
   with the 16 GB Node heap and an empty `secrets/` mount in a private mount
   namespace. Turbopack reported 19 warnings. The live app remained stopped
   with the reconciliation guard and inactive timer in place.
+
+## Review fixes
+
+- Buffered and streaming decoding reject malformed Unicode once a BOM or
+  the UTF-16 heuristic identifies the encoding. The existing localized
+  encoding error covers these failures, including an incomplete character
+  discovered when flushing the streaming decoder. Unmarked invalid UTF-8
+  still falls back to Windows-1252.
+- Both CSV parser copies count separators in records with empty cells. AMP
+  now recognizes the semicolon delimiter in `;;\n;;\n` and rejects the
+  empty header. A quoted separator remains cell content.
+- Regression coverage includes the buffered connector, streaming inspection
+  and conversion, inspection HTTP response, real worker thread, and both
+  list import dialogs.
+- The offline rerun passed 92 core tests, 33 Clients and Contacts tests,
+  7 shared CSV UI tests, 54 focused connector tests, and 203 server tests.
+  The server run excluded the same nine pre-existing mapping-label cases.
+- The full connector run passed 240 tests, including the fixed-heap
+  regression. The focused connector rerun also covered the two additional
+  compatibility cases for pipes and quoted separators. All 27 price-book
+  tests and 11 CLI tests passed.
+- The core build and the core, connector and full server typechecks passed.
+  The two parser copies still match byte for byte. The app server remained
+  stopped.

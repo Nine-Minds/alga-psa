@@ -175,6 +175,22 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
     expect(rows).toEqual([expect.objectContaining({ full_name: 'Ada', email: 'ada@x.com' })]);
   });
 
+  it('shows the encoding error for truncated UTF-16', async () => {
+    render(
+      <RecordsImportClientProvider client={client}>
+        <ContactsImportDialog isOpen onClose={vi.fn()} onImportComplete={vi.fn()} />
+      </RecordsImportClientProvider>,
+    );
+    const bytes = Uint8Array.from(Buffer.from('\uFEFFName;Email\nAda;ada@example.com', 'utf16le').subarray(0, -1));
+    await act(async () => {
+      fireEvent.change(screen.getByTestId('csv-file'), {
+        target: { files: [{ name: 'contacts.csv', arrayBuffer: async () => bytes.buffer }] },
+      });
+    });
+    expect(screen.getByText(/text encoding of this file could not be read/)).toBeInTheDocument();
+    expect(document.getElementById('preview-import')).not.toBeInTheDocument();
+  });
+
   it('does not take half a name for the name', async () => {
     render(
       <RecordsImportClientProvider client={client}>

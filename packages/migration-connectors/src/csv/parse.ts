@@ -226,8 +226,8 @@ interface CsvRecord {
   row: number;
 }
 
-async function* decodedChunks({ path, encoding, spreadsheet }: CsvSource): AsyncGenerator<string> {
-  const decoder = new CsvDecoder(encoding, !spreadsheet);
+async function* decodedChunks({ path, encoding }: CsvSource): AsyncGenerator<string> {
+  const decoder = new CsvDecoder(encoding);
   let trailingCr = '';
   for await (const chunk of createReadStream(path, { highWaterMark: 64 * 1024 })) {
     let text = trailingCr + decoder.decode(chunk as Buffer);
@@ -300,7 +300,9 @@ async function* csvCells(csv: CsvSource): AsyncGenerator<CsvRecord> {
 }
 
 async function parseCsv(path: string): Promise<ParsedSheet> {
-  const { text, encoding, assumed } = decodeSpreadsheetBytes(await readFile(path));
+  const { text, encoding, assumed } = await readFile(path).then(decodeSpreadsheetBytes).catch((error: unknown) => {
+    throw readError(path, error);
+  });
   const delimiter = detectCsvDelimiter(text, DELIMITERS);
   const parsed = Papa.parse<string[]>(text, { delimiter, skipEmptyLines: false });
   const quoteError = parsed.errors.find(({ type }) => type === 'Quotes');

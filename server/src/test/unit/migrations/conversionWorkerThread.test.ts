@@ -132,6 +132,8 @@ describe('migration conversion in a worker thread', () => {
     ['broken.xlsx', 'not a workbook', 'spreadsheet_unreadable_workbook'],
     ['empty.xlsx', null, 'spreadsheet_no_worksheet'],
     ['unsupported.csv', 'Name\x1fEmail\nAda\x1fada@example.com\n', 'spreadsheet_undetectable_delimiter'],
+    ['separator-only.csv', ';;\n;;\n', 'csv_no_header'],
+    ['malformed-unicode.csv', Buffer.concat([Buffer.from('\uFEFFName;Email\nAda;ada@example.com\n'), Buffer.from([0xc3])]), 'csv_encoding'],
   ] as const)('classifies %s during background preparation', async (name, content, code) => {
     const inputPath = join(directory, name);
     if (content === null) await new ExcelJS.Workbook().xlsx.writeFile(inputPath);
@@ -141,7 +143,7 @@ describe('migration conversion in a worker thread', () => {
       namespace: 'spreadsheet-format', entityType: 'contacts', sourceSystem: 'csv-upload',
     })).rejects.toMatchObject({
       code, diagnosticCount: 1,
-      diagnostics: [{ severity: 'error', file: name }],
+      diagnostics: [{ code, file: name }],
     });
   }, 60_000);
 
