@@ -356,6 +356,56 @@ describe.runIf(enabled)('client-cadence lines bill per client billing period', (
     }
   });
 
+  it.each([
+    { phase: 'future', asOf: '2026-12-28', endOn: 'line', current: 'monthly', proposed: 'quarterly' },
+    { phase: 'active', asOf: '2027-01-07', endOn: 'assignment', current: 'quarterly', proposed: 'monthly' },
+  ] as const)('bounds the full-period rate by the $phase $endOn coverage', async ({ asOf, endOn, current, proposed }) => {
+    const trx = await db.transaction();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${asOf}T12:00:00Z`));
+    try {
+      const { clientId, clientContractId, contractId, quarterlyLineId, annualLineId, monthlyLineId } = fixture;
+      await trx('clients').where({ tenant, client_id: clientId }).update({ billing_cycle: current });
+      await trx('client_contracts').where({ tenant, client_contract_id: clientContractId }).update({
+        start_date: endOn === 'assignment' ? '2027-01-01' : '2026-12-01',
+        end_date: endOn === 'assignment' ? '2027-01-14' : null,
+      });
+      await trx('contract_lines').where({ tenant, contract_line_id: annualLineId }).update({ cadence_owner: 'contract' });
+      await trx('contract_lines').where({ tenant, contract_line_id: monthlyLineId }).update({ custom_rate: 0 });
+      await trx('contract_lines').where({ tenant, contract_line_id: quarterlyLineId }).update({
+        start_date: endOn === 'line' ? '2027-01-01' : null,
+        end_date: endOn === 'line' ? '2027-01-15' : null,
+        billing_timing: 'advance',
+        enable_proration: true,
+      });
+      await trx('contract_pricing_schedules').insert([
+        { tenant, contract_id: contractId, contract_line_id: quarterlyLineId, effective_date: '2027-01-01', end_date: '2027-01-15', custom_rate: 150000 },
+        { tenant, contract_id: contractId, contract_line_id: quarterlyLineId, effective_date: '2027-02-01', custom_rate: 240000 },
+      ]);
+
+      const params = { tenant, clientId, billingCycle: proposed, anchor: normalizeAnchorSettingsForCycle(proposed, {}) };
+      const engine = BillingEngine.forTransaction(trx, tenant);
+      const preview = await runWithTenantCtxBase(tenant, () =>
+        previewClientCadenceScheduleChange(trx, params, input => engine.projectClientCadenceLineValues(input)),
+      );
+      const line = preview.lineValues.find(line => line.lineId === quarterlyLineId);
+      const expected = {
+        monthly: { frequency: 'monthly', periodCents: 150000, monthlyCents: 150000 },
+        quarterly: { frequency: 'quarterly', periodCents: 150000, monthlyCents: 50000 },
+      };
+      expect(line).toMatchObject({
+        current: expected[current],
+        proposed: expected[proposed],
+        requiresAcknowledgement: true,
+      });
+      const partial = line?.transitions.find(period => period.end.slice(0, 10) === '2027-01-15');
+      expect(partial?.periodCents).toBe(Math.round(150000 * 14 / (proposed === 'quarterly' ? 90 : 31)));
+    } finally {
+      vi.useRealTimers();
+      await trx.rollback();
+    }
+  });
+
   it('values a quarterly line on a monthly client at what it actually bills each month', async () => {
     const values = await getContractMonthlyFixedValuesByContract(db, tenant, [fixture.contractId]);
     const contractValue = values.get(fixture.contractId)!;

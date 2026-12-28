@@ -345,6 +345,7 @@ describe("recurring period value projection", () => {
       contract_line_id: "cl-1", client_contract_line_id: "cl-1", contract_line_type: "License",
       cadence_owner: "client" as const, billing_frequency: "annually", billing_timing: "arrears" as const,
       start_date: "2026-01-01", end_date: null, is_active: true, currency_code: "GBP",
+      coverage_start_date: "2026-08-12", coverage_end_date: "2026-08-20",
     };
     const { source } = fakeSource({ services: [] });
     Object.assign(source.line, {
@@ -366,7 +367,13 @@ describe("recurring period value projection", () => {
       line, asOf: "2026-08-01", current: schedule("quarterly"), proposed: schedule("monthly"),
       cadenceBlock: null, contractPeriod: () => null, transitionRecords: [],
       transitionTiming: () => { throw new Error("No transition expected"); },
-      resolveCharges: (_period, timings) => {
+      resolveCharges: (period, timings) => {
+        expect(period).toEqual({ start: "2026-08-12", end: "2026-08-20" });
+        expect(timings.line).toMatchObject({
+          servicePeriodStartExclusive: "2026-08-12",
+          servicePeriodEndExclusive: "2026-08-20",
+          coverageRatio: 1,
+        });
         source.resolveTiming = async ({ stream }) => {
           const timing = timings[stream];
           return timing ? { status: "due", timing } : { status: "not-due" };

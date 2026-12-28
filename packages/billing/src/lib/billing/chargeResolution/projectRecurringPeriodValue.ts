@@ -83,7 +83,11 @@ type StreamTimings = Partial<Record<RecurringChargeStream, ProjectionTiming>>;
 type Period = { start: ISO8601String; end: ISO8601String };
 
 type LineProjectionInput = {
-  line: IClientContractLine & { contract_id: string; coverage_start_date?: ISO8601String };
+  line: IClientContractLine & {
+    contract_id: string;
+    coverage_start_date?: ISO8601String;
+    coverage_end_date?: ISO8601String;
+  };
   historicalCoverage?: Period;
   asOf: ISO8601String;
   current: Schedule;
@@ -104,7 +108,9 @@ export async function projectLinePeriodValues(input: LineProjectionInput): Promi
     { contract_line_type: line.contract_line_type, billing_timing: line.billing_timing },
     cadenceBlock ? { issue_mode: 'cadence' } : null,
   );
-  const sampleDate = line.coverage_start_date && line.coverage_start_date > asOf ? line.coverage_start_date : asOf;
+  const coverageStart = input.historicalCoverage?.start ?? line.coverage_start_date ?? line.start_date;
+  const coverageEnd = input.historicalCoverage?.end ?? line.coverage_end_date;
+  const sampleDate = coverageStart > asOf.slice(0, 10) ? coverageStart : asOf;
 
   const blockFor = (schedule: Schedule, frequency: BillingCycleType | null): CadencePrepaidBlockSupply | null => {
     if (!cadenceBlock || !frequency) return cadenceBlock;
@@ -126,16 +132,15 @@ export async function projectLinePeriodValues(input: LineProjectionInput): Promi
     } else if (frequency) {
       period = input.contractPeriod(frequency, sampleDate);
     }
-    if (period && input.historicalCoverage) {
-      const { start: coverageStart, end: coverageEnd } = input.historicalCoverage;
-      // Resolve the rate within actual coverage. Keep a full-period rate here;
-      // the separately priced transition still uses its real coverage ratio.
+    if (period) {
+      // Bound rate selection to effective coverage while valuing a whole
+      // period. Transition pricing below uses the actual coverage ratio.
       period = {
         start: period.start.slice(0, 10) < coverageStart ? coverageStart : period.start,
-        end: period.end.slice(0, 10) > coverageEnd ? coverageEnd : period.end,
+        end: coverageEnd && period.end.slice(0, 10) > coverageEnd ? coverageEnd : period.end,
       };
     }
-    const resolved = period && line.currency_code
+    const resolved = period && period.start.slice(0, 10) < period.end.slice(0, 10) && line.currency_code
       ? await resolveRecurringPeriodCents(() => {
         const start = toISODate(toPlainDate(period.start));
         const end = toISODate(toPlainDate(period.end));
