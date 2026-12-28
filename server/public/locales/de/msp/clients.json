@@ -1436,6 +1436,8 @@
     "loadErrorDescription": "Notizen konnten nicht geladen werden. Versuchen Sie es erneut."
   },
   "clientAutopay": {
+    "bankAccount": "US-Bankkonto",
+    "changeBankAccount": "Dieses Bankkonto für automatische Zahlungen verwenden",
     "setupLinkTitle": "Link zur Karteneinrichtung",
     "setupLinkFallback": "Kopieren Sie diesen Link, um ihn mit Ihrem Kunden zu teilen.",
     "unknownUser": "Unbekannter Benutzer",
@@ -1458,6 +1460,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Banklastschrift zurückgegeben",
       "scheduled": "Geplant",
       "processing": "In Bearbeitung",
       "succeeded": "Erfolgreich",

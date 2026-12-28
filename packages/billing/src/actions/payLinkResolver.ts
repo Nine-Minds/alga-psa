@@ -20,6 +20,7 @@ import {
   isInvoiceLinkEligible,
   type InvoiceLinkEligibilityFields,
 } from './invoiceEmailLinkContext';
+import { PaymentLinkError } from './paymentLinkError';
 import { getPaymentService } from './paymentActions';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import {
@@ -32,6 +33,7 @@ export type PayLinkFallbackReason =
   | 'invalid'
   | 'expired'
   | 'not_payable'
+  | 'payment_pending'
   | 'unavailable';
 
 export type PayLinkResolution =
@@ -151,6 +153,7 @@ export async function resolvePayLink(
     }
     return { kind: 'redirect', url };
   } catch (error) {
+    if (error instanceof PaymentLinkError && error.code === 'payment_pending') return fallback('payment_pending');
     logger.error('[billing/payLinkResolver] Failed to resolve payment link', { tenantId, invoiceId, error });
     return fallback('unavailable');
   }

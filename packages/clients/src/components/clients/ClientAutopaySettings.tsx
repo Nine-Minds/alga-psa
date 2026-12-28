@@ -17,8 +17,8 @@ interface AutopayOverview {
   consentText: string;
   consentTextVersion: string;
   enrollment: null | { is_enabled: boolean; payment_method_id: string; authorized_at: string; authorization_source: string; authorized_by_user_id: string | null };
-  methods: Array<{ payment_method_id: string; brand: string | null; last4: string; exp_month: string; exp_year: string; status: string }>;
-  chargeableMethods: Array<{ payment_method_id: string; brand: string | null; last4: string; exp_month: string; exp_year: string; status: string }>;
+  methods: Array<{ payment_method_id: string; brand: string | null; type?: string; bank_name?: string | null; last4: string; exp_month: string | null; exp_year: string | null; status: string }>;
+  chargeableMethods: Array<{ payment_method_id: string; brand: string | null; type?: string; bank_name?: string | null; last4: string; exp_month: string | null; exp_year: string | null; status: string }>;
   attempts: Array<{ attempt_id: string; attempt_number: number; status: string; scheduled_for: string; failure_code?: string | null; failure_message?: string | null }>;
 }
 
@@ -115,6 +115,7 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
     scheduled: t('clientAutopay.attemptStatus.scheduled', { defaultValue: 'Scheduled' }),
     processing: t('clientAutopay.attemptStatus.processing', { defaultValue: 'Processing' }),
     succeeded: t('clientAutopay.attemptStatus.succeeded', { defaultValue: 'Succeeded' }),
+    returned: t('clientAutopay.attemptStatus.returned', { defaultValue: 'Bank debit returned' }),
     failed: t('clientAutopay.attemptStatus.failed', { defaultValue: 'Failed' }),
     requires_action: t('clientAutopay.attemptStatus.requiresAction', { defaultValue: 'Requires action' }),
     cancelled: t('clientAutopay.attemptStatus.cancelled', { defaultValue: 'Cancelled' }),
@@ -122,9 +123,13 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
   const cardStatuses: Record<string, string> = {
     active: t('clientAutopay.cardStatus.active', { defaultValue: 'Active' }),
   };
+  const enrolledMethod = overview.methods.find(method => method.payment_method_id === enrolledMethodId);
+  const methodLabel = (method: AutopayOverview['methods'][number]) => method.type === 'bank_account'
+    ? `${method.bank_name ?? t('clientAutopay.bankAccount', { defaultValue: 'US bank account' })} •••• ${method.last4}`
+    : `${method.brand ?? cardLabel} •••• ${method.last4}`;
   const authorizationSource = overview.enrollment?.authorization_source ?? '';
   const cardAuthorization = <>
-    <CustomSelect id={`msp-autopay-card-${billingProfileId}`} value={methodId} onValueChange={setMethodId} options={overview.chargeableMethods.map((method) => ({ value: method.payment_method_id, label: `${method.brand ?? cardLabel} •••• ${method.last4} (${method.exp_month}/${method.exp_year}) · ${cardStatuses[method.status] ?? method.status}` }))} />
+    <CustomSelect id={`msp-autopay-card-${billingProfileId}`} value={methodId} onValueChange={setMethodId} options={overview.chargeableMethods.map((method) => ({ value: method.payment_method_id, label: `${methodLabel(method)}${method.type === 'bank_account' ? '' : ` (${method.exp_month}/${method.exp_year})`} · ${cardStatuses[method.status] ?? method.status}` }))} />
     <p className="text-sm text-muted-foreground">{overview.consentText}</p>
     <Checkbox id={`msp-autopay-attestation-${billingProfileId}`} checked={attested} onChange={(event) => setAttested((event.target as HTMLInputElement).checked)} label={t('clientAutopay.attestation', { defaultValue: 'Client has authorized recurring charges' })} />
   </>;
@@ -133,11 +138,11 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
     <CardHeader className="pb-2"><CardTitle className="text-base">{t('clientAutopay.title', { profile: profileName, defaultValue: 'Auto-pay · {{profile}}' })}</CardTitle></CardHeader>
     <CardContent className="space-y-3">
       {enrolled ? <>
-        <p className="text-sm">{t('clientAutopay.active', { defaultValue: 'Enabled' })}: {overview.methods.find((method) => method.payment_method_id === overview.enrollment?.payment_method_id)?.brand ?? cardLabel} •••• {overview.methods.find((method) => method.payment_method_id === overview.enrollment?.payment_method_id)?.last4}</p>
+        <p className="text-sm">{t('clientAutopay.active', { defaultValue: 'Enabled' })}: {enrolledMethod ? methodLabel(enrolledMethod) : cardLabel}</p>
         <p className="text-xs text-muted-foreground">{t('clientAutopay.authorization', { source: authorizationSources[authorizationSource] ?? authorizationSource, user: (overview.enrollment as typeof overview.enrollment & { authorized_by_display_name?: string } | null)?.authorized_by_display_name ?? t('clientAutopay.unknownUser', { defaultValue: 'Unknown user' }), date: formatDate(overview.enrollment!.authorized_at, { dateStyle: 'medium', timeStyle: 'short' }), defaultValue: 'Authorized by {{user}} on {{date}} ({{source}})' })}</p>
         {canChangeCard && <>
           {cardAuthorization}
-          <Button id={`msp-change-autopay-card-${billingProfileId}`} disabled={busy || !selectedMethod || methodId === enrolledMethodId || !attested} onClick={() => void changeEnrollment(true)}>{t('clientAutopay.changeCard', { defaultValue: 'Use this card for auto-pay' })}</Button>
+          <Button id={`msp-change-autopay-card-${billingProfileId}`} disabled={busy || !selectedMethod || methodId === enrolledMethodId || !attested} onClick={() => void changeEnrollment(true)}>{selectedMethod?.type === 'bank_account' ? t('clientAutopay.changeBankAccount', { defaultValue: 'Use this bank account for auto-pay' }) : t('clientAutopay.changeCard', { defaultValue: 'Use this card for auto-pay' })}</Button>
         </>}
         <Button id={`msp-disable-autopay-${billingProfileId}`} variant="outline" disabled={busy} onClick={() => void changeEnrollment(false)}>{t('clientAutopay.disable', { defaultValue: 'Disable auto-pay' })}</Button>
       </> : <>

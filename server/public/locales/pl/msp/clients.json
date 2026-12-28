@@ -2341,6 +2341,8 @@
     "loadError": "Nie udało się wczytać domyślnej usługi dla wpisów czasu"
   },
   "clientAutopay": {
+    "bankAccount": "Rachunek bankowy w USA",
+    "changeBankAccount": "Użyj tego rachunku do płatności automatycznych",
     "setupLinkTitle": "Link do konfiguracji karty",
     "setupLinkFallback": "Skopiuj ten link, aby udostępnić go klientowi.",
     "unknownUser": "Nieznany użytkownik",
@@ -2363,6 +2365,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Zwrócone polecenie zapłaty",
       "scheduled": "Zaplanowana",
       "processing": "W toku",
       "succeeded": "Udana",

@@ -1436,6 +1436,8 @@
     "loadErrorDescription": "Die notas kon nie gelaai word nie. Probeer weer."
   },
   "clientAutopay": {
+    "bankAccount": "Amerikaanse bankrekening",
+    "changeBankAccount": "Gebruik hierdie bankrekening vir outomatiese betalings",
     "setupLinkTitle": "Skakel vir kaartopstelling",
     "setupLinkFallback": "Kopieer hierdie skakel om dit met u kliënt te deel.",
     "unknownUser": "Onbekende gebruiker",
@@ -1458,6 +1460,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Bankdebiet teruggestuur",
       "scheduled": "Geskeduleer",
       "processing": "Verwerk tans",
       "succeeded": "Geslaag",

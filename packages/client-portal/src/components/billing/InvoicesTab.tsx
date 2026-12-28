@@ -271,6 +271,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   // Check if invoice can be paid online (finalized, not a credit note, not
   // fully covered, and not issued for payment by check or bank transfer)
   const canPayInvoice = (invoice: InvoiceViewModel): boolean => {
+    if (autopayContexts[invoice.invoice_id]?.status === 'bank_processing') return false;
     // Voided invoices (stored as 'cancelled') are never payable
     if (isVoidedInvoice(invoice)) return false;
     // Must be finalized
@@ -295,7 +296,9 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
               {value}
               {!isVoidedInvoice(record) && autopayContexts[record.invoice_id] && (
                 <span className="block text-xs text-muted-foreground">
-                  {tPortal('invoice.autopayWillCharge', {
+                  {autopayContexts[record.invoice_id].status === 'bank_processing'
+                    ? tPortal('invoice.bankPaymentPending', { defaultValue: 'Bank payment processing' })
+                    : tPortal('invoice.autopayWillCharge', {
                     date: formatDate(autopayContexts[record.invoice_id].scheduledFor),
                     brand:
                       autopayContexts[record.invoice_id].brand ??

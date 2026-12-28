@@ -2279,6 +2279,8 @@
     "loadError": "Impossible de charger le service par défaut pour les saisies de temps"
   },
   "clientAutopay": {
+    "bankAccount": "Compte bancaire américain",
+    "changeBankAccount": "Utiliser ce compte bancaire pour le paiement automatique",
     "setupLinkTitle": "Lien de configuration de la carte",
     "setupLinkFallback": "Copiez ce lien pour le partager avec votre client.",
     "unknownUser": "Utilisateur inconnu",
@@ -2301,6 +2303,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Prélèvement bancaire retourné",
       "scheduled": "Planifiée",
       "processing": "En cours",
       "succeeded": "Réussie",

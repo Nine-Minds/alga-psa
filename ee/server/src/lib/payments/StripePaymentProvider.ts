@@ -19,6 +19,7 @@ import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { resolvePaymentBillingProfileId } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { offSessionEvidence, toCustomerSnapshot } from './stripeImportSnapshot';
+import { evaluateStripeAch, stripeObjectId, supportsStripeAchCurrency } from './stripeAchEligibility';
 import type { StripeCustomerSnapshot } from './stripeImportClassifier';
 import { buildAutopayPaymentIntentRequest, mapStripeAutopayError } from './stripeAutopayParams';
 import {
@@ -203,11 +204,14 @@ export class StripePaymentProvider implements PaymentProvider {
     };
   }
 
-  async createPaymentMethodSetupSession(request: CreatePaymentMethodSetupSessionRequest): Promise<{ externalSessionId: string; url: string }> {
+  async createPaymentMethodSetupSession(request: CreatePaymentMethodSetupSessionRequest & { bankAccount?: boolean }): Promise<{ externalSessionId: string; url: string }> {
     const stripe = await this.getStripe();
     const metadata = { tenant_id: this.tenantId, client_id: request.clientId, billing_profile_id: request.billingProfileId, purpose: 'autopay_setup' };
+    if (request.bankAccount && !supportsStripeAchCurrency(request.currency)) throw new Error('US bank accounts require USD billing');
     const session = await stripe.checkout.sessions.create({
-      mode: 'setup', customer: request.customerId, currency: request.currency.toLowerCase(), payment_method_types: ['card'],
+      mode: 'setup', customer: request.customerId, currency: request.currency.toLowerCase(),
+      payment_method_types: request.bankAccount ? ['us_bank_account'] : ['card'],
+      ...(request.bankAccount ? { payment_method_options: { us_bank_account: { verification_method: 'automatic' as const } } } : {}),
       setup_intent_data: { metadata }, metadata, success_url: request.successUrl, cancel_url: request.cancelUrl,
     });
     if (!session.url) throw new Error('Stripe setup session did not return a URL');
@@ -220,6 +224,49 @@ export class StripePaymentProvider implements PaymentProvider {
     if (pm.type !== 'card' || !pm.card || typeof pm.customer !== 'string') throw new Error('Saved payment method is not an attached card');
     return { externalPaymentMethodId: pm.id, externalCustomerId: pm.customer, brand: pm.card.brand, last4: pm.card.last4,
       expMonth: pm.card.exp_month, expYear: pm.card.exp_year, fingerprint: pm.card.fingerprint ?? null };
+  }
+
+  async readBankSetup(customerId: string, externalId: string, setup: Stripe.SetupIntent) {
+    const stripe = await this.getStripe();
+    const method = await stripe.paymentMethods.retrieve(externalId);
+    const bank = method.us_bank_account;
+    if (method.type !== 'us_bank_account' || !bank?.last4) throw new Error('Stripe setup has no US bank account');
+    if (method.customer && stripeObjectId(method.customer) !== customerId) throw new Error('Stripe bank account belongs to a different customer');
+    const evidence = await this.evaluateBankAccount(customerId, method, [setup]);
+    return { evidence, attached: stripeObjectId(method.customer) === customerId, bankName: bank.bank_name,
+      last4: bank.last4, accountType: bank.account_type, fingerprint: bank.fingerprint };
+  }
+
+  private async evaluateBankAccount(customerId: string, method: Stripe.PaymentMethod, setups: Stripe.SetupIntent[]) {
+    const stripe = await this.getStripe();
+    return evaluateStripeAch(customerId, method, setups, async (id) => {
+      try {
+        return await stripe.mandates.retrieve(id);
+      } catch (error) {
+        if ((error as Stripe.errors.StripeError).code === 'resource_missing') return null;
+        throw error;
+      }
+    });
+  }
+
+  async hasUsableBankMandate(customerId: string, methodId: string, setupId: string, mandateId: string): Promise<boolean> {
+    try {
+      const setup = await this.getSetupIntent(setupId);
+      const method = await (await this.getStripe()).paymentMethods.retrieve(methodId);
+      const evidence = await this.evaluateBankAccount(customerId, method, [setup]);
+      return evidence.authorization?.mandateId === mandateId;
+    } catch (error) {
+      if ((error as Stripe.errors.StripeError).code === 'resource_missing') return false;
+      throw error;
+    }
+  }
+
+  async getAutopayIntent(id: string): Promise<Stripe.PaymentIntent> {
+    return (await this.getStripe()).paymentIntents.retrieve(id);
+  }
+
+  async getAutopayCharge(id: string): Promise<Stripe.Charge> {
+    return (await this.getStripe()).charges.retrieve(id);
   }
 
   async getSetupIntentFromCheckout(sessionId: string): Promise<Stripe.SetupIntent> {
@@ -294,10 +341,10 @@ export class StripePaymentProvider implements PaymentProvider {
     }
   }
 
-  async chargeSavedPaymentMethod(request: ChargeSavedPaymentMethodRequest): Promise<SavedPaymentMethodChargeResult> {
+  async chargeSavedPaymentMethod(request: ChargeSavedPaymentMethodRequest & { achMandateId?: string }): Promise<SavedPaymentMethodChargeResult> {
+    const charge = buildAutopayPaymentIntentRequest(this.tenantId, request);
     const stripe = await this.getStripe();
     try {
-      const charge = buildAutopayPaymentIntentRequest(this.tenantId, request);
       const intent = await stripe.paymentIntents.create(charge.params, charge.options);
       return { status: intent.status === 'succeeded' ? 'succeeded' : intent.status === 'processing' ? 'processing' : intent.status === 'requires_action' ? 'requires_action' : 'failed',
         paymentIntentId: intent.id, failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code,
@@ -601,6 +648,8 @@ export class StripePaymentProvider implements PaymentProvider {
         break;
       }
 
+      case 'payment_intent.processing':
+      case 'payment_intent.canceled':
       case 'payment_intent.succeeded': {
         const paymentIntent = event.data.object as Stripe.PaymentIntent;
         invoiceId = paymentIntent.metadata?.invoice_id;
@@ -610,7 +659,7 @@ export class StripePaymentProvider implements PaymentProvider {
         currency = paymentIntent.currency?.toUpperCase();
         customerId = paymentIntent.customer as string;
         paymentIntentId = paymentIntent.id;
-        status = 'succeeded';
+        status = this.mapPaymentIntentStatus(paymentIntent.status);
         break;
       }
 
@@ -649,6 +698,8 @@ export class StripePaymentProvider implements PaymentProvider {
       }
 
       case 'setup_intent.succeeded':
+      case 'setup_intent.requires_action':
+      case 'setup_intent.canceled':
       case 'setup_intent.setup_failed': {
         const setup = event.data.object as Stripe.SetupIntent;
         billingProfileId = setup.metadata?.billing_profile_id;

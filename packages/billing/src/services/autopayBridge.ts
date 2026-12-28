@@ -24,10 +24,10 @@ async function loadEnterpriseAutopay(): Promise<{ AutopayService?: any; SavedPay
 
 export type InvoiceAutopayContext = { scheduledFor: string; brand: string | null; last4: string; status: string };
 
-export async function startSavedPaymentMethodSetup(tenantId: string, clientId: string, billingProfileId: string, returnTo?: string, publicConfirmation = false): Promise<{ url: string } | null> {
+export async function startSavedPaymentMethodSetup(tenantId: string, clientId: string, billingProfileId: string, returnTo?: string, publicConfirmation = false, bankAccount = false): Promise<{ url: string } | null> {
   const ee = await loadEnterpriseAutopay();
   if (!ee?.SavedPaymentMethodService) return null;
-  return (await ee.SavedPaymentMethodService.create(tenantId)).startSetup(clientId, billingProfileId, returnTo, publicConfirmation);
+  return (await ee.SavedPaymentMethodService.create(tenantId)).startSetup(clientId, billingProfileId, returnTo, publicConfirmation, bankAccount);
 }
 
 export async function inspectSavedPaymentMethodSetup(tenantId: string, sessionId: string): Promise<{ clientId: string; billingProfileId: string; tenantId: string; status: string; paymentMethodId: string | null } | null> {
@@ -42,7 +42,7 @@ export async function resolvePublicSavedPaymentMethodSetupTenant(token: string):
   return ee.SavedPaymentMethodService.resolvePublicSetupTenantContext(token);
 }
 
-export async function completeSavedPaymentMethodSetup(tenantId: string, sessionId: string): Promise<{ paymentMethodId: string } | null> {
+export async function completeSavedPaymentMethodSetup(tenantId: string, sessionId: string): Promise<{ paymentMethodId: string | null; verification?: string } | null> {
   const ee = await loadEnterpriseAutopay();
   if (!ee?.SavedPaymentMethodService) return null;
   return (await ee.SavedPaymentMethodService.create(tenantId)).completeSetup(sessionId);
@@ -116,4 +116,9 @@ export async function chargeInvoiceWithAutopayNow(tenantId: string, invoiceId: s
   if (!ee?.AutopayService) return false;
   await ee.AutopayService.chargeInvoiceNow(tenantId, invoiceId);
   return true;
+}
+
+export async function assertSavedPaymentMethodDefaultEligible(tenantId: string, paymentMethodId: string): Promise<void> {
+  const ee = await loadEnterpriseAutopay();
+  if (ee?.AutopayService) await (await ee.AutopayService.create(tenantId)).assertDefaultEligible(paymentMethodId);
 }

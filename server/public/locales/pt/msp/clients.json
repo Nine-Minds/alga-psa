@@ -2279,6 +2279,8 @@
     "loadError": "Falha ao carregar o serviço padrão para registros de tempo"
   },
   "clientAutopay": {
+    "bankAccount": "Conta bancária dos EUA",
+    "changeBankAccount": "Usar esta conta bancária para pagamentos automáticos",
     "setupLinkTitle": "Link de configuração do cartão",
     "setupLinkFallback": "Copie este link para compartilhá-lo com o seu cliente.",
     "unknownUser": "Usuário desconhecido",
@@ -2301,6 +2303,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Débito bancário devolvido",
       "scheduled": "Agendada",
       "processing": "Em processamento",
       "succeeded": "Bem-sucedida",

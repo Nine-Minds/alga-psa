@@ -1427,6 +1427,8 @@
     "loadErrorDescription": "Det gick inte att läsa in anteckningarna. Försök igen."
   },
   "clientAutopay": {
+    "bankAccount": "Amerikanskt bankkonto",
+    "changeBankAccount": "Använd det här bankkontot för automatiska betalningar",
     "setupLinkTitle": "Länk för kortregistrering",
     "setupLinkFallback": "Kopiera länken för att dela den med kunden.",
     "unknownUser": "Okänd användare",
@@ -1449,6 +1451,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Bankdebitering returnerad",
       "scheduled": "Schemalagt",
       "processing": "Behandlas",
       "succeeded": "Lyckades",

@@ -5,7 +5,7 @@ export interface InvoiceAutopayAttempt { attemptId: string; scheduledFor: string
 export type AutopayOutcome =
   | { status: 'succeeded' | 'requires_action' }
   | { status: 'cancelled'; reason: 'invoice_settled' | 'no_balance' | 'no_chargeable_method' | 'not_direct_owner' }
-  | { status: 'processing'; processingStartedAt?: string }
+  | { status: 'processing'; processingStartedAt?: string; durablePending?: boolean }
   | { status: 'failed'; retryAt: string | null; hard: boolean };
 export type EnrollmentEvaluation = { status: 'enabled'; paymentMethodId: string } | { status: 'disabled' | 'none' | 'unchanged' | 'changed'; paymentMethodId?: string };
 
@@ -115,6 +115,7 @@ export async function invoiceAutopayWorkflow(input: InvoiceAutopayInput): Promis
       }
       if (outcome.status === 'processing') {
         const marked = await activities.reconcileAutopayAttempt({ ...input, attemptId: attempt.attemptId, noIntentFound: true });
+        if (marked.status === 'processing' && marked.durablePending) return;
         outcome = marked.status === 'unresolved' ? { status: 'failed', retryAt: null, hard: false } : marked;
       }
     }

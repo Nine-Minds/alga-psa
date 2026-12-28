@@ -1436,6 +1436,8 @@
     "loadErrorDescription": "Kan notities niet laden. Probeer het opnieuw."
   },
   "clientAutopay": {
+    "bankAccount": "Amerikaanse bankrekening",
+    "changeBankAccount": "Deze bankrekening gebruiken voor automatische betalingen",
     "setupLinkTitle": "Link voor kaartinstelling",
     "setupLinkFallback": "Kopieer deze link om met uw klant te delen.",
     "unknownUser": "Onbekende gebruiker",
@@ -1458,6 +1460,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Bankincasso teruggeboekt",
       "scheduled": "Gepland",
       "processing": "In verwerking",
       "succeeded": "Geslaagd",

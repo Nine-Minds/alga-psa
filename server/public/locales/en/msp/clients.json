@@ -1436,6 +1436,8 @@
     "loadErrorDescription": "Could not load notes. Please try again."
   },
   "clientAutopay": {
+    "bankAccount": "US bank account",
+    "changeBankAccount": "Use this bank account for auto-pay",
     "setupLinkTitle": "Card setup link",
     "setupLinkFallback": "Copy this link to share it with your client.",
     "unknownUser": "Unknown user",
@@ -1458,6 +1460,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Bank debit returned",
       "scheduled": "Scheduled",
       "processing": "Processing",
       "succeeded": "Succeeded",

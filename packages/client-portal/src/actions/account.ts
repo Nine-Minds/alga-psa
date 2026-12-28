@@ -18,7 +18,7 @@ import {
 import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { getPermittedBillingProfileIds } from './client-portal-actions/clientBillingProfileAccess';
-import { completeSavedPaymentMethodSetup, disableBillingProfileAutopay, enrollBillingProfileAutopay, getAutopayProfileOverview, getInvoiceAutopayContextsForTenant, inspectSavedPaymentMethodSetup, removeSavedPaymentMethod as removeSavedMethod, startSavedPaymentMethodSetup } from '@alga-psa/billing/services/autopayBridge';
+import { assertSavedPaymentMethodDefaultEligible, completeSavedPaymentMethodSetup, disableBillingProfileAutopay, enrollBillingProfileAutopay, getAutopayProfileOverview, getInvoiceAutopayContextsForTenant, inspectSavedPaymentMethodSetup, removeSavedPaymentMethod as removeSavedMethod, startSavedPaymentMethodSetup } from '@alga-psa/billing/services/autopayBridge';
 import { headers } from 'next/headers';
 
 export type ClientPortalAccountActionError = ActionMessageError;
@@ -424,7 +424,7 @@ export const removePaymentMethod = withAuth(async (user, { tenant }, id: string)
   return { success: true };
 });
 
-export const startClientPortalCardSetup = withAuth(async (user, { tenant }, billingProfileId: string): Promise<{ url: string } | ClientPortalAccountActionError> => {
+export const startClientPortalCardSetup = withAuth(async (user, { tenant }, billingProfileId: string, bankAccount: boolean = false): Promise<{ url: string } | ClientPortalAccountActionError> => {
   const { knex } = await createTenantKnex();
   const clientId = await getClientIdFromUser(knex, user, tenant);
   if (!clientId) return noClientForUserError();
@@ -432,12 +432,12 @@ export const startClientPortalCardSetup = withAuth(async (user, { tenant }, bill
   if (permitted && !permitted.has(billingProfileId)) throw new Error('You do not have access to that billing profile.');
   const profile = await tenantDb(knex, tenant).table('client_billing_profiles').where({ billing_profile_id: billingProfileId, client_id: clientId, is_active: true }).first();
   if (!profile) throw new Error('Billing profile is unavailable.');
-  const setup = await startSavedPaymentMethodSetup(tenant, clientId, billingProfileId, '/client-portal/billing');
+  const setup = await startSavedPaymentMethodSetup(tenant, clientId, billingProfileId, '/client-portal/billing', false, bankAccount);
   if (!setup?.url) throw new Error('Hosted card setup is unavailable.');
   return { url: setup.url };
 });
 
-export const completeClientPortalCardSetup = withAuth(async (user, { tenant }, sessionId: string): Promise<{ success: boolean } | ClientPortalAccountActionError> => {
+export const completeClientPortalCardSetup = withAuth(async (user, { tenant }, sessionId: string): Promise<{ success: boolean; verification?: string } | ClientPortalAccountActionError> => {
   const { knex } = await createTenantKnex();
   const clientId = await getClientIdFromUser(knex, user, tenant);
   if (!clientId) return noClientForUserError();
@@ -446,8 +446,8 @@ export const completeClientPortalCardSetup = withAuth(async (user, { tenant }, s
   const permitted = await getPermittedBillingProfileIds(knex, tenant, user, clientId);
   if (permitted && !permitted.has(String(setup.billingProfileId))) throw new Error('You do not have access to that billing profile.');
   const completed = await completeSavedPaymentMethodSetup(tenant, sessionId);
-  if (!completed) throw new Error('Hosted card setup is unavailable.');
-  return { success: true };
+  if (!completed) throw new Error('Hosted payment method setup is unavailable.');
+  return { success: !!completed.paymentMethodId, verification: completed.verification };
 });
 
 export const getClientPortalAutopayProfile = withAuth(async (user, { tenant }, billingProfileId: string) => {
@@ -505,7 +505,7 @@ export const setDefaultPaymentMethod = withAuth(async (user, { tenant }, id: str
         client_id: clientId,
         is_deleted: false
       })
-      .first('billing_profile_id');
+      .first('billing_profile_id', 'type', 'provider_type');
     if (!method) {
       throw new Error('Payment method not found.');
     }
@@ -515,17 +515,23 @@ export const setDefaultPaymentMethod = withAuth(async (user, { tenant }, id: str
       throw new Error('You do not have access to that billing profile.');
     }
 
-    // Default is one per profile, so only this profile's cards are cleared.
+    const stripeBank = method.type === 'bank_account' && method.provider_type === 'stripe';
+    await tenantDb(trx, tenant).table('client_billing_profiles')
+      .where({ billing_profile_id: method.billing_profile_id, client_id: clientId }).forUpdate().first('billing_profile_id');
+    if (stripeBank) await assertSavedPaymentMethodDefaultEligible(tenant, id);
+    // Default is one per profile.
     await clearDefaultPaymentMethod(trx, tenant, clientId, method.billing_profile_id);
 
     // Set the new default
-    return await tenantDb(trx, tenant).table('payment_methods')
+    const updated = await tenantDb(trx, tenant).table('payment_methods')
       .where({
         payment_method_id: id,
         client_id: clientId,
         is_deleted: false
       })
+      .modify(query => { if (stripeBank) query.where({ status: 'active' }); })
       .update({ is_default: true });
+    if (updated !== 1) throw new Error('Payment method changed. Choose a payment method again.');
   });
 
   return { success: true };
