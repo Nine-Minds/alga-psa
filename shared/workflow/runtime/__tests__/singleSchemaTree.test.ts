@@ -82,7 +82,7 @@ describe('single workflow event schema tree', () => {
     });
     expect(JSON.stringify([inbound, outbound, internal, ai])).not.toContain('PRIVATE-');
     expect(schema.safeParse(Object.assign({}, inbound, { subject: fields.subject })).success).toBe(false);
-    expect(schema.safeParse({ ...ai, body: fields.body }).success).toBe(false);
+    expect(schema.safeParse(Object.assign({}, ai, { body: fields.body })).success).toBe(false);
 
     const vendorReply = 'payload.kind = "email" and payload.direction = "inbound"';
     const sharedIt = 'payload.audience = "shared_it"';
