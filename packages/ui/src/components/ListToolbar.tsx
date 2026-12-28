@@ -83,14 +83,14 @@ const LIST_BASE: ListFilterDensity = {
   filterControlClass: FILTER_CONTROL_BASE,
 };
 
-/** Debounces a fast-changing value; the native dashboard search uses 500 ms. */
+/** Debounces a fast-changing value; the native dashboard search uses 500 ms. With 0 the value passes straight through. */
 export function useDebouncedValue<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = React.useState<T>(value);
   React.useEffect(() => {
     const handle = setTimeout(() => setDebounced(value), delay);
     return () => clearTimeout(handle);
   }, [value, delay]);
-  return debounced;
+  return delay > 0 ? debounced : value;
 }
 
 /**

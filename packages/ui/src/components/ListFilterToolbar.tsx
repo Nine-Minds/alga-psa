@@ -1,11 +1,13 @@
 'use client';
 
 import * as React from 'react';
+import { useClientPickerSearch } from '../context/ClientPickerSearchContext';
+import { useClientNames } from '../hooks/useClientNames';
 import type { ListToolbarController } from '../hooks/useListController';
 import { useFormatters, useTranslation } from '../lib/i18n/client';
 import { cn } from '../lib/utils';
 import { LIST_SEARCH_MIN_WIDTH, LIST_SEARCH_WIDTH, listFiltersFit } from './listFilterFit';
-import { ListFilterCell, ListFilterWidth } from './ListFilters';
+import { ListFilterCell, ListFilterWidth, type BoundListFilter } from './ListFilters';
 import {
   ListFilterChips,
   ListFilterPanel,
@@ -20,6 +22,7 @@ import {
  * The filter row of a list: search, filters, Reset and the view controls. It measures itself: while
  * every filter fits on the line all of them stand in it, otherwise all of them go behind the Filters
  * button, with a count on the button and a chip for each active one. The screen decides neither.
+ * A filter that only a link sets has no control and always gets its chip.
  */
 export function ListFilterToolbar({ controller, start, end, className }: {
   controller: ListToolbarController;
@@ -31,7 +34,10 @@ export function ListFilterToolbar({ controller, start, end, className }: {
 }) {
   const { t } = useTranslation('common');
   const { formatDate } = useFormatters();
-  const { id, search, filters } = controller;
+  const { searchClients } = useClientPickerSearch();
+  const { id, search } = controller;
+  const filters = controller.filters.filter(({ filter }) => !filter.linkOnly);
+  const hasSearch = Boolean(search);
   const [open, setOpen] = React.useState(false);
 
   // Null until the first measurement, which happens before the browser paints.
@@ -52,13 +58,13 @@ export function ListFilterToolbar({ controller, start, end, className }: {
     const searchGivesWay = before === true && rowWidth === widthBefore;
     const fits = rowWidth === 0 ? before ?? true : listFiltersFit({
       rowWidth,
-      searchWidth: searchGivesWay ? LIST_SEARCH_MIN_WIDTH : LIST_SEARCH_WIDTH,
+      searchWidth: !hasSearch ? 0 : searchGivesWay ? LIST_SEARCH_MIN_WIDTH : LIST_SEARCH_WIDTH,
       gap: parseFloat(getComputedStyle(row).columnGap) || 0,
       parts: [startRef, filtersRef, resetRef, endRef].map((part) => part.current?.offsetWidth ?? 0),
     });
     placed.current = { inRow: fits, rowWidth };
     setInRow(fits);
-  }, []);
+  }, [hasSearch]);
 
   React.useLayoutEffect(() => {
     measure();
@@ -72,22 +78,30 @@ export function ListFilterToolbar({ controller, start, end, className }: {
 
   const behindButton = inRow === false && filters.length > 0;
   const active = behindButton ? filters.filter((filter) => filter.active) : [];
+  const chips = [...active, ...controller.filters.filter(({ filter, active: isActive }) => filter.linkOnly && isActive)];
+  const { clients } = useClientNames(chips.flatMap(({ filter, value }) => filter.clientIds?.(value) ?? []), searchClients);
+  const chipLabel = ({ filter, value }: BoundListFilter) => {
+    const text = { formatDate, clientName: (clientId: string) => clients[clientId]?.client_name ?? '' };
+    return filter.chipText?.(value, text) ?? `${filter.name}: ${filter.valueText(value, text)}`;
+  };
   const cells = filters.map((filter) => <ListFilterCell key={filter.filter.key} {...filter} />);
 
   return (
     <div className={cn('space-y-head', className)}>
       <ListToolbarRow ref={rowRef} className={cn('relative', !behindButton && 'flex-nowrap', inRow === null && 'overflow-hidden')}>
         <div ref={startRef} className="shrink-0 empty:hidden">{start}</div>
-        <ListToolbarSearchInput
-          id={`${id}-search`}
-          className="w-full text-ellipsis text-sm"
-          containerClassName={cn('flex-1 max-w-[460px]', behindButton ? 'min-w-[260px]' : 'min-w-[180px]')}
-          placeholder={search.placeholder}
-          aria-label={search.placeholder}
-          value={search.draft}
-          onChange={(event) => search.setDraft(event.target.value)}
-          onKeyDown={(event) => { if (event.key === 'Enter') search.flush(); }}
-        />
+        {search && (
+          <ListToolbarSearchInput
+            id={`${id}-search`}
+            className="w-full text-ellipsis text-sm"
+            containerClassName={cn('flex-1 max-w-[460px]', behindButton ? 'min-w-[260px]' : 'min-w-[180px]')}
+            placeholder={search.placeholder}
+            aria-label={search.placeholder}
+            value={search.draft}
+            onChange={(event) => search.setDraft(event.target.value)}
+            onKeyDown={(event) => { if (event.key === 'Enter') search.flush(); }}
+          />
+        )}
         {behindButton ? (
           <ListToolbarFiltersToggle
             id={`${id}-filters-toggle`}
@@ -118,13 +132,13 @@ export function ListFilterToolbar({ controller, start, end, className }: {
       </ListToolbarRow>
 
       <ListFilterChips
-        chips={active.map(({ filter, id: filterId, value, clear }) => {
-          const label = `${filter.name}: ${filter.valueText(value, { formatDate })}`;
+        chips={chips.map((chip) => {
+          const label = chipLabel(chip);
           return {
-            key: filter.key,
+            key: chip.filter.key,
             label,
-            onRemove: clear,
-            removeId: `${filterId}-remove`,
+            onRemove: chip.clear,
+            removeId: `${chip.id}-remove`,
             removeLabel: t('listToolbar.removeFilter', { label, defaultValue: 'Remove filter: {{label}}' }),
           };
         })}

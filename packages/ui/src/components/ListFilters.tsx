@@ -1,13 +1,20 @@
 'use client';
 
 import * as React from 'react';
+import { Check, ChevronDown } from 'lucide-react';
 import type { ITag } from '@alga-psa/types';
-import { choiceParam, dateParam, sameListValue, textListParam, textParam, type ListParam } from '../lib/listAddress';
+import { choiceParam, dateParam, flagParam, sameListValue, textListParam, textParam, type ListParam } from '../lib/listAddress';
 import { dateFromString, dateToString } from '../lib/dateInput';
+import { cn } from '../lib/utils';
+import { Button } from './Button';
+import { ClientPicker } from './ClientPicker';
 import CustomSelect from './CustomSelect';
 import { DatePicker } from './DatePicker';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './DropdownMenu';
 import { Input } from './Input';
+import { Label } from './Label';
 import { useDebouncedSearchField } from './ListToolbar';
+import { Switch } from './Switch';
 import { TagFilter } from './tags/TagFilter';
 
 /**
@@ -15,7 +22,7 @@ import { TagFilter } from './tags/TagFilter';
  * `useListController`; the toolbar, the count, the chips and the page address follow from that.
  *
  * The name of a filter stands inside its control, as the placeholder, and gives way to the chosen
- * value. There is no other form: do not put a label above a filter. The rules are in
+ * value. Only a switch has its name beside it. Do not put a label above a filter. The rules are in
  * docs/ui/design_guidelines.md ("List filters").
  */
 
@@ -31,6 +38,8 @@ export interface ListFilterControlProps<V> {
 
 export interface ListFilterText {
   formatDate: (value: Date, options?: Intl.DateTimeFormatOptions) => string;
+  /** Empty until the name is loaded. The filter names the clients it needs in `clientIds`. */
+  clientName: (clientId: string) => string;
 }
 
 export interface ListFilter<K extends string = string, V = any> extends ListParam<V> {
@@ -39,11 +48,19 @@ export interface ListFilter<K extends string = string, V = any> extends ListPara
   defaultValue: V;
   /** The chosen value in words, for the chip. */
   valueText: (value: V, text: ListFilterText) => string;
+  /** The whole text of the chip, where "name: value" would say it badly. */
+  chipText?: (value: V, text: ListFilterText) => string;
+  /** The clients whose names `valueText` asks for. */
+  clientIds?: (value: V) => string[];
+  /** Only a link sets this filter. It has no control, so its chip shows whenever it is active. */
+  linkOnly?: boolean;
   /**
    * What the control can show. It is as wide as the widest of these, up to a limit, so choosing a
    * value moves no other control and never sends the filters behind the button.
    */
   texts: readonly string[];
+  /** The control shows its text whole, whatever the limit. For a switch: nothing else repeats its name. */
+  wholeText?: boolean;
   render: (control: ListFilterControlProps<V>) => React.ReactNode;
 }
 
@@ -71,26 +88,29 @@ export function isListFilterActive<V>(filter: ListFilter<string, V>, value: V): 
 /**
  * One value from a few. Say how the list starts: `all` is the option that filters nothing, and the
  * control shows the filter's name while it is chosen; with `defaultValue` the list starts filtered,
- * and the control always shows a value.
+ * and the control always shows a value. With `optionsLoadLater` the list opens before its options
+ * are known, so a value from the address is taken as it is and shows once its option arrives.
  */
-export function selectFilter<const K extends string, const V extends string>({ key, name, options, ...start }: {
+export function selectFilter<const K extends string, const V extends string>({ key, name, options, optionsLoadLater, ...start }: {
   key: K;
   name: string;
   options: ReadonlyArray<{ value: V; label: string }>;
+  optionsLoadLater?: boolean;
 } & ({ all: NoInfer<V>; defaultValue?: never } | { defaultValue: NoInfer<V>; all?: never })): ListFilter<K, V> {
   const unset = start.all;
+  const chosen = (value: V) => options.find((option) => option.value === value);
   return {
-    ...choiceParam(options.map((option) => option.value)),
+    ...(optionsLoadLater ? textParam as unknown as ListParam<V> : choiceParam(options.map((option) => option.value))),
     key,
     name,
     defaultValue: (unset ?? start.defaultValue) as V,
-    valueText: (value) => options.find((option) => option.value === value)?.label ?? value,
+    valueText: (value) => chosen(value)?.label ?? (optionsLoadLater ? '…' : value),
     texts: [name, ...options.filter((option) => option.value !== unset).map((option) => option.label)],
     render: ({ id, value, onChange }) => (
       <CustomSelect
         id={id}
         options={[...options]}
-        value={value === unset ? null : value}
+        value={value === unset || !chosen(value) ? null : value}
         onValueChange={(next) => onChange(next as V)}
         placeholder={name}
         showPlaceholderInDropdown={false}
@@ -194,12 +214,122 @@ export function tagsFilter<const K extends string>({ key, name, tags, onOpen }: 
   };
 }
 
+/** Several values from a few. With some chosen the control shows its name and their number. */
+export function multiSelectFilter<const K extends string>({ key, name, options }: {
+  key: K;
+  name: string;
+  options: ReadonlyArray<{ value: string; label: string }>;
+}): ListFilter<K, string[]> {
+  return {
+    ...textListParam,
+    key,
+    name,
+    defaultValue: [],
+    valueText: (value) => value.map((chosen) => options.find((option) => option.value === chosen)?.label ?? chosen).join(', '),
+    texts: [`${name} (00)`],
+    render: ({ id, value, onChange }) => (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button id={id} variant="outline" className="w-full justify-between gap-2 px-3">
+            <span className="min-w-0 truncate">{value.length > 0 ? `${name} (${value.length})` : name}</span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-[rgb(var(--color-text-500))]" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
+          {options.map((option) => {
+            const checked = value.includes(option.value);
+            return (
+              <DropdownMenuItem
+                key={option.value}
+                id={`${id}-${option.value}`}
+                role="menuitemcheckbox"
+                aria-checked={checked}
+                className="justify-between gap-4"
+                // The menu stays open, so that several can be chosen in one go.
+                onSelect={(event) => {
+                  event.preventDefault();
+                  onChange(checked ? value.filter((other) => other !== option.value) : [...value, option.value]);
+                }}
+              >
+                {option.label}
+                <Check className={cn('h-4 w-4 shrink-0', !checked && 'invisible')} />
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ),
+  };
+}
+
+/** On or off, as a switch. The one filter whose name stands beside its control. */
+export function toggleFilter<const K extends string>({ key, name }: { key: K; name: string }): ListFilter<K, boolean> {
+  return {
+    ...flagParam,
+    key,
+    name,
+    defaultValue: false,
+    valueText: () => name,
+    chipText: () => name,
+    texts: [name],
+    wholeText: true,
+    render: ({ id, value, onChange }) => (
+      // A filter row gives each button in it the height of a field. The track of a switch keeps its own.
+      <div className="flex h-control items-center gap-2 [--ui-list-control-height:25px]">
+        <Switch id={id} checked={value} onCheckedChange={onChange} className="shrink-0" />
+        <Label htmlFor={id} className="cursor-pointer whitespace-nowrap text-[13px]">{name}</Label>
+      </div>
+    ),
+  };
+}
+
+/** One client. The screen stands inside a `ClientPickerSearchProvider`, as every screen of the MSP app does. */
+export function clientFilter<const K extends string>({ key, name }: { key: K; name: string }): ListFilter<K, string> {
+  return {
+    ...textParam,
+    key,
+    name,
+    defaultValue: '',
+    valueText: (value, { clientName }) => clientName(value) || '…',
+    clientIds: (value) => (value ? [value] : []),
+    // The name of a client can have any length: room for a usual one.
+    texts: [name, '0000000000000000'],
+    render: ({ id, value, onChange }) => (
+      <ClientPicker
+        id={id}
+        selectedClientId={value || null}
+        onSelect={(clientId) => onChange(clientId ?? '')}
+        placeholder={name}
+      />
+    ),
+  };
+}
+
+/**
+ * A filter that only a link sets, such as "the emails of this ticket". Its chip is the one place
+ * that says so, and the way to take it off; `text` is what the chip says.
+ */
+export function linkFilter<const K extends string>({ key, text }: { key: K; text: string }): ListFilter<K, string> {
+  return {
+    ...textParam,
+    key,
+    name: text,
+    defaultValue: '',
+    valueText: () => text,
+    chipText: () => text,
+    linkOnly: true,
+    texts: [],
+    render: () => null,
+  };
+}
+
 /** Any other picker. It fills the width it is given and shows `name` while nothing is chosen. */
 export function customFilter<const K extends string, V>(filter: ListFilter<K, V>): ListFilter<K, V> {
   return filter;
 }
 
-const CELL = 'grid min-w-[7rem] max-w-[15rem] shrink-0 grid-cols-[minmax(0,auto)]';
+const cellClass = (filter: ListFilter) =>
+  cn('grid shrink-0 grid-cols-[minmax(0,auto)]', !filter.wholeText && 'min-w-[7rem] max-w-[15rem]');
 
 /**
  * Drawn by the stylesheet, so neither a screen reader nor a page search finds these texts. In the
@@ -219,7 +349,7 @@ function ListFilterTexts({ texts }: { texts: readonly string[] }) {
 /** One filter control. Only its texts set the width, so the control can change without moving a neighbour. */
 export function ListFilterCell({ filter, id, value, onChange, resetCount }: BoundListFilter) {
   return (
-    <div role="group" aria-label={filter.name} title={filter.name} data-list-filter={filter.key} className={CELL}>
+    <div role="group" aria-label={filter.name} title={filter.name} data-list-filter={filter.key} className={cellClass(filter)}>
       <div className="w-0 min-w-full">{filter.render({ id, name: filter.name, value, onChange, resetCount })}</div>
       <ListFilterTexts texts={filter.texts} />
     </div>
@@ -228,5 +358,5 @@ export function ListFilterCell({ filter, id, value, onChange, resetCount }: Boun
 
 /** As wide as the filter's cell, without the control: a toolbar measures filters that do not stand in its row. */
 export function ListFilterWidth({ filter }: { filter: ListFilter }) {
-  return <div className={CELL}><ListFilterTexts texts={filter.texts} /></div>;
+  return <div className={cellClass(filter)}><ListFilterTexts texts={filter.texts} /></div>;
 }

@@ -4,8 +4,22 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listFiltersFit } from './listFilterFit';
+import { ClientPickerSearchProvider } from '../context/ClientPickerSearchContext';
 import { ListFilterToolbar } from './ListFilterToolbar';
-import { dateFilter, isListFilterActive, ListFilterCell, selectFilter, tagsFilter, textFilter, type BoundListFilter, type ListFilter } from './ListFilters';
+import {
+  clientFilter,
+  dateFilter,
+  isListFilterActive,
+  linkFilter,
+  ListFilterCell,
+  multiSelectFilter,
+  selectFilter,
+  tagsFilter,
+  textFilter,
+  toggleFilter,
+  type BoundListFilter,
+  type ListFilter,
+} from './ListFilters';
 
 let rowWidth = 0;
 let startWidth = 0;
@@ -45,15 +59,15 @@ function bind(filter: ListFilter, value: unknown, clear = vi.fn()): BoundListFil
   return { filter, id: `list-filter-${filter.key}`, value, active: isListFilterActive(filter, value), onChange: vi.fn(), clear };
 }
 
-function renderToolbar(filters: BoundListFilter[], props: { search?: string; reset?: () => void } = {}) {
-  const search = props.search ?? '';
+function renderToolbar(filters: BoundListFilter[], props: { search?: string | null; reset?: () => void } = {}) {
+  const search = props.search === undefined ? '' : props.search;
   return render(
     <ListFilterToolbar
       controller={{
         id: 'list',
-        search: { placeholder: 'Search items', draft: search, setDraft: vi.fn(), flush: vi.fn() },
+        search: search === null ? undefined : { placeholder: 'Search items', draft: search, setDraft: vi.fn(), flush: vi.fn() },
         filters,
-        isFiltered: search !== '' || filters.some((filter) => filter.active),
+        isFiltered: Boolean(search) || filters.some((filter) => filter.active),
         reset: props.reset ?? vi.fn(),
       }}
       start={<span id="start">3 selected</span>}
@@ -130,6 +144,42 @@ describe('ListFilterToolbar', () => {
     unmount();
     renderToolbar([bind(status, 'all')]);
     expect(document.getElementById('list-reset')).toHaveClass('invisible');
+  });
+
+  it('gives the filters the room of a search field that is not there', () => {
+    rowWidth = 600;
+    renderToolbar([bind(status, 'all')], { search: null });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(cells()).toHaveLength(1);
+  });
+
+  it('shows a filter that only a link sets as a chip, also beside filters in the row', () => {
+    const ticket = linkFilter({ key: 'ticketId', text: 'Emails of one ticket' });
+    const clear = vi.fn();
+    rowWidth = 900;
+    const { unmount } = renderToolbar([bind(status, 'open'), bind(ticket, 't1', clear)]);
+    expect(cells()).toHaveLength(1);
+    expect(screen.queryByText('Status: Open')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Emails of one ticket' }));
+    expect(clear).toHaveBeenCalledTimes(1);
+    unmount();
+
+    rowWidth = 600;
+    renderToolbar([bind(status, 'open'), bind(ticket, 't1')]);
+    expect(toggle()).toHaveTextContent('Filters1');
+    expect(screen.getByText('Emails of one ticket')).toBeInTheDocument();
+  });
+
+  it('names a chosen client in its chip', async () => {
+    const searchClients = vi.fn(async () => ({ clients: [{ client_id: 'c1', client_name: 'Contoso' }], total: 1 }));
+    const client = bind(clientFilter({ key: 'client', name: 'Client' }), 'c1');
+    rowWidth = 300;
+    render(
+      <ClientPickerSearchProvider value={{ searchClients }}>
+        <ListFilterToolbar controller={{ id: 'list', filters: [client], isFiltered: true, reset: vi.fn() }} />
+      </ClientPickerSearchProvider>,
+    );
+    expect(await screen.findByText('Client: Contoso')).toBeInTheDocument();
   });
 
   it('has no Filters button on a list without filters', () => {
@@ -229,6 +279,35 @@ describe('filter controls', () => {
       fireEvent.click(toggle()!);
       expect(field()).toHaveValue('1002');
     });
+  });
+
+  it('turn on and off with a switch that stands beside its name', () => {
+    const archived = toggleFilter({ key: 'archived', name: 'Show archived' });
+    const filter = bind(archived, false);
+    rowWidth = 900;
+    const { unmount } = renderToolbar([filter]);
+    fireEvent.click(screen.getByRole('switch', { name: 'Show archived' }));
+    expect(filter.onChange).toHaveBeenCalledWith(true);
+    unmount();
+    rowWidth = 500;
+    renderToolbar([bind(archived, true)]);
+    expect(screen.getByRole('button', { name: 'Remove filter: Show archived' })).toBeInTheDocument();
+  });
+
+  it('choose several values from a menu that stays open', () => {
+    const languages = multiSelectFilter({
+      key: 'languages',
+      name: 'Languages',
+      options: [{ value: 'de', label: 'German' }, { value: 'fr', label: 'French' }],
+    });
+    const filter = bind(languages, ['de']);
+    renderToolbar([filter]);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Languages (1)' }), { key: 'Enter' });
+    expect(screen.getByRole('menuitemcheckbox', { name: 'German' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'French' }));
+    expect(filter.onChange).toHaveBeenLastCalledWith(['de', 'fr']);
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'German' }));
+    expect(filter.onChange).toHaveBeenLastCalledWith([]);
   });
 
   it('counts chosen tags beside the name', () => {

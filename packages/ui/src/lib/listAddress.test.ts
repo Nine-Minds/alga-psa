@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   choiceParam,
   dateParam,
+  flagParam,
   pickListAddress,
   readListAddress,
   textListParam,
@@ -59,6 +60,22 @@ describe('list address', () => {
     const cleared = write(baseline, '', view);
     expect(cleared).toBe('since=&tags=');
     expect(read(cleared, view)).toEqual(baseline);
+  });
+
+  it('reads and writes a switch, also one that the list opens with', () => {
+    expect([['1'], ['0'], ['yes']].map(flagParam.parse)).toEqual([true, false, undefined]);
+    const switches = { archived: flagParam };
+    const on = { search: '', values: { archived: true }, page: 1, pageSize: 10 };
+    const off = { ...on, values: { archived: false } };
+    expect(writeListAddress(new URLSearchParams(), switches, on, off).toString()).toBe('archived=1');
+    expect(writeListAddress(new URLSearchParams(), switches, off, on).toString()).toBe('archived=0');
+  });
+
+  it('leaves the search parameter alone for a list without search', () => {
+    const options = { search: false };
+    const next = writeListAddress(new URLSearchParams('search=lan&page=4'), params, { ...baseline, page: 2 }, baseline, options);
+    expect(next.toString()).toBe('search=lan&page=2');
+    expect(readListAddress(next, params, baseline, options)).toMatchObject({ search: '', page: 2 });
   });
 
   it('keeps two lists on one page apart, and a page size that is kept elsewhere out', () => {

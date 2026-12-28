@@ -32,6 +32,8 @@ export interface ListAddressOptions {
   prefix?: string;
   /** False when the page size is kept elsewhere, e.g. in the user's preferences. */
   pageSize?: boolean;
+  /** False for a list without a search field. */
+  search?: boolean;
 }
 
 export function choiceParam<const V extends string>(choices: readonly V[]): ListParam<V> {
@@ -44,6 +46,12 @@ export function choiceParam<const V extends string>(choices: readonly V[]): List
 export const textParam: ListParam<string> = {
   parse: ([raw]) => raw,
   serialize: (value) => [value],
+};
+
+/** On or off, as `1` and `0`. */
+export const flagParam: ListParam<boolean> = {
+  parse: ([raw]) => (raw === '1' ? true : raw === '0' ? false : undefined),
+  serialize: (value) => [value ? '1' : '0'],
 };
 
 /** `yyyy-MM-dd`, or empty for no date. */
@@ -76,8 +84,8 @@ export function sameListValue<V>(param: ListParam<V>, a: V, b: V): boolean {
   return sameTexts(param.serialize(a), param.serialize(b));
 }
 
-function listAddressKeys(params: object, { prefix = '', pageSize = true }: ListAddressOptions): string[] {
-  return [SEARCH, ...Object.keys(params), SORT, DIRECTION, PAGE, ...(pageSize ? [PAGE_SIZE] : [])].map((key) => prefix + key);
+function listAddressKeys(params: object, { prefix = '', pageSize = true, search = true }: ListAddressOptions): string[] {
+  return [...(search ? [SEARCH] : []), ...Object.keys(params), SORT, DIRECTION, PAGE, ...(pageSize ? [PAGE_SIZE] : [])].map((key) => prefix + key);
 }
 
 /** The part of an address that belongs to the list. */
@@ -94,7 +102,7 @@ export function readListAddress<V extends object>(
   address: URLSearchParams,
   params: ListParams<V>,
   baseline: ListState<V>,
-  { prefix = '', pageSize = true }: ListAddressOptions = {},
+  { prefix = '', pageSize = true, search = true }: ListAddressOptions = {},
 ): ListState<V> {
   const values = { ...baseline.values };
   for (const key of Object.keys(params) as Array<keyof V & string>) {
@@ -109,7 +117,7 @@ export function readListAddress<V extends object>(
   const by = address.get(prefix + SORT);
   const direction = address.get(prefix + DIRECTION) === 'desc' ? 'desc' : 'asc';
   return {
-    search: address.get(prefix + SEARCH) ?? baseline.search,
+    search: (search ? address.get(prefix + SEARCH) : null) ?? baseline.search,
     values,
     sort: by ? { by, direction } : baseline.sort,
     page: positive(PAGE, 1),
@@ -125,11 +133,11 @@ export function writeListAddress<V extends object>(
   baseline: ListState<V>,
   options: ListAddressOptions = {},
 ): URLSearchParams {
-  const { prefix = '', pageSize = true } = options;
+  const { prefix = '', pageSize = true, search = true } = options;
   const next = new URLSearchParams(address);
   for (const key of listAddressKeys(params, options)) next.delete(key);
 
-  if (state.search !== baseline.search) next.set(prefix + SEARCH, state.search);
+  if (search && state.search !== baseline.search) next.set(prefix + SEARCH, state.search);
   for (const key of Object.keys(params) as Array<keyof V & string>) {
     if (sameListValue(params[key], state.values[key], baseline.values[key])) continue;
     for (const value of params[key].serialize(state.values[key])) next.append(prefix + key, value);

@@ -1044,7 +1044,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   const listViews = useListViews({
     adapter: clientListViewAdapter,
     live: listViewLive,
-    searchText: list.search.draft,
+    searchText: list.search?.draft ?? '',
     onApply: handleListViewApply,
     ownsUrl: true,
     urlHasExplicitState: pickListAddress(searchParams ?? new URLSearchParams(), CLIENT_LIST_PARAMS, CLIENT_LIST_ADDRESS) !== '',

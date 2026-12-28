@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dateFilter, selectFilter, tagsFilter } from '../components/ListFilters';
+import { dateFilter, selectFilter, tagsFilter, toggleFilter } from '../components/ListFilters';
 import { useListController, type ListRows } from './useListController';
 
 const { push, listeners } = vi.hoisted(() => ({ push: vi.fn(), listeners: new Set<() => void>() }));
@@ -68,15 +68,15 @@ describe('state and address', () => {
     const { result } = renderHook(useList);
     act(() => result.current.setPage(3));
     expect(window.location.search).toBe('?page=3');
-    act(() => result.current.search.setDraft('rou'));
+    act(() => result.current.search!.setDraft('rou'));
     act(() => { vi.advanceTimersByTime(300); });
     expect(result.current.query.search).toBe('');
     act(() => { vi.advanceTimersByTime(300); });
     expect(result.current.query).toMatchObject({ search: 'rou', page: 1 });
     expect(window.location.search).toBe('?search=rou');
 
-    act(() => result.current.search.setDraft('router'));
-    act(() => result.current.search.flush());
+    act(() => result.current.search!.setDraft('router'));
+    act(() => result.current.search!.flush());
     expect(result.current.query.search).toBe('router');
   });
 
@@ -121,7 +121,7 @@ describe('state and address', () => {
     const { result } = renderHook(useList);
     act(() => goTo('/msp/items?search=lan&status=all'));
     expect(result.current.query).toMatchObject({ search: 'lan', values: { status: 'all' } });
-    expect(result.current.search.draft).toBe('lan');
+    expect(result.current.search!.draft).toBe('lan');
     act(() => goTo('/msp/items'));
     expect(result.current.query).toMatchObject({ search: '', values: { status: 'active' } });
   });
@@ -133,7 +133,7 @@ describe('state and address', () => {
     const encoded = encodeURIComponent(encodeURIComponent('view=v1&status=all'));
     expect(result.current.recordHref('/msp/items/7')).toBe(`/msp/items/7?returnFilters=${encoded}`);
 
-    act(() => result.current.search.setDraft('late'));
+    act(() => result.current.search!.setDraft('late'));
     act(() => result.current.openRecord('/msp/items/7'));
     expect(push).toHaveBeenCalledWith(`/msp/items/7?returnFilters=${encoded}`);
     act(() => { vi.advanceTimersByTime(1000); });
@@ -180,7 +180,64 @@ describe('state and address', () => {
   });
 });
 
+describe('lists of another shape', () => {
+  it('has no search, and leaves the parameter to the page, on a list without a search field', () => {
+    goTo('/msp/items?search=lan&status=all');
+    const { result } = renderHook(() => useListController({ ...base(), search: undefined }));
+    expect(result.current.search).toBeUndefined();
+    expect(result.current.query).toMatchObject({ search: '', values: { status: 'all' } });
+    act(() => result.current.reset());
+    expect(window.location.search).toBe('?search=lan');
+    expect(result.current.isFiltered).toBe(false);
+  });
+
+  it('keeps a filter that is there in one view only, and its parameter with it', () => {
+    const archived = toggleFilter({ key: 'archived', name: 'Archived' });
+    const status = filters()[0];
+    const { result, rerender } = renderHook(({ both }: { both: boolean }) => useListController({
+      ...base(),
+      filters: both ? [status, archived] : [status],
+    }), { initialProps: { both: false } });
+    rerender({ both: true });
+    expect(result.current.filters[1]).toMatchObject({ value: false, active: false });
+    act(() => result.current.filters[1].onChange(true));
+    expect(window.location.search).toBe('?archived=1');
+    rerender({ both: false });
+    expect(window.location.search).toBe('');
+    expect(result.current.isFiltered).toBe(false);
+    rerender({ both: true });
+    expect(window.location.search).toBe('?archived=1');
+    act(() => result.current.reset());
+    expect(result.current.filters[1].value).toBe(false);
+  });
+
+  it('takes a value from the address before its option is known', () => {
+    goTo('/msp/items?board=b2');
+    const board = (options: Array<{ value: string; label: string }>) =>
+      selectFilter({ key: 'board', name: 'Board', options: [{ value: 'all', label: 'All' }, ...options], all: 'all', optionsLoadLater: true });
+    const { result, rerender } = renderHook(({ options }) => useListController({ ...base(), filters: [board(options)] }), {
+      initialProps: { options: [] as Array<{ value: string; label: string }> },
+    });
+    expect(result.current.query.values.board).toBe('b2');
+    rerender({ options: [{ value: 'b2', label: 'Projects' }] });
+    expect(window.location.search).toBe('?board=b2');
+    const { filter, value } = result.current.filters[0];
+    expect(filter.valueText(value, { formatDate: String, clientName: String })).toBe('Projects');
+  });
+});
+
 describe('loaded rows', () => {
+  it('filters them on every key', () => {
+    const { result } = renderHook(() => useListController({
+      ...base(),
+      rows: items,
+      match: (item: Item, { search }) => item.name.includes(search),
+    }));
+    act(() => result.current.search!.setDraft('item 29'));
+    expect(result.current.rows).toHaveLength(1);
+    expect(window.location.search).toBe('?search=item+29');
+  });
+
   it('filters them, and stays on a page that exists', () => {
     const { result, rerender } = renderHook(({ rows }) => useListController({
       ...base(),

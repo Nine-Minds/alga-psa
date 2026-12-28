@@ -33,7 +33,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 // SettingsSection
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
-import { dateFilter, selectFilter, textFilter } from '@alga-psa/ui/components/ListFilters';
+import { dateFilter, multiSelectFilter, selectFilter, textFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { SettingsFact, SettingsFacts, SettingsField, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 // Tabs
@@ -114,6 +114,27 @@ function ListFilterSample() {
     address: false,
   });
   return <ListFilterToolbar controller={list} end={<Button id="showcase-list-columns" variant="outline">Columns</Button>} />;
+}
+
+/** A list without a search field, with a filter for several values and a switch. */
+function ListFilterSampleWithoutSearch() {
+  const list = useListController({
+    id: 'showcase-list-plain',
+    filters: [
+      multiSelectFilter({
+        key: 'languages',
+        name: 'Languages',
+        options: [
+          { value: 'en', label: 'English' },
+          { value: 'de', label: 'German' },
+          { value: 'fr', label: 'French' },
+        ],
+      }),
+      toggleFilter({ key: 'archived', name: 'Show archived' }),
+    ],
+    address: false,
+  });
+  return <ListFilterToolbar controller={list} />;
 }
 
 /** The shared controls in the product's one set of sizes. */
@@ -653,6 +674,7 @@ export default function ComponentShowcasePage() {
 
         <Section title="List filters">
           <ListFilterSample />
+          <ListFilterSampleWithoutSearch />
         </Section>
 
         <Section title="Buttons">
