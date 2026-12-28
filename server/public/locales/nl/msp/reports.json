@@ -144,6 +144,7 @@
       "timeByUser": "Tijd per gebruiker",
       "billableHoursByService": "Factureerbare uren per service",
       "entriesByWorkType": "Registraties per werktype",
+      "ticketEntriesDrillDown": "Het aantal bij Ticket telt tijdregistraties. Open de link om elk ticket dat je mag lezen één keer te zien.",
       "contractRevenue": "Contractomzet",
       "upcomingRenewals": "Aankomende vernieuwingen",
       "bucketUsage": "Bundelgebruik",

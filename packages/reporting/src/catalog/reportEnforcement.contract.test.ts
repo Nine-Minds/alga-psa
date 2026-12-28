@@ -118,7 +118,11 @@ describe('client-scope narrowing per the catalog declaration', () => {
 
   it('keeps every narrowed helpdesk report reading through the scoped handle', () => {
     const source = read('packages/reporting/src/actions/helpdeskReportActions.ts');
-    expect(source.match(/clientScopedTenantDb\(knex, tenant, user, \{/g) ?? []).toHaveLength(3);
+    expect(source.match(/clientScopedTenantDb\(knex, tenant, user, \{/g) ?? []).toHaveLength(2);
+    expect(source).toContain('openTimeEntryReportPopulation(knex, tenant, user)');
+    const timeEntries = read('shared/lib/ticketQuery/ticketTimeEntries.ts');
+    expect(timeEntries).toContain('resolveClientReadScope(knex, {');
+    expect(timeEntries).toContain('clientRead.apply(builder)');
     expect(source.match(/resolveTicketPopulationScope\(knex, tenant, user,/g) ?? []).toHaveLength(4);
   });
 
@@ -154,7 +158,9 @@ describe('roster-or-self on the people reports', () => {
       (entry) => entry.id,
     );
     expect(declared).toEqual(['time-utilization', 'team-performance', 'employee-utilization']);
-    expect(source.match(/resolveRosterScope\(user, knex\)/g) ?? []).toHaveLength(2);
+    expect(source.match(/resolveRosterScope\(user, knex\)/g) ?? []).toHaveLength(1);
+    expect(source).toContain('openTimeEntryReportPopulation(knex, tenant, user)');
+    expect(read('shared/lib/ticketQuery/ticketTimeEntries.ts')).toContain('resolveRosterScope(user, knex)');
     expect(source).toContain("resolveTicketPopulationScope(knex, tenant, user, 'roster')");
     expect(read('shared/lib/ticketQuery/ticketPopulationScope.ts')).toContain("scope === 'roster' ? await resolveRosterScope(user, knex)");
   });

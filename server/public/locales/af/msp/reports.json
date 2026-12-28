@@ -144,6 +144,7 @@
       "timeByUser": "Tyd per gebruiker",
       "billableHoursByService": "Faktureerbare ure per diens",
       "entriesByWorkType": "Inskrywings volgens tipe werk",
+      "ticketEntriesDrillDown": "Die getal by Kaartjie wys tydinskrywings. Maak dit oop om elke kaartjie wat jy mag lees een keer te sien.",
       "contractRevenue": "Kontrakinkomste",
       "upcomingRenewals": "Komende hernuwings",
       "bucketUsage": "Verbruik uit urepoele",

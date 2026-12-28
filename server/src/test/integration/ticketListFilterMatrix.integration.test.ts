@@ -1122,12 +1122,85 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
     });
   }, 30000);
 
+  it('keeps Time Utilization entry totals while opening the distinct readable tickets across pages', async () => {
+    await withClientOneRestriction(['ticket', 'client'], async (bundle_id) => {
+      const { tenantId: tenant, ticketIds, actorId, agentY } = fx;
+      await db('authorization_bundle_rules').where({ tenant, bundle_id, resource_type: 'ticket' }).update({
+        template_key: 'selected_boards',
+        config: JSON.stringify({ selectedBoardIds: [fx.b1] }),
+      });
+
+      const [otherWorkType, outsideWindow, otherUser] = [uuidv4(), uuidv4(), uuidv4()];
+      const extraTickets = [otherWorkType, outsideWindow, otherUser];
+      await db('tickets').insert(extraTickets.map((ticket_id, index) => ({
+        tenant, ticket_id, ticket_number: `TIME-DRILL-${index}`, title: 'Time Utilization fixture',
+        board_id: fx.b1, status_id: fx.sOpen1, priority_id: fx.p2, client_id: fx.c1, entered_by: actorId,
+      })));
+
+      authMocks.hasPermission.mockImplementation(async (_user, resource, action) =>
+        !(resource === 'time_sheet' && action === 'approve'));
+      const entry = (work_item_id: string, overrides = {}) => ({
+        tenant, work_item_id, work_item_type: 'ticket', user_id: actorId,
+        start_time: '2026-01-04T01:00:00Z', end_time: '2026-01-04T02:00:00Z',
+        work_date: '2026-01-03', work_timezone: 'America/New_York', billable_duration: 30,
+        ...overrides,
+      });
+      try {
+        await db('time_entries').insert([
+          entry(ticketIds.T1),
+          entry(ticketIds.T1, { start_time: '2026-01-03T15:00:00Z', end_time: '2026-01-03T16:00:00Z' }),
+          entry(ticketIds.CH1),
+          entry(ticketIds.T3), // Readable client, excluded ticket board.
+          entry(otherWorkType, { work_item_type: 'ad_hoc' }),
+          entry(outsideWindow, { work_date: '2026-01-02' }),
+          entry(otherUser, { user_id: agentY }),
+          entry(ticketIds.T2), // Readable board, excluded client.
+          entry(ticketIds.T3, {
+            work_date: '2026-01-04', start_time: '2026-01-04T15:00:00Z', end_time: '2026-01-04T16:00:00Z',
+          }),
+        ]);
+        const { getTimeUtilizationReport } = await import('@alga-psa/reporting/actions/helpdeskReportActions');
+        const range = { from: '2026-01-03', to: '2026-01-03', timeZone: 'America/New_York' };
+        const report = await getTimeUtilizationReport(range);
+        if (!('byWorkType' in report)) throw new Error(JSON.stringify(report));
+        expect(report.rosterScope).toBe('self');
+        expect(report.summary).toMatchObject({
+          entries: 5, totalHours: 5, billableHours: 2.5, nonBillableHours: 2.5, billablePercent: 50,
+        });
+        const [ticketBucket, otherBucket] = report.byWorkType;
+        expect(ticketBucket).toMatchObject({ label: 'ticket', count: 4 });
+        expect(otherBucket).toMatchObject({ label: 'ad_hoc', count: 1 });
+        expect(otherBucket.href).toBeUndefined();
+        const pages = await Promise.all([drill(ticketBucket.href!, 1, 1), drill(ticketBucket.href!, 2, 1)]);
+        expect(pages.map(page => page.totalCount)).toEqual([2, 2]);
+        expect(pages.flatMap(page => page.tickets.map(row => row.ticket_id)).sort())
+          .toEqual([ticketIds.CH1, ticketIds.T1].sort());
+
+        const empty = await getTimeUtilizationReport({ ...range, from: '2026-01-04', to: '2026-01-04' });
+        if (!('byWorkType' in empty)) throw new Error(JSON.stringify(empty));
+        expect(empty.byWorkType[0]).toMatchObject({ label: 'ticket', count: 1 });
+        expect(await drill(empty.byWorkType[0].href!)).toMatchObject({ totalCount: 0, tickets: [] });
+
+        const params = new URL(ticketBucket.href!, 'http://tickets.test').searchParams;
+        const filters = parseReturnFilters(params.toString());
+        expect(await optimized.getTicketsForList({ ...base, where: filters.reportWhere })).toHaveProperty('permissionError');
+        authMocks.hasPermission.mockImplementation(async (_user, resource) => resource !== 'reports');
+        expect(await optimized.getTicketsForList(filters)).toHaveProperty('permissionError');
+      } finally {
+        allowAll();
+        await db('time_entries').where({ tenant }).del();
+        await db('tickets').where({ tenant }).whereIn('ticket_id', extraTickets).del();
+      }
+    });
+  }, 30000);
+
   it('deduplicates readable email tickets across messages and channels, with independent event totals', async () => {
-    await withClientOneRestriction(['ticket'], async () => {
+    await withClientOneRestriction(['ticket'], async bundle_id => {
       const tenant = fx.tenantId;
       const [first, second, empty] = [uuidv4(), uuidv4(), uuidv4()];
-      await db('email_providers').insert([first, second, empty].map(id => ({
-        tenant, id, provider_type: 'google', provider_name: id, mailbox: `${id}@example.test`,
+      await db('email_providers').insert([first, second, empty].map((id, index) => ({
+        tenant, id, provider_type: 'google', provider_name: ['Intake', 'Support', 'Empty'][index],
+        mailbox: `${['intake', 'support', 'empty'][index]}@example.test`, is_active: true, status: 'connected',
       })));
       const events = [
         { provider: first, ticket: 'T1', received: '2025-12-31T23:50:02Z', processed: '2026-01-02T00:00:00Z' },
@@ -1136,7 +1209,7 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
         { provider: first, ticket: 'CH1', received: '2025-12-31T23:30:08Z' },
         { provider: second, ticket: 'T1' },
         { provider: second, ticket: 'T3', received: '2025-12-31T23:05:04Z' },
-        { provider: second, ticket: 'T5', received: '2025-12-31T23:00:08Z' },
+        { provider: second, ticket: 'T5', received: '2025-12-31T23:00:06Z' },
         { provider: empty, ticket: 'T1', received: '2025-12-31T23:00:02Z', processed: '2026-01-05T00:00:00Z' },
       ] as const;
       const missingEntry = db('tickets').where({ tenant, ticket_id: fx.ticketIds.CH1 });
@@ -1187,18 +1260,56 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
         expect(await optimized.getTicketsForList(parseReturnFilters(new URL(report.ticketsHref!, 'http://tickets.test').searchParams.toString())))
           .toHaveProperty('permissionError');
 
-        authMocks.hasPermission.mockImplementation(async (_user, resource) => resource !== 'ticket');
-        const withoutTicketRead = await getEmailChannelHealthReport(range);
-        expect(withoutTicketRead).toMatchObject({ summary: { processedEmails: 7, ticketsCreated: null, avgTicketCreationMinutes: null } });
-        if (!('channels' in withoutTicketRead)) throw new Error(JSON.stringify(withoutTicketRead));
-        for (const channel of withoutTicketRead.channels) {
-          const authorized = report.channels.find(row => row.providerId === channel.providerId);
-          expect(channel).toMatchObject({ processedEmails: authorized?.processedEmails, ticketsCreated: null, avgTicketCreationMinutes: null });
-          expect(channel.ticketsHref).toBeUndefined();
-          expect(channel.avgTicketCreationHref).toBeUndefined();
+        const ticketRule = db('authorization_bundle_rules').where({ tenant, bundle_id, resource_type: 'ticket' });
+        const assignment = db('authorization_bundle_assignments').where({ tenant, bundle_id });
+        await assignment.clone().del();
+        allowAll();
+        const unrestricted = await getEmailChannelHealthReport(range);
+        if (!('channels' in unrestricted)) throw new Error(JSON.stringify(unrestricted));
+        expect(unrestricted.summary).toMatchObject({
+          processedEmails: 7, failedEmails: 1, ticketsCreated: 5, avgTicketCreationMinutes: 35,
+        });
+        expect(unrestricted.summary.avgProcessingMinutes).toBeCloseTo(3274.097222222222);
+        expect(unrestricted.channels.map(row => [row.providerName, row.processedEmails, row.failedEmails, row.ticketsCreated, row.avgTicketCreationMinutes]))
+          .toEqual([['Intake', 4, 1, 3, 20], ['Support', 3, 0, 3, 57.5], ['Empty', 0, 0, 0, null]]);
+        expect((await drill(unrestricted.ticketsHref!)).tickets.map(row => row.ticket_id).sort())
+          .toEqual(['T1', 'T2', 'T3', 'T5', 'CH1'].map(name => fx.ticketIds[name as TicketName]).sort());
+
+        for (const profile of ['no ticket read', 'hidden ticket fields']) {
+          if (profile === 'no ticket read') {
+            authMocks.hasPermission.mockImplementation(async (_user, resource) => resource !== 'ticket');
+          } else {
+            allowAll();
+            await assignment.clone().insert({
+              tenant, bundle_id, target_type: 'user', target_id: fx.actorId, status: 'active',
+            });
+            await ticketRule.clone().update({
+              constraint_key: 'hide_sensitive_fields',
+              config: JSON.stringify({ selectedClientIds: [fx.c1], redactedFields: ['entered_at'] }),
+            });
+          }
+          const limited = await getEmailChannelHealthReport(range);
+          if (!('channels' in limited)) throw new Error(JSON.stringify(limited));
+          expect(limited.summary).toEqual({
+            ...report.summary, ticketsCreated: null, avgTicketCreationMinutes: null,
+          });
+          expect(limited.byStatus).toEqual(report.byStatus);
+          expect(limited.channels).toEqual(report.channels.map(channel => ({
+            ...channel, ticketsCreated: null, avgTicketCreationMinutes: null,
+            ticketsHref: undefined, avgTicketCreationHref: undefined,
+          })));
+          expect(limited.ticketsHref).toBeUndefined();
+          expect(limited.avgTicketCreationHref).toBeUndefined();
         }
-        expect(withoutTicketRead).not.toHaveProperty('ticketsHref', expect.any(String));
-        expect(withoutTicketRead).not.toHaveProperty('avgTicketCreationHref', expect.any(String));
+
+        const ticketScope = await import('@alga-psa/shared/lib/ticketQuery/ticketPopulationScope');
+        const failure = new Error('Unexpected ticket authorization query failure');
+        const spy = vi.spyOn(ticketScope, 'resolveTicketPopulationScope').mockRejectedValueOnce(failure);
+        try {
+          await expect(getEmailChannelHealthReport(range)).rejects.toBe(failure);
+        } finally {
+          spy.mockRestore();
+        }
       } finally {
         await missingEntry.clone().update(original!);
         allowAll();

@@ -61,6 +61,7 @@ import type {
   IDisplayTag,
   TicketCommentTimeEntryInput,
 } from '@alga-psa/types';
+import { resolveProductCode } from '@alga-psa/types';
 import { loadDisplayTagsForEntities, displayTagKey } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayTagsForEntityQuery } from '@alga-psa/tags/lib/displayTagsQuery';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
@@ -153,6 +154,8 @@ import { resolveTicketTagIdsByText } from '../lib/ticketTagFilter';
 import { createTicketQuerySchema } from '../lib/ticketQuerySchema';
 import { TICKET_STAT_KEYS, ticketStatPopulation } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
 import { resolveTicketPopulationScope } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
+import { filterTimeEntryReportWindow, openTimeEntryReportPopulation } from '@alga-psa/shared/lib/ticketQuery/ticketTimeEntries';
+import { readTimeEntryReportWindow } from '@alga-psa/shared/lib/ticketQuery/ticketWhereUrl';
 import type { TicketStats } from '@alga-psa/types';
 import { toTicketFormUserOption, type TicketFormUserOption } from '../lib/ticketFormOptions';
 import { ticketFiltersToPredicates, type TicketFilterCodecContext } from '../lib/ticketFilterPredicates';
@@ -1632,19 +1635,43 @@ async function buildTicketListBaseQuery(
     tenantLeftJoin(trx, tenant, baseQuery, 'users as au', 't.assigned_to', 'au.user_id');
     tenantLeftJoin(trx, tenant, baseQuery, 'teams as tm', 't.assigned_team_id', 'tm.team_id');
 
-    const reportOnlyPaths = ['email_processed_window', 'team_activity_window', 'sla_started_at', 'sla_response_at', 'sla_resolution_at', 'sla_target_sample'];
+    const reportOnlyPaths = ['time_entry_report_window', 'email_processed_window', 'team_activity_window', 'sla_started_at', 'sla_response_at', 'sla_resolution_at', 'sla_target_sample'];
     if (validatedFilters.where?.clauses.some(clause => 'path' in clause && reportOnlyPaths.includes(clause.path))) {
       throw new Error('Permission denied: These ticket filters require a report drill-down');
     }
     if (validatedFilters.reportScope) {
       const reportScope = await resolveTicketPopulationScope(trx, tenant, user as IUserWithRoles, validatedFilters.reportScope);
       reportScope.apply(baseQuery);
-      if (validatedFilters.reportWhere) {
-        if (validatedFilters.reportWhere.clauses.some(clause => 'path' in clause && clause.path === 'email_processed_window') &&
+      const { reportWhere } = validatedFilters;
+      if (reportWhere) {
+        const hasReportPath = (path: string) => reportWhere.clauses.some(clause => 'path' in clause && clause.path === path);
+        const usesTimeEntries = hasReportPath('time_entry_report_window');
+        if ((usesTimeEntries || hasReportPath('email_processed_window')) &&
           !await hasPermission(user as IUserWithRoles, 'reports', 'read', trx)) {
           throw new Error('Permission denied: Cannot view reports');
         }
-        const population = compilePredicateFragment(createTicketQuerySchema(), validatedFilters.reportWhere, {
+
+        const schema = createTicketQuerySchema();
+        if (usesTimeEntries) {
+          const product = await tenantDb(trx, tenant).table('tenants').first('product_code');
+          if (user.user_type !== 'internal' || resolveProductCode(product?.product_code).productCode !== 'psa') {
+            throw new Error('Permission denied: Cannot view Time Utilization');
+          }
+          const { entries } = await openTimeEntryReportPopulation(trx, tenant, user as IUserWithRoles);
+          const attribute = schema.attributes.time_entry_report_window;
+          if (attribute.kind !== 'computed') throw new Error('Missing time entry report predicate');
+          attribute.resolve = ({ alias, value }) => {
+            const window = readTimeEntryReportWindow(value);
+            if (!window) return { sql: 'FALSE', bindings: [] };
+            const match = filterTimeEntryReportWindow(entries.clone(), window)
+              .select(trx.raw('1'))
+              .where('te.work_item_type', 'ticket')
+              .whereRaw('?? = ??', ['te.work_item_id', `${alias}.ticket_id`])
+              .toSQL();
+            return { sql: `EXISTS (${match.sql})`, bindings: [...match.bindings] };
+          };
+        }
+        const population = compilePredicateFragment(schema, reportWhere, {
           rootAlias: 't', tenant,
         });
         baseQuery.whereRaw(population.sql, population.bindings as Knex.RawBinding[]);

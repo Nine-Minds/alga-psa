@@ -144,6 +144,7 @@
       "timeByUser": "Tempo per utente",
       "billableHoursByService": "Ore fatturabili per servizio",
       "entriesByWorkType": "Voci per tipo lavoro",
+      "ticketEntriesDrillDown": "Il totale della voce Ticket conta le registrazioni del tempo. Apri il link per vedere una sola volta ogni ticket a cui hai accesso.",
       "contractRevenue": "Ricavi contratti",
       "upcomingRenewals": "Rinnovi imminenti",
       "bucketUsage": "Uso pacchetto",

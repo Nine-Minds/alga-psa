@@ -95,6 +95,28 @@ export function decodeTicketWhere(raw: string | null | undefined, { strict = fal
 
 const LIST_OPERATORS = new Set<string>(['in', 'not_in']);
 
+export type TimeEntryReportWindow =
+  | ['work_date', from: string, to: string]
+  | ['start_time', asOf: string, days: string];
+
+export function readTimeEntryReportWindow(value: PredicateClause['value']): TimeEntryReportWindow | undefined {
+  if (!Array.isArray(value) || value.length !== 3) return;
+  const [kind, start, end] = value;
+  if (typeof start !== 'string') return;
+  const isIso = (text: string) => {
+    const date = new Date(text);
+    return Number.isFinite(date.getTime()) && date.toISOString() === text;
+  };
+  const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && isIso(`${text}T00:00:00.000Z`);
+  if (kind === 'work_date' && typeof end === 'string' && isDay(start) && isDay(end) && start <= end) {
+    return [kind, start, end];
+  }
+  // The schema stores string arguments. Parse only the report's existing presets.
+  if (kind === 'start_time' && isIso(start) && (end === '7' || end === '30' || end === '90')) {
+    return [kind, start, end];
+  }
+}
+
 // These computed report predicates accept ordered arguments. Their schema
 // validates the literal types, but the whole argument list must be meaningful.
 function hasValidReportClauseValue({ path, value }: PredicateClause): boolean {
@@ -107,6 +129,7 @@ function hasValidReportClauseValue({ path, value }: PredicateClause): boolean {
     return (provider === '' || (typeof provider === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(provider))) &&
       (value.length === 3 || (value.length === 4 && sample === 'ticket_creation'));
   }
+  if (path === 'time_entry_report_window') return Boolean(readTimeEntryReportWindow(value));
   if (path === 'sla_target_sample') return value === 'response' || value === 'resolution';
   if (path === 'closed_in_period') return Array.isArray(value) && (value.length === 1 || value.length === 2);
   return true;

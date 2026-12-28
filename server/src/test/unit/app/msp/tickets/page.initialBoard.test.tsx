@@ -359,6 +359,8 @@ describe('MSP tickets page presentation gates', () => {
     ['missing filter', {}],
     ['partially invalid filter', { reportWhere: 'v1:status_closed:equals:false;priority_id:equals:invalid' }],
     ['unexpected clause fields', { reportWhere: 'v1:status_closed:equals:false:extra' }],
+    ['invalid time entry day', { reportWhere: 'v1:time_entry_report_window:in:work_date,2026-02-30,2026-03-01' }],
+    ['unsupported time entry preset', { reportWhere: 'v1:time_entry_report_window:in:start_time,2026-01-02T00%3A00%3A00.000Z,~15' }],
     ['unsupported email sample', { reportWhere: 'v1:email_processed_window:in:2026-01-01,,,unknown' }],
     ['unsupported scope', { reportScope: 'other', reportWhere: 'v1:status_closed:equals:false' }],
   ])('rejects a report link with %s before loading any tickets', async (_name, params) => {

@@ -11,6 +11,7 @@ export default defineConfig({
     'workflow/streams/domainEventBuilders/quoteEventBuilders': 'workflow/streams/domainEventBuilders/quoteEventBuilders.ts',
     'lib/quotes/quoteLifecycleEvents': 'lib/quotes/quoteLifecycleEvents.ts',
     'lib/quotes/quoteLineImages': 'lib/quotes/quoteLineImages.ts',
+    'lib/ticketQuery/ticketTimeEntries': 'lib/ticketQuery/ticketTimeEntries.ts',
     'lib/ticketQuery/ticketWhereUrl': 'lib/ticketQuery/ticketWhereUrl.ts',
     'lib/ticketQuery/ticketPopulation': 'lib/ticketQuery/ticketPopulation.ts',
     'lib/ticketQuery/ticketPopulationScope': 'lib/ticketQuery/ticketPopulationScope.ts',

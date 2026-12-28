@@ -5,15 +5,18 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { MetricCard } from './reportPrimitives';
 import { BucketList } from './modules/reportShared';
 
-import EmailChannelHealthView from './modules/EmailChannelHealthReport';
+import EmailChannelHealthView, { buildCsv as buildEmailCsv } from './modules/EmailChannelHealthReport';
+import TimeUtilizationView from './modules/TimeUtilizationReport';
+import { toCsv } from '@alga-psa/ui/lib/csv';
 import TeamPerformanceView from './modules/TeamPerformanceReport';
 import SlaBreachRateReport from '@alga-psa/sla/components/reports/SlaBreachRateReport';
-import { getEmailChannelHealthReport, getTeamPerformanceReport } from '@alga-psa/reporting/actions/helpdeskReportActions';
+import { getEmailChannelHealthReport, getTeamPerformanceReport, getTimeUtilizationReport } from '@alga-psa/reporting/actions/helpdeskReportActions';
 import { getSlaBreachRateReport } from '@alga-psa/sla/actions/slaBreachReportActions';
 
 vi.mock('@alga-psa/reporting/actions/helpdeskReportActions', () => ({
   getEmailChannelHealthReport: vi.fn(),
   getTeamPerformanceReport: vi.fn(),
+  getTimeUtilizationReport: vi.fn(),
 }));
 vi.mock('@alga-psa/sla/actions/slaBreachReportActions', () => ({
   getSlaBreachRateReport: vi.fn(),
@@ -77,34 +80,95 @@ it.each([2, 0])('links an overall email ticket count of %i and preserves channel
   expect(within(empty).queryByRole('link', { name: 'n/a' })).toBeNull();
 });
 
-it('shows the seven processed emails and marks restricted ticket figures as unavailable', async () => {
-  vi.mocked(getEmailChannelHealthReport).mockResolvedValue({
-    range: null, rangeDays: 30, byStatus: [],
-    summary: {
-      totalChannels: 1, activeChannels: 1, healthyChannels: 1, problemChannels: 0,
-      processedEmails: 7, ticketsCreated: null, failedEmails: 0, avgProcessingMinutes: 2, avgTicketCreationMinutes: null,
-    },
-    channels: [{
-      providerId: 'intake', providerName: 'Intake', mailbox: '', providerType: 'google', isActive: true,
-      status: 'connected', processedEmails: 7, ticketsCreated: null, failedEmails: 0,
-      avgTicketCreationMinutes: null, lastSyncAt: '',
-    }],
-  });
+it.each(['no ticket read', 'hidden ticket fields', 'unrestricted ticket read'] as const)(
+  'preserves email figures across screen, print, and CSV with %s',
+  async profile => {
+    const available = profile === 'unrestricted ticket read';
+    const href = '/msp/tickets?reportWhere=email-window';
+    const report = {
+      range: null, rangeDays: 30, byStatus: [{ label: 'success', count: 6 }, { label: 'failed', count: 1 }],
+      ticketsHref: available ? href : undefined,
+      avgTicketCreationHref: available ? `${href}-measured` : undefined,
+      summary: {
+        totalChannels: 3, activeChannels: 3, healthyChannels: 3, problemChannels: 0,
+        processedEmails: 7, ticketsCreated: available ? 5 : null, failedEmails: 1,
+        avgProcessingMinutes: 3274.097222222222, avgTicketCreationMinutes: available ? 35 : null,
+      },
+      channels: [
+        { providerName: 'Intake', processedEmails: 4, failedEmails: 1, tickets: 3, average: 20 },
+        { providerName: 'Support', processedEmails: 3, failedEmails: 0, tickets: 3, average: 57.5 },
+        { providerName: 'Empty', processedEmails: 0, failedEmails: 0, tickets: 0, average: null },
+      ].map(({ providerName, processedEmails, failedEmails, tickets, average }) => ({
+        providerId: providerName, providerName, mailbox: `${providerName.toLowerCase()}@example.test`, providerType: 'google',
+        isActive: true, status: 'connected', processedEmails, failedEmails, lastSyncAt: '',
+        ticketsCreated: available ? tickets : null, avgTicketCreationMinutes: available ? average : null,
+        ticketsHref: available ? `${href}-${providerName}` : undefined,
+        avgTicketCreationHref: available && average !== null ? `${href}-${providerName}-measured` : undefined,
+      })),
+    };
+    vi.mocked(getEmailChannelHealthReport).mockResolvedValue(report);
+    const { container } = render(<EmailChannelHealthView range={30} />);
+    await screen.findAllByText('Emails processed');
 
-  render(<EmailChannelHealthView range={30} />);
-  const rows = await screen.findAllByRole('row', { name: /Intake.*7 n\/a n\/a/ });
-  expect(rows).toHaveLength(2); // Screen and print.
-  for (const row of rows) {
-    expect(within(row).getAllByRole('cell').slice(2).map(cell => cell.textContent)).toEqual(['7', 'n/a', 'n/a']);
-  }
-  for (const [label, value] of [['Emails processed', '7'], ['Tickets from email', 'n/a']]) {
-    const metrics = screen.getAllByText(label);
-    expect(metrics).toHaveLength(2);
-    for (const metric of metrics) {
-      expect(within(metric.parentElement!).getByText(value)).toBeTruthy();
+    for (const [label, value] of [
+      ['Emails processed', '7'], ['Failed emails', '1'], ['Avg. processing time', '54h 34m'],
+      ['Tickets from email', available ? '5' : 'n/a'], ['Avg. email-to-ticket time', available ? '35m' : 'n/a'],
+    ]) {
+      const metrics = screen.getAllByText(label);
+      expect(metrics).toHaveLength(2);
+      for (const metric of metrics) {
+        expect(within(metric.parentElement!).getByText(value)).toBeTruthy();
+      }
     }
-  }
-  expect(screen.queryByRole('link')).toBeNull();
+
+    const print = container.querySelector('.app-print-root')!;
+    expect(print.querySelector('a')).toBeNull();
+    for (const [channel, screenAverage] of [
+      [report.channels[0], '20m'], [report.channels[1], '58m'], [report.channels[2], 'n/a'],
+    ] as const) {
+      const rows = screen.getAllByText(channel.providerName).map(label => label.closest('tr')!);
+      expect(rows).toHaveLength(2);
+      for (const row of rows) {
+        expect(within(row).getAllByRole('cell').slice(2).map(cell => cell.textContent)).toEqual([
+          String(channel.processedEmails), String(channel.ticketsCreated ?? 'n/a'),
+          String(channel.failedEmails), available ? screenAverage : 'n/a',
+        ]);
+      }
+      expect(within(rows[0]).queryAllByRole('link').map(link => link.getAttribute('href')))
+        .toEqual([channel.ticketsHref, channel.avgTicketCreationHref].filter(Boolean));
+    }
+    if (available) {
+      expect(screen.getByRole('link', { name: 'Tickets from email 5' }).getAttribute('href')).toBe(href);
+      expect(screen.getByRole('link', { name: 'Avg. email-to-ticket time 35m' }).getAttribute('href')).toBe(`${href}-measured`);
+    } else {
+      expect(screen.queryByRole('link')).toBeNull();
+    }
+
+    const csv = toCsv(buildEmailCsv(report, (key, options) => String(options?.defaultValue ?? key)));
+    expect(csv).toContain('Emails processed,7');
+    expect(csv).toContain('Failed emails,1');
+    expect(csv).toContain('Avg. processing time,3274.097222222222');
+    expect(csv).toContain(`Tickets from email,${available ? 5 : 'n/a'}`);
+    expect(csv).toContain(`Avg. email-to-ticket time,${available ? 35 : 'n/a'}`);
+    expect(csv).toContain(`intake@example.test,Intake,connected,4,${available ? '3,1,20' : 'n/a,1,n/a'}`);
+    expect(csv).toContain(`support@example.test,Support,connected,3,${available ? '3,0,57.5' : 'n/a,0,n/a'}`);
+    expect(csv).toContain(`empty@example.test,Empty,connected,0,${available ? 0 : 'n/a'},0,n/a`);
+    expect(csv).not.toContain(href);
+  },
+);
+
+it('shows the Ticket entry count on the link to the readable tickets', async () => {
+  const href = '/msp/tickets?reportScope=client&reportWhere=time-window';
+  vi.mocked(getTimeUtilizationReport).mockResolvedValue({
+    range: null, rangeDays: 30, rosterScope: 'self', byUser: [], byService: [],
+    summary: { entries: 5, totalHours: 5, billableHours: 2.5, nonBillableHours: 2.5, billablePercent: 50 },
+    byWorkType: [{ label: 'Ticket', count: 4, href }, { label: 'Other', count: 1 }],
+  });
+  render(<TimeUtilizationView range={30} />);
+  const ticket = await screen.findByRole('link', { name: 'Ticket 4' });
+  expect(ticket.getAttribute('href')).toBe(href);
+  expect(screen.getByText('The Ticket count shows time entries. Open it to see each readable ticket once.')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Other 1' })).toBeNull();
 });
 
 it.each([2, 0])('links %i active assignees to the assigned activity population', async activeAssignees => {

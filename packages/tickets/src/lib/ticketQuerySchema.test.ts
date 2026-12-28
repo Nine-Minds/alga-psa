@@ -16,6 +16,7 @@ const SAMPLE_VALUES: Record<string, PredicateClause['value']> = {
   title_folded: 'onboarding',
   description_folded: 'onboarding',
   from_service_request: true,
+  time_entry_report_window: ['work_date', '2026-10-01', '2026-10-25'],
   email_processed_window: [NOW, '', UUID],
   team_activity_window: [NOW, ''],
   sla_target_sample: 'response',

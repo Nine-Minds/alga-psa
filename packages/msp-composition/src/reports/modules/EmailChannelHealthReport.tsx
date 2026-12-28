@@ -95,6 +95,11 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
       render: (row) => row.ticketsCreated ?? unavailable,
     },
     {
+      key: 'failed',
+      header: t('reportsPage.table.failed', { defaultValue: 'Failed' }),
+      render: (row) => row.failedEmails,
+    },
+    {
       key: 'avg',
       header: t('reportsPage.table.avgEmailToTicket', { defaultValue: 'Avg. email to ticket' }),
       render: (row) => formatDurationMinutes(row.avgTicketCreationMinutes, unavailable),
@@ -134,13 +139,14 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
                   <th className="px-4 py-3 text-left font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.status', { defaultValue: 'Status' })}</th>
                   <th className="px-4 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.processed', { defaultValue: 'Processed' })}</th>
                   <th className="px-4 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.tickets', { defaultValue: 'Tickets' })}</th>
+                  <th className="px-4 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.failed', { defaultValue: 'Failed' })}</th>
                   <th className="px-4 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.avgEmailToTicket', { defaultValue: 'Avg. email to ticket' })}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
                 {report.channels.length === 0 ? (
                   <tr>
-                    <td className="px-4 py-5 text-[rgb(var(--color-text-500))]" colSpan={5}>
+                    <td className="px-4 py-5 text-[rgb(var(--color-text-500))]" colSpan={6}>
                       {t('reportsPage.empty.noEmailChannels', { defaultValue: 'No email channels are configured.' })}
                     </td>
                   </tr>
@@ -158,6 +164,7 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
                       </td>
                       <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{channel.processedEmails}</td>
                       <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={channel.ticketsHref}>{channel.ticketsCreated ?? unavailable}</ReportTicketLink></td>
+                      <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{channel.failedEmails}</td>
                       <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">
                         <ReportTicketLink href={channel.avgTicketCreationHref}>
                           {formatDurationMinutes(channel.avgTicketCreationMinutes, unavailable)}
@@ -247,6 +254,7 @@ export function buildCsv(report: EmailChannelHealthReport, t: TranslateFn): CsvD
           t('reportsPage.table.processed', { defaultValue: 'Processed' }),
           t('reportsPage.table.ticketsCreated', { defaultValue: 'Tickets created' }),
           t('reportsPage.table.failed', { defaultValue: 'Failed' }),
+          t('reportsPage.table.avgEmailToTicket', { defaultValue: 'Avg. email to ticket' }),
           t('reportsPage.table.lastSync', { defaultValue: 'Last sync' }),
         ],
         rows: report.channels.map((channel) => [
@@ -256,6 +264,7 @@ export function buildCsv(report: EmailChannelHealthReport, t: TranslateFn): CsvD
           channel.processedEmails,
           channel.ticketsCreated ?? empty,
           channel.failedEmails,
+          channel.avgTicketCreationMinutes ?? empty,
           channel.lastSyncAt,
         ]),
       },

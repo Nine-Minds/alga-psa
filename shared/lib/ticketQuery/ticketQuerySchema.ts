@@ -71,6 +71,8 @@ const COMPUTED_RESOLVERS = (() => {
     sql: `alga_predicate_lower_v1(alga_checklist_description_v1(??))`,
     bindings: [`${alias}.attributes`],
   }, 'string', operator, value),
+  // The ticket list binds this predicate to the current reader's authorized entry query.
+  time_entry_report_window: () => ({ sql: 'FALSE', bindings: [] }),
   email_processed_window: (alias, value, _now, _operator, tenant) => {
     const [from, to, provider, sample] = list(value);
     if (typeof from !== 'string' || !Number.isFinite(Date.parse(from)) ||
@@ -460,6 +462,7 @@ export type TicketComputedAttributeName = keyof typeof COMPUTED_RESOLVERS;
 const COMPUTED_META: Record<TicketComputedAttributeName, Pick<ComputedAttribute, 'type' | 'operators'>> = {
   title_folded: { type: 'string', operators: ['equals', 'not_equals', 'contains', 'starts_with', 'ends_with', 'not_contains', 'not_starts_with', 'not_ends_with', 'is_empty', 'is_not_empty'] },
   description_folded: { type: 'string', operators: ['equals', 'not_equals', 'contains', 'starts_with', 'ends_with', 'not_contains', 'not_starts_with', 'not_ends_with', 'is_empty', 'is_not_empty'] },
+  time_entry_report_window: { type: 'string', operators: ['in'] },
   email_processed_window: { type: 'string', operators: ['in'] },
   team_activity_window: { type: 'string', operators: ['in'] },
   sla_target_sample: { type: 'string', operators: ['equals'] },
@@ -535,6 +538,7 @@ export function createTicketQuerySchema(nowIso: () => string = () => new Date().
       status_closed: computed('status_closed', nowIso),
       status_name: computed('status_name', nowIso),
       category: computed('category', nowIso),
+      time_entry_report_window: computed('time_entry_report_window', nowIso),
       email_processed_window: computed('email_processed_window', nowIso),
       team_activity_window: computed('team_activity_window', nowIso),
       sla_target_sample: computed('sla_target_sample', nowIso),

@@ -121,12 +121,13 @@ export function formatDurationMinutes(value: number | null, emptyText: string): 
   return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
 }
 
-export function BucketList({ title, buckets, emptyText }: { title: string; buckets: ReportBucket[]; emptyText: string }) {
+export function BucketList({ title, buckets, emptyText, description }: { title: string; buckets: ReportBucket[]; emptyText: string; description?: string }) {
   const max = Math.max(...buckets.map((bucket) => bucket.count), 1);
 
   return (
     <div className="rounded-md border border-[rgb(var(--color-border-200))] p-4">
       <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">{title}</h3>
+      {description && <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">{description}</p>}
       <div className="mt-3 space-y-3">
         {buckets.length === 0 ? (
           <p className="text-sm text-[rgb(var(--color-text-500))]">{emptyText}</p>

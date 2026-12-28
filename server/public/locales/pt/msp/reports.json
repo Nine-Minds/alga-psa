@@ -144,6 +144,7 @@
       "timeByUser": "Tempo por usuário",
       "billableHoursByService": "Horas faturáveis por serviço",
       "entriesByWorkType": "Lançamentos por tipo de trabalho",
+      "ticketEntriesDrillDown": "O total de Chamado conta os lançamentos de tempo. Abra o link para ver uma única vez cada chamado ao qual você tem acesso.",
       "contractRevenue": "Receita do contrato",
       "upcomingRenewals": "Próximas renovações",
       "bucketUsage": "Uso do banco de horas",
