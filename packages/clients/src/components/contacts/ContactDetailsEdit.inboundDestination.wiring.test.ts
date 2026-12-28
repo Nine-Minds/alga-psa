@@ -33,6 +33,7 @@ describe('Contact inbound destination wiring', () => {
     expect(contactActionsSource).toMatch(
       /updateContactAs\(trx, \{[\s\S]*prepare: async[\s\S]*inbound_ticket_defaults_id: inboundId === '' \? null : inboundId \?\? undefined/
     );
-    expect(contactCommandsSource).toContain('ContactModel.updateContact(contactId, data, tenant, trx)');
+    expect(contactCommandsSource).toContain('ContactModel.updateContact(contactId, data, tenant, trx, {');
+    expect(contactActionsSource).toContain("source: 'ui'");
   });
 });

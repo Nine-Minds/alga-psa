@@ -107,7 +107,6 @@ const ZeroDollarInvoiceSettings = (): React.JSX.Element => {
           label={t('general.zeroDollar.fields.handling.label', {
             defaultValue: 'Invoice handling'
           })}
-          className="!w-fit"
           containerClassName="mb-0"
         />
       </SettingsField>

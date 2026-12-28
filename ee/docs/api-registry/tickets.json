@@ -125,6 +125,13 @@
             "schema": { "type": "string", "format": "uuid" }
           },
           {
+            "name": "contact_group_id",
+            "in": "query",
+            "required": false,
+            "description": "Only tickets shared with this contact group. Look up a client's groups through GET /api/v1/clients/{id}/contact-groups.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
             "name": "contact_name",
             "in": "query",
             "required": false,
@@ -471,6 +478,7 @@
             "status_id": { "type": "string", "format": "uuid", "description": "Initial ticket status identifier. Call GET /api/v1/statuses?type=ticket&board_id=... to list valid statuses for the chosen board. The status_id MUST belong to the same board as board_id. Do not send a status label like \"Open\" or a field named \"status\"." },
             "priority_id": { "type": "string", "format": "uuid", "description": "Ticket priority identifier. Use GET /api/v1/priorities or sample existing tickets to obtain a valid priority_id. Always include the UUID (never send fields named \"priority\" or the textual priority name)." },
             "contact_name_id": { "type": "string", "format": "uuid", "nullable": true, "description": "Primary contact for this ticket. Look up contacts through GET /api/v1/contacts (optionally filter by client_id) before supplying this reference." },
+            "contact_group_id": { "type": "string", "format": "uuid", "nullable": true, "description": "A contact group of the ticket's client, shared with in addition to the requester (contact_name_id). Call GET /api/v1/clients/{id}/contact-groups to list the groups of the chosen client. A group of another client is refused with HTTP 400." },
             "location_id": { "type": "string", "format": "uuid", "nullable": true, "description": "Client location identifier. Call GET /api/v1/clients/{client_id}/locations to enumerate valid locations for the chosen client." },
             "category_id": { "type": "string", "format": "uuid", "nullable": true, "description": "Ticket category identifier. Fetch categories via GET /api/v1/categories/ticket (filter by board_id if necessary) to resolve the correct category_id." },
             "subcategory_id": { "type": "string", "format": "uuid", "nullable": true, "description": "Ticket subcategory identifier. After retrieving the category list or tree (GET /api/v1/categories/ticket or GET /api/v1/categories/ticket/tree/{board_id}), choose the desired subcategory_id." },
@@ -536,7 +544,7 @@
                 "contact_name_id": "55555555-5555-5555-5555-555555555555"
               }
             },
-            "notes": "Before calling this endpoint, resolve every referenced identifier by invoking the appropriate lookup APIs: GET /api/v1/boards to choose board_id, GET /api/v1/statuses?type=ticket&board_id=... to choose a status_id that belongs to that board, GET /api/v1/clients to choose client_id, GET /api/v1/contacts?client_id=... for contact_name_id, GET /api/v1/clients/{client_id}/locations for location_id, GET /api/v1/categories/ticket for category/subcategory options, GET /api/v1/users to select the assignee, and GET /api/v1/tags to reuse tag names. CRITICAL: status_id must belong to the same board as board_id — mismatched values will be rejected with a 400 error. Always send UUID fields exactly as documented — do not substitute human-readable names such as \"High\" or \"In Progress,\" and do not introduce extra fields that are not part of this schema."
+            "notes": "Before calling this endpoint, resolve every referenced identifier by invoking the appropriate lookup APIs: GET /api/v1/boards to choose board_id, GET /api/v1/statuses?type=ticket&board_id=... to choose a status_id that belongs to that board, GET /api/v1/clients to choose client_id, GET /api/v1/contacts?client_id=... for contact_name_id, GET /api/v1/clients/{id}/contact-groups for contact_group_id, GET /api/v1/clients/{client_id}/locations for location_id, GET /api/v1/categories/ticket for category/subcategory options, GET /api/v1/users to select the assignee, and GET /api/v1/tags to reuse tag names. CRITICAL: status_id must belong to the same board as board_id — mismatched values will be rejected with a 400 error. Always send UUID fields exactly as documented — do not substitute human-readable names such as \"High\" or \"In Progress,\" and do not introduce extra fields that are not part of this schema."
           },
           {
             "name": "Create an alert ticket without notifying the client",
@@ -585,6 +593,7 @@
             "client_id": { "type": "string", "format": "uuid" },
             "location_id": { "type": "string", "format": "uuid" },
             "contact_name_id": { "type": ["string", "null"], "format": "uuid" },
+            "contact_group_id": { "type": ["string", "null"], "format": "uuid", "description": "A contact group of the ticket's client, shared with in addition to the requester. Call GET /api/v1/clients/{id}/contact-groups to list them. A group of another client is refused with HTTP 400. Null removes it. Changing client_id removes the previous group unless this names one of the new client." },
             "status_id": { "type": "string", "format": "uuid" },
             "category_id": { "type": "string", "format": "uuid" },
             "subcategory_id": { "type": "string", "format": "uuid" },

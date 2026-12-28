@@ -20,9 +20,7 @@ import {
   setInvoiceCopyRecipientsSchema
 } from '../schemas/client';
 import { contactFilterSchema } from '../schemas/contact';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import {
   AuthenticatedApiRequest,
   NotFoundError,
@@ -73,7 +71,7 @@ export class ApiClientController extends ApiBaseController {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
           const stats = await this.clientService.getClientStats(apiRequest.context!);
           return createSuccessResponse(stats);
@@ -99,7 +97,7 @@ export class ApiClientController extends ApiBaseController {
         const clientId = pathParts[clientsIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
           await this.checkPermission(apiRequest, 'read', 'contact');
 
@@ -167,7 +165,7 @@ export class ApiClientController extends ApiBaseController {
         const clientId = pathParts[clientsIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           // Verify client exists
@@ -222,7 +220,7 @@ export class ApiClientController extends ApiBaseController {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
         const { clientId, locationId } = this.locationPathIds(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const client = await this.clientService.getById(clientId, apiRequest.context!);
@@ -258,7 +256,7 @@ export class ApiClientController extends ApiBaseController {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
         const { clientId, locationId } = this.locationPathIds(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const client = await this.clientService.getById(clientId, apiRequest.context!);
@@ -290,7 +288,7 @@ export class ApiClientController extends ApiBaseController {
         const clientId = pathParts[clientsIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
 
           // Verify client exists
@@ -358,7 +356,7 @@ export class ApiClientController extends ApiBaseController {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
         const clientId = this.pathSegmentAfter(req, 'clients');
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const client = clientId ? await this.clientService.getById(clientId, apiRequest.context!) : null;
@@ -392,7 +390,7 @@ export class ApiClientController extends ApiBaseController {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
         const clientId = this.pathSegmentAfter(req, 'clients');
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
           await this.checkPermission(apiRequest, this.options.permissions?.delete || 'delete');
 
@@ -450,7 +448,7 @@ export class ApiClientController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
           const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
           if (!clientId) {
@@ -470,7 +468,7 @@ export class ApiClientController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
           const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
           const profileId = this.uuidSegmentAfter(req, 'billing-profiles', 'billing profile');
@@ -493,7 +491,7 @@ export class ApiClientController extends ApiBaseController {
         const clientId = this.pathSegmentAfter(req, 'clients');
         const profileId = this.pathSegmentAfter(req, 'billing-profiles');
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
           if (!clientId || !profileId) {
             throw new NotFoundError('Billing profile not found for this client');
@@ -518,7 +516,7 @@ export class ApiClientController extends ApiBaseController {
         const clientId = this.pathSegmentAfter(req, 'clients');
         const profileId = this.pathSegmentAfter(req, 'billing-profiles');
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
           if (!clientId || !profileId) {
             throw new NotFoundError('Billing profile not found for this client');
@@ -550,7 +548,7 @@ export class ApiClientController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
           const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
           if (!clientId) {
@@ -572,7 +570,7 @@ export class ApiClientController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
           const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
           if (!clientId) {
@@ -595,7 +593,7 @@ export class ApiClientController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
           const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
           const profileId = this.uuidSegmentAfter(req, 'billing-profiles', 'billing profile');
@@ -618,7 +616,7 @@ export class ApiClientController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
           const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
           const profileId = this.uuidSegmentAfter(req, 'billing-profiles', 'billing profile');

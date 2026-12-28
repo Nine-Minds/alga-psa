@@ -2,7 +2,7 @@
 
 import { withAuth } from '@alga-psa/auth';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
-import { currencyFractionDigits, isSupportedCurrency } from '@alga-psa/core/formatters';
+import { currencyFractionDigits } from '@alga-psa/core/formatters';
 import { createTenantKnex, type AlgapayAdjustmentMode } from '@alga-psa/db';
 import { actionError, permissionError, type ActionMessageErrorShape } from '@alga-psa/ui/lib/errorHandling';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -10,21 +10,39 @@ import type { Knex } from 'knex';
 import type { z } from 'zod';
 import { getInvoiceAdjustmentLineLimits } from '../lib/invoiceAdjustmentAllocation';
 import {
-  adjustmentCollectionsInput, adjustmentInvoiceInput, adjustmentQuoteInput, adjustmentSourceInput,
+  adjustmentCollectionsInput, adjustmentInvoiceInput, adjustmentQuoteInput, adjustmentSourceInput, adjustmentSubmissionInput,
 } from '../services/algapay/adjustmentActionInput';
 import {
   isAlgaPayAdjustmentAdmissionEnabled, isAlgaPayAdjustmentStaff,
   readAlgaPayAdjustmentInvoice, resolveAlgaPayAdjustmentPermissions,
 } from '../services/algapay/adjustmentAuthorization';
 import {
-  calculateSettlementCapacity, inspectAlgaPayAdjustmentSettlements, quoteAlgaPayAdjustment,
+  calculateSettlementCapacity, inspectAlgaPayAdjustmentSettlements,
 } from '../services/algapay/adjustmentQuote';
-import { readAlgaPayAdjustmentQuoteMapping } from '../services/algapay/adjustmentQuoteMapping';
+import { quoteAlgaPayAdjustmentForInput, type CashEligibilityError } from '../services/algapay/adjustmentQuoteForInput';
+import { submitAlgaPayAdjustment } from '../services/algapay/adjustmentSubmission';
 import { AdjustmentQuoteError, sumMinor, type AdjustmentQuoteState } from '../services/algapay/adjustmentQuoteCalculation';
 
 const keys = 'msp/billing:payments.adjustments';
 const denied = () => permissionError('You do not have permission for this AlgaPay adjustment.', `${keys}.permissionDenied`);
 const inaccessible = () => actionError('This AlgaPay settlement is unavailable or needs review.', `${keys}.sourceUnavailable`);
+const disabled = () => actionError('AlgaPay adjustments are disabled for this account.', `${keys}.disabled`);
+const openDispute = () => actionError('Resolve the open AlgaPay dispute before making an adjustment.', `${keys}.openDispute`);
+const cashErrors = {
+  pending_ach: ['pendingAch', 'Wait for the ACH payment to settle before reviewing adjustment options.'],
+  ach_service_confirmation: ['achServiceConfirmation', 'Refunding ACH payments requires confirmation of support from AlgaPay.'],
+  unsupported_cash_method: ['unsupportedCashMethod', 'Verify the original payment method. Cash refunds require a settled card payment.'],
+  refund_connection_unavailable: ['refundConnectionUnavailable', 'Restore the AlgaPay merchant connection before requesting a refund.'],
+  refunds_disabled: ['refundsDisabled', 'Enable refunds on the AlgaPay merchant connection before requesting a refund.'],
+  missing_refund_grant: ['missingRefundGrant', 'Reauthorize the AlgaPay connection with refund permission before requesting a refund.'],
+  refund_writer_unavailable: ['refundWriterUnavailable', 'Reconcile the AlgaPay connection and invoice delegation with the active writer before requesting a refund.'],
+  invalid_refund_payload: ['invalidRefundPayload', 'Review the original payment reference and refund details before trying again.'],
+} satisfies Record<CashEligibilityError, [string, string]>;
+
+function cashUnavailable(code: CashEligibilityError) {
+  const [messageKey, message] = cashErrors[code];
+  return actionError(message, `${keys}.${messageKey}`);
+}
 const invalid = () => actionError('Check the adjustment details and provide a valid reason when requesting a quote.', `${keys}.invalidInput`);
 
 function publicSource(source: AdjustmentQuoteState['source']) {
@@ -47,7 +65,7 @@ function withAdjustmentAdmission<Input extends ScopedInput, RawInput, Result>(
   return withAuth(async (user: IUserWithRoles, { tenant }, input: RawInput) => {
     if (!isAlgaPayAdjustmentStaff(user, tenant)) return denied();
     if (!await isAlgaPayAdjustmentAdmissionEnabled(user, tenant)) {
-      return actionError('AlgaPay adjustments are disabled for this account.', `${keys}.disabled`);
+      return disabled();
     }
     const parsed = schema.safeParse(input);
     if (!parsed.success) return invalid();
@@ -125,19 +143,8 @@ export const discoverAlgaPayCollectionsAdjustmentsAction = withAdjustmentAdmissi
 export const quoteAlgaPayAdjustmentAction = withAdjustmentAdmission(
   adjustmentQuoteInput,
   async (trx, tenant, input, invoice) => {
-    const currency = invoice.currency_code;
-    if (!isSupportedCurrency(currency)) return inaccessible();
-    const { gross, cash, futureCredit } = input;
-    const amounts = { currency, fractionDigits: currencyFractionDigits(currency, 'en'), gross, cash, futureCredit };
-    const result = await quoteAlgaPayAdjustment(trx, tenant, input.source, input.mode === 'repayment'
-      ? { ...amounts, mode: input.mode }
-      : {
-        ...amounts,
-        mode: input.mode,
-        selection: input.selection.kind === 'custom'
-          ? { ...input.selection, mapping: await readAlgaPayAdjustmentQuoteMapping(trx, tenant, invoice.invoice_id) }
-          : input.selection,
-      });
+    const result = await quoteAlgaPayAdjustmentForInput(trx, tenant, input, invoice.currency_code);
+    if (result.kind === 'cash_unavailable') return cashUnavailable(result.code);
     if (result.kind === 'needs_resolution') {
       const error = actionError(
         'Resolve the adjustment item, revenue and tax mappings before quoting.', `${keys}.mappingRequired`,
@@ -146,6 +153,7 @@ export const quoteAlgaPayAdjustmentAction = withAdjustmentAdmission(
     }
     if (result.kind === 'invalid') return invalid();
     if (result.kind === 'unavailable') {
+      if (result.code === 'open_dispute') return openDispute();
       return result.code === 'capacity_exceeded'
         ? actionError('Reduce the adjustment to the remaining eligible amount.', `${keys}.capacityExceeded`)
         : inaccessible();
@@ -162,3 +170,31 @@ export const quoteAlgaPayAdjustmentAction = withAdjustmentAdmission(
     } };
   },
 );
+
+const invalidSubmission = () => actionError('Check the adjustment details and provide a valid reason.', `${keys}.invalidSubmission`);
+
+export const submitAlgaPayAdjustmentAction = withAuth(async (
+  user: IUserWithRoles, { tenant }, input: z.input<typeof adjustmentSubmissionInput>,
+) => {
+  try {
+    const result = await submitAlgaPayAdjustment(user, tenant, input);
+    if (result.kind === 'reserved') return result;
+    switch (result.code) {
+      case 'permission_denied': return denied();
+      case 'disabled': return disabled();
+      case 'source_unavailable': return inaccessible();
+      case 'invalid_input': return invalidSubmission();
+      case 'open_dispute': return openDispute();
+      case 'mapping_required':
+        return actionError('Resolve the adjustment item, revenue and tax mappings before quoting.', `${keys}.mappingRequired`);
+      case 'stale_quote':
+        return actionError('The adjustment quote has changed. Refresh it and review the updated amounts.', `${keys}.staleQuote`);
+      case 'submission_conflict':
+        return actionError('This submission key was already used for a different adjustment.', `${keys}.submissionConflict`);
+      default: return cashUnavailable(result.code);
+    }
+  } catch {
+    // Database diagnostics can include payment identifiers and untrusted text.
+    return actionError('The adjustment could not be reserved. Try again with the same submission key.', `${keys}.submissionFailed`);
+  }
+});

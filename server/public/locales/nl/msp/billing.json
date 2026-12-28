@@ -1090,6 +1090,7 @@
       "paymentNotFound": "Er is op deze factuur geen afgewikkelde AlgaPay-betaling met die referentie gevonden.",
       "currencyMismatch": "De valuta van de betaling komt niet overeen met die van de factuur en vereist handmatige controle.",
       "openDisputeBlocksRefund": "Een betaling kan niet worden terugbetaald zolang er een geschil openstaat.",
+      "refundRefreshRequired": "Vernieuw de factuur en selecteer de verwerkte betaling opnieuw. Als terugbetaling nog steeds niet beschikbaar is, controleer dan eerst de AlgaPay-geschiedenis.",
       "refundExceedsRemaining": "Het terugbetalingsbedrag overschrijdt het resterende terugbetaalbare saldo van deze betaling."
     },
     "adjustments": {
@@ -1099,7 +1100,20 @@
       "disabled": "AlgaPay-correcties zijn uitgeschakeld voor dit account.",
       "noCapacity": "Voor deze keuze is er bij deze betaling geen bedrag beschikbaar.",
       "mappingRequired": "Controleer het correctieartikel en de omzet- en belastingtoewijzingen voordat u een voorbeeld aanvraagt.",
-      "capacityExceeded": "Verlaag de correctie tot het resterende beschikbare bedrag."
+      "capacityExceeded": "Verlaag de correctie tot het resterende beschikbare bedrag.",
+      "pendingAch": "Wacht tot de ACH-betaling is verwerkt voordat u de correctiemogelijkheden bekijkt.",
+      "achServiceConfirmation": "AlgaPay moet bevestigen dat terugbetalingen van ACH-betalingen worden ondersteund.",
+      "unsupportedCashMethod": "Controleer de oorspronkelijke betaalmethode. Terugbetaling vereist een verwerkte kaartbetaling.",
+      "refundConnectionUnavailable": "Herstel de AlgaPay-handelaarsverbinding voordat u een terugbetaling aanvraagt.",
+      "refundsDisabled": "Schakel terugbetalingen in voor de AlgaPay-handelaarsverbinding voordat u er een aanvraagt.",
+      "missingRefundGrant": "Autoriseer de AlgaPay-verbinding opnieuw met rechten voor terugbetalingen voordat u er een aanvraagt.",
+      "refundWriterUnavailable": "Stem de AlgaPay-verbinding en de factuurdelegatie af op de actieve schrijfinstantie voordat u een terugbetaling aanvraagt.",
+      "invalidRefundPayload": "Controleer de oorspronkelijke betalingsreferentie en de terugbetalingsgegevens voordat u het opnieuw probeert.",
+      "openDispute": "Los het openstaande AlgaPay-geschil op voordat u een correctie uitvoert.",
+      "invalidSubmission": "Controleer de gegevens van de correctie en geef een geldige reden op.",
+      "staleQuote": "Het voorbeeld van de correctie is gewijzigd. Vernieuw het en controleer de nieuwe bedragen.",
+      "submissionConflict": "Deze indieningssleutel is al gebruikt voor een andere correctie.",
+      "submissionFailed": "De correctie kon niet worden gereserveerd. Probeer het opnieuw met dezelfde indieningssleutel."
     },
     "alerts": {
       "openReviewQueue": "Beoordelingswachtrij openen",

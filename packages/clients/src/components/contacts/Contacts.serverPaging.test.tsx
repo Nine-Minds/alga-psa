@@ -56,12 +56,7 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, ...props }: any) => <button type="button" {...props}>{children}</button>,
 }));
 vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => <span>{children}</span> }));
-vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => <>{children}</> }));
-vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
-  DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
-  DropdownMenuItem: ({ children, onSelect }: any) => <button type="button" onClick={onSelect}>{children}</button>,
-  DropdownMenuSeparator: () => null,
-}));
+vi.mock('@alga-psa/ui/components/ShareActionsMenu', () => ({ ShareActionsMenu: () => null }));
 vi.mock('@radix-ui/react-dropdown-menu', () => ({
   Root: ({ children }: any) => <div>{children}</div>,
   Trigger: ({ children }: any) => <>{children}</>,

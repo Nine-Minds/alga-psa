@@ -30,7 +30,8 @@ import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
 import { Knex } from 'knex';
-import { locationAddressSql } from './locationAddressSql';
+import { formatRestLocationAddress, selectLocationAddressParts } from './locationAddress';
+import type { LocationAddressParts } from './locationAddress';
 import { getContactCountsByLocation } from '@alga-psa/shared/models/contactLocation';
 import { BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
 import { IClient, IClientLocation } from 'server/src/interfaces/client.interfaces';
@@ -275,7 +276,7 @@ function joinDefaultLocation(db: ReturnType<typeof tenantDb>, query: Knex.QueryB
 }
 
 function defaultLocationContactColumns(trx: Knex): Array<string | Knex.Raw> {
-  return ['cl.phone as phone_no', 'cl.email as email', trx.raw(`${locationAddressSql('cl')} as address`)];
+  return ['cl.phone as phone_no', 'cl.email as email', selectLocationAddressParts(trx)];
 }
 
 export class ClientService extends BaseService<IClient> {
@@ -401,9 +402,13 @@ export class ClientService extends BaseService<IClient> {
 
       // Add logo URLs
       const clientsWithLogos = await Promise.all(
-        (clients as IClient[]).map(async (client) => {
+        (clients as Array<IClient & LocationAddressParts>).map(async ({ location_address_parts, ...client }) => {
           const logoUrl = await getClientLogoUrl(client.client_id, context.tenant);
-          return withClientSinceDateString(stripLegacyClientTaxId({ ...client, logoUrl }));
+          return withClientSinceDateString(stripLegacyClientTaxId({
+            ...client,
+            address: formatRestLocationAddress(location_address_parts),
+            logoUrl,
+          }));
         })
       );
 
@@ -444,7 +449,7 @@ export class ClientService extends BaseService<IClient> {
 
     return withTransaction(knex, async (trx) => {
       const db = tenantDb(trx, context.tenant);
-      const clientQuery = db.table<IClient>('clients as c');
+      const clientQuery = db.table<IClient & LocationAddressParts>('clients as c');
       db.tenantJoin(clientQuery, 'users as u', 'c.account_manager_id', 'u.user_id', { type: 'left' });
       joinDefaultLocation(db, clientQuery);
 
@@ -471,8 +476,10 @@ export class ClientService extends BaseService<IClient> {
         ]),
       ]);
 
+      const { location_address_parts, ...clientFields } = client;
       const row = withClientSinceDateString({
-        ...stripLegacyClientTaxId(client),
+        ...stripLegacyClientTaxId(clientFields),
+        address: formatRestLocationAddress(location_address_parts),
         logoUrl,
         // Chip tags (tag display rules for the caller's audience), as the web pickers and ticket header show them.
         display_tags: displayTags.get(displayTagKey('client', id)) ?? [],

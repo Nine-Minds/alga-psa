@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     ...base.test,
     globalSetup: [],
+    exclude: [...(base.test?.exclude ?? []), '**/*.db.test.ts', '**/*.live.test.ts'],
     include: [
       'src/__tests__/marketing-worker-registration.test.ts',
       'src/__tests__/worker-registration.test.ts',
@@ -24,6 +25,7 @@ export default defineConfig({
       'src/__tests__/worker-queue-ownership.test.ts',
       'src/__tests__/worker-health.test.ts',
       'src/__tests__/worker.capabilityBoot.test.ts',
+      'src/__tests__/worker.scheduleStartup.test.ts',
       'src/__tests__/worker.billingCatalogLoader.test.ts',
       'src/__tests__/temporal-worker-shared-tenant-secrets.helm.test.ts',
       'src/__tests__/temporal-worker-direct-database.helm.test.ts',

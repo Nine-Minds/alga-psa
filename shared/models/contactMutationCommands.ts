@@ -24,6 +24,8 @@ interface ContactActor {
 
 interface ContactUpdate extends ContactActor {
   contactId: string;
+  /** The write path, kept with the actor on the audit row of anything the change removes. */
+  source: string;
   destination?: { clientId: string | null };
   expectedClientId?: string | null;
   prepare: (before: IContact) => UpdateContactInput | Promise<UpdateContactInput>;
@@ -60,7 +62,9 @@ export async function updateContactAs(trx: Knex.Transaction, command: ContactUpd
       && (!destination || destination.clientId !== data.client_id)) {
     throw new Error('Contact update requires an authorized destination');
   }
-  const updated = await ContactModel.updateContact(contactId, data, tenant, trx);
+  const updated = await ContactModel.updateContact(contactId, data, tenant, trx, {
+    actorUserId: user.user_id ?? undefined, source: command.source,
+  });
   await command.applyLocations?.();
   const after = { ...updated, locations: await getContactLocations(trx, tenant, contactId) };
 

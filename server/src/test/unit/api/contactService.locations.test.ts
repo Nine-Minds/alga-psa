@@ -55,6 +55,10 @@ vi.mock('@alga-psa/shared/workflow/streams/domainEventBuilders/contactEventBuild
   buildContactArchivedPayload: vi.fn(() => ({ event: 'archived' })),
 }));
 
+vi.mock('@alga-psa/shared/models/contactGroupMembership', () => ({
+  listGroupsForContacts: vi.fn(async () => new Map()),
+}));
+
 vi.mock('@alga-psa/shared/models/contactLocation', () => ({
   getContactLocations: async (trx: unknown, tenant: string, id: string) =>
     (await (getContactLocationsForContactsMock as any)(trx, tenant, [id])).get(id) ?? [],

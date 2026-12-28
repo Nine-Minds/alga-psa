@@ -286,6 +286,9 @@ describe('hasBoardFilterParam', () => {
     ['', false],
     ['?statusId=x&page=2', false],
     ['?boardId=', false],
+    ['?boardFilterState=all', true],
+    ['?boardFilterState=active', false],
+    ['?boardFilterState=inactive', false],
   ])('%s -> %s', (search, expected) => {
     expect(hasBoardFilterParam(search)).toBe(expected);
   });

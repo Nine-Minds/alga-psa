@@ -15,6 +15,7 @@ import { CheckCircleIcon, XCircleIcon, Settings, EyeIcon, Terminal } from 'lucid
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Card } from '@alga-psa/ui/components/Card';
 import { fetchInstalledExtensionsV2, toggleExtensionV2, uninstallExtensionV2 } from '../../../lib/actions/extRegistryV2Actions';
 import { getInstallInfo, reprovisionExtension } from '../../../lib/actions/extensionDomainActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -22,7 +23,7 @@ import { ColumnDefinition } from 'server/src/interfaces/dataTable.interfaces';
 import { toast } from 'react-hot-toast';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 /**
@@ -30,7 +31,10 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
  */
 type ExtRow = Extension & { id: string };
 
-export default function Extensions() {
+export default function Extensions({ embedded = false }: {
+  /** Inside a tab the page around the list has the edge and the title. */
+  embedded?: boolean;
+}) {
   const { t } = useTranslation('msp/extensions');
   const [extensions, setExtensions] = useState<ExtRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -137,52 +141,52 @@ export default function Extensions() {
     }
   };
   
+  const list = (
+    <>
+      {loading && (
+        <div className="flex justify-center items-center py-12">
+          <LoadingIndicator
+            layout="stacked"
+            text={t('list.loading')}
+            spinnerProps={{ size: 'md' }}
+          />
+        </div>
+      )}
+
+      {error && !loading && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            <p className="font-medium">{t('list.error')}</p>
+            <p className="mt-help">{error}</p>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {!loading && !error && extensions.length === 0 && (
+        <Card className="p-card text-center">
+          <p className="text-lg font-medium text-foreground">{t('list.emptyTitle')}</p>
+          <p className="mt-help text-muted-foreground">{t('list.emptyDescription')}</p>
+        </Card>
+      )}
+
+      {!loading && !error && extensions.length > 0 && (
+        <ExtensionsTable
+          rows={extensions}
+          installInfo={installInfo}
+          onReprovision={handleReprovision}
+          onToggle={handleToggleExtension}
+          onRemove={handleRemoveExtension}
+          onView={setViewing}
+        />
+      )}
+    </>
+  );
+
   return (
     <>
-    <ReflectionContainer id="extensions-page" label={t('list.label')}>
-      <div className="p-6" {...automationIdProps}>
-        <PageHeader className="mb-6" title={t('list.heading')} />
-
-        {loading && (
-          <div className="flex justify-center items-center py-12">
-            <LoadingIndicator
-              layout="stacked"
-              text={t('list.loading')}
-              spinnerProps={{ size: 'md' }}
-            />
-          </div>
-        )}
-
-        {error && !loading && (
-          <Alert variant="destructive" className="mb-6">
-            <AlertDescription>
-              <h3 className="text-sm font-medium">{t('list.error')}</h3>
-              <p className="text-sm mt-1">{error}</p>
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {!loading && !error && extensions.length === 0 && (
-          <div className="bg-card border border-border rounded-lg p-8 text-center">
-            <h3 className="text-lg font-medium text-foreground mb-2">{t('list.emptyTitle')}</h3>
-            <p className="text-muted-foreground mb-4">
-              {t('list.emptyDescription')}
-            </p>
-          </div>
-        )}
-        
-        {!loading && !error && extensions.length > 0 && (
-          <div className="bg-card rounded-lg border border-border overflow-hidden">
-            <ExtensionsTable
-              rows={extensions}
-              installInfo={installInfo}
-              onReprovision={handleReprovision}
-              onToggle={handleToggleExtension}
-              onRemove={handleRemoveExtension}
-              onView={setViewing}
-            />
-          </div>
-        )}
+    <ReflectionContainer id="extensions-page" label={t('list.label')} className={embedded ? undefined : 'h-full'}>
+      <div className={embedded ? undefined : 'h-full'} {...automationIdProps}>
+        {embedded ? list : <SettingsPageFrame title={t('list.heading')}>{list}</SettingsPageFrame>}
       </div>
     </ReflectionContainer>
     <ConfirmationDialog

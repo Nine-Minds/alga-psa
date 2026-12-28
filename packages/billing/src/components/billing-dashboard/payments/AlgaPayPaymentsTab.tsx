@@ -1769,7 +1769,6 @@ export default function AlgaPayPaymentsTab({
       {showOperationsTabs && subTabs.length > 1 ? (
         <CustomTabs
           idPrefix="algapay-payments-subtabs"
-          tabStyles={{ list: 'flex-wrap' }}
           value={subTabs.some((tab) => tab.id === activeSection) ? activeSection : subTabs[0]?.id}
           onTabChange={(next) => setActiveSection(next as AlgaPayPaymentsSection)}
           tabs={subTabs}

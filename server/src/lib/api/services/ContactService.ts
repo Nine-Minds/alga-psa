@@ -17,6 +17,7 @@ import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { deleteEntityImage, uploadEntityImage } from '@alga-psa/storage';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import { createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
+import { listGroupsForContacts, type ContactGroupSummary } from '@alga-psa/shared/models/contactGroupMembership';
 import { getContactLocationsForContacts } from '@alga-psa/shared/models/contactLocation';
 import {
   CONTACT_LOCATION_CLIENT_MISMATCH,
@@ -61,6 +62,19 @@ async function attachLocations<T extends IContact>(
   }));
 }
 
+/** The links every contact response carries: `locations`, and `contact_groups` in one more batched read. */
+async function attachLinks<T extends IContact>(
+  conn: Knex,
+  tenant: string,
+  contacts: T[],
+): Promise<Array<T & { contact_groups: ContactGroupSummary[] }>> {
+  const withLocations = await attachLocations(conn, tenant, contacts);
+  const byContact = await listGroupsForContacts(conn, tenant, contacts);
+  return withLocations.map((contact) => ({
+    ...contact,
+    contact_groups: byContact.get(contact.contact_name_id) ?? [],
+  }));
+}
 
 function normalizePhoneForSearch(value: string): string {
   return value.replace(/\D/g, '');
@@ -248,7 +262,7 @@ export class ContactService extends BaseService<IContact> {
     ]);
 
     return {
-      data: (await attachLocations(knex, context.tenant, contactsWithAvatars as IContact[])).map((contact) => ({
+      data: (await attachLinks(knex, context.tenant, contactsWithAvatars as IContact[])).map((contact) => ({
         ...contact,
         display_tags: displayTags.get(displayTagKey('contact', contact.contact_name_id)) ?? [],
       })),
@@ -295,8 +309,8 @@ export class ContactService extends BaseService<IContact> {
       }
 
       const [hydrated] = await ContactModel.hydrateContactsWithPhoneNumbers([baseContact as any], context.tenant, trx);
-      const [withLocations] = await attachLocations(trx, context.tenant, [hydrated as IContact]);
-      return withLocations;
+      const [withLinks] = await attachLinks(trx, context.tenant, [hydrated as IContact]);
+      return withLinks;
     });
 
     if (!contact) {
@@ -359,8 +373,8 @@ export class ContactService extends BaseService<IContact> {
 
       const hydrated = await ContactModel.getContactById(created.contact_name_id, context.tenant, trx);
       if (!hydrated) return hydrated;
-      const [withLocations] = await attachLocations(trx, context.tenant, [hydrated]);
-      return withLocations;
+      const [withLinks] = await attachLinks(trx, context.tenant, [hydrated]);
+      return withLinks;
     }).catch(throwContactModelApiError);
 
     if (!contact) {
@@ -415,14 +429,15 @@ export class ContactService extends BaseService<IContact> {
     return withTransaction(knex, async (trx) => {
       const tenant = context.tenant;
       const locations = (data as { locations?: ContactLocationInput[] }).locations;
-      const after = await updateContactAs(trx, {
-        tenant, user: subjectFromServiceContext(context), contactId: id,
+      const updated = await updateContactAs(trx, {
+        tenant, user: subjectFromServiceContext(context), contactId: id, source: 'rest_api',
         destination: data.client_id === undefined ? undefined : { clientId: data.client_id },
         prepare: () => data,
         updatedFieldKeys: Object.keys(data).filter((key) => (data as Record<string, unknown>)[key] !== undefined),
         applyLocations: locations === undefined ? undefined : () =>
           replaceContactLocations(trx, tenant, id, locations, { createdBy: context.userId ?? null }),
       });
+      const [after] = await attachLinks(trx, tenant, [updated]);
       if (data.tags) await this.handleTags(id, data.tags, context, trx);
 
       return after;
@@ -447,7 +462,7 @@ export class ContactService extends BaseService<IContact> {
         .orderBy('c.full_name', 'asc');
 
       const hydrated = await ContactModel.hydrateContactsWithPhoneNumbers(rows as any[], context.tenant, trx);
-      return attachLocations(trx, context.tenant, hydrated as IContact[]);
+      return attachLinks(trx, context.tenant, hydrated as IContact[]);
     });
 
     return Promise.all(
@@ -538,7 +553,7 @@ export class ContactService extends BaseService<IContact> {
 
     const hydratedContacts = await withTransaction(knex, async (trx) => {
       const hydrated = await ContactModel.hydrateContactsWithPhoneNumbers(contacts as any[], context.tenant, trx);
-      return attachLocations(trx, context.tenant, hydrated as IContact[]);
+      return attachLinks(trx, context.tenant, hydrated as IContact[]);
     });
 
     return Promise.all(

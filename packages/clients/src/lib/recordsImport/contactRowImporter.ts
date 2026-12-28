@@ -181,7 +181,7 @@ async function updateContact(
   const contactId = existing.contact_name_id;
   const locationInput = values.locations;
   return updateContactAs(trx, {
-    tenant, user, contactId, expectedClientId: existing.client_id ?? null,
+    tenant, user, contactId, expectedClientId: existing.client_id ?? null, source: 'records_import',
     destination: values.clientId ? { clientId: values.clientId } : undefined,
     updatedFieldKeys: [
       'full_name', 'email', 'phone_numbers', 'client_id', 'is_inactive', 'role', 'notes',
