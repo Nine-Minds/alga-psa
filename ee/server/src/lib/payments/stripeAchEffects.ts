@@ -47,6 +47,11 @@ export async function flushStripeAchEffects(knex: Knex, tenant: string, attemptI
     try {
       const delivery = await withEffect(async (effect, attempt, trx) => {
         if (effect.kind !== 'notice') {
+          // Also discard stale success effects left by returns processed before this change.
+          if ((effect.kind === 'settled' || effect.kind === 'applied') && attempt.ach_returned_at) {
+            await remove(trx);
+            return;
+          }
           if (effect.kind === 'applied' && attempt.ach_effects.settled) return;
           await publishEffect(knex, tenant, attempt, effect, eventId);
           await remove(trx);
@@ -123,7 +128,12 @@ async function buildNotice(knex: Knex, tenantId: string, attempt: any, returned:
   const paid = await db.table('invoice_payments').where({ invoice_id: invoiceId }).sum('amount as total').first();
   if (computeBalanceDue({ totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied ?? 0),
     totalPaid: Number(paid?.total ?? 0) }) <= 0) return null;
-  const recipient = await resolveInvoiceBillingRecipient({ knexOrTrx: knex, tenantId, clientId: invoice.client_id });
+  const recipient = await resolveInvoiceBillingRecipient({
+    knexOrTrx: knex,
+    tenantId,
+    clientId: invoice.client_id,
+    billingProfileId: invoice.billing_profile_id,
+  });
   if (!recipient.recipientEmail) return null;
   const service = await PaymentService.create(tenantId);
   const settings = await service.getPaymentSettings();

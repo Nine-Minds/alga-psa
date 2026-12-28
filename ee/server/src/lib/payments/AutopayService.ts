@@ -473,8 +473,7 @@ export class AutopayService {
         .whereNull('payment_intent_id').whereNotNull('stripe_submission_started_at').forUpdate().first();
       if (!attempt) return;
       const failure = stripeAchRejection(rawCode);
-      if (failure.park) await db.table('payment_methods').where({ payment_method_id: attempt.payment_method_id, status: 'active' })
-        .update({ status: 'requires_update', is_default: false, updated_at: trx.fn.now() });
+      if (failure.park) await this.parkAchMethodPermanently(trx, attempt.payment_method_id);
       await db.table('invoice_autopay_attempts').where(filter).update({
         status: 'failed', failure_code: failure.code, failure_message: failure.message, decline_code: rawCode,
         ach_effects: stripeAchFailureEffects(new Date().toISOString(), false), ach_work_after: null,
@@ -482,6 +481,19 @@ export class AutopayService {
       });
     });
     await flushStripeAchEffects(this.knex, this.tenantId, attemptId);
+  }
+
+  private async parkAchMethodPermanently(trx: Knex.Transaction, paymentMethodId: string): Promise<void> {
+    // Supersede a provisional park even if another attempt already disabled the method.
+    // Advance the timestamp even when both writes happen within the same millisecond.
+    await tenantDb(trx, this.tenantId).table('payment_methods')
+      .where({ payment_method_id: paymentMethodId, is_deleted: false })
+      .whereIn('status', ['active', 'requires_update'])
+      .update({
+        status: 'requires_update',
+        is_default: false,
+        updated_at: trx.raw("greatest(clock_timestamp(), updated_at + interval '1 millisecond')"),
+      });
   }
 
   private async applyAchIntent(intent: Stripe.PaymentIntent, charge?: Stripe.Charge, disputeReason?: string) {
@@ -523,6 +535,11 @@ export class AutopayService {
         const newFailure = attempt.status === 'processing';
         const improved = rawCode !== attempt.decline_code;
         if (!newFailure && !newReturn && !(attempt.status === 'failed' && improved)) return { transition: 'unchanged' };
+        if (newReturn) {
+          // The ledger keeps the payment and its reversal. Pending success effects are now stale.
+          delete effects.settled;
+          delete effects.applied;
+        }
         if (newReturn && original) {
           // Serialize the return amount with other AR writers before reading refunds.
           await db.table('invoices').where({ invoice_id: attempt.invoice_id }).forUpdate().first('invoice_id');
@@ -546,11 +563,16 @@ export class AutopayService {
         // written by this attempt, never a later update from a different event.
         let parkedAt = attempt.ach_parked_method_at;
         if (failure.park && (!attempt.ach_returned_at || improved)) {
-          const now = new Date();
-          const parked = await db.table('payment_methods').where({ payment_method_id: method.payment_method_id, status: 'active' })
-            .update({ status: 'requires_update', is_default: false, updated_at: now });
-          if (parked && failure.code === 'ach_return_review') parkedAt = now;
-          if (failure.code !== 'ach_return_review') parkedAt = null;
+          if (failure.code === 'ach_return_review') {
+            const now = new Date();
+            const parked = await db.table('payment_methods')
+              .where({ payment_method_id: method.payment_method_id, status: 'active', is_deleted: false })
+              .update({ status: 'requires_update', is_default: false, updated_at: now });
+            if (parked) parkedAt = now;
+          } else {
+            await this.parkAchMethodPermanently(trx, method.payment_method_id);
+            parkedAt = null;
+          }
         } else if (!failure.park && parkedAt) {
           await db.table('payment_methods').where({ payment_method_id: method.payment_method_id, status: 'requires_update',
             is_deleted: false, updated_at: parkedAt }).update({ status: 'active', updated_at: trx.fn.now() });
