@@ -468,8 +468,8 @@ describe('project authorization acceptance against persisted records', () => {
     await assignProjectRule(f.userId, [], [f.clientId], 'read');
     await expect(getTasksForPhase(f.foreignPhaseId)).resolves.not.toHaveProperty('tasks');
 
-    // WBS codes are display data: phase updates over REST accept them, so they can
-    // repeat across projects or carry LIKE wildcards.
+    // A project update accepts any wbs_code and new phases inherit it, so phase codes
+    // can repeat across projects or carry LIKE wildcards.
     await trx()('project_tasks').where({ tenant, task_id: f.taskId }).update({ wbs_code: '1.1.1' });
     await trx()('project_tasks').where({ tenant, task_id: f.foreignTaskId }).update({ wbs_code: '1.1.2' });
     for (const wbsCode of ['1.1', '1', '%']) {
